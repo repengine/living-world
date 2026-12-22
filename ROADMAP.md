@@ -176,3 +176,5 @@ Verify the full experience.
 - [x] Run extended live campaigns and clean release checks.
 - [x] Replay every recorded run and review prose.
 - [x] Complete all cases in docs/acceptance/campaigns.md.
+
+The separate [autonomous society experiment](SOCIETIES.md) has its own acceptance gates.

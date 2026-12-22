@@ -15,3 +15,13 @@ Keep each capability with one owner. Depend inward from transport to application
 ## Delivery
 Use typed Python 3.12+, strict mypy, Ruff, strict TypeScript and accessible controls. Test rules, boundaries, failures, migrations and browser behavior. Keep automated tests offline, coverage at least 90% and live acceptance separate. Run make ci from this directory. Exercise representative long advances before optimizing. Avoid speculative infrastructure.
 Update ROADMAP.md and the relevant system notes with behavior changes. Keep the first unfinished phase active until every phase is complete. Commit small coherent changes on v4 branches. Mark a milestone complete and tag it only with passing evidence. Never include personal campaigns, provider logs or credentials in commits.
+
+## Autonomous society experiment
+The A-series in [the prototype roadmap](SOCIETIES.md) runs alongside the sealed first release.
+The world has no required player. Only an explicit branch can assign one. A referee may establish
+ordinary non-mechanical fiction subject to continuity, time, access and agency. No free text
+can execute a transfer, compel consent or decide an uncertain check. Bind stakes before draws.
+Keep perspectives separate, freeze simultaneous work and record accepted replies for offline replay.
+Offline policies are test doubles. Never substitute them for live inference. Before a larger live
+experiment, review the first benchmark together. Count every submitted attempt against 40 and
+stop dispatch on a one-point weekly increase or missing observations. Leave Claude testing TBD.

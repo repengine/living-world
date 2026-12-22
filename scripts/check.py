@@ -5,9 +5,9 @@ import re
 from pathlib import Path
 
 
-def check_phases(roadmap: str) -> None:
+def check_phases(roadmap: str, phases: int = 21) -> None:
     sections = re.split(r"^## Phase ", roadmap, flags=re.M)[1:]
-    assert len(sections) == 21
+    assert len(sections) == phases
     pending = False
     for n, section in enumerate(sections):
         title, body = section.split("\n", 1)
@@ -26,6 +26,7 @@ def check_phases(roadmap: str) -> None:
 
 def validate() -> None:
     check_phases(Path("ROADMAP.md").read_text())
+    check_phases(Path("SOCIETIES.md").read_text(), 17)
     instructions = Path("AGENTS.md").read_text()
     for term in ("90%", "mypy", "Ruff", "Direction", "replay", "one owner"):
         assert term.lower() in instructions.lower(), term
