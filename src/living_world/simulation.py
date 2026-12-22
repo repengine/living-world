@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from .domain import DAY, Invalid, Report, Turn, World, Wound
-from .institutions import investments, monthly
+from .domain import DAY, Invalid, Letter, Report, Turn, World, Wound
+from .institutions import investments, monthly, policy
 from .mechanics import draw
-from .providers import Brain, Decision
+from .providers import Brain, Decision, Line
 from .society import family_event, remembrance
 
 
@@ -126,7 +126,7 @@ def decide(w: World, t: Turn, b: Brain) -> None:
                 )
             )
     for n, g in w.groups.items():
-        if g.funds and not g.finished:
+        if (g.funds and not g.finished) or (g.finished and w.lived_days % 7 == 0):
             jobs.append(
                 (
                     "Faction",
@@ -137,6 +137,13 @@ def decide(w: World, t: Turn, b: Brain) -> None:
                             "mandate": g.agenda,
                             "funds": g.funds,
                             "progress": g.progress,
+                            "leader": g.leader,
+                            "site": g.site,
+                            "previous_decision": g.decision,
+                            "supply": g.supply,
+                            "morale": g.morale,
+                            "market_stock": w.stock,
+                            "latest_public_report": w.news[-1].claim,
                             "day": w.day,
                         }
                     ),
@@ -145,10 +152,12 @@ def decide(w: World, t: Turn, b: Brain) -> None:
             )
 
     def choose(job: tuple[str, str, str, int]) -> int:
-        role, _, view, default = job
+        role, name, view, default = job
         choices = (
             "0 work, 1 stay home, 2 visit a known person, 3 pass along a report to a colleague"
             if role == "Character"
+            else "0 hold reserves, 1 buy one supply for two, 2 give one supply as rent relief, 3 offer one paid shift for five"
+            if w.groups[name].finished
             else "0 wait, 1 or 2 invest one, 3 invest two"
         )
         return b.ask(role, "Choose from " + choices, view, Decision(choice=default)).choice
@@ -162,6 +171,7 @@ def decide(w: World, t: Turn, b: Brain) -> None:
     messages: list[tuple[str, str, str]] = []
     visits: list[tuple[str, str]] = []
     bids: dict[str, int] = {}
+    policies: dict[str, int] = {}
     for (role, n, _, _), vote in zip(jobs, votes, strict=True):
         if role == "Character":
             a = w.people[n]
@@ -179,9 +189,12 @@ def decide(w: World, t: Turn, b: Brain) -> None:
                 if report.status == "reported":
                     messages.append((n, a.place, report.claim))
             t.emit(w, "Routine", f"{n} spends the day at {a.place}.", n, [])
+        elif w.groups[n].finished:
+            policies[n] = vote
         else:
             bids[n] = (0, 1, 1, 2)[vote]
     investments(w, t, bids)
+    policy(w, t, policies)
     for visitor, host in visits:
         if w.people[visitor].place == w.people[host].place:
             w.people[visitor].tie(host).feelings["familiarity"] = "visited at home"
@@ -205,10 +218,37 @@ def morning(w: World, t: Turn, b: Brain) -> None:
     decide(w, t, b)
 
 
+def respond(w: World, letter: Letter, b: Brain) -> None:
+    name = letter.recipient
+    a = w.people[name]
+    contact = a.tie(letter.sender)
+    answer = b.ask(
+        "Character",
+        "Write a brief personal reply to this letter, in the recipient's own voice. Use only shared knowledge. Avoid new promises and avoid deciding what the correspondent does.",
+        json.dumps(
+            {
+                "name": name,
+                "voice": a.voice,
+                "letter": letter.body,
+                "correspondent": letter.sender,
+                "shared_history": contact.memories[-2:],
+            }
+        ),
+        Line(
+            text=f"Your letter reached me at {a.place}. If you come by {a.work}, ask for me. — {name}"
+        ),
+    ).text
+    contact.memories.append(f"Replied to {letter.sender} by letter. “{answer}”")
+    w.letters.append(
+        Letter(sender=name, recipient=letter.sender, body=answer, due=w.at + DAY, response=True)
+    )
+
+
 def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -> bool:
     if seconds < 0 or seconds > 3650 * DAY:
         raise Invalid("Choose an interval up to ten years.")
     end = w.at + seconds
+    observe(w)
     while w.at < end:
         dawn = ((w.at - 8 * 3600) // DAY + 1) * DAY + 8 * 3600
         dusk = ((w.at - 19 * 3600) // DAY + 1) * DAY + 19 * 3600
@@ -253,16 +293,18 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
                 )
                 if letter.recipient == w.player:
                     stop = True
+                elif not letter.response and w.people[letter.sender].alive:
+                    respond(w, letter, b)
         if dawn == w.at:
             morning(w, t, b)
         if dusk == w.at:
             for n, a in w.people.items():
                 if a.alive and n != w.player:
                     a.place = a.home
+        # Meeting someone changes tomorrow's plans even in a single long skip.
+        observe(w)
         if stop and interrupt:
-            observe(w)
             return False
-    observe(w)
     return True
 
 

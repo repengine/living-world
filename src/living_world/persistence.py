@@ -68,12 +68,13 @@ class Store:
                 if value is not None:
                     db.execute("INSERT OR IGNORE INTO replies VALUES(?,?,?)", (job, packet, value))
                 status = db.execute("SELECT paused FROM jobs WHERE id=?", (job,)).fetchone()
-                if status and status[0]:
-                    raise Unavailable("Paused. Resume to finish.")
                 row = db.execute(
                     "SELECT result FROM replies WHERE job=? AND packet=?", (job, packet)
                 ).fetchone()
-                return str(row[0]) if row else None
+            # Commit a response that arrived during a pause before unwinding the job.
+            if status and status[0]:
+                raise Unavailable("Paused. Resume to finish.")
+            return str(row[0]) if row else None
 
         return Brain(models, cache)
 
@@ -141,6 +142,7 @@ class Store:
             player=w.player,
             background=w.pc.occupation,
             public=w.mystery.rumour,
+            culture=w.culture.model_dump(),
         )
 
     def finish(self, job: str) -> None:
@@ -255,7 +257,13 @@ class Store:
                     )
                 )
             marks = [
-                dict(m) for m in db.execute("SELECT rev,label FROM marks WHERE branch=?", (branch,))
+                dict(m)
+                for m in db.execute(
+                    "SELECT m.rev, CASE WHEN h.actor=? THEN m.label ELSE 'Earlier life · Turn ' || m.rev END AS label "
+                    "FROM marks m JOIN history h ON h.branch=m.branch AND h.rev=m.rev "
+                    "WHERE m.branch=? GROUP BY m.rev,2 ORDER BY m.rev",
+                    (w.player, branch),
+                )
             ]
         return dict(branch=branch, revision=row["rev"], world=scene(w), history=history, marks=marks)
 

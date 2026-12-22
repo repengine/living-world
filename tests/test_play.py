@@ -424,4 +424,111 @@ def test_shared_clock_and_promises(w: World) -> None:
     assert w.at == copy.at and w.streams == copy.streams
     assert w.groups == copy.groups and w.places == copy.places
     assert w.people["Iria"].tie(w.player).promises == copy.people["Iria"].tie(copy.player).promises
-    assert all(p.place == copy.people[n].place for n, p in w.people.items())
+    assert w == copy
+
+
+def test_weekly_policies_and_contracts(w: World) -> None:
+    from living_world.institutions import policy
+
+    name = "Harbour Guild"
+    g = w.groups[name]
+    g.finished = True
+    t = Turn()
+    policy(w, t, {name: 1})
+    assert g.supply == 3 and w.stock == 19 and g.funds == 118
+    policy(w, t, {name: 2})
+    assert g.supply == 2 and w.stock == 20 and w.prices["rent"] == 4
+    policy(w, t, {name: 3})
+    assert "Boat Yard" in str(scene(w)["openings"])
+    with pytest.raises(Invalid):
+        act(w, "contract Harbour Guild")
+    w.pc.place = g.site
+    before = g.funds + w.pc.coins
+    act(w, "contract Harbour Guild")
+    assert g.funds == 113 and g.funds + w.pc.coins == before
+    with pytest.raises(Invalid):
+        act(w, "contract Harbour Guild")
+    act(w, "wait 1 month")
+    assert all(group.finished and group.decision for group in w.groups.values())
+
+
+def test_correspondence_interruption(w: World) -> None:
+    act(w, "send Would you meet me?")
+    then = w.at
+    act(w, "wait 1 day")
+    assert len(w.letters) == 2 and w.letters[-1].body not in str(scene(w))
+    received = act(w, "wait 1 year")
+    assert received.events[-1].kind == "LetterDelivered" and w.at - then == duration("2 days")
+    assert w.letters[-1].body in str(scene(w))
+    act(w, "wait 3 days")
+    assert len(w.letters) == 2
+
+
+def test_station_hearing_and_return() -> None:
+    w = compile_pack(Premise(name="Sierra", setting="Far Lantern"), Brain({}))
+    act(w, "go Relay")
+    act(w, "search")
+    act(w, "go Dock Nine")
+    act(w, "talk What about the tender?", "Rin")
+    act(w, "petition Dock Union")
+    assert w.inquiry and w.mystery.truth in str(scene(w))
+    act(w, "wait 1 month")
+    assert "hum in unison" in w.places["Air Plant"].detail
+
+
+def test_return_on_a_branch(s: Store, tmp_path: Path) -> None:
+    for i, text in enumerate(
+        ("talk What is your trade?", "promise I will come for supper", "go Anchor House")
+    ):
+        s.command("v", Command(key=str(i), revision=i, text=text, target="Iria"))
+    s.mark("v", 3, "Supper")
+    s.command("v", Command(key="gone", revision=3, text="wait 1 month"))
+    restored = Store(tmp_path)
+    b = str(restored.fork("v", 3)["branch"])
+    restored.command(b, Command(key="go", revision=3, text="go Red Quay"))
+    response = restored.command(
+        b, Command(key="back", revision=4, text="Do you remember?", target="Iria", mode="Dialogue")
+    )
+    assert "You promised me" in str(response) and "supper" in str(response)
+    restored.command(b, Command(key="kept", revision=5, text="fulfill", target="Iria"))
+    assert "honoured" in str(restored.view(b)) and "honoured" not in str(restored.view("v"))
+    assert restored.replay(b) == 6 and restored.replay("v") == 4
+
+
+def test_protagonist_isolation(tmp_path: Path) -> None:
+    s = Store(tmp_path)
+    s.preview(Premise(name="Ode", seed=0), "last")
+    s.approve("last")
+    s.command(
+        "last", Command(key="write", revision=0, text="send Remember the yellow scarf", target="Tovan")
+    )
+    s.mark("last", 1, "yellow scarf")
+    s.command("last", Command(key="fight", revision=1, text="fight lethal confirmed", target="Iria"))
+    died = s.command("last", Command(key="loss", revision=2, text="wait 1 day"))
+    assert "Your life ends here" in str(died)
+    successor = s.command("last", Command(key="new", revision=3, text="succeed", target="Neris"))
+    assert "yellow scarf" not in str(successor) and "You continue as Neris" in str(successor)
+    b = str(s.fork("last", 2)["branch"])
+    s.command(b, Command(key="first-aid", revision=2, text="treat"))
+    letter = s.command(b, Command(key="rest", revision=3, text="wait 4 months"))
+    assert "A letter from Tovan" in str(letter)
+    recovered = s.command(b, Command(key="recover", revision=4, text="wait 4 months"))
+    assert "yellow scarf" in str(recovered) and "You have recovered" in str(recovered)
+    assert s.replay("last") == 4 and s.replay(b) == 5
+
+
+def test_quiet_moments_and_local_limits(w: World) -> None:
+    act(w, "attempt sketch the quay")
+    assert "action" not in w.streams
+    with pytest.raises(Invalid):
+        act(w, "attempt overwrite history")
+    act(w, "promise to get tea")
+    act(w, "go Anchor House")
+    with pytest.raises(Invalid):
+        act(w, "power")
+    act(w, "We escape to Red Quay.", mode="Direction")
+    reply = act(w, "Hello", "Iria", "Dialogue")
+    assert "get tea" in reply.events[0].text
+    assert "action" not in w.streams
+    station = compile_pack(Premise(name="Eve", setting="Far Lantern"), Brain({}))
+    assert "visor" in act(station, "power").events[0].text

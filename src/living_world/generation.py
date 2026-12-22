@@ -6,6 +6,7 @@ from pydantic import Field
 
 from .domain import (
     ROOT,
+    Culture,
     Group,
     Invalid,
     Item,
@@ -34,6 +35,7 @@ class Atlas(Record):
     festival: str
     locations: dict[str, str] = Field(min_length=20, max_length=34)
     shores: list[str] = []
+    culture: Culture = Culture()
 
 
 class Resident(Record):
@@ -57,6 +59,42 @@ class Politics(Record):
     mystery: Mystery
 
 
+def validate_history(atlas: Atlas, cast: Cast, politics: Politics) -> None:
+    if atlas.culture.requires_shore and not atlas.shores:
+        raise Invalid("The setting needs a shoreline for this ability.")
+    households = {person.household.strip().casefold() for person in cast.people.values()}
+    if "" in households or len(households) < 3:
+        raise Invalid("The setting needs at least three distinct households.")
+    mystery = politics.mystery
+    public = [
+        atlas.premise,
+        atlas.title,
+        atlas.effect,
+        atlas.culture.technology,
+        atlas.culture.power_limits,
+        *atlas.culture.customs,
+        *atlas.locations.values(),
+        mystery.rumour,
+        *(a.greeting for a in cast.people.values()),
+        *(a.appearance for a in cast.people.values()),
+        *(g.agenda for g in politics.groups.values()),
+        *(g.project for g in politics.groups.values()),
+    ]
+    secret = mystery.truth.strip().casefold()
+    if (
+        not secret
+        or not mystery.clue.strip()
+        or not mystery.rumour.strip()
+        or any(secret in text.casefold() for text in public)
+    ):
+        raise Invalid("The public story must leave the hidden explanation to be discovered.")
+    if any(
+        g.truces or g.vacancy or g.finished or g.decision or g.progress
+        for g in politics.groups.values()
+    ):
+        raise Invalid("New institutions must start with an open project.")
+
+
 def compile_pack(p: Premise, b: Brain) -> World:
     custom = p.setting == "Custom"
     if custom and (not p.premise.strip() or b.route("Architect") == "local"):
@@ -72,7 +110,7 @@ def compile_pack(p: Premise, b: Brain) -> World:
     if custom:
         atlas = b.ask(
             "Architect",
-            "Build a setting faithful to this premise. Provide 24 named locations with physical descriptions in connected walking order, starting at the opening. Public premise must contain no spoilers. Power may be a technical skill.",
+            "Build a setting faithful to this premise. Include culture with public customs, technology and limits on powers. Provide 24 named locations with physical descriptions in connected walking order, starting at the opening. List only actual shore locations in shores. Public premise must contain no spoilers. Power may be a technical skill.",
             p.premise,
             Atlas(
                 title=title,
@@ -134,10 +172,11 @@ def compile_pack(p: Premise, b: Brain) -> World:
             )
         politics = b.ask(
             "Architect",
-            "Establish institutions and one hidden mystery. Use exact existing names for leader, witness and sites. A project describes a visible change when complete.",
-            atlas.model_dump_json() + cast.model_dump_json(),
+            "Establish institutions and one hidden mystery. Use exact existing names for leader, witness and sites. A project describes a visible change when complete. Leave optional fields at defaults. Keep the truth out of public material.",
+            p.premise + "\n" + atlas.model_dump_json() + cast.model_dump_json(),
             Politics.model_construct(),
         )
+        validate_history(atlas, cast, politics)
         groups, mystery = politics.groups, politics.mystery
     else:
         for row in sections[1].splitlines():
@@ -222,6 +261,8 @@ def compile_pack(p: Premise, b: Brain) -> World:
         seed=p.seed,
         rules=Rules.model_validate_json((ROOT / "rules/core.json").read_text()),
         models=p.models,
+        creation_brief=p.premise if custom else "",
+        culture=atlas.culture if custom else Culture(),
     )
     if not custom:
         initialize(
@@ -246,8 +287,8 @@ def expand(w: World, b: Brain, destination: str) -> None:
     origin = w.pc.place
     line = b.ask(
         "Architect",
-        "Describe this new walkable site in two sentences. No encounters.",
-        f"{w.premise} Near {origin}: {destination}",
+        "Describe this new walkable site in two sentences. Respect the original setting limits. No encounters or revelations.",
+        f"{w.creation_brief}\n{w.premise} Near {origin}: {destination}",
         Line(
             text=f"The path curls around the edge of {origin}. From here you can still make out the way back."
         ),

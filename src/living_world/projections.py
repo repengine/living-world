@@ -33,6 +33,7 @@ def scene(w: World) -> dict[str, object]:
         )
     return dict(
         title=w.title,
+        culture=w.culture.model_dump(),
         when=stamp(w.at),
         player=w.player,
         calendar={n: stamp(at) for n, at in a.calendar.items()},
@@ -74,6 +75,9 @@ def scene(w: World) -> dict[str, object]:
         knowledge=[r.model_dump() for r in a.beliefs],
         news=[r.model_dump() for r in w.news],
         groups={n: g.agenda for n, g in w.groups.items()},
+        openings={
+            n: dict(place=g.site, until=stamp(g.vacancy)) for n, g in w.groups.items() if g.hiring(w.at)
+        },
         festival=w.festival,
         craft=w.craft,
         power=w.power,

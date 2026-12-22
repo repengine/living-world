@@ -368,6 +368,7 @@ function App() {
               </button>
             ))}
             <h3>Ability</h3>
+            <p>{w.culture.power_limits}</p>
             <button onClick={() => act("power", "Action")}>
               {w.power} · 1 {w.currency}
             </button>
@@ -382,6 +383,26 @@ function App() {
               travel={(dest) => act("go " + dest, "Action")}
             />
             {w.membership && <p>In service to {w.membership}</p>}
+            <p>{w.culture.technology}</p>
+            {w.culture.customs.map((custom, i) => (
+              <p key={i}>{custom}</p>
+            ))}
+            {Object.keys(w.openings).length > 0 && <h3>Paid shifts</h3>}
+            {Object.entries(w.openings).map(([name, shift]) => (
+              <section key={name}>
+                <p>
+                  {name} · {shift.place}
+                  <br />
+                  Finish by {shift.until}
+                </p>
+                <button
+                  disabled={w.place !== shift.place}
+                  onClick={() => act("contract " + name, "Action")}
+                >
+                  Work 8 hours · 5 {w.currency}
+                </button>
+              </section>
+            ))}
             <h3>Institutions</h3>
             {Object.entries(w.groups).map(([g, aim]) => (
               <p key={g}>
@@ -731,6 +752,16 @@ function App() {
                 </h2>
                 <p>{draft.premise}</p>
                 <p>{draft.detail}</p>
+                <p>{draft.culture.technology}</p>
+                <p>{draft.culture.power_limits}</p>
+                {draft.culture.customs.length > 0 && (
+                  <details>
+                    <summary>Local customs</summary>
+                    {draft.culture.customs.map((custom, i) => (
+                      <p key={i}>{custom}</p>
+                    ))}
+                  </details>
+                )}
                 <blockquote>{draft.public}</blockquote>
                 <button
                   className="primary"

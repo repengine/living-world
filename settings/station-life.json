@@ -1,4 +1,9 @@
 {
+  "culture":{
+    "technology":"A rotating station with leased air, thermal visors and short-range tugs.",
+    "power_limits":"Thermal scans show surface heat within sight. They cannot see through pressure doors.",
+    "customs":["The first crew off shift leaves coffee for the next watch.","On Spin Day the outer ring pauses work for one rotation to read the names of lost crews."]
+  },
   "seasons":["Docklight","Umbra","Long Arc","Earthrise"],
   "year":365,
   "marriages":[["Kit","Jan"]],

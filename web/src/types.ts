@@ -1,5 +1,7 @@
 export type Models = Record<string, string>;
+type Culture = { technology: string; power_limits: string; customs: string[] };
 export type Draft = {
+  culture: Culture;
   draft: string;
   title: string;
   player: string;
@@ -20,6 +22,7 @@ export type Person = {
   wares: string[];
 };
 export type World = {
+  culture: Culture;
   business: string;
   membership: string;
   allegations: string[];
@@ -54,6 +57,7 @@ export type World = {
   news: { claim: string; source: string }[];
   festival: string;
   groups: Models;
+  openings: Record<string, { place: string; until: string }>;
   models: Models;
   alive: boolean;
   ended: boolean;

@@ -317,7 +317,7 @@ class Brain:
             if saved is None:
                 raise Unavailable(f"{role} returned invalid structure. Retry.")
             if self.cache:
-                self.cache(key, saved)
+                saved = self.cache(key, saved) or saved
         with self.lock:
             self.used[key] = saved
         return schema.model_validate_json(saved)

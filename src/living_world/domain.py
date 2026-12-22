@@ -121,14 +121,19 @@ class Group(Record):
     leader: str
     agenda: str
     funds: int = Field(default=120, ge=0)
-    progress: int = 0
+    progress: int = Field(default=0, ge=0)
     site: str
     project: str
     finished: bool = False
-    supply: int = 2
-    morale: int = 2
-    strength: int = 4
+    supply: int = Field(default=2, ge=0)
+    morale: int = Field(default=2, ge=0, le=4)
+    strength: int = Field(default=4, ge=0)
     truces: list[str] = []
+    decision: str = ""
+    vacancy: int = 0
+
+    def hiring(self, at: int) -> bool:
+        return self.vacancy >= at + 8 * 3600 and self.funds >= 5
 
 
 class Item(Record):
@@ -143,6 +148,7 @@ class Letter(Record):
     recipient: str
     body: str
     due: int
+    response: bool = False
     status: Literal["in transit", "delivered", "intercepted"] = "in transit"
 
 
@@ -152,6 +158,13 @@ class Mystery(Record):
     witness: str
     rumour: str
     site: str
+
+
+class Culture(Record):
+    technology: str = ""
+    power_limits: str = ""
+    requires_shore: bool = False
+    customs: list[str] = Field(default_factory=list, max_length=8)
 
 
 class Setting(Record):
@@ -168,6 +181,7 @@ class Setting(Record):
     items: dict[str, Item]
     mystery: Mystery
     festival: str
+    culture: Culture = Culture()
 
     @model_validator(mode="after")
     def validate_graph(self) -> Self:
@@ -231,6 +245,7 @@ class World(Setting):
     letters: list[Letter] = []
     news: list[Report] = []
     models: dict[str, str] = {}
+    creation_brief: str = ""
     lived_days: int = 0
     ended: bool = False
     year_days: int = Field(default=365, ge=30, le=1000)

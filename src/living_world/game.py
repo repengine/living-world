@@ -8,7 +8,7 @@ from typing import Literal
 
 from .domain import DAY, Command, Invalid, Letter, Record, Turn, World
 from .generation import expand
-from .institutions import civic, crime, trial, witness
+from .institutions import civic, contract, crime, trial, witness
 from .mechanics import resolve
 from .providers import Brain, Line
 from .simulation import advance, here, injure, learn, observe, train
@@ -22,6 +22,7 @@ class Intent(Record):
         "promise",
         "look",
         "work",
+        "contract",
         "train",
         "search",
         "wait",
@@ -129,7 +130,7 @@ def parse(w: World, c: Command, b: Brain) -> Intent:
         Intent(verb="unknown"),
     )
 
-    if interpreted.argument.lower() == "lethal confirmed":
+    if interpreted.argument.strip().lower() == "lethal confirmed":
         raise Invalid("Explicit lethal confirmation required.")
     return interpreted
 
@@ -146,6 +147,7 @@ def endeavor(w: World, t: Turn, b: Brain, arg: str) -> None:
     packet = json.dumps(
         {
             "attempt": arg,
+            "culture": w.culture.model_dump(),
             "place": w.places[w.pc.place].detail,
             "here": here(w),
             "skills": list(w.pc.skills),
@@ -153,16 +155,29 @@ def endeavor(w: World, t: Turn, b: Brain, arg: str) -> None:
         }
     )
     role = "Adjudicator" if b.route("Adjudicator") != "local" else "Interpreter"
+    # Local free text cannot confer a change of ownership, knowledge or location.
+    routine = re.match(
+        r"^(read|rest|listen|watch|sketch|sing|whistle|sit|hum|stretch|write)\b", arg, re.I
+    )
+    hazard = re.search(
+        r"\b(broken|unstable|dangerous|slippery|burning|crumbling|flooded|storm|deadline|race)\b",
+        arg,
+        re.I,
+    )
+    if b.route(role) == "local" and not (routine or hazard):
+        raise Invalid(
+            "Describe the danger or use a specific action. An Interpreter can handle other wording."
+        )
     plan = b.ask(
         role,
-        "Classify feasibility of this personal attempt. Block changes to custody, other actors, hidden information, location or history. Use an existing skill. Explain only observable conditions, never outcomes.",
+        "Classify feasibility of this personal attempt. Use risky only for uncertain and consequential actions. Routine activities need no roll. Block changes to custody, other actors, hidden information, location or history. Use an existing skill. Explain only observable conditions, never outcomes.",
         packet,
         Approach(
-            kind="risky",
+            kind="risky" if hazard else "routine",
             skill=w.craft,
             difficulty="trained",
             situation="ordinary",
-            explanation="An untested approach.",
+            explanation="A delay here could cost you two hours.",
         ),
     )
     if plan.kind == "blocked":
@@ -229,7 +244,10 @@ def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
         theirs.feelings["affection"] = "warmed by your kindness"
         answer = "You’re welcome."
     elif not answer and re.match(r"^(hello|hi|good morning|good evening)\b", subject):
-        answer = "Good to see you again." if theirs.memories else f"Hello. I’m {name}."
+        if theirs.promises:
+            answer = f"Still good for that promise? You said, “{theirs.promises[-1]}”"
+        else:
+            answer = "Good to see you again." if theirs.memories else f"Hello. I’m {name}."
     fallback = answer or ("I couldn’t tell you." if "?" in words else "Go on. I’m listening.")
     # Ask only for delivery of authorized content, never private knowledge.
     reply = b.ask(
@@ -521,15 +539,23 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
     elif verb == "wait":
         if advance(w, t, b, duration(arg)):
             t.emit(w, "TimePassed", f"You spend {arg} at {a.place}. {site.detail}")
-    elif verb in ("work", "train"):
+    elif verb in ("work", "train", "contract"):
+        employer = exact(arg, list(w.groups)) if verb == "contract" else ""
         skill = exact(
-            arg or w.craft, list(dict.fromkeys([*a.skills, w.craft, "Fighting", "Persuasion", w.power]))
+            w.craft if employer else arg or w.craft,
+            list(dict.fromkeys([*a.skills, w.craft, "Fighting", "Persuasion", w.power])),
         )
         if any(x.severity in ("critical", "severe") for x in a.wounds):
             raise Invalid("You need treatment and rest.")
+        if employer:
+            g = w.groups[employer]
+            if g.site != a.place or not g.hiring(w.at):
+                raise Invalid("Choose an open shift here with eight hours remaining.")
         if not advance(w, t, b, 8 * 3600):
             return
-        if verb == "work":
+        if employer:
+            contract(w, t, employer)
+        elif verb == "work":
             a.coins += w.prices["shift"]
             t.emit(
                 w,
@@ -558,6 +584,8 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
                 a.known.append(w.mystery.witness)
         t.emit(w, "EvidenceExamined", text)
     elif verb == "power":
+        if w.culture.requires_shore and not site.shore:
+            raise Invalid("This ability requires a shoreline.")
         if a.coins < 1:
             raise Invalid("You lack the necessary supplies.")
         a.coins -= 1
@@ -644,6 +672,7 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
     frame = json.dumps(
         {
             "pace": pace,
+            "culture": w.culture.model_dump(),
             "background": w.pc.occupation,
             "context_only_do_not_reenact": w.pc.experiences,
             "time": f"Day {w.day}, {w.at % DAY // 3600:02d}:{w.at % 3600 // 60:02d}",

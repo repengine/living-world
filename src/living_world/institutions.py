@@ -32,6 +32,47 @@ def investments(w: World, t: Turn, bids: dict[str, int]) -> None:
     w.prices["shift"] = 4 if w.stock <= 4 else 3
 
 
+def policy(w: World, t: Turn, votes: dict[str, int]) -> None:
+    """A completed project leaves an institution with a continuing public role."""
+    names = sorted(votes)
+    if not names:
+        return
+    start = (w.lived_days // 7) % len(names)
+    for n in names[start:] + names[:start]:
+        g = w.groups[n]
+        vote = votes[n]
+        decision = "keeps its reserves"
+        if vote == 1 and g.funds >= 2 and w.stock and g.supply < 6:
+            g.funds -= 2
+            g.supply += 1
+            w.stock -= 1
+            decision = "buys supplies on the open market"
+        elif vote == 2 and g.supply and w.stock < 24:
+            g.supply -= 1
+            w.stock += 1
+            g.morale = min(4, g.morale + 1)
+            w.prices["rent"] = max(4, w.prices["rent"] - 1)
+            decision = "opens its stores to local families"
+        elif vote == 3 and g.funds >= 5:
+            g.vacancy = w.at + DAY * 7
+            decision = f"offers one shift at {g.site} for five {w.currency}"
+        if g.decision != decision and vote and decision != "keeps its reserves":
+            notice(w, t, "PublicNotice", n, f"{n} {decision}.")
+        g.decision = decision
+        t.emit(w, "FactionDecision", f"{n} {decision}.", n, [])
+
+
+def contract(w: World, t: Turn, name: str) -> None:
+    g = w.groups[name]
+    if g.vacancy < w.at or g.funds < 5 or g.site != w.pc.place:
+        raise Invalid("This shift is unavailable. Check the workplace and the posting date.")
+    g.vacancy = 0
+    g.funds -= 5
+    w.pc.coins += 5
+    g.morale = min(4, g.morale + 1)
+    t.emit(w, "Contract", f"You complete a shift for {name} and take home five {w.currency}.")
+
+
 def monthly(w: World, t: Turn) -> None:
     # Conditions in the wider region are only heard through dated bulletins.
     if w.lived_days % 30:

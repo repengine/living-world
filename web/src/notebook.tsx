@@ -187,7 +187,10 @@ export function Reference() {
       "join Harbour Guild · help Harbour Guild · supply Harbour Guild · petition Council of Nine · negotiate Council of Nine · battle Council of Nine",
     ],
     ["Time", "wait 3 days · arrange 2 hours for lunch"],
-    ["Danger", "fight · persuade · treat · trial · attempt climb the wall"],
+    [
+      "Danger",
+      "fight · persuade · treat · trial · attempt cross a broken beam",
+    ],
   ];
   return (
     <section>

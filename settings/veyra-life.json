@@ -1,4 +1,10 @@
 {
+  "culture":{
+    "technology":"Sail and oar, bronze tools, wax tablets and fired clay.",
+    "requires_shore":true,
+    "power_limits":"A tide hearer needs a surface that touches the water. The sound reveals a current, never a name or a future event.",
+    "customs":["A blue cord on a door asks visitors to bring news of someone at sea before speaking of business.","At the First Lanterns, each household floats two lamps for its missing sailors. One goes out with the ebb and the other stays beside the door."]
+  },
   "seasons":["Spring","Summer","Autumn","Winter"],
   "year":365,
   "marriages":[["Iria","Tovan"],["Leto","Pela"]],

@@ -16,7 +16,7 @@ def out(**obj):
     print(json.dumps(obj),flush=True)
 if sys.argv[0].endswith('claude'):
     if "auth" in sys.argv:
-        out(loggedIn=True, authMethod="claude.ai")
+        out(loggedIn=True, authMethod=os.environ.get("CLAUDE_TEST_AUTH","claude.ai"))
     elif "--input-format" in sys.argv:
         out(response={"response":{"models":[{"value":"opus"}]}})
     else:
@@ -50,6 +50,9 @@ def test_provider_wire(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert providers.catalog() == {"claude": ["opus"], "codex": ["small"]}
     for client in (ROUTE, "claude/opus/high"):
         assert json.loads(providers.invoke(client, "prompt"))["text"] == "answer"
+    monkeypatch.setenv("CLAUDE_TEST_AUTH", "api_key")
+    with pytest.raises(Unavailable, match="Claude needs a subscription"):
+        providers.invoke("claude/opus/high", "prompt")
     monkeypatch.setenv("TEST_STATUS", "failed")
     with pytest.raises(Unavailable):
         providers.invoke(ROUTE, "prompt")
@@ -245,3 +248,99 @@ def test_scene_review_and_dialogue(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert "resolved-by-engine" in prompts[-1] and '"seed"' not in prompts[-1]
     monkeypatch.setattr(providers, "invoke", lambda *args: pytest.fail("live model during replay"))
     assert s.replay("review") == 3
+
+
+def test_pause_during_response(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = Store(tmp_path)
+    s.preview(Premise(name="Fern", models={"Narrator": ROUTE}), "case")
+
+    def pause(route: str, prompt: str) -> str:
+        s.pause("opening:case", True)
+        return '{"text":"You step onto the quay."}'
+
+    monkeypatch.setattr(providers, "invoke", pause)
+    with pytest.raises(Unavailable):
+        s.approve("case")
+    assert s.pending()[0]["completed"] == 1
+    monkeypatch.setattr(providers, "invoke", lambda *args: pytest.fail("duplicate call"))
+    assert "step onto" in str(Store(tmp_path).resume("opening:case"))
+
+
+def test_hidden_generation_validation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = json.loads(Path("tests/fixtures/glass-chain.json").read_text())
+    s = Store(tmp_path)
+    for failure in ("reveal", "households", "contract", "shore", "need_shore"):
+        atlas, cast, politics = json.loads(json.dumps(fixture))
+        if failure == "reveal":
+            atlas["premise"] = politics["mystery"]["truth"]
+        elif failure == "households":
+            for resident in cast["people"].values():
+                resident["household"] = "Everyone"
+        elif failure == "contract":
+            next(iter(politics["groups"].values()))["vacancy"] = 42
+        elif failure == "need_shore":
+            atlas["culture"] = {"requires_shore": True}
+        else:
+            atlas["shores"] = ["Nowhere"]
+        from unittest.mock import Mock
+
+        monkeypatch.setattr(
+            providers, "invoke", Mock(side_effect=[json.dumps(x) for x in (atlas, cast, politics)])
+        )
+        with pytest.raises(Invalid):
+            s.preview(
+                Premise(name="Fern", setting="Custom", premise="Glass", models={"Architect": ROUTE}),
+                failure,
+            )
+        assert not s.pending() and not s.list()
+
+
+def test_interrupted_winter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = Store(tmp_path)
+    s.preview(Premise(name="Nell"), "year")
+    s.approve("year")
+    s.command("year", Command(text="wait 280 days", revision=0, key="autumn"))
+    s.command("year", Command(text="configure", revision=1, key="roles", models={"Faction": ROUTE}))
+
+    def decision(route: str, prompt: str) -> str:
+        packet = json.loads(prompt[prompt.index("{") :])
+        data = json.loads(packet["evidence"])
+        assert "Faction" == packet["role"] and "Sel insured" not in prompt
+        if data["day"] >= 309:
+            raise Unavailable("Interrupted connection")
+        return '{"choice":2}'
+
+    monkeypatch.setattr(providers, "invoke", decision)
+    with pytest.raises(Unavailable):
+        s.command("year", Command(text="wait 3 months", revision=2, key="winter"))
+    assert s.view("year")["revision"] == 2 and s.pending()[0]["completed"] == 12
+    restored = Store(tmp_path)
+
+    def next_vote(route: str, prompt: str) -> str:
+        data = json.loads(json.loads(prompt[prompt.index("{") :])["evidence"])
+        assert data["day"] >= 309
+        return '{"choice":1}'
+
+    monkeypatch.setattr(providers, "invoke", next_vote)
+    assert restored.resume("year:winter")["revision"] == 3
+    monkeypatch.setattr(providers, "invoke", lambda *args: pytest.fail("live replay"))
+    assert restored.replay("year") == 3
+
+
+def test_database_rollback(tmp_path: Path) -> None:
+    import sqlite3
+
+    s = Store(tmp_path)
+    s.preview(Premise(name="Orla"), "case")
+    s.approve("case")
+    with s.connect() as db:
+        db.execute(
+            "CREATE TRIGGER fail BEFORE INSERT ON history BEGIN SELECT RAISE(ABORT, 'test fault'); END"
+        )
+    with pytest.raises(sqlite3.IntegrityError):
+        s.command("case", Command(text="fight", target="Iria", key="turn", revision=0))
+    assert s.view("case")["revision"] == 0
+    with s.connect() as db:
+        db.execute("DROP TRIGGER fail")
+    assert Store(tmp_path).resume("case:turn")["revision"] == 1
+    assert s.replay("case") == 1
