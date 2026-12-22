@@ -6,11 +6,12 @@ import json
 import re
 from typing import Literal
 
-from .domain import DAY, Command, Invalid, Letter, Record, Turn, World
+from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
 from .generation import expand
 from .institutions import civic, contract, crime, trial, witness
 from .mechanics import resolve
 from .providers import Brain, Line
+from .pursuits import visible_activity
 from .simulation import advance, here, injure, learn, observe, train
 from .society import bond, personal_project
 
@@ -215,18 +216,25 @@ def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
     mine = w.pc.tie(name)
     subject = words.casefold()
     answer = ""
+    testimony = False
     if re.search(
         r"\b(news|heard|fleet|tender|register|ledger|evidence|ships?|pilots?|rumou?rs?)\b", subject
     ):
-        knows = any(r.claim == w.mystery.clue for r in w.pc.beliefs)
-        if name == w.mystery.witness and knows:
-            learn(w, w.player, w.mystery.truth, name, True)
+        if name == w.mystery.witness and w.has_evidence():
+            if w.rules.version == "3":
+                testimony = True
+            else:
+                learn(w, w.player, w.mystery.truth, name, True)
             answer = w.mystery.truth
         else:
             report = w.news[-1].claim if "news" in subject or w.inquiry else w.mystery.rumour
             answer = f"All I’ve heard is this. {report}"
     if "how have you" in subject or "how are you" in subject:
         answer = a.milestones[-1] if a.milestones else f"Keeping busy at {a.work}."
+        if a.pursuit and a.pursuit.efforts == 4:
+            answer = a.pursuit.recollection
+        elif a.pursuit and a.pursuit.efforts:
+            answer = f"I’ve been spending my free hours at {a.pursuit.site}. I’m working on something of my own."
     if "heard about me" in subject and a.reputation.get(w.player):
         answer = a.reputation[w.player][-1]
     if re.search(r"\b(work|job|trade)\b", subject):
@@ -267,6 +275,12 @@ def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
         ),
         Line(text=fallback),
     ).text
+    if testimony and answer == w.mystery.truth:
+        # The witness's exact words must reach the player for a petition to rely on them.
+        if answer not in reply:
+            reply = answer
+        if not w.has_testimony():
+            w.pc.beliefs.append(Report(claim=answer, source=name, when=w.at, status="established"))
     exchange = f"“{words}”\n\n{name} answers, “{reply}”"
     for tie in (mine, theirs):
         tie.memories.append(exchange)
@@ -417,7 +431,11 @@ def direct(w: World, t: Turn, b: Brain, c: Command) -> None:
 def arrive(w: World, t: Turn, site: str) -> None:
     w.pc.place = site
     observe(w)
-    t.emit(w, "CharacterTravelled", f"You reach {site}. {w.places[site].detail}")
+    t.emit(
+        w,
+        "CharacterTravelled",
+        f"You reach {site}. {w.places[site].detail} {visible_activity(w)}".strip(),
+    )
 
 
 def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
@@ -519,7 +537,7 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         else:
             endeavor(w, t, b, arg)
     elif verb == "look":
-        text = site.detail
+        text = (site.detail + " " + visible_activity(w)).strip()
         if arg in w.items and w.items[arg].holder == w.player:
             text = w.items[arg].detail
         t.emit(w, "Observation", text)

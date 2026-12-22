@@ -31,13 +31,15 @@ class Record(BaseModel):
 
 
 def digest(obj: Record) -> str:
-    return hashlib.sha256(
-        json.dumps(obj.model_dump(), sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
+    return content_digest(obj.model_dump())
+
+
+def content_digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 class Rules(Record):
-    version: str
+    version: Literal["1", "2", "3"]
     sides: int
     success: int
     mixed: int
@@ -77,6 +79,14 @@ class Wound(Record):
     treated: bool = False
 
 
+class Pursuit(Record):
+    site: str
+    activity: str
+    change: str
+    recollection: str
+    efforts: int = Field(default=0, ge=0, le=4)
+
+
 class Person(Record):
     occupation: str
     place: str
@@ -106,6 +116,7 @@ class Person(Record):
     kin: dict[str, str] = {}
     partner: str = ""
     personal_progress: int = 0
+    pursuit: Pursuit | None = None
     milestones: list[str] = []
     calendar: dict[str, int] = {}
     reputation: dict[str, list[str]] = {}
@@ -211,6 +222,7 @@ class Setting(Record):
         for name, p in self.people.items():
             if (
                 not {p.place, p.home, p.work} <= seen
+                or (p.pursuit and p.pursuit.site not in seen)
                 or name in p.ties
                 or not p.ties.keys() <= self.people.keys()
                 or not set(p.known) <= self.people.keys()
@@ -262,6 +274,24 @@ class World(Setting):
     @property
     def day(self) -> int:
         return self.at // DAY + 1
+
+    def has_evidence(self) -> bool:
+        return any(
+            r.claim == self.mystery.clue
+            and (self.rules.version != "3" or r.status == "witnessed" and r.source == self.mystery.site)
+            for r in self.pc.beliefs
+        )
+
+    def has_testimony(self) -> bool:
+        return any(
+            r.claim == self.mystery.truth
+            and (
+                self.rules.version != "3"
+                or r.status == "established"
+                and r.source == self.mystery.witness
+            )
+            for r in self.pc.beliefs
+        )
 
 
 class Check(Record):

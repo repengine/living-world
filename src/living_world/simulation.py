@@ -9,6 +9,7 @@ from .domain import DAY, Invalid, Letter, Report, Turn, World, Wound
 from .institutions import investments, monthly, policy
 from .mechanics import draw
 from .providers import Brain, Decision, Line
+from .pursuits import DailyChoice, options, preference, pursue
 from .society import family_event, remembrance
 
 
@@ -115,14 +116,20 @@ def death(w: World, t: Turn, name: str) -> None:
 
 def decide(w: World, t: Turn, b: Brain) -> None:
     jobs: list[tuple[str, str, str, int]] = []
+    plans: dict[str, dict[int, str]] = {}
     for n, a in w.people.items():
         if a.alive and a.age >= 16 and n != w.player and (a.principal or w.lived_days % 7 == 0):
+            if w.rules.version == "3":
+                plans[n] = options(w, n)
+                default = preference(a, plans[n], draw(w, "background", 5) - 1)
+            else:
+                default = draw(w, "background", 4) - 1
             jobs.append(
                 (
                     "Character",
                     n,
                     actor_view(w, n) if b.route("Character") != "local" else "",
-                    draw(w, "background", 4) - 1,
+                    default,
                 )
             )
     for n, g in w.groups.items():
@@ -153,6 +160,18 @@ def decide(w: World, t: Turn, b: Brain) -> None:
 
     def choose(job: tuple[str, str, str, int]) -> int:
         role, name, view, default = job
+        if role == "Character" and name in plans:
+            available = dict(plans[name])
+            if 2 in available:
+                available[2] = "visit " + available[2] + " at home"
+            decision = b.ask(
+                role,
+                "Consider your personal aims, relationships and the reliability of each report. Choose one available number. "
+                + json.dumps(available),
+                view,
+                DailyChoice(choice=default),
+            )
+            return decision.choice if decision.choice in plans[name] else default
         choices = (
             "0 work, 1 stay home, 2 visit a known person, 3 pass along a report to a colleague"
             if role == "Character"
@@ -172,13 +191,22 @@ def decide(w: World, t: Turn, b: Brain) -> None:
     visits: list[tuple[str, str]] = []
     bids: dict[str, int] = {}
     policies: dict[str, int] = {}
+    pursuing: list[str] = []
     for (role, n, _, _), vote in zip(jobs, votes, strict=True):
         if role == "Character":
             a = w.people[n]
+            if vote == 4:
+                assert a.pursuit
+                a.place = a.pursuit.site
+                pursuing.append(n)
+                continue
             friends = [x for x in a.known if w.people[x].alive]
             friend = friends[w.day % len(friends)] if friends else n
+            if vote == 2 and n in plans:
+                friend = plans[n][2]
             a.plan = ("work", "rest", "visit", "talk")[vote]
-            a.place = [a.work, a.home, origins[friend], a.work][vote]
+            visit = w.people[friend].home if n in plans else origins[friend]
+            a.place = [a.work, a.home, visit, a.work][vote]
             if vote == 0:
                 a.coins += 1
                 remembrance(w, t, n)
@@ -193,6 +221,8 @@ def decide(w: World, t: Turn, b: Brain) -> None:
             policies[n] = vote
         else:
             bids[n] = (0, 1, 1, 2)[vote]
+    for actor in pursuing:
+        pursue(w, t, actor)
     investments(w, t, bids)
     policy(w, t, policies)
     for visitor, host in visits:
@@ -301,6 +331,8 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
             for n, a in w.people.items():
                 if a.alive and n != w.player:
                     a.place = a.home
+                    if a.plan == "personal project":
+                        a.plan = "rest"
         # Meeting someone changes tomorrow's plans even in a single long skip.
         observe(w)
         if stop and interrupt:

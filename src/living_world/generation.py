@@ -14,6 +14,7 @@ from .domain import (
     Person,
     Place,
     Premise,
+    Pursuit,
     Record,
     Report,
     Rules,
@@ -48,6 +49,7 @@ class Resident(Record):
     greeting: str
     biography: str
     appearance: str = ""
+    pursuit: Pursuit | None = None
 
 
 class Cast(Record):
@@ -77,6 +79,9 @@ def validate_history(atlas: Atlas, cast: Cast, politics: Politics) -> None:
         mystery.rumour,
         *(a.greeting for a in cast.people.values()),
         *(a.appearance for a in cast.people.values()),
+        *(a.pursuit.change for a in cast.people.values() if a.pursuit),
+        *(a.pursuit.activity for a in cast.people.values() if a.pursuit),
+        *(a.pursuit.recollection for a in cast.people.values() if a.pursuit),
         *(g.agenda for g in politics.groups.values()),
         *(g.project for g in politics.groups.values()),
     ]
@@ -93,6 +98,8 @@ def validate_history(atlas: Atlas, cast: Cast, politics: Politics) -> None:
         for g in politics.groups.values()
     ):
         raise Invalid("New institutions must start with an open project.")
+    if any(a.pursuit and a.pursuit.efforts for a in cast.people.values()):
+        raise Invalid("Personal projects must start uncompleted.")
 
 
 def compile_pack(p: Premise, b: Brain) -> World:
@@ -153,7 +160,7 @@ def compile_pack(p: Premise, b: Brain) -> World:
         role = "Character Author" if b.route("Character Author") != "local" else "Architect"
         cast = b.ask(
             role,
-            "Create 20 distinct residents from three or more interconnected households. Use exact location names for home and work. Give each a personal ambition. Exclude the player.",
+            "Create 20 distinct residents from three or more interconnected households. Use exact location names for home, work and pursuit sites. Give each a personal ambition and the first six a pursuit with an observable activity, a lasting visible change to the site and a first-person recollection on completion. Start efforts at zero. Exclude the player.",
             p.premise + "\n" + atlas.model_dump_json(),
             Cast.model_construct(people={}),
         )
@@ -169,6 +176,13 @@ def compile_pack(p: Premise, b: Brain) -> World:
                 greeting=entry.greeting,
                 history=entry.biography,
                 appearance=entry.appearance,
+                pursuit=entry.pursuit
+                or Pursuit(
+                    site=entry.work,
+                    activity=f"{name} works on a personal commission.",
+                    change=f"A small dedication to {name} marks the finished commission.",
+                    recollection=f"I finished that commission at {entry.work}.",
+                ),
             )
         politics = b.ask(
             "Architect",
@@ -195,6 +209,15 @@ def compile_pack(p: Premise, b: Brain) -> World:
         for entry_line in (ROOT / "settings" / f"{pack}-appearances.txt").read_text().splitlines():
             resident, appearance = entry_line.split("|", 1)
             people[resident].appearance = appearance
+        for row in (ROOT / "settings" / f"{pack}-pursuits.txt").read_text().splitlines():
+            resident, site, activity, change, recollection = row.split("|")
+            if people[resident].pursuit:
+                raise Invalid("Duplicate personal project.")
+            people[resident].pursuit = Pursuit(
+                site=site, activity=activity, change=change, recollection=recollection
+            )
+        if any(not a.pursuit for a in people.values()):
+            raise Invalid("Missing personal project.")
         for row in sections[2].splitlines():
             group, leader, agenda, site, project = row.split("|")
             groups[group] = Group(leader=leader, agenda=agenda, site=sites[int(site)], project=project)

@@ -144,13 +144,12 @@ def remembrance(w: World, t: Turn, name: str) -> None:
     if a.personal_progress == 6:
         detail = f"I finally found someone willing to help with my plans. We met at {a.work}."
         a.milestones.append(detail)
-        a.skills[a.occupation] = min(4, a.skills[a.occupation] + 1)
+        a.skills[a.occupation] = min(4, a.skills.get(a.occupation, 0) + 1)
         t.emit(w, "PersonalMilestone", detail, name, [name])
     elif a.personal_progress == 15:
         a.milestones.append(f"I have been working toward this for weeks. {a.goal}.")
-        a.tie(w.player).feelings.setdefault(
-            "respect", "recognizes shared experience"
-        ) if w.player in a.known else None
+        if w.player in a.known:
+            a.tie(w.player).feelings.setdefault("respect", "recognizes shared experience")
         t.emit(w, "AmbitionAdvanced", a.goal, name, [name])
 
 

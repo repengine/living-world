@@ -1,0 +1,6 @@
+Kit|Air Plant|Kit holds a strip of foil to the third compressor’s inlet.|A new bypass keeps air moving to the lower ring during repairs.|The bypass holds even when we shut down the third unit.
+Aven|Survey Office|Aven pins the berth invoices to a board in date order.|A copy of the revised berth agreement hangs by the desk.|They renewed the contract for one orbit.
+Rin|Relay|Rin solders a fine copper lead to a cracked socket.|A green lamp on the relay signals an open channel home.|I heard my father’s voice for the first time in months.
+Jan|Lower Ring|Jan unpacks folded splints from a pressure case.|A medical cot now occupies the back of the ring shelter.|We’re taking patients on the lower ring again.
+Dov|Air Plant|Dov checks a practice weld with a small mirror.|The repair roster lists Dov for the evening watch.|I made the crew. I start at sundown.
+Noor|Dock Nine|Noor filters the static from a recording of a docking call.|A new receiver scans the emergency band above the berth.|I got a receiver on the rescue frequency. Now we listen.

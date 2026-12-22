@@ -116,10 +116,9 @@ def civic(w: World, t: Turn, verb: str, group: str) -> None:
     g = w.groups[group]
     pc = w.pc
     if verb == "petition":
-        evidence = [r.claim for r in pc.beliefs]
-        if w.mystery.clue not in evidence:
+        if not w.has_evidence():
             raise Invalid("A petition requires evidence you can produce.")
-        if w.mystery.truth not in evidence:
+        if not w.has_testimony():
             t.emit(w, "Petition", f"{group} needs a witness to corroborate your evidence.")
             return
         if w.inquiry:

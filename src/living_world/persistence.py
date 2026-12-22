@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from .domain import Command, Invalid, Premise, Turn, World, digest
+from .domain import Command, Invalid, Premise, Turn, World, content_digest, digest
 from .game import play, present
 from .generation import compile_pack
 from .projections import record, scene
@@ -437,7 +437,11 @@ class Store:
                     present(w, turn, b, c.pace)
                     if turn != Turn.model_validate_json(zlib.decompress(row["turn"])):
                         raise Invalid("Event divergence.")
-                if digest(w) != row["checksum"] or digest(unpack(row["world"])) != row["checksum"]:
+                # Authenticate the original payload before applying new optional field defaults.
+                raw = zlib.decompress(row["world"])
+                if content_digest(json.loads(raw)) != row["checksum"] or w != World.model_validate_json(
+                    raw
+                ):
                     raise Invalid("State divergence.")
                 last = row["rev"]
             return last

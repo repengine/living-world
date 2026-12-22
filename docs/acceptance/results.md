@@ -1,6 +1,6 @@
 # V4 verification record
 
-The current build is a playable development version on `v4/living-world`. Phases 0 through 7 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
+The current build is a playable development version on `v4/living-world`. Phases 0 through 10 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
 
 ## Reproducible evidence
 
@@ -40,3 +40,10 @@ Veyra, branch `winter`, seed 173, Codex gpt-6.2-sol at low effort for Narrator a
 The first encounter uses the saved-branch return scenario in `test_return_on_a_branch`. The player speaks, makes a promise, travels, bookmarks, advances one month and opens a separate branch at the bookmark. Iria recalls the exact promise. The two timelines replay independently after the obligation is honoured on one branch.
 
 On branch `winter-v2` the same client and settings resumed eight saved answers from a second process. The fresh narration correctly located the festival five days earlier. The winter turn contained 49 accepted answers. Both databases replayed offline through revision 6. A second observer initially misidentified a job in another process as idle. Progress now also checks the cross-process lock.
+
+## Daily decisions and discovery
+
+- `test_beliefs_change_same_day_decision` fixes seed 6 and changes only Iria’s certainty about one report. She discusses it in one run and pays for a session at her yard in the other. Both runs consume identical random streams.
+- `test_see_an_ambition_and_return_a_month_later` enters the Boat Yard during work on a cedar rib, leaves for a month, sees the completed skiff and asks Iria how she has been. Her recollection stays private until the conversation.
+- `test_promise_and_false_accusation` recalls a letter, returns to an old promise, investigates the pilot accusation, obtains direct testimony and challenges the public account. A separate test tries to substitute quoted rumours for physical evidence.
+- Both time-spanning scenarios replay from the accepted database. Both earlier winter databases also replay with the additional optional project fields.

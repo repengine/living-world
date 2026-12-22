@@ -69,31 +69,31 @@ Make a playable encounter.
 - [x] Browser test and live reading.
 - [x] Talk, promise, leave, restore and return. Verified in a focused scenario.
 
-## Phase 8 — Cognition [Active]
+## Phase 8 — Cognition [Complete]
 
 Give people independent motives.
 
 - [x] Model identity, disposition, memory and action.
-- [ ] Check distinct decisions from different beliefs.
-- [ ] Meet someone pursuing a private goal.
+- [x] Check distinct decisions from different beliefs.
+- [x] Meet someone pursuing a private goal.
 
-## Phase 9 — Simulation [In progress]
+## Phase 9 — Simulation [Complete]
 
 Let the world move.
 
 - [x] Advance routines, appointments, agents and travel.
 - [x] Compare stepped and uninterrupted time.
-- [ ] Leave for a month and inspect the changes.
+- [x] Leave for a month and inspect the changes.
 
-## Phase 10 — Knowledge [In progress]
+## Phase 10 — Knowledge [Complete]
 
 Make discovery and relationships matter.
 
 - [x] Route reports, evidence, trust and recollections.
 - [x] Test secrets, rumours and delayed letters.
-- [ ] Resolve an old promise and investigate a false claim.
+- [x] Resolve an old promise and investigate a false claim.
 
-## Phase 11 — Conflict [In progress]
+## Phase 11 — Conflict [Active]
 
 Survive and grow.
 
