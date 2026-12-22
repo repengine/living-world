@@ -4,15 +4,40 @@ from __future__ import annotations
 
 import argparse
 import json
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from living_world.domain import Command, Premise, World
+from living_world.domain import Command, Premise, Turn, World
+from living_world.game import anchored_scene, observations
 from living_world.persistence import Store, unpack
+from living_world.projections import scene
 from living_world.providers import validate_models
 from living_world.simulation import here
 
 CASES = {"apprentice": 100, "council": 100, "duelist": 100, "custom": 100, "station": 50}
+REQUIRED = {
+    "apprentice": {"PromiseKept", "LoanMade", "LoanRepaid", "LetterDelivered", "ProjectCompleted"},
+    "council": {
+        "LetterIntercepted",
+        "EvidenceExamined",
+        "Petition",
+        "Hearing",
+        "Conflict",
+        "Residence",
+    },
+    "duelist": {
+        "InjurySustained",
+        "Treatment",
+        "Recovery",
+        "Lesson",
+        "Landfall",
+        "Captivity",
+        "Escape",
+    },
+    "custom": {"SharedMeal", "LetterDelivered", "Residence", "ProjectCompleted"},
+    "station": {"LetterIntercepted", "Hearing", "Inspection", "Settlement", "ProjectCompleted"},
+}
 
 
 def premise(case: str, route: str, architect: str) -> Premise:
@@ -224,8 +249,63 @@ def scenario(case: str, w: World, i: int) -> Command:
     )
 
 
-def run(root: Path, case: str, route: str, architect: str) -> None:
+def audit(db: Store, case: str, p: Premise) -> None:
+    """Check observed results as well as repeatability. Never start a model during this pass."""
+    count = CASES[case]
+    assert not db.pending() and db.replay(case) == count
+    seen: set[str] = set()
+    previous: World | None = None
+    changed_home = False
+    answers = 0
+    with db.connect() as conn:
+        for row in conn.execute("SELECT * FROM history WHERE branch=? ORDER BY rev", (case,)):
+            w = unpack(row["world"])
+            assert (w.player, w.seed, w.models) == (p.name, p.seed, p.models)
+            rev = row["rev"]
+            if previous:
+                assert scenario(case, previous, rev - 1) == Command.model_validate_json(row["cmd"])
+                changed_home |= w.pc.home != previous.pc.home
+            replies = json.loads(row["answers"])
+            if p.models["Narrator"] != "local":
+                assert replies, (case, rev, "missing live response")
+            answers += len(replies)
+            turn = Turn.model_validate_json(zlib.decompress(row["turn"]))
+            events = turn.visible(w)
+            seen.update(e.kind for e in events)
+            if not w.has_testimony() and not w.inquiry:
+                public = turn.line + " " + json.dumps(scene(w), ensure_ascii=False)
+                assert w.mystery.truth.casefold() not in public.casefold(), (
+                    case,
+                    rev,
+                    "early disclosure",
+                )
+            if anchored_scene(w, turn):
+                assert observations(w, turn) in turn.line, (case, rev, "missing event")
+            if previous and any(e.kind == "Authored" for e in events):
+                assert w.streams.get("action") == previous.streams.get("action")
+            if case == "duelist" and rev == 1:
+                assert any(e.check and e.check.result == "setback" for e in events)
+            previous = w
+    assert previous and REQUIRED[case] <= seen, (case, REQUIRED[case] - seen)
+    if case in {"station", "council"}:
+        assert previous.inquiry and previous.letters[0].status == "intercepted"
+    if case == "station":
+        assert previous.dispute and previous.dispute.mediated
+    if case in {"custom", "council"}:
+        assert changed_home
+    if case == "custom":
+        assert previous.creation_brief == p.premise and len(previous.people) >= 21
+    print(
+        case, "replayed", count, "turns,", answers, "recorded responses, day", previous.day, flush=True
+    )
+
+
+def run(root: Path, case: str, route: str, architect: str, audit_only: bool = False) -> None:
     folder = root / case
+    if audit_only and not (
+        (folder / "world.sqlite3").is_file() and (folder / "scenario.json").is_file()
+    ):
+        raise ValueError("No saved run to audit.")
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     identity = folder / "scenario.json"
     p = premise(case, route, architect)
@@ -237,6 +317,9 @@ def run(root: Path, case: str, route: str, architect: str) -> None:
     else:
         identity.write_text(p.model_dump_json())
     db = Store(folder)
+    if audit_only:
+        audit(db, case, p)
+        return
     if not db.list():
         db.preview(p, case)
         db.approve(case)
@@ -251,16 +334,9 @@ def run(root: Path, case: str, route: str, architect: str) -> None:
         assert view["revision"] == i + 1
         if (i + 1) % 10 == 0:
             print(case, i + 1, flush=True)
-    assert db.replay(case) == count and not db.pending()
-    with db.connect() as conn:
-        rows = conn.execute(
-            "SELECT rev,answers FROM history WHERE branch=? ORDER BY rev", (case,)
-        ).fetchall()
-    if route != "local":
-        assert len(rows) == count + 1 and all(json.loads(r["answers"]) for r in rows)
+    audit(db, case, p)
     transcript = db.view(case)["history"]
     (folder / "read.json").write_text(json.dumps(transcript, indent=2, ensure_ascii=False))
-    print(case, "replayed", count, "turns", flush=True)
 
 
 def main() -> None:
@@ -268,6 +344,9 @@ def main() -> None:
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--narrator", required=True)
     parser.add_argument("--architect", default="local")
+    parser.add_argument(
+        "--audit-only", action="store_true", help="Check existing runs offline without advancing them."
+    )
     parser.add_argument("cases", choices=CASES, nargs="+")
     args = parser.parse_args()
     validate_models({"Narrator": args.narrator, "Architect": args.architect})
@@ -275,7 +354,8 @@ def main() -> None:
         parser.error("Use each case once.")
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [
-            pool.submit(run, args.directory, k, args.narrator, args.architect) for k in args.cases
+            pool.submit(run, args.directory, k, args.narrator, args.architect, args.audit_only)
+            for k in args.cases
         ]
         for future in futures:
             future.result()

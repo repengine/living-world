@@ -14,4 +14,4 @@ Keep each capability with one owner. Depend inward from transport to application
 
 ## Delivery
 Use typed Python 3.12+, strict mypy, Ruff, strict TypeScript and accessible controls. Test rules, boundaries, failures, migrations and browser behavior. Keep automated tests offline, coverage at least 90% and live acceptance separate. Run make ci from this directory. Exercise representative long advances before optimizing. Avoid speculative infrastructure.
-Update ROADMAP.md and the relevant system notes with behavior changes. Keep one active phase. Commit small coherent changes on v4 branches. Mark a milestone complete and tag it only with passing evidence. Never include personal campaigns, provider logs or credentials in commits.
+Update ROADMAP.md and the relevant system notes with behavior changes. Keep the first unfinished phase active until every phase is complete. Commit small coherent changes on v4 branches. Mark a milestone complete and tag it only with passing evidence. Never include personal campaigns, provider logs or credentials in commits.

@@ -5,14 +5,31 @@ import re
 from pathlib import Path
 
 
+def check_phases(roadmap: str) -> None:
+    sections = re.split(r"^## Phase ", roadmap, flags=re.M)[1:]
+    assert len(sections) == 21
+    pending = False
+    for n, section in enumerate(sections):
+        title, body = section.split("\n", 1)
+        assert title.startswith(f"{n} — ")
+        tasks = re.findall(r"^- \[([x ])\] .+", body, re.M)
+        assert tasks, title
+        if title.endswith("[Complete]"):
+            assert not pending and all(mark == "x" for mark in tasks), title
+        elif pending:
+            assert title.endswith("[In progress]"), title
+        else:
+            assert title.endswith("[Active]"), title
+            pending = True
+    assert roadmap.count("[Active]") == int(pending)
+
+
 def validate() -> None:
-    roadmap = Path("ROADMAP.md").read_text()
-    assert [int(n) for n in re.findall(r"^## Phase (\d+)", roadmap, re.M)] == list(range(21))
-    assert roadmap.count("[Active]") == 1
+    check_phases(Path("ROADMAP.md").read_text())
     instructions = Path("AGENTS.md").read_text()
     for term in ("90%", "mypy", "Ruff", "Direction", "replay", "one owner"):
         assert term.lower() in instructions.lower(), term
-    for path in [*Path("docs").rglob("*.md"), Path("README.md")]:
+    for path in [*Path("docs").rglob("*.md"), *Path(".").glob("*.md")]:
         for link in re.findall(r"\]\(([^)]+)\)", path.read_text()):
             assert (path.parent / link).is_file(), link
     for path in Path("src").rglob("*.py"):

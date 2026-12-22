@@ -977,7 +977,7 @@ function App() {
                 {game.history.map((h) => (
                   <div key={h.revision}>
                     {h.input && <div className="input">{h.input}</div>}
-                    <p>{h.line}</p>
+                    <p>{h.reading || h.line}</p>
                     {h.checks.map((check, i) => (
                       <button
                         key={i}

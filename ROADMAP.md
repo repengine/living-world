@@ -2,7 +2,7 @@
 
 Each phase depends on its predecessor. A checked phase requires the test and play evidence below. Development may explore later features before their formal acceptance.
 
-The live Codex recovery run and the return visit passed. Live Claude Code testing remains TBD at the owner's request and is deferred from acceptance. Later phases have working features and open play scenarios. A checked task records only the stated evidence. See [verification results](docs/acceptance/results.md) for the distinction between live play and scripted cases.
+All 21 phases have passed the first playable release criteria. Live Claude Code testing remains TBD at the owner's request. See [verification results](docs/acceptance/results.md) for the exact live roles, scripted campaigns, observations and limitations, and [release trials](docs/acceptance/campaigns.md) to repeat the checks.
 
 ## Phase 0 — Initialization [Complete]
 
@@ -167,11 +167,12 @@ Return confidently after interruption.
 - [x] Reconnect and finish a simulated winter with recorded decisions.
 - [x] Interrupt winter, reconnect and finish it.
 
-## Phase 20 — Release [Active]
+## Phase 20 — Release [Complete]
 
 Verify the full experience.
 
 - [x] Replay 450 scripted turns and advance a decade offline.
-- [ ] Run extended live campaigns and clean release checks.
-- [ ] Replay every recorded run and review prose.
-- [ ] Complete all cases in docs/acceptance/campaigns.md.
+- [x] Group repeated work seen on consecutive days in the reading view. Preserve every dated entry in the Chronicle.
+- [x] Run extended live campaigns and clean release checks.
+- [x] Replay every recorded run and review prose.
+- [x] Complete all cases in docs/acceptance/campaigns.md.

@@ -21,7 +21,7 @@ Choose a setting, name your character and describe a background. **Preview campa
 The first launch uses **Local rules**. Both authored worlds work offline with short commands and brief event descriptions. For the full prose experience, open **Storytellers** before entering a world or **Settings** in the notebook. Select a signed-in Codex or Claude Code subscription model for **Default**. Check **Choose by role** for individual overrides and effort. Save changes made in Settings.
 
 - The Interpreter handles free-form actions. Character answers dialogue and chooses residents’ activities. Faction makes institutional decisions. Director, Narrator and Critic shape the prose. The separate Story Guide offers private advice.
-- For **Custom**, set the Architect or Default model. Use a premise or the guided interview. The creator drafts places, households, ambitions, institutions and a hidden conflict. Review the spoiler-safe introduction before entering.
+- For **Custom**, set the Architect or Default model. Use a premise or the guided interview. The creator drafts places, households, ambitions, institutions and a hidden conflict. The Architect checks for contradictions and can correct named residents once before another review. Review the spoiler-safe introduction before entering.
 - A model assigned to Character can make several calls per fictional day. A month can use hundreds. Try a single day first. **Pause** lets in-flight work finish. **Resume** reuses saved answers after an interruption. A subscription failure leaves work pending. There is no automatic switch to a paid API.
 - The installed clients determine model availability. A listed model may still require sign-in. Restart the server after changing a client installation. Selecting a subscription model sends the relevant fictional context to that client.
 
@@ -32,12 +32,22 @@ The first launch uses **Local rules**. Both authored worlds work offline with sh
 3. Try `work`, `train` or `project Repair the nets`. Select a person and use `send Could we meet?` to write a letter. In **Time**, enter `3 days`. Incoming letters and appointments can interrupt a wait. Check **World** for routes, posted shifts and institutions.
 4. Open **Saves** and bookmark a turn. Choose a saved turn to branch. The original timeline stays in the campaign list. **Commands** contains more examples. Enter sends a turn and Shift+Enter adds a line.
 
+Return a month later and ask someone “How have you been?” Their work may have changed a place you know. Try **People** to share a meal, ask for an apprenticeship or borrow money. **Possessions** lists the balance and lets you repay it in person. An injury can interrupt lessons and shifts.
+
+## On Far Lantern
+
+Speak with Kit about repairs. Follow the route from Dock Nine to Crew Mess and then the Air Plant. Use your thermal scan under **Character**. Decide whether to present the inspection in **Scene**. The hearing takes eight unpaid hours. You can also leave the dock union to settle matters while you follow the missing tender.
+
+## Agency and consequences
+
 An ordinary attempt follows the rules. Significant uncertainty uses one seeded check. Click the compact result to read the log. In **Direction**, explicitly establish a compatible new outcome such as “I lose the duel and wash ashore.” Names, routes, custody and established history constrain what is possible. To change an earlier event, branch before it.
 
-Fights can leave you unable to work. Use `treat` and allow time to recover. A lethal duel requires explicit confirmation. If your character dies, conclude, return to a prior turn, or continue as a known living person with their own memories.
+Fights can leave you unable to work. Use `treat` and allow time to recover. An untreated severe wound can cause permanent impairment. A lethal duel requires explicit confirmation. If your character dies, conclude, return to a prior turn, or continue as a known living person with their own memories.
+
+The story opens at the latest turn. **Read earlier turns** loads 40 more at a time. You can also do this from Chronicle, Mechanics and Saves. Gallery accepts PNG, JPEG and WebP pictures up to one million bytes for the current protagonist and timeline.
 
 ## Data and verification
 
 V4 uses `~/.dnd-engine/v4/world.sqlite3`. Set `LIVING_WORLD_HOME` before launching for a separate data directory. Keep this directory private. It contains hidden history and accepted model responses. Stop the server before copying the directory for backup. Gallery pictures stay in this browser. V4 does not load or modify earlier campaigns.
 
-Run `make replay` to check local timelines offline. For a clean test installation, run `(cd web && npx playwright install --only-shell chromium)` once, then `make ci`. The automated suite uses disposable data. See [verification and open work](docs/acceptance/results.md), [the roadmap](ROADMAP.md), [design goals](docs/vision.md), [architecture](docs/architecture.md), [development](docs/development.md) and [working agreements](AGENTS.md).
+Run `make replay` to check local timelines offline. For a clean test installation, run `(cd web && npx playwright install --only-shell chromium)` once, then `make ci`. The automated suite uses disposable data. See [verification and limitations](docs/acceptance/results.md), [the roadmap](ROADMAP.md), [design goals](docs/vision.md), [architecture](docs/architecture.md), [development](docs/development.md) and [working agreements](AGENTS.md).

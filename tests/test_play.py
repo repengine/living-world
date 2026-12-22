@@ -8,12 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from living_world import api
-from living_world.domain import Command, Invalid, Letter, Premise, Turn, World
+from living_world.domain import DAY, Command, Invalid, Letter, Premise, Turn, World
 from living_world.game import duration, play
 from living_world.generation import compile_pack
 from living_world.mechanics import draw, outcome
 from living_world.persistence import Conflict, Store
-from living_world.projections import scene
+from living_world.projections import record, scene
 from living_world.providers import Brain
 from living_world.simulation import actor_view, advance, death, injure, observe, train
 
@@ -53,6 +53,28 @@ def test_history_pages_keep_the_same_head(tmp_path: Path, s: Store) -> None:
     assert turns == s.view("v")["history"]
     assert browser.view("v", 10**30) == pages[0]
     assert s.replay("v") == 85
+
+
+def test_condense_only_repeated_work_in_the_reading_view(w: World) -> None:
+    from living_world.game import observations
+
+    t = Turn()
+    for day in (0, 1, 2, 4):
+        w.at = day * DAY
+        t.emit(w, "PersonalProjectWork", "A rib takes shape.", "Iria")
+        t.emit(w, "PersonalProjectWork", "The chart dries.", "Tovan")
+        t.emit(w, "PersonalProjectWork", "Private project.", "Mara", ["Mara"])
+    w.at = 8 * DAY
+    t.emit(w, "TimePassed", "You spend eight days at the quay.")
+    t.line = "A wave breaks.\n\n" + observations(w, t)
+    page = record(t, w.player, 1, w.at, "wait 8 days")
+    assert str(page["line"]).count("A rib takes shape.") == 4
+    assert page["reading"] == (
+        "A wave breaks.\n\n6–8 days ago · A rib takes shape.\n\n6–8 days ago · The chart dries."
+        "\n\n4 days ago · A rib takes shape.\n\n4 days ago · The chart dries.\n\nYou spend eight days at the quay."
+    )
+    assert "Private" not in str(page)
+    assert not record(t, "Mara", 1, w.at, "wait 8 days")["reading"]
 
 
 @pytest.mark.parametrize("failure", ["opening", "actor", "clock", "command", "missing", "extra"])

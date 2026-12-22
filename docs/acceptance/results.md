@@ -1,6 +1,6 @@
 # V4 verification record
 
-The current build is a playable development version on `v4/living-world`. Phases 0 through 19 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
+The first playable release lives on `v4/living-world`. Phases 0 through 20 have passed acceptance. Live Claude Code testing is TBD by request. The [release procedure](campaigns.md) separates offline tests from subscription runs.
 
 ## Reproducible evidence
 
@@ -25,13 +25,34 @@ The live experiments used disposable directories and the local Codex subscriptio
 - Guided custom setup, Chromium and Codex Architect at low effort. Entered a modern setting with a missing film reel, approved Summer in Alder Pass, entered the Rialto Projection Booth and replayed through revision 1. The public culture panel was added after this trial.
 - A separate startup check served the application and API on loopback port 8643 with disposable storage.
 
-## Remaining acceptance work
+## First playable release
 
-- Claude Code reported no authenticated account. Its protocol, authentication failure paths and retry behavior have automated coverage, and its live test remains deferred.
-- The 450-turn runs use scripted commands. Long live prose campaigns and review of political agency remain open. The deterministic suite cannot judge the quality of a novel-length story.
+These trials used `v4/campaign-acceptance` for integration into `v4/living-world`. The release tag is `v4-m20`. The campaign identifiers below refer to separate disposable databases. The final trials used rules version 3 and narration version 4. They used the Codex CLI subscription with `gpt-6-luna` at low effort for Narrator and `gpt-6.2-sol` at low effort for custom architecture. Other roles used local decisions. Separate trials above and below cover live character and institutional decisions. The script selected Conversation for dialogue, Routine for ordinary shifts and basic training, and Scene otherwise.
+
+| Timeline | Protagonist and seed | Revision | Observed result |
+|---|---|---:|---|
+| apprentice | Mell, 1 | 100 | Iria remembered the precise promise after a month. Mell repaid the loan and received a reply. The yard now held a named skiff. |
+| council | Perrin, 12 | 100 | The clerk recalled a letter, joined the guild, obtained a finding after an initially insufficient petition and moved to Council Porch. Two political setbacks held. |
+| duelist | Nael, 0 | 100 | A lost fight led to treatment and a lesson in lamp making. Directed defeat, landfall, captivity and escape left the action stream unchanged. |
+| custom | Sen, 513 | 100 | The courier rented a room in Bellwater Inn, worked on projects and visited the school and cable line. |
+| station | Em, 59 | 50 | A recalled message stayed intercepted. Testimony opened a public hearing. Inspection and mediation repaired the compressors. |
+
+The custom campaign used the approved starting setting from the fresh live Bellwater generation. For the corrected run, a separate directory received only the pre-opening draft with the new presentation version. Every opening and continuation used fresh live narration. The runs contain scripted player choices. They do not measure the behaviour of a player improvising for hundreds of turns or the cost of assigning a live model to all roles.
+
+Across the five cases, 450 turns and five openings produced 455 accepted narrator responses. Offline replay verified each event record and resulting world. The separate audit checked each scenario command, required events, role selections, visible evidence and disclosure boundaries. The databases passed SQLite integrity checks, each revision had a distinct operation, and no staged or pending work remained. The saved transcripts matched the full player histories. Reading the final prose revealed no early solution, reversed outcome or unchosen consequential action. Earlier trials with those defects were excluded.
+
+The clean install passed 60 tests at 96.92% Python coverage. The workspace run reached 96.96% because the built web directory was already present during the API import. Both passed strict typing, Ruff, the production web build, both browser sizes, 450 offline turns and 3,650 simulated days. The clean copy used only the 75 tracked V4 files and also audited all five live databases offline. The suite requires no provider sign-in.
+
+Reading the final trials showed several stylistic limits. The same sound or physical object can recur on a return visit. In the generated village the unit of pay combined two currency names. Future generation now asks for a single countable unit. A repeated daily workshop action originally appeared three times in the month summary. The reading view now displays a single date range in both the Veyra and Far Lantern cases. The original dated lines remain in the Chronicle.
+
+## Scope and limitations
+
+- Live Claude Code testing remains TBD at the owner’s request. Offline tests exercise its adapter with a simulated client.
+- Commands for the long campaigns are scripted. The authoring and narration roles use live subscriptions in the separate play trials. No automated test can judge the literary quality of an entire campaign. Scenes in a familiar place can repeat an image, and a description can include a speculative visual detail.
 - Residents and factions currently choose among bounded actions. Household changes, wars, contracts and personal projects have a limited set of outcomes. Expansion adds a connected site at a time. Generated data has structural and explicit disclosure checks. Subtle lore conflicts still require reading.
 - Long operations persist individual model answers and resolved turns. Resumption reconstructs unfinished time advances from those answers. The game keeps a full compressed snapshot per revision. Large live saves and recovery across future schema changes require additional testing.
 - Art consists of authored illustrations and browser-local attachments. Pacing mostly guides prose. The application has no built-in image generation.
+- Mid-development prompts can change. In particular, the command vocabulary is part of the Interpreter’s response schema. The released replay tests cover the settings below. They do not certify every possible pre-release provider trace.
 
 ## Recovery and return visit
 

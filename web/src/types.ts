@@ -78,6 +78,7 @@ export type Check = {
   input: Record<string, number>;
 };
 export type Turn = {
+  reading: string;
   when: string;
   revision: number;
   line: string;

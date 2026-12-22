@@ -1,5 +1,7 @@
 """Construct explicit player views. Private world records never cross the HTTP boundary."""
 
+from itertools import groupby
+
 from .domain import DAY, Turn, World
 from .simulation import here
 from .society import time_label
@@ -101,6 +103,50 @@ def scene(w: World) -> dict[str, object]:
     )
 
 
+def reading(t: Turn, observer: str, at: int) -> str:
+    """Group identical daily work in the reading view. Keep dated entries in the Chronicle."""
+    if "days ago · " not in t.line:
+        return ""
+    paragraphs = t.line.split("\n\n")
+    witnessed = {
+        f"{days} days ago · {e.text}": (days, e.actor, e.text)
+        for e in t.events
+        if e.kind == "PersonalProjectWork"
+        and observer in e.audience
+        and (days := at // DAY - e.at // DAY) > 1
+    }
+    if not witnessed:
+        return ""
+    output: list[str] = []
+    start = last = 0
+    current: list[tuple[str, str]] = []
+
+    def flush() -> None:
+        label = str(start) if start == last else f"{last}–{start}"
+        output.extend(f"{label} days ago · {text}" for _, text in current)
+
+    for day, group in groupby(paragraphs, lambda line: witnessed[line][0] if line in witnessed else 0):
+        if day:
+            work = [(witnessed[line][1], witnessed[line][2]) for line in group]
+            if day != last - 1 or work != current:
+                flush()
+                start, current = day, work
+            last = day
+        else:
+            flush()
+            current = []
+            output.extend(group)
+    flush()
+    return "\n\n".join(output) if len(output) < len(paragraphs) else ""
+
+
 def record(t: Turn, observer: str, revision: int, at: int, request: str) -> dict[str, object]:
     checks = [e.check.model_dump() for e in t.events if e.check and observer in e.audience]
-    return dict(revision=revision, when=stamp(at), input=request, line=t.line, checks=checks)
+    return dict(
+        revision=revision,
+        when=stamp(at),
+        input=request,
+        line=t.line,
+        reading=reading(t, observer, at),
+        checks=checks,
+    )
