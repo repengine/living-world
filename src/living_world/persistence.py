@@ -64,18 +64,18 @@ def arrival(w: World) -> Turn:
     return t
 
 
-class Store:
+class Database:
     _active: set[Path] = set()
 
-    def __init__(self, root: Path, *, page_size: int | None = None) -> None:
+    def __init__(self, root: Path, filename: str, schema: str, page_size: int | None = None) -> None:
         if page_size is not None and page_size < 1:
             raise ValueError("History pages must have at least one turn.")
         self.page_size = page_size
         root.mkdir(mode=0o700, exist_ok=True, parents=True)
-        self.path = root / "world.sqlite3"
+        self.path = root / filename
         with self.connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(SCHEMA)
+            db.executescript(schema)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -116,6 +116,11 @@ class Store:
             except BlockingIOError:
                 return True
         return False
+
+
+class Store(Database):
+    def __init__(self, root: Path, *, page_size: int | None = None) -> None:
+        super().__init__(root, "world.sqlite3", SCHEMA, page_size)
 
     @staticmethod
     def check_pause(db: sqlite3.Connection, job: str) -> None:

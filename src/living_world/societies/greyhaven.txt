@@ -1,0 +1,31 @@
+# Name|age|work|disposition and voice|personal history and ambition|trusted contact|private concern
+Ewan|68|skipper|blunt, counts costs in tides|ran the Sea Lark for forty years, wants a successor|Bess|hands shake hauling rope
+Iona|64|net maker|sardonic, hates waste|organized winter relief, wants a net loft|Mira|hides Ewan's arrears
+Ruan|34|fisher|proud and terse|came home after a wreck, wants his own crew|Cato|fears deep water
+Alys|30|fish seller|affable haggler|returned from the capital, wants a cold store|Nell|has an offer inland
+Kit|17|deckhand|impatient storyteller|raised by Iona, wants an apprenticeship|Bran|hates fishing
+Effie|10|student|inquisitive, literal|learned knots from Kit, wants to see seals|Pip|lost a brass clasp
+Bess|52|shipwright|precise, speaks in measurements|took over a failed yard, wants a dry dock|Ewan|used the last seasoned oak
+Corin|51|sawyer|laconic, wary of strangers|built the ferry, wants winter security|Jon|guaranteed a loan
+Bran|22|apprentice|earnest and impatient|won a carving prize, wants recognition|Kit|considering another yard
+Sela|25|designer|quiet, sketches before speaking|studied in port, wants to build a safer hull|Alys|disagrees with Bess on cost
+Orla|75|retired caulker|irreverent, exacting|taught Bess, wants the old slip preserved|Ada|cannot read her pension terms
+Jon|57|grower|patient and practical|drained the south field, wants a second crop|Corin|owes rent
+Vera|56|gardener|warm, avoids promises|saved seed during a blight, wants a common garden|Iona|distrusts the steward
+Tarn|31|tenant|combative, terse|worked two plots, wants secure tenure|Ruan|promised his brother a share
+Luz|28|miller|methodical and candid|repaired a mill, wants fair milling fees|Mira|kept evidence of short weights
+Pip|12|student|inventive and shy|raised by Vera, wants a kite|Effie|afraid of the mill wheel
+Sol|19|herder|funny and evasive|lost a flock once, wants to study music|Anya|plans to leave after harvest
+Mira|46|merchant|polite and calculating|built a trading house, wants reliable credit|Luz|a mainland debtor vanished
+Cato|42|factor|loyal and suspicious|worked on the quay, wants a share of the house|Ruan|loaned money without leave
+Nell|24|clerk|fast, dislikes euphemism|kept books since childhood, wants independence|Alys|spotted an unpaid invoice
+Yves|70|retired broker|nostalgic, generous|founded the market, wants his name remembered|Ada|has no savings
+Fara|45|innkeeper|gregarious but guarded|rebuilt after a fire, wants more lodgers|Bess|roof leaks over the best room
+Dain|48|cook|gruff, quietly kind|fed crews at sea, wants a smokehouse|Vera|sends meals to a debtor
+Anya|20|musician|playful, ambitious|plays for travelers, wants passage to the capital|Sol|promised to stay until winter
+Ren|33|porter|watchful, distrusts rank|walked here from inland, wants stable rooms|Tarn|saw a disputed land marker
+Una|14|student|direct, loves puzzles|helps at the inn, wants to learn letters|Nell|found a sealed letter
+Ada|62|steward|formal, slow to concede|settled a quay dispute, wants public trust|Orla|related to a creditor
+Leo|39|keeper|measured, protective|opened the shrine to travelers, wants a hospice|Dain|worries alms are running out
+Esme|36|healer|direct and curious|trained inland, wants clean water|Vera|cannot afford fresh supplies
+Hale|27|messenger|restless, careful with names|walked every coastal road, wants a regular ferry|Ren|once delivered a letter late

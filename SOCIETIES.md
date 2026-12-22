@@ -6,23 +6,23 @@ A phase number here refers to the A-series only. Live evidence and offline tests
 
 - [x] Preserve 573ed5f and the existing database namespace.
 
-## Phase 1 — Clock, snapshots and replay [Active]
+## Phase 1 — Clock, snapshots and replay [Complete]
 
-- [ ] Advance without a protagonist, replay an identical state and fork an immutable round.
+- [x] Advance without a protagonist, replay an identical state and fork an immutable round.
 
-## Phase 2 — Thirty residents of Greyhaven [In progress]
+## Phase 2 — Thirty residents of Greyhaven [Complete]
 
-- [ ] Validate connected households, external supply, assets and affiliations.
+- [x] Validate connected households, external supply, assets and affiliations.
 
-## Phase 3 — Observer memory and private commitments [In progress]
+## Phase 3 — Observer memory and private commitments [Complete]
 
-- [ ] Trace testimony and omissions across perspectives.
+- [x] Trace testimony and omissions across perspectives.
 
-## Phase 4 — Concurrent frozen decisions and recovery [In progress]
+## Phase 4 — Concurrent frozen decisions and recovery [Complete]
 
-- [ ] Resume interrupted decisions once and compare worker counts.
+- [x] Resume interrupted decisions once and compare worker counts.
 
-## Phase 5 — Open intentions and adjudication [In progress]
+## Phase 5 — Open intentions and adjudication [Active]
 
 - [ ] Exercise free proposals and competing claims, including mechanical outcomes.
 
