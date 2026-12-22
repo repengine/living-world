@@ -24,6 +24,9 @@ nav a{background:white;border:1px solid #ced7cf;padding:.28rem .65rem;text-decor
 nav a[aria-current=true],nav a:hover{background:#175952;color:white}
 article,details{background:#fff;border:1px solid #e0dfd5;border-left:3px solid #bd8444;padding:.75rem 1rem;margin:.65rem 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}
+.strip,.homes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem}
+.homes{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.strip strong{display:block;font:2rem Georgia,serif}article{overflow-wrap:anywhere}h3{margin:.4rem 0}
 small{letter-spacing:.045em;text-transform:uppercase}summary{cursor:pointer}aside{color:#745334}
 """
 TABS = [
@@ -154,6 +157,18 @@ def inspector(a: Archive, m: Meter) -> FastAPI:
             html += "<nav>" + "".join(link(n, tab, other=n) for n in lines if n != line) + "</nav>"
             if other in lines:
                 _, b = a.load(other)
+                cutoff = min(b.at, w.at)
+
+                def aligned(branch: str) -> int:
+                    with a.connect() as db:
+                        result = db.execute(
+                            "SELECT max(rev) FROM frames WHERE line=? AND at<=?", (branch, cutoff)
+                        ).fetchone()[0]
+                        return int(result or 0)
+
+                _, w = a.load(line, min(rev, aligned(line)))
+                _, b = a.load(other, aligned(other))
+                html += "<p>Compared at the latest common elapsed time. Dates below are in seconds.</p>"
                 html += pretty(
                     dict(
                         stock=[w.stock, b.stock],
@@ -170,6 +185,23 @@ def inspector(a: Archive, m: Meter) -> FastAPI:
             )
         else:
             data = report(a, line, rev)
+            html += '<section class="strip">'
+            for title, key in [
+                ("Alive", "living"),
+                ("Decisions", "decisions"),
+                ("Repeated", "repeated"),
+                ("Stores", "stocks"),
+                ("Promises", "pending_promises"),
+            ]:
+                html += f"<article><small>{title}</small><strong>{data[key]}</strong></article>"
+            html += '</section><h2>Households</h2><div class="homes">'
+            for home in sorted({x.home for x in w.people.values()}):
+                html += "<article><h3>" + escape(home) + "</h3>"
+                for n, resident in w.people.items():
+                    if resident.home == home:
+                        html += link(n, "Residents", person=n) + " · " + escape(resident.work) + "<br>"
+                html += "</article>"
+            html += "</div><h2>Evidence</h2>"
             html += (
                 "<article>"
                 + pretty(

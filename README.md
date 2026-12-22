@@ -51,3 +51,7 @@ The story opens at the latest turn. **Read earlier turns** loads 40 more at a ti
 V4 uses `~/.dnd-engine/v4/world.sqlite3`. Set `LIVING_WORLD_HOME` before launching for a separate data directory. Keep this directory private. It contains hidden history and accepted model responses. Stop the server before copying the directory for backup. Gallery pictures stay in this browser. V4 does not load or modify earlier campaigns.
 
 Run `make replay` to check local timelines offline. For a clean test installation, run `(cd web && npx playwright install --only-shell chromium)` once, then `make ci`. The automated suite uses disposable data. See [verification and limitations](docs/acceptance/results.md), [the roadmap](ROADMAP.md), [design goals](docs/vision.md), [architecture](docs/architecture.md), [development](docs/development.md) and [working agreements](AGENTS.md).
+
+## Autonomous society laboratory
+
+The separate [Greyhaven prototype](docs/society-lab.md) includes a playerless clock, replayable decisions, a read-only inspector and the [Luna pilot report](docs/acceptance/luna-pilot.md). See [A-series milestones](SOCIETIES.md) for the live review gate.

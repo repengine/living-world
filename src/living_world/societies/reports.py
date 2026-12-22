@@ -45,7 +45,37 @@ def report(a: Archive, name: str, rev: int | None = None) -> dict[str, object]:
     households = sorted({x.home for x in w.people.values()})
     counts = Counter(str(r["actor"]) for r in answers if r["role"] == "Character")
     intents = Counter((str(r["actor"]), str(r.get("intent", ""))) for r in answers)
+    eligible = [
+        r for r in answers if r["role"] == "Character" and "vote" not in r and not r.get("routine")
+    ]
+    initiatives = Counter(str(r["actor"]) for r in eligible)
+    windows = []
+    for start, end in ((0, 90), (90, 182), (182, 273), (273, 365)):
+        if end * DAY > w.at:
+            break
+        active = {str(r["actor"]) for r in eligible if start * DAY <= int(str(r["time"])) < end * DAY}
+        windows.append(
+            dict(
+                days=[start, end],
+                active=len(active),
+                review=[
+                    n
+                    for n, x in w.people.items()
+                    if x.alive and x.age >= 16 and n not in active and n != w.player
+                ],
+            )
+        )
+    index = {e.number: e for e in events}
+    extended = [
+        chain
+        for chain in leaders
+        if index[chain[-1]].at - index[chain[0]].at >= 30 * DAY
+        and len({w.people[index[i].actor].home for i in chain if index[i].actor in w.people}) >= 2
+    ]
     return dict(
+        initiative_counts=dict(initiatives),
+        seasonal_review=windows,
+        cross_household_month_chains=extended[:10],
         branch=name,
         revision=rev,
         source="live" if w.routes else "offline fixture",
