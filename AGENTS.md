@@ -1,0 +1,17 @@
+# Working on The Living World
+
+Work from v4/. Keep the game independently installable. Do not import another game's runtime, read its saves, or require machine-local documentation.
+
+## Who decides
+The player chooses their words, loyalties and voluntary actions. Distinguish an attempt from explicit Direction. Record authored consequences openly. A correction to the past starts a branch. Allow quiet scenes and ordinary work.
+The world owns locations, resources, elapsed time, succession and events. Each person acts on their own experience. A witness can lie and a rumour can be wrong. An actor needs an information path to act on a secret. Project separately for each observer. Test omissions as carefully as visible content.
+AI may suggest intentions or write from permitted observations. Validate references and preconditions before committing. Never let presentation write state. Never allow a model to choose dice, success, inventory, death or a player's response. Keep provider jobs isolated and resumable. Use only explicitly selected local subscription clients.
+
+## Consequences and history
+Use one resolver for consequential uncertainty. Pin rules and random streams and retain evidence of inputs, draws and changes. Respect routine competence. Telegraph lethal danger. A retry cannot sample again.
+Keep history append-only, checkpoints immutable and revisions monotonic per branch. Persist pending work separately. Replays must work offline from the accepted record. No time passes on the wall clock.
+Keep each capability with one owner. Depend inward from transport to application to domain. Reject ambiguous references. Never send storage keys, hidden truth or debugging data to players or models.
+
+## Delivery
+Use typed Python 3.12+, strict mypy, Ruff, strict TypeScript and accessible controls. Test rules, boundaries, failures, migrations and browser behavior. Keep automated tests offline, coverage at least 90% and live acceptance separate. Run make ci from this directory. Exercise representative long advances before optimizing. Avoid speculative infrastructure.
+Update ROADMAP.md and the relevant system notes with behavior changes. Keep one active phase. Commit small coherent changes on v4 branches. Mark a milestone complete and tag it only with passing evidence. Never include personal campaigns, provider logs or credentials in commits.
