@@ -56,6 +56,7 @@ def scene(w: World) -> dict[str, object]:
         ],
         people=people,
         coins=a.coins,
+        debts=a.debts,
         currency=w.currency,
         prices=w.prices,
         business=a.business,

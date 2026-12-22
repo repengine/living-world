@@ -8,11 +8,11 @@ from typing import Literal
 
 from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
 from .generation import expand
-from .institutions import civic, contract, crime, trial, witness
+from .institutions import civic, contract, credit, crime, trial, witness
 from .mechanics import resolve
 from .providers import Brain, Line
 from .pursuits import visible_activity
-from .simulation import advance, here, injure, learn, observe, train
+from .simulation import advance, apprentice, here, injure, learn, observe, train
 from .society import bond, personal_project
 
 
@@ -23,6 +23,9 @@ class Intent(Record):
         "promise",
         "look",
         "work",
+        "apprentice",
+        "loan",
+        "repay",
         "contract",
         "train",
         "search",
@@ -295,7 +298,7 @@ def challenge(w: World, t: Turn, b: Brain, i: Intent) -> None:
     danger = i.argument.lower().startswith("lethal")
     if danger and i.argument.lower() != "lethal confirmed":
         raise Invalid("Death is possible. Use fight lethal confirmed only if you accept that risk.")
-    if combat and any(x.severity in ("severe", "critical") for x in w.pc.wounds):
+    if combat and w.pc.needs_rest:
         raise Invalid("You need care before another fight.")
     skill = "Fighting" if combat else "Persuasion"
     other = w.people[target]
@@ -453,7 +456,11 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         "attempt",
     ):
         raise Invalid("Your movements are restricted.")
-    if verb in ("petition", "join", "supply", "negotiate", "battle"):
+    if verb == "apprentice":
+        apprentice(w, t, b, exact(i.target or arg, here(w)))
+    elif verb in ("loan", "repay"):
+        credit(w, t, exact(i.target, here(w)), arg, verb == "repay")
+    elif verb in ("petition", "join", "supply", "negotiate", "battle"):
         civic(w, t, verb, exact(arg, list(w.groups)))
         advance(w, t, b, 3600)
     elif verb == "trial":
@@ -563,7 +570,7 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
             w.craft if employer else arg or w.craft,
             list(dict.fromkeys([*a.skills, w.craft, "Fighting", "Persuasion", w.power])),
         )
-        if any(x.severity in ("critical", "severe") for x in a.wounds):
+        if a.needs_rest:
             raise Invalid("You need treatment and rest.")
         if employer:
             g = w.groups[employer]
@@ -612,7 +619,11 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
     elif verb == "treat":
         if not a.wounds or a.coins < 2:
             raise Invalid("Treatment needs an injury and two currency units.")
-        x = next((y for y in a.wounds if not y.treated), None)
+        x = min(
+            (y for y in a.wounds if not y.treated and y.due is not None),
+            key=lambda y: y.due or 0,
+            default=None,
+        )
         if not x:
             raise Invalid("Rest until you recover.")
         x.treated = True
@@ -700,6 +711,64 @@ def observations(w: World, t: Turn) -> str:
     return "\n\n".join(lines)
 
 
+def anchored_scene(w: World, t: Turn) -> bool:
+    # Material consequences and verbatim correspondence must survive literary compression.
+    return w.narration_version >= 2 and any(
+        e.check
+        or e.kind
+        in {
+            "LetterSent",
+            "LetterDelivered",
+            "LetterIntercepted",
+            "CharacterDied",
+            "InjurySustained",
+            "Authored",
+            "LastingInjury",
+            "Treatment",
+            "Hearing",
+            "Petition",
+            "Recovery",
+            "LoanMade",
+            "LoanRepaid",
+            "LoanDeclined",
+            "EvidenceExamined",
+            "Succession",
+            "Ending",
+            "PropertyTransferred",
+            "PropertyReturned",
+            "Captivity",
+            "Lesson",
+            "PromiseKept",
+            "LessonDeclined",
+            "Appointment",
+            "LessonInterrupted",
+            "PowerUsed",
+            "Membership",
+            "Contribution",
+            "Supply",
+            "Contract",
+            "CapabilityAdvanced",
+            "ProjectCompleted",
+            "Business",
+            "Residence",
+            "Marriage",
+            "Separation",
+            "Proposal",
+        }
+        for e in t.visible(w)
+    )
+
+
+def valid_detail(w: World, text: str) -> bool:
+    if len(text) > 320 or re.search(
+        r'[“”"]|\b(you|your|he|she|they|letter|letters|courier|envelope|message|note|seal|ink|delivery|delivered|recipient|coins?|blood|wounds?|death|dead|dies|today|tomorrow)\b',
+        text,
+        re.I,
+    ):
+        return False
+    return not any(re.search(r"\b" + re.escape(n) + r"\b", text, re.I) for n in w.people)
+
+
 def present(w: World, t: Turn, b: Brain, pace: str) -> None:
     evidence = observations(w, t)
     frame = json.dumps(
@@ -744,16 +813,40 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
             "Routine": " Compress ordinary labour and repeated work. Prefer one sentence for a quiet shift.",
             "Until needed": " Summarize the interval in order and stop at the first event requiring a decision.",
         }[pace]
+    anchored = anchored_scene(w, t)
+    if anchored:
+        task = "The engine prints the visible event verbatim. Write only one fresh, short sensory detail of the physical setting, suitable immediately before the event. Describe light, sound, air or surfaces. No characters, actions, conclusions, injuries, messages, dialogue, numbers or second person. Never repeat the event."
     packet = frame + "\nLiterary emphasis: " + hint.text
     t.line = evidence
     for _ in range(2):
         if len(evidence) > 8000:
             break  # Keep all observable events when they exceed the prose response limit.
         line = b.ask("Narrator", task, packet, Line(text=evidence))
+        proposed = line.text
+        if anchored:
+            proposed = (
+                line.text + "\n\n" + evidence
+                if line.text != evidence and valid_detail(w, line.text)
+                else evidence
+            )
+        elif w.narration_version >= 2:
+            for event in t.visible(w):
+                if event.kind == "ConversationOccurred":
+                    # The Character's approved speech cannot be replaced by a narrator.
+                    spoken = event.text.rsplit(" answers, “", 1)[-1].removesuffix("”")
+                    if spoken not in proposed:
+                        proposed = evidence
+        if (
+            w.narration_version >= 2
+            and w.mystery.truth.casefold() in proposed.casefold()
+            and w.mystery.truth.casefold() not in evidence.casefold()
+            and not w.inquiry
+        ):
+            proposed = evidence
         review = b.ask(
             "Critic",
             "Assess fidelity to visible events and player agency. Allow sensory elaboration, compression, wording and natural perspective. Fail only for an actual contradiction, disclosure, invented consequential act, loss of required outcome or unchosen player decision. Give one specific correction on failure.",
-            frame + "\nDraft: " + line.text,
+            frame + "\nDraft: " + proposed,
             Assessment(faithful=True),
         )
         if (
@@ -766,7 +859,7 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
                 faithful=False, issue="The festival occurred earlier. Preserve its exact relative date."
             )
         if review.faithful:
-            t.line = line.text
+            t.line = proposed
             break
         packet += "\nReplace this draft: " + line.text + "\nCorrect: " + review.issue
     if evidence:

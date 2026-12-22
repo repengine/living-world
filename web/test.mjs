@@ -122,6 +122,39 @@ try {
     await button("Turn 2").click();
     await page.locator(".atlas h2").first().waitFor();
     assert.equal(await page.getByText(/You spend 1 month/).count(), 0);
+    const friend = title === "Veyra" ? "Iria" : "Kit";
+    const notebook = page.getByLabel("Notebook");
+    await notebook.selectOption("People");
+    const person = page
+      .locator(".atlas section")
+      .filter({
+        has: page.getByRole("heading", { name: friend, exact: true }),
+      });
+    await person.getByRole("button", { name: "Honour promise" }).click();
+    await page.locator(".log").getByText("You honour your promise").waitFor();
+    await person.getByRole("button", { name: /Ask for 3/ }).click();
+    await person.getByText("You owe " + friend).waitFor();
+    await notebook.selectOption("Possessions");
+    await page
+      .locator(".atlas")
+      .getByText("You owe " + friend)
+      .waitFor();
+    await button("Repay " + friend).click();
+    await page.getByText("Nothing owed.").waitFor();
+    await notebook.selectOption("People");
+    await person.getByRole("button", { name: "Write" }).click();
+    await input.fill("send Did you get home safely?");
+    await input.press("Enter");
+    await page.locator(".log").getByText("A courier takes").waitFor();
+    await notebook.selectOption("Calendar");
+    await button("Wait 1 week").click();
+    await page
+      .locator(".log")
+      .getByText("A letter from " + friend)
+      .waitFor();
+    await notebook.selectOption("Correspondence");
+    await page.locator(".atlas").getByText("Your letter reached me").waitFor();
+    await snap("mail");
     assert.deepEqual(serverErrors, []);
     assert.deepEqual(errors, []);
     await page.close();

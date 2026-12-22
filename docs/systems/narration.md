@@ -9,3 +9,5 @@ Keep the most recent six observed turns for context. Deliver each participant’
 Direction can establish defeat and landfall. Bind a named opponent only if present. Use the closest accessible shore by travel time unless the player specifies a connected one. Record the encounter in both participants’ memories and leave the action stream untouched.
 
 Version 2 dates earlier events relative to the end of an advance. The narrator must keep earlier milestones in the past, including festivals, and receives a specific writing instruction for the chosen pace. A festival incorrectly relocated to the present gets a correction even without a selected critic. Version 1 retains the original prompt for recorded decisions.
+
+Narration version 2 reserves consequential sentences for the engine. The narrator can add a short sensory detail around a letter, check, warning, hearing or other binding outcome. The approved event is always shown. Descriptions referring to people, correspondence or a conflicting result are discarded. Ordinary conversation preserves the resident’s spoken line. Older campaigns keep the rendering policy embedded at creation.

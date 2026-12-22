@@ -123,6 +123,11 @@ class Person(Record):
     allegations: list[str] = []
     business: str = ""
     membership: str = ""
+    debts: dict[str, int] = {}
+
+    @property
+    def needs_rest(self) -> bool:
+        return any(x.severity in ("critical", "severe") for x in self.wounds)
 
     def tie(self, name: str) -> Tie:
         return self.ties.setdefault(name, Tie())
@@ -224,6 +229,9 @@ class Setting(Record):
                 not {p.place, p.home, p.work} <= seen
                 or (p.pursuit and p.pursuit.site not in seen)
                 or name in p.ties
+                or name in p.debts
+                or not p.debts.keys() <= self.people.keys()
+                or any(v <= 0 for v in p.debts.values())
                 or not p.ties.keys() <= self.people.keys()
                 or not set(p.known) <= self.people.keys()
                 or name in p.known
@@ -249,6 +257,7 @@ class Setting(Record):
 
 
 class World(Setting):
+    narration_version: Literal[1, 2] = 1
     player: str
     seed: int
     rules: Rules

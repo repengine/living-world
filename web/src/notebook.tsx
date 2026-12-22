@@ -175,7 +175,7 @@ export function Reference() {
     ],
     [
       "With a person",
-      "talk Can you help? · visit · promise I will come back · fulfill · marry · separate",
+      "talk Can you help? · visit · promise I will come back · fulfill · apprentice · loan 3 · repay · marry · separate",
     ],
     [
       "Possessions",

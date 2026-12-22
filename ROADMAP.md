@@ -93,31 +93,31 @@ Make discovery and relationships matter.
 - [x] Test secrets, rumours and delayed letters.
 - [x] Resolve an old promise and investigate a false claim.
 
-## Phase 11 — Conflict [Active]
+## Phase 11 — Conflict [Complete]
 
 Survive and grow.
 
 - [x] Implement injury, treatment, training and defeat.
 - [x] Test limits, mortality and progression.
-- [ ] Lose a duel and learn another trade.
+- [x] Lose a duel and learn another trade.
 
-## Phase 12 — Society [In progress]
+## Phase 12 — Society [Complete]
 
 Support everyday life.
 
 - [x] Implement employment, institutions and property.
 - [x] Verify supply use, rent relief and conservation of funds across a paid shift.
-- [ ] Rent a room and work during a crisis.
+- [x] Rent a room and work during a crisis.
 
-## Phase 13 — Veyra [In progress]
+## Phase 13 — Veyra [Complete]
 
 Sustain a city campaign.
 
 - [x] Author and integrate households, secrets and districts.
 - [x] Validate cast, graph and opportunities.
-- [ ] Play a month as an apprentice.
+- [x] Play a month as an apprentice.
 
-## Phase 14 — Narration [In progress]
+## Phase 14 — Narration [Complete]
 
 Allow quiet moments and author control.
 
@@ -125,15 +125,15 @@ Allow quiet moments and author control.
 - [x] Test boundaries and player agency.
 - [x] Direct an escape, then have a short conversation. Verified in a focused scenario.
 
-## Phase 15 — Workspace [In progress]
+## Phase 15 — Workspace [Complete]
 
 Explore without spoilers.
 
 - [x] Build player panels and mobile controls.
 - [x] Browser test keyboard, viewport and projections.
-- [ ] Find a person, inspect a debt and read a letter.
+- [x] Find a person, inspect a debt and read a letter.
 
-## Phase 16 — Creation [In progress]
+## Phase 16 — Creation [Active]
 
 Play a personal premise.
 

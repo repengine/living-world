@@ -262,6 +262,7 @@ def compile_pack(p: Premise, b: Brain) -> World:
     tools = "Toolkit" if station or custom else "Cedar mallet"
     vendor = list(people)[1]
     w = World(
+        narration_version=2,
         title=title,
         premise=premise,
         start=sites[0],

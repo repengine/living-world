@@ -401,3 +401,36 @@ def test_cross_process_progress(tmp_path: Path) -> None:
     with db.writer("case"):
         assert active() == "True"
     assert active() == "False"
+
+
+def test_narrator_cannot_deliver_mail_or_erase_injury(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = Store(tmp_path)
+    lines = iter(
+        [
+            "You arrive on the quay.",
+            "Iria takes the letter.",
+            "The courier is on his way.",
+            "Warm tar glistens between the stones.",
+            "Iria says there is nothing to worry about.",
+        ]
+    )
+    monkeypatch.setattr(providers, "invoke", lambda *args: json.dumps({"text": next(lines)}))
+    db.preview(Premise(name="Leon", seed=0, models={"Narrator": ROUTE}), "safe")
+    db.approve("safe")
+    for i, (command, expected, forbidden) in enumerate(
+        [
+            ("send Secret", "A courier takes", "Iria takes"),
+            ("intercept", "You recall the courier", "on his way"),
+            ("fight", "lasting impairment", "Iria takes"),
+            ("talk Where do you work?", "Boat Yard", "worry about"),
+        ]
+    ):
+        response = db.command("safe", Command(text=command, target="Iria", revision=i, key=f"t{i}"))
+        history = response["history"]
+        assert isinstance(history, list)
+        line = history[-1]["line"]
+        assert expected in line and forbidden not in line
+    assert "Warm tar glistens" in str(db.view("safe"))
+    assert db.replay("safe") == 4

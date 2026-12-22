@@ -6,7 +6,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 from .domain import DAY, Invalid, Letter, Report, Turn, World, Wound
-from .institutions import investments, monthly, policy
+from .institutions import investments, monthly, policy, settle_estate
 from .mechanics import draw
 from .providers import Brain, Decision, Line
 from .pursuits import DailyChoice, options, preference, pursue
@@ -73,6 +73,8 @@ def injure(w: World, t: Turn, cause: str, critical: bool = False, severe: bool =
         + (
             ". Without immediate care you will die within a day."
             if critical
+            else ". Seek treatment before the wound closes or it will leave a lasting impairment."
+            if severe and w.rules.version == "3"
             else ". You will need time to heal."
         ),
     )
@@ -88,6 +90,7 @@ def death(w: World, t: Turn, name: str) -> None:
         *[n for n, a in w.people.items() if p.household and a.household == p.household],
     ]
     heir = next((n for n in family if n and w.people[n].alive), None)
+    settle_estate(w, name, heir)
     if p.partner:
         w.people[p.partner].partner = ""
         p.partner = ""
@@ -297,6 +300,15 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
                     injury.due = None
                     death(w, t, w.player)
                     return False
+                if w.rules.version == "3" and injury.severity == "severe" and not injury.treated:
+                    injury.severity = "permanent"
+                    injury.due = None
+                    t.emit(
+                        w,
+                        "LastingInjury",
+                        f"{injury.cause} has healed stiffly. You can work again, but the injury still limits you.",
+                    )
+                    continue
                 w.pc.wounds.remove(injury)
                 t.emit(w, "Recovery", f"You have recovered from {injury.cause.lower()}.")
         stop = False
@@ -360,3 +372,39 @@ def train(w: World, t: Turn, skill: str) -> None:
             + ["familiarity", "competence", "expertise", "mastery"][level]
             + ".",
         )
+
+
+def apprentice(w: World, t: Turn, b: Brain, teacher: str) -> None:
+    master = w.people[teacher]
+    skill = master.occupation
+    if w.pc.needs_rest or w.pc.coins < 2:
+        raise Invalid("You need to be fit for work and have two currency units for a lesson.")
+    if (
+        master.age < 18
+        or master.skills.get(skill, 0) <= w.pc.skills.get(skill, 0)
+        or "resentment" in master.tie(w.player).feelings
+    ):
+        t.emit(w, "LessonDeclined", f"{teacher} declines to take you on.")
+        return
+    if not advance(w, t, b, 3 * 3600):
+        return
+    if teacher not in here(w):
+        t.emit(
+            w,
+            "LessonInterrupted",
+            f"{teacher} had to leave before the lesson was over. No fee changes hands.",
+        )
+        return
+    w.pc.coins -= 2
+    master.coins += 2
+    note = f"Studied with {teacher} at {w.pc.place} on day {w.day}."
+    w.pc.tie(teacher).memories.append(note)
+    master.tie(w.player).memories.append(f"Taught {w.player} on day {w.day}.")
+    if skill not in w.pc.skills:
+        w.pc.milestones.append(f"Learned the trade of {skill} from {teacher}.")
+    t.emit(
+        w,
+        "Lesson",
+        f"You pay {teacher} two {w.currency} for three hours learning the trade of {skill}.",
+    )
+    train(w, t, skill)

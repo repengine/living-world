@@ -115,3 +115,87 @@ def test_forged_reports_are_not_evidence() -> None:
     assert not w.has_evidence() and not w.has_testimony()
     with pytest.raises(Invalid, match="evidence"):
         play(w, Command(key="false", text="petition Harbour Guild", revision=0), Brain({}))
+
+
+def test_duel_recovery_and_new_trade(tmp_path: Path) -> None:
+    life = Life(tmp_path, seed=0)
+    line = life.act("fight", "Iria")
+    assert "badly hurt" in line and "lasting impairment" in line
+    earlier = life.branch
+    life.branch = str(life.store.fork(earlier, 1)["branch"])
+    life.view = life.store.view(life.branch)
+    assert "healed stiffly" in life.act("wait 4 months")
+    assert life.world.pc.wounds[0].severity == "permanent"
+    life.act("work")
+    life.audit()
+    life.branch = earlier
+    life.view = life.store.view(earlier)
+    life.act("treat")
+    life.act("wait 4 months")
+    assert not life.world.pc.wounds
+    life.act("wait 11 hours")
+    wealth = life.world.pc.coins + life.world.people["Neris"].coins
+    assert "lamp maker" in life.act("apprentice", "Neris")
+    assert life.world.pc.skills["lamp maker"] == 1
+    assert wealth == life.world.pc.coins + life.world.people["Neris"].coins
+    assert "Neris" in life.world.pc.milestones[-1]
+    assert "finish a shift" in life.act("work lamp maker")
+    life.audit()
+
+
+def test_market_crisis_and_apprentice(tmp_path: Path) -> None:
+    life = Life(tmp_path, seed=1)
+    life.act("go Anchor House")
+    life.act("go Ropewalk")
+    life.act("go Boat Yard")
+    for _ in range(30):
+        life.act("work")
+        life.act("train")
+        life.act("wait 8 hours")
+    w = life.world
+    assert w.day == 31 and w.pc.skills["Shipbuilding"] >= 2
+    assert any("shipment has failed" in r.claim for r in w.news)
+    assert w.prices["rent"] == 8 and w.prices["shift"] == 4
+    assert w.pc.home != w.pc.place
+    life.act("rent")
+    assert life.world.pc.home == "Boat Yard"
+    assert "4 shells" in life.act("work")
+    assert life.world.pc.coins == w.pc.coins - 8 + 4
+    life.audit()
+
+
+def test_debts_and_estates(tmp_path: Path) -> None:
+    from living_world.domain import Turn
+    from living_world.simulation import death
+
+    life = Life(tmp_path)
+    assert "declines" in life.act("loan 3", "Iria")
+    life.act("promise to return", "Iria")
+    life.act("fulfill", "Iria")
+    start = life.world
+    life.act("loan 3", "Iria")
+    w = life.world
+    assert w.pc.debts == {"Iria": 3} and w.pc.coins == start.pc.coins + 3
+    assert w.people["Iria"].coins == start.people["Iria"].coins - 3
+    for text in ("loan 1", "loan 0", "loan 9", "loan -1"):
+        with pytest.raises(Invalid):
+            life.act(text, "Iria")
+    death(w, Turn(), "Iria")
+    assert w.pc.debts == {"Tovan": 3}
+    w = life.world
+    death(w, Turn(), w.player)
+    assert not w.pc.debts and w.people["Iria"].coins == start.people["Iria"].coins
+    life.act("repay", "Iria")
+    assert life.world.pc.coins == start.pc.coins and not life.world.pc.debts
+    with pytest.raises(Invalid):
+        life.act("repay", "Iria")
+    life.audit()
+
+
+def test_directed_escape_and_quiet_conversation(tmp_path: Path) -> None:
+    life = Life(tmp_path)
+    life.act("I am captured.", mode="Direction")
+    life.act("I escape to Anchor House.", mode="Direction")
+    assert "Leto answers" in life.act("How have you been?", "Leto", "Dialogue")
+    assert "action" not in life.world.streams
+    life.audit()

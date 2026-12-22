@@ -51,6 +51,7 @@ export type World = {
   wounds: { severity: string; cause: string; due: string }[];
   items: { name: string; owner: string; held: boolean; detail: string }[];
   coins: number;
+  debts: Record<string, number>;
   currency: string;
   letters: { sender: string; recipient: string; body: string }[];
   knowledge: { claim: string; status: string; source: string }[];

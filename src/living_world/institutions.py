@@ -4,6 +4,58 @@ from .domain import DAY, Invalid, Report, Turn, World
 from .mechanics import draw, resolve
 
 
+def credit(w: World, t: Turn, person: str, amount: str, repay: bool) -> None:
+    pc = w.pc
+    other = w.people[person]
+    debt = pc.debts.get(person, 0)
+    if repay:
+        if not debt or pc.coins < debt:
+            raise Invalid("Choose an outstanding debt you can repay in full.")
+        pc.coins -= debt
+        other.coins += debt
+        del pc.debts[person]
+        other.tie(w.player).feelings["trust"] = "repaid a loan"
+        t.emit(w, "LoanRepaid", f"You pay {person} the last of the {debt} {w.currency} you owed.")
+        return
+    if not amount.isdecimal() or len(amount) > 2 or not 1 <= int(amount) <= 5:
+        raise Invalid("Ask for a loan of one to five currency units.")
+    value = int(amount)
+    if debt:
+        raise Invalid("Repay your existing debt first.")
+    tie = other.tie(w.player)
+    if (
+        other.age < 18
+        or other.coins < value + 3
+        or tie.feelings.get("trust") not in ("kept a promise", "repaid a loan", "willing to help")
+        or "resentment" in tie.feelings
+    ):
+        t.emit(w, "LoanDeclined", f"{person} declines to lend you money.")
+        return
+    pc.debts[person] = value
+    other.coins -= value
+    pc.coins += value
+    t.emit(
+        w,
+        "LoanMade",
+        f"{person} lends you {value} {w.currency}. You agree to repay the full amount in person.",
+    )
+
+
+def settle_estate(w: World, name: str, heir: str | None) -> None:
+    deceased = w.people[name]
+    for creditor, balance in sorted(deceased.debts.items()):
+        paid = min(balance, deceased.coins)
+        w.people[creditor].coins += paid
+        deceased.coins -= paid
+    deceased.debts.clear()
+    for borrower, p in w.people.items():
+        loan = p.debts.pop(name, 0)
+        if loan and heir and borrower != heir:
+            p.debts[heir] = p.debts.get(heir, 0) + loan
+            if heir not in p.known:
+                p.known.append(heir)
+
+
 def notice(w: World, t: Turn, kind: str, source: str, text: str) -> None:
     w.news.append(Report(claim=text, source=source, when=w.at, status="reported"))
     t.emit(w, kind, text, source, [])

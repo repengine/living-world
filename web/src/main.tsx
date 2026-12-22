@@ -313,12 +313,29 @@ function App() {
               {p.job} · {p.here ? "Here" : "Elsewhere"}
             </div>
             <p>{p.appearance}</p>
+            {w.debts[p.name] && (
+              <p>
+                You owe {p.name} {w.debts[p.name]} {w.currency}.
+              </p>
+            )}
             {p.here && (
               <>
                 <button onClick={() => talk(p.name)}>Speak</button>
                 <button onClick={() => act("visit", "Action", p.name)}>
                   Share a meal
                 </button>
+                <button onClick={() => act("apprentice", "Action", p.name)}>
+                  Ask for a lesson · 2 {w.currency}
+                </button>
+                {w.debts[p.name] ? (
+                  <button onClick={() => act("repay", "Action", p.name)}>
+                    Repay {p.name}
+                  </button>
+                ) : (
+                  <button onClick={() => act("loan 3", "Action", p.name)}>
+                    Ask for 3 {w.currency} on loan
+                  </button>
+                )}
                 {p.promises.length > 0 && (
                   <button onClick={() => act("fulfill", "Action", p.name)}>
                     Honour promise
@@ -364,7 +381,7 @@ function App() {
                 {x.cause} · {x.severity} · {x.due}
               </p>
             ))}
-            {w.wounds.length > 0 && (
+            {w.wounds.some((x) => x.due) && (
               <button onClick={() => act("treat", "Action")}>
                 Seek treatment
               </button>
@@ -504,6 +521,23 @@ function App() {
             <h2>
               {w.coins} {w.currency}
             </h2>
+            <h3>Debts</h3>
+            {Object.keys(w.debts).length === 0 && <p>Nothing owed.</p>}
+            {Object.entries(w.debts).map(([name, amount]) => (
+              <p key={name}>
+                You owe {name} {amount} {w.currency}.{" "}
+                {w.people.some(
+                  (person) => person.here && person.name === name,
+                ) ? (
+                  <button onClick={() => act("repay", "Action", name)}>
+                    Repay {name}
+                  </button>
+                ) : (
+                  "Return to them to repay it."
+                )}
+              </p>
+            ))}
+            <h3>Belongings</h3>
             {w.items.map((it) => (
               <p key={it.name}>
                 {it.name} · {it.held ? "In hand" : "On loan"}

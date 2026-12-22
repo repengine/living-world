@@ -1,6 +1,6 @@
 # V4 verification record
 
-The current build is a playable development version on `v4/living-world`. Phases 0 through 10 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
+The current build is a playable development version on `v4/living-world`. Phases 0 through 15 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
 
 ## Reproducible evidence
 
@@ -47,3 +47,10 @@ On branch `winter-v2` the same client and settings resumed eight saved answers f
 - `test_see_an_ambition_and_return_a_month_later` enters the Boat Yard during work on a cedar rib, leaves for a month, sees the completed skiff and asks Iria how she has been. Her recollection stays private until the conversation.
 - `test_promise_and_false_accusation` recalls a letter, returns to an old promise, investigates the pilot accusation, obtains direct testimony and challenges the public account. A separate test tries to substitute quoted rumours for physical evidence.
 - Both time-spanning scenarios replay from the accepted database. Both earlier winter databases also replay with the additional optional project fields.
+
+## Work, loss and the player workspace
+
+- Seed 0, Veyra. A lost duel produces an explicit impairment warning. Without treatment the injury becomes permanent. The treated branch recovers fully, learns lamp making from Neris and earns a wage in that trade. Both branches replay.
+- Seed 1, Veyra. Thirty days of shifts, practice and rest at the Boat Yard lead to a failed shipment. The apprentice moves out of Anchor House, rents a room for eight shells, works a four-shell shift and replays the resulting 95 turns.
+- The escape scenario moves a captive to Anchor House and speaks to Leto without touching the action stream. The browser tests inspect and repay a three-unit loan, then send mail and read the reply. Both tested viewport sizes pass.
+- The first three extended Codex trials were rejected during reading. The apprentice, clerk and sailor prefixes replayed through 34, 32 and 29 turns. The prose delivered sealed mail early or omitted an injury warning. New campaigns preserve binding lines and exact dialogue. A regression test supplies those unsafe drafts directly.
