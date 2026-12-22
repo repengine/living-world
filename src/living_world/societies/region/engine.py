@@ -99,6 +99,8 @@ class Session(Life):
             prior = fact.source if fact else 0
         elif kind not in ("work", "rest"):
             return False
+        if kind == "work":
+            duration = 4 * H
         if kind == "work" and (p.place != p.shift or not 6 <= w.at // H % 24 < 20):
             return False
         origin = self.emit(
@@ -152,6 +154,8 @@ class Session(Life):
         if c.reflection:
             self.emit(n, "reflection", c.reflection, source)
         p.next_review = w.at + (min(c.hours * H, delay(p)) if c.deadline else delay(p))
+        if c.act == "travel" and c.travel == p.place and c.target and c.speech:
+            c = c.model_copy(update={"act": "ask"})
         if c.act == "continue":
             return
         if (
@@ -160,6 +164,7 @@ class Session(Life):
             and c.habit in {"sleep", "chores", "leisure", "study", "work", "rest"}
         ):
             p.habits[c.hour] = c.habit
+            p.standing_reason = c.motive or c.intent
             self.emit(n, "standing", f"{c.hour} · {c.habit}", source)
             return
         if c.act in {"travel", "deliver", "return", "repair", "work", "rest", "physical"}:
@@ -264,7 +269,11 @@ class Session(Life):
                 p.standing = cmd.text == "authorize"
                 self.emit(n, "standing", cmd.text)
             else:
-                self.resolve({n: Choice.model_validate_json(cmd.text)})
+                try:
+                    choice = Choice.model_validate_json(cmd.text)
+                except ValueError as exc:
+                    raise Invalid("Provide a valid Choice") from exc
+                self.resolve({n: choice})
         else:
             raise Invalid("Unsupported command")
 

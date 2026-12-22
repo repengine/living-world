@@ -4,12 +4,15 @@ import json
 from collections import Counter
 
 from ..domain import DAY
-from .archive import EVENTS, Archive
+from .archive import EVENTS, Archive, Journal
 from .minds import perspective
-from .model import Event
+from .model import Event, Society
+from .region.state import Region
 
 
-def journal(a: Archive, name: str, rev: int) -> tuple[list[Event], list[dict[str, object]]]:
+def journal[W: Society | Region](
+    a: Journal[W], name: str, rev: int
+) -> tuple[list[Event], list[dict[str, object]]]:
     events: list[Event] = []
     answers: list[dict[str, object]] = []
     with a.connect() as db:

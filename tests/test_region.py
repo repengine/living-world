@@ -373,3 +373,123 @@ def test_replay_concurrency_recovery_and_player(tmp_path: Path) -> None:
         last, branch = db.run(n, Command(kind="wait", until=DAY + 8 * H))
         assert branch.player == n and db.replay(n) == last
     assert db.load("1")[1].player == ""
+
+
+def test_farmer_possibilities_and_evidence() -> None:
+    w = build()
+    s = Session(w)
+    w.at = 9 * H
+    w.next_tick = 10 * H
+    s.choose("Willa", Choice(intent="Keep my garden", outlook="content", motive="I like this life"))
+    assert w.people["Willa"].next_review == w.at + 28 * DAY
+    claim = s.emit("Hugh", "report", "The surveyed plot was let to someone else", seen=["Giles"])
+    s.choose(
+        "Giles",
+        Choice(
+            intent="Petition for restitution",
+            act="ask",
+            target="Hugh",
+            evidence=[1],
+            speech="Read the deed to me",
+            outlook="urgent",
+        ),
+    )
+    assert s.events[-1].kind == "sent" and s.events[-2].causes == [claim]
+    w.people["Giles"].ties["Hugh"] = "reeve"
+    s.choose(
+        "Giles",
+        Choice(
+            intent="Petition",
+            act="ask",
+            target="Hugh",
+            speech="Will you see my claim?",
+            outlook="urgent",
+        ),
+    )
+    assert w.people["Giles"].next_review == w.at + 6 * H
+    s.choose(
+        "Ari",
+        Choice(
+            act="travel",
+            intent="Ask the recruiter about pay",
+            travel="Keep",
+            outlook="uneasy",
+            ambition="Serve",
+        ),
+    )
+    assert w.people["Ari"].employment == ""
+    advance(s, 10 * H)
+    assert w.people["Ari"].place == "Keep"
+    assert w.people["Willa"].place == w.people["Giles"].place == "Crofts"
+    assert "surveyed plot" not in perspective(w, "Ari")
+    assert "surveyed plot" not in perspective(w, "Hugh")
+
+
+def test_hard_cases() -> None:
+    w = build()
+    s = Session(w)
+    assert not s.start("Jon", Choice(act="work", intent="Plant at midnight"), 0)
+    s.choose(
+        "Iona",
+        Choice(act="travel", travel="Boats", target="Ewan", speech="What was the catch?", intent="Ask"),
+    )
+    assert w.letters[0].recipient == "Ewan"
+    s.mail()
+    s.choose("Ewan", Choice(act="reply", response="ignore", intent="Say nothing"))
+    assert len(w.letters) == 1
+    p = w.people["Anya"]
+    assert s.start("Anya", Choice(act="repair", intent="Patch"), 0)
+    assert not s.start("Anya", Choice(act="repair", intent="Patch"), 0)
+    assert not s.pause("Anya", "resume")
+    assert s.pause("Anya", "cancel") and p.materials == 2
+    w.people["Effie"].food = 0
+    w.people["Effie"].coins = 0
+    w.stock[COAST] = 0
+    w.offices["Trading house"].funds = 0
+    w.initial_food = w.food()
+    w.initial_cash = w.cash()
+    s.replenish("Effie")
+    assert w.people["Effie"].food == 3
+    w.people["Ewan"].standing = False
+    s.replenish("Effie")
+    s.output("Jon", 0)
+    assert w.people["Jon"].wage_due == 1
+    s.routine("Effie", 7)
+    w.people["Effie"].food = 0
+    s.routine("Effie", 12)
+    assert w.people["Effie"].shortfalls
+    assert not s.send("Kit", Choice(act="ask", target="Kit", intent="Ask"), 0)
+    assert not s.authority(
+        "Maud",
+        Choice(act="delegate", office="Garrison", target="Piers", item="delegate", intent="Delegate"),
+        0,
+    )
+
+
+def test_regional_stress_variants() -> None:
+    w = build()
+    s = Session(w)
+    p = w.people["Mira"]
+    c = Choice(act="deliver", intent="Deliver supplies", target="Odo", travel="Arcade", share=2)
+    assert s.start("Mira", c, 0)
+    w.people["Odo"].place = "Lodge"
+    p2 = w.people["Sol"]
+    p2.home = "Lodge"
+    p2.bed = "Bo"
+    p2.rent = 99
+    advance(s, 17 * H)
+    assert any(e.kind == "released" for e in s.events)
+    assert p2.debts["Bo"] == 99
+    assert s.start(
+        "Mira",
+        Choice(act="physical", intent="Draw"),
+        0,
+        Finding(ordinary="Blue stripe", property="mark"),
+    )
+    s.fact("Clare", p.place, "mark", "Red stripe", 0)
+    advance(s, 18 * H)
+    assert w.facts["Arcade/mark"].value == "Red stripe"
+    assert s.start("Hugh", Choice(act="work", intent="Tally"), 0)
+    advance(s, 22 * H)
+    assert w.people["Hugh"].completed_work
+    w.check()

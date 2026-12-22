@@ -30,3 +30,7 @@ ci: check-agents lint typecheck test playtest soak
 .PHONY: society
 society:
 	@$(P) -m living_world.societies $(ARGS)
+
+.PHONY: region
+region:
+	@$(P) -m living_world.societies.region $(ARGS)

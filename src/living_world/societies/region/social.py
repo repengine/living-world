@@ -51,6 +51,7 @@ class Social(Chronicle):
                 delivery=w.at + distance,
                 expires=w.at + distance + 2 * DAY,
                 motion=motion,
+                channel="speech" if local else "letter",
             )
         )
         return True
@@ -132,6 +133,7 @@ class Social(Chronicle):
                 and len(army.members) < 9
             ):
                 return False
+            p.terms["Garrison"] = "Serve at Keep for wages per shift"
             p.employment = "Garrison"
             army.members.append(x.sender)
             p.shift = army.site
@@ -149,6 +151,7 @@ class Social(Chronicle):
             p.bed = n
             p.home = q.home
             p.residence = q.residence
+            p.rent = c.price
             p.due_rent = w.at + DAY
             p.coins -= c.price
             q.coins += c.price
@@ -198,6 +201,8 @@ class Social(Chronicle):
         if x.status == "accepted" and not self.consent(n, x):
             x.status = "blocked"
         if x.status == "accepted":
+            if x.terms.act == "order":
+                p.terms[x.terms.office] = x.terms.speech
             if c.promise:
                 p.promises[x.sender] = c.promise
                 p.commitments[x.sender] = source
@@ -233,20 +238,29 @@ class Social(Chronicle):
             a = w.goods.get(c.item)
             if not a or n != a.owner or n != a.keeper or p.place != a.site:
                 return False
+            if not self.send(n, c, source):
+                return False
             a.price = c.price
+            return True
         if c.act == "resign" and p.employment:
             g = w.offices[p.employment]
             if n == g.chair:
                 return False
             g.members.remove(n)
             g.delegates.pop(n, None)
+            p.terms.pop(p.employment, None)
             p.employment = ""
             p.work = p.vocation
             p.shift = p.home
             self.emit(n, "resigned", p.work, source, seen=[n, g.chair])
             return True
         if c.act == "pay":
-            if c.target not in w.people or c.target == n or not present(w.people[c.target], p.place):
+            if (
+                (c.give == 0 and (c.office or not c.share))
+                or c.target not in w.people
+                or c.target == n
+                or not present(w.people[c.target], p.place)
+            ):
                 return False
             recipient = w.people[c.target]
             payer = w.offices.get(c.office)
@@ -282,4 +296,4 @@ class Social(Chronicle):
             if p.completed_work <= p.commitments.get(c.target, 0):
                 return False
             return self.send(n, c, source)
-        return c.act in {"ask", "letter", "enlist", "lodge", "offer"} and self.send(n, c, source)
+        return c.act in {"ask", "letter", "enlist", "lodge"} and self.send(n, c, source)

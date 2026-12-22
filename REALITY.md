@@ -1,6 +1,7 @@
 # B-series · Greyhaven and Alderwick
 
 Start at 5089308. Keep A9 paused. The B-series uses independent version 2 journals.
+See the [implementation and operating guide](docs/region.md) and the [offline results](docs/acceptance/region-offline.md).
 
 ## Phase 0 — Preservation [Complete]
 
@@ -42,27 +43,27 @@ Start at 5089308. Keep A9 paused. The B-series uses independent version 2 journa
 
 - [x] Model a second settlement and migration.
 
-## Phase 10 — Cost [Active]
+## Phase 10 — Cost [Complete]
 
-- [ ] Test frozen concurrency, recovery and metering.
+- [x] Test frozen concurrency, recovery and metering.
 
-## Phase 11 — Inspector [In progress]
+## Phase 11 — Inspector [Complete]
 
-- [ ] Compare settlements, agency, time and spending.
+- [x] Compare settlements, agency, time and spending.
 
-## Phase 12 — Regressions [In progress]
+## Phase 12 — Regressions [Complete]
 
-- [ ] Exercise the original live failures.
+- [x] Exercise the original live failures.
 
-## Phase 13 — Endurance [In progress]
+## Phase 13 — Endurance [Complete]
 
-- [ ] Validate regional seasons and years across seeds.
+- [x] Validate regional seasons and years across seeds.
 
-## Phase 14 — Readiness [In progress]
+## Phase 14 — Readiness [Complete]
 
-- [ ] Pass CI, replay and estimate dispatch volume.
+- [x] Pass CI, replay and estimate dispatch volume.
 
-## Phase 15 — Repeat [In progress]
+## Phase 15 — Repeat [Active]
 
 - [ ] Stop at 24 hours, 150 requests or +2 points.
 

@@ -47,6 +47,9 @@ def perspective(w: Region, n: str) -> str:
             concern=p.private,
             plan=p.plan,
             standing=p.habits,
+            authorized=p.standing,
+            routine_reason=p.standing_reason,
+            agreed_terms=p.terms,
             outlook=p.outlook,
             experiences=dict(work=p.days_worked, shortages=p.shortfalls, satisfaction=p.satisfaction),
             now=dict(
@@ -89,10 +92,15 @@ def perspective(w: Region, n: str) -> str:
             },
             present=nearby(w, p.place) if present(p, p.place) else [],
             places=w.sites,
+            public_services={"Keep": "Garrison recruiting", "Lodge": "Lodgings"}
+            if "Keep" in w.sites
+            else {},
             incoming=dict(
                 sender=mail.sender,
                 request=mail.terms.act,
                 terms=mail.terms.speech,
+                channel=mail.channel,
+                offered_promise=mail.terms.promise,
                 office=mail.terms.office,
                 price=mail.terms.price,
                 item=mail.terms.item,
@@ -116,7 +124,7 @@ class Packet(Task):
     def prompt(self, compact: bool = True) -> str:
         if self.role == "Character":
             spec = """You are this one human. Continue quiet life if appropriate. Weigh your temperament, experiences, duties and personal costs. No story quota. Keep private reflection distinct from what you actually say. Choose one immediate voluntary action, never someone else's reaction.
-An acknowledged promise can be submitted for fulfillment after doing the work. Required intent (short), motive. Optional reflection, plan, concern (replacement), outlook (content,steady,uneasy,urgent), evidence (list of 1-based numbers of actual motivating experiences), trigger (short words to watch for).
+Use plain strings and exact lowercase acts. If you speak or ask, use act ask or letter and target. Only record what you will actually do. Do not use act continue for speech. Trade offers specify item and price. An acknowledged promise can be submitted for fulfillment after doing the work. Required intent (short), motive. Optional reflection, plan, concern (replacement), outlook (content,steady,uneasy,urgent), evidence (list of 1-based numbers of actual motivating experiences), trigger (short words to watch for).
 act defaults to continue (keep schedule). You can update ambition. act routine changes a standing habit with hour (0..23) and habit (sleep,chores,leisure,study,work,rest). Other acts: rest, work, deliver (share food units, travel to place, target), repair (Inn roof, costs material), travel (travel=place), return, physical (novel local material act only, no people, item=local object or place), pay (give=coins), offer (item,price), ask (a question or proposal), letter (news), enlist, lodge, fulfill, order, delegate, propose (fee vote, price), resign. For interactions specify target exact known name and speech (your actual words). Remote messages take time. For office acts include office. When incoming exists prefer act reply, response accept/decline/counter/ignore, speech, optional promise (your own undertaking on acceptance). Ballot needs act ballot and vote boolean. Do not treat reports as truth or assume cooperation. No roll. Keep fields short (under 140 characters)."""
             model: type[Choice] | type[Finding] = Choice
         else:
@@ -157,7 +165,7 @@ def safe(w: Region, r: Finding) -> bool:
 
     words = set(re.findall(r"[a-z]+", " ".join([r.ordinary, r.cost, r.setback, r.property]).lower()))
     forbidden = set(
-        "agreed agrees persuaded agrees accepts consent consents fee pay paid coins coin transfer transferred owns ownership sold buys promises promise appointed decides reads reads approved approves they their his her he she people everyone council household injury death killed dies wounded hours minutes inventory debt price money roof repaired hired recruits".split()
+        "agreed agrees persuaded accepts accepted accepts consent consents fee pay paid coins coin transfer transferred owns ownership sold buys promises promise appointed decides reads approved approves they their his her he she people everyone council household injury death killed dies wounded hours minutes inventory debt price money roof repaired hired recruits ordered obeys obeyed decides decided consented prisoner dead marriage married granted orders appoints hired buy sells sell payment".split()
     )
     return bool(
         not r.condition

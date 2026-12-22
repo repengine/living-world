@@ -84,7 +84,6 @@ class Life(Social):
                 if seller and store.funds:
                     q = w.people[seller]
                     q.materials -= 1
-
                     p.materials += 1
                     self.emit(n, "supplies", seller, seen=[n, seller], coins=0, materials=1)
             if p.materials:
@@ -92,7 +91,7 @@ class Life(Social):
                 p.materials -= 1
                 self.emit(n, "maintenance", "Mended personal tools", tools=26, materials=-1)
         if p.food < 6:
-            price = 1
+            price = 1 + (w.offices["Council"].fee if town == COAST else store.fee)
             units = min(6, w.stock[town], p.coins // price)
             if units:
                 store.funds += units * price
@@ -164,7 +163,12 @@ class Life(Social):
         if desired == p.current and not (hour == 17 and desired == "chores"):
             return
         if p.current == "work":
-            self.output(n, p.last_change)
+            if w.at - p.shift_since >= 3 * H:
+                self.output(n, p.last_change)
+            else:
+                self.emit(n, "missed", "Too little time to complete the shift", p.last_change)
+        if desired == "work":
+            p.shift_since = w.at
         p.current = desired
         p.last_change = self.emit(n, "routine", desired, remember=False)
         if desired != "sleep":
@@ -184,12 +188,12 @@ class Life(Social):
         if desired == "chores" and hour == 17:
             self.replenish(n)
             if p.bed and w.at >= p.due_rent:
-                if p.coins:
-                    p.coins -= 1
-                    w.people[p.bed].coins += 1
-                    self.emit(n, "rent", p.bed, coins=-1)
+                if p.coins >= p.rent:
+                    p.coins -= p.rent
+                    w.people[p.bed].coins += p.rent
+                    self.emit(n, "rent", p.bed, coins=-p.rent)
                 else:
-                    p.debts[p.bed] = p.debts.get(p.bed, 0) + 1
+                    p.debts[p.bed] = p.debts.get(p.bed, 0) + p.rent
                     self.wake(n, "Rent due", self.emit(n, "default", p.bed))
                 p.due_rent += DAY
 
@@ -228,6 +232,7 @@ class Life(Social):
             p.place = c.travel
             if c.act == "return" and p.previous_home:
                 p.bed = ""
+                p.rent = 0
                 p.home = p.previous_home
                 p.previous_home = ""
                 p.residence = w.sites[p.home]

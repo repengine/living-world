@@ -105,6 +105,10 @@ class Resident(Mind):
     commitments: dict[str, int] = {}
     completed_work: int = 0
     decisions_today: int = 0
+    terms: dict[str, str] = {}
+    rent: int = 0
+    shift_since: int = 0
+    standing_reason: str = "Prior personal decision"
     recent_messages: dict[str, int] = {}
     shortfalls: int = 0
     current: str = ""
@@ -149,6 +153,7 @@ class Exchange(Record):
     answered: int = 0
     delivered: int = 0
     motion: int = 0
+    channel: str = "letter"
 
 
 class Fact(Record):
@@ -213,6 +218,7 @@ class Region(Record):
             or g.chair not in g.members
             or not set(g.members) <= self.people.keys()
             or not g.delegates.keys() <= set(g.members)
+            or any(not set(rights) <= set(g.rights) for rights in g.delegates.values())
             for g in self.offices.values()
         ):
             raise Invalid("Invalid office")
@@ -352,7 +358,8 @@ def build(seed: int = 42, both: bool = True) -> Region:
             vocation=a.work,
             shift=a.home,
             habits=schedule(a.work, a.age),
-            ambition=a.history,
+            ambition=a.history.split("wants ")[-1],
+            standing_reason=f"My usual duties as {a.work}",
             employment="Garrison" if a.home == "Keep" else "",
         )
         p.outlook = (

@@ -8,11 +8,17 @@ import { chromium } from "playwright";
 
 const home = await mkdtemp(join(tmpdir(), "v4-society-"));
 const opts = { cwd: "..", env: { ...process.env, PYTHONPATH: "src" } };
-const cli = ["-m", "living_world.societies", "--home", home];
+const regional = process.argv.includes("--region");
+const cli = [
+  "-m",
+  regional ? "living_world.societies.region" : "living_world.societies",
+  "--home",
+  home,
+];
 const python = ".venv/bin/python";
 let server, browser;
 try {
-  for (const args of [["init"], ["run", "--until", "2"]])
+  for (const args of [["init"], ["run", "--until", regional ? "24" : "2"]])
     execFileSync(python, [...cli, ...args], opts);
   server = spawn(python, [...cli, "inspect", "--port", "0"], opts);
   const url = await new Promise((resolve, reject) => {
@@ -31,8 +37,22 @@ try {
       page.getByRole("link", { name, exact: true }).click();
     await click("Timeline");
     await page.locator("article a").first().click();
-    await page.getByText("Consequences", { exact: false }).first().waitFor();
-    await click("Knowledge");
+    await page
+      .getByText(regional ? "Causes" : "Consequences", { exact: false })
+      .first()
+      .waitFor();
+    if (regional) {
+      await click("Settlements");
+      await page
+        .getByRole("heading", { name: "Alderwick", exact: true })
+        .waitFor();
+      await click("Decisions");
+      await page
+        .getByText("Keep today's routine", { exact: false })
+        .first()
+        .waitFor();
+    }
+    await click(regional ? "Viewpoint" : "Knowledge");
     await click("Ewan");
     assert.match(await page.locator("main").innerText(), /hands shake/);
     await click("Iona");
@@ -44,7 +64,11 @@ try {
       width,
     );
     await page.close();
-    console.log("Society inspector", width, "passed");
+    console.log(
+      regional ? "Regional inspector" : "Society inspector",
+      width,
+      "passed",
+    );
   }
 } finally {
   await browser?.close();
