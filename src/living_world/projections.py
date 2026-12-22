@@ -33,6 +33,7 @@ def scene(w: World) -> dict[str, object]:
         )
     return dict(
         title=w.title,
+        custom=bool(w.creation_brief),
         culture=w.culture.model_dump(),
         when=stamp(w.at),
         player=w.player,

@@ -88,13 +88,31 @@ export function MapView({
   );
 }
 
+function pictures(scope: string): Record<string, string> {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(scope) || "{}");
+    if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+    return Object.fromEntries(
+      Object.entries(data).filter(
+        ([, uri]) =>
+          typeof uri === "string" &&
+          uri.length < 1333400 &&
+          /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(uri),
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
 export function Gallery({ world, branch }: { world: World; branch: string }) {
   const scope = "gallery:" + branch + ":" + world.player;
   const [images, setImages] = useState<Record<string, string>>(() =>
-    JSON.parse(localStorage.getItem(scope) || "{}"),
+    pictures(scope),
   );
   const [subject, setSubject] = useState(world.place);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
   function save(next: Record<string, string>) {
     try {
       localStorage.setItem(scope, JSON.stringify(next));
@@ -112,9 +130,23 @@ export function Gallery({ world, branch }: { world: World; branch: string }) {
       setMessage("Choose a PNG, WebP or JPEG smaller than 1 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => save({ ...images, [subject]: String(reader.result) });
-    reader.readAsDataURL(file);
+    setLoading(true);
+    try {
+      const uri = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const picture = new Image();
+      picture.src = uri;
+      await picture.decode();
+      save({ ...pictures(scope), [subject]: uri });
+    } catch {
+      setMessage("This picture could not be read. Choose a different image.");
+    } finally {
+      setLoading(false);
+    }
   }
   return (
     <section>
@@ -137,10 +169,12 @@ export function Gallery({ world, branch }: { world: World; branch: string }) {
       </label>
       <input
         aria-label="Attach picture"
+        disabled={loading}
         type="file"
         accept="image/png,image/jpeg,image/webp"
         onChange={(e) => {
           const f = e.target.files?.[0];
+          e.target.value = "";
           if (f) void load(f);
         }}
       />
@@ -152,7 +186,7 @@ export function Gallery({ world, branch }: { world: World; branch: string }) {
             {k}{" "}
             <button
               onClick={() => {
-                const next = { ...images };
+                const next = pictures(scope);
                 delete next[k];
                 save(next);
               }}

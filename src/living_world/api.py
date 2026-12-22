@@ -38,7 +38,7 @@ def home() -> Path:
 
 @lru_cache
 def store() -> Store:
-    return Store(home())
+    return Store(home(), page_size=40)
 
 
 @asynccontextmanager
@@ -87,8 +87,8 @@ def approve(draft: str) -> dict[str, object]:
 
 
 @app.get("/api/v1/game/{branch}")
-def game(branch: str) -> dict[str, object]:
-    return store().view(branch)
+def game(branch: str, before: int | None = None) -> dict[str, object]:
+    return store().view(branch, before)
 
 
 @app.post("/api/v1/game/{branch}")

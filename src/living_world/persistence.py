@@ -22,6 +22,7 @@ from .providers import Brain, Line, Unavailable
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY, title TEXT, parent TEXT, base INTEGER);
 CREATE TABLE IF NOT EXISTS history(branch TEXT,rev INTEGER, actor TEXT,at INTEGER,world BLOB,turn BLOB,cmd TEXT,answers TEXT,checksum TEXT,op TEXT,PRIMARY KEY(branch,rev),UNIQUE(branch,op));
+CREATE INDEX IF NOT EXISTS personal_history ON history(branch,actor,rev);
 CREATE TABLE IF NOT EXISTS resolved(job TEXT PRIMARY KEY,world BLOB,turn BLOB,answers TEXT);
 CREATE TABLE IF NOT EXISTS marks(branch TEXT,rev INTEGER,label TEXT,PRIMARY KEY(branch,rev,label));
 CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY,input TEXT,world BLOB);
@@ -46,10 +47,30 @@ def key() -> str:
     return uuid4().hex
 
 
+def arrival(w: World) -> Turn:
+    t = Turn()
+    t.emit(
+        w,
+        "Arrival",
+        w.premise
+        + "\n\n"
+        + w.places[w.start].detail
+        + "\n\n"
+        + next(
+            (f"“{a.greeting}” — {n}" for n, a in w.people.items() if a.place == w.start and a.greeting),
+            "",
+        ),
+    )
+    return t
+
+
 class Store:
     _active: set[Path] = set()
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, page_size: int | None = None) -> None:
+        if page_size is not None and page_size < 1:
+            raise ValueError("History pages must have at least one turn.")
+        self.page_size = page_size
         root.mkdir(mode=0o700, exist_ok=True, parents=True)
         self.path = root / "world.sqlite3"
         with self.connect() as db:
@@ -211,23 +232,7 @@ class Store:
             if db.execute("SELECT 1 FROM branches WHERE id=?", (draft,)).fetchone():
                 return self.view(draft)
             w = unpack(row[0])
-            t = Turn()
-            t.emit(
-                w,
-                "Arrival",
-                w.premise
-                + "\n\n"
-                + w.places[w.start].detail
-                + "\n\n"
-                + next(
-                    (
-                        f"“{a.greeting}” — {n}"
-                        for n, a in w.people.items()
-                        if a.place == w.start and a.greeting
-                    ),
-                    "",
-                ),
-            )
+            t = arrival(w)
             job = "opening:" + draft
             self.begin(job, "", draft)
             brain = self.brain(job, w.models)
@@ -290,15 +295,21 @@ class Store:
                 )
             ]
 
-    def view(self, branch: str) -> dict[str, object]:
+    def view(self, branch: str, before: int | None = None) -> dict[str, object]:
         with self.connect() as db:
+            db.execute("BEGIN")
             row = self.latest(db, branch)
             w = unpack(row["world"])
-            history = []
+            history: list[dict[str, object]] = []
+            ceiling = row["rev"] if before is None else max(-1, min(before - 1, row["rev"]))
+            earlier = False
             for h in db.execute(
-                "SELECT rev,at,turn,cmd FROM history WHERE branch=? AND actor=? AND rev<=? ORDER BY rev",
-                (branch, w.player, row["rev"]),
+                "SELECT rev,at,turn,cmd FROM history WHERE branch=? AND actor=? AND rev<=? ORDER BY rev DESC LIMIT ?",
+                (branch, w.player, ceiling, self.page_size + 1 if self.page_size else -1),
             ):
+                if len(history) == self.page_size:
+                    earlier = True
+                    break
                 line = Turn.model_validate_json(zlib.decompress(h["turn"]))
                 history.append(
                     record(
@@ -318,7 +329,15 @@ class Store:
                     (w.player, branch),
                 )
             ]
-        return dict(branch=branch, revision=row["rev"], world=scene(w), history=history, marks=marks)
+        history.reverse()
+        return dict(
+            branch=branch,
+            revision=row["rev"],
+            world=scene(w),
+            history=history,
+            earlier=earlier,
+            marks=marks,
+        )
 
     def command(self, branch: str, c: Command) -> dict[str, object]:
         with self.writer(branch):
@@ -423,20 +442,34 @@ class Store:
             for row in db.execute("SELECT * FROM history WHERE branch=? ORDER BY rev", (branch,)):
                 if row["rev"] != last + 1:
                     raise Invalid("Missing revision.")
-                if row["cmd"]:
-                    c = Command.model_validate_json(row["cmd"])
-                    answers: dict[str, str] = json.loads(row["answers"])
+                if bool(row["cmd"]) != (row["rev"] > 0):
+                    raise Invalid("Missing or misplaced command.")
+                c = Command.model_validate_json(row["cmd"]) if row["cmd"] else None
+                if c and (c.key != row["op"] or c.revision != last):
+                    raise Invalid("Command divergence.")
+                answers: dict[str, str] = json.loads(row["answers"])
 
-                    def read(k: str, v: str | None, entries: dict[str, str] = answers) -> str:
-                        if k not in entries:
-                            raise Invalid("Missing recorded decision.")
-                        return entries[k]
+                def read(k: str, v: str | None, entries: dict[str, str] = answers) -> str:
+                    if k not in entries:
+                        raise Invalid("Missing recorded decision.")
+                    return entries[k]
 
-                    b = Brain(w.models if c.models is None else c.models, read)
+                b = Brain(c.models if c and c.models is not None else w.models, read)
+                if c is None:
+                    # The compiled setting is the replay origin, before anyone has spoken.
+                    w.pc.experiences.clear()
+                    w.pc.recent_details.clear()
+                    turn = arrival(w)
+                else:
                     turn = play(w, c, b)
-                    present(w, turn, b, c.pace)
-                    if turn != Turn.model_validate_json(zlib.decompress(row["turn"])):
-                        raise Invalid("Event divergence.")
+                present(w, turn, b, c.pace if c else "Scene")
+                if (
+                    turn != Turn.model_validate_json(zlib.decompress(row["turn"]))
+                    or w.player != row["actor"]
+                    or w.at != row["at"]
+                    or b.used != answers
+                ):
+                    raise Invalid("Event divergence.")
                 # Authenticate the original payload before applying new optional field defaults.
                 raw = zlib.decompress(row["world"])
                 if content_digest(json.loads(raw)) != row["checksum"] or w != World.model_validate_json(

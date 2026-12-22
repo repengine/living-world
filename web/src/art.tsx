@@ -1,5 +1,100 @@
-// Original cut-paper harbour and orbital landscape, drawn entirely from local shapes.
-export function Panorama({ space = false }: { space?: boolean }) {
+// Custom worlds get a chart without assuming any physical geography.
+function Compass() {
+  return (
+    <svg
+      className="art"
+      viewBox="0 0 1200 320"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="atlas-wash" cx=".61" cy=".42" r=".69">
+          <stop stopColor="#43746f" />
+          <stop offset="1" stopColor="#112f36" />
+        </radialGradient>
+        <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+          <path d="M0 44V0h44" fill="none" stroke="#ffe8ad" opacity=".17" />
+        </pattern>
+        <g id="point">
+          <path d="M0 -116L23 0H-23Z" fill="#cf764d" />
+          <path d="M0 -116L23 0H0Z" fill="#ffe7a6" />
+        </g>
+      </defs>
+      <path fill="url(#atlas-wash)" d="M0 0h1200v320H0z" />
+      <path fill="url(#grid)" d="M0 0h1200v320H0z" />
+      <g fill="none" stroke="#d6c287" strokeWidth="1.2">
+        {Array.from({ length: 15 }, (_, i) => (
+          <g key={i} opacity={i % 4 === 0 ? 0.6 : 0.29}>
+            <path
+              transform={"translate(" + -i * 14 + " " + -i * 8 + ")"}
+              d="M-90 350C148 306 160 180 248 215S432 173 396 110S580 80 562 -90"
+            />
+            <path
+              transform={"translate(" + i * 16 + " " + i * 7 + ")"}
+              d="M820 360Q880 295 855 244T975 111T1144 -180"
+            />
+          </g>
+        ))}
+        <path
+          strokeDasharray="5 10"
+          strokeWidth="3"
+          d="M38 98Q169 61 278 157T531 152Q600 81 696 150T946 161T1237 180"
+        />
+      </g>
+      <g transform="translate(704,147) rotate(18)" fill="none" stroke="#f6da9c">
+        {[60, 81, 88, 130, 224].map((r) => (
+          <circle key={r} r={r} opacity={r > 130 ? 0.32 : 0.85} />
+        ))}
+        {Array.from({ length: 72 }, (_, i) => (
+          <path
+            key={i}
+            transform={"rotate(" + i * 5 + ")"}
+            d={i % 3 ? "M0 -87v5" : "M0 -87v13"}
+          />
+        ))}
+        {[45, 135, 225, 315].map((n) => (
+          <use
+            key={n}
+            href="#point"
+            transform={"rotate(" + n + ") scale(.66)"}
+          />
+        ))}
+        {[0, 90, 180, 270].map((n) => (
+          <use key={n} href="#point" transform={"rotate(" + n + ")"} />
+        ))}
+        <circle r="18" fill="#193c44" />
+        <circle r="7" fill="#f6da9c" />
+      </g>
+      <g fill="#ffdfa1">
+        {[
+          [202, 65],
+          [531, 152],
+          [946, 161],
+          [1160, 54],
+          [400, 264],
+          [850, 68],
+          [290, 140],
+          [508, 37],
+        ].map(([x, y]) => (
+          <path
+            key={x}
+            transform={"translate(" + x + " " + y + ")"}
+            d="M0-10L2-2 9 0 2 2 0 10-2 2-9 0-2-2Z"
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+export function Panorama({
+  space = false,
+  custom = false,
+}: {
+  space?: boolean;
+  custom?: boolean;
+}) {
+  if (custom) return <Compass />;
   return (
     <svg
       className="art"

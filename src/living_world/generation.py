@@ -215,10 +215,13 @@ def compile_pack(p: Premise, b: Brain) -> World:
     title, premise, currency, craft, power, effect, festival = header.split("|")
     details = dict(row.split("|", 1) for row in locations)
     if custom:
+        brief = json.dumps(
+            {"request": p.premise, "player": {"name": p.name, "background": p.background}}
+        )
         atlas = b.ask(
             "Architect",
-            "Build a setting faithful to this premise. Include culture with public customs, technology and limits on powers. Provide 24 named locations with physical descriptions in connected walking order, starting at the opening. List only actual shore locations in shores. Public premise must contain no spoilers. Power may be a technical skill.",
-            p.premise,
+            "Build a setting faithful to this premise. Include culture with public customs, technology and limits on powers. Provide 24 named locations with physical descriptions in connected walking order, starting at the opening. List only actual shore locations in shores. Public premise must contain no spoilers. Power may be a technical skill. Give a short craft name and one plural currency unit suitable after a numeric amount.",
+            brief,
             Atlas(
                 title=title,
                 premise=premise,
@@ -261,13 +264,13 @@ def compile_pack(p: Premise, b: Brain) -> World:
         cast = b.ask(
             role,
             "Create 20 distinct residents from three or more interconnected households. Use exact location names for home, work and pursuit sites. Give each a personal ambition and the first six a pursuit with an observable activity, a lasting visible change to the site and a first-person recollection on completion. Start efforts at zero. Exclude the player.",
-            p.premise + "\n" + atlas.model_dump_json(),
+            brief + "\n" + atlas.model_dump_json(),
             Cast.model_construct(people={}),
         )
         politics = b.ask(
             "Architect",
-            "Establish institutions and one hidden mystery. Use exact existing names for leader, witness and sites. A project describes a visible change when complete. Leave optional fields at defaults. Keep the truth out of public material.",
-            p.premise + "\n" + atlas.model_dump_json() + cast.model_dump_json(),
+            "Establish institutions and one hidden mystery. Choose leaders and a witness from the existing cast with matching occupations and histories. Use exact existing names for leader, witness and sites. A project describes a visible change when complete. Leave optional fields at defaults. Keep the truth out of public material.",
+            brief + "\n" + atlas.model_dump_json() + "\n" + cast.model_dump_json(),
             Politics.model_construct(),
         )
         validate_history(atlas, cast, politics)
@@ -363,7 +366,7 @@ def compile_pack(p: Premise, b: Brain) -> World:
     tools = "Toolkit" if station or custom else "Cedar mallet"
     vendor = list(people)[1]
     w = World(
-        narration_version=2,
+        narration_version=4,
         title=title,
         premise=premise,
         start=sites[0],

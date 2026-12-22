@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Literal
@@ -577,7 +578,8 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         challenge(w, t, b, i)
     elif verb == "wait":
         if advance(w, t, b, duration(arg)):
-            t.emit(w, "TimePassed", f"You spend {arg} at {a.place}. {site.detail}")
+            elapsed = f"You spend {arg} at {a.place}."
+            t.emit(w, "TimePassed", elapsed if w.narration_version >= 4 else f"{elapsed} {site.detail}")
     elif verb in ("work", "train", "contract"):
         employer = exact(arg, list(w.groups)) if verb == "contract" else ""
         skill = exact(
@@ -734,6 +736,19 @@ def anchored_scene(w: World, t: Turn) -> bool:
     # Material consequences and verbatim correspondence must survive literary compression.
     return w.narration_version >= 2 and any(
         e.check
+        or (w.narration_version >= 4 and e.kind in {"TimePassed", "ProjectWork"})
+        or (
+            w.narration_version >= 3
+            and e.kind
+            in {
+                "WagesEarned",
+                "SharedMeal",
+                "Enterprise",
+                "AppointmentMade",
+                "Birth",
+                "RouteFound",
+            }
+        )
         or e.kind
         in {
             "LetterSent",
@@ -780,6 +795,21 @@ def anchored_scene(w: World, t: Turn) -> bool:
 
 
 def valid_detail(w: World, text: str) -> bool:
+    if w.narration_version >= 4:
+        words = set(re.findall(r"\b\w{4,}\b", text.casefold()))
+        for prior in w.pc.recent_details:
+            shared = words.intersection(re.findall(r"\b\w{4,}\b", prior.casefold()))
+            if len(shared) >= 3 or prior.casefold() == text.casefold():
+                return False
+    if w.narration_version >= 3 and (
+        w.currency.casefold() in text.casefold()
+        or re.search(
+            r"\d|\b(pay|wages?|salary|earned|money|spend|paid|her|his|their|asks?|says?|answers?|replies|promises?)\b",
+            text,
+            re.I,
+        )
+    ):
+        return False
     if len(text) > 320 or re.search(
         r'[“”"]|\b(you|your|he|she|they|letter|letters|courier|envelope|message|note|seal|ink|delivery|delivered|recipient|coins?|blood|wounds?|death|dead|dies|today|tomorrow)\b',
         text,
@@ -789,22 +819,50 @@ def valid_detail(w: World, text: str) -> bool:
     return not any(re.search(r"\b" + re.escape(n) + r"\b", text, re.I) for n in w.people)
 
 
+def emphasis(w: World, evidence: str) -> str:
+    # Stable on retry. Vary the writing prompt without advancing a gameplay stream.
+    options = (
+        "Pick out the texture of a material used here.",
+        "Notice an irregular sound and where it comes from.",
+        "Find a small trace of ordinary work.",
+        "Notice what moves against something still.",
+        "Use the local temperature and one concrete object.",
+        "Bring a distant noise close for an instant.",
+        "Find a smell particular to this place.",
+        "Follow the edge of a familiar object.",
+        "Notice the pressure or weight of something.",
+        "Notice a small imperfection, with no explanation.",
+    )
+    key = f"{w.pc.place}\n{w.at}\n{evidence}".encode()
+    return options[hashlib.sha256(key).digest()[0] % len(options)]
+
+
 def present(w: World, t: Turn, b: Brain, pace: str) -> None:
     evidence = observations(w, t)
+    kinds = {e.kind for e in t.visible(w)}
+    dialogue = "ConversationOccurred" in kinds
+    contextual = w.narration_version < 3 or dialogue
+    describe = w.narration_version < 3 or "Arrival" in kinds
     frame = json.dumps(
         {
             "pace": pace,
             "culture": w.culture.model_dump(),
             "background": w.pc.occupation,
-            "context_only_do_not_reenact": w.pc.experiences,
+            "context_only_do_not_reenact": w.pc.experiences if contextual else [],
             "time": f"Day {w.day}, {w.at % DAY // 3600:02d}:{w.at % 3600 // 60:02d}",
             "exits": list(w.places[w.pc.place].routes),
             "cast": [
-                {"name": n, "appearance": w.people[n].appearance, "trade": w.people[n].occupation}
+                {
+                    "name": n,
+                    "appearance": w.people[n].appearance if describe else "",
+                    "trade": w.people[n].occupation,
+                }
                 for n in here(w)
             ],
             "wounds": [x.severity for x in w.pc.wounds],
-            "contacts": {n: w.pc.ties[n].memories[-2:] for n in here(w) if n in w.pc.ties},
+            "contacts": {
+                n: w.pc.ties[n].memories[-2:] for n in here(w) if contextual and n in w.pc.ties
+            },
             "place": w.pc.place,
             "scene": w.places[w.pc.place].detail,
             "visible": evidence,
@@ -836,7 +894,23 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
     anchored = anchored_scene(w, t)
     if anchored:
         task = "The engine prints the visible event verbatim. Write only one fresh, short sensory detail of the physical setting, suitable immediately before the event. Describe light, sound, air or surfaces. No characters, actions, conclusions, injuries, messages, dialogue, numbers or second person. Never repeat the event."
+    if w.narration_version >= 3:
+        if anchored:
+            task += (
+                " Use a precise verb. Avoid stock atmospheric descriptions, light, glow, thin, pale, soft and faint. "
+                + emphasis(w, evidence)
+            )
+        elif not dialogue and "Arrival" not in kinds:
+            task += (
+                " No speech, remembered exchanges or invented social actions. Skip the roll call and exact clock time. Preserve the activity and elapsed duration. "
+                + emphasis(w, evidence)
+            )
+        elif dialogue:
+            task += " Quote only the current answer. Never repeat earlier speech."
     packet = frame + "\nLiterary emphasis: " + hint.text
+    if anchored and w.narration_version >= 4:
+        task += " Use present tense. The reader just saw the images listed at the end of the prompt. Find a different subject, material and verb. If it would repeat, return the visible text unchanged."
+        packet += "\nRecently used images to avoid: " + json.dumps(w.pc.recent_details)
     t.line = evidence
     for _ in range(2):
         if len(evidence) > 8000:
@@ -856,6 +930,32 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
                     spoken = event.text.rsplit(" answers, “", 1)[-1].removesuffix("”")
                     if spoken not in proposed:
                         proposed = evidence
+                    elif w.narration_version >= 3 and re.search(
+                        r'[“”"].+?[“”"]',
+                        proposed.replace(spoken, "").replace("“”", "").replace('""', ""),
+                    ):
+                        proposed = evidence
+            if (
+                w.narration_version >= 3
+                and not dialogue
+                and "Arrival" not in kinds
+                and re.search(
+                    r'[“”"]|\b(answers?|replies|says?|asks?|tells? you|told you|words? (?:return|echo))\b',
+                    proposed,
+                    re.I,
+                )
+            ):
+                proposed = evidence
+        if (
+            w.narration_version >= 4
+            and proposed != evidence
+            and re.search(
+                r"°[CF]\b|\b(?:temperature|weather|data|information) (?:is |was )?(?:unavailable|unknown|not (?:given|provided|specified))\b|\bas an ai\b",
+                proposed,
+                re.I,
+            )
+        ):
+            proposed = evidence
         if (
             w.narration_version >= 2
             and w.mystery.truth.casefold() in proposed.casefold()
@@ -884,3 +984,6 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
         packet += "\nReplace this draft: " + line.text + "\nCorrect: " + review.issue
     if evidence:
         w.pc.experiences = (w.pc.experiences + [evidence])[-6:]
+        if anchored and w.narration_version >= 4 and t.line != evidence:
+            detail = t.line.removesuffix("\n\n" + evidence)
+            w.pc.recent_details = (w.pc.recent_details + [detail])[-4:]

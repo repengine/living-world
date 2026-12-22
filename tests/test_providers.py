@@ -468,6 +468,78 @@ def test_private_editor_rejects_conflicting_histories(
         db.approve("world")
 
 
+def test_prose_cannot_reverse_wages_or_repeat_prior_speech(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = Store(tmp_path)
+    replies = iter(
+        [
+            "You arrive at the quay.",
+            "“I work at Boat Yard. You can always try a shift there.”",
+            "The foreman takes the shells.",
+            "Iria says, “I work at Boat Yard.”",
+        ]
+    )
+
+    def dispatch(route: str, prompt: str) -> str:
+        data = json.loads(prompt[prompt.index("{") :])
+        frame = json.loads(data["evidence"].split("\nLiterary emphasis:")[0])
+        if "You reach" in frame["visible"]:
+            assert not frame["context_only_do_not_reenact"] and not frame["contacts"]
+            assert "I work at Boat Yard" not in prompt
+        return json.dumps({"text": next(replies)})
+
+    monkeypatch.setattr(providers, "invoke", dispatch)
+    db.preview(Premise(name="Mio", models={"Narrator": ROUTE}), "quiet")
+    db.approve("quiet")
+    for rev, action in enumerate(["talk Where do you work?", "work", "go Anchor House"]):
+        db.command("quiet", Command(text=action, target="Iria", revision=rev, key=str(rev)))
+    turns = db.view("quiet")["history"]
+    assert isinstance(turns, list)
+    assert "I work at Boat Yard" in turns[1]["line"]
+    assert "earn 3 shells" in turns[2]["line"] and "foreman" not in turns[2]["line"]
+    assert "You reach Anchor House" in turns[3]["line"] and "Boat Yard" not in turns[3]["line"]
+    assert db.replay("quiet") == 3
+
+
+def test_wait_preserves_time_and_avoids_repetition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = Store(tmp_path)
+    responses = iter(
+        [
+            "You arrive at Red Quay.",
+            "Rain taps the slate roof.",
+            "Rain taps the slate roof.",
+            "You spend the afternoon working.",
+            "Salt marks the waterline.",
+            "At 13:46, the local temperature is unavailable.",
+        ]
+    )
+
+    def speak(route: str, prompt: str) -> str:
+        value = next(responses)
+        if "2 hours" in prompt:
+            assert "Rain taps the slate roof" in prompt
+        return json.dumps({"text": value})
+
+    monkeypatch.setattr(providers, "invoke", speak)
+    db.preview(Premise(name="Orla", models={"Narrator": ROUTE}), "v")
+    db.approve("v")
+    for rev, action in enumerate(
+        ["wait 1 hour", "wait 2 hours", "wait 1 day", "project Carve a sign", "look"]
+    ):
+        db.command("v", Command(text=action, revision=rev, key=str(rev)))
+    turns = db.view("v")["history"]
+    assert isinstance(turns, list)
+    assert "Rain taps" in turns[1]["line"]
+    assert turns[2]["line"] == "You spend 2 hours at Red Quay."
+    assert turns[3]["line"] == "You spend 1 day at Red Quay."
+    assert "Carve a sign" in turns[4]["line"]
+    assert "unavailable" not in turns[5]["line"]
+    assert db.replay("v") == 5
+
+
 @pytest.mark.parametrize("outcome", ["repaired", "unresolved", "ambiguous"])
 def test_bounded_world_correction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str

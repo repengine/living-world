@@ -1,6 +1,6 @@
 # V4 verification record
 
-The current build is a playable development version on `v4/living-world`. Phases 0 through 18 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
+The current build is a playable development version on `v4/living-world`. Phases 0 through 19 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
 
 ## Reproducible evidence
 
@@ -62,3 +62,11 @@ The private creation review rejected the first highland village attempt for an i
 The Far Lantern scenario intercepts a message to Kit, scans the Air Plant and presents the maintenance finding. Eight hours pass without wages, one spare part leaves the Survey Office, and the original compressor fault disappears. The hearing cannot be repeated. The independent project path also repairs the station during an absence.
 
 In the succession test, a lethal duel and an untreated critical injury end Ode’s life. Neris continues with her own memories. A private letter and a revealing bookmark label stay out of her view. An alternate branch treats the wound, receives a reply and recovers. Both timelines replay. The long simulation separately advances 3,650 days.
+
+## Reliability and reading
+
+- Replayed both winter trials with the stricter checker. Altering an opening, actor, clock, operation key, command or answer record causes rejection. The existing interruption and publication tests remain part of the suite.
+- On a disposable 101-entry apprentice timeline, 31 local reads had a median of 2.56 ms for the full player view and 1.33 ms for the most recent 40 entries. This is a single-machine comparison. The regression test reassembles 86 entries without omission or overlap. A successor cannot page back into a previous protagonist’s transcript.
+- Chromium tested 47 entries, preserved the reading position while going from 40 to 47, opened custom artwork, recovered from malformed gallery data, rejected an unreadable PNG and reopened and removed a saved image. Both viewport sizes passed once the browser test distinguished two branches at the same revision by setting.
+- The second 100-turn sailor trial described another person taking the player’s wages and repeated earlier dialogue during travel. The next trials preserved those outcomes but reused descriptions, implied work during a wait or suggested leaving a washhouse. One observation mentioned unavailable temperature data. New campaigns use explicit waiting and project events, refuse those weather asides and carry a short record of recent imagery. Regression tests exercise those failures with deliberately bad drafts.
+- Two highland drafts failed identity review. One ambiguity was in the brief itself, which excluded the protagonist’s name. Separating the player from the world request led to a validated draft of The Bellwater Road with 24 locations, 20 residents and four institutions. No failed draft became a campaign.

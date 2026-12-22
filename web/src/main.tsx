@@ -1,4 +1,10 @@
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type FormEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   api,
@@ -72,6 +78,7 @@ function App() {
   const [suggest, setSuggest] = useState(false);
   const [font, setFont] = useState(20);
   const log = useRef<HTMLDivElement>(null);
+  const readingOffset = useRef<number | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const world = game?.world;
   const gameURL = "/game/" + game?.branch;
@@ -102,8 +109,14 @@ function App() {
       socket.close();
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (log.current) {
+      if (readingOffset.current !== null) {
+        log.current.scrollTop =
+          log.current.scrollHeight - readingOffset.current;
+        readingOffset.current = null;
+        return;
+      }
       const last = log.current.querySelector("article>div:last-child");
       log.current.scrollTop =
         game?.history.length === 1
@@ -143,6 +156,35 @@ function App() {
     setConfig(next.world.models);
     setText("");
   };
+  const older = game?.earlier && (
+    <button
+      disabled={busy}
+      onClick={() =>
+        run(async () => {
+          const page = await api<Game>(
+            gameURL + "?before=" + game.history[0].revision,
+          );
+          if (
+            page.revision !== game.revision ||
+            page.world.player !== game.world.player ||
+            page.branch !== game.branch
+          ) {
+            throw new Error("This timeline has changed. Reopen it from Saves.");
+          }
+          if (log.current)
+            readingOffset.current =
+              log.current.scrollHeight - log.current.scrollTop;
+          setGame({
+            ...game,
+            earlier: page.earlier,
+            history: [...page.history, ...game.history],
+          });
+        })
+      }
+    >
+      Read earlier turns
+    </button>
+  );
   function act(action: string, kind = mode, person = target, models?: Models) {
     if (!game || !action.trim()) return;
     void run(async () =>
@@ -707,7 +749,7 @@ function App() {
       case "Gallery":
         return (
           <Gallery
-            key={game.branch + w.player}
+            key={JSON.stringify([game.branch, w.player, w.place])}
             world={w}
             branch={game.branch}
           />
@@ -799,7 +841,10 @@ function App() {
       {!game || !world ? (
         <main className="landing">
           <div className="hero">
-            <Panorama space={setting === "Far Lantern"} />
+            <Panorama
+              space={setting === "Far Lantern"}
+              custom={setting === "Custom"}
+            />
             <h1>{draft?.title || "A life of your own"}</h1>
           </div>
           <div className="grid">
@@ -883,7 +928,7 @@ function App() {
                     </button>
                     {(guided ? prompts : ["premise"]).map((q) => (
                       <label key={q}>
-                        {q}
+                        {q === "premise" ? "Premise" : q}
                         <textarea
                           name={q}
                           defaultValue={fields[q]}
@@ -921,10 +966,14 @@ function App() {
         <main className="play">
           <section className="page">
             <div className="log" ref={log}>
-              <Panorama space={world.title === "Far Lantern"} />
+              <Panorama
+                space={world.title === "Far Lantern"}
+                custom={world.custom}
+              />
               <article style={{ fontSize: font }}>
                 <h3>{world.title}</h3>
                 <h1>{world.place}</h1>
+                {older}
                 {game.history.map((h) => (
                   <div key={h.revision}>
                     {h.input && <div className="input">{h.input}</div>}
@@ -1080,7 +1129,10 @@ function App() {
                 <option key={t}>{t}</option>
               ))}
             </select>
-            <div className="panel">{panel()}</div>
+            <div className="panel">
+              {["Chronicle", "Mechanics", "Saves"].includes(tab) && older}
+              {panel()}
+            </div>
           </aside>
         </main>
       )}

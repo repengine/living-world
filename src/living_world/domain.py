@@ -112,6 +112,7 @@ class Person(Record):
     visited: list[str] = []
     plan: str = ""
     experiences: list[str] = []
+    recent_details: list[str] = Field(default_factory=list, max_length=4)
     projects: dict[str, int] = {}
     kin: dict[str, str] = {}
     partner: str = ""
@@ -274,7 +275,7 @@ class Setting(Record):
 
 
 class World(Setting):
-    narration_version: Literal[1, 2] = 1
+    narration_version: Literal[1, 2, 3, 4] = 1
     player: str
     seed: int
     rules: Rules

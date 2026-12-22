@@ -9,3 +9,7 @@ If a player pauses while a model is responding, commit the response before raisi
 Each branch permits one active writer. A Linux advisory file lock spans computation and publication without keeping a SQL transaction open across client calls. A second tab cannot submit another turn or unpause a running job. The browser distinguishes an active worker from an interrupted job and reconnects its progress channel on loss. A pause at the publication boundary leaves the staged result available to resume.
 
 The version stored in each campaign pins the decision rules. Verify the original serialized payload against its checksum before comparing the re-executed world to the decoded snapshot. New optional fields can then have safe defaults without rewriting old records.
+
+Replay starts at the compiled setting. Rebuild the greeting and its presentation with an empty reading history. Check all subsequent commands against their operation keys and parent revisions. Require an exact match for the event record, accepted responses, fictional clock and protagonist on each turn. A missing response must halt replay before a client can be started.
+
+Read each browser page from one SQLite snapshot. Select the latest 40 rows for the current protagonist by branch, actor and revision. An exclusive upper bound retrieves older pages while keeping the same world head. Fetch a single extra row to detect earlier entries. The audit and export paths can request an unbounded view.

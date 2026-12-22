@@ -23,7 +23,7 @@ def premise(case: str, route: str, architect: str) -> Premise:
             seed=513,
             background="Mountain courier",
             setting="Custom",
-            premise="A highland trade route served by a string of public inns, hand-operated cable cars, and a school for shepherds. No magic, early twentieth century technology. A lost delivery complicates a wedding. Give the starting town a compact walkable centre. Use concise descriptions. Exclude the name Sen.",
+            premise="A highland trade route served by a string of public inns, hand-operated cable cars, and a school for shepherds. No magic, early twentieth century technology. A lost delivery complicates a wedding. Give the starting town a compact walkable centre. Use concise descriptions.",
             models={**models, "Architect": architect},
         )
     name, job, seed = {

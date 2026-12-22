@@ -22,6 +22,7 @@ export type Person = {
   wares: string[];
 };
 export type World = {
+  custom: boolean;
   culture: Culture;
   business: string;
   membership: string;
@@ -84,6 +85,7 @@ export type Turn = {
   checks: Check[];
 };
 export type Game = {
+  earlier: boolean;
   branch: string;
   revision: number;
   world: World;

@@ -65,6 +65,9 @@ try {
           path: join(process.env.SCREEN, width + "-" + step + ".png"),
         });
     };
+    await button("Custom").click();
+    await page.locator(".hero #atlas-wash").waitFor({ state: "attached" });
+    await snap("custom");
     await button(title).click();
     await snap("start");
     await page.getByLabel("Your name").fill("Rowan");
@@ -125,11 +128,9 @@ try {
     const friend = title === "Veyra" ? "Iria" : "Kit";
     const notebook = page.getByLabel("Notebook");
     await notebook.selectOption("People");
-    const person = page
-      .locator(".atlas section")
-      .filter({
-        has: page.getByRole("heading", { name: friend, exact: true }),
-      });
+    const person = page.locator(".atlas section").filter({
+      has: page.getByRole("heading", { name: friend, exact: true }),
+    });
     await person.getByRole("button", { name: "Honour promise" }).click();
     await page.locator(".log").getByText("You honour your promise").waitFor();
     await person.getByRole("button", { name: /Ask for 3/ }).click();
@@ -155,6 +156,58 @@ try {
     await notebook.selectOption("Correspondence");
     await page.locator(".atlas").getByText("Your letter reached me").waitFor();
     await snap("mail");
+    const index = await (await page.request.get(url + "/api/v1")).json();
+    const current = index.games.find((g) => g.title === title && g.rev === 7);
+    assert.ok(current);
+    const scope = "gallery:" + current.id + ":Rowan";
+    await page.evaluate((key) => localStorage.setItem(key, "{corrupt"), scope);
+    await notebook.selectOption("Gallery");
+    const picker = page.getByLabel("Attach picture");
+    await picker.setInputFiles({
+      name: "bad.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("not an image"),
+    });
+    await page.getByText(/could not be read/).waitFor();
+    await picker.setInputFiles({
+      name: "pixel.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await button("Remove").waitFor();
+    await notebook.selectOption("Scene");
+    await notebook.selectOption("Gallery");
+    await page.locator("figure img").waitFor();
+    await button("Remove").click();
+    assert.equal(await page.locator("figure").count(), 0);
+    const gameURL = url + "/api/v1/game/" + current.id;
+    for (let revision = current.rev; revision < 46; revision++) {
+      const response = await page.request.post(gameURL, {
+        data: { key: "turn" + revision, revision, text: "look" },
+      });
+      assert.equal(response.status(), 200);
+    }
+    await page.reload();
+    await page
+      .getByRole("button", { name: new RegExp(title + ".*Turn 46") })
+      .click();
+    await notebook.selectOption("Chronicle");
+    const log = page.locator(".log");
+    assert.equal(await page.locator(".panel details").count(), 40);
+    const offset = () => log.evaluate((el) => el.scrollHeight - el.scrollTop);
+    const prior = await offset();
+    await page.locator(".atlas").getByText("Read earlier turns").click();
+    await page
+      .locator(".panel")
+      .getByText(/Arrival/)
+      .first()
+      .waitFor();
+    assert.equal(await page.locator(".panel details").count(), 47);
+    assert.ok(Math.abs(prior - (await offset())) < 3);
+    assert.equal(await page.getByText("Read earlier turns").count(), 0);
     assert.deepEqual(serverErrors, []);
     assert.deepEqual(errors, []);
     await page.close();

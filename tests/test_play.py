@@ -36,6 +36,47 @@ def act(w: World, text: str, target: str = "Iria", mode: str = "Action") -> Turn
     return play(w, c, Brain({}))
 
 
+def test_history_pages_keep_the_same_head(tmp_path: Path, s: Store) -> None:
+    with pytest.raises(ValueError):
+        Store(tmp_path, page_size=0)
+    browser = Store(tmp_path, page_size=40)
+    for i in range(85):
+        browser.command("v", Command(text="look", key=f"see-{i}", revision=i))
+    pages = [browser.view("v", before) for before in (None, 46, 6, 0)]
+    turns: list[dict[str, object]] = []
+    for page in reversed(pages):
+        assert page["revision"] == 85
+        history = page["history"]
+        assert isinstance(history, list) and len(history) <= 40
+        turns.extend(history)
+    assert [page["earlier"] for page in pages] == [True, True, False, False]
+    assert turns == s.view("v")["history"]
+    assert browser.view("v", 10**30) == pages[0]
+    assert s.replay("v") == 85
+
+
+@pytest.mark.parametrize("failure", ["opening", "actor", "clock", "command", "missing", "extra"])
+def test_replay_checks_the_entire_record(s: Store, failure: str) -> None:
+    from living_world.persistence import pack
+
+    s.command("v", Command(key="see", text="look", revision=0))
+    with s.connect() as db:
+        if failure == "opening":
+            db.execute("UPDATE history SET turn=? WHERE rev=0", (pack(Turn(line="Wrong")),))
+        elif failure == "actor":
+            db.execute("UPDATE history SET actor='Someone' WHERE rev=1")
+        elif failure == "clock":
+            db.execute("UPDATE history SET at=0 WHERE rev=0")
+        elif failure == "extra":
+            db.execute("UPDATE history SET answers=? WHERE rev=0", (json.dumps({"other": "extra"}),))
+        elif failure == "missing":
+            db.execute("UPDATE history SET cmd='' WHERE rev=1")
+        else:
+            db.execute("UPDATE history SET op='duplicate' WHERE rev=1")
+    with pytest.raises(Invalid):
+        s.replay("v")
+
+
 def test_pack_and_rng(w: World) -> None:
     assert len(w.people) == 25 and len(w.places) == 30 and len(w.groups) == 4
     assert len({a.household for a in w.people.values() if a.household}) == 3
@@ -508,6 +549,8 @@ def test_protagonist_isolation(tmp_path: Path) -> None:
     assert "Your life ends here" in str(died)
     successor = s.command("last", Command(key="new", revision=3, text="succeed", target="Neris"))
     assert "yellow scarf" not in str(successor) and "You continue as Neris" in str(successor)
+    earlier = Store(tmp_path, page_size=1).view("last", before=4)
+    assert earlier["history"] == [] and not earlier["earlier"] and "yellow scarf" not in str(earlier)
     b = str(s.fork("last", 2)["branch"])
     s.command(b, Command(key="first-aid", revision=2, text="treat"))
     letter = s.command(b, Command(key="rest", revision=3, text="wait 4 months"))

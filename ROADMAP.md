@@ -158,16 +158,16 @@ Keep playing after loss.
 - [x] Exercise a decade and alternate protagonists.
 - [x] Continue after a death with distinct memories. Verified in a focused scenario.
 
-## Phase 19 — Reliability [Active]
+## Phase 19 — Reliability [Complete]
 
 Return confidently after interruption.
 
-- [ ] Harden recovery, pacing, art and performance.
+- [x] Harden recovery, pacing, art and performance.
 - [x] Inject provider and database faults.
 - [x] Reconnect and finish a simulated winter with recorded decisions.
-- [ ] Interrupt winter, reconnect and finish it.
+- [x] Interrupt winter, reconnect and finish it.
 
-## Phase 20 — Release [In progress]
+## Phase 20 — Release [Active]
 
 Verify the full experience.
 
