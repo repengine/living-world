@@ -6,43 +6,43 @@ Start at 5089308. Keep A9 paused. The B-series uses independent version 2 journa
 
 - [x] Pin the historical branch and separate the region.
 
-## Phase 1 — Humans [Active]
+## Phase 1 — Humans [Complete]
 
-- [ ] Persistent physical needs, personas and routines.
+- [x] Persistent physical needs, personas and routines.
 
-## Phase 2 — Authority [In progress]
+## Phase 2 — Authority [Complete]
 
-- [ ] Individual negotiation, orders, votes and delegation.
+- [x] Individual negotiation, orders, votes and delegation.
 
-## Phase 3 — Facts [In progress]
+## Phase 3 — Facts [Complete]
 
-- [ ] Place and asset consequences with provenance.
+- [x] Place and asset consequences with provenance.
 
-## Phase 4 — Time [In progress]
+## Phase 4 — Time [Complete]
 
-- [ ] Schedule progress, interruption and completion.
+- [x] Schedule progress, interruption and completion.
 
-## Phase 5 — Work [In progress]
+## Phase 5 — Work [Complete]
 
-- [ ] Provide for needs through production and exchange.
+- [x] Provide for needs through production and exchange.
 
-## Phase 6 — Motivation [In progress]
+## Phase 6 — Motivation [Complete]
 
-- [ ] Preserve aspirations, reflection and choices to do nothing.
+- [x] Preserve aspirations, reflection and choices to do nothing.
 
-## Phase 7 — Memory [In progress]
+## Phase 7 — Memory [Complete]
 
-- [ ] Trace beliefs and evidence separately from triggers.
+- [x] Trace beliefs and evidence separately from triggers.
 
-## Phase 8 — Greyhaven [In progress]
+## Phase 8 — Greyhaven [Complete]
 
-- [ ] Keep the original cohort and give them an ordinary day.
+- [x] Keep the original cohort and give them an ordinary day.
 
-## Phase 9 — Alderwick [In progress]
+## Phase 9 — Alderwick [Complete]
 
-- [ ] Model a second settlement and migration.
+- [x] Model a second settlement and migration.
 
-## Phase 10 — Cost [In progress]
+## Phase 10 — Cost [Active]
 
 - [ ] Test frozen concurrency, recovery and metering.
 

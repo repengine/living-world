@@ -13,6 +13,11 @@ class Task(Record):
     view: str
     question: str
 
+    def parse(self, raw: str) -> Proposal | Ruling:
+        if self.role == "Adjudicator":
+            return Ruling.model_validate_json(raw)
+        return Proposal.model_validate_json(raw)
+
     def prompt(self, compact: bool = True) -> str:
         if self.role == "Adjudicator":
             fields = "ordinary (brief observable fact, or success if uncertain), uncertain (boolean), skill (craft or social), resistance (0..4), cost (mixed outcome), setback, duration (seconds 60..86400), condition (optional short ordinary consequence)"

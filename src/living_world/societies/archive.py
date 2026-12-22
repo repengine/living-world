@@ -5,6 +5,7 @@ import zlib
 from pathlib import Path
 from sqlite3 import Connection, Row
 from threading import Lock
+from typing import Protocol, cast
 
 from pydantic import TypeAdapter
 
@@ -14,6 +15,7 @@ from ..providers import Unavailable
 from .engine import Ask, Round
 from .minds import Task, fixture
 from .model import Command, Event, Proposal, Ruling, Society
+from .region.state import Region
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lines(name TEXT PRIMARY KEY,parent TEXT,base INTEGER);
@@ -25,28 +27,38 @@ CREATE TABLE IF NOT EXISTS work(line TEXT,rev INTEGER,key TEXT,response TEXT,PRI
 EVENTS = TypeAdapter(list[Event])
 
 
-def encode(w: Society) -> bytes:
+def encode(w: Society | Region) -> bytes:
     return zlib.compress(w.model_dump_json().encode(), 1)
 
 
-def decode(row: Row) -> Society:
-    w = Society.model_validate_json(zlib.decompress(row["state"]))
+def decode[W: Society | Region](row: Row, model: type[W]) -> W:
+    w = model.model_validate_json(zlib.decompress(row["state"]))
     if digest(w) != row["hash"]:
         raise Invalid("Snapshot mismatch")
-    return w
+    return cast(W, w)
 
 
 def reply(t: Task, raw: str) -> Proposal | Ruling:
-    if t.role == "Adjudicator":
-        return Ruling.model_validate_json(raw)
-    return Proposal.model_validate_json(raw)
+    return t.parse(raw)
 
 
-class Archive(Database):
-    def __init__(self, root: Path) -> None:
-        super().__init__(root / "societies", "simulation.sqlite3", SCHEMA)
+class Frame(Protocol):
+    events: list[Event]
+    interrupt: bool
 
-    def start(self, name: str, w: Society, parent: str = "", base: int = 0) -> None:
+    def step(self, cmd: Command) -> None: ...
+
+
+class Journal[W: Society | Region](Database):
+    model: type[W]
+
+    def frame(self, w: W, ask: Ask, workers: int) -> Frame:
+        raise NotImplementedError
+
+    def offline(self, task: Task) -> Proposal | Ruling:
+        return fixture(task)
+
+    def start(self, name: str, w: W, parent: str = "", base: int = 0) -> None:
         w.check()
         with self.connect() as db:
             db.execute("INSERT INTO lines VALUES(?,?,?)", (name, parent, base))
@@ -64,10 +76,10 @@ class Archive(Database):
             raise Invalid("No such revision")
         return row
 
-    def load(self, name: str, rev: int | None = None) -> tuple[int, Society]:
+    def load(self, name: str, rev: int | None = None) -> tuple[int, W]:
         with self.connect() as db:
             row = self.last(db, name, rev)
-            return row["rev"], decode(row)
+            return row["rev"], decode(row, self.model)
 
     def fork(self, name: str, new: str, rev: int | None = None) -> None:
         base, w = self.load(name, rev)
@@ -77,9 +89,7 @@ class Archive(Database):
         with self.connect() as db:
             db.execute("UPDATE pending SET paused=1 WHERE line=?", (name,))
 
-    def recorder(
-        self, w: Society, name: str, rev: int, answers: dict[str, str], ask: Ask | None
-    ) -> Ask:
+    def recorder(self, w: W, name: str, rev: int, answers: dict[str, str], ask: Ask | None) -> Ask:
         lock = Lock()
 
         def obtain(t: Task) -> Proposal | Ruling:
@@ -114,7 +124,7 @@ class Archive(Database):
         expected: int | None = None,
         workers: int = 4,
         ask: Ask | None = None,
-    ) -> tuple[int, Society]:
+    ) -> tuple[int, W]:
         with self.writer(name):
             rev, w = self.load(name)
             if expected is not None and rev != expected:
@@ -138,7 +148,7 @@ class Archive(Database):
                     )
             while True:
                 answers: dict[str, str] = {}
-                step = Round(w, self.recorder(w, name, rev, answers, ask or fixture), workers)
+                step = self.frame(w, self.recorder(w, name, rev, answers, ask or self.offline), workers)
                 try:
                     step.step(cmd)
                 except Invalid:
@@ -187,15 +197,25 @@ class Archive(Database):
             for row in db.execute("SELECT * FROM frames WHERE line=? AND rev>0 ORDER BY rev", (name,)):
                 answers = json.loads(row["replies"])
 
-                step = Round(w, self.recorder(w, name, rev, answers, None), 1)
+                step = self.frame(w, self.recorder(w, name, rev, answers, None), 1)
                 step.step(Command.model_validate_json(row["cmd"]))
                 rev += 1
                 if (
                     answers
                     or rev != row["rev"]
                     or digest(w) != row["hash"]
-                    or decode(row) != w
+                    or decode(row, self.model) != w
                     or step.events != EVENTS.validate_json(row["events"])
                 ):
                     raise Invalid(f"Replay diverged at {rev}")
         return rev
+
+
+class Archive(Journal[Society]):
+    model = Society
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root / "societies", "simulation.sqlite3", SCHEMA)
+
+    def frame(self, w: Society, ask: Ask, workers: int) -> Frame:
+        return Round(w, ask, workers)

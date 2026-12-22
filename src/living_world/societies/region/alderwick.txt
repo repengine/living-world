@@ -1,0 +1,31 @@
+# name|age|occupation|home|voice|history and ambition|contact|concern
+Maud|49|captain|Keep|sparing, weighs promises|grew up in a levy camp and wants professional recruits|Ewan|winter payroll is thin
+Piers|33|recruiter|Keep|charming, asks twice|was turned away twice and wants a fair trial for farmhands|Maud|one bunk is still empty
+Levin|41|sergeant|Keep|gruff, patient|survived a pass ambush and wants sound boots for the patrol|Gret|ankle stiffens in rain
+Wren|26|scout|Keep|observant, whispers|grew up by the sea and wants a posting home|Ren|mother is alone
+Gret|29|quartermaster|Keep|precise and frugal|saved a convoy in winter and wants a reserve|Cato|suspects a short delivery
+Nico|20|sentry|Keep|boastful, easily hurt|enlisted for bread and wants to learn letters|Jori|owes a gambling debt
+Jori|24|guard|Keep|generous, literal|left a mill to see the coast|Nico|brother needs help with rent
+Odo|55|grain dealer|Arcade|expansive and wary|supplied the fleet and wants another contract|Mira|a note is overdue
+Clare|40|draper|Arcade|kind but exacting|inherited a stall and wants to buy her loom|Tove|rent rises in spring
+Tove|31|wool buyer|Arcade|impulsive, witty|sold the family flock to trade farther afield|Sol|a buyer has gone quiet
+Harri|46|salt seller|Arcade|amiable, talks in weights|walked salt trains and wants a sea supplier|Alys|rain spoils his sacks
+Linn|22|broker|Arcade|quick, secretive|taught herself accounts and hopes to leave service|Nell|misses a sister
+Bo|63|publican|Lodge|fond of gossip|kept a roadside kitchen and wants a quiet retirement|Fara|beds go empty
+Ari|21|farmer|Crofts|ambitious, impatient|raised on a tenant plot and curious about a soldier's pay|Piers|each harvest feels like the last
+Willa|59|grower|Crofts|placid, speaks slowly|reclaimed the marsh and wants a quiet life|Jon|hopes the ditch holds
+Giles|38|tenant|Crofts|resentful, careful with dates|lost pasture in a survey and wants restitution|Tarn|the reeve holds the deed
+May|35|orchardist|Crofts|prudent, lighthearted|planted pears for her children and wants a cider press|Willa|worries about late frost
+Ned|28|herder|Crofts|gentle, suspicious of offices|bought six ewes with his first wages and wants grazing rights|May|a lamb is lame
+Rosa|37|carter|Lodge|dry, helpful|hauled spars for Bess and wants a second wagon|Bess|axle rattles
+Hal|54|smith|Forge|laconic, proud|learned under an armorer and wants a new bellows|Levin|eyes tire quickly
+Ivo|18|wheelwright|Forge|precise, shy|apprenticed to Hal and wants to make a coach|Rosa|father expects him home
+Nara|32|baker|Lodge|sociable, decisive|fed the garrison through a siege and hopes for steady orders|Gret|oven bricks are loose
+Elin|43|weaver|Forge|reflective, likes riddles|taught Clare to weave and wants a guild seat|Clare|fingers stiffen
+Hugh|58|reeve|Hall|patient, defensive|kept the old rolls and wants a peaceful handover|Ada|a boundary is contested
+Fenn|26|copyist|Hall|earnest and inquisitive|copied court records and wants to hear cases|Hugh|lost a seal
+Rose|45|priest|Hall|warm, rarely interrupts|founded a school and wants a larger room|Leo|alms are falling
+Olin|51|physician|Hall|clinical, modest|taught Esme and wants a winter dispensary|Esme|herbs have spoiled
+Sil|11|student|Crofts|curious, blunt|helps May gather fruit and wants to climb the keep|May|lost a slate
+Jo|14|student|Forge|thoughtful, stammers|grew up by the forge and wants to read maps|Elin|afraid of horses
+Meg|79|retired dyer|Lodge|mischievous, candid|taught three generations to dye and wants her recipes preserved|Bo|cannot see the small print
