@@ -2,12 +2,13 @@
 
 from pydantic import Field
 
-from .domain import DAY, Culture, Invalid, Person, Record, Report, Turn, World
+from .domain import DAY, Culture, Dispute, Invalid, Person, Record, Report, Turn, World
 from .mechanics import draw
 from .providers import Brain, Decision
 
 
 class Traditions(Record):
+    dispute: Dispute | None = None
     culture: Culture
     seasons: list[str] = Field(min_length=1)
     year: int
@@ -31,6 +32,7 @@ def marry(w: World, x: str, y: str) -> None:
 
 
 def initialize(w: World, data: Traditions) -> None:
+    w.dispute = data.dispute
     w.culture = data.culture
     w.year_days = data.year
     w.season_names = data.seasons

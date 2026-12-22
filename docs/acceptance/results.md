@@ -1,6 +1,6 @@
 # V4 verification record
 
-The current build is a playable development version on `v4/living-world`. Phases 0 through 15 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
+The current build is a playable development version on `v4/living-world`. Phases 0 through 18 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
 
 ## Reproducible evidence
 
@@ -54,3 +54,11 @@ On branch `winter-v2` the same client and settings resumed eight saved answers f
 - Seed 1, Veyra. Thirty days of shifts, practice and rest at the Boat Yard lead to a failed shipment. The apprentice moves out of Anchor House, rents a room for eight shells, works a four-shell shift and replays the resulting 95 turns.
 - The escape scenario moves a captive to Anchor House and speaks to Leto without touching the action stream. The browser tests inspect and repay a three-unit loan, then send mail and read the reply. Both tested viewport sizes pass.
 - The first three extended Codex trials were rejected during reading. The apprentice, clerk and sailor prefixes replayed through 34, 32 and 29 turns. The prose delivered sealed mail early or omitted an injury warning. New campaigns preserve binding lines and exact dialogue. A regression test supplies those unsafe drafts directly.
+
+## Creation, station and succession
+
+The private creation review rejected the first highland village attempt for an identity conflict. No timeline was published. The correction tests apply a named biography change and resubmit the full draft, reject repeated findings and reject corrections to unknown residents. The evaluator never receives the canonical answer. A conflict category is all the player sees.
+
+The Far Lantern scenario intercepts a message to Kit, scans the Air Plant and presents the maintenance finding. Eight hours pass without wages, one spare part leaves the Survey Office, and the original compressor fault disappears. The hearing cannot be repeated. The independent project path also repairs the station during an absence.
+
+In the succession test, a lethal duel and an untreated critical injury end Ode’s life. Neris continues with her own memories. A private letter and a revealing bookmark label stay out of her view. An alternate branch treats the wound, receives a reply and recovers. Both timelines replay. The long simulation separately advances 3,650 days.

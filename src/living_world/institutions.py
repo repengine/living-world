@@ -61,6 +61,36 @@ def notice(w: World, t: Turn, kind: str, source: str, text: str) -> None:
     t.emit(w, kind, text, source, [])
 
 
+def complete_project(w: World, t: Turn, name: str) -> None:
+    g = w.groups[name]
+    g.finished = True
+    place = w.places[g.site]
+    if w.dispute and w.dispute.sponsor == name:
+        place.detail = place.detail.replace(w.dispute.old_detail, g.project, 1)
+    else:
+        place.detail += " " + g.project
+    notice(w, t, "PublicNotice", name, g.project)
+
+
+def mediate(w: World, t: Turn) -> None:
+    d = w.dispute
+    assert d and w.can_mediate()
+    sponsor = w.groups[d.sponsor]
+    other = w.groups[d.opponent]
+    if not other.supply:
+        raise Invalid("The other institution needs supplies to settle the dispute.")
+    other.supply -= 1
+    d.mediated = True
+    sponsor.progress = max(10, sponsor.progress)
+    complete_project(w, t, d.sponsor)
+    w.pc.achievements.append(w.craft)
+    t.emit(
+        w,
+        "Settlement",
+        f"You give up a paid shift to present the inspection. {d.opponent} releases the spare parts to {d.sponsor}. {sponsor.project}",
+    )
+
+
 def investments(w: World, t: Turn, bids: dict[str, int]) -> None:
     # Everyone bids against one supply. Settle scarce capacity by rotating priority.
     names = sorted(bids)
@@ -77,9 +107,7 @@ def investments(w: World, t: Turn, bids: dict[str, int]) -> None:
         g.progress += spend
         t.emit(w, "FactionDecision", f"{n} commits {spend}.", n, [])
         if g.progress >= 10:
-            g.finished = True
-            w.places[g.site].detail += " " + g.project
-            notice(w, t, "PublicNotice", n, g.project)
+            complete_project(w, t, n)
     w.stock = min(24, supply + draw(w, "background", 6))
     w.prices["shift"] = 4 if w.stock <= 4 else 3
 

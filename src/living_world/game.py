@@ -8,7 +8,7 @@ from typing import Literal
 
 from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
 from .generation import expand
-from .institutions import civic, contract, credit, crime, trial, witness
+from .institutions import civic, contract, credit, crime, mediate, trial, witness
 from .mechanics import resolve
 from .providers import Brain, Line
 from .pursuits import visible_activity
@@ -24,6 +24,7 @@ class Intent(Record):
         "look",
         "work",
         "apprentice",
+        "mediate",
         "loan",
         "repay",
         "contract",
@@ -238,6 +239,9 @@ def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
             answer = a.pursuit.recollection
         elif a.pursuit and a.pursuit.efforts:
             answer = f"I’ve been spending my free hours at {a.pursuit.site}. I’m working on something of my own."
+    if w.dispute and re.search(r"\b(repairs?|inspection|maintenance|compressor)\b", subject):
+        group = w.groups[w.dispute.sponsor]
+        answer = group.project if group.finished else w.dispute.notice
     if "heard about me" in subject and a.reputation.get(w.player):
         answer = a.reputation[w.player][-1]
     if re.search(r"\b(work|job|trade)\b", subject):
@@ -458,6 +462,16 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         raise Invalid("Your movements are restricted.")
     if verb == "apprentice":
         apprentice(w, t, b, exact(i.target or arg, here(w)))
+    elif verb == "mediate":
+        if not w.dispute or not w.can_mediate():
+            raise Invalid(
+                "Bring a firsthand inspection to the disputed workplace while the issue is open."
+            )
+        if advance(w, t, b, 8 * 3600):
+            if w.groups[w.dispute.sponsor].finished:
+                t.emit(w, "Hearing", "The work finishes during the hearing. The dispute is closed.")
+            else:
+                mediate(w, t)
     elif verb in ("loan", "repay"):
         credit(w, t, exact(i.target, here(w)), arg, verb == "repay")
     elif verb in ("petition", "join", "supply", "negotiate", "battle"):
@@ -615,6 +629,11 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
             raise Invalid("You lack the necessary supplies.")
         a.coins -= 1
         t.emit(w, "PowerUsed", w.effect)
+        if w.dispute:
+            sponsor = w.groups[w.dispute.sponsor]
+            if sponsor.site == a.place and not sponsor.finished:
+                learn(w, w.player, w.dispute.finding, a.place)
+                t.emit(w, "Inspection", w.dispute.finding)
         advance(w, t, b, 300)
     elif verb == "treat":
         if not a.wounds or a.coins < 2:
@@ -718,6 +737,7 @@ def anchored_scene(w: World, t: Turn) -> bool:
         or e.kind
         in {
             "LetterSent",
+            "Settlement",
             "LetterDelivered",
             "LetterIntercepted",
             "CharacterDied",

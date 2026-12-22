@@ -24,7 +24,10 @@ def exercise(db: Store, name: str, script: list[str], count: int) -> None:
             premise="A chain of inhabited greenhouses tethered above an ocean.",
             models={"Architect": "codex/fixture/low"},
         )
-        with patch("living_world.providers.invoke", side_effect=[json.dumps(row) for row in fixture]):
+        with patch(
+            "living_world.providers.invoke",
+            side_effect=[json.dumps(row) for row in [*fixture, {"conflicts": []}]],
+        ):
             db.preview(p, name)
     else:
         db.preview(p, name)

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from typing import Literal
+
 from pydantic import Field
 
 from .domain import (
@@ -61,6 +64,77 @@ class Politics(Record):
     mystery: Mystery
 
 
+class Correction(Record):
+    resident: str
+    field: Literal[
+        "role", "home", "work", "household", "goal", "voice", "greeting", "biography", "appearance"
+    ]
+    replacement: str = Field(min_length=1, max_length=1000)
+
+
+class HistoryReview(Record):
+    corrections: list[Correction] = Field(default_factory=list, max_length=8)
+    conflicts: list[
+        Literal[
+            "era",
+            "technology",
+            "culture",
+            "chronology",
+            "geography",
+            "identity",
+            "disclosure",
+            "premise",
+        ]
+    ]
+
+
+def review_history(
+    p: Premise, b: Brain, atlas: Atlas, cast: Cast, politics: Politics, *, revised: bool = False
+) -> None:
+    # The creator checks the candidate setting before approval. The solution stays out of the review.
+    packet = {
+        "requested": p.premise,
+        "player": {"name": p.name, "background": p.background},
+        "atlas": atlas.model_dump(),
+        "cast": cast.model_dump(),
+        "institutions": {
+            name: {
+                "leader": group.leader,
+                "site": group.site,
+                "agenda": group.agenda,
+                "project": group.project,
+            }
+            for name, group in politics.groups.items()
+        },
+        "public_claim": politics.mystery.rumour,
+    }
+    review = b.ask(
+        "Architect",
+        "Independently check the draft for definite contradictions. Compare the requested era, technology, customs, geography, personal histories, households and institutions with one another and the player's premise. Check for a private explanation exposed in introductory material. Disputed claims and intentions are not facts. Flag only concrete conflicts, not missing detail or creative choices. Return empty lists on success. For a concrete inconsistency fixable in resident fields, include a minimal correction with an exact resident name, field and replacement text. Never change names, plot, or the player.",
+        json.dumps(packet),
+        HistoryReview(conflicts=[]),
+    )
+    if review.conflicts and review.corrections and not revised:
+        touched: set[tuple[str, str]] = set()
+        for change in review.corrections:
+            key = (change.resident, change.field)
+            if key in touched or change.resident not in cast.people or not change.replacement.strip():
+                raise Invalid("The proposed history correction has an ambiguous target.")
+            touched.add(key)
+            values = cast.people[change.resident].model_dump()
+            values[change.field] = change.replacement
+            cast.people[change.resident] = Resident.model_validate(values)
+        validate_history(atlas, cast, politics)
+        review_history(p, b, atlas, cast, politics, revised=True)
+        return
+    if review.conflicts:
+        raise Invalid(
+            "The draft conflicts with its own history or the requested setting ("
+            + ", ".join(sorted(set(review.conflicts)))
+            + "). Revise or regenerate before playing."
+        )
+
+
 def validate_history(atlas: Atlas, cast: Cast, politics: Politics) -> None:
     if atlas.culture.requires_shore and not atlas.shores:
         raise Invalid("The setting needs a shoreline for this ability.")
@@ -68,7 +142,28 @@ def validate_history(atlas: Atlas, cast: Cast, politics: Politics) -> None:
     if "" in households or len(households) < 3:
         raise Invalid("The setting needs at least three distinct households.")
     mystery = politics.mystery
+    if mystery.witness not in cast.people or mystery.site not in atlas.locations:
+        raise Invalid("The evidence or its witness is missing from the setting.")
+    if any(
+        g.leader not in cast.people or g.site not in atlas.locations for g in politics.groups.values()
+    ):
+        raise Invalid("An institution has no known leader or workplace.")
+    if any(
+        a.home not in atlas.locations
+        or a.work not in atlas.locations
+        or a.pursuit
+        and a.pursuit.site not in atlas.locations
+        for a in cast.people.values()
+    ):
+        raise Invalid("A resident depends on a place outside the setting.")
     public = [
+        atlas.currency,
+        atlas.craft,
+        atlas.power,
+        atlas.festival,
+        *atlas.locations,
+        *cast.people,
+        *politics.groups,
         atlas.premise,
         atlas.title,
         atlas.effect,
@@ -79,18 +174,23 @@ def validate_history(atlas: Atlas, cast: Cast, politics: Politics) -> None:
         mystery.rumour,
         *(a.greeting for a in cast.people.values()),
         *(a.appearance for a in cast.people.values()),
+        *(a.role for a in cast.people.values()),
+        *(a.goal for a in cast.people.values()),
+        *(a.biography for a in cast.people.values()),
+        *(a.voice for a in cast.people.values()),
+        *(a.household for a in cast.people.values()),
         *(a.pursuit.change for a in cast.people.values() if a.pursuit),
         *(a.pursuit.activity for a in cast.people.values() if a.pursuit),
         *(a.pursuit.recollection for a in cast.people.values() if a.pursuit),
         *(g.agenda for g in politics.groups.values()),
         *(g.project for g in politics.groups.values()),
     ]
-    secret = mystery.truth.strip().casefold()
+    secret = " ".join(mystery.truth.casefold().split())
     if (
         not secret
         or not mystery.clue.strip()
         or not mystery.rumour.strip()
-        or any(secret in text.casefold() for text in public)
+        or any(secret in " ".join(text.casefold().split()) for text in public)
     ):
         raise Invalid("The public story must leave the hidden explanation to be discovered.")
     if any(
@@ -164,6 +264,14 @@ def compile_pack(p: Premise, b: Brain) -> World:
             p.premise + "\n" + atlas.model_dump_json(),
             Cast.model_construct(people={}),
         )
+        politics = b.ask(
+            "Architect",
+            "Establish institutions and one hidden mystery. Use exact existing names for leader, witness and sites. A project describes a visible change when complete. Leave optional fields at defaults. Keep the truth out of public material.",
+            p.premise + "\n" + atlas.model_dump_json() + cast.model_dump_json(),
+            Politics.model_construct(),
+        )
+        validate_history(atlas, cast, politics)
+        review_history(p, b, atlas, cast, politics)
         for name, entry in cast.people.items():
             people[name] = Person(
                 occupation=entry.role,
@@ -184,13 +292,6 @@ def compile_pack(p: Premise, b: Brain) -> World:
                     recollection=f"I finished that commission at {entry.work}.",
                 ),
             )
-        politics = b.ask(
-            "Architect",
-            "Establish institutions and one hidden mystery. Use exact existing names for leader, witness and sites. A project describes a visible change when complete. Leave optional fields at defaults. Keep the truth out of public material.",
-            p.premise + "\n" + atlas.model_dump_json() + cast.model_dump_json(),
-            Politics.model_construct(),
-        )
-        validate_history(atlas, cast, politics)
         groups, mystery = politics.groups, politics.mystery
     else:
         for row in sections[1].splitlines():
@@ -317,5 +418,7 @@ def expand(w: World, b: Brain, destination: str) -> None:
             text=f"The path curls around the edge of {origin}. From here you can still make out the way back."
         ),
     )
+    if w.mystery.truth.casefold() in line.text.casefold():
+        raise Invalid("The proposed site would disclose private history.")
     w.places[destination] = Place(detail=line.text, routes={origin: 30}, district=origin)
     w.places[origin].routes[destination] = 30

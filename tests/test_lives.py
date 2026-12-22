@@ -199,3 +199,31 @@ def test_directed_escape_and_quiet_conversation(tmp_path: Path) -> None:
     assert "Leto answers" in life.act("How have you been?", "Leto", "Dialogue")
     assert "action" not in life.world.streams
     life.audit()
+
+
+def test_station_maintenance_case(tmp_path: Path) -> None:
+    life = Life(tmp_path, station=True)
+    d = life.world.dispute
+    assert d and d.finding not in json.dumps(life.view)
+    assert "bearing" in life.act("How are the repairs going?", "Kit", "Dialogue")
+    life.act("send The pressure gauge is fine.", "Kit")
+    life.act("intercept", "Kit")
+    life.act("go Crew Mess")
+    life.act("go Air Plant")
+    with pytest.raises(Invalid):
+        life.act("mediate")
+    assert d.finding in life.act("power")
+    start = life.world
+    assert start.can_mediate()
+    line = life.act("mediate")
+    w = life.world
+    assert "give up a paid shift" in line and w.pc.coins == start.pc.coins
+    assert start.at + 8 * 3600 == w.at
+    assert w.groups[d.opponent].supply == start.groups[d.opponent].supply - 1
+    assert "shudders" not in w.places[w.pc.place].detail and "hum in unison" in line
+    assert w.dispute and w.dispute.mediated and not w.can_mediate()
+    with pytest.raises(Invalid):
+        life.act("mediate")
+    life.act("wait 1 month")
+    assert "The pressure gauge is fine." not in actor_view(life.world, "Kit")
+    life.audit()

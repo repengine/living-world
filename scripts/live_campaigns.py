@@ -137,7 +137,7 @@ def scenario(case: str, w: World, i: int) -> Command:
             "go Crew Mess",
             "go Air Plant",
             "power",
-            "help Dock Union",
+            "mediate",
             "work",
             "train",
             "project Repair the filter",

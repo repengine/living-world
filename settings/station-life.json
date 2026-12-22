@@ -1,4 +1,11 @@
 {
+  "dispute":{
+    "sponsor":"Dock Union",
+    "opponent":"Survey Office",
+    "notice":"Kit wants to shut down the third compressor for a shift. The Survey Office blames the gauge and refuses to release a bearing. Kit needs a thermal scan at the Air Plant before the hearing.",
+    "finding":"On each shudder, a white band flares around the third bearing. The gauge stays cool.",
+    "old_detail":"The third compressor shudders once every eleven seconds."
+  },
   "culture":{
     "technology":"A rotating station with leased air, thermal visors and short-range tugs.",
     "power_limits":"Thermal scans show surface heat within sight. They cannot see through pressure doors.",

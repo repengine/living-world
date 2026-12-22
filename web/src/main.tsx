@@ -33,7 +33,7 @@ const tabs = [
 ];
 const modes = ["Action", "Dialogue", "Direction", "Time", "Inquiry"];
 const tips = [
-  "Try “work”, “search”, “go Anchor House”…",
+  "Try “work”, “search” or a nearby route…",
   "Say something in your own words…",
   "Describe a defeat, escape, capture, injury or arrival…",
   "How long? Try “3 days”",
@@ -287,6 +287,17 @@ function App() {
           <>
             <h2>{w.place}</h2>
             <p>{w.detail}</p>
+            {w.dispute && (
+              <section>
+                <h3>Open dispute</h3>
+                <p>{w.dispute.notice}</p>
+                {w.dispute.ready && (
+                  <button onClick={() => act("mediate", "Action")}>
+                    Present the inspection · 8 unpaid hours
+                  </button>
+                )}
+              </section>
+            )}
             <h3>Here with you</h3>
             {w.people
               .filter((p) => p.here)
@@ -702,7 +713,7 @@ function App() {
           />
         );
       case "Commands":
-        return <Reference />;
+        return <Reference world={w} />;
       case "Settings":
         return (
           <>

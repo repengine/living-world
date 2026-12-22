@@ -1,5 +1,6 @@
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -161,7 +162,7 @@ def test_creation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             truth="secret", rumour="report", clue="burned paper", site="Place 6", witness="Name 2"
         ),
     )
-    replies = iter([atlas, None, cast, politics])
+    replies: Iterator[object] = iter([atlas, None, cast, politics, {"conflicts": []}])
 
     def dispatch(route: str, prompt: str) -> str:
         value = next(replies)
@@ -434,3 +435,78 @@ def test_narrator_cannot_deliver_mail_or_erase_injury(
         assert expected in line and forbidden not in line
     assert "Warm tar glistens" in str(db.view("safe"))
     assert db.replay("safe") == 4
+
+
+def test_private_editor_rejects_conflicting_histories(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    atlas, cast, politics = json.loads(Path("tests/fixtures/glass-chain.json").read_text())
+    replies = iter([atlas, cast, politics])
+
+    def dispatch(route: str, prompt: str) -> str:
+        packet = json.loads(prompt[prompt.index("{") :])
+        if "Independently check" in packet["task"]:
+            assert politics["mystery"]["truth"] not in packet["evidence"]
+            assert "No combustion engines" in packet["evidence"]
+            return '{"conflicts":["technology","chronology"]}'
+        return json.dumps(next(replies))
+
+    monkeypatch.setattr(providers, "invoke", dispatch)
+    db = Store(tmp_path)
+    with pytest.raises(Invalid, match="chronology, technology"):
+        db.preview(
+            Premise(
+                name="Lian",
+                setting="Custom",
+                premise="No combustion engines",
+                models={"Architect": ROUTE},
+            ),
+            "world",
+        )
+    assert not db.list() and not db.pending()
+    with pytest.raises(Invalid):
+        db.approve("world")
+
+
+@pytest.mark.parametrize("outcome", ["repaired", "unresolved", "ambiguous"])
+def test_bounded_world_correction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    from unittest.mock import Mock
+
+    fixture = json.loads(Path("tests/fixtures/glass-chain.json").read_text())
+    name = next(iter(fixture[1]["people"]))
+    proposed = "Keeps the wind records."
+    patch = dict(
+        resident="Nobody" if outcome == "ambiguous" else name, field="biography", replacement=proposed
+    )
+    review = {"conflicts": ["identity"], "corrections": [patch]}
+    client = Mock(
+        side_effect=[
+            json.dumps(row)
+            for row in [*fixture, review, review if outcome == "unresolved" else {"conflicts": []}]
+        ]
+    )
+    monkeypatch.setattr(providers, "invoke", client)
+    db = Store(tmp_path)
+    p = Premise(
+        name="Verne",
+        setting="Custom",
+        premise="A chain of high greenhouses.",
+        models={"Architect": ROUTE},
+    )
+    if outcome == "repaired":
+        preview = db.preview(p, "glass")
+        assert proposed not in str(preview) and proposed in client.call_args.args[1]
+        db.approve("glass")
+        from living_world.persistence import unpack
+
+        with db.connect() as conn:
+            w = unpack(db.latest(conn, "glass")["world"])
+            assert (
+                w.people[name].history == proposed and w.mystery.truth == fixture[2]["mystery"]["truth"]
+            )
+    else:
+        with pytest.raises(Invalid):
+            db.preview(p, "glass")
+        assert not db.pending() and not db.list() and client.call_count <= 5

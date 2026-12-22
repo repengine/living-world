@@ -183,6 +183,15 @@ class Culture(Record):
     customs: list[str] = Field(default_factory=list, max_length=8)
 
 
+class Dispute(Record):
+    sponsor: str
+    opponent: str
+    notice: str
+    finding: str
+    old_detail: str
+    mediated: bool = False
+
+
 class Setting(Record):
     title: str
     premise: str
@@ -198,6 +207,7 @@ class Setting(Record):
     mystery: Mystery
     festival: str
     culture: Culture = Culture()
+    dispute: Dispute | None = None
 
     @model_validator(mode="after")
     def validate_graph(self) -> Self:
@@ -250,6 +260,13 @@ class Setting(Record):
         for g in self.groups.values():
             if g.leader not in self.people or g.site not in seen:
                 raise ValueError("Invalid institution")
+        if self.dispute:
+            d = self.dispute
+            if d.sponsor == d.opponent or d.sponsor not in self.groups or d.opponent not in self.groups:
+                raise ValueError("Invalid parties to a dispute")
+            group = self.groups[d.sponsor]
+            if not group.finished and d.old_detail not in self.places[group.site].detail:
+                raise ValueError("Dispute refers to a missing condition")
         for item in self.items.values():
             if item.owner not in self.people or item.holder not in self.people:
                 raise ValueError("Invalid custody")
@@ -300,6 +317,20 @@ class World(Setting):
                 and r.source == self.mystery.witness
             )
             for r in self.pc.beliefs
+        )
+
+    def can_mediate(self) -> bool:
+        d = self.dispute
+        return bool(
+            d
+            and not self.groups[d.sponsor].finished
+            and self.groups[d.sponsor].site == self.pc.place
+            and any(
+                r.claim == d.finding
+                and r.source == self.groups[d.sponsor].site
+                and r.status == "witnessed"
+                for r in self.pc.beliefs
+            )
         )
 
 

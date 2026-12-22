@@ -76,6 +76,14 @@ def scene(w: World) -> dict[str, object]:
         knowledge=[r.model_dump() for r in a.beliefs],
         news=[r.model_dump() for r in w.news],
         groups={n: g.agenda for n, g in w.groups.items()},
+        dispute=(
+            dict(
+                notice=w.dispute.notice,
+                ready=w.can_mediate(),
+            )
+            if w.dispute and not w.groups[w.dispute.sponsor].finished
+            else None
+        ),
         openings={
             n: dict(place=g.site, until=stamp(g.vacancy)) for n, g in w.groups.items() if g.hiring(w.at)
         },

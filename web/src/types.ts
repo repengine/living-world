@@ -58,6 +58,7 @@ export type World = {
   news: { claim: string; source: string }[];
   festival: string;
   groups: Models;
+  dispute: { notice: string; ready: boolean } | null;
   openings: Record<string, { place: string; until: string }>;
   models: Models;
   alive: boolean;

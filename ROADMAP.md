@@ -133,24 +133,24 @@ Explore without spoilers.
 - [x] Browser test keyboard, viewport and projections.
 - [x] Find a person, inspect a debt and read a letter.
 
-## Phase 16 — Creation [Active]
+## Phase 16 — Creation [Complete]
 
 Play a personal premise.
 
 - [x] Generate, validate, approve and expand worlds.
 - [x] Test resumability, contradictory shore requirements and explicit disclosure.
-- [ ] Review subtler contradictions across custom histories.
+- [x] Review subtler contradictions across custom histories.
 - [x] Start a custom campaign from both entry paths. Verified in a focused scenario.
 
-## Phase 17 — Genres [In progress]
+## Phase 17 — Genres [Complete]
 
 Travel beyond fantasy.
 
 - [x] Author a station and configurable powers.
 - [x] Run identical domain scenarios in both settings.
-- [ ] Solve a maintenance dispute aboard a station.
+- [x] Solve a maintenance dispute aboard a station.
 
-## Phase 18 — Long lives [In progress]
+## Phase 18 — Long lives [Complete]
 
 Keep playing after loss.
 
@@ -158,7 +158,7 @@ Keep playing after loss.
 - [x] Exercise a decade and alternate protagonists.
 - [x] Continue after a death with distinct memories. Verified in a focused scenario.
 
-## Phase 19 — Reliability [In progress]
+## Phase 19 — Reliability [Active]
 
 Return confidently after interruption.
 

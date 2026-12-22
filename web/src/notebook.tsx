@@ -166,12 +166,17 @@ export function Gallery({ world, branch }: { world: World; branch: string }) {
   );
 }
 
-export function Reference() {
+export function Reference({ world }: { world: World }) {
+  const [local, other] = Object.keys(world.groups);
+  const exit = Object.keys(world.routes)[0];
   const commands = [
-    ["Move", "go Red Quay · explore Beacon Hill · look · search"],
+    [
+      "Move",
+      "go " + exit + " · explore a new landmark · look · search · power",
+    ],
     [
       "Daily life",
-      "work · train · test Fighting · project Repair a boat · rent · establish Dockside Cafe",
+      "work · train · test Fighting · project Repair a table · rent · establish Workshop",
     ],
     [
       "With a person",
@@ -184,7 +189,8 @@ export function Reference() {
     ["Correspondence", "send Meet me at noon · intercept"],
     [
       "Society",
-      "join Harbour Guild · help Harbour Guild · supply Harbour Guild · petition Council of Nine · negotiate Council of Nine · battle Council of Nine",
+      `join ${local} · help ${local} · supply ${local} · petition ${other} · negotiate ${other} · battle ${other}` +
+        (world.dispute ? " · mediate" : ""),
     ],
     ["Time", "wait 3 days · arrange 2 hours for lunch"],
     [
