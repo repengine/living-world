@@ -32,6 +32,8 @@ def validate() -> None:
         assert term.lower() in instructions.lower(), term
     for path in [*Path("docs").rglob("*.md"), *Path(".").glob("*.md")]:
         for link in re.findall(r"\]\(([^)]+)\)", path.read_text()):
+            if link.startswith("https://"):
+                continue
             assert (path.parent / link).is_file(), link
     for path in Path("src").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):

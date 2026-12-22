@@ -40,7 +40,8 @@ A phase number here refers to the A-series only. Live evidence and offline tests
 
 ## Phase 9 — Live benchmark and joint budget review [Active]
 
-- [ ] Stop at 40 submissions or +1 weekly point. Review results before larger live runs.
+- [x] Stop at 40 submissions or +1 weekly point. See the [pilot results](docs/acceptance/luna-pilot.md).
+- [ ] Review costs, referee failures and wakeup frequency together before any larger live run.
 
 ## Phase 10 — Autonomous live year [In progress]
 

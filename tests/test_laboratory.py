@@ -37,3 +37,34 @@ def test_lab(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert r.status_code == 200 and "Society laboratory" in r.text
     assert "Causes" in client.get("/?tab=Timeline&event=1").text
     assert "hands shake" not in client.get("/?tab=Knowledge&person=Iona").text
+
+
+def test_trial_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from living_world.providers import Tokens, Unavailable
+    from living_world.societies import meter
+    from living_world.societies.meter import Window
+
+    args = ["--home", str(tmp_path), "--live"]
+    path = tmp_path / "trial.json"
+    path.write_text(
+        '{"reviewed":true,"name":"test","requests":2,"weekly_points":1,"routes":{"Character":"gpt-6-luna"}}'
+    )
+    approved = args + ["--allocation", str(path)]
+    with pytest.raises(SystemExit):
+        main(["init", *approved])
+
+    def client(prompt: str, usage: list[Tokens], model: str) -> str:
+        usage.append(Tokens(input=100, cached=0, output=25, reasoning=0))
+        return '{"intent":"Continue work","routine":true}'
+
+    monkeypatch.setattr(meter, "weekly", lambda: Window(used=1, reset=4000000000))
+    monkeypatch.setattr(meter, "run_client", client)
+    meter.Meter(tmp_path).benchmark(send=lambda p, t: client(p, t, "gpt-6-luna"), read=meter.weekly)
+    main(["init", *approved])
+    with pytest.raises(Unavailable):
+        main(["run", "--until", "1", *approved])
+    main(["replay", *approved])
+    with pytest.raises(Unavailable):
+        main(["resume", *args[:2]])
+    with pytest.raises(SystemExit):
+        main(["usage", "--allocation", str(path), *args[:2]])

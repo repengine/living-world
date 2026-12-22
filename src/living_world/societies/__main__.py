@@ -9,7 +9,7 @@ import uvicorn
 from ..domain import DAY
 from .archive import Archive
 from .inspector import inspector
-from .meter import Meter
+from .meter import Allocation, Meter, Trial
 from .model import Command, create
 from .reports import markdown, play_view, report
 
@@ -52,13 +52,22 @@ def main(args: list[str] | None = None) -> None:
     p.add_argument("--live", action="store_true")
     p.add_argument("--markdown", action="store_true")
     p.add_argument("--budget", type=int)
+    p.add_argument("--allocation", type=Path, help="Reviewed trial allocation file")
     c = p.parse_args(args)
     op = c.operation
-    if c.live and op != "benchmark":
+    if c.live and op != "benchmark" and not c.allocation:
         p.error("Live campaigns locked until joint review")
     a = Archive(c.home)
     m = Meter(c.home)
     out: dict[str, object] = {}
+    trial = None
+    if c.allocation:
+        if not c.live or op == "benchmark":
+            p.error("Use a reviewed allocation with --live only after the benchmark")
+        results = m.report()
+        if not results["attempts"]:
+            p.error("Benchmark results required")
+        trial = Trial(c.home, Allocation.model_validate_json(c.allocation.read_bytes()))
     if op == "inspect":
         uvicorn.run(inspector(a, m), host="127.0.0.1", port=c.port)
         return
@@ -67,9 +76,12 @@ def main(args: list[str] | None = None) -> None:
             p.error("Requires --live --budget 40")
         out = m.benchmark()
     elif op == "usage":
-        out = m.report()
+        out = (trial or m).report()
     elif op == "init":
-        a.start(c.line, create(c.setting, c.seed))
+        w = create(c.setting, c.seed)
+        if trial:
+            w.routes = dict(trial.allocation.routes)
+        a.start(c.line, w)
     elif op == "report":
         out = report(a, c.line, c.rev)
     elif op == "replay":
@@ -98,7 +110,11 @@ def main(args: list[str] | None = None) -> None:
                 )
             )
         )
-        rev, w = a.run(c.line, cmd, expected=c.rev)
+        if trial and (
+            not trial.allocation.routes or trial.allocation.routes != a.load(c.line)[1].routes
+        ):
+            p.error("Trial routes differ from frozen branch settings")
+        rev, w = a.run(c.line, cmd, expected=c.rev, ask=trial)
         out = play_view(a, c.line) if w.player else dict(revision=rev, elapsed=w.at / DAY)
     print(markdown(out) if c.markdown else json.dumps(out, indent=2, ensure_ascii=False))
 

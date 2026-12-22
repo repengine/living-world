@@ -54,3 +54,61 @@ def test_stop(tmp_path: Path) -> None:
     with pytest.raises(Unavailable):
         b.benchmark(send=fail, read=flat)
     assert b.report()["attempts"] == 1
+
+
+def test_reviewed_allocation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from living_world.societies import meter
+    from living_world.societies.meter import Allocation, Trial
+
+    cfg = Allocation(
+        reviewed=True, name="test", requests=3, weekly_points=2, routes={"Character": "gpt-6-luna"}
+    )
+    t = Trial(tmp_path, cfg)
+    monkeypatch.setattr(meter, "weekly", flat)
+    calls = []
+
+    def client(prompt: str, usage: list[Tokens], model: str) -> str:
+        calls.append(prompt)
+        raw = simulated(prompt, usage)
+        return raw if len(calls) == 3 else "invalid"
+
+    monkeypatch.setattr(meter, "run_client", client)
+    assert t(cases()[0].task)
+    assert t.report()["attempts"] == 3
+    with pytest.raises(Unavailable):
+        Trial(tmp_path, cfg)(cases()[0].task)
+    with pytest.raises(Unavailable):
+        Trial(tmp_path, cfg.model_copy(update={"requests": 4}))
+    with pytest.raises(Unavailable):
+        t(cases()[24].task)
+    assert len(calls) == 3
+
+
+def test_meter_transport(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from living_world.societies import meter
+
+    async def fake(
+        folder: str, model: str, effort: str, prompt: str, *, usage: list[Tokens], limits: bool
+    ) -> str:
+        assert limits and not prompt
+        return '{"rateLimits":{"primary":{"windowDurationMins":10080,"usedPercent":3,"resetsAt":4000000000}}}'
+
+    monkeypatch.setattr(meter, "codex", fake)
+    assert meter.weekly() == flat()
+    m = Meter(tmp_path)
+    it = iter([flat(), Window(used=3, reset=flat().reset + 10)])
+    assert m.benchmark(send=simulated, read=lambda: next(it))["attempts"] == 1
+
+
+def test_resolved_stakes() -> None:
+    from living_world.societies.meter import resolved_stakes
+    from living_world.societies.model import Ruling
+
+    r = Ruling(
+        ordinary="She may succeed.",
+        uncertain=True,
+        cost="She arrives injured.",
+        setback="A wave turns her back.",
+    )
+    assert not resolved_stakes(r)
+    assert resolved_stakes(r.model_copy(update={"ordinary": "She reaches shore."}))
