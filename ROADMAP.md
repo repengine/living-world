@@ -2,7 +2,7 @@
 
 Each phase depends on its predecessor. A checked phase requires the test and play evidence below. Development may explore later features before their formal acceptance.
 
-The foundations through Phase 5 are playable. Live verification of the second subscription client is the next acceptance gate. Later phases have working features and open play scenarios. A checked task records only the stated evidence. See [verification results](docs/acceptance/results.md) for the distinction between live play and scripted cases.
+The live Codex recovery run and the return visit passed. Live Claude Code testing remains TBD at the owner's request and is deferred from acceptance. Later phases have working features and open play scenarios. A checked task records only the stated evidence. See [verification results](docs/acceptance/results.md) for the distinction between live play and scripted cases.
 
 ## Phase 0 — Initialization [Complete]
 
@@ -52,15 +52,16 @@ Make risky outcomes fair.
 - [x] Test all bands, streams and deterministic replay.
 - [x] Open the log after a difficult attempt.
 
-## Phase 6 — Providers [Active]
+## Phase 6 — Providers [Complete]
 
 Choose intelligence per role.
 
 - [x] Implement isolated CLI calls and recovery.
 - [x] Test unavailable, malformed and interrupted calls.
-- [ ] Resume a paused AI job with both live clients.
+- [x] Pause an active Codex job, resume in a fresh process and replay.
+- Live Claude Code testing is TBD.
 
-## Phase 7 — First scene [In progress]
+## Phase 7 — First scene [Complete]
 
 Make a playable encounter.
 
@@ -68,7 +69,7 @@ Make a playable encounter.
 - [x] Browser test and live reading.
 - [x] Talk, promise, leave, restore and return. Verified in a focused scenario.
 
-## Phase 8 — Cognition [In progress]
+## Phase 8 — Cognition [Active]
 
 Give people independent motives.
 

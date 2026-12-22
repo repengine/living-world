@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import json
 import sqlite3
 import sys
@@ -45,6 +47,8 @@ def key() -> str:
 
 
 class Store:
+    _active: set[Path] = set()
+
     def __init__(self, root: Path) -> None:
         root.mkdir(mode=0o700, exist_ok=True, parents=True)
         self.path = root / "world.sqlite3"
@@ -61,6 +65,42 @@ class Store:
                 yield db
         finally:
             db.close()
+
+    def lock_path(self, branch: str) -> Path:
+        return self.path.with_name(hashlib.sha256(branch.encode()).hexdigest() + ".lock")
+
+    @contextmanager
+    def writer(self, branch: str) -> Iterator[None]:
+        # A process death releases the lock. Never hold a SQL transaction across a model call.
+        path = self.lock_path(branch)
+        with path.open("ab") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise Conflict("This timeline is already processing a request.") from exc
+            self._active.add(path)
+            try:
+                yield
+            finally:
+                self._active.discard(path)
+
+    def running(self, branch: str) -> bool:
+        path = self.lock_path(branch)
+        if path in self._active:
+            return True
+        # A different process may be handling this job after reconnect.
+        with path.open("ab") as probe:
+            try:
+                fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+        return False
+
+    @staticmethod
+    def check_pause(db: sqlite3.Connection, job: str) -> None:
+        state = db.execute("SELECT paused FROM jobs WHERE id=?", (job,)).fetchone()
+        if not state or state[0]:
+            raise Unavailable("Paused. Resume to finish.")
 
     def brain(self, job: str, models: dict[str, str]) -> Brain:
         def cache(packet: str, value: str | None) -> str | None:
@@ -88,7 +128,7 @@ class Store:
     def pending(self) -> list[dict[str, object]]:
         with self.connect() as db:
             return [
-                dict(row)
+                dict(row, running=self.running(row["branch"] or row["id"].removeprefix("opening:")))
                 for row in db.execute(
                     "SELECT id,branch,paused,(SELECT count(*) FROM replies WHERE job=id) completed FROM jobs"
                 )
@@ -103,20 +143,26 @@ class Store:
             row = db.execute("SELECT branch,input FROM jobs WHERE id=?", (job,)).fetchone()
         if not row:
             raise Invalid("No unfinished job.")
-        if row[0]:
-            c = Command.model_validate_json(row[1])
-            with self.connect() as db:
-                if self.latest(db, row[0])["rev"] != c.revision:
-                    self.finish(job)
-                    raise Conflict("An intervening turn superseded this job.")
-        self.pause(job, False)
-        if job.startswith("opening:"):
-            return self.approve(job[8:])
-        if not row[0]:
-            return self.preview(Premise.model_validate_json(row[1]), job)
-        return self.command(row[0], Command.model_validate_json(row[1]))
+        branch = row[0] or job.removeprefix("opening:")
+        with self.writer(branch):
+            if row[0]:
+                c = Command.model_validate_json(row[1])
+                with self.connect() as db:
+                    if self.latest(db, branch)["rev"] != c.revision:
+                        self.finish(job)
+                        raise Conflict("An intervening turn superseded this job.")
+                self.pause(job, False)
+                return self._command(branch, c)
+            self.pause(job, False)
+            if job.startswith("opening:"):
+                return self._approve(branch)
+            return self._preview(Premise.model_validate_json(row[1]), job)
 
     def preview(self, p: Premise, job: str) -> dict[str, object]:
+        with self.writer(job):
+            return self._preview(p, job)
+
+    def _preview(self, p: Premise, job: str) -> dict[str, object]:
         raw = p.model_dump_json()
         self.begin(job, "", raw)
         try:
@@ -129,6 +175,8 @@ class Store:
             else:
                 w = compile_pack(p, self.brain(job, p.models))
             with self.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                self.check_pause(db, job)
                 db.execute("INSERT OR IGNORE INTO drafts VALUES(?,?,?)", (job, raw, pack(w)))
         finally:
             if not isinstance(sys.exception(), Unavailable):
@@ -152,6 +200,10 @@ class Store:
             db.execute("DELETE FROM replies WHERE job=?", (job,))
 
     def approve(self, draft: str) -> dict[str, object]:
+        with self.writer(draft):
+            return self._approve(draft)
+
+    def _approve(self, draft: str) -> dict[str, object]:
         with self.connect() as db:
             row = db.execute("SELECT world FROM drafts WHERE id=?", (draft,)).fetchone()
             if not row:
@@ -181,6 +233,7 @@ class Store:
             brain = self.brain(job, w.models)
             present(w, t, brain, "Scene")
             db.execute("BEGIN IMMEDIATE")
+            self.check_pause(db, job)
             if db.execute("SELECT 1 FROM branches WHERE id=?", (draft,)).fetchone():
                 return self.view(draft)
             db.execute("INSERT INTO branches VALUES(?,?,NULL,NULL)", (draft, w.title))
@@ -268,6 +321,10 @@ class Store:
         return dict(branch=branch, revision=row["rev"], world=scene(w), history=history, marks=marks)
 
     def command(self, branch: str, c: Command) -> dict[str, object]:
+        with self.writer(branch):
+            return self._command(branch, c)
+
+    def _command(self, branch: str, c: Command) -> dict[str, object]:
         job = branch + ":" + c.key
         raw = c.model_dump_json()
         with self.connect() as db:
@@ -302,6 +359,7 @@ class Store:
             present(w, t, b, c.pace)
             with self.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
+                self.check_pause(db, job)
                 if self.latest(db, branch)["rev"] != c.revision:
                     raise Conflict("Another turn finished first.")
                 self.append(db, branch, c.revision + 1, w, t, c, b.used)

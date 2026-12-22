@@ -1,6 +1,6 @@
 # V4 verification record
 
-The current build is a playable development version on `v4/living-world`. The last fully accepted stage is Phase 5. Phase 6 remains open for Claude Code. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
+The current build is a playable development version on `v4/living-world`. Phases 0 through 7 have passed acceptance. Live Claude Code testing is TBD by request. Later features are available for testing. The [release scenarios](campaigns.md) still require live play.
 
 ## Reproducible evidence
 
@@ -27,8 +27,16 @@ The live experiments used disposable directories and the local Codex subscriptio
 
 ## Remaining acceptance work
 
-- Claude Code reported no authenticated account. Its protocol, authentication failure paths and retry behavior have automated coverage, but live generation and recovery still need a signed-in subscription.
-- The 450-turn runs use scripted commands. Long live prose campaigns, review of political agency and a real provider interruption over a winter remain open. The deterministic suite cannot judge the quality of a novel-length story.
+- Claude Code reported no authenticated account. Its protocol, authentication failure paths and retry behavior have automated coverage, and its live test remains deferred.
+- The 450-turn runs use scripted commands. Long live prose campaigns and review of political agency remain open. The deterministic suite cannot judge the quality of a novel-length story.
 - Residents and factions currently choose among bounded actions. Household changes, wars, contracts and personal projects have a limited set of outcomes. Expansion adds a connected site at a time. Generated data has structural and explicit disclosure checks. Subtle lore conflicts still require reading.
 - Long operations persist individual model answers and resolved turns. Resumption reconstructs unfinished time advances from those answers. The game keeps a full compressed snapshot per revision. Large live saves and recovery across future schema changes require additional testing.
 - Art consists of authored illustrations and browser-local attachments. Pacing mostly guides prose. The application has no built-in image generation.
+
+## Recovery and return visit
+
+Veyra, branch `winter`, seed 173, Codex gpt-6.2-sol at low effort for Narrator and Faction. Paused during the 90-day command after five saved answers. Three calls finished in flight. A fresh process resumed with eight saved responses and published one turn containing 49 responses at day 371. Offline replay verified all six revisions. This trial exposed a festival described as current five days after it occurred. Version 2 supplies elapsed dates.
+
+The first encounter uses the saved-branch return scenario in `test_return_on_a_branch`. The player speaks, makes a promise, travels, bookmarks, advances one month and opens a separate branch at the bookmark. Iria recalls the exact promise. The two timelines replay independently after the obligation is honoured on one branch.
+
+On branch `winter-v2` the same client and settings resumed eight saved answers from a second process. The fresh narration correctly located the festival five days earlier. The winter turn contained 49 accepted answers. Both databases replayed offline through revision 6. A second observer initially misidentified a job in another process as idle. Progress now also checks the cross-process lock.

@@ -344,3 +344,60 @@ def test_database_rollback(tmp_path: Path) -> None:
         db.execute("DROP TRIGGER fail")
     assert Store(tmp_path).resume("case:turn")["revision"] == 1
     assert s.replay("case") == 1
+
+
+def test_only_one_live_writer_and_pause_survives_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    db = Store(tmp_path)
+    db.preview(Premise(name="Nia", models={"Narrator": ROUTE}), "live")
+    other = Store(tmp_path)
+    started, release = Event(), Event()
+
+    def delayed(route: str, prompt: str) -> str:
+        started.set()
+        assert release.wait(10)
+        return '{"text":"You arrive on foot."}'
+
+    monkeypatch.setattr(providers, "invoke", delayed)
+    with ThreadPoolExecutor(1) as pool:
+        start = pool.submit(db.approve, "live")
+        try:
+            assert started.wait(5) and other.pending()[0]["running"]
+            other.pause("opening:live", True)
+            with pytest.raises(Conflict):
+                other.approve("live")
+            with pytest.raises(Conflict):
+                other.resume("opening:live")
+        finally:
+            release.set()
+        with pytest.raises(Unavailable):
+            start.result()
+    assert not other.pending()[0]["running"] and other.pending()[0]["paused"]
+    monkeypatch.setattr(providers, "invoke", lambda *args: pytest.fail("repeated call"))
+    assert other.resume("opening:live")["revision"] == 0
+    assert not db.pending() and db.replay("live") == 0
+
+
+def test_cross_process_progress(tmp_path: Path) -> None:
+    import subprocess
+    from os import environ
+
+    db = Store(tmp_path)
+    db.begin("case:one", "case", "{}")
+    code = "from pathlib import Path;from living_world.persistence import Store;print(Store(Path.cwd()).pending()[0]['running'])"
+
+    def active() -> str:
+        return subprocess.check_output(
+            [sys.executable, "-c", code],
+            cwd=tmp_path,
+            text=True,
+            env={**environ, "PYTHONPATH": str(Path("src").resolve())},
+        ).strip()
+
+    with db.writer("case"):
+        assert active() == "True"
+    assert active() == "False"

@@ -667,8 +667,23 @@ class Assessment(Record):
     issue: str = ""
 
 
+def observations(w: World, t: Turn) -> str:
+    lines = []
+    for event in t.visible(w):
+        days = w.day - (event.at // DAY + 1)
+        if not days or w.rules.version == "1":
+            lines.append(event.text)
+            continue
+        when = "Yesterday" if days == 1 else f"{days} days ago"
+        text = event.text
+        if event.kind == "Festival":
+            text = f"The community celebrated {w.festival}."
+        lines.append(f"{when} · {text}")
+    return "\n\n".join(lines)
+
+
 def present(w: World, t: Turn, b: Brain, pace: str) -> None:
-    evidence = "\n\n".join(e.text for e in t.visible(w))
+    evidence = observations(w, t)
     frame = json.dumps(
         {
             "pace": pace,
@@ -702,9 +717,20 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
         "For conversation start with the response, omit the player's own line and use at most one fresh physical detail. Do not repeat the scene setting. A passing month can move in a few strokes. Use natural sentences and vary rhythm. No new decisions, revelations, outcomes, statistics, thoughts assigned to the player or instructions to the reader. "
         "Set the scene generously on arrival. The last sentence can simply be an image."
     )
+    if w.rules.version != "1":
+        task += " Preserve relative dates. Past milestones happened earlier in the interval. Only the final scene is happening now. Do not invent new story information or speak for an absent person."
+        task += {
+            "Moment": " Stay with one physical moment. Use at most three sentences.",
+            "Conversation": " Prioritize exact speech and omit any recap. Use at most one sentence of description.",
+            "Scene": " Write a concise scene, at most two paragraphs unless events require more.",
+            "Routine": " Compress ordinary labour and repeated work. Prefer one sentence for a quiet shift.",
+            "Until needed": " Summarize the interval in order and stop at the first event requiring a decision.",
+        }[pace]
     packet = frame + "\nLiterary emphasis: " + hint.text
     t.line = evidence
     for _ in range(2):
+        if len(evidence) > 8000:
+            break  # Keep all observable events when they exceed the prose response limit.
         line = b.ask("Narrator", task, packet, Line(text=evidence))
         review = b.ask(
             "Critic",
@@ -712,6 +738,15 @@ def present(w: World, t: Turn, b: Brain, pace: str) -> None:
             frame + "\nDraft: " + line.text,
             Assessment(faithful=True),
         )
+        if (
+            w.rules.version != "1"
+            and any(e.kind == "Festival" and e.at // DAY < w.at // DAY for e in t.visible(w))
+            and w.festival.casefold() in line.text.casefold()
+            and re.search(r"\b(today|tonight)\b", line.text, re.I)
+        ):
+            review = Assessment(
+                faithful=False, issue="The festival occurred earlier. Preserve its exact relative date."
+            )
         if review.faithful:
             t.line = line.text
             break

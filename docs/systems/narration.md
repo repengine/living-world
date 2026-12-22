@@ -7,3 +7,5 @@ Pace options range from in-the-moment dialogue to skipping repeated work. The pr
 Keep the most recent six observed turns for context. Deliver each participant’s words to both sides of the relationship. The narrator can use recent conversation and the current scene. A critic can request one replacement. If both fail, show the approved events directly. A failed client call remains resumable.
 
 Direction can establish defeat and landfall. Bind a named opponent only if present. Use the closest accessible shore by travel time unless the player specifies a connected one. Record the encounter in both participants’ memories and leave the action stream untouched.
+
+Version 2 dates earlier events relative to the end of an advance. The narrator must keep earlier milestones in the past, including festivals, and receives a specific writing instruction for the chosen pace. A festival incorrectly relocated to the present gets a correction even without a selected critic. Version 1 retains the original prompt for recorded decisions.

@@ -532,3 +532,12 @@ def test_quiet_moments_and_local_limits(w: World) -> None:
     assert "action" not in w.streams
     station = compile_pack(Premise(name="Eve", setting="Far Lantern"), Brain({}))
     assert "visor" in act(station, "power").events[0].text
+
+
+def test_elapsed_festival_keeps_its_date(w: World) -> None:
+    from living_world.game import present
+
+    t = act(w, "wait 370 days")
+    present(w, t, Brain({}), "Until needed")
+    assert "5 days ago · The community celebrated The First Lanterns." in t.line
+    assert "Today" not in t.line

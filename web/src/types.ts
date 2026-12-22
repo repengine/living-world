@@ -89,6 +89,7 @@ export type Game = {
   marks: { rev: number; label: string }[];
 };
 export type Job = {
+  running: boolean;
   id: string;
   branch: string;
   paused: number;

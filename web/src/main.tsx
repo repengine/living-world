@@ -83,11 +83,24 @@ function App() {
   useEffect(() => {
     void reload();
     void api<Catalog>("/models").then(setCatalog);
-    const socket = new WebSocket(
-      location.origin.replace(/^http/, "ws") + path + "/progress",
-    );
-    socket.onmessage = (e) => setJobs(JSON.parse(e.data));
-    return () => socket.close();
+    let socket: WebSocket;
+    let retry: number;
+    let stopped = false;
+    function connect() {
+      socket = new WebSocket(
+        location.origin.replace(/^http/, "ws") + path + "/progress",
+      );
+      socket.onmessage = (e) => setJobs(JSON.parse(e.data));
+      socket.onclose = () => {
+        if (!stopped) retry = window.setTimeout(connect, 1500);
+      };
+    }
+    connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+      socket.close();
+    };
   }, []);
   useEffect(() => {
     if (log.current) {
@@ -716,8 +729,9 @@ function App() {
               {" "}
               {j.completed} decisions saved{" "}
               <button
+                disabled={j.running ? !!j.paused : busy}
                 onClick={() =>
-                  busy && !j.paused
+                  j.running
                     ? api("/pause/" + j.id, {})
                     : run(async () => {
                         const r = await api<Game | Draft>(
@@ -731,7 +745,7 @@ function App() {
                       })
                 }
               >
-                {busy && !j.paused ? "Pause" : "Resume"}
+                {j.running ? (j.paused ? "Pausing…" : "Pause") : "Resume"}
               </button>
             </span>
           ))}
