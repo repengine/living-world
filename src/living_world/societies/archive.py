@@ -83,7 +83,7 @@ class Archive(Database):
         lock = Lock()
 
         def obtain(t: Task) -> Proposal | Ruling:
-            key = content_digest([rev, digest(t), w.routes])
+            key = json.dumps([t.actor, t.role, content_digest([rev, digest(t), w.routes])])
             if ask is None:
                 if key not in answers:
                     raise Invalid("Missing recorded input")
@@ -97,7 +97,7 @@ class Archive(Database):
             if saved:
                 raw = saved[0]
             else:
-                raw = ask(t).model_dump_json()
+                raw = ask(t).model_dump_json(exclude_defaults=True)
                 with self.connect() as db:
                     db.execute("INSERT INTO work VALUES(?,?,?,?)", (name, rev, key, raw))
             with lock:

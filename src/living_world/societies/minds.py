@@ -19,7 +19,7 @@ class Task(Record):
             extra = "Respect established facts. Never decide a roll, other people's choices, inventory, injury, death or a player response. Use uncertainty only for consequential doubt. Give distinct full outcomes before any roll."
             schema = Ruling.model_json_schema()
         else:
-            fields = "intent (required), motive, plan, trigger, hours (integer 1..336 until review), target (known person's exact name), speech (actual words), reflection, travel (known place), give (whole coins), promise, vote (boolean), routine (boolean)"
+            fields = "intent (required), motive, plan, trigger, hours (integer 1..336 until review), target (known person's exact name), speech (actual words), reflection, travel (known place), give (whole coins), share (supplies), item and price (offer for sale if owned, bid otherwise), promise, fulfill (complete a promise), bond (partner, separate or family by mutual consent), vote (boolean), routine (boolean)"
             extra = "Use your knowledge alone. Propose attempts, never results. Continuing ordinary life is fine. routine=true only to continue existing daily work. Do not force anyone's response. Omit unused fields, never null. Keep each value under 160 characters."
             schema = Proposal.model_json_schema()
         return (
@@ -53,6 +53,13 @@ def perspective(w: Society, n: str) -> str:
             time=w.at,
             conditions=a.conditions,
             weather=w.weather,
+            offers={
+                item: w.offers.get(item)
+                for item, owner in w.assets.items()
+                if owner == n or w.people[owner].place == a.place
+            },
+            supply=w.supply,
+            trigger=a.trigger,
             present=[
                 k
                 for k, x in w.people.items()
@@ -94,6 +101,8 @@ def fixture(t: Task) -> Proposal | Ruling:
         )
     if t.role == "Faction":
         return Proposal(intent="Set aside a reserve", plan="Review the accounts next month", hours=720)
+    if t.role == "Interpreter" and t.question.startswith("Express this attempt only. Go to "):
+        return Proposal(intent="Travel", travel=t.question.split("Go to ")[1])
     if t.role == "Interpreter":
         return Proposal(intent=t.question[:400])
     if t.role == "Narrator":

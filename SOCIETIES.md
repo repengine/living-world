@@ -22,19 +22,19 @@ A phase number here refers to the A-series only. Live evidence and offline tests
 
 - [x] Resume interrupted decisions once and compare worker counts.
 
-## Phase 5 — Open intentions and adjudication [Active]
+## Phase 5 — Open intentions and adjudication [Complete]
 
-- [ ] Exercise free proposals and competing claims, including mechanical outcomes.
+- [x] Exercise free proposals and competing claims, including mechanical outcomes.
 
-## Phase 6 — Economy, institutions and physical progression [In progress]
+## Phase 6 — Economy, institutions and physical progression [Complete]
 
-- [ ] Run a disposable offline year and a controlled fork.
+- [x] Run a disposable offline year and a controlled fork.
 
-## Phase 7 — Subscription metering and spending limits [In progress]
+## Phase 7 — Subscription metering and spending limits [Complete]
 
-- [ ] Test unknown usage, retries, interruption and reset boundaries.
+- [x] Test unknown usage, retries, interruption and reset boundaries.
 
-## Phase 8 — Local inspector and CLI reports [In progress]
+## Phase 8 — Local inspector and CLI reports [Active]
 
 - [ ] Inspect private causal history separately from play.
 

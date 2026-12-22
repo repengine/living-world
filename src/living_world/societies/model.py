@@ -45,6 +45,10 @@ class Mind(Record):
     busy: int = 0
     partner: str = ""
     guardian: str = ""
+    hungry_days: int = 0
+    sick_until: int = 0
+    last_report: int = -86400
+    exchanges: int = 0
 
 
 class Body(Record):
@@ -75,6 +79,9 @@ class Society(Record):
     people: dict[str, Mind]
     places: list[str]
     groups: dict[str, Body]
+    assets: dict[str, str] = {}
+    offers: dict[str, int] = {}
+    births: dict[str, int] = {}
     stock: int = 60
     treasury: int = 0
     weather: str = "clear"
@@ -101,7 +108,9 @@ class Society(Record):
             ):
                 raise Invalid(f"Broken resident state for {n}")
         if (
-            min(self.stock, self.treasury) < 0
+            not set(self.assets.values()) <= self.people.keys()
+            or not self.offers.keys() <= self.assets.keys()
+            or min(self.stock, self.treasury) < 0
             or any(
                 g.funds < 0 or not set(g.members) <= self.people.keys() for g in self.groups.values()
             )
@@ -134,7 +143,12 @@ class Proposal(Record):
     # Optional physical commitments, independent of the open intention.
     travel: str = ""
     give: int = Field(default=0, ge=0, le=10000)
-    promise: str = ""
+    promise: str = Field(default="", max_length=240)
+    item: str = ""
+    price: int = Field(default=0, ge=0, le=10000)
+    share: int = Field(default=0, ge=0, le=10000)
+    bond: Literal["", "partner", "separate", "family"] = ""
+    fulfill: bool = False
     vote: bool | None = None
     routine: bool = False
 
@@ -253,6 +267,8 @@ def create(scenario: str = "village", seed: int = 42) -> Society:
         + (["Concourse", "Airlock"] if station else ["Market", "Quay", "Well"]),
         stock=2 * len(people),
     )
+    w.assets = {"service drone" if station else "handcart": "Mira"}
+    w.offers = {next(iter(w.assets)): 4}
     if station:
         w.conditions = ["nominal", "radiation watch", "eclipse", "power outage"]
         w.supply = "oxygen"

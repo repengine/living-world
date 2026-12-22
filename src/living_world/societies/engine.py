@@ -34,6 +34,7 @@ def next_time(w: Society, end: int) -> int:
             times.append(a.arrival)
         if n != w.player:
             times.append(max(a.busy, a.next_at, a.arrival))
+    times.extend(w.births.values())
     times.extend(g.next_at for g in w.groups.values())
     times.extend(p.at for p in w.parcels)
     return max(w.at, min(times))
@@ -92,7 +93,11 @@ class Round:
                 "loss",
             }:
                 a.cause = w.serial
-                a.next_at = min(a.next_at, w.at + 600)
+                if kind == "report":
+                    a.exchanges = a.exchanges + 1 if w.at - a.last_report < 3600 else 1
+                    a.last_report = w.at
+                if kind != "report" or a.exchanges <= 3:
+                    a.next_at = min(a.next_at, w.at + 600)
                 if n == w.player and kind in {"danger", "report", "shortage", "loss", "proposal"}:
                     self.interrupt = True
         return w.serial
@@ -118,6 +123,28 @@ class Round:
                 w.parcels.remove(p)
                 if w.people[p.target].alive:
                     self.emit(p.sender, "report", p.claim, [p.target], [p.cause])
+        for parent, due in list(w.births.items()):
+            if due <= w.at:
+                del w.births[parent]
+                guardian = w.people[parent]
+                if guardian.alive:
+                    child = f"Child of {parent} {w.serial}"
+                    w.people[child] = Mind(
+                        age=0,
+                        work="dependent",
+                        home=guardian.home,
+                        place=guardian.place,
+                        history="Newborn",
+                        voice="",
+                        private="",
+                        ties={parent: "parent"},
+                        guardian=parent,
+                        next_at=w.at + 14 * DAY,
+                        food=0,
+                        coins=0,
+                    )
+                    guardian.ties[child] = "child"
+                    self.emit(parent, "birth", f"{child} was born.", self.present(parent))
         if w.at == w.shipment:
             amount = len(w.people) * 4
             w.stock += amount
@@ -148,20 +175,33 @@ class Round:
             if (
                 a.age >= 16
                 and not a.destination
-                and a.busy <= w.at
+                and max(a.busy, a.sick_until) <= w.at
                 and w.weather != w.conditions[3]
                 and (n != w.player or a.plan)
             ):
                 qty = 1 + int(day % 3 == 0)
                 a.food += qty
                 produced += qty
-            if a.food <= 1 and w.stock and a.coins:
+            if a.food <= 1 and a.guardian:
+                carer = w.people[a.guardian]
+                if carer.alive and carer.place == a.place and carer.food > 1:
+                    carer.food -= 1
+                    a.food += 1
+                    self.emit(
+                        a.guardian,
+                        "care",
+                        f"Shared one unit with {n}.",
+                        [a.guardian, n],
+                        changes={a.guardian: -1, n: 1},
+                    )
+            if a.food <= 1 and w.stock and a.coins and n != w.player:
                 a.coins -= 1
                 w.treasury += 1
                 w.stock -= 1
                 sold += 1
                 a.food += 1
             if a.food:
+                a.hungry_days = 0
                 a.food -= 1
                 consumed += 1
                 if "hungry" in a.conditions:
@@ -169,6 +209,16 @@ class Round:
             elif "hungry" not in a.conditions:
                 a.conditions.append("hungry")
                 self.emit("Supply", "shortage", f"No {w.supply} left for {n}.", [n])
+            if "hungry" in a.conditions:
+                a.hungry_days += 1
+                if a.hungry_days == 3:
+                    a.sick_until = w.at + 3 * DAY
+                    self.emit(
+                        n, "danger", "Prolonged shortage is now life-threatening.", self.present(n)
+                    )
+                if a.hungry_days >= 6:
+                    self.death(n)
+                    continue
             if day % 30 == 0:
                 for creditor, debt in list(a.debts.items()):
                     if a.coins and w.people[creditor].alive:
@@ -191,6 +241,78 @@ class Round:
             [],
             changes={"production": produced, "consumption": -consumed, "stock": -sold, "sales": sold},
         )
+
+    def death(self, n: str) -> None:
+        w = self.w
+        a = w.people[n]
+        seen = self.present(n)
+        a.alive = False
+        a.arrival = 0
+        a.destination = ""
+        kin = [k for k in [a.partner, *a.ties] if k and w.people[k].alive]
+        if kin:
+            heir = kin[0]
+            w.people[heir].coins += a.coins
+            a.coins = 0
+            for item, owner in list(w.assets.items()):
+                if owner == n:
+                    w.assets[item] = heir
+                    w.offers.pop(item, None)
+            for child in w.people.values():
+                if child.guardian == n:
+                    child.guardian = heir
+        if a.partner:
+            w.people[a.partner].partner = ""
+            a.partner = ""
+        self.emit(n, "loss", f"{n} died after a prolonged shortage.", seen)
+        self.interrupt |= n == w.player
+
+    def market(self, proposals: dict[str, Proposal]) -> None:
+        w = self.w
+        for item, owner in sorted(w.assets.items()):
+            seller = w.people[owner]
+            if not seller.alive:
+                continue
+            if owner in proposals and proposals[owner].item == item:
+                price = proposals[owner].price
+                if price:
+                    w.offers[item] = price
+                else:
+                    w.offers.pop(item, None)
+                self.emit(
+                    owner,
+                    "offer",
+                    f"{item} offered at {price}" if price else f"{item} withdrawn",
+                    self.present(owner),
+                )
+                continue
+            if item not in w.offers:
+                continue
+            bids = {
+                k: p.price
+                for k, p in proposals.items()
+                if p.item == item
+                and k != owner
+                and k in self.present(owner)
+                and w.offers[item] <= p.price <= w.people[k].coins
+                and not p.travel
+            }
+            if not bids:
+                continue
+            best = max(bids.values())
+            leaders = sorted(k for k, v in bids.items() if v == best)
+            buyer = leaders[draw(w, "market", len(leaders)) - 1] if len(leaders) > 1 else leaders[0]
+            w.assets[item] = buyer
+            del w.offers[item]
+            w.people[buyer].coins -= best
+            seller.coins += best
+            self.emit(
+                owner,
+                "transfer",
+                f"{buyer} bought {item} for {best} coins.",
+                [owner, *bids],
+                changes={owner: best, buyer: -best},
+            )
 
     def bodies(self) -> None:
         w = self.w
@@ -275,7 +397,17 @@ class Round:
         w = self.w
         tasks = []
         for n, p in proposals.items():
-            if not (p.routine or p.travel or p.speech or p.give or p.promise):
+            if not (
+                p.routine
+                or p.travel
+                or p.speech
+                or p.give
+                or p.promise
+                or p.item
+                or p.share
+                or p.bond
+                or p.fulfill
+            ):
                 tasks.append(
                     Task(
                         role="Adjudicator",
@@ -290,11 +422,14 @@ class Round:
             a = w.people[n]
             if n != w.player:
                 a.next_at = w.at + min(p.hours, 336) * 3600
+        if any(not w.people[n].alive or w.people[n].destination for n in proposals):
+            raise Invalid("Unavailable actor")
+        self.market(proposals)
         for n in sorted(proposals):
             a = w.people[n]
             p = proposals[n]
-            if not a.alive or a.destination:
-                raise Invalid("Unavailable actor")
+            if p.item:
+                continue
             if n != w.player:
                 a.reviews += 1
                 a.plan = p.plan or a.plan
@@ -338,6 +473,45 @@ class Round:
                     a.busy = w.at + 300
                     if local and target != w.player:
                         w.people[target].ties.setdefault(n, "acquaintance")
+                if target in self.present(n):
+                    other = w.people[target]
+                    if p.share and a.food >= p.share:
+                        a.food -= p.share
+                        other.food += p.share
+                        self.emit(
+                            n,
+                            "transfer",
+                            f"Shared {p.share} supplies with {target}.",
+                            [n, target],
+                            causes,
+                            changes={n: -p.share, target: p.share},
+                        )
+                    if p.fulfill and target in a.promises:
+                        self.emit(
+                            n, "promise", "Fulfilled: " + a.promises.pop(target), [n, target], causes
+                        )
+                    mutual = (
+                        target in proposals
+                        and proposals[target].bond == p.bond
+                        and proposals[target].target == n
+                    )
+                    if p.bond == "separate" and a.partner == target:
+                        a.partner = other.partner = ""
+                        self.emit(n, "bond", "Separated.", [n, target], causes)
+                    elif mutual and n < target and min(a.age, other.age) >= 18:
+                        if (
+                            p.bond == "partner"
+                            and not a.partner
+                            and not other.partner
+                            and a.guardian != target
+                            and other.guardian != n
+                        ):
+                            a.partner = target
+                            other.partner = n
+                            self.emit(n, "bond", "Became partners.", [n, target], causes)
+                        elif p.bond == "family" and a.partner == target and n not in w.births:
+                            w.births[n] = w.at + 270 * DAY
+                            self.emit(n, "family", "Expecting a child.", [n, target], causes)
                 if p.promise and target in self.present(n):
                     a.promises[target] = p.promise
                     self.emit(n, "promise", p.promise, [n, target], causes)

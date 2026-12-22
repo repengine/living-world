@@ -69,7 +69,36 @@ def environment() -> dict[str, str]:
     }
 
 
-async def codex(folder: str, model: str, effort: str, prompt: str) -> str:
+class Tokens(Record):
+    input: int = Field(ge=0)
+    cached: int = Field(ge=0)
+    output: int = Field(ge=0)
+    reasoning: int = Field(ge=0)
+
+    @classmethod
+    def parse(cls, raw: dict[str, object]) -> Tokens:
+        tokens = cls.model_validate(
+            dict(
+                input=raw.get("inputTokens"),
+                cached=raw.get("cachedInputTokens"),
+                output=raw.get("outputTokens"),
+                reasoning=raw.get("reasoningOutputTokens", 0),
+            )
+        )
+        if tokens.cached > tokens.input or tokens.reasoning > tokens.output or not tokens.input:
+            raise Unavailable("Invalid token total")
+        return tokens
+
+
+async def codex(
+    folder: str,
+    model: str,
+    effort: str,
+    prompt: str,
+    *,
+    usage: list[Tokens] | None = None,
+    limits: bool = False,
+) -> str:
     proc = await asyncio.create_subprocess_exec(
         "codex",
         "app-server",
@@ -115,7 +144,7 @@ async def codex(folder: str, model: str, effort: str, prompt: str) -> str:
             {"clientInfo": {"name": "living_world", "title": "Living World", "version": "0.1"}},
         )
         writer.write(b'{"method":"initialized","params":{}}\n')
-        if not prompt:
+        if not prompt and not limits:
             catalog = await rpc(2, "model/list", {"includeHidden": False, "limit": 100})
             rows = catalog["data"]
             assert isinstance(rows, list)
@@ -124,6 +153,8 @@ async def codex(folder: str, model: str, effort: str, prompt: str) -> str:
         account = auth.get("account")
         if not isinstance(account, dict) or account.get("type") != "chatgpt":
             raise Unavailable("Codex needs a ChatGPT subscription login.")
+        if limits:
+            return json.dumps(await rpc(3, "account/rateLimits/read", {}))
         start = await rpc(
             3,
             "thread/start",
@@ -138,6 +169,8 @@ async def codex(folder: str, model: str, effort: str, prompt: str) -> str:
         thread = start["thread"]
         if not isinstance(thread, dict) or start.get("model") != model:
             raise Unavailable("Model mismatch.")
+        if usage is not None and start.get("serviceTier") not in (None, "default", "standard"):
+            raise Unavailable("Standard speed required")
         tid = thread["id"]
         started = (
             await rpc(
@@ -158,6 +191,15 @@ async def codex(folder: str, model: str, effort: str, prompt: str) -> str:
             p = message.get("params")
             if not isinstance(p, dict) or p.get("threadId") != tid:
                 continue
+            if (
+                usage is not None
+                and message["method"] == "thread/tokenUsage/updated"
+                and p.get("turnId") == started["id"]
+            ):
+                payload = p.get("tokenUsage")
+                total = payload.get("total") if isinstance(payload, dict) else None
+                if isinstance(total, dict):
+                    usage[:] = [Tokens.parse(total)]
             item = p.get("item")
             if (
                 message["method"] == "item/completed"

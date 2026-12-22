@@ -115,3 +115,32 @@ def test_player(tmp_path: Path) -> None:
         rev, w = a.run(actor, Command(kind="action", text="Draw a map"))
         assert w.people[actor].reviews == 0 and a.replay(actor) == rev
     assert not a.load("a")[1].player
+
+
+def test_exchange_life_and_death() -> None:
+    w = create()
+    e = Round(w, fixture)
+    offer = Proposal(intent="Bid", item="handcart", price=4)
+    e.resolve({"Nell": offer, "Cato": offer})
+    buyer = w.assets["handcart"]
+    assert buyer in {"Nell", "Cato"} and w.people[buyer].coins == 8 and w.people["Mira"].coins == 16
+    assert sum(x.coins for x in w.people.values()) == 360
+    e.resolve({"Bess": Proposal(intent="Share", target="Bran", share=4)})
+    assert w.people["Bran"].food == 14
+    e.resolve(
+        {
+            "Bess": Proposal(intent="family", target="Corin", bond="family"),
+            "Corin": Proposal(intent="family", target="Bess", bond="family"),
+        }
+    )
+    w.at = w.births["Bess"]
+    e.physical(w.at)
+    assert len(w.people) == 31
+    w.people["Ewan"].food = 0
+    w.people["Ewan"].coins = 0
+    w.people["Ewan"].busy = w.at + 7 * DAY
+    for _ in range(6):
+        w.at += DAY
+        e.physical(w.at - DAY)
+    assert not w.people["Ewan"].alive and not w.people["Iona"].partner
+    w.check()
