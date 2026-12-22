@@ -40,6 +40,18 @@ def next_time(w: Society, end: int) -> int:
     return max(w.at, min(times))
 
 
+def review_in(a: Mind, p: Proposal) -> int:
+    if a.hungry_days or a.sick_until > 0 and "hungry" in a.conditions:
+        return min(6, p.hours) * 3600
+    if p.deadline:
+        return min(p.hours, 336) * 3600
+    if p.routine:
+        return 14 * DAY
+    if p.promise or p.give or p.share:
+        return 3 * DAY
+    return 7 * DAY
+
+
 class Round:
     def __init__(self, w: Society, ask: Ask, workers: int = 4) -> None:
         self.w = w
@@ -82,16 +94,20 @@ class Round:
                 older = a.recent.pop(0)
                 if older.kind not in {"weather", "routine", "travel"}:
                     a.remembered = (a.remembered + [older])[-12:]
-            if (who != n or kind == "arrival") and kind in {
-                "report",
-                "shortage",
-                "danger",
-                "transfer",
-                "promise",
-                "proposal",
-                "arrival",
-                "loss",
-            }:
+            if (who != n or kind == "arrival") and (
+                kind in a.wake_on
+                or kind
+                in {
+                    "report",
+                    "shortage",
+                    "danger",
+                    "transfer",
+                    "promise",
+                    "proposal",
+                    "arrival",
+                    "loss",
+                }
+            ):
                 a.cause = w.serial
                 if kind == "report":
                     a.exchanges = a.exchanges + 1 if w.at - a.last_report < 3600 else 1
@@ -172,6 +188,8 @@ class Round:
             a = w.people[n]
             if day % 365 == 0:
                 a.age += 1
+                if a.age >= 18:
+                    a.guardian = ""
             if (
                 a.age >= 16
                 and not a.destination
@@ -182,17 +200,30 @@ class Round:
                 qty = 1 + int(day % 3 == 0)
                 a.food += qty
                 produced += qty
-            if a.food <= 1 and a.guardian:
-                carer = w.people[a.guardian]
-                if carer.alive and carer.place == a.place and carer.food > 1:
-                    carer.food -= 1
+            if a.food <= 1 and a.guardian and a.age < 18:
+                # Household provisioning is a standing responsibility. Do not
+                # spend the player's stores, or draw on anyone absent.
+                adults = [
+                    k
+                    for k, b in w.people.items()
+                    if b.alive
+                    and b.age >= 18
+                    and k != w.player
+                    and not b.destination
+                    and b.place == a.place
+                    and (b.home == a.home or k == a.guardian)
+                    and b.food > 1
+                ]
+                if adults:
+                    donor = max(adults, key=lambda k: (w.people[k].food, k == a.guardian, k))
+                    w.people[donor].food -= 1
                     a.food += 1
                     self.emit(
-                        a.guardian,
+                        donor,
                         "care",
                         f"Shared one unit with {n}.",
-                        [a.guardian, n],
-                        changes={a.guardian: -1, n: 1},
+                        [donor, n],
+                        changes={donor: -1, n: 1},
                     )
             if a.food <= 1 and w.stock and a.coins and n != w.player:
                 a.coins -= 1
@@ -221,7 +252,7 @@ class Round:
                     continue
             if day % 30 == 0:
                 for creditor, debt in list(a.debts.items()):
-                    if a.coins and w.people[creditor].alive:
+                    if n != w.player and a.coins and w.people[creditor].alive:
                         a.coins -= 1
                         w.people[creditor].coins += 1
                         a.debts[creditor] = debt - 1
@@ -245,7 +276,7 @@ class Round:
     def death(self, n: str) -> None:
         w = self.w
         a = w.people[n]
-        seen = self.present(n)
+        seen = list(set(self.present(n)) | {n})
         a.alive = False
         a.arrival = 0
         a.destination = ""
@@ -421,20 +452,21 @@ class Round:
         for n, p in proposals.items():
             a = w.people[n]
             if n != w.player:
-                a.next_at = w.at + min(p.hours, 336) * 3600
+                a.next_at = w.at + review_in(a, p)
+                a.wake_on = p.wake_on
         if any(not w.people[n].alive or w.people[n].destination for n in proposals):
             raise Invalid("Unavailable actor")
         self.market(proposals)
         for n in sorted(proposals):
             a = w.people[n]
             p = proposals[n]
-            if p.item:
-                continue
             if n != w.player:
                 a.reviews += 1
                 a.plan = p.plan or a.plan
                 a.trigger = p.trigger
 
+            if p.item:
+                continue
             target = p.target
             if target and (
                 target not in w.people or target not in {*a.ties, *self.present(n)} or target == n
@@ -444,7 +476,7 @@ class Round:
             if p.reflection and target:
                 a.opinions[target] = p.reflection
             causes = [a.cause]
-            if p.travel:
+            if p.travel and p.travel != a.place:
                 if p.travel not in w.places or (
                     a.age < 16 and a.guardian and w.people[a.guardian].place != p.travel
                 ):
@@ -613,6 +645,8 @@ class Round:
             return
         if a.busy > w.at or a.arrival:
             raise Invalid("Complete this activity first")
+        if not c.text.strip():
+            raise Invalid("Describe what happens")
         if c.kind == "direction":
             if not c.text or c.text in w.facts.values():
                 raise Invalid("Direction needs a new event")
@@ -634,5 +668,7 @@ class Round:
                     )
                 )
             )
+            if p.give or p.share or p.fulfill or p.item or p.promise or p.bond or p.speech:
+                raise Invalid("Voluntary commitments need explicit confirmation")
             p.intent = c.text[:500]
         self.resolve({n: p})

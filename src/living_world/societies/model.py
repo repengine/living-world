@@ -38,6 +38,7 @@ class Mind(Record):
     reviews: int = 0
     plan: str = ""
     next_at: int = 0
+    wake_on: list[str] = []
     trigger: str = ""
     cause: int = 0
     destination: str = ""
@@ -135,7 +136,9 @@ class Proposal(Record):
     intent: str = Field(min_length=1, max_length=500)
     motive: str = Field(default="", max_length=300)
     plan: str = Field(default="", max_length=400)
+    wake_on: list[str] = Field(default=[], max_length=4)
     trigger: str = Field(default="", max_length=180)
+    deadline: str = Field(default="", max_length=140)
     hours: int = Field(default=336, ge=1, le=720)
     target: str = ""
     speech: str = Field(default="", max_length=500)

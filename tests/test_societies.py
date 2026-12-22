@@ -23,7 +23,7 @@ def test_society_year(tmp_path: Path) -> None:
     _, base = db.run("grey", Command(kind="advance", until=150 * DAY))
     assert crisis.stock < base.stock
     rev, w = db.run("grey", Command(kind="advance", until=365 * DAY))
-    assert w.at == 365 * DAY and all(a.reviews >= 26 for a in w.people.values())
+    assert w.at == 365 * DAY and all(a.reviews >= 26 and a.alive for a in w.people.values())
     assert db.replay("grey") == rev
     assert w.people["Ewan"].debts == {}
     assert db.load("grey", 0)[1].at == 0
@@ -144,3 +144,92 @@ def test_exchange_life_and_death() -> None:
         e.physical(w.at - DAY)
     assert not w.people["Ewan"].alive and not w.people["Iona"].partner
     w.check()
+
+
+def test_household_care_respects_agency() -> None:
+    w = create()
+    e = Round(w, fixture)
+    w.player = "Ewan"
+    w.people["Ewan"].food = 50
+    w.people["Iona"].food = 20
+    w.people["Effie"].food = 0
+    w.people["Effie"].coins = 0
+    w.at = DAY
+    e.physical(0)
+    assert w.people["Ewan"].food == 49
+    assert w.people["Effie"].hungry_days == 0
+    assert any(x.actor == "Iona" and "Effie" in x.audience and x.kind == "care" for x in e.events)
+
+
+def test_deadline_and_subscription() -> None:
+    from living_world.societies.engine import review_in
+
+    w = create()
+    a = w.people["Ewan"]
+    p = Proposal(intent="Work", hours=4, routine=True, wake_on=["import"])
+    assert review_in(a, p) == 14 * DAY
+    assert review_in(a, p.model_copy(update={"deadline": "Tide in four hours"})) == 4 * 3600
+    e = Round(w, fixture)
+    e.resolve({"Ewan": p})
+    e.emit("Supply", "import", "A cargo arrived.", ["Ewan"])
+    assert a.next_at == 600
+
+
+def test_seller_precedence_and_inheritance() -> None:
+    w = create()
+    e = Round(w, fixture)
+    bids = {
+        "Nell": Proposal(intent="bid", item="handcart", price=5),
+        "Mira": Proposal(intent="withdraw", item="handcart"),
+    }
+    e.resolve(bids)
+    assert not w.offers and w.assets["handcart"] == "Mira"
+    e.resolve({"Nell": bids["Nell"]})
+    assert w.people["Nell"].coins == 12
+    e.resolve({"Mira": Proposal(intent="offer", item="handcart", price=6)})
+    assert w.offers["handcart"] == 6
+    e.death("Mira")
+    assert not w.offers and w.assets["handcart"] == "Luz"
+    assert w.people["Luz"].coins == 24
+    with pytest.raises(Invalid):
+        e.resolve({"Mira": bids["Mira"]})
+
+
+def test_protected_decisions(tmp_path: Path) -> None:
+    w = create()
+    w.player = "Kit"
+    e = Round(w, fixture)
+    for c in [
+        Command(kind="say", target="Mira", text="Hello"),
+        Command(kind="action"),
+        Command(kind="enter", actor="Mira"),
+    ]:
+        with pytest.raises(Invalid):
+            e.step(c)
+    with pytest.raises(Invalid):
+        e.emit("Kit", "report", "test", ["Kit"], [999])
+    a = Archive(tmp_path)
+    a.start("s", create())
+    with pytest.raises(Invalid):
+        a.run("s", Command(kind="delay"))
+    with pytest.raises(Invalid):
+        a.run("s")
+    with pytest.raises(Invalid):
+        a.run("s", Command(kind="advance"))
+    with pytest.raises(Invalid):
+        a.load("s", 5)
+
+
+def test_dissent_and_authorized_grant() -> None:
+    w = create()
+    w.at = DAY
+
+    def vote(t: Task) -> Proposal:
+        if t.role == "Faction":
+            return Proposal(intent="Aid", give=5, target="Ada")
+        return Proposal(intent="Vote", vote=t.actor != "Mira")
+
+    e = Round(w, vote)
+    e.bodies()
+    assert w.groups["Council"].funds == 15 and w.people["Ada"].coins == 17
+    assert "4/5" in w.groups["Council"].minutes[-1]
