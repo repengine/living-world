@@ -1,0 +1,28 @@
+export PYTHONPATH := src
+P := .venv/bin/python
+PORT ?= 8643
+.PHONY: setup play check-agents lint typecheck test build playtest ci soak replay
+setup:
+	uv sync --locked --python 3.12
+	npm --prefix web ci --no-audit --no-fund
+build:
+	npm --prefix web run build
+play: build
+	$(P) -m uvicorn living_world.api:app --host 127.0.0.1 --port $(PORT)
+check-agents:
+	$(P) scripts/check.py
+lint:
+	$(P) -m ruff check src scripts tests
+	$(P) -m ruff format --check src scripts tests
+typecheck:
+	$(P) -m mypy src scripts tests
+	npm --prefix web run check
+test:
+	$(P) -m pytest -q --cov=src/living_world --cov-report=term-missing --cov-fail-under=90
+playtest: build
+	npm --prefix web test
+replay:
+	$(P) scripts/replay.py $(ARGS)
+soak:
+	$(P) scripts/soak.py
+ci: check-agents lint typecheck test playtest soak

@@ -1,0 +1,63 @@
+Veyra|The pilots bring home six ships. The council insured nine. In the gap between the two numbers, the city still has to eat.|shells|Shipbuilding|Tide hearing|You hear the change in the current beneath the pilings. A low note means the ebb has turned.|The First Lanterns
+Red Quay|Tar warms between the paving stones. A bare mast stands where the harbour bell used to hang.
+Anchor House|Wet coats steam beside a little stove. Someone has carved a fleet of tiny ships along the table edge.
+Ropewalk|A twisting hook walks the length of an alley behind three boys running backwards.
+Boat Yard|Fresh curls of cedar collect beneath the ribs of a fishing boat.
+Net Market|The stallholders keep their accounts in mussel shells tied to string.
+Salt Stairs|Each step holds a thumbprint of white salt where the tide has dried.
+West Slip|A line of carpenters' marks shows how high the water rose last winter.
+Pilot Tower|Six smooth pebbles hold a chart against the wind.
+Customs Hall|Bales crowd the colonnade. Each bears the black eye of the customs seal.
+Old Granary|Two guards have set a game of stones on the lid of an empty grain bin.
+Kiln Street|The air tastes of ash and the soft green glaze of new cups.
+Coppersmith Lane|Hammer blows travel from wall to wall long after the smith puts down his tools.
+Bath Court|A mosaic dolphin disappears under a thin spill of water.
+Olive Square|A girl sells bread beneath the oldest tree in the city.
+School Steps|Wax tablets lie open to the sun, ready for another lesson.
+House of Reeds|Blue cords mark the doors of households still waiting for news.
+South Well|A brass dipper hangs from the horns of a stone bull.
+Old Gardens|The wall is warm enough to ripen figs even on this side of the hill.
+Temple Landing|Little clay lamps stand in pairs around the altar.
+Archive|The clerks have left a row of damp accounts open beneath a lattice.
+Council Porch|The middle bench is polished by generations of petitioners.
+East Barracks|The whitewashed yard is empty except for two lean hounds.
+Signal Hill|From the top the harbour looks shallow enough to wade across.
+Sea Gate|A groove worn by cartwheels runs beneath the bronze doors.
+Orchard Road|A windfall pear rolls down the track and stops against your boot.
+North Ferry|Passengers huddle under a patched sail while the boatman bails.
+Dyers' Bank|Twelve lengths of wool hang over the river like strips of evening sky.
+Burial Field|Families leave a place at the end of each row for those still at sea.
+Cistern|In the half light you can pick out the scored names of last year's builders.
+Outer Mole|The last stones of the breakwater lie just under the wash.
+--
+Iria|shipwright|0|3|Aster|direct, precise|Finish a boat for her sister before the autumn winds|Hold the other end of this plank, would you? There’s a nail in it I want back.
+Tovan|returning pilot|0|7|Doros|slow, dry humour|Clear the name of a drowned deckhand|Have they hung a new bell yet? I used to hear the old one three miles out.
+Neris|lamp maker|0|18|Sile|quietly conspiratorial|Leave the city to study glass|You can buy one now, or wait till dusk and see which ones actually burn.
+Leto|innkeeper|1|1|Aster|expansive|Find a permanent home for the winter lodgers|Take the seat by the stove. The roof leaks over the other one.
+Orsa|customs clerk|8|8|Doros|careful, literal|Retire with enough to buy a small orchard|Can you read this seal? My eyes aren’t what they were.
+Mara|archivist|19|19|Sile|whispers, even outdoors|Recover a missing transport ledger|If you have salt on your hands, wash it off before you touch anything.
+Sel|councillor|20|20|Doros|polite, impatient|Keep creditors away from the family estate|You have until the next petitioner gets up those steps.
+Kest|potter|10|10|Sile|eager|Earn a place at a distant workshop|I’m down to my last firing. Want to see what came out?
+Aro|rope maker|2|2|Aster|unhurried|Train someone to take over the ropewalk|Twist it against your thigh. Like this.
+Perin|fisher|4|6|Doros|gregarious|Pay a debt to his crew|One day I’ll sell the catch before the gulls get to it.
+Nima|healer|12|12|Sile|gentle|Keep the bathhouse open to injured sailors|Sit down a moment. You look tired.
+Vara|teacher|14|14|Aster|curious|Give dock children a school of their own|Do you still remember the first word you learned to write?
+Ren|coppersmith|11|11|Doros|terse|Cast a new bell|Go on. Strike it.
+Milo|baker|13|13|Aster|cheerful|Repair the oven before the festival|I’ve got a loaf with a split down the middle. Half price.
+Ada|priestess|18|18|Sile|plain spoken|Buy enough oil for the memorial|Will you light a lamp tonight?
+Eno|ferryman|25|25|Doros|laconic|Replace a cracked oar|Mind the gap. Tide’s running fast.
+Lys|dyer|26|26|Aster|vivid, observant|Discover a dye that holds in salt water|Try that blue against your cheek.
+Oren|watch captain|21|23|Doros|formal|Bring recruits home from the frontier|State your business, please.
+Pela|gardener|17|17|Sile|rambling|Save a dying fig tree|The fruit’s still hard. Give it another week.
+Ivo|mason|28|28|Aster|distracted|Line the leaking cistern|Did you hear that drip? I’ve been chasing it all day.
+Tala|merchant|9|9|Doros|wry|Secure the next grain shipment|There’s a difference between what I ordered and what I got.
+Haro|gravedigger|27|27|Sile|respectful|Identify three sailors|I keep the names on that board until someone comes for them.
+Dara|runner|22|22|Aster|breathless|Win the festival footrace|Can I borrow a drink of water?
+Sola|navigator|29|29|Sile|reflective|Chart the reef beyond the mole|I keep thinking about going back out there.
+--
+Harbour Guild|Iria|Restore fishing berths|3|A new cedar slipway reaches the water.
+Council of Nine|Sel|Defend the insurance settlement|20|A decree grants the insurers access to the docks.
+Temple of Ash|Ada|Commemorate the missing|18|A bronze tablet carries the names of the missing.
+Pilots' Table|Tovan|Reopen the inquiry|7|The pilots have posted their charts for public inspection.
+--
+Sel insured three empty hulls and ordered them sunk before departure.|The register lists three captains who signed with the same hand.|Mara|The crews blame a pilot for losing three ships on the reef.|19

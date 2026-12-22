@@ -1,0 +1,240 @@
+"""Compile authored and generated packs into the same validated world."""
+
+from __future__ import annotations
+
+from pydantic import Field
+
+from .domain import (
+    ROOT,
+    Group,
+    Invalid,
+    Item,
+    Mystery,
+    Person,
+    Place,
+    Premise,
+    Record,
+    Report,
+    Rules,
+    Tie,
+    World,
+)
+from .mechanics import draw
+from .providers import Brain, Line
+
+
+class Atlas(Record):
+    title: str
+    premise: str
+    currency: str
+    craft: str
+    power: str
+    effect: str
+    festival: str
+    locations: dict[str, str] = Field(min_length=20, max_length=34)
+
+
+class Resident(Record):
+    role: str
+    home: str
+    work: str
+    household: str
+    voice: str
+    goal: str
+    greeting: str
+    biography: str
+
+
+class Cast(Record):
+    people: dict[str, Resident] = Field(min_length=20, max_length=26)
+
+
+class Politics(Record):
+    groups: dict[str, Group] = Field(min_length=3, max_length=5)
+    mystery: Mystery
+
+
+def compile_pack(p: Premise, b: Brain) -> World:
+    custom = p.setting == "Custom"
+    if custom and (not p.premise.strip() or b.route("Architect") == "local"):
+        raise Invalid(
+            "Enter a premise and choose a subscription model for the Architect or Default role."
+        )
+    station = p.setting == "Far Lantern"
+    pack = "station" if station else "veyra"
+    sections = (ROOT / "settings" / f"{pack}.txt").read_text().strip().split("\n--\n")
+    header, *locations = sections[0].splitlines()
+    title, premise, currency, craft, power, effect, festival = header.split("|")
+    details = dict(row.split("|", 1) for row in locations)
+    if custom:
+        atlas = b.ask(
+            "Architect",
+            "Build a setting faithful to this premise. Provide 24 named locations with physical descriptions in connected walking order, starting at the opening. Public premise must contain no spoilers. Power may be a technical skill.",
+            p.premise,
+            Atlas(
+                title=title,
+                premise=premise,
+                currency=currency,
+                craft=craft,
+                power=power,
+                effect=effect,
+                festival=festival,
+                locations=details,
+            ),
+        )
+        title, premise, currency, craft, power, effect, festival, details = (
+            atlas.title,
+            atlas.premise,
+            atlas.currency,
+            atlas.craft,
+            atlas.power,
+            atlas.effect,
+            atlas.festival,
+            atlas.locations,
+        )
+    sites = list(details)
+    places = {
+        n: Place(detail=d, district=sites[(i // 5) * 5]) for i, (n, d) in enumerate(details.items())
+    }
+    for i, n in enumerate(sites):
+        for dest, minutes in [(sites[(i + 1) % len(sites)], 10), (sites[(i + 5) % len(sites)], 25)]:
+            places[n].routes[dest] = minutes
+            places[dest].routes[n] = minutes
+    people: dict[str, Person] = {}
+    groups: dict[str, Group] = {}
+    if custom:
+        # Validation is performed on the actual provider result before binding.
+        role = "Character Author" if b.route("Character Author") != "local" else "Architect"
+        cast = b.ask(
+            role,
+            "Create 20 distinct residents from three or more interconnected households. Use exact location names for home and work. Give each a personal ambition. Exclude the player.",
+            p.premise + "\n" + atlas.model_dump_json(),
+            Cast.model_construct(people={}),
+        )
+        for name, entry in cast.people.items():
+            people[name] = Person(
+                occupation=entry.role,
+                place=entry.work,
+                work=entry.work,
+                home=entry.home,
+                household=entry.household,
+                goal=entry.goal,
+                voice=entry.voice,
+                greeting=entry.greeting,
+                history=entry.biography,
+            )
+        politics = b.ask(
+            "Architect",
+            "Establish institutions and one hidden mystery. Use exact existing names for leader, witness and sites. A project describes a visible change when complete.",
+            atlas.model_dump_json() + cast.model_dump_json(),
+            Politics.model_construct(),
+        )
+        groups, mystery = politics.groups, politics.mystery
+    else:
+        for row in sections[1].splitlines():
+            name, job, start, work, family, voice, goal, hello = row.split("|")
+            people[name] = Person(
+                occupation=job,
+                place=sites[int(start)],
+                home=sites[int(start)],
+                work=sites[int(work)],
+                household=family,
+                voice=voice,
+                goal=goal,
+                greeting=hello,
+                history=f"Of the {family} household, working at {sites[int(work)]}.",
+            )
+        for row in sections[2].splitlines():
+            group, leader, agenda, site, project = row.split("|")
+            groups[group] = Group(leader=leader, agenda=agenda, site=sites[int(site)], project=project)
+        truth, clue, witness, rumour, where = sections[3].split("|")
+        mystery = Mystery(
+            truth=truth, clue=clue, witness=witness, rumour=rumour, site=sites[int(where)]
+        )
+    name = p.name.strip()
+    if not name or name.casefold() in {s.casefold() for s in people}:
+        raise Invalid("Choose a distinct name.")
+    for i, (n, a) in enumerate(people.items()):
+        a.principal = i < 6 or n in {g.leader for g in groups.values()}
+        a.age = 20 + i * 7 % 43
+        if i < 3:
+            a.place = sites[0]
+        a.skills = {a.occupation: 2}
+        a.visited = list(dict.fromkeys([a.home, a.place, a.work]))
+        a.known = [other for other, x in people.items() if other != n and x.household == a.household]
+        a.ties = {other: Tie(feelings={"familiarity": "household"}) for other in a.known}
+    if mystery.witness not in people:
+        raise Invalid("Unknown witness in the generated history.")
+    people[mystery.witness].beliefs.append(
+        Report(claim=mystery.truth, source="personal knowledge", when=0)
+    )
+    people[name] = Person(
+        occupation=p.background,
+        place=sites[0],
+        home=sites[1],
+        work=sites[3],
+        voice="player",
+        goal="",
+        greeting="",
+        principal=True,
+        skills={
+            craft: 1,
+            "Fighting": 2 if "soldier" in p.background.casefold() else 1,
+            "Persuasion": 1,
+        },
+        visited=[sites[0]],
+        known=[n for n, a in people.items() if a.place == sites[0]],
+    )
+    tools = "Toolkit" if station or custom else "Cedar mallet"
+    vendor = list(people)[1]
+    w = World(
+        title=title,
+        premise=premise,
+        start=sites[0],
+        currency=currency,
+        craft=craft,
+        power=power,
+        effect=effect,
+        festival=festival,
+        places=places,
+        people=people,
+        groups=groups,
+        mystery=mystery,
+        player=name,
+        items={
+            tools: Item(owner=name, holder=name, detail="An old tool, worn smooth by years of use."),
+            "Keepsake": Item(
+                owner=vendor, holder=vendor, price=4, detail="A small painted portrait in a worn case."
+            ),
+        },
+        seed=p.seed,
+        rules=Rules.model_validate_json((ROOT / "rules/core.json").read_text()),
+        models=p.models,
+    )
+    for a in w.people.values():
+        a.coins += draw(w, "creation", 6)
+        a.beliefs.append(
+            Report(claim=mystery.rumour, source="public account", when=0, status="reported")
+        )
+    w.news.append(w.pc.beliefs[0])
+    return w
+
+
+def expand(w: World, b: Brain, destination: str) -> None:
+    if (
+        not destination
+        or destination.casefold() in {s.casefold() for s in w.places}
+        or len(destination) > 80
+    ):
+        raise Invalid("Choose a new nearby landmark.")
+    origin = w.pc.place
+    line = b.ask(
+        "Architect",
+        "Describe this new walkable site in two sentences. No encounters.",
+        f"{w.premise} Near {origin}: {destination}",
+        Line(
+            text=f"The path curls around the edge of {origin}. From here you can still make out the way back."
+        ),
+    )
+    w.places[destination] = Place(detail=line.text, routes={origin: 30}, district=origin)
+    w.places[origin].routes[destination] = 30

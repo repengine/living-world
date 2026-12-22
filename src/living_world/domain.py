@@ -1,0 +1,287 @@
+"""The durable language of a campaign. No client or database dependencies."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+ROOT = Path(__file__).resolve().parents[2]
+DAY = 86400
+MODES = Literal["Action", "Dialogue", "Direction", "Time", "Inquiry"]
+ROLES = (
+    "Architect",
+    "Character Author",
+    "Interpreter",
+    "Character",
+    "Faction",
+    "Adjudicator",
+    "Director",
+    "Narrator",
+    "Critic",
+    "Guide",
+)
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+def digest(obj: Record) -> str:
+    return hashlib.sha256(
+        json.dumps(obj.model_dump(), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+class Rules(Record):
+    version: str
+    sides: int
+    success: int
+    mixed: int
+    min_modifier: int
+    max_modifier: int
+    recovery_days: dict[str, int]
+    training_days: list[int]
+
+
+class Place(Record):
+    detail: str
+    routes: dict[str, int] = {}
+    district: str = ""
+    restricted: bool = False
+
+
+class Report(Record):
+    claim: str
+    source: str
+    when: int
+    status: Literal["witnessed", "reported", "suspected", "disputed", "established", "false"] = (
+        "witnessed"
+    )
+
+
+class Tie(Record):
+    feelings: dict[str, str] = {}
+    memories: list[str] = []
+    promises: list[str] = []
+
+
+class Wound(Record):
+    cause: str
+    severity: Literal["minor", "significant", "severe", "critical", "permanent", "fatal"]
+    due: int | None = None
+    treated: bool = False
+
+
+class Person(Record):
+    occupation: str
+    place: str
+    home: str
+    work: str
+    voice: str
+    goal: str
+    greeting: str
+    history: str = ""
+    household: str = ""
+    appearance: str = ""
+    age: int = Field(default=26, ge=0)
+    alive: bool = True
+    principal: bool = False
+    coins: int = Field(default=12, ge=0)
+    skills: dict[str, int] = {}
+    lessons: dict[str, list[int]] = {}
+    achievements: list[str] = []
+    wounds: list[Wound] = []
+    ties: dict[str, Tie] = {}
+    beliefs: list[Report] = []
+    known: list[str] = []
+    visited: list[str] = []
+    plan: str = ""
+
+    def tie(self, name: str) -> Tie:
+        return self.ties.setdefault(name, Tie())
+
+
+class Group(Record):
+    leader: str
+    agenda: str
+    funds: int = Field(default=120, ge=0)
+    progress: int = 0
+    site: str
+    project: str
+    finished: bool = False
+
+
+class Item(Record):
+    owner: str
+    holder: str
+    price: int = Field(default=1, gt=0)
+    detail: str
+
+
+class Letter(Record):
+    sender: str
+    recipient: str
+    body: str
+    due: int
+    status: Literal["in transit", "delivered", "intercepted"] = "in transit"
+
+
+class Mystery(Record):
+    truth: str
+    clue: str
+    witness: str
+    rumour: str
+    site: str
+
+
+class Setting(Record):
+    title: str
+    premise: str
+    start: str
+    currency: str
+    craft: str
+    power: str
+    effect: str
+    people: dict[str, Person]
+    places: dict[str, Place]
+    groups: dict[str, Group]
+    items: dict[str, Item]
+    mystery: Mystery
+    festival: str
+
+    @model_validator(mode="after")
+    def validate_graph(self) -> Self:
+        if (
+            self.start not in self.places
+            or self.mystery.site not in self.places
+            or self.mystery.witness not in self.people
+            or not self.groups
+        ):
+            raise ValueError("Missing origin, witness, evidence site or institution")
+        for table in (self.people, self.places, self.groups, self.items):
+            if len({n.strip().casefold() for n in table if n.strip()}) != len(table):
+                raise ValueError("Ambiguous names")
+        seen: set[str] = set()
+        todo = [self.start]
+        while todo:
+            site = todo.pop()
+            if site in seen:
+                continue
+            seen.add(site)
+            for dest, cost in self.places[site].routes.items():
+                if dest not in self.places or cost < 1 or dest == site:
+                    raise ValueError("Invalid travel route")
+                todo.append(dest)
+        if seen != set(self.places):
+            raise ValueError("Unreachable site")
+        for name, p in self.people.items():
+            if (
+                not {p.place, p.home, p.work} <= seen
+                or name in p.ties
+                or not p.ties.keys() <= self.people.keys()
+                or any(not 0 <= v <= 4 for v in p.skills.values())
+            ):
+                raise ValueError("Invalid resident")
+        for g in self.groups.values():
+            if g.leader not in self.people or g.site not in seen:
+                raise ValueError("Invalid institution")
+        for item in self.items.values():
+            if item.owner not in self.people or item.holder not in self.people:
+                raise ValueError("Invalid custody")
+        return self
+
+
+class World(Setting):
+    player: str
+    seed: int
+    rules: Rules
+    at: int = 9 * 3600
+    streams: dict[str, int] = {}
+    letters: list[Letter] = []
+    news: list[Report] = []
+    models: dict[str, str] = {}
+    lived_days: int = 0
+    ended: bool = False
+
+    @property
+    def pc(self) -> Person:
+        return self.people[self.player]
+
+    @property
+    def day(self) -> int:
+        return self.at // DAY + 1
+
+
+class Check(Record):
+    expression: str
+    trigger: str
+    input: dict[str, int]
+    seed: int
+    dice: list[int]
+    total: int
+    result: Literal["success", "cost", "setback"]
+    delta: str
+
+
+class Event(Record):
+    kind: str
+    at: int
+    actor: str
+    text: str
+    audience: list[str]
+    check: Check | None = None
+
+
+class Command(Record):
+    key: str = Field(min_length=1, max_length=100)
+    revision: int = Field(ge=0)
+    mode: MODES = "Action"
+    text: str = Field(min_length=1, max_length=4000)
+    target: str = ""
+    pace: Literal["Moment", "Conversation", "Scene", "Routine", "Until needed"] = "Scene"
+    models: dict[str, str] | None = None
+
+
+class Premise(Record):
+    setting: Literal["Veyra", "Far Lantern", "Custom"] = "Veyra"
+    name: str = Field(min_length=1, max_length=60)
+    background: str = Field(default="Apprentice", min_length=1, max_length=1400)
+    premise: str = Field(default="", max_length=6000)
+    seed: int = Field(ge=0, le=2**53 - 1, default=42)
+    models: dict[str, str] = {}
+
+
+class Turn(Record):
+    events: list[Event] = []
+    line: str = ""
+
+    def emit(
+        self,
+        w: World,
+        kind: str,
+        text: str,
+        actor: str = "",
+        audience: list[str] | None = None,
+        check: Check | None = None,
+    ) -> None:
+        self.events.append(
+            Event(
+                kind=kind,
+                at=w.at,
+                actor=actor or w.player,
+                text=text,
+                audience=[w.player] if audience is None else audience,
+                check=check,
+            )
+        )
+
+    def visible(self, w: World) -> list[Event]:
+        return [e for e in self.events if w.player in e.audience]
+
+
+class Invalid(ValueError):
+    """A choice cannot be carried out. Keep the prior revision."""

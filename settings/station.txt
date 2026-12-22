@@ -1,0 +1,19 @@
+Far Lantern|A supply tender misses its docking slot. Air on the lower ring is being rationed while the survey office investigates.|credits|Maintenance|Thermal scan|Your visor outlines the working coolant lines in amber.|Spin Day
+Dock Nine|Frost gathers along the lip of an unused berth.
+Crew Mess|A coffee bulb spins against the ceiling mesh.
+Air Plant|The third compressor shudders once every eleven seconds.
+Survey Office|A thin blue plot marks the missing tender's last course.
+Lower Ring|Children have planted bean seeds in the filter trays.
+Relay|A red recording light reflects off the sealed logs.
+--
+Kit|engineer|0|2|Dockers|brisk|Restore flow to the lower ring|Hear that bearing? Fourth one this month.
+Aven|dispatcher|0|3|Survey|courteous|Protect the contract|Are you here about the tender?
+Rin|technician|0|5|Dockers|soft spoken|Send a message home|You have a minute? My relay keeps eating words.
+Jan|medic|1|4|Survey|measured|Reopen the clinic|Drink the whole bulb.
+Dov|welder|2|2|Dockers|croaky|Win a place on the maintenance crew|Could use a spare pair of hands.
+Noor|pilot|3|0|Survey|breezy|Find the missing crew|The starboard camera still works.
+--
+Dock Union|Kit|Restore the third compressor|2|All three compressors hum in unison.
+Survey Office|Aven|Reassign the empty berth|0|A survey tug occupies the empty berth.
+--
+Aven diverted the tender to a private salvage berth.|A second signed vector points to an unlisted berth.|Rin|The office blames a navigation fault.|5

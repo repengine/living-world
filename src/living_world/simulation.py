@@ -1,0 +1,263 @@
+"""Time, knowledge and background choices. Decisions share the same pre-application world."""
+
+from __future__ import annotations
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+from .domain import DAY, Invalid, Report, Turn, World, Wound
+from .mechanics import draw
+from .providers import Brain, Decision
+
+
+def here(w: World) -> list[str]:
+    return [n for n, a in w.people.items() if a.alive and n != w.player and a.place == w.pc.place]
+
+
+def observe(w: World) -> None:
+    a = w.pc
+    for name in here(w):
+        other = w.people[name]
+        if name not in a.known:
+            a.known.append(name)
+        if w.player not in other.known:
+            other.known.append(w.player)
+    if a.place not in a.visited:
+        a.visited.append(a.place)
+
+
+def actor_view(w: World, name: str) -> str:
+    p = w.people[name]
+    return json.dumps(
+        {
+            "name": name,
+            "day": w.day,
+            "place": p.place,
+            "voice": p.voice,
+            "occupation": p.occupation,
+            "past": p.history,
+            "aim": p.goal,
+            "plan": p.plan,
+            "beliefs": [r.model_dump() for r in p.beliefs[-6:]],
+            "relationships": {
+                n: {"feelings": t.feelings, "promises": t.promises[-3:], "memories": t.memories[-2:]}
+                for n, t in p.ties.items()
+                if t.memories or t.promises
+            },
+            "resources": p.coins,
+        }
+    )
+
+
+def learn(w: World, name: str, text: str, source: str, reported: bool = False) -> None:
+    p = w.people[name]
+    if not any(r.claim == text and r.source == source for r in p.beliefs):
+        p.beliefs.append(
+            Report(claim=text, source=source, when=w.at, status="reported" if reported else "witnessed")
+        )
+
+
+def injure(w: World, t: Turn, cause: str, critical: bool = False, severe: bool = False) -> None:
+    wound = Wound(
+        cause=cause, severity="critical" if critical else "severe" if severe else "significant"
+    )
+    wound.due = w.at + w.rules.recovery_days[wound.severity] * DAY
+    w.pc.wounds.append(wound)
+    t.emit(
+        w,
+        "InjurySustained",
+        cause
+        + (
+            ". Without immediate care you will die within a day."
+            if critical
+            else ". You will need time to heal."
+        ),
+    )
+
+
+def death(w: World, t: Turn, name: str) -> None:
+    p = w.people[name]
+    p.alive = False
+    heir = next((n for n, a in w.people.items() if a.alive and a.household == p.household), None)
+    if heir:
+        w.people[heir].coins += p.coins
+        p.coins = 0
+        for item in w.items.values():
+            if item.owner == name:
+                item.owner = heir
+            if item.holder == name:
+                item.holder = heir
+    for g in w.groups.values():
+        if g.leader == name:
+            g.leader = heir or next((n for n, a in w.people.items() if a.alive), name)
+    witnesses = [n for n, a in w.people.items() if a.place == p.place]
+    for n in witnesses:
+        learn(w, n, f"{name} died at {p.place}.", "witness")
+    t.emit(
+        w,
+        "CharacterDied",
+        "Your life ends here." if name == w.player else f"{name} dies.",
+        name,
+        witnesses,
+    )
+
+
+def decide(w: World, t: Turn, b: Brain) -> None:
+    jobs: list[tuple[str, str, str, int]] = []
+    for n, a in w.people.items():
+        if a.alive and n != w.player and (a.principal or w.lived_days % 7 == 0):
+            jobs.append(
+                (
+                    "Character",
+                    n,
+                    actor_view(w, n) if b.route("Character") != "local" else "",
+                    draw(w, "background", 4) - 1,
+                )
+            )
+    for n, g in w.groups.items():
+        if g.funds and not g.finished:
+            jobs.append(
+                (
+                    "Faction",
+                    n,
+                    json.dumps(
+                        {
+                            "name": n,
+                            "mandate": g.agenda,
+                            "funds": g.funds,
+                            "progress": g.progress,
+                            "day": w.day,
+                        }
+                    ),
+                    draw(w, "background", 4) - 1,
+                )
+            )
+
+    def choose(job: tuple[str, str, str, int]) -> int:
+        role, _, view, default = job
+        choices = (
+            "0 work, 1 stay home, 2 visit a known person, 3 pass along a report to a colleague"
+            if role == "Character"
+            else "0 wait, 1 or 2 invest one, 3 invest two"
+        )
+        return b.ask(role, "Choose from " + choices, view, Decision(choice=default)).choice
+
+    if any(b.route(j[0]) != "local" for j in jobs):
+        with ThreadPoolExecutor(4) as pool:
+            votes = list(pool.map(choose, jobs))
+    else:
+        votes = [j[3] for j in jobs]
+    origins = {n: a.place for n, a in w.people.items()}
+    messages: list[tuple[str, str, str]] = []
+    for (role, n, _, _), vote in zip(jobs, votes, strict=True):
+        if role == "Character":
+            a = w.people[n]
+            friends = [x for x in a.known if w.people[x].alive]
+            friend = friends[w.day % len(friends)] if friends else n
+            a.plan = ("work", "rest", "visit", "talk")[vote]
+            a.place = [a.work, a.home, origins[friend], a.work][vote]
+            if vote == 0:
+                a.coins += 1
+            if vote == 3 and a.beliefs:
+                report = a.beliefs[-1]
+                if report.status == "reported":
+                    messages.append((n, a.place, report.claim))
+            t.emit(w, "Routine", f"{n} spends the day at {a.place}.", n, [])
+        else:
+            g = w.groups[n]
+            spend = min(g.funds, (0, 1, 1, 2)[vote])
+            g.funds -= spend
+            g.progress += spend
+            t.emit(w, "FactionDecision", f"{n} commits {spend}.", n, [])
+            if g.progress >= 10:
+                g.finished = True
+                w.places[g.site].detail += " " + g.project
+                w.news.append(Report(claim=g.project, source=n, when=w.at, status="reported"))
+                t.emit(w, "PublicNotice", g.project, n, [])
+    for source, site, text in messages:
+        for n, a in w.people.items():
+            if a.place == site and a.alive and source != n:
+                learn(w, n, text, source, True)
+
+
+def morning(w: World, t: Turn, b: Brain) -> None:
+    w.lived_days += 1
+    if w.lived_days % 365 == 0:
+        for n, a in w.people.items():
+            if a.alive:
+                a.age += 1
+                if a.age >= 90 and n != w.player and draw(w, "background", 4) == 1:
+                    death(w, t, n)
+        t.emit(w, "Festival", f"Today the city celebrates {w.festival}.")
+    decide(w, t, b)
+
+
+def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -> bool:
+    if seconds < 0 or seconds > 3650 * DAY:
+        raise Invalid("Choose an interval up to ten years.")
+    end = w.at + seconds
+    while w.at < end:
+        dawn = ((w.at - 8 * 3600) // DAY + 1) * DAY + 8 * 3600
+        dusk = ((w.at - 19 * 3600) // DAY + 1) * DAY + 19 * 3600
+        due = [m.due for m in w.letters if m.status == "in transit"]
+        due.extend(x.due for x in w.pc.wounds if x.due is not None)
+        w.at = min(end, dawn, dusk, *due)
+        for injury in list(w.pc.wounds):
+            if injury.due == w.at:
+                if injury.severity == "critical":
+                    injury.severity = "fatal"
+                    injury.due = None
+                    death(w, t, w.player)
+                    return False
+                w.pc.wounds.remove(injury)
+                t.emit(w, "Recovery", f"You have recovered from {injury.cause.lower()}.")
+        stop = False
+        for letter in w.letters:
+            if letter.status == "in transit" and letter.due == w.at:
+                if not w.people[letter.recipient].alive:
+                    letter.status = "intercepted"
+                    continue
+                letter.status = "delivered"
+                learn(w, letter.recipient, letter.body, letter.sender, True)
+                t.emit(
+                    w,
+                    "LetterDelivered",
+                    f"A letter from {letter.sender} arrives. “{letter.body}”",
+                    letter.sender,
+                    [letter.recipient],
+                )
+                if letter.recipient == w.player:
+                    stop = True
+        if dawn == w.at:
+            morning(w, t, b)
+        if dusk == w.at:
+            for n, a in w.people.items():
+                if a.alive and n != w.player:
+                    a.place = a.home
+        if stop and interrupt:
+            observe(w)
+            return False
+    observe(w)
+    return True
+
+
+def train(w: World, t: Turn, skill: str) -> None:
+    a = w.pc
+    level = a.skills.get(skill, 0)
+    days = a.lessons.setdefault(skill, [])
+    if w.day not in days:
+        days.append(w.day)
+    if (
+        level < 4
+        and len(days) >= w.rules.training_days[level]
+        and (level < 2 or sum(s == skill for s in a.achievements) >= level - 1)
+    ):
+        a.skills[skill] = level + 1
+        days.clear()
+        t.emit(
+            w,
+            "CapabilityAdvanced",
+            f"Your work in {skill} has earned you "
+            + ["familiarity", "competence", "expertise", "mastery"][level]
+            + ".",
+        )

@@ -10,15 +10,15 @@ Preserve the previous game and isolate new work.
 - [x] Verify with the following check — Clean project status and independent install.
 - [x] Accept after the play scenario passes — Inspect the independent V4 installation and branch.
 
-## Phase 1 — Design [Active]
+## Phase 1 — Design [Complete]
 
 Give contributors one current design.
 
-- [ ] Write the constitution, design handbook and phase plan.
-- [ ] Verify with the following check — Validate all handbook links and numbered phases.
-- [ ] Accept after the play scenario passes — Trace a conversation and a month away through the design.
+- [x] Write the constitution, design handbook and phase plan.
+- [x] Verify with the following check — Validate all handbook links and numbered phases.
+- [x] Accept after the play scenario passes — Trace a conversation and a month away through the design.
 
-## Phase 2 — Foundation [Planned]
+## Phase 2 — Foundation [Active]
 
 Start a local game.
 
