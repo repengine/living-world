@@ -41,7 +41,8 @@ A phase number here refers to the A-series only. Live evidence and offline tests
 ## Phase 9 — Live benchmark and joint budget review [Active]
 
 - [x] Stop at 40 submissions or +1 weekly point. See the [pilot results](docs/acceptance/luna-pilot.md).
-- [ ] Review costs, referee failures and wakeup frequency together before any larger live run.
+- [x] Record the [partial live day and usage review](docs/acceptance/greyhaven-day1.md). The weekly stop fired at 04:00 after 54 calls.
+- [ ] Review the agency, time and state issues together before any further live work.
 
 ## Phase 10 — Autonomous live year [In progress]
 
