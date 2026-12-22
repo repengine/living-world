@@ -1,0 +1,343 @@
+"""Immutable revisions, durable model work and optimistic publication."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import zlib
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from .domain import Command, Invalid, Premise, Turn, World, digest
+from .game import play, present
+from .generation import compile_pack
+from .projections import record, scene
+from .providers import Brain, Line, Unavailable
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY, title TEXT, parent TEXT, base INTEGER);
+CREATE TABLE IF NOT EXISTS history(branch TEXT,rev INTEGER, actor TEXT,at INTEGER,world BLOB,turn BLOB,cmd TEXT,answers TEXT,checksum TEXT,op TEXT,PRIMARY KEY(branch,rev),UNIQUE(branch,op));
+CREATE TABLE IF NOT EXISTS marks(branch TEXT,rev INTEGER,label TEXT,PRIMARY KEY(branch,rev,label));
+CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY,input TEXT,world BLOB);
+CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,branch TEXT,input TEXT,paused INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS replies(job TEXT,packet TEXT,result TEXT,PRIMARY KEY(job,packet));
+"""
+
+
+class Conflict(RuntimeError):
+    pass
+
+
+def unpack(blob: bytes) -> World:
+    return World.model_validate_json(zlib.decompress(blob))
+
+
+def pack(value: World | Turn) -> bytes:
+    return zlib.compress(value.model_dump_json().encode(), level=2)
+
+
+def key() -> str:
+    return uuid4().hex
+
+
+class Store:
+    def __init__(self, root: Path) -> None:
+        root.mkdir(mode=0o700, exist_ok=True, parents=True)
+        self.path = root / "world.sqlite3"
+        with self.connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.path, timeout=15)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def brain(self, job: str, models: dict[str, str]) -> Brain:
+        def cache(packet: str, value: str | None) -> str | None:
+            with self.connect() as db:
+                if value is not None:
+                    db.execute("INSERT OR IGNORE INTO replies VALUES(?,?,?)", (job, packet, value))
+                status = db.execute("SELECT paused FROM jobs WHERE id=?", (job,)).fetchone()
+                if status and status[0]:
+                    raise Unavailable("Paused. Resume to finish.")
+                row = db.execute(
+                    "SELECT result FROM replies WHERE job=? AND packet=?", (job, packet)
+                ).fetchone()
+                return str(row[0]) if row else None
+
+        return Brain(models, cache)
+
+    def begin(self, job: str, branch: str, raw: str) -> None:
+        with self.connect() as db:
+            db.execute("INSERT OR IGNORE INTO jobs(id,branch,input) VALUES(?,?,?)", (job, branch, raw))
+            row = db.execute("SELECT input,branch FROM jobs WHERE id=?", (job,)).fetchone()
+            if tuple(row) != (raw, branch):
+                raise Conflict("This request key already belongs to another operation.")
+
+    def pending(self) -> list[dict[str, object]]:
+        with self.connect() as db:
+            return [
+                dict(row)
+                for row in db.execute(
+                    "SELECT id,branch,paused,(SELECT count(*) FROM replies WHERE job=id) completed FROM jobs"
+                )
+            ]
+
+    def pause(self, job: str, paused: bool) -> None:
+        with self.connect() as db:
+            db.execute("UPDATE jobs SET paused=? WHERE id=?", (paused, job))
+
+    def resume(self, job: str) -> dict[str, object]:
+        with self.connect() as db:
+            row = db.execute("SELECT branch,input FROM jobs WHERE id=?", (job,)).fetchone()
+        if not row:
+            raise Invalid("No unfinished job.")
+        self.pause(job, False)
+        if not row[0]:
+            return self.preview(Premise.model_validate_json(row[1]), job)
+        return self.command(row[0], Command.model_validate_json(row[1]))
+
+    def preview(self, p: Premise, job: str) -> dict[str, object]:
+        raw = p.model_dump_json()
+        self.begin(job, "", raw)
+        try:
+            with self.connect() as db:
+                old = db.execute("SELECT input,world FROM drafts WHERE id=?", (job,)).fetchone()
+            if old:
+                if old[0] != raw:
+                    raise Conflict("Different draft at this key.")
+                w = unpack(old[1])
+            else:
+                w = compile_pack(p, self.brain(job, p.models))
+            with self.connect() as db:
+                db.execute("INSERT OR IGNORE INTO drafts VALUES(?,?,?)", (job, raw, pack(w)))
+        finally:
+            import sys
+
+            if not isinstance(sys.exception(), Unavailable):
+                self.finish(job)
+        return dict(
+            draft=job,
+            title=w.title,
+            premise=w.premise,
+            place=w.start,
+            detail=w.places[w.start].detail,
+            player=w.player,
+            background=w.pc.occupation,
+            public=w.mystery.rumour,
+        )
+
+    def finish(self, job: str) -> None:
+        with self.connect() as db:
+            db.execute("DELETE FROM jobs WHERE id=?", (job,))
+
+    def approve(self, draft: str) -> dict[str, object]:
+        with self.connect() as db:
+            row = db.execute("SELECT world FROM drafts WHERE id=?", (draft,)).fetchone()
+            if not row:
+                raise Invalid("Unknown draft.")
+            if db.execute("SELECT 1 FROM branches WHERE id=?", (draft,)).fetchone():
+                return self.view(draft)
+            w = unpack(row[0])
+            t = Turn()
+            t.emit(
+                w,
+                "Arrival",
+                w.premise
+                + "\n\n"
+                + w.places[w.start].detail
+                + "\n\n"
+                + next(
+                    (
+                        f"“{a.greeting}” — {n}"
+                        for n, a in w.people.items()
+                        if a.place == w.start and a.greeting
+                    ),
+                    "",
+                ),
+            )
+            present(w, t, self.brain("opening:" + draft, w.models), "Scene")
+            db.execute("INSERT INTO branches VALUES(?,?,NULL,NULL)", (draft, w.title))
+            self.append(db, draft, 0, w, t, None, {})
+        return self.view(draft)
+
+    def append(
+        self,
+        db: sqlite3.Connection,
+        branch: str,
+        rev: int,
+        w: World,
+        t: Turn,
+        c: Command | None,
+        answers: dict[str, str],
+    ) -> None:
+        # Check referential integrity on the serialized boundary as well as generation.
+        World.model_validate_json(w.model_dump_json())
+        db.execute(
+            "INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (
+                branch,
+                rev,
+                w.player,
+                w.at,
+                pack(w),
+                pack(t),
+                c.model_dump_json() if c else "",
+                json.dumps(answers),
+                digest(w),
+                c.key if c else "",
+            ),
+        )
+
+    def latest(self, db: sqlite3.Connection, branch: str, rev: int | None = None) -> sqlite3.Row:
+        row = db.execute(
+            "SELECT * FROM history WHERE branch=? AND (? IS NULL OR rev=?) ORDER BY rev DESC LIMIT 1",
+            (branch, rev, rev),
+        ).fetchone()
+        if row is None:
+            raise Invalid("Unknown timeline or revision.")
+        assert isinstance(row, sqlite3.Row)
+        return row
+
+    def list(self) -> list[dict[str, object]]:
+        with self.connect() as db:
+            return [
+                dict(r)
+                for r in db.execute(
+                    "SELECT id,title,parent,base,actor,at,rev FROM branches b JOIN history h ON h.branch=b.id WHERE h.rev=(SELECT max(rev) FROM history WHERE branch=b.id) ORDER BY h.rowid DESC"
+                )
+            ]
+
+    def view(self, branch: str) -> dict[str, object]:
+        with self.connect() as db:
+            row = self.latest(db, branch)
+            w = unpack(row["world"])
+            history = []
+            for h in db.execute(
+                "SELECT rev,at,turn,cmd FROM history WHERE branch=? AND actor=? AND rev<=? ORDER BY rev",
+                (branch, w.player, row["rev"]),
+            ):
+                line = Turn.model_validate_json(zlib.decompress(h["turn"]))
+                history.append(
+                    record(
+                        line,
+                        w.player,
+                        h["rev"],
+                        h["at"],
+                        Command.model_validate_json(h["cmd"]).text if h["cmd"] else "",
+                    )
+                )
+            marks = [
+                dict(m) for m in db.execute("SELECT rev,label FROM marks WHERE branch=?", (branch,))
+            ]
+        return dict(branch=branch, revision=row["rev"], world=scene(w), history=history, marks=marks)
+
+    def command(self, branch: str, c: Command) -> dict[str, object]:
+        job = branch + ":" + c.key
+        raw = c.model_dump_json()
+        with self.connect() as db:
+            old = db.execute(
+                "SELECT cmd FROM history WHERE branch=? AND op=?", (branch, c.key)
+            ).fetchone()
+            if old:
+                if old[0] != raw:
+                    raise Conflict("Request key reused.")
+                return self.view(branch)
+            last = self.latest(db, branch)
+            if last["rev"] != c.revision:
+                raise Conflict("Timeline changed. Reload before deciding.")
+            w = unpack(last["world"])
+        self.begin(job, branch, raw)
+        try:
+            b = self.brain(job, w.models if c.models is None else c.models)
+            t = play(w, c, b)
+            present(w, t, b, c.pace)
+            with self.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                if self.latest(db, branch)["rev"] != c.revision:
+                    raise Conflict("Another turn finished first.")
+                self.append(db, branch, c.revision + 1, w, t, c, b.used)
+                if w.at - last["at"] >= 86400 or not w.pc.alive:
+                    db.execute(
+                        "INSERT OR IGNORE INTO marks VALUES(?,?,?)",
+                        (branch, c.revision, "Before " + c.text[:48]),
+                    )
+                db.execute("DELETE FROM jobs WHERE id=?", (job,))
+        except (ValueError, Conflict):
+            self.finish(job)
+            raise
+        return self.view(branch)
+
+    def mark(self, branch: str, rev: int, label: str) -> dict[str, object]:
+        with self.connect() as db:
+            self.latest(db, branch, rev)
+            db.execute("INSERT OR IGNORE INTO marks VALUES(?,?,?)", (branch, rev, label))
+        return self.view(branch)
+
+    def fork(self, branch: str, rev: int) -> dict[str, object]:
+        target = key()
+        with self.connect() as db:
+            self.latest(db, branch, rev)
+            db.execute(
+                "INSERT INTO branches SELECT ?,title,?,? FROM branches WHERE id=?",
+                (target, branch, rev, branch),
+            )
+            db.execute(
+                "INSERT INTO history SELECT ?,rev,actor,at,world,turn,cmd,answers,checksum,op FROM history WHERE branch=? AND rev<=?",
+                (target, branch, rev),
+            )
+            db.execute(
+                "INSERT INTO marks SELECT ?,rev,label FROM marks WHERE branch=? AND rev<=?",
+                (target, branch, rev),
+            )
+        return self.view(target)
+
+    def guide(self, branch: str, question: str) -> str:
+        with self.connect() as db:
+            w = unpack(self.latest(db, branch)["world"])
+        return (
+            Brain(w.models)
+            .ask(
+                "Guide",
+                "Offer private possibilities. No changes to history.",
+                w.premise + "\n" + question,
+                Line(
+                    text="Try a conversation about work, or follow a route you have yet to take. Direction can establish an escape, capture, injury or arrival."
+                ),
+            )
+            .text
+        )
+
+    def replay(self, branch: str) -> int:
+        with self.connect() as db:
+            w = unpack(self.latest(db, branch, 0)["world"])
+            last = -1
+            for row in db.execute("SELECT * FROM history WHERE branch=? ORDER BY rev", (branch,)):
+                if row["rev"] != last + 1:
+                    raise Invalid("Missing revision.")
+                if row["cmd"]:
+                    c = Command.model_validate_json(row["cmd"])
+                    answers: dict[str, str] = json.loads(row["answers"])
+
+                    def read(k: str, v: str | None, entries: dict[str, str] = answers) -> str:
+                        if k not in entries:
+                            raise Invalid("Missing recorded decision.")
+                        return entries[k]
+
+                    b = Brain(w.models if c.models is None else c.models, read)
+                    turn = play(w, c, b)
+                    present(w, turn, b, c.pace)
+                    if turn != Turn.model_validate_json(zlib.decompress(row["turn"])):
+                        raise Invalid("Event divergence.")
+                if digest(w) != row["checksum"]:
+                    raise Invalid("State divergence.")
+                last = row["rev"]
+            return last

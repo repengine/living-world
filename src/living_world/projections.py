@@ -1,0 +1,84 @@
+"""Construct explicit player views. Private world records never cross the HTTP boundary."""
+
+from .domain import DAY, Turn, World
+from .simulation import here
+
+
+def stamp(at: int) -> str:
+    return f"Day {at // DAY + 1} · {at % DAY // 3600:02d}:{at % 3600 // 60:02d}"
+
+
+def scene(w: World) -> dict[str, object]:
+    a = w.pc
+    site = w.places[a.place]
+    present = here(w)
+    people = []
+    for n in a.known:
+        person = w.people[n]
+        tie = a.ties.get(n)
+        people.append(
+            dict(
+                name=n,
+                job=person.occupation,
+                here=n in present,
+                history=tie.memories if tie else [],
+                promises=tie.promises if tie else [],
+                feelings=tie.feelings if tie else {},
+                wares=[k for k, v in w.items.items() if v.holder == v.owner == n]
+                if n in present
+                else [],
+            )
+        )
+    return dict(
+        title=w.title,
+        when=stamp(w.at),
+        player=w.player,
+        alive=a.alive,
+        ended=w.ended,
+        age=a.age,
+        occupation=a.occupation,
+        home=a.home,
+        place=a.place,
+        detail=site.detail,
+        routes=site.routes,
+        places=[
+            dict(name=n, routes=w.places[n].routes, detail=w.places[n].detail if n == a.place else "")
+            for n in a.visited
+        ],
+        people=people,
+        coins=a.coins,
+        currency=w.currency,
+        skills=a.skills,
+        lessons={k: len(v) for k, v in a.lessons.items()},
+        wounds=[
+            dict(cause=x.cause, severity=x.severity, due=stamp(x.due) if x.due else "")
+            for x in a.wounds
+        ],
+        items=[
+            dict(name=n, detail=x.detail, owner=x.owner, held=x.holder == w.player)
+            for n, x in w.items.items()
+            if w.player in (x.owner, x.holder)
+        ],
+        knowledge=[r.model_dump() for r in a.beliefs],
+        news=[r.model_dump() for r in w.news],
+        groups={n: g.agenda for n, g in w.groups.items()},
+        festival=w.festival,
+        craft=w.craft,
+        power=w.power,
+        letters=[
+            dict(sender=m.sender, recipient=m.recipient, body=m.body)
+            for m in w.letters
+            if m.sender == w.player or (m.status == "delivered" and m.recipient == w.player)
+        ],
+        successors=[n for n in a.known if w.people[n].alive] if not a.alive else [],
+        models=w.models,
+    )
+
+
+def record(t: Turn, observer: str, revision: int, at: int, request: str) -> dict[str, object]:
+    checks = [
+        dict(marker="resolved-by-engine", **e.check.model_dump())
+        for e in t.events
+        if e.check and observer in e.audience
+    ]
+    return dict(revision=revision, when=stamp(at), input=request, line=t.line, checks=checks)

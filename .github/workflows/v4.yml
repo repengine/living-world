@@ -1,0 +1,26 @@
+name: Living World
+on:
+  push:
+    paths: ['v4/**', '.github/workflows/v4.yml']
+  pull_request:
+    paths: ['v4/**', '.github/workflows/v4.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: make setup
+      - run: cd web && npx playwright install --with-deps --only-shell chromium
+      - run: make ci
