@@ -2,6 +2,7 @@
 
 Start at 5089308. Keep A9 paused. The B-series uses independent version 2 journals.
 See the [implementation and operating guide](docs/region.md) and the [offline results](docs/acceptance/region-offline.md).
+The [B15 day and B16 review](docs/acceptance/greyhaven-alderwick-day1.md) close this experiment. Further live advancement is on hold.
 
 ## Phase 0 — Preservation [Complete]
 
@@ -57,16 +58,16 @@ See the [implementation and operating guide](docs/region.md) and the [offline re
 
 ## Phase 13 — Endurance [Complete]
 
-- [x] Validate regional seasons and years across seeds.
+- [x] Validate the regional calendar at 7, 30, 90 and 365 days across seeds.
 
 ## Phase 14 — Readiness [Complete]
 
 - [x] Pass CI, replay and estimate dispatch volume.
 
-## Phase 15 — Repeat [Active]
+## Phase 15 — Repeat [Complete]
 
-- [ ] Stop at 24 hours, 150 requests or +2 points.
+- [x] Stop at 24 hours, 150 requests or +2 points.
 
-## Phase 16 — Review [In progress]
+## Phase 16 — Review [Complete]
 
-- [ ] Compare evidence and stop for review.
+- [x] Compare evidence and stop for review.
