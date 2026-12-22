@@ -27,6 +27,7 @@ def check_phases(roadmap: str, phases: int = 21) -> None:
 def validate() -> None:
     check_phases(Path("ROADMAP.md").read_text())
     check_phases(Path("SOCIETIES.md").read_text(), 17)
+    check_phases(Path("REALITY.md").read_text(), 17)
     instructions = Path("AGENTS.md").read_text()
     for term in ("90%", "mypy", "Ruff", "Direction", "replay", "one owner"):
         assert term.lower() in instructions.lower(), term

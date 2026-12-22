@@ -25,3 +25,12 @@ Keep perspectives separate, freeze simultaneous work and record accepted replies
 Offline policies are test doubles. Never substitute them for live inference. Before a larger live
 experiment, review the first benchmark together. Count every submitted attempt against 40 and
 stop dispatch on a one-point weekly increase or missing observations. Leave Claude testing TBD.
+
+## Regional experiment
+The [B-series](REALITY.md) precedes further A-series advancement. Version 2 has individual
+minds only. Institutions are arrangements of people, powers and resources. Trace voluntary
+actions to a person or their standing decision. Separate start, interruption and completion.
+Distinguish wakeups from reasons, facts from beliefs, office from custody. Preserve version 1
+evidence unchanged. The approved B15 repeat uses seed 42, both settlements, one Luna worker
+and a new shared maximum of 150 submissions or two additional weekly points through hour 24.
+Stop on unknown usage or reset. Never extend that allocation or advance past the review.

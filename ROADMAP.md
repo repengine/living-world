@@ -178,3 +178,5 @@ Verify the full experience.
 - [x] Complete all cases in docs/acceptance/campaigns.md.
 
 The separate [autonomous society experiment](SOCIETIES.md) has its own acceptance gates.
+
+The [regional pass](REALITY.md) precedes continuing the [A-series](SOCIETIES.md). It addresses the agency, elapsed-time and causality failures of the first live trial.
