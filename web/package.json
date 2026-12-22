@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
-    "test": "node test.mjs"
+    "test": "node test.mjs && node society.mjs"
   },
   "dependencies": {
     "react": "19.2.4",

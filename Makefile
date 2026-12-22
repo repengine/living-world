@@ -26,3 +26,7 @@ replay:
 soak:
 	$(P) scripts/soak.py
 ci: check-agents lint typecheck test playtest soak
+
+.PHONY: society
+society:
+	@$(P) -m living_world.societies $(ARGS)

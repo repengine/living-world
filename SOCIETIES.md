@@ -34,11 +34,11 @@ A phase number here refers to the A-series only. Live evidence and offline tests
 
 - [x] Test unknown usage, retries, interruption and reset boundaries.
 
-## Phase 8 — Local inspector and CLI reports [Active]
+## Phase 8 — Local inspector and CLI reports [Complete]
 
-- [ ] Inspect private causal history separately from play.
+- [x] Inspect private causal history separately from play.
 
-## Phase 9 — Live benchmark and joint budget review [In progress]
+## Phase 9 — Live benchmark and joint budget review [Active]
 
 - [ ] Stop at 40 submissions or +1 weekly point. Review results before larger live runs.
 
