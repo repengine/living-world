@@ -12,6 +12,7 @@ export type Draft = {
 export type Person = {
   name: string;
   job: string;
+  appearance: string;
   here: boolean;
   history: string[];
   promises: string[];
@@ -19,6 +20,16 @@ export type Person = {
   wares: string[];
 };
 export type World = {
+  business: string;
+  membership: string;
+  allegations: string[];
+  prices: Record<string, number>;
+  season: string;
+  calendar: Models;
+  partner: string;
+  kin: Models;
+  projects: Record<string, number>;
+  milestones: string[];
   title: string;
   when: string;
   player: string;

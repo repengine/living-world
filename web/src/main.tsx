@@ -12,6 +12,7 @@ import {
 } from "./types";
 import { Panorama } from "./art";
 import "./style.css";
+import { MapView, Gallery, Reference } from "./notebook";
 const tabs = [
   "Scene",
   "Character",
@@ -25,6 +26,8 @@ const tabs = [
   "Chronicle",
   "Mechanics",
   "Story Guide",
+  "Gallery",
+  "Commands",
   "Saves",
   "Settings",
 ];
@@ -32,7 +35,7 @@ const modes = ["Action", "Dialogue", "Direction", "Time", "Inquiry"];
 const tips = [
   "Try “work”, “search”, “go Anchor House”…",
   "Say something in your own words…",
-  "Describe an escape, capture, injury or arrival…",
+  "Describe a defeat, escape, capture, injury or arrival…",
   "How long? Try “3 days”",
   "Look around, or name a possession…",
 ];
@@ -54,6 +57,7 @@ function App() {
   const [game, setGame] = useState<Game>();
   const [draft, setDraft] = useState<Draft>();
   const [setting, setSetting] = useState("Veyra");
+  const [fields, setFields] = useState<Models>({});
   const [guided, setGuided] = useState(false);
   const [config, setConfig] = useState<Models>({});
   const [busy, setBusy] = useState(false);
@@ -86,7 +90,17 @@ function App() {
     return () => socket.close();
   }, []);
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (log.current) {
+      const last = log.current.querySelector("article>div:last-child");
+      log.current.scrollTop =
+        game?.history.length === 1
+          ? 0
+          : Math.min(
+              log.current.scrollHeight,
+              (last as HTMLElement | null)?.offsetTop ??
+                log.current.scrollHeight,
+            );
+    }
   }, [game]);
   const run = async (job: () => Promise<void>) => {
     if (busy) return;
@@ -102,7 +116,10 @@ function App() {
     }
   };
   const show = (next: Game) => {
-    if (game?.branch !== next.branch) {
+    if (
+      game?.branch !== next.branch ||
+      game.world.player !== next.world.player
+    ) {
       setGuide("");
       setTab("Scene");
       setTarget("");
@@ -132,9 +149,13 @@ function App() {
   function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
-    const premise = guided
-      ? prompts.map((q) => q + ": " + d.get(q)).join("\n")
-      : String(d.get("premise") || "");
+    setFields(
+      Object.fromEntries([...d.entries()].map(([k, v]) => [k, String(v)])),
+    );
+    const premise =
+      guided && setting === "Custom"
+        ? prompts.map((q) => q + ": " + d.get(q)).join("\n")
+        : String(d.get("premise") || "");
     void run(async () =>
       setDraft(
         await api<Draft>("/draft", {
@@ -278,9 +299,18 @@ function App() {
             <div>
               {p.job} · {p.here ? "Here" : "Elsewhere"}
             </div>
+            <p>{p.appearance}</p>
             {p.here && (
               <>
                 <button onClick={() => talk(p.name)}>Speak</button>
+                <button onClick={() => act("visit", "Action", p.name)}>
+                  Share a meal
+                </button>
+                {p.promises.length > 0 && (
+                  <button onClick={() => act("fulfill", "Action", p.name)}>
+                    Honour promise
+                  </button>
+                )}
                 {p.wares.map((it) => (
                   <button
                     key={it}
@@ -321,7 +351,15 @@ function App() {
                 {x.cause} · {x.severity} · {x.due}
               </p>
             ))}
+            {w.wounds.length > 0 && (
+              <button onClick={() => act("treat", "Action")}>
+                Seek treatment
+              </button>
+            )}
             <h3>Experience</h3>
+            {w.milestones.map((s) => (
+              <p key={s}>{s}</p>
+            ))}
             {Object.entries(w.skills).map(([s, l]) => (
               <button key={s} onClick={() => act("train " + s, "Action")}>
                 {s} ·{" "}
@@ -338,16 +376,12 @@ function App() {
       case "World":
         return (
           <>
-            <h3>From {w.place}</h3>
-            {routes}
-            <h3>Visited</h3>
-            {w.places.map((loc) => (
-              <p key={loc.name}>
-                <strong>{loc.name}</strong>
-                <br />
-                {Object.keys(loc.routes).join(" · ")}
-              </p>
-            ))}
+            <MapView
+              key={w.place}
+              world={w}
+              travel={(dest) => act("go " + dest, "Action")}
+            />
+            {w.membership && <p>In service to {w.membership}</p>}
             <h3>Institutions</h3>
             {Object.entries(w.groups).map(([g, aim]) => (
               <p key={g}>
@@ -360,6 +394,25 @@ function App() {
       case "Journal":
         return (
           <>
+            <h3>Projects</h3>
+            {Object.entries(w.projects).map(([n, v]) => (
+              <button
+                key={n}
+                disabled={v === 3}
+                onClick={() => act("project " + n, "Action")}
+              >
+                {n} · {v}/3
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                setText("project ");
+                setMode("Action");
+                input.current?.focus();
+              }}
+            >
+              New project
+            </button>
             <h3>Promises</h3>
             {w.people.flatMap((p) =>
               p.promises.map((s, i) => (
@@ -388,6 +441,21 @@ function App() {
         return (
           <>
             <h2>{w.when}</h2>
+            <p>{w.season}</p>
+            {Object.entries(w.calendar).map(([n, v]) => (
+              <p key={n}>
+                {n} · {v}
+              </p>
+            ))}
+            <button
+              onClick={() => {
+                setText("arrange 1 day for ");
+                setMode("Action");
+                input.current?.focus();
+              }}
+            >
+              Set aside time
+            </button>
             <p>Annual festival · {w.festival}</p>
             {["1 hour", "1 day", "1 week", "1 month"].map((s) => (
               <button key={s} onClick={() => act(s, "Time")}>
@@ -430,8 +498,23 @@ function App() {
         return (
           <>
             <h2>{w.home}</h2>
+            {w.business && <p>Enterprise · {w.business}</p>}
+            {w.allegations.map((x, i) => (
+              <p key={i}>{x}</p>
+            ))}
+            {w.allegations.length > 0 && (
+              <button onClick={() => act("trial", "Action")}>
+                Seek a hearing
+              </button>
+            )}
+            {w.partner && <p>Partner · {w.partner}</p>}
+            {Object.entries(w.kin).map(([n, v]) => (
+              <p key={n}>
+                {n} · {v}
+              </p>
+            ))}
             <button onClick={() => act("rent", "Action")}>
-              Rent here · 5 {w.currency}
+              Rent here · {w.prices.rent} {w.currency}
             </button>
           </>
         );
@@ -542,6 +625,16 @@ function App() {
             {saves}
           </>
         );
+      case "Gallery":
+        return (
+          <Gallery
+            key={game.branch + w.player}
+            world={w}
+            branch={game.branch}
+          />
+        );
+      case "Commands":
+        return <Reference />;
       case "Settings":
         return (
           <>
@@ -580,11 +673,23 @@ function App() {
           ✧ &nbsp; The Living World
         </button>
         <span>{world ? world.when : "A roleplaying chronicle"}</span>
-        {game && <button onClick={() => setTab("Saves")}>Saves</button>}
+        {game && (
+          <button
+            onClick={() => {
+              setTab("Saves");
+              document
+                .querySelector(".atlas")
+                ?.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            Saves
+          </button>
+        )}
       </header>
       {(error || busy || jobs.length > 0) && (
         <div className="status" role="status">
           {error || (busy ? "Working…" : "")}
+          {error && <button onClick={() => setError("")}>Dismiss</button>}
           {jobs.map((j) => (
             <span key={j.id}>
               {" "}
@@ -598,8 +703,10 @@ function App() {
                           "/resume/" + j.id,
                           {},
                         );
-                        if ("draft" in r) setDraft(r);
-                        else show(r);
+                        if ("draft" in r) {
+                          setGame(undefined);
+                          setDraft(r);
+                        } else show(r);
                       })
                 }
               >
@@ -664,6 +771,7 @@ function App() {
                     Your name
                     <input
                       name="name"
+                      defaultValue={fields.name}
                       required
                       maxLength={60}
                       placeholder="Enter a name"
@@ -673,7 +781,7 @@ function App() {
                     Background
                     <input
                       name="background"
-                      defaultValue="Apprentice"
+                      defaultValue={fields.background || "Apprentice"}
                       required
                     />
                   </label>
@@ -686,7 +794,11 @@ function App() {
                     {(guided ? prompts : ["premise"]).map((q) => (
                       <label key={q}>
                         {q}
-                        <textarea name={q} required />
+                        <textarea
+                          name={q}
+                          defaultValue={fields[q]}
+                          required={q === "premise" || q === prompts[0]}
+                        />
                       </label>
                     ))}
                   </>
@@ -727,6 +839,21 @@ function App() {
                   <div key={h.revision}>
                     {h.input && <div className="input">{h.input}</div>}
                     <p>{h.line}</p>
+                    {h.checks.map((check, i) => (
+                      <button
+                        key={i}
+                        className="check"
+                        onClick={() => {
+                          setTab("Mechanics");
+                          document
+                            .querySelector(".atlas")
+                            ?.scrollIntoView({ block: "nearest" });
+                        }}
+                      >
+                        {check.trigger} · {check.total} · {check.result} ·{" "}
+                        {check.marker}
+                      </button>
+                    ))}
                   </div>
                 ))}
               </article>
@@ -840,7 +967,16 @@ function App() {
                     ))}
                   </>
                 )}
-                <button onClick={() => setTab("Saves")}>Branch earlier</button>
+                <button
+                  onClick={() => {
+                    setTab("Saves");
+                    document
+                      .querySelector(".atlas")
+                      ?.scrollIntoView({ block: "nearest" });
+                  }}
+                >
+                  Branch earlier
+                </button>
               </div>
             )}
           </section>

@@ -28,12 +28,16 @@ const server = spawn(
   },
 );
 let browser;
+const serverErrors = [];
 try {
   const url = await new Promise((resolve, reject) => {
     server.stderr.on("data", (d) => {
       const m = d.toString().match(/http:\/\/127\.0\.0\.1:\d+/);
       if (m) resolve(m[0]);
-      else if (d.toString().includes("ERROR")) console.error(d.toString());
+      else if (d.toString().includes("ERROR")) {
+        serverErrors.push(d.toString());
+        console.error(d.toString());
+      }
     });
     server.on("exit", () => reject(new Error("server exited")));
   });
@@ -46,7 +50,9 @@ try {
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e));
+    const progress = page.waitForEvent("websocket");
     await page.goto(url);
+    assert.ok((await progress).url().endsWith("/api/v1/progress"));
     const button = (name) => page.getByRole("button", { name, exact: true });
     const snap = async (step) => {
       assert.ok(
@@ -92,7 +98,31 @@ try {
     await button("Bookmark this turn").click();
     await button("Turn 2").waitFor();
     await button("Turn 2").click();
-    await page.locator(".atlas select").first().waitFor();
+    await page.locator(".atlas h2").first().waitFor();
+    await page.getByLabel("Notebook").selectOption("World");
+    await page.locator(".map").waitFor();
+    await page.getByLabel("Notebook").selectOption("Mechanics");
+    await input.fill("test Fighting");
+    await input.press("Enter");
+    await page.locator(".atlas summary").first().click();
+    await page
+      .locator(".atlas")
+      .getByText(/resolved-by-engine/)
+      .waitFor();
+    await page
+      .getByRole("button", { name: /Fighting .*resolved-by-engine/ })
+      .waitFor();
+    await page.getByLabel("Notebook").selectOption("Calendar");
+    await button("Wait 1 month").click();
+    await page
+      .getByText(/You spend 1 month/)
+      .first()
+      .waitFor();
+    await page.getByLabel("Notebook").selectOption("Saves");
+    await button("Turn 2").click();
+    await page.locator(".atlas h2").first().waitFor();
+    assert.equal(await page.getByText(/You spend 1 month/).count(), 0);
+    assert.deepEqual(serverErrors, []);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(title, width, "passed");

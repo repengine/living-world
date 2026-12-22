@@ -428,3 +428,35 @@ article .input {
     font-size: 12px;
   }
 }
+
+.log {
+  position: relative;
+}
+.map {
+  display: block;
+  width: 100%;
+  font-size: 11px;
+  font-family: Georgia, serif;
+  background: #ede6cf;
+  border-radius: 8px;
+  fill: #173e3b;
+}
+.map text {
+  paint-order: stroke;
+  stroke: #ede6cf;
+  stroke-width: 4px;
+}
+.map g {
+  cursor: pointer;
+}
+.map g:hover circle {
+  fill: #b9683d;
+}
+.check {
+  font-size: 0.76rem;
+  color: #3d5b56;
+  margin: 0 0 1rem;
+  padding: 0.4rem 0.6rem;
+  background: transparent;
+  border: 1px solid var(--line);
+}

@@ -8,9 +8,11 @@ from typing import Literal
 
 from .domain import DAY, Command, Invalid, Letter, Record, Turn, World
 from .generation import expand
+from .institutions import civic, crime, trial, witness
 from .mechanics import resolve
-from .providers import Brain, Decision, Line
+from .providers import Brain, Line
 from .simulation import advance, here, injure, learn, observe, train
+from .society import bond, personal_project
 
 
 class Intent(Record):
@@ -34,6 +36,24 @@ class Intent(Record):
         "rent",
         "borrow",
         "explore",
+        "arrange",
+        "visit",
+        "marry",
+        "separate",
+        "fulfill",
+        "project",
+        "intercept",
+        "return",
+        "attempt",
+        "test",
+        "petition",
+        "join",
+        "supply",
+        "negotiate",
+        "battle",
+        "trial",
+        "steal",
+        "establish",
         "unknown",
     ]
     argument: str = ""
@@ -95,9 +115,9 @@ def parse(w: World, c: Command, b: Brain) -> Intent:
         arg = arg.removeprefix("to ")
     if verb in Intent.model_json_schema()["properties"]["verb"]["enum"]:
         return Intent.model_validate(dict(verb=verb, argument=arg, target=c.target))
-    return b.ask(
+    interpreted = b.ask(
         "Interpreter",
-        "Translate only this player's declared intent. Never invent a choice. Give exact known names. Unknown if unclear. Wait expects e.g. 3 hours.",
+        "Translate only the player's declared intent. Give exact known names. Wait expects e.g. 3 hours. Use attempt for unusual actions with their original wording, unknown if ambiguous. Do not trigger lethal confirmation.",
         json.dumps(
             {
                 "request": text,
@@ -109,6 +129,65 @@ def parse(w: World, c: Command, b: Brain) -> Intent:
         Intent(verb="unknown"),
     )
 
+    if interpreted.argument.lower() == "lethal confirmed":
+        raise Invalid("Explicit lethal confirmation required.")
+    return interpreted
+
+
+class Approach(Record):
+    kind: Literal["routine", "risky", "blocked"]
+    skill: str
+    difficulty: Literal["easy", "trained", "hard"]
+    situation: Literal["favourable", "ordinary", "difficult"]
+    explanation: str
+
+
+def endeavor(w: World, t: Turn, b: Brain, arg: str) -> None:
+    packet = json.dumps(
+        {
+            "attempt": arg,
+            "place": w.places[w.pc.place].detail,
+            "here": here(w),
+            "skills": list(w.pc.skills),
+            "wounds": [x.severity for x in w.pc.wounds],
+        }
+    )
+    role = "Adjudicator" if b.route("Adjudicator") != "local" else "Interpreter"
+    plan = b.ask(
+        role,
+        "Classify feasibility of this personal attempt. Block changes to custody, other actors, hidden information, location or history. Use an existing skill. Explain only observable conditions, never outcomes.",
+        packet,
+        Approach(
+            kind="risky",
+            skill=w.craft,
+            difficulty="trained",
+            situation="ordinary",
+            explanation="An untested approach.",
+        ),
+    )
+    if plan.kind == "blocked":
+        t.emit(w, "Obstacle", plan.explanation)
+        return
+    if plan.kind == "routine":
+        t.emit(w, "Activity", f"You make time for the activity you chose. {arg}")
+        advance(w, t, b, 600)
+        return
+    skill = exact(plan.skill, list(w.pc.skills))
+    cost = -1 if w.pc.wounds else 0
+    check = resolve(
+        w,
+        skill,
+        {"easy": 0, "trained": 1, "hard": 2}[plan.difficulty],
+        (
+            "You achieve your aim.",
+            "You manage it, but lose two hours.",
+            "The attempt fails and the opportunity passes.",
+        ),
+        {"favourable": 1, "ordinary": 0, "difficult": -1}[plan.situation] + cost,
+    )
+    t.emit(w, "Attempt", f"{arg} — {plan.explanation} {check.delta}", check=check)
+    advance(w, t, b, 7200 if check.result == "cost" else 600)
+
 
 def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
     name = exact(i.target, here(w))
@@ -119,20 +198,23 @@ def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
     promise = i.verb == "promise" or bool(re.search(r"\bi promise\b", words, re.I))
     theirs = a.tie(w.player)
     mine = w.pc.tie(name)
-    answer = a.greeting
-    if theirs.memories:
-        answer = f"I remember what you said. “{theirs.memories[-1][:120]}”"
-    if any(
-        word in words.lower()
-        for word in ["news", "heard", "fleet", "tender", "register", "ledger", "evidence"]
+    subject = words.casefold()
+    answer = ""
+    if re.search(
+        r"\b(news|heard|fleet|tender|register|ledger|evidence|ships?|pilots?|rumou?rs?)\b", subject
     ):
         knows = any(r.claim == w.mystery.clue for r in w.pc.beliefs)
         if name == w.mystery.witness and knows:
             learn(w, w.player, w.mystery.truth, name, True)
             answer = w.mystery.truth
         else:
-            answer = w.news[-1].claim if len(w.news) > 1 else w.mystery.rumour
-    if "work" in words.lower():
+            report = w.news[-1].claim if "news" in subject or w.inquiry else w.mystery.rumour
+            answer = f"All I’ve heard is this. {report}"
+    if "how have you" in subject or "how are you" in subject:
+        answer = a.milestones[-1] if a.milestones else f"Keeping busy at {a.work}."
+    if "heard about me" in subject and a.reputation.get(w.player):
+        answer = a.reputation[w.player][-1]
+    if re.search(r"\b(work|job|trade)\b", subject):
         answer = f"I work at {a.work}. You can always try a shift there."
     if promise:
         answer = "I’ll hold you to that."
@@ -141,30 +223,36 @@ def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:
         theirs.feelings["trust"] = "tentative"
         mine.feelings["obligation"] = "a promise given"
         t.emit(w, "PromiseMade", words, audience=[name])
-    elif "remember" in words.lower() and theirs.promises:
+    elif "remember" in subject and theirs.promises:
         answer = f"You promised me this. “{theirs.promises[-1]}”"
-    elif "thank" in words.lower():
+    elif "thank" in subject:
         theirs.feelings["affection"] = "warmed by your kindness"
+        answer = "You’re welcome."
+    elif not answer and re.match(r"^(hello|hi|good morning|good evening)\b", subject):
+        answer = "Good to see you again." if theirs.memories else f"Hello. I’m {name}."
+    fallback = answer or ("I couldn’t tell you." if "?" in words else "Go on. I’m listening.")
     # Ask only for delivery of authorized content, never private knowledge.
     reply = b.ask(
         "Character",
-        "Speak as this resident, addressing the player's line in your own voice. Use only the supplied public reply and conversation. No additional facts.",
+        "Give only this resident's spoken words, without attribution or enclosing quotes. Respond to the specific question first. Preserve any supplied reply's meaning. If information is missing, admit uncertainty. Use only this conversation, public context and supplied facts. Never repeat an introduction or imply new actions, agreements or disclosures.",
         json.dumps(
             {
                 "speaker": name,
                 "voice": a.voice,
+                "trade": a.occupation,
+                "meeting_place": a.place,
+                "public_context": w.premise,
                 "line": words,
                 "reply": answer,
                 "prior": theirs.memories[-2:],
             }
         ),
-        Line(text=answer),
+        Line(text=fallback),
     ).text
-    for tie in (mine, theirs):
-        tie.memories.append(words)
-        tie.feelings["familiarity"] = "spoken together"
     exchange = f"“{words}”\n\n{name} answers, “{reply}”"
-    mine.memories[-1] = exchange
+    for tie in (mine, theirs):
+        tie.memories.append(exchange)
+        tie.feelings["familiarity"] = "spoken together"
     t.emit(w, "ConversationOccurred", exchange, name, [name, w.player])
     advance(w, t, b, 60)
 
@@ -202,6 +290,9 @@ def challenge(w: World, t: Turn, b: Brain, i: Intent) -> None:
     t.emit(w, "Confrontation", framing.text + ". " + check.delta, check=check)
     if check.result == "success":
         w.pc.achievements.append(skill)
+    if combat:
+        witness(w, t, w.player, f"{w.player} fought {target} at {w.pc.place}.")
+        other.tie(w.player).feelings.update(resentment="fought in public", fear="witnessed violence")
     if combat and check.result != "success":
         injure(
             w,
@@ -211,6 +302,8 @@ def challenge(w: World, t: Turn, b: Brain, i: Intent) -> None:
             check.result == "setback",
         )
     if not combat:
+        if w.pc.plan == "captive" and check.result == "success":
+            w.pc.plan = ""
         if check.result == "cost":
             w.pc.tie(target).feelings["obligation"] = "owes a favour"
         other.tie(w.player).feelings["trust"] = (
@@ -225,6 +318,8 @@ class Direction(Record):
     injured: bool = False
     protected: bool = False
     captured: bool = False
+    defeated: bool = False
+    washed_ashore: bool = False
     scene: str = ""
 
 
@@ -238,37 +333,66 @@ def direct(w: World, t: Turn, b: Brain, c: Command) -> None:
         raise Invalid("Revisit the earlier event on a branch to change history.")
     routes = list(w.places[w.pc.place].routes)
     choices = [s for s in routes if s.lower() in text.lower()]
+    if len(choices) > 1:
+        raise Invalid("Choose one destination for this scene.")
+    shores = [s for s in routes if w.places[s].shore]
     local = Direction(
         destination=choices[0] if len(choices) == 1 else "",
         injured=bool(re.search("wound|injur", text, re.I)),
         protected=bool(re.search("escape|safe", text, re.I)),
         captured=bool(re.search("captur|prisoner", text, re.I)),
+        defeated=bool(
+            re.search(r"\b(lose|lost) (a |the |my )?(duel|fight|battle)\b|\bdefeated\b", text, re.I)
+        ),
+        washed_ashore=bool(re.search(r"\bashore\b", text, re.I)),
         scene=text,
     )
     d = b.ask(
         "Interpreter",
         "Translate an explicit new scene into supported events only. Destination must be an exact adjacent site. Leave scene empty for contradictory history or unknown consequences.",
-        json.dumps({"scene": text, "exits": routes}),
+        json.dumps({"scene": text, "exits": routes, "shores": shores}),
         local,
     )
-    if not d.scene or not (d.destination or d.injured or d.protected or d.captured):
+    if d.washed_ashore:
+        if not d.destination and shores:
+            # The current carries you to the nearest accessible landing by default.
+            d.destination = min(shores, key=w.places[w.pc.place].routes.__getitem__)
+        if d.destination not in shores:
+            raise Invalid("Choose a reachable stretch of shore.")
+    if d.protected and d.captured:
+        raise Invalid("Choose whether the scene ends in escape or captivity.")
+    if not d.scene or not (d.destination or d.injured or d.protected or d.captured or d.defeated):
         raise Invalid(
-            "Direction supports movement to an exit, escape, injury or capture. Describe the new outcome."
+            "Direction supports movement to an exit, defeat, escape, injury or capture. Describe the new outcome."
         )
     if d.destination:
         d.destination = exact(d.destination, routes)
+        if w.places[d.destination].restricted or (
+            w.pc.plan == "captive" and not (d.protected or d.captured)
+        ):
+            raise Invalid("Establish how you get free before moving.")
+    opponent = exact(c.target, here(w)) if c.target and d.defeated else ""
     t.emit(w, "Authored", "You direct the next scene.")
     if not advance(w, t, b, w.places[w.pc.place].routes.get(d.destination, 10) * 60):
         return
+    if d.defeated:
+        loss = f"{opponent} defeats you." if opponent else "You lose the fight."
+        if opponent:
+            w.people[opponent].tie(w.player).memories.append(f"Defeated {w.player}.")
+            w.pc.tie(opponent).memories.append(loss)
+        t.emit(w, "Defeat", loss)
     if d.injured:
         injure(w, t, "A wound from the encounter")
     if d.protected:
         w.pc.plan = ""
-        t.emit(w, "Escape", "The others reach safety.")
+        w.pc.calendar.pop("release from confinement", None)
+        t.emit(w, "Escape", "You reach safety.")
     if d.captured:
         w.pc.plan = "captive"
         t.emit(w, "Captivity", "You wake under guard. Your hands are bound.")
     if d.destination:
+        if d.washed_ashore:
+            t.emit(w, "Landfall", f"The current washes you ashore at {d.destination}.")
         arrive(w, t, d.destination)
 
 
@@ -282,7 +406,101 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
     a = w.pc
     verb, arg = i.verb, i.argument.strip()
     site = w.places[a.place]
-    if verb == "look":
+    if a.plan == "captive" and verb not in (
+        "talk",
+        "promise",
+        "look",
+        "wait",
+        "treat",
+        "trial",
+        "persuade",
+        "attempt",
+    ):
+        raise Invalid("Your movements are restricted.")
+    if verb in ("petition", "join", "supply", "negotiate", "battle"):
+        civic(w, t, verb, exact(arg, list(w.groups)))
+        advance(w, t, b, 3600)
+    elif verb == "trial":
+        trial(w, t)
+        advance(w, t, b, 3600)
+    elif verb == "steal":
+        victim = exact(i.target, here(w))
+        crime(w, t, victim, exact(arg, [n for n, x in w.items.items() if x.holder == victim]))
+        advance(w, t, b, 120)
+    elif verb == "establish":
+        if not arg or a.business or a.coins < 10:
+            raise Invalid("Starting one named business costs ten currency units.")
+        a.coins -= 10
+        a.business = arg
+        t.emit(w, "Enterprise", f"You open {arg} at {a.place}.")
+    elif verb == "arrange":
+        when, _, note = arg.partition(" for ")
+        if not note or note in a.calendar:
+            raise Invalid("Use arrange 3 days for supper with a unique label.")
+        a.calendar[note] = w.at + duration(when)
+        t.emit(w, "AppointmentMade", f"You reserve time for {note} in {when}.")
+    elif verb in ("visit", "marry", "separate"):
+        person = exact(i.target or arg, here(w))
+        bond(w, t, b, person, verb)
+        advance(w, t, b, 3600)
+    elif verb == "fulfill":
+        person = exact(i.target, here(w))
+        tie = a.tie(person)
+        if not tie.promises:
+            raise Invalid("You have no outstanding promise here.")
+        word = tie.promises.pop(0)
+        other = w.people[person].tie(w.player)
+        other.promises.remove(word)
+        other.feelings["trust"] = "kept a promise"
+        tie.feelings["obligation"] = "honoured"
+        other.memories.append("Kept word: " + word)
+        t.emit(w, "PromiseKept", f"You honour your promise to {person}. “{word}”")
+    elif verb == "project":
+        personal_project(w, t, arg)
+        advance(w, t, b, 14400)
+    elif verb == "return":
+        item = w.items[
+            exact(arg, [n for n, x in w.items.items() if x.holder == w.player and x.owner in here(w)])
+        ]
+        item.holder = item.owner
+        t.emit(w, "PropertyReturned", f"You return the {arg} to {item.owner}.")
+    elif verb == "intercept":
+        letter = next(
+            (
+                m
+                for m in w.letters
+                if m.sender == w.player and m.status == "in transit" and m.recipient == i.target
+            ),
+            None,
+        )
+        if not letter:
+            raise Invalid("No outgoing letter to recall.")
+        letter.status = "intercepted"
+        t.emit(w, "LetterIntercepted", "You recall the courier before delivery.")
+    elif verb in ("attempt", "test"):
+        if not arg:
+            raise Invalid("Name an objective first.")
+        ability = a.skills.get(arg)
+        if verb == "test" and ability is None:
+            raise Invalid("Choose an established capability.")
+        if verb == "test":
+            outcome = resolve(
+                w,
+                arg,
+                2,
+                (
+                    f"Your {arg} demonstration wins recognition.",
+                    "You finish, at the expense of a day's work.",
+                    "The demonstration falls short. More practice is needed.",
+                ),
+            )
+            t.emit(w, "Demonstration", outcome.delta, check=outcome)
+            if outcome.result == "success":
+                a.achievements.append(arg)
+            advance(w, t, b, DAY if outcome.result == "cost" else 3600)
+        else:
+            endeavor(w, t, b, arg)
+    elif verb == "look":
         text = site.detail
         if arg in w.items and w.items[arg].holder == w.player:
             text = w.items[arg].detail
@@ -312,8 +530,12 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         if not advance(w, t, b, 8 * 3600):
             return
         if verb == "work":
-            a.coins += 3
-            t.emit(w, "WagesEarned", f"You finish a shift at {a.place} and earn three {w.currency}.")
+            a.coins += w.prices["shift"]
+            t.emit(
+                w,
+                "WagesEarned",
+                f"You finish a shift at {a.place} and earn {w.prices['shift']} {w.currency}.",
+            )
         else:
             t.emit(w, "Training", f"You spend the day practising {skill}.")
         train(w, t, skill)
@@ -361,9 +583,9 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         w.letters.append(Letter(sender=w.player, recipient=name, body=arg, due=w.at + DAY))
         t.emit(w, "LetterSent", f"A courier takes your sealed letter to {name}.")
     elif verb == "rent":
-        if a.coins < 5:
-            raise Invalid("You need five currency units.")
-        a.coins -= 5
+        if a.coins < w.prices["rent"]:
+            raise Invalid("Insufficient funds for a room.")
+        a.coins -= w.prices["rent"]
         a.home = a.place
         t.emit(w, "Residence", f"You rent a room at {a.home}.")
     elif verb in ("buy", "give", "borrow"):
@@ -412,33 +634,58 @@ def play(w: World, c: Command, b: Brain) -> Turn:
     return t
 
 
+class Assessment(Record):
+    faithful: bool
+    issue: str = ""
+
+
 def present(w: World, t: Turn, b: Brain, pace: str) -> None:
     evidence = "\n\n".join(e.text for e in t.visible(w))
     frame = json.dumps(
         {
             "pace": pace,
+            "background": w.pc.occupation,
+            "context_only_do_not_reenact": w.pc.experiences,
+            "time": f"Day {w.day}, {w.at % DAY // 3600:02d}:{w.at % 3600 // 60:02d}",
+            "exits": list(w.places[w.pc.place].routes),
+            "cast": [
+                {"name": n, "appearance": w.people[n].appearance, "trade": w.people[n].occupation}
+                for n in here(w)
+            ],
+            "wounds": [x.severity for x in w.pc.wounds],
+            "contacts": {n: w.pc.ties[n].memories[-2:] for n in here(w) if n in w.pc.ties},
             "place": w.pc.place,
             "scene": w.places[w.pc.place].detail,
             "visible": evidence,
+            "mechanics": [e.check.summary() for e in t.visible(w) if e.check],
             "present": here(w),
         }
     )
     hint = b.ask(
         "Director",
-        "Suggest emphasis only. Preserve quiet and the selected pace.",
+        "Suggest a single literary emphasis from visible detail. You cannot plan actions for anyone. Keep all suggestions private. Preserve quiet and the selected pace.",
         frame,
         Line(text="Respect the moment."),
     )
-    line = b.ask(
-        "Narrator",
-        "Write in second-person present tense. Render only the provided visible events, retaining speech verbatim. No invented outcomes, feelings, decisions, rolls or follow-up question.",
-        frame + "\nEmphasis: " + hint.text,
-        Line(text=evidence),
+    task = (
+        "You narrate a lived experience in second-person present tense. Write the visible events of this turn only. Keep quoted words exact. "
+        "Prior history establishes context. Do not replay it. Ground a developed scene in spatial relationships, sensory impressions, movement and one telling detail about someone present. "
+        "For conversation start with the response, omit the player's own line and use at most one fresh physical detail. Do not repeat the scene setting. A passing month can move in a few strokes. Use natural sentences and vary rhythm. No new decisions, revelations, outcomes, statistics, thoughts assigned to the player or instructions to the reader. "
+        "Set the scene generously on arrival. The last sentence can simply be an image."
     )
-    check = b.ask(
-        "Critic",
-        "Return choice 0 if faithful to visible evidence and player agency, otherwise 1.",
-        frame + "\nDraft: " + line.text,
-        Decision(choice=0),
-    )
-    t.line = evidence if check.choice else line.text
+    packet = frame + "\nLiterary emphasis: " + hint.text
+    t.line = evidence
+    for _ in range(2):
+        line = b.ask("Narrator", task, packet, Line(text=evidence))
+        review = b.ask(
+            "Critic",
+            "Assess fidelity to visible events and player agency. Allow sensory elaboration, compression, wording and natural perspective. Fail only for an actual contradiction, disclosure, invented consequential act, loss of required outcome or unchosen player decision. Give one specific correction on failure.",
+            frame + "\nDraft: " + line.text,
+            Assessment(faithful=True),
+        )
+        if review.faithful:
+            t.line = line.text
+            break
+        packet += "\nReplace this draft: " + line.text + "\nCorrect: " + review.issue
+    if evidence:
+        w.pc.experiences = (w.pc.experiences + [evidence])[-6:]

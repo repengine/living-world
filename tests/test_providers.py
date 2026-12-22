@@ -174,3 +174,74 @@ def test_creation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "secret" not in json.dumps(s.approve("generated"))
     with pytest.raises(Conflict):
         s.preview(Premise(name="Other"), "generated")
+
+
+def test_restart_without_roll(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from living_world import persistence
+
+    s = Store(tmp_path)
+    s.preview(Premise(name="Eve", models={"Narrator": ROUTE}), "sample")
+
+    def offline(route: str, prompt: str) -> str:
+        raise Unavailable("offline")
+
+    monkeypatch.setattr(providers, "invoke", offline)
+    with pytest.raises(Unavailable):
+        s.approve("sample")
+    monkeypatch.setattr(providers, "invoke", lambda *args: '{"text":"Here you stand."}')
+    s.resume("opening:sample")
+    monkeypatch.setattr(providers, "invoke", offline)
+    with pytest.raises(Unavailable):
+        s.command("sample", Command(key="fight", revision=0, text="fight", target="Iria"))
+    second = Store(tmp_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(persistence, "play", lambda *args: pytest.fail("re-executed turn"))
+        patch.setattr(providers, "invoke", lambda *args: '{"text":"The others stand back."}')
+        assert second.resume("sample:fight")["revision"] == 1
+    assert second.replay("sample") == 1
+    assert not s.pending()
+
+
+def test_scene_review_and_dialogue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = Store(tmp_path)
+    count = 0
+    prompts: list[str] = []
+
+    def dispatch(route: str, prompt: str) -> str:
+        nonlocal count
+        assert "Sel insured" not in prompt and "ordered them sunk" not in prompt
+        packet = json.loads(prompt[prompt.index("{") :])
+        evidence = packet["evidence"]
+        if packet["role"] == "Character":
+            speech = json.loads(evidence)
+            assert "plank" not in speech["reply"]
+            if speech["prior"]:
+                assert "sailing order" in speech["prior"][-1]
+                return json.dumps({"text": "That’s only what people say."})
+            assert "pilot" in speech["reply"]
+            return json.dumps({"text": "I don’t know the sailing order."})
+        if packet["role"] == "Narrator":
+            prompts.append(evidence)
+            return json.dumps(
+                {"text": "You choose to run." if len(prompts) % 2 else "The water ripples."}
+            )
+        assert packet["role"] == "Critic"
+        count += 1
+        return json.dumps({"faithful": count == 2, "issue": "Remove unchosen movement."})
+
+    monkeypatch.setattr(providers, "invoke", dispatch)
+    s.preview(
+        Premise(name="Aster", models={"Narrator": ROUTE, "Critic": ROUTE, "Character": ROUTE}), "review"
+    )
+    opening = s.approve("review")
+    assert "Remove unchosen movement." in prompts[1] and "The water ripples." in str(opening)
+    for i, text in enumerate(["Which of those ships was due first?", "Do you believe that?"]):
+        turn = s.command(
+            "review", Command(key=str(i), mode="Dialogue", target="Iria", text=text, revision=i)
+        )
+        assert "You choose to run." not in str(turn)
+    assert "only what people say" in str(turn)
+    s.command("review", Command(key="risk", text="fight", target="Tovan", revision=2))
+    assert "resolved-by-engine" in prompts[-1] and '"seed"' not in prompts[-1]
+    monkeypatch.setattr(providers, "invoke", lambda *args: pytest.fail("live model during replay"))
+    assert s.replay("review") == 3

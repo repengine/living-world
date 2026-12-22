@@ -6,8 +6,10 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 from .domain import DAY, Invalid, Report, Turn, World, Wound
+from .institutions import investments, monthly
 from .mechanics import draw
 from .providers import Brain, Decision
+from .society import family_event, remembrance
 
 
 def here(w: World) -> list[str]:
@@ -78,7 +80,16 @@ def injure(w: World, t: Turn, cause: str, critical: bool = False, severe: bool =
 def death(w: World, t: Turn, name: str) -> None:
     p = w.people[name]
     p.alive = False
-    heir = next((n for n, a in w.people.items() if a.alive and a.household == p.household), None)
+    family = [
+        p.partner,
+        *[n for n, k in p.kin.items() if k == "child"],
+        *p.kin,
+        *[n for n, a in w.people.items() if p.household and a.household == p.household],
+    ]
+    heir = next((n for n in family if n and w.people[n].alive), None)
+    if p.partner:
+        w.people[p.partner].partner = ""
+        p.partner = ""
     if heir:
         w.people[heir].coins += p.coins
         p.coins = 0
@@ -105,7 +116,7 @@ def death(w: World, t: Turn, name: str) -> None:
 def decide(w: World, t: Turn, b: Brain) -> None:
     jobs: list[tuple[str, str, str, int]] = []
     for n, a in w.people.items():
-        if a.alive and n != w.player and (a.principal or w.lived_days % 7 == 0):
+        if a.alive and a.age >= 16 and n != w.player and (a.principal or w.lived_days % 7 == 0):
             jobs.append(
                 (
                     "Character",
@@ -149,6 +160,8 @@ def decide(w: World, t: Turn, b: Brain) -> None:
         votes = [j[3] for j in jobs]
     origins = {n: a.place for n, a in w.people.items()}
     messages: list[tuple[str, str, str]] = []
+    visits: list[tuple[str, str]] = []
+    bids: dict[str, int] = {}
     for (role, n, _, _), vote in zip(jobs, votes, strict=True):
         if role == "Character":
             a = w.people[n]
@@ -158,22 +171,21 @@ def decide(w: World, t: Turn, b: Brain) -> None:
             a.place = [a.work, a.home, origins[friend], a.work][vote]
             if vote == 0:
                 a.coins += 1
+                remembrance(w, t, n)
+            if vote == 2 and friend not in (n, w.player):
+                visits.append((n, friend))
             if vote == 3 and a.beliefs:
                 report = a.beliefs[-1]
                 if report.status == "reported":
                     messages.append((n, a.place, report.claim))
             t.emit(w, "Routine", f"{n} spends the day at {a.place}.", n, [])
         else:
-            g = w.groups[n]
-            spend = min(g.funds, (0, 1, 1, 2)[vote])
-            g.funds -= spend
-            g.progress += spend
-            t.emit(w, "FactionDecision", f"{n} commits {spend}.", n, [])
-            if g.progress >= 10:
-                g.finished = True
-                w.places[g.site].detail += " " + g.project
-                w.news.append(Report(claim=g.project, source=n, when=w.at, status="reported"))
-                t.emit(w, "PublicNotice", g.project, n, [])
+            bids[n] = (0, 1, 1, 2)[vote]
+    investments(w, t, bids)
+    for visitor, host in visits:
+        if w.people[visitor].place == w.people[host].place:
+            w.people[visitor].tie(host).feelings["familiarity"] = "visited at home"
+            w.people[host].tie(visitor).feelings["familiarity"] = "received a visit"
     for source, site, text in messages:
         for n, a in w.people.items():
             if a.place == site and a.alive and source != n:
@@ -182,13 +194,14 @@ def decide(w: World, t: Turn, b: Brain) -> None:
 
 def morning(w: World, t: Turn, b: Brain) -> None:
     w.lived_days += 1
-    if w.lived_days % 365 == 0:
+    if w.lived_days % w.year_days == 0:
         for n, a in w.people.items():
             if a.alive:
                 a.age += 1
                 if a.age >= 90 and n != w.player and draw(w, "background", 4) == 1:
                     death(w, t, n)
         t.emit(w, "Festival", f"Today the city celebrates {w.festival}.")
+    monthly(w, t)
     decide(w, t, b)
 
 
@@ -201,7 +214,12 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
         dusk = ((w.at - 19 * 3600) // DAY + 1) * DAY + 19 * 3600
         due = [m.due for m in w.letters if m.status == "in transit"]
         due.extend(x.due for x in w.pc.wounds if x.due is not None)
+        due.extend(w.births.values())
+        due.extend(w.pc.calendar.values())
         w.at = min(end, dawn, dusk, *due)
+        for parent, due_at in list(w.births.items()):
+            if due_at == w.at:
+                family_event(w, t, parent)
         for injury in list(w.pc.wounds):
             if injury.due == w.at:
                 if injury.severity == "critical":
@@ -212,6 +230,13 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
                 w.pc.wounds.remove(injury)
                 t.emit(w, "Recovery", f"You have recovered from {injury.cause.lower()}.")
         stop = False
+        for note, when in list(w.pc.calendar.items()):
+            if when == w.at:
+                del w.pc.calendar[note]
+                if note == "release from confinement":
+                    w.pc.plan = ""
+                t.emit(w, "Appointment", f"The time you set aside for {note} has come.")
+                stop = True
         for letter in w.letters:
             if letter.status == "in transit" and letter.due == w.at:
                 if not w.people[letter.recipient].alive:

@@ -1,7 +1,9 @@
 """Disposable reference playthroughs. No CLI invocations or personal saves."""
 
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from living_world.domain import DAY, Command, Premise, Turn
 from living_world.generation import compile_pack
@@ -12,7 +14,20 @@ from living_world.simulation import advance, here
 
 def exercise(db: Store, name: str, script: list[str], count: int) -> None:
     p = Premise(name=name, setting="Far Lantern" if count == 50 else "Veyra", seed=120)
-    db.preview(p, name)
+    if name == "Glass":
+        # Recompile recorded live Architect output. No live provider work in CI.
+        fixture = json.loads(Path("tests/fixtures/glass-chain.json").read_text())
+        p = Premise(
+            name="Maren",
+            background="Courier",
+            setting="Custom",
+            premise="A chain of inhabited greenhouses tethered above an ocean.",
+            models={"Architect": "codex/fixture/low"},
+        )
+        with patch("living_world.providers.invoke", side_effect=[json.dumps(row) for row in fixture]):
+            db.preview(p, name)
+    else:
+        db.preview(p, name)
     db.approve(name)
     for i in range(count):
         text = script[i % len(script)]
@@ -41,6 +56,7 @@ def main() -> None:
         exercise(db, "Apprenticeship", ["work", "train", "wait 8 hours"], 100)
         exercise(db, "Inquiry", ["travel", "search", "help", "wait 1 day"], 100)
         exercise(db, "Conflict", ["fight", "wait 1 hour", "fight", "travel"], 100)
+        exercise(db, "Glass", ["travel", "work", "search", "wait 5 hours"], 100)
         exercise(db, "Station", ["travel", "work", "wait 1 day", "search"], 50)
         w = compile_pack(Premise(name="Asterion"), Brain({}))
         t = Turn()

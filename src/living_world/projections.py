@@ -2,6 +2,7 @@
 
 from .domain import DAY, Turn, World
 from .simulation import here
+from .society import time_label
 
 
 def stamp(at: int) -> str:
@@ -20,6 +21,7 @@ def scene(w: World) -> dict[str, object]:
             dict(
                 name=n,
                 job=person.occupation,
+                appearance=person.appearance if n in present or tie else "",
                 here=n in present,
                 history=tie.memories if tie else [],
                 promises=tie.promises if tie else [],
@@ -33,6 +35,12 @@ def scene(w: World) -> dict[str, object]:
         title=w.title,
         when=stamp(w.at),
         player=w.player,
+        calendar={n: stamp(at) for n, at in a.calendar.items()},
+        season=time_label(w),
+        partner=a.partner,
+        kin=a.kin,
+        projects=a.projects,
+        milestones=a.milestones,
         alive=a.alive,
         ended=w.ended,
         age=a.age,
@@ -48,6 +56,10 @@ def scene(w: World) -> dict[str, object]:
         people=people,
         coins=a.coins,
         currency=w.currency,
+        prices=w.prices,
+        business=a.business,
+        allegations=a.allegations,
+        membership=a.membership,
         skills=a.skills,
         lessons={k: len(v) for k, v in a.lessons.items()},
         wounds=[
@@ -76,9 +88,5 @@ def scene(w: World) -> dict[str, object]:
 
 
 def record(t: Turn, observer: str, revision: int, at: int, request: str) -> dict[str, object]:
-    checks = [
-        dict(marker="resolved-by-engine", **e.check.model_dump())
-        for e in t.events
-        if e.check and observer in e.audience
-    ]
+    checks = [e.check.model_dump() for e in t.events if e.check and observer in e.audience]
     return dict(revision=revision, when=stamp(at), input=request, line=t.line, checks=checks)

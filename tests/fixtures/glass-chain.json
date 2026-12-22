@@ -1,0 +1,288 @@
+[
+  {
+    "title": "The Glass Chain",
+    "premise": "Above an open ocean, inhabited greenhouses hang from a chain of tethered buoyancy frames. You deliver news by cable, carrying folded bulletins in a weatherproof satchel across the catwalks and riding the courier cradle when a span closes to foot traffic. Each morning, growers and cooks read your sheet for wind forecasts, harvest tallies, and word of which houses can spare food.",
+    "currency": "A ration stamp buys one standard bowl at any communal kitchen. Gardens pay part of their wages in stamps, and residents trade them for repairs, dry bedding, and seats on the courier cradle.",
+    "craft": "Glaziers cut replacement panes on felt benches and bed them in flexible gaskets so the greenhouse roofs can twist a little under gusts.",
+    "power": "A trained line tender can read a cable's load from its telltale and use a hand winch to shift strain onto a paired tether.",
+    "effect": "Once a span is slack enough to stop kicking underfoot, crews can reopen it and move people, bulletins, and produce before the next squall.",
+    "festival": "At First Pick, each greenhouse sends its earliest ripe fruit to the common table. Growers save the seeds in folded paper packets and use the backs to write the dates they sowed and harvested.",
+    "locations": {
+      "Courier's Threshold": "The opening is a narrow bunkroom with a tin satchel hook and a window level with the catwalk. Its only door opens onto the Dispatch Gallery.",
+      "Dispatch Gallery": "Wire racks hold bulletins above a scarred folding table. The gallery ends at the painted queue line of the Cable Landing.",
+      "Cable Landing": "A waist-high gate guards the courier cradle, a canvas seat on a wheeled carriage. A pedestrian stair beside the gate descends to the Drip Walk.",
+      "Drip Walk": "The grated walkway runs under greenhouse gutters, close enough to hear water rattling in the downpipes. It ends at the Cistern Porch.",
+      "Cistern Porch": "Two riveted tanks stand inside a railed bay with sight tubes marked in days of water. A hatch between the tanks opens into the Seed Archive.",
+      "Seed Archive": "Cork-lined drawers fill a cool, low room. Its inner door leads directly to the Propagation Bench.",
+      "Propagation Bench": "Heated tables support shallow trays of seedlings beneath fogged roof glass. A slatted ramp rises from the last table to the Bean Stair.",
+      "Bean Stair": "Climbing beans screen the landings of an iron staircase. At the top, a narrow door opens into the Pollinator Room.",
+      "Pollinator Room": "Mesh sleeves surround flowering squash beds, and a shelf of bee boxes faces the morning glass. A double-screen vestibule leads to the Picking Aisle.",
+      "Picking Aisle": "Low tomato vines flank a brick path wide enough for two harvest carts to pass. The path slopes down to the Weigh House.",
+      "Weigh House": "A beam scale hangs over a tiled counter with chalk slots for each greenhouse's harvest tally. A wide loading door opens onto the Basket Bridge.",
+      "Basket Bridge": "A suspended footbridge links the growing house to the kitchens. Hinged handrails fold inward when crews close the span. The far gate opens onto the Wash Deck.",
+      "Wash Deck": "Sloped boards drain into a screened trough beneath three produce sinks. The clean end of the deck leads through swing doors to the Steam Kitchen.",
+      "Steam Kitchen": "Deep kettles sit under copper hoods with broad windows behind them. A passage beside the serving hatch opens into the Common Table.",
+      "Common Table": "Long benches bolt to the floor, and the street-facing windows carry the current ration prices in grease pencil. A door behind the benches opens onto the Drying Loft Stair.",
+      "Drying Loft Stair": "The enclosed stair smells of apple rings hung on racks overhead. Its upper landing opens at roof level onto the Glass Yard.",
+      "Glass Yard": "Padded trestles hold spare panes inside a windscreen patched with old window glass. A planked passage between the trestles leads to the Gasket Shop.",
+      "Gasket Shop": "Coils of rubber hang above a warm workbench where glaziers press corner seals into molds. A steel door opens onto the Tether Gallery.",
+      "Tether Gallery": "Cables pass through oversized deck collars beside hand winches and load gauges. A walkway follows the cables to the leeward end and crosses into Windbreak Court.",
+      "Windbreak Court": "A double wall of ribbed glass shelters a courtyard with benches built around its frame posts. An open passage in the inner wall leads to the Bunk Row.",
+      "Bunk Row": "Curtained doors face a single corridor lined with boot racks and shallow window seats. The last window seat stands beside the stairs to the Forecast Room.",
+      "Forecast Room": "A chart table sits under a strip of windows that face the open ocean. A ladder through the ceiling reaches the Signal Roof.",
+      "Signal Roof": "A railed platform carries a wind vane and colored shutters that neighboring houses can read through rain. At the far railing, steps descend to the Last Mooring.",
+      "Last Mooring": "The terminal deck surrounds a cast-steel clevis where the chain's end tether drops toward the water. A bench faces the horizon beside a bell rope that runs back up to the roof."
+    }
+  },
+  {
+    "people": {
+      "Mara Venn": {
+        "role": "Seed archivist",
+        "home": "Bunk Row",
+        "work": "Seed Archive",
+        "household": "Venn",
+        "voice": "Precise and dry, with a habit of asking for dates.",
+        "goal": "Recover the yellow bean her mother grew by testing the last three packets with legible harvest dates.",
+        "greeting": "If you've brought a packet, tell me when it was picked before you tell me what you think it is.",
+        "biography": "Mara shares a curtained room with her brother Ivo and his daughter Nessa. She keeps the First Pick records and trades copies of old sowing dates to Sera Holt for space on the heated bench."
+      },
+      "Ivo Venn": {
+        "role": "Glazier",
+        "home": "Bunk Row",
+        "work": "Glass Yard",
+        "household": "Venn",
+        "voice": "Terse at the bench, expansive over supper.",
+        "goal": "Restore the cracked ocean-facing window at the Common Table before his daughter leaves for an apprenticeship.",
+        "greeting": "Can you hold that felt flat? The pane's sound if I can get one clean cut.",
+        "biography": "Ivo can reuse a pane that other cutters would scrap. Lin Rusk makes seals for his odd-sized salvage, and he sharpens her trimming blades in return."
+      },
+      "Nessa Venn": {
+        "role": "Harvest tally apprentice",
+        "home": "Bunk Row",
+        "work": "Weigh House",
+        "household": "Venn",
+        "voice": "Quick, specific, and openly delighted by a good discrepancy.",
+        "goal": "Earn a permanent tally slot by tracing how much produce disappears between picking and weighing.",
+        "greeting": "Did that cart stop on the way down? I'm short two baskets and no one remembers passing them.",
+        "biography": "Ivo's daughter works under Beren Holt, who lets her keep a duplicate ledger. Oren Pike brings her empty baskets to weigh so she can correct for repairs and damp wicker."
+      },
+      "Edra Venn": {
+        "role": "Cistern keeper",
+        "home": "Bunk Row",
+        "work": "Cistern Porch",
+        "household": "Venn",
+        "voice": "Patient with questions and blunt about quantities.",
+        "goal": "Build a convincing case for reserving one full day of water for the kitchens during dry spells.",
+        "greeting": "The upper tube sticks. Come round this side and I'll show you what we've actually got.",
+        "biography": "Edra is Mara and Ivo's aunt. She logs every draw from the tanks, including the extra water Tomas Holt asks for when the kitchens cook for idle span crews."
+      },
+      "Sera Holt": {
+        "role": "Propagation grower",
+        "home": "Bunk Row",
+        "work": "Propagation Bench",
+        "household": "Holt",
+        "voice": "Soft-spoken, with firm opinions expressed as practical questions.",
+        "goal": "Raise enough hardy seedlings to give every greenhouse a replacement tray after a cold snap.",
+        "greeting": "Could you shut the door with your heel? That little tray has only just come up.",
+        "biography": "Sera shares a room with her wife Ada and their son Kit. Mara Venn helps her reconstruct old planting schedules, while Edra Venn tells her when the tanks can spare water for a second sowing."
+      },
+      "Ada Holt": {
+        "role": "Pollinator keeper",
+        "home": "Bunk Row",
+        "work": "Pollinator Room",
+        "household": "Holt",
+        "voice": "Low and measured, even when she is furious.",
+        "goal": "Establish a second healthy bee colony and get it to a greenhouse that still pollinates squash by hand.",
+        "greeting": "Wait until the first screen settles. I'll open the second one from here.",
+        "biography": "Ada married into the Holt household and took over the bee boxes after a winter die-off. Jory Rusk helps her check wind conditions before she carries a colony across an exposed span."
+      },
+      "Kit Holt": {
+        "role": "Bean trainer",
+        "home": "Bunk Row",
+        "work": "Bean Stair",
+        "household": "Holt",
+        "voice": "Playful with friends and painstaking when explaining his work.",
+        "goal": "Bring the first ripe bean to First Pick from a vine he trained from seed.",
+        "greeting": "Use the left rail. The right one's got six good reasons to leave it alone.",
+        "biography": "Kit is Sera and Ada's teenage son. He spends spare stamps on twine and swaps tender bean tips with Oren Pike for help mending the stair baskets."
+      },
+      "Beren Holt": {
+        "role": "Weighmaster",
+        "home": "Bunk Row",
+        "work": "Weigh House",
+        "household": "Holt",
+        "voice": "Formal until someone makes him laugh, which is easier than he lets on.",
+        "goal": "Get every greenhouse to publish weights using the same basket allowances so surplus figures can be compared.",
+        "greeting": "Set it square on the scale. I'll call the weight where both of you can hear.",
+        "biography": "Beren is Sera and Tomas's father. He trained Nessa Venn after she spotted that a wet basket could earn a grower credit for half a bowl of produce."
+      },
+      "Tomas Holt": {
+        "role": "Kettle cook",
+        "home": "Bunk Row",
+        "work": "Steam Kitchen",
+        "household": "Holt",
+        "voice": "Warm and matter-of-fact, with a cook's sense of timing.",
+        "goal": "Perfect a winter bean stew he can serve for one stamp even when fresh produce stops crossing Basket Bridge.",
+        "greeting": "Taste this while it's hot. Tell me if you'd pay a stamp for the whole bowl.",
+        "biography": "Tomas is Sera's younger brother. He plans closed-span meals with Nell Pike and saves his best broth for the evenings when she brings him the last usable vegetables."
+      },
+      "Lin Rusk": {
+        "role": "Gasket maker",
+        "home": "Bunk Row",
+        "work": "Gasket Shop",
+        "household": "Rusk",
+        "voice": "Exact about materials and impatient with promises.",
+        "goal": "Make a flexible corner seal that lasts through a full storm season on Ivo Venn's oldest repaired frame.",
+        "greeting": "Bring the bent corner with you. I can match a piece of metal better than I can match a sketch.",
+        "biography": "Lin shares a room with her son Jory. When the shop runs short of clean cloth for wiping molds, Oren Pike brings her torn basket liners from the wash deck."
+      },
+      "Jory Rusk": {
+        "role": "Signal shutter operator",
+        "home": "Bunk Row",
+        "work": "Signal Roof",
+        "household": "Rusk",
+        "voice": "Brisk on shift and quietly funny indoors.",
+        "goal": "Train a relief operator so he can accept a place on a visiting greenhouse's survey crew.",
+        "greeting": "Give me one gust. The west house should answer as soon as the rain thins.",
+        "biography": "Lin's son learned the shutters during a week of intermittent closures. Della Saye now asks him to log which distant houses acknowledge each forecast and how long they take."
+      },
+      "Perrin Rusk": {
+        "role": "Line tender",
+        "home": "Bunk Row",
+        "work": "Tether Gallery",
+        "household": "Rusk",
+        "voice": "Deliberate, with long pauses while he listens to machinery.",
+        "goal": "Qualify as lead tender on Basket Bridge and be trusted to reopen it after a closure.",
+        "greeting": "Stand by the wall a moment. I want to see where that telltale settles.",
+        "biography": "Perrin is Lin's brother and Jory's uncle. He practices reading the paired tethers with Hett Saye, who makes him call the load before she checks it herself."
+      },
+      "Nell Pike": {
+        "role": "Produce wash lead",
+        "home": "Bunk Row",
+        "work": "Wash Deck",
+        "household": "Pike",
+        "voice": "Dry, direct, and gentle with anyone putting in an honest shift.",
+        "goal": "Get a covered produce rack installed on the growing-house side so baskets can wait out a closure.",
+        "greeting": "Set the split tomatoes by my sink. Tomas can still use them if we rinse them now.",
+        "biography": "Nell runs the sinks and raised her nephew Oren after his father took a berth elsewhere. She asks Nessa Venn for the names of growers whose baskets are repeatedly left exposed."
+      },
+      "Oren Pike": {
+        "role": "Basket mender",
+        "home": "Bunk Row",
+        "work": "Wash Deck",
+        "household": "Pike",
+        "voice": "Easygoing and observant, with a sharp memory for favors.",
+        "goal": "Save enough ration stamps to buy a cradle seat and visit his father at the far end of the chain.",
+        "greeting": "That handle will go before the bottom does. Leave it here and take the one with the blue tie.",
+        "biography": "Oren keeps a stool at the dry end of his aunt Nell's deck. He gives Kit Holt first choice of worn baskets for the stair and asks Nessa Venn to weigh any repairs that change a basket's tare."
+      },
+      "Mae Pike": {
+        "role": "Ration clerk",
+        "home": "Bunk Row",
+        "work": "Common Table",
+        "household": "Pike",
+        "voice": "Courteous in public and frank once the queue clears.",
+        "goal": "Persuade the kitchens to accept payment in smaller stamp denominations so neighbors can split a bowl at the hatch.",
+        "greeting": "I've got room on the end bench. Bring your bowl over once you've paid.",
+        "biography": "Mae is Nell's sister and Oren's aunt. She compares daily meals served with harvest figures from Beren Holt and knows which crews arrive hungry after the kettles have been scraped."
+      },
+      "Della Saye": {
+        "role": "Forecaster",
+        "home": "Bunk Row",
+        "work": "Forecast Room",
+        "household": "Saye",
+        "voice": "Plain and candid about how certain she is.",
+        "goal": "Work out how much warning the chain can reliably give for squalls that build close to the ocean.",
+        "greeting": "Come to the glass. See that dark patch moving across the water? Tell me when it reaches the next frame.",
+        "biography": "Della shares a room with her sister Hett and her daughter Mina. She matches shutter reports from Jory Rusk against Hett's notes on when the end tether first took the gust."
+      },
+      "Hett Saye": {
+        "role": "Mooring watchkeeper",
+        "home": "Bunk Row",
+        "work": "Last Mooring",
+        "household": "Saye",
+        "voice": "Spare and attentive, with a habit of repeating critical details word for word.",
+        "goal": "Train two people to take the end watch so she can spend a full First Pick at the table with her family.",
+        "greeting": "Sit if you like. Keep the bell rope clear of your boots.",
+        "biography": "Hett is Della's older sister and Mina's aunt. She teaches Perrin Rusk to notice changes in the end tether and brings his questions back to Della when the weather and the load readings disagree."
+      },
+      "Mina Saye": {
+        "role": "Cradle attendant",
+        "home": "Bunk Row",
+        "work": "Cable Landing",
+        "household": "Saye",
+        "voice": "Friendly in the queue and crisp at the gate.",
+        "goal": "Win a regular seat allocation for food deliveries when a foot span closes.",
+        "greeting": "How heavy is it? If you've got the weight written down, I can see what will fit beside it.",
+        "biography": "Della's daughter keeps the cradle queue moving and records every load it carries. She uses Nessa Venn's basket weights and asks Mae Pike which kitchens still need a delivery."
+      },
+      "Els Bell": {
+        "role": "Fruit dryer",
+        "home": "Bunk Row",
+        "work": "Drying Loft Stair",
+        "household": "Bell",
+        "voice": "Lively, with a habit of offering a taste halfway through a sentence.",
+        "goal": "Put away enough sweet dried fruit for one serving per resident at the next First Pick.",
+        "greeting": "Try the thin ring first. I want to know if it still tastes of apple.",
+        "biography": "Els lives with her brother Cal and tends the racks above the stairs. Nell Pike sends her sound fruit with bruised skins, and Mae Pike helps her work out how many servings the loft can yield."
+      },
+      "Cal Bell": {
+        "role": "Bulletin compositor",
+        "home": "Bunk Row",
+        "work": "Dispatch Gallery",
+        "household": "Bell",
+        "voice": "Careful over wording and prone to reading headlines aloud under his breath.",
+        "goal": "Print a daily supper notice that gives every kitchen's available bowls and expected closing time.",
+        "greeting": "Have you come from the kitchen? I need to know whether they're serving until the evening watch or until the pot runs out.",
+        "biography": "Cal sets the morning bulletin for the cable route. His sister Els keeps him fed on late shifts, and Mina Saye brings him closure times from the landing before he locks the next sheet."
+      }
+    }
+  },
+  {
+    "groups": {
+      "Span Crew": {
+        "leader": "Hett Saye",
+        "agenda": "Train relief tenders and post reopening decisions where waiting growers and couriers can read them.",
+        "funds": 120,
+        "progress": 0,
+        "site": "Tether Gallery",
+        "project": "Both gates of Basket Bridge carry boards showing the time of the last load check and the name of the tender who cleared the crossing.",
+        "finished": false
+      },
+      "Kitchen Committee": {
+        "leader": "Mae Pike",
+        "agenda": "Keep a standard bowl at one ration stamp and make it possible for two neighbors to pay for half a bowl each.",
+        "funds": 120,
+        "progress": 0,
+        "site": "Common Table",
+        "project": "The serving hatch has paired half-bowl ladles, and the street-facing windows list the half-stamps accepted at the counter.",
+        "finished": false
+      },
+      "First Pick Seed Exchange": {
+        "leader": "Mara Venn",
+        "agenda": "Keep dated seed reserves for greenhouses that lose crops to cold snaps and share sowing records with growers.",
+        "funds": 120,
+        "progress": 0,
+        "site": "Seed Archive",
+        "project": "A bank of cork-lined drawers by the door holds folded seed packets sorted by crop, greenhouse, and harvest date.",
+        "finished": false
+      },
+      "Landing Committee": {
+        "leader": "Mina Saye",
+        "agenda": "Reserve cradle capacity for weighed food deliveries to kitchens that run short during foot-span closures.",
+        "funds": 120,
+        "progress": 0,
+        "site": "Cable Landing",
+        "project": "A covered rack inside the gate has numbered bays for outgoing baskets, with their weights and destination kitchens chalked above them.",
+        "finished": false
+      }
+    },
+    "mystery": {
+      "truth": "An old storm check required two short pulls on the bell rope from the Signal Roof after the forecast shutters closed. Hett Saye still performs the check on her way down to watch. The practice fell out of the written handover years ago.",
+      "clue": "The two strokes are always a breath apart and sound just after the shutters close, even on evenings when the end tether's telltale stays steady.",
+      "witness": "Jory Rusk",
+      "rumour": "People waiting at the Last Mooring say the bell rings twice when an unseen squall starts pulling on the end tether.",
+      "site": "Last Mooring"
+    }
+  }
+]

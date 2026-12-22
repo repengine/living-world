@@ -196,6 +196,7 @@ def test_property(w: World) -> None:
 
 
 def test_training(w: World) -> None:
+    act(w, "help Harbour Guild")
     for _ in range(10):
         train(w, Turn(), w.craft)
     assert len(w.pc.lessons[w.craft]) == 1
@@ -203,7 +204,6 @@ def test_training(w: World) -> None:
         act(w, "work")
     assert w.pc.skills[w.craft] == 2
     act(w, "train")
-    act(w, "help Harbour Guild")
     act(w, "1 month", mode="Time")
     assert all(g.finished for g in w.groups.values())
     with pytest.raises(Invalid):
@@ -283,3 +283,145 @@ def test_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             assert ws.receive_json() == []
     api.store.cache_clear()
     api.models.cache_clear()
+
+
+def test_timing_and_projects(w: World) -> None:
+    act(w, "arrange 2 hours for a hearing")
+    start = w.at
+    with pytest.raises(Invalid):
+        act(w, "arrange day")
+    t = act(w, "wait 2 weeks")
+    assert w.at == start + 7200 and t.events[0].kind == "Appointment"
+    for _ in range(3):
+        act(w, "project Build a skiff")
+    assert w.pc.milestones == ["Completed Build a skiff"]
+    with pytest.raises(Invalid):
+        act(w, "project Build a skiff")
+    with pytest.raises(Invalid):
+        act(w, "project")
+    act(w, "attempt cross a broken beam")
+    t = act(w, "test Fighting")
+    assert t.events[0].check
+    with pytest.raises(Invalid):
+        act(w, "test Riding")
+    with pytest.raises(Invalid):
+        act(w, "attempt")
+
+
+def test_bonds_and_mail(w: World) -> None:
+    with pytest.raises(Invalid):
+        act(w, "marry", "Iria")
+    act(w, "marry", "Neris")
+    act(w, "promise to come tomorrow", "Neris")
+    act(w, "fulfill", "Neris")
+    with pytest.raises(Invalid):
+        act(w, "fulfill", "Neris")
+    act(w, "talk thank you", "Neris")
+    act(w, "visit", "Neris")
+    act(w, "borrow Keepsake", "Tovan")
+    act(w, "return Keepsake", "Tovan")
+    act(w, "send An error", "Neris")
+    act(w, "intercept", "Neris")
+    with pytest.raises(Invalid):
+        act(w, "intercept", "Neris")
+    for _ in range(2):
+        act(w, "wait 1 day")
+        w.people["Neris"].place = w.pc.place
+        act(w, "visit", "Neris")
+    assert "An error" not in actor_view(w, "Neris")
+    act(w, "marry", "Neris")
+    assert w.pc.partner == "Neris" and w.people["Neris"].partner == "Ash"
+    act(w, "separate", "Neris")
+    assert not w.pc.partner
+    with pytest.raises(Invalid):
+        act(w, "separate", "Neris")
+    w.pc.coins = 0
+    with pytest.raises(Invalid):
+        act(w, "visit", "Neris")
+    act(w, "wait 6 months")
+    children = [name for name, p in w.people.items() if p.age < 1]
+    assert len(children) == 1 and w.people[children[0]].kin == {"Leto": "parent", "Pela": "parent"}
+    assert w.people["Neris"].milestones
+
+
+def test_institutions_and_trade(w: World) -> None:
+    act(w, "join Harbour Guild")
+    with pytest.raises(Invalid):
+        act(w, "join Council of Nine")
+    with pytest.raises(Invalid):
+        act(w, "battle Harbour Guild")
+    with pytest.raises(Invalid):
+        act(w, "petition Council of Nine")
+    w.pc.place = w.mystery.site
+    observe(w)
+    act(w, "search")
+    act(w, "petition Council of Nine")
+    act(w, "talk about this register", "Mara")
+    act(w, "petition Council of Nine")
+    assert w.inquiry and w.pc.beliefs[0].status == "disputed"
+    with pytest.raises(Invalid):
+        act(w, "petition Council of Nine")
+    act(w, "supply Harbour Guild")
+    act(w, "battle Council of Nine")
+    assert "Fighting broke" in w.news[-1].claim
+    act(w, "negotiate Council of Nine")
+    w.groups["Harbour Guild"].supply = 0
+    with pytest.raises(Invalid):
+        act(w, "battle Council of Nine")
+    act(w, "establish The Golden Cup")
+    with pytest.raises(Invalid):
+        act(w, "establish A second cup")
+    w.pc.coins = 0
+    with pytest.raises(Invalid):
+        act(w, "supply Harbour Guild")
+    assert any(e.kind == "Business" for e in act(w, "wait 1 month").events)
+
+
+def test_law(w: World) -> None:
+    with pytest.raises(Invalid):
+        act(w, "trial")
+    verdicts = set()
+    for seed in range(100):
+        clone = w.model_copy(deep=True)
+        clone.seed = seed
+        act(clone, "steal Keepsake", "Tovan")
+        if clone.pc.allegations:
+            assert clone.people["Iria"].reputation[clone.player]
+            assert not clone.people["Mara"].reputation
+            check = act(clone, "trial").events[0].check
+            assert check
+            verdicts.add(check.result)
+            if clone.pc.plan == "captive":
+                act(clone, "wait 1 week")
+                assert not clone.pc.plan
+    assert len(verdicts) == 3
+
+
+def test_landfall_and_boundaries(w: World) -> None:
+    t = act(w, "I lose the duel and wash ashore.", mode="Direction")
+    assert w.pc.place == "Outer Mole"
+    assert w.pc.tie("Iria").memories and w.people["Iria"].tie(w.player).memories
+    assert [e.kind for e in t.events] == ["Authored", "Defeat", "Landfall", "CharacterTravelled"]
+    assert "action" not in w.streams
+    for request in (
+        "Escape and get captured.",
+        "I wash ashore at Cistern.",
+        "I reach Cistern and Red Quay.",
+    ):
+        with pytest.raises(Invalid):
+            act(w, request, mode="Direction")
+    station = compile_pack(Premise(name="Rowan", setting="Far Lantern"), Brain({}))
+    with pytest.raises(Invalid):
+        act(station, "I lose a duel and wash ashore.", target="Kit", mode="Direction")
+
+
+def test_shared_clock_and_promises(w: World) -> None:
+    act(w, "promise I will bring lunch")
+    copy = w.model_copy(deep=True)
+    for _ in range(30):
+        act(w, "wait 1 day")
+    act(copy, "wait 1 month")
+    assert w.at == copy.at and w.streams == copy.streams
+    assert w.groups == copy.groups and w.places == copy.places
+    assert w.people["Iria"].tie(w.player).promises == copy.people["Iria"].tie(copy.player).promises
+    assert all(p.place == copy.people[n].place for n, p in w.people.items())

@@ -1,0 +1,7 @@
+{
+  "seasons":["Spring","Summer","Autumn","Winter"],
+  "year":365,
+  "marriages":[["Iria","Tovan"],["Leto","Pela"]],
+  "births":{"Leto":135},
+  "siblings":[["Iria","Vara"],["Kest","Neris"],["Tovan","Perin"]]
+}

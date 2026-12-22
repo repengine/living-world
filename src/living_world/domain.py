@@ -52,6 +52,7 @@ class Place(Record):
     routes: dict[str, int] = {}
     district: str = ""
     restricted: bool = False
+    shore: bool = False
 
 
 class Report(Record):
@@ -100,6 +101,17 @@ class Person(Record):
     known: list[str] = []
     visited: list[str] = []
     plan: str = ""
+    experiences: list[str] = []
+    projects: dict[str, int] = {}
+    kin: dict[str, str] = {}
+    partner: str = ""
+    personal_progress: int = 0
+    milestones: list[str] = []
+    calendar: dict[str, int] = {}
+    reputation: dict[str, list[str]] = {}
+    allegations: list[str] = []
+    business: str = ""
+    membership: str = ""
 
     def tie(self, name: str) -> Tie:
         return self.ties.setdefault(name, Tie())
@@ -113,6 +125,10 @@ class Group(Record):
     site: str
     project: str
     finished: bool = False
+    supply: int = 2
+    morale: int = 2
+    strength: int = 4
+    truces: list[str] = []
 
 
 class Item(Record):
@@ -183,6 +199,17 @@ class Setting(Record):
                 not {p.place, p.home, p.work} <= seen
                 or name in p.ties
                 or not p.ties.keys() <= self.people.keys()
+                or not set(p.known) <= self.people.keys()
+                or name in p.known
+                or not p.kin.keys() <= self.people.keys()
+                or (
+                    p.partner
+                    and (
+                        p.partner == name
+                        or p.partner not in self.people
+                        or self.people[p.partner].partner != name
+                    )
+                )
                 or any(not 0 <= v <= 4 for v in p.skills.values())
             ):
                 raise ValueError("Invalid resident")
@@ -206,6 +233,12 @@ class World(Setting):
     models: dict[str, str] = {}
     lived_days: int = 0
     ended: bool = False
+    year_days: int = Field(default=365, ge=30, le=1000)
+    season_names: list[str] = ["Spring", "Summer", "Autumn", "Winter"]
+    births: dict[str, int] = {}
+    stock: int = 20
+    inquiry: bool = False
+    prices: dict[str, int] = {"treatment": 2, "rent": 5, "shift": 3}
 
     @property
     def pc(self) -> Person:
@@ -217,6 +250,7 @@ class World(Setting):
 
 
 class Check(Record):
+    marker: Literal["resolved-by-engine"] = "resolved-by-engine"
     expression: str
     trigger: str
     input: dict[str, int]
@@ -225,6 +259,9 @@ class Check(Record):
     total: int
     result: Literal["success", "cost", "setback"]
     delta: str
+
+    def summary(self) -> dict[str, object]:
+        return self.model_dump(include={"marker", "trigger", "total", "result", "delta"})
 
 
 class Event(Record):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -19,6 +20,7 @@ from .providers import Brain, Line, Unavailable
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY, title TEXT, parent TEXT, base INTEGER);
 CREATE TABLE IF NOT EXISTS history(branch TEXT,rev INTEGER, actor TEXT,at INTEGER,world BLOB,turn BLOB,cmd TEXT,answers TEXT,checksum TEXT,op TEXT,PRIMARY KEY(branch,rev),UNIQUE(branch,op));
+CREATE TABLE IF NOT EXISTS resolved(job TEXT PRIMARY KEY,world BLOB,turn BLOB,answers TEXT);
 CREATE TABLE IF NOT EXISTS marks(branch TEXT,rev INTEGER,label TEXT,PRIMARY KEY(branch,rev,label));
 CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY,input TEXT,world BLOB);
 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,branch TEXT,input TEXT,paused INTEGER DEFAULT 0);
@@ -100,7 +102,15 @@ class Store:
             row = db.execute("SELECT branch,input FROM jobs WHERE id=?", (job,)).fetchone()
         if not row:
             raise Invalid("No unfinished job.")
+        if row[0]:
+            c = Command.model_validate_json(row[1])
+            with self.connect() as db:
+                if self.latest(db, row[0])["rev"] != c.revision:
+                    self.finish(job)
+                    raise Conflict("An intervening turn superseded this job.")
         self.pause(job, False)
+        if job.startswith("opening:"):
+            return self.approve(job[8:])
         if not row[0]:
             return self.preview(Premise.model_validate_json(row[1]), job)
         return self.command(row[0], Command.model_validate_json(row[1]))
@@ -120,8 +130,6 @@ class Store:
             with self.connect() as db:
                 db.execute("INSERT OR IGNORE INTO drafts VALUES(?,?,?)", (job, raw, pack(w)))
         finally:
-            import sys
-
             if not isinstance(sys.exception(), Unavailable):
                 self.finish(job)
         return dict(
@@ -138,6 +146,8 @@ class Store:
     def finish(self, job: str) -> None:
         with self.connect() as db:
             db.execute("DELETE FROM jobs WHERE id=?", (job,))
+            db.execute("DELETE FROM resolved WHERE job=?", (job,))
+            db.execute("DELETE FROM replies WHERE job=?", (job,))
 
     def approve(self, draft: str) -> dict[str, object]:
         with self.connect() as db:
@@ -164,9 +174,18 @@ class Store:
                     "",
                 ),
             )
-            present(w, t, self.brain("opening:" + draft, w.models), "Scene")
+            job = "opening:" + draft
+            self.begin(job, "", draft)
+            brain = self.brain(job, w.models)
+            present(w, t, brain, "Scene")
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM branches WHERE id=?", (draft,)).fetchone():
+                return self.view(draft)
             db.execute("INSERT INTO branches VALUES(?,?,NULL,NULL)", (draft, w.title))
-            self.append(db, draft, 0, w, t, None, {})
+            self.append(db, draft, 0, w, t, None, brain.used)
+            db.execute("DELETE FROM jobs WHERE id=?", (job,))
+            db.execute("DELETE FROM resolved WHERE job=?", (job,))
+            db.execute("DELETE FROM replies WHERE job=?", (job,))
         return self.view(draft)
 
     def append(
@@ -258,7 +277,20 @@ class Store:
         self.begin(job, branch, raw)
         try:
             b = self.brain(job, w.models if c.models is None else c.models)
-            t = play(w, c, b)
+            with self.connect() as db:
+                resolved = db.execute("SELECT * FROM resolved WHERE job=?", (job,)).fetchone()
+            if resolved:
+                w = unpack(resolved["world"])
+                t = Turn.model_validate_json(zlib.decompress(resolved["turn"]))
+                b.used.update(json.loads(resolved["answers"]))
+            else:
+                t = play(w, c, b)
+                # Freeze the rolled result before narration, even if the client dies.
+                with self.connect() as db:
+                    db.execute(
+                        "INSERT OR IGNORE INTO resolved VALUES(?,?,?,?)",
+                        (job, pack(w), pack(t), json.dumps(b.used)),
+                    )
             present(w, t, b, c.pace)
             with self.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
@@ -271,6 +303,8 @@ class Store:
                         (branch, c.revision, "Before " + c.text[:48]),
                     )
                 db.execute("DELETE FROM jobs WHERE id=?", (job,))
+                db.execute("DELETE FROM resolved WHERE job=?", (job,))
+                db.execute("DELETE FROM replies WHERE job=?", (job,))
         except (ValueError, Conflict):
             self.finish(job)
             raise
@@ -337,7 +371,7 @@ class Store:
                     present(w, turn, b, c.pace)
                     if turn != Turn.model_validate_json(zlib.decompress(row["turn"])):
                         raise Invalid("Event divergence.")
-                if digest(w) != row["checksum"]:
+                if digest(w) != row["checksum"] or digest(unpack(row["world"])) != row["checksum"]:
                     raise Invalid("State divergence.")
                 last = row["rev"]
             return last

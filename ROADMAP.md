@@ -2,170 +2,172 @@
 
 Each phase depends on its predecessor. A checked phase requires the test and play evidence below. Development may explore later features before their formal acceptance.
 
+The foundations through Phase 5 are playable. Live verification of the second subscription client is the next acceptance gate. Later phases have working features and open play scenarios. A checked task records only the stated evidence.
+
 ## Phase 0 — Initialization [Complete]
 
 Preserve the previous game and isolate new work.
 
 - [x] Commit, branch and establish separate tools.
-- [x] Verify with the following check — Clean project status and independent install.
-- [x] Accept after the play scenario passes — Inspect the independent V4 installation and branch.
+- [x] Clean project status and independent install.
+- [x] Play through this scenario — Inspect the independent V4 installation and branch.
 
 ## Phase 1 — Design [Complete]
 
 Give contributors one current design.
 
 - [x] Write the constitution, design handbook and phase plan.
-- [x] Verify with the following check — Validate all handbook links and numbered phases.
-- [x] Accept after the play scenario passes — Trace a conversation and a month away through the design.
+- [x] Validate all handbook links and numbered phases.
+- [x] Play through this scenario — Trace a conversation and a month away through the design.
 
-## Phase 2 — Foundation [Active]
+## Phase 2 — Foundation [Complete]
 
 Start a local game.
 
-- [ ] Configure Python, web, CI and server.
-- [ ] Verify with the following check — Install locked dependencies, lint and typecheck.
-- [ ] Accept after the play scenario passes — Open the application on port 8643.
+- [x] Configure Python, web, CI and server.
+- [x] Install locked dependencies, lint and typecheck.
+- [x] Play through this scenario — Open the application on port 8643.
 
-## Phase 3 — Persistence [Planned]
+## Phase 3 — Persistence [Complete]
 
 Recover a life in progress.
 
-- [ ] Journal commands, checkpoint, fork and replay.
-- [ ] Verify with the following check — Compare restored records and reject stale writes.
-- [ ] Accept after the play scenario passes — Return to an earlier evening without losing tomorrow.
+- [x] Journal commands, checkpoint, fork and replay.
+- [x] Compare restored records and reject stale writes.
+- [x] Play through this scenario — Return to an earlier evening without losing tomorrow.
 
-## Phase 4 — World [Planned]
+## Phase 4 — World [Complete]
 
 Give objects and people a physical place.
 
-- [ ] Model people, places, custody and time.
-- [ ] Verify with the following check — Validate routes and ownership.
-- [ ] Accept after the play scenario passes — Leave a familiar room and come back.
+- [x] Model people, places, custody and time.
+- [x] Validate routes and ownership.
+- [x] Play through this scenario — Leave a familiar room and come back.
 
-## Phase 5 — Mechanics [Planned]
+## Phase 5 — Mechanics [Complete]
 
 Make risky outcomes fair.
 
-- [ ] Bind stakes, roll and log.
-- [ ] Verify with the following check — Test all bands, streams and deterministic replay.
-- [ ] Accept after the play scenario passes — Open the log after a difficult attempt.
+- [x] Bind stakes, roll and log.
+- [x] Test all bands, streams and deterministic replay.
+- [x] Play through this scenario — Open the log after a difficult attempt.
 
-## Phase 6 — Providers [Planned]
+## Phase 6 — Providers [Active]
 
 Choose intelligence per role.
 
-- [ ] Implement isolated CLI calls and recovery.
-- [ ] Verify with the following check — Test unavailable, malformed and interrupted calls.
-- [ ] Accept after the play scenario passes — Resume a paused AI job with both live clients.
+- [x] Implement isolated CLI calls and recovery.
+- [x] Test unavailable, malformed and interrupted calls.
+- [ ] Play through this scenario — Resume a paused AI job with both live clients.
 
-## Phase 7 — First scene [Planned]
+## Phase 7 — First scene [In progress]
 
 Make a playable encounter.
 
-- [ ] Connect commands, dialogue, prose and storage.
-- [ ] Verify with the following check — Browser test and live reading.
-- [ ] Accept after the play scenario passes — Talk, promise, leave, restore and return.
+- [x] Connect commands, dialogue, prose and storage.
+- [x] Browser test and live reading.
+- [ ] Play through this scenario — Talk, promise, leave, restore and return.
 
-## Phase 8 — Cognition [Planned]
+## Phase 8 — Cognition [In progress]
 
 Give people independent motives.
 
-- [ ] Model identity, disposition, memory and action.
-- [ ] Verify with the following check — Check distinct decisions from different beliefs.
-- [ ] Accept after the play scenario passes — Meet someone pursuing a private goal.
+- [x] Model identity, disposition, memory and action.
+- [ ] Check distinct decisions from different beliefs.
+- [ ] Play through this scenario — Meet someone pursuing a private goal.
 
-## Phase 9 — Simulation [Planned]
+## Phase 9 — Simulation [In progress]
 
 Let the world move.
 
-- [ ] Advance routines, appointments, agents and travel.
-- [ ] Verify with the following check — Compare stepped and uninterrupted time.
-- [ ] Accept after the play scenario passes — Leave for a month and inspect the changes.
+- [x] Advance routines, appointments, agents and travel.
+- [x] Compare stepped and uninterrupted time.
+- [ ] Play through this scenario — Leave for a month and inspect the changes.
 
-## Phase 10 — Knowledge [Planned]
+## Phase 10 — Knowledge [In progress]
 
 Make discovery and relationships matter.
 
-- [ ] Route reports, evidence, trust and recollections.
-- [ ] Verify with the following check — Test secrets, rumours and delayed letters.
-- [ ] Accept after the play scenario passes — Resolve an old promise and investigate a false claim.
+- [x] Route reports, evidence, trust and recollections.
+- [x] Test secrets, rumours and delayed letters.
+- [ ] Play through this scenario — Resolve an old promise and investigate a false claim.
 
-## Phase 11 — Conflict [Planned]
+## Phase 11 — Conflict [In progress]
 
 Survive and grow.
 
-- [ ] Implement injury, treatment, training and defeat.
-- [ ] Verify with the following check — Test limits, mortality and progression.
-- [ ] Accept after the play scenario passes — Lose a duel and learn another trade.
+- [x] Implement injury, treatment, training and defeat.
+- [x] Test limits, mortality and progression.
+- [ ] Play through this scenario — Lose a duel and learn another trade.
 
-## Phase 12 — Society [Planned]
+## Phase 12 — Society [In progress]
 
 Support everyday life.
 
-- [ ] Implement employment, institutions and property.
-- [ ] Verify with the following check — Check resource conservation and faction plans.
-- [ ] Accept after the play scenario passes — Rent a room and work during a crisis.
+- [x] Implement employment, institutions and property.
+- [ ] Check resource conservation and faction plans.
+- [ ] Play through this scenario — Rent a room and work during a crisis.
 
-## Phase 13 — Veyra [Planned]
+## Phase 13 — Veyra [In progress]
 
 Sustain a city campaign.
 
-- [ ] Author and integrate households, secrets and districts.
-- [ ] Verify with the following check — Validate cast, graph and opportunities.
-- [ ] Accept after the play scenario passes — Play a month as an apprentice.
+- [x] Author and integrate households, secrets and districts.
+- [x] Validate cast, graph and opportunities.
+- [ ] Play through this scenario — Play a month as an apprentice.
 
-## Phase 14 — Narration [Planned]
+## Phase 14 — Narration [In progress]
 
 Allow quiet moments and author control.
 
-- [ ] Separate voice, pacing, direction and planning.
-- [ ] Verify with the following check — Test boundaries and player agency.
-- [ ] Accept after the play scenario passes — Direct an escape, then have a short conversation.
+- [x] Separate voice, pacing, direction and planning.
+- [x] Test boundaries and player agency.
+- [ ] Play through this scenario — Direct an escape, then have a short conversation.
 
-## Phase 15 — Workspace [Planned]
+## Phase 15 — Workspace [In progress]
 
 Explore without spoilers.
 
-- [ ] Build player panels and mobile controls.
-- [ ] Verify with the following check — Browser test keyboard, viewport and projections.
-- [ ] Accept after the play scenario passes — Find a person, inspect a debt and read a letter.
+- [x] Build player panels and mobile controls.
+- [x] Browser test keyboard, viewport and projections.
+- [ ] Play through this scenario — Find a person, inspect a debt and read a letter.
 
-## Phase 16 — Creation [Planned]
+## Phase 16 — Creation [In progress]
 
 Play a personal premise.
 
-- [ ] Generate, validate, approve and expand worlds.
-- [ ] Verify with the following check — Test resumability and lore conflicts.
-- [ ] Accept after the play scenario passes — Start a custom campaign from both entry paths.
+- [x] Generate, validate, approve and expand worlds.
+- [ ] Test resumability and lore conflicts.
+- [ ] Play through this scenario — Start a custom campaign from both entry paths.
 
-## Phase 17 — Genres [Planned]
+## Phase 17 — Genres [In progress]
 
 Travel beyond fantasy.
 
-- [ ] Author a station and configurable powers.
-- [ ] Verify with the following check — Run identical domain scenarios in both settings.
-- [ ] Accept after the play scenario passes — Solve a maintenance dispute aboard a station.
+- [x] Author a station and configurable powers.
+- [x] Run identical domain scenarios in both settings.
+- [ ] Play through this scenario — Solve a maintenance dispute aboard a station.
 
-## Phase 18 — Long lives [Planned]
+## Phase 18 — Long lives [In progress]
 
 Keep playing after loss.
 
-- [ ] Implement family, age, inheritance and succession.
-- [ ] Verify with the following check — Exercise a decade and alternate protagonists.
-- [ ] Accept after the play scenario passes — Continue after a death with distinct memories.
+- [x] Implement family, age, inheritance and succession.
+- [x] Exercise a decade and alternate protagonists.
+- [ ] Play through this scenario — Continue after a death with distinct memories.
 
-## Phase 19 — Reliability [Planned]
+## Phase 19 — Reliability [In progress]
 
 Return confidently after interruption.
 
 - [ ] Harden recovery, pacing, art and performance.
-- [ ] Verify with the following check — Inject provider and database faults.
-- [ ] Accept after the play scenario passes — Interrupt winter, reconnect and finish it.
+- [ ] Inject provider and database faults.
+- [ ] Play through this scenario — Interrupt winter, reconnect and finish it.
 
-## Phase 20 — Release [Planned]
+## Phase 20 — Release [In progress]
 
 Verify the full experience.
 
 - [ ] Run extended campaigns and clean release checks.
-- [ ] Verify with the following check — Replay every recorded run and review prose.
-- [ ] Accept after the play scenario passes — Complete all cases in docs/acceptance/campaigns.md.
+- [ ] Replay every recorded run and review prose.
+- [ ] Play through this scenario — Complete all cases in docs/acceptance/campaigns.md.

@@ -21,6 +21,7 @@ from .domain import (
 )
 from .mechanics import draw
 from .providers import Brain, Line
+from .society import Traditions, initialize
 
 
 class Atlas(Record):
@@ -32,6 +33,7 @@ class Atlas(Record):
     effect: str
     festival: str
     locations: dict[str, str] = Field(min_length=20, max_length=34)
+    shores: list[str] = []
 
 
 class Resident(Record):
@@ -43,6 +45,7 @@ class Resident(Record):
     goal: str
     greeting: str
     biography: str
+    appearance: str = ""
 
 
 class Cast(Record):
@@ -96,6 +99,11 @@ def compile_pack(p: Premise, b: Brain) -> World:
     places = {
         n: Place(detail=d, district=sites[(i // 5) * 5]) for i, (n, d) in enumerate(details.items())
     }
+    shores = atlas.shores if custom else ([] if station else ["Red Quay", "Outer Mole", "North Ferry"])
+    for shore in shores:
+        if shore not in places:
+            raise Invalid("A shoreline lies outside the supplied map.")
+        places[shore].shore = True
     for i, n in enumerate(sites):
         for dest, minutes in [(sites[(i + 1) % len(sites)], 10), (sites[(i + 5) % len(sites)], 25)]:
             places[n].routes[dest] = minutes
@@ -122,6 +130,7 @@ def compile_pack(p: Premise, b: Brain) -> World:
                 voice=entry.voice,
                 greeting=entry.greeting,
                 history=entry.biography,
+                appearance=entry.appearance,
             )
         politics = b.ask(
             "Architect",
@@ -144,6 +153,9 @@ def compile_pack(p: Premise, b: Brain) -> World:
                 greeting=hello,
                 history=f"Of the {family} household, working at {sites[int(work)]}.",
             )
+        for entry_line in (ROOT / "settings" / f"{pack}-appearances.txt").read_text().splitlines():
+            resident, appearance = entry_line.split("|", 1)
+            people[resident].appearance = appearance
         for row in sections[2].splitlines():
             group, leader, agenda, site, project = row.split("|")
             groups[group] = Group(leader=leader, agenda=agenda, site=sites[int(site)], project=project)
@@ -211,6 +223,10 @@ def compile_pack(p: Premise, b: Brain) -> World:
         rules=Rules.model_validate_json((ROOT / "rules/core.json").read_text()),
         models=p.models,
     )
+    if not custom:
+        initialize(
+            w, Traditions.model_validate_json((ROOT / "settings" / f"{pack}-life.json").read_text())
+        )
     for a in w.people.values():
         a.coins += draw(w, "creation", 6)
         a.beliefs.append(
