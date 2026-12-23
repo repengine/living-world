@@ -446,6 +446,8 @@ def inquiry(w: World, text: str) -> str:
         return f"The spring holds {spring.stock} of {spring.limit} measures. {rule} {info}" + (
             f" You can try {options}." if options else ""
         )
+    if "clothes" in lower or "clothing" in lower:
+        return f"Your clothes are at {p.clothing.condition}/{p.clothing.original}. You can repair clothes with one cloth and two hours. Worn clothes leave you exposed in frost."
     if "roof" in lower or "shelter" in lower:
         roof = w.economy.assets.get(p.home + " roof")
         if not roof or p.away or p.name in w.travel or roof.town != p.town:
@@ -661,7 +663,7 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
     if mapped == "ship" and tail.endswith(" outside"):
         target = "outside"
         tail = tail.removesuffix(" outside")
-    if mapped in social.VERBS | {
+    if (mapped == "repair" and tail.startswith("clothes")) or mapped in social.VERBS | {
         "carry",
         "provide",
         "explain",
@@ -828,6 +830,8 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
                 "repair",
                 "buy",
                 "fulfill",
+                "care",
+                "provide",
                 "give",
             }:
                 raise Invalid("Name familiar work, food, repairs, purchases or an explicit transfer.")

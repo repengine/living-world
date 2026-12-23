@@ -208,6 +208,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
         if p.home in e.homes and e.homes[p.home].town == p.town:
             groups.setdefault(p.home, []).append(n)
     shelter.weather(w, groups)
+    shelter.exposure(w)
     freight.receive(w)
     for town, residents in by_town.items():
         m = e.markets[town]
@@ -256,12 +257,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
                 p = w.people[n]
                 if not p.alive or n == w.player:
                     continue
-                if (
-                    p.coins > 22
-                    and stock["cloth"]
-                    and exchange.spot(w, n, "cloth", 1, True, routine=True)
-                ):
-                    consume(w, n, "cloth", 1)
                 if p.inventory.get("grain", 0) > 40:
                     exchange.spot(
                         w, n, "grain", min(14, p.inventory["grain"] - 40), False, routine=True
@@ -363,7 +358,9 @@ def perform(
         w.emit(n, "rations", f"{n} set aside {units} meals a day.", changes={"portions": units})
     elif verb == "repair":
         if w.edition == "E2" and item in {"roof", p.home + " roof"}:
-            shelter.mend(w, n)
+            shelter.mend(w, n, batch=batch, charged=charged)
+        elif item == "clothes":
+            shelter.clothe(w, n, target or n, batch, charged)
         else:
             production.mend(w, n, item, n)
     elif verb == "salvage":
@@ -399,6 +396,18 @@ def report(w: World) -> dict[str, object]:
     e = w.economy
     return {
         "towns": {town: market(w, town) for town in w.towns},
+        "workday": {
+            label: {t: row.model_dump() for t, row in stage.items()}
+            for label, stage in (
+                ("previous opening", e.previous_morning),
+                ("previous close before renewal", e.closing),
+                ("before meals", e.before_meals),
+                ("after settlement", e.after),
+                ("current opening", e.morning),
+            )
+        },
+        "access": {n: row.model_dump() for n, row in e.exposures.items()},
+        "dependent care": {n: c.model_dump() for n, c in w.care_plans.items()},
         "totals": totals(w),
         "opening": dict(e.opening),
         "created": dict(e.produced),

@@ -16,7 +16,9 @@ from . import (
     plans,
     politics,
     provision,
+    shelter,
     social,
+    survival,
     water,
 )
 from .decisions import Ask, disabled
@@ -61,6 +63,9 @@ def deliver(w: World, t: Task) -> None:
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
     else:
+        if t.verb == "supervise":
+            kin.care(w, n, t.target, supervision=True, hours=t.units, charged=t.charged)
+            return
         if t.verb == "seek meals":
             dependents.request(w, t)
             return
@@ -226,7 +231,10 @@ def _start_order(w: World, t: Task) -> None:
         )
         return
     t.scheduled = True
-    begin(w, t)
+    try:
+        begin(w, t)
+    except Invalid as exc:
+        w.emit(n, "missed order", f"You could not begin {t.verb}. {exc}", causes=[t.cause], urgent=True)
 
 
 def _execute(w: World, t: Task) -> None:
@@ -234,11 +242,20 @@ def _execute(w: World, t: Task) -> None:
     activities.release(w, t)
     try:
         activities.validate(w, t)
+        if t.limit and t.verb == "buy" and w.economy.markets[t.town].prices[t.item] > t.limit:
+            raise Invalid("The posted price exceeds the amount set aside.")
         deliver(w, t)
         if t.verb == "buy" and t.follow:
             begin(
                 w,
-                Task(actor=t.actor, verb="repair", item=t.follow, decision=t.decision, cause=w.serial),
+                Task(
+                    actor=t.actor,
+                    verb="repair",
+                    item=t.follow,
+                    target=t.target,
+                    decision=t.decision,
+                    cause=w.serial,
+                ),
             )
         elif t.decision and (focus := w.people[t.actor].focus) and focus.source == t.decision:
             focus.status = "acted"
@@ -347,6 +364,7 @@ def _day(w: World, ask: Ask) -> None:
     for task in w.tasks.values():
         if task.batch:
             activities.account_time(w, task)
+    survival.marker(w, close=True)
     for p in w.people.values():
         if p.alive:
             p.labor = 0 if p.name in w.civic.imprisoned else 8
@@ -392,13 +410,16 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         raise Invalid("Time must advance.")
     if w.ended or w.player and not w.people[w.player].alive:
         raise Invalid("Choose how this story continues.")
+    if not w.economy.morning:
+        survival.marker(w)
     while w.at < until and not w.stopping:
         midnight = (w.day + 1) * DAY
         shift = next(
             (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
         )
         collection = next(
-            (w.day * DAY + hour * H for hour in (4, 5, 16, 20) if w.at % DAY < hour * H), midnight
+            (w.day * DAY + hour * H for hour in (1, 3, 4, 5, 14, 16, 20) if w.at % DAY < hour * H),
+            midnight,
         )
         c = w.civic
         at = min(
@@ -446,8 +467,13 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             politics.combat(w, c.army)
         if at == midnight:
             _day(w, ask)
+            survival.marker(w)
         elif at == collection:
-            if at % DAY in {4 * H, 16 * H}:
+            if at % DAY in {H, 14 * H}:
+                dependents.rounds(w)
+            elif at % DAY == 3 * H:
+                shelter.upkeep(w)
+            elif at % DAY in {4 * H, 16 * H}:
                 dependents.review(w, ask)
             else:
                 water.rounds(w, at % DAY == 5 * H)

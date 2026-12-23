@@ -1,9 +1,8 @@
-"""E2. Occupied houses weather, residents notice, then rain can reach the stores."""
+"""Occupied houses and clothing weather. Protection, purchases and repairs each have costs."""
 
 from ..domain.accounts import consume, increase
-from ..domain.resources import Asset
-from ..domain.state import DAY, Invalid, World
-from .exchange import spot
+from ..domain.resources import Asset, Batch
+from ..domain.state import DAY, Invalid, Task, World
 from .production import can_work, learn
 
 
@@ -25,7 +24,7 @@ def build(w: World, label: str, n: str) -> None:
     )
 
 
-def mend(w: World, n: str, *, members: list[str] | None = None) -> bool:
+def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> None:
     p = w.people[n]
     e = w.economy
     roof = e.assets.get(p.home + " roof")
@@ -35,33 +34,25 @@ def mend(w: World, n: str, *, members: list[str] | None = None) -> bool:
         or roof.town != p.town
         or roof.condition >= roof.original
         or not can_work(w, n)
-        or p.labor < 2
+        or p.labor < 2 - charged
+        or batch is not None
+        and batch.station != p.home + " roof"
     ):
         raise Invalid("Choose a damaged roof where you live and leave two hours free")
-    if p.inventory.get("boards", 0):
-        item, qty = "boards", 1
-    else:
-        item, qty = "wood", 2
-        short = max(0, qty - p.inventory.get(item, 0))
-        if short and members is not None:
-            price = e.markets[p.town].prices[item]
-            if p.coins - short * price < 6 or e.stock[p.town + " market"][item] < short:
-                return False
-            spot(w, n, item, short, True, routine=True)
+    item, qty = next(iter(batch.inputs.items())) if batch else roofing(w, n)
     consume(w, n, item, qty)
-    p.labor -= 2
+    p.labor -= 2 - charged
     skill = max(p.skills.get("build", 0), p.skills.get("repair", 0))
     previous = roof.condition
     roof.quality = skill + (2 if item == "boards" else 0)
     roof.maker = n
     roof.condition = roof.original = max(previous + 1, 20 + 5 * roof.quality)
     increase(e.work, "roof", 2)
-    if members is None:
-        members = [
-            k
-            for k in w.living()
-            if w.people[k].home == p.home and w.people[k].town == p.town and k not in w.travel
-        ]
+    members = [
+        k
+        for k in w.living()
+        if w.people[k].home == p.home and w.people[k].town == p.town and k not in w.travel
+    ]
     roof.source = w.emit(
         n,
         "roof repair",
@@ -71,7 +62,6 @@ def mend(w: World, n: str, *, members: list[str] | None = None) -> bool:
         changes={item: -qty, "hours": -2, "condition": roof.condition - previous},
     )
     learn(w, n, "repair", "roof with " + item, 2, cause=roof.source)
-    return True
 
 
 def weather(w: World, groups: dict[str, list[str]]) -> None:
@@ -89,20 +79,6 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
         if not present:
             continue
         witness = present[0]
-        if roof.condition <= 4:
-            for k in present:
-                p = w.people[k]
-                if (
-                    k != w.player
-                    and k not in w.tasks
-                    and p.age >= 18
-                    and can_work(w, k)
-                    and p.labor >= 2
-                    and (k == home.delegate or e.extra_shift.get(k, False))
-                    and p.traits.get("diligence", 50) >= 10 * roof.condition
-                    and mend(w, k, members=present)
-                ):
-                    break
         if sky == "storm" and roof.condition:
             roof.condition -= 1
             if roof.condition in {4, 0}:
@@ -145,3 +121,233 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                 causes=[roof.source],
                 changes={"food": -waste, "water": -storage, "hours": -hours},
             )
+
+
+def roofing(w: World, n: str) -> tuple[str, int]:
+    return ("boards", 1) if w.people[n].inventory.get("boards", 0) else ("wood", 2)
+
+
+def _can_clothe(w: World, n: str, who: str) -> bool:
+    from .kin import near
+
+    return who == n or (
+        who in w.people
+        and who != w.player
+        and w.people[who].age < 18
+        and w.people[who].guardian == n
+        and near(w, n, who)
+        and who not in w.civic.imprisoned
+    )
+
+
+def repair_plan(w: World, t: Task) -> Batch:
+    n = t.actor
+    p = w.people[n]
+    if not can_work(w, n) or p.labor < 2:
+        raise Invalid("Set aside two hours for repairs.")
+    if t.item == "clothes":
+        who = t.target or n
+        if not _can_clothe(w, n, who):
+            raise Invalid("Choose your clothes or those of a dependent here.")
+        garment = w.people[who].clothing
+        if garment.condition == garment.original:
+            raise Invalid("These clothes are still in good order.")
+        place = "clothing:" + who
+        materials = {"cloth": 1}
+        rank = max(p.skills.get("weave", 0), p.skills.get("sew", 0))
+    else:
+        place = p.home + " roof"
+        roof = w.economy.assets.get(place)
+        if not roof or roof.town != p.town or roof.condition >= roof.original:
+            raise Invalid("Choose a damaged roof where you live.")
+        item, units = roofing(w, n)
+        materials = {item: units}
+        rank = max(p.skills.get("build", 0), p.skills.get("repair", 0))
+    return Batch(
+        worker=n,
+        skill="repair",
+        account=n,
+        town=p.town,
+        hours=2,
+        rank=rank,
+        improvised=False,
+        detail=t.item,
+        inputs=materials,
+        station=place,
+    )
+
+
+def clothe(w: World, n: str, who: str, batch: Batch | None, charged: int) -> None:
+    p = w.people[n]
+    if (
+        not batch
+        or batch.station != "clothing:" + who
+        or not _can_clothe(w, n, who)
+        or p.labor < 2 - charged
+    ):
+        raise Invalid("Clothing, time or recipient is unavailable.")
+    garment = w.people[who].clothing
+    if garment.condition >= garment.original:
+        raise Invalid("The garment has already been renewed.")
+    consume(w, n, "cloth", 1)
+    p.labor -= 2 - charged
+    previous = garment.condition
+    garment.maker = n
+    garment.condition = garment.original = max(previous + 1, 180 + 30 * batch.rank)
+    garment.obstacle = ""
+    increase(w.economy.work, "sew", 2)
+    garment.source = w.emit(
+        n,
+        "clothing repair",
+        f"{n} lined and patched clothing for {who}.",
+        audience=[n, who],
+        changes={"cloth": -1, "hours": -2, "condition": garment.condition - previous},
+        causes=[garment.source, garment.warning],
+    )
+    learn(w, n, "sew", "patch and line clothing", 2, cause=garment.source)
+
+
+def arrange(w: World, n: str, item: str, who: str) -> bool:
+    from .clock import begin
+
+    p = w.people[n]
+    if n == w.player or n in w.suspended or not can_work(w, n) or p.labor < 2:
+        return False
+    t = Task(actor=n, verb="repair", item=item, target=who if item == "clothes" else "")
+    b = repair_plan(w, t)
+    if b.station in w.economy.occupied:
+        return False
+    material, amount = next(iter(b.inputs.items()))
+    short = max(0, amount - p.inventory.get(material, 0))
+    if short:
+        price = w.economy.markets[p.town].prices[material]
+        if (
+            p.labor < 3
+            or p.coins - short * price < 6
+            or w.economy.stock[p.town + " market"][material] < short
+        ):
+            return False
+        t = Task(
+            actor=n, verb="buy", target=t.target, item=material, units=short, limit=price, follow=item
+        )
+    evidence = (
+        w.people[who].clothing.warning if item == "clothes" else w.economy.assets[b.station].source
+    )
+    t.cause = w.emit(
+        n,
+        "household decision",
+        f"{n} set aside time to repair {item}.",
+        audience=[],
+        choice=item,
+        causes=[evidence],
+        changes={"hours": 2 + int(bool(short)), "cost": t.limit * short},
+    )
+    begin(w, t)
+    return True
+
+
+def upkeep(w: World) -> None:
+    """A resident responds to a known shortage before damage next falls due."""
+    e = w.economy
+    for label, home in e.homes.items():
+        roof = e.assets.get(label + " roof")
+        if not roof or roof.condition > 4 or label + " roof" in e.occupied:
+            continue
+        for n in w.living():
+            p = w.people[n]
+            if (
+                p.home == label
+                and p.town == home.town
+                and p.age >= 18
+                and (n == home.delegate or e.extra_shift.get(n, False))
+                and p.traits.get("diligence", 50) >= 10 * roof.condition
+                and arrange(w, n, "roof", n)
+            ):
+                break
+    for n in w.living():
+        p = w.people[n]
+        garment = p.clothing
+        if n == w.player or garment.condition > 30 or n in w.travel or n in w.civic.imprisoned:
+            continue
+        k = p.guardian if p.age < 18 and p.guardian else n
+        if not _can_clothe(w, k, n) or k == w.player:
+            garment.obstacle = "awaiting a caregiver"
+            continue
+        q = w.people[k]
+        reserve = 15 if w.season in {"winter", "autumn"} else 6
+        threshold = reserve + q.traits.get("diligence", 50) // 7
+        if garment.condition > threshold:
+            continue
+        if not arrange(w, k, "clothes", n):
+            garment.obstacle = (
+                "no free time"
+                if not can_work(w, k) or q.labor < 2
+                else "cloth or the means to buy it unavailable"
+            )
+        else:
+            garment.obstacle = ""
+
+
+def exposure(w: World) -> None:
+    """Distinguish wear, the actual night's conditions and their effect on rest."""
+    e = w.economy
+    for n in w.living():
+        p = w.people[n]
+        garment = p.clothing
+        roof = e.assets.get(p.home + " roof")
+        home = e.homes.get(p.home)
+        sheltered = (
+            bool(home and home.town == p.town and (not roof or roof.condition) and n not in w.travel)
+            or n in w.civic.imprisoned
+        )
+        sky = w.weather[p.town]
+        before = garment.condition
+        wear = 1 + int(n in w.travel or sky == "storm" or p.age < 3)
+        garment.condition = max(0, before - wear)
+        garment.sheltered = sheltered
+        audience = [n]
+        if p.guardian:
+            from .kin import near
+
+            if near(w, n, p.guardian):
+                audience.append(p.guardian)
+        if before > 30 >= garment.condition or before and not garment.condition:
+            garment.warning = w.emit(
+                n,
+                "worn clothes",
+                f"{n}'s clothing is {'worn through' if not garment.condition else 'wearing thin'}. One length of cloth and two hours would mend it.",
+                audience=audience,
+                causes=[garment.source],
+                changes={"condition": garment.condition},
+                urgent=not garment.condition,
+                until=w.at + DAY,
+            )
+        chill = int(sky == "frost") * (int(not sheltered) + int(not garment.condition))
+        if not sheltered and sky in {"rain", "storm"} and not garment.condition:
+            chill += 1
+        garment.fatigue = min(p.labor, chill)
+        if chill:
+            p.labor -= garment.fatigue
+            increase(e.work_lost, n, garment.fatigue)
+            garment.nights += 1
+            reason = "without a dry roof" if not sheltered else "in worn clothing"
+            garment.exposed = w.emit(
+                n,
+                "cold night",
+                f"{n} lost sleep {reason}.",
+                audience=audience,
+                causes=[
+                    garment.warning,
+                    roof.source if roof and not sheltered and n not in w.travel else 0,
+                    garment.exposed,
+                ],
+                changes={
+                    "hours": -garment.fatigue,
+                    "sheltered": int(sheltered),
+                    "clothing": garment.condition,
+                },
+                urgent=garment.nights == 1,
+                until=w.at + DAY,
+            )
+        else:
+            garment.nights = max(0, garment.nights - 1)

@@ -535,7 +535,15 @@ def labor_cost(skill: str, rank: int, improvised: bool) -> int:
     return (2 if skill in {"gather", "hearth", "roast"} else 4) + int(improvised)
 
 
-def plan(w: World, n: str, skill: str, account: str, requested: str = "") -> Batch | None:
+def plan(
+    w: World,
+    n: str,
+    skill: str,
+    account: str,
+    requested: str = "",
+    *,
+    projected: dict[str, int] | None = None,
+) -> Batch | None:
     """Quote one feasible batch without spending stock, time, money or randomness."""
     e = w.economy
     p = w.people[n]
@@ -560,7 +568,7 @@ def plan(w: World, n: str, skill: str, account: str, requested: str = "") -> Bat
         and account == town + " market"
     ):
         shared_tool = e.assets.get(workshop)
-        stock = e.stock[account]
+        stock = projected if projected is not None else e.stock[account]
         if shared_tool and shared_tool.condition:
             equipped = True
         elif stock["parts"] >= 2 and stock["wood"] >= 2:
@@ -582,7 +590,7 @@ def plan(w: World, n: str, skill: str, account: str, requested: str = "") -> Bat
         return None
     weather = w.weather[town]
     res = e.land[town].resources
-    inv = inventory(w, account)
+    inv = projected if projected is not None else inventory(w, account)
     inputs: dict[str, int] = {}
     raw: dict[str, int] = {}
     outputs: dict[str, int] = {}

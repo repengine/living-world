@@ -45,12 +45,12 @@ may have working code while earlier evidence remains outstanding.
 - [x] Schedule activities, reserve inputs and capacity, recheck execution and commit actual progress. Share timing across direct, joint and routine work.
 - [x] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.
 
-## Phase 4 — Survival and access [Active]
+## Phase 4 — Survival and access [Complete]
 
-- [ ] Separate exposure, harm and access to meals, drink, clothing, care and shelter. Track competing claims, processing, transport and alternative hosts.
-- [ ] Follow one dependent through partial relief, a guardian's decision, actual intake, displaced labor and an inaccessible remedy.
+- [x] Separate exposure, harm and access to meals, drink, clothing, care and shelter. Track competing claims, processing, transport and alternative hosts.
+- [x] Follow one dependent through partial relief, a guardian's decision, actual intake, displaced labor and an inaccessible remedy.
 
-## Phase 5 — Knowledge and memory [In progress]
+## Phase 5 — Knowledge and memory [Active]
 
 - [ ] Record sourced observations, claims, conflicting beliefs and delayed communication per person.
 - [ ] Retain recent, episodic, personal and autobiographical memory. Recall a betrayal without a prompt and count one shift once over ten days away.

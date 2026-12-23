@@ -204,6 +204,7 @@ class Task(Record):
     obstacle: str = ""
     decision: int = 0
     follow: str = ""
+    limit: int = 0
     clients: dict[str, int] = {}
     interrupted: int = 0
 

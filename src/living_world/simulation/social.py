@@ -509,7 +509,7 @@ def perform(
         elif verb == "separate":
             kin.separate(w, n, target)
         elif verb == "care":
-            kin.care(w, n, target)
+            kin.care(w, n, target, charged=charged)
         elif verb in {"gossip", "accuse", "correct"}:
             _tell(w, n, target, item, verb)
         elif verb == "forgive":
@@ -885,30 +885,6 @@ def daily(w: World) -> None:
         if n not in w.travel and n not in w.civic.imprisoned:
             circles[w.people[n].town].append(n)
     for circle in circles.values():
-        for n in circle:
-            p = w.people[n]
-            if p.care_day == w.day:
-                continue
-            if (
-                p.danger_since >= 0
-                or p.sick_until > w.day
-                or (p.age >= 70 and (w.day - p.born) % 15 == 0)
-            ):
-                for helper in circle:
-                    q = w.people[helper]
-                    if (
-                        helper in {n, w.player}
-                        or not _ready(w, helper)
-                        or q.age < 12
-                        or q.home != p.home
-                        and helper not in p.parents
-                        and helper not in p.children
-                        and helper != p.partner
-                    ):
-                        continue
-                    if q.customs.get("care", 50) + q.reputation.get(n, 0) >= 40:
-                        perform(w, helper, "care", "", n, 1)
-                        break
         for n in circle:
             p = w.people[n]
             if n == w.player or p.age < 12 or not _ready(w, n):

@@ -34,6 +34,8 @@ def spring(w: World, qty: int) -> None:
 
 
 def next_day(w: World) -> None:
+    # Isolate the one-hour trip between the morning and midday shift boundaries.
+    w.at = w.day * DAY + 8 * H
     for p in w.people.values():
         if p.alive:
             p.labor = 8
@@ -107,7 +109,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     assert n in e.danger and n not in e.dehydrated
     w.routines = True
     for day in (5, 6, 7):
-        w.at = day * DAY
+        w.at = day * DAY + 8 * H
         p.labor = 8
         water.distribute(w, T, [n], {})
         w.stopping = 0
@@ -534,7 +536,7 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
     for day in range(7):
         results = []
         for branch in (w, renamed):
-            branch.at = day * DAY
+            branch.at = day * DAY + 8 * H
             branch.economy.drink_credit.clear()
             spring(branch, 13)
             order = names if branch is w else list(reversed(names))

@@ -194,3 +194,62 @@ def test_recovered_scrap_replaces_a_part_only_after_work() -> None:
     clock.advance(w, w.tasks[p.name].due)
     assert s.get("parts") == 1 and w.economy.consumed["scrap"] == 2
     w.check()
+
+
+def test_physical_coverage_reuses_the_recipe_and_waits_for_the_miller() -> None:
+    from living_world.simulation import economy
+
+    w = opening()
+    m = w.economy.stock[S]
+    for item in ("food", "flour"):
+        accounts.consume(w, S, item, m[item])
+    workers = ["Luz", "Dain"]
+    before = w.model_dump_json()
+    a = survival.stocktake(w, T, workers, until=8 * H)
+    mill, oven = a.kitchen
+    assert mill.worker == "Luz" and oven.worker == "Dain" and mill.finish == oven.begin
+    assert oven.finish == 8 * H and mill.outputs["flour"] >= oven.inputs["flour"]
+    assert a.ready == oven.outputs["food"] and not a.timely
+    b = survival.stocktake(w, T, workers, until=9 * H)
+    assert b.timely == a.ready and w.model_dump_json() == before
+    from living_world.domain.state import Task
+
+    clock.begin(w, Task(actor="Luz", verb="work", item="grind"))
+    reserved = survival.stocktake(w, T, workers)
+    assert reserved.held["grain"] == mill.inputs["grain"] and reserved.promised_hours == 4
+    clock.advance(w, mill.finish)
+    assert m["flour"] == mill.outputs["flour"]
+    clock.begin(w, Task(actor="Dain", verb="work", item="bake"))
+    clock.advance(w, oven.finish)
+    assert m["food"] >= a.ready and w.economy.work["bake"] >= 4
+    assert economy.report(w)["workday"]
+    w.check()
+
+
+def test_office_can_withhold_payroll_and_missing_time_restricts_coverage() -> None:
+    w = opening()
+    kitchen = ["Luz", "Dain"]
+    first = survival.stocktake(w, T, kitchen)
+    assert first.processable
+    late = survival.stocktake(w, T, kitchen, until=H)
+    assert not late.processable and "no preparation window" in late.limits
+    w.economy.hiring[S].revoked = True
+    closed = survival.stocktake(w, T, kitchen)
+    assert "no hiring authority" in closed.limits and closed.ready == closed.food
+
+
+def test_shift_snapshots_survive_segments_and_do_not_count_reset_hours_twice(tmp_path: Path) -> None:
+    w = opening()
+    other = w.model_copy(deep=True)
+    clock.advance(w, 2 * DAY)
+    db = Ledger(tmp_path)
+    db.start("village", other)
+    for upto in (4 * H, DAY, DAY + 9 * H, 2 * DAY):
+        _, other = db.run("village", Command(kind="advance", until=upto))
+    assert db.replay("village") == 4
+    assert w.model_dump() == other.model_dump()
+    e = other.economy
+    assert e.previous_morning[T].at == DAY and e.morning[T].at == e.closing[T].at == 2 * DAY
+    assert e.closing[T].hours < e.previous_morning[T].hours and not e.closing[T].processable
+    assert e.previous_morning[T].intended == 90 and e.after[T].food == e.morning[T].food
+    assert e.closing[T].withdrawals >= e.previous_morning[T].withdrawals

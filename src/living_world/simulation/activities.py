@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain import Invalid
 from ..domain.accounts import increase, inventory
+from ..domain.resources import Batch
 from ..domain.state import H, Task, World
 from . import economy, production, social
 
@@ -82,6 +83,31 @@ def bind(w: World, t: Task, seconds: int) -> int:
     n = t.actor
     p = w.people[n]
     t.town = p.town
+    if t.verb in {"supervise", "care"}:
+        if t.target not in w.people or t.actor == t.target:
+            raise Invalid("Choose a patient or dependent here.")
+        hours = t.units if t.verb == "supervise" else 1
+        t.batch = Batch(
+            worker=n,
+            skill=t.verb,
+            account=n,
+            town=p.town,
+            hours=hours,
+            rank=0,
+            improvised=False,
+            detail=t.target,
+            station="care:" + t.target,
+        )
+        if p.labor < hours:
+            raise Invalid("Set aside enough time for care.")
+        reserve(w, t)
+        return hours * H
+    if t.verb == "repair" and t.item in {"clothes", "roof", p.home + " roof"}:
+        from .shelter import repair_plan
+
+        t.batch = repair_plan(w, t)
+        reserve(w, t)
+        return t.batch.hours * H
     if t.verb == "repair" and t.routine:
         return t.units * H
     if t.item in {"well", "cistern"} and t.verb in {"prospect", "build", "repair"}:

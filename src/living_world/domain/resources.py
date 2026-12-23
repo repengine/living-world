@@ -200,6 +200,10 @@ class Exposure(Record):
     prior_health: int = 0
     harm: int = 0
     mechanism: str = ""
+    sheltered: bool = True
+    clothing: int = 0
+    cold_hours: int = 0
+    cared_hours: int = 0
     food_injury: int = 0
     water_injury: int = 0
     limits: list[str] = []
@@ -216,7 +220,27 @@ class Totals(Record):
     missed_drinks: int = 0
 
 
+class KitchenStep(Record):
+    worker: str
+    skill: str
+    station: str
+    begin: int
+    finish: int
+    inputs: dict[str, int]
+    water: int
+    outputs: dict[str, int]
+    wage: int
+
+
 class Stores(Record):
+    at: int
+    until: int
+    promised_hours: int = 0
+    held: dict[str, int] = {}
+    kitchen: list[KitchenStep] = []
+    timely: int = 0
+    intended: int = 0
+    carried: int = 0
     day: int
     population: int
     dependents: int
@@ -320,6 +344,9 @@ class Economy(Record):
     rollups: dict[str, Totals] = {}
     exposures: dict[str, Exposure] = {}
     deaths_by_cause: dict[str, int] = {}
+    morning: dict[str, Stores] = {}
+    previous_morning: dict[str, Stores] = {}
+    closing: dict[str, Stores] = {}
     before: dict[str, Stores] = {}
     before_meals: dict[str, Stores] = {}
     after: dict[str, Stores] = {}

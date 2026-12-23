@@ -574,9 +574,14 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
     assert timely.economy.stock[label + " pantry"]["food"] == before
     w.player = ""
     economy.transfer(w, "Jon", "outside", "coins", w.people["Jon"].coins)
-    assert not shelter.mend(w, "Jon", members=["Jon"])
+    assert not shelter.arrange(w, "Jon", "roof", "Jon")
     economy.transfer(w, "outside", "Jon", "coins", 20)
-    shelter.weather(w, group)
+    assert shelter.arrange(w, "Jon", "roof", "Jon")
+    assert w.tasks["Jon"].verb == "buy"
+    w.stopping = 0
+    clock.advance(w, w.at + H)
+    assert not roof.condition and w.tasks["Jon"].verb == "repair"
+    clock.advance(w, w.at + 2 * H)
     assert roof.condition > 0 and roof.maker == "Jon"
     assert w.economy.assets[label + " roof"].quality < timely.economy.assets[label + " roof"].quality
     timely.check()

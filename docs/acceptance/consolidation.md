@@ -287,3 +287,45 @@ pay. The named decision is now required before transferring that claim.
 interruption and journal replay. Strict typing passed after two test
 assertions reread the mutated records. These tests use controlled scarcity
 and a stub for the local choice. They establish no model success rate.
+
+### Phase 4 — Protection and accounting
+
+Childcare, nursing and automatic roof repair previously spent hours at a
+daily boundary. Clothing purchases consumed fabric without providing
+protection. Each now has a person, a work interval and an observable result.
+A second parent can make time for childcare. The recipient or roof can be
+reserved only once, even if a second person has spare time. Check presence
+and responsibility when work ends. Garments wear, then afford less
+protection, costing rest and increasing the risk of illness during repeated
+exposure. Repairs use actual material, including a separately timed purchase
+when needed. A higher quote can prevent it. These are simulation rules,
+and their constants remain calibration choices.
+
+Trace an opening, close before renewal, household settlement and next
+opening separately. The private inspector shows a possible schedule for
+the market kitchen with released workers, authorized hours, actual recipes,
+ingredient dependencies, station use and a separate one-hour allowance for
+local distribution. It is a conditional estimate. Incoming cargo, household
+stores and held goods stay separate. Eligibility does not establish a
+worker's choice. Long-distance transport and actual allocation need separate
+evidence. In the seed 42 opening Greyhaven had 232 eligible labor hours,
+94 before renewal and 232 after. The previous figures alone obscured this
+change. The mill and oven case compares actual execution with a forecast
+and distinguishes completion at hour eight from delivery by hour nine.
+
+265 offline tests passed together. The new 01:00 visits initially exposed
+tests that skipped a pending event or assumed nobody else was occupied.
+The water tests now isolate a clear hour, and stopping one's own task must
+preserve other people's reservations. The age and reload check actually
+reaches the caregiver visits. Clock segmentation and journal replay agree.
+
+A development control on this change used opening(42), both towns,
+offline policies, daily advances with invariant checks and a JSON round trip
+every 91 days. At 1, 7, 30, 33 and 91 days there were no missed portions
+or drinks. At 365 days there were 11 missed portions, zero missed drinks,
+60 residents and 58,086 events. At 1,825 days there were 11 missed
+portions, 219 missed drinks, 77 present residents and 21 births. This is a
+disposable probe without full event replay. There were 713 blocked
+contributions for unavailable work and a large divergence in market cash.
+Investigate these in phases 8–11 and repeat before any scale assessment.
+The control gives no evidence of successful inference or long-run adequacy.

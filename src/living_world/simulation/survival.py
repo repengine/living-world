@@ -1,15 +1,43 @@
 """Daily evidence at the person and town scale. Research records are not public facts."""
 
 from ..domain.accounts import increase
-from ..domain.resources import Access, Exposure, Stores, Totals
-from ..domain.state import DAY, World
+from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
+from ..domain.state import DAY, H, World
 from . import production, water
 
 
-def stocktake(w: World, town: str, names: list[str]) -> Stores:
+def marker(w: World, *, close: bool = False) -> None:
+    """Freeze the actual workday endpoints separately from overnight settlement."""
+    e = w.economy
+    if close:
+        e.previous_morning = e.morning
+    record = {}
+    for town in w.towns:
+        residents = [k for k in w.living() if k not in w.travel and w.people[k].town == town]
+        record[town] = stocktake(w, town, residents, until=w.at if close else (w.day + 1) * DAY)
+    if close:
+        e.closing = record
+    else:
+        e.morning = record
+
+
+def stocktake(w: World, town: str, names: list[str], *, until: int | None = None) -> Stores:
     """One conservative market kitchen schedule, with no borrowing or future freight."""
+    from . import livelihoods, provision
+
     e = w.economy
     shop = town + " market"
+    deadline = (w.day + 1) * DAY if until is None else until
+    held: dict[str, int] = {}
+    promised = 0
+    for task in w.tasks.values():
+        if task.town != town:
+            continue
+        promised += max(0, task.due - w.at + H - 1) // H
+        if task.batch:
+            for goods in task.batch.supplies().values():
+                for item, qty in goods.items():
+                    increase(held, item, qty)
     inv = e.stock[shop]
     quote = e.markets[town].prices["food"]
     people = [w.people[k] for k in names]
@@ -17,7 +45,7 @@ def stocktake(w: World, town: str, names: list[str]) -> Stores:
         p
         for p in people
         if production.can_work(w, p.name)
-        and p.name not in w.tasks
+        and p.name not in w.suspended
         and (p.name != w.player or w.routines)
     ]
     homes = {p.home for p in people if p.home in e.homes and e.homes[p.home].town == town}
@@ -35,41 +63,87 @@ def stocktake(w: World, town: str, names: list[str]) -> Stores:
     if water.priority(w, town):
         wet = max(0, wet - water.claims(w, town))
     process_water = wet
+    # This is one possible use of the available labor. No intent is inferred.
+    # Wait for milled flour to arrive before quoting a dependent batch.
     stock = inv.copy()
+    planned: list[KitchenStep] = []
     millers = cooks = 0
-    for index, person in enumerate(sorted(workers, key=lambda p: p.claim_order)):
-        hours = person.labor
+    payroll = livelihoods.authority(w, town)
+    remaining = payroll.limit - payroll.committed if payroll else 0
+    occupied = set(e.occupied)
+    flour_ready = w.at
+    ordered = sorted(
+        workers,
+        key=lambda p: (
+            production.trade(p.work) != "grind",
+            production.trade(p.work) != "bake",
+            p.claim_order,
+        ),
+    )
+    for index, person in enumerate(ordered):
+        hours = min(person.labor, max(0, deadline - w.at) // H)
         role = production.trade(person.work)
         tool = e.assets.get(e.tools.get(person.name, ""))
-        usable = bool(tool and tool.owner == person.name and tool.town == town and tool.condition)
+        usable = bool(
+            tool
+            and tool.owner == person.name
+            and tool.town == town
+            and tool.condition
+            and e.tools[person.name] not in occupied
+        )
         millers += int(hours >= production.labor_cost("grind", 0, not (usable and role == "grind")))
         cooks += int(hours >= production.labor_cost("hearth", 0, False))
-        if not (stock["fuel"] or stock.get("straw", 0) >= 2):
+        if not remaining or not (stock["fuel"] or stock.get("straw", 0) >= 2) or not hours:
             continue
-        recipes = (
-            ("grind", "hearth")
-            if index + 1 < len(workers) and role == "grind" and not stock["flour"] + stock["fish"]
-            else ("bake", "hearth", "roast")
-        )
-        for name in recipes:
-            level = min(5, person.skills.get(name, 0) + int(name in e.methods.get(person.name, [])))
-            equipped = usable and role == name
-            if hours < production.labor_cost(name, level, name in production.TOOLS and not equipped):
+        methods: tuple[str, ...] = ("bake", "hearth", "roast")
+        if (
+            index + 1 < len(ordered)
+            and role == "grind"
+            and not stock["flour"] + stock["fish"]
+            and deadline - w.at >= 6 * H
+        ):
+            methods = ("grind", *methods)
+        for method in methods:
+            b = production.plan(w, person.name, method, shop, projected=stock)
+            if not b or b.station in occupied or b.hours > hours or b.raw.get("water", 0) > wet:
                 continue
-            batch = production.recipe(name, level, equipped, stock)
-            if not batch:
+            if not livelihoods.offer(w, b) or b.wage > remaining:
                 continue
-            inputs, outputs, raw, _detail = batch
-            if wet < raw.get("water", 0) or any(v > stock.get(k, 0) for k, v in inputs.items()):
+            start = flour_ready if "flour" in b.inputs else w.at
+            finish = start + b.hours * H
+            if finish > deadline:
                 continue
-            wet -= raw.get("water", 0)
-            for k, v in inputs.items():
+            if b.station:
+                occupied.add(b.station)
+            supplies = b.supplies()[shop]
+            wet -= b.raw.get("water", 0)
+            remaining -= b.wage
+            for k, v in supplies.items():
                 stock[k] -= v
-            for k, v in outputs.items():
+            for k, v in b.outputs.items():
                 stock[k] += v
+            if "flour" in b.outputs:
+                flour_ready = finish
+            planned.append(
+                KitchenStep(
+                    worker=person.name,
+                    skill=method,
+                    begin=start,
+                    finish=finish,
+                    station=b.station,
+                    inputs=supplies,
+                    outputs=b.outputs,
+                    water=b.raw.get("water", 0),
+                    wage=b.wage,
+                )
+            )
             break
     processed = stock["food"] - inv["food"]
     limits = []
+    if not payroll:
+        limits.append("no hiring authority")
+    if deadline - w.at < 2 * H:
+        limits.append("no preparation window")
     if not inv["food"]:
         limits.append("empty ready stores")
     if not inv["grain"] + meal + fish:
@@ -89,6 +163,15 @@ def stocktake(w: World, town: str, names: list[str]) -> Stores:
     if earliest > w.day:
         limits.append("cargo pending")
     return Stores(
+        at=w.at,
+        until=deadline,
+        held=held,
+        promised_hours=promised,
+        kitchen=planned,
+        timely=(inv["food"] if w.at + H <= deadline else 0)
+        + sum(step.outputs.get("food", 0) for step in planned if step.finish + H <= deadline),
+        intended=sum(e.rations.get(n, provision.requirement(w, n)) for n in names),
+        carried=sum(p.inventory.get("food", 0) for p in people),
         day=w.day,
         population=len(people),
         dependents=sum(p.age < 12 for p in people),
@@ -221,6 +304,10 @@ def settle(
         else "week",
         required=required,
         intended=intended,
+        sheltered=p.clothing.sheltered,
+        clothing=p.clothing.condition,
+        cold_hours=p.clothing.fatigue,
+        cared_hours=p.care_hours if p.care_day == w.day - 1 else 0,
         eaten=eaten,
         drink_required=1,
         drank=drank,

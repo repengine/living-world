@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid
-from ..domain.state import YEAR
+from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Deposit, Estate, Lodging, Notice, Offer, Pregnancy, bond, remember
 from ..mechanics import attempt, draw
 
@@ -80,6 +80,7 @@ def enroll(w: World, n: str) -> None:
         for k, t in (("care", "empathy"), ("fairness", "honesty"), ("sharing", "loyalty"))
     }
     p.household_since = w.day
+    p.clothing.condition = 30 + draw(w, "garment wear", 150)
 
 
 def initialize(w: World) -> None:
@@ -725,14 +726,23 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     succession(w, n, event)
 
 
-def care(w: World, n: str, k: str) -> None:
+def care(
+    w: World, n: str, k: str, *, supervision: bool = False, hours: int = 1, charged: int = 0
+) -> None:
     """Spend time, at most once a day per patient. A grave illness still carries risk."""
     from .social import react
 
     p, q = w.people[n], w.people[k]
     if (
         not near(w, n, k)
-        or p.labor < 1
+        or n in w.civic.imprisoned
+        or k in w.civic.imprisoned
+        or p.labor < hours - charged
+        or p.health <= 15
+        or (
+            supervision
+            and (q.age >= ADULT or n != q.guardian and (n not in q.parents or q.home != p.home))
+        )
         or q.care_day == w.day
         or (
             ADULT <= q.age < 65
@@ -743,8 +753,21 @@ def care(w: World, n: str, k: str) -> None:
         )
     ):
         raise Invalid("No care needed here, or no time left")
-    p.labor -= 1
+    p.labor -= hours - charged
     q.care_day = w.day
+    if supervision:
+        q.care_hours = hours
+        q.care_root = w.emit(
+            n,
+            "dependent care",
+            f"{n} spent {hours} {'hour' if hours == 1 else 'hours'} looking after {k}.",
+            audience=[n, k],
+            causes=[q.care_root, q.origin, p.formation],
+            changes={"hours": -hours},
+        )
+        _by_example(w, k, n)
+        return
+    q.care_hours = hours
     before = q.health
     q.health = min(
         max(before, 100 - w.economy.impairment.get(k, 0)),
@@ -768,50 +791,67 @@ def care(w: World, n: str, k: str) -> None:
         q.customs["care"] = min(100, q.customs.get("care", 50) + 2)
 
 
+def _can_supervise(w: World, n: str, hours: int) -> bool:
+    from .production import can_work
+
+    return n != w.player and can_work(w, n) and n not in w.suspended and w.people[n].labor >= hours
+
+
 def _dependent(w: World, n: str, age_days: int) -> None:
+    from .clock import begin
+
     p = w.people[n]
-    if not p.guardian and age_days % 30 == 0 and n not in w.travel:
-        _guardian(w, n)
-    if not p.guardian:
+    if (
+        not p.guardian
+        or p.care_day == w.day
+        or n in w.civic.imprisoned
+        or n in w.travel
+        or not p.alive
+        or p.away
+        or p.age >= ADULT
+    ):
         return
-    k = p.guardian
-    r = w.people[k]
-    if k == w.player or not near(w, n, k) or k in w.civic.imprisoned or r.labor < 1:
-        alternate = next(
-            (
-                x
-                for x in p.parents
-                if x not in {k, w.player}
-                and near(w, n, x)
-                and x not in w.civic.imprisoned
-                and w.people[x].labor > 0
-                and w.people[x].home == p.home
-            ),
-            None,
-        )
-        if not alternate:
-            return
-        k = alternate
-        r = w.people[k]
-    # Babies entail daily work. Older children need less supervision and learn by example.
     burden = 2 if p.age < 2 else int(p.age < 6 or p.age < 12 and age_days % 3 == 0)
-    if burden:
-        # A thirsty caregiver needs time to fill a jar for the household.
-        reserve = int(bool(r.thirst or p.thirst) and not w.economy.jar.get(k, 0))
-        spent = min(burden, max(0, r.labor - reserve))
-        if not spent:
-            return
-        r.labor -= spent
-        p.care_day = w.day
-        if not p.care_root or age_days % 90 == 0:
-            p.care_root = w.emit(
-                k,
-                "dependent care",
-                f"{k} spent {spent} hours looking after {n}.",
-                audience=[n, k],
-                causes=[p.care_root, p.origin, r.formation],
-                changes={"hours": -spent},
-            )
+    if not burden:
+        if age_days % 91 == 0 and p.care_root and near(w, n, p.guardian):
+            _by_example(w, n, p.guardian)
+        return
+    if f"care:{n}" in w.economy.occupied:
+        return
+    for k in dict.fromkeys([p.guardian, *p.parents]):
+        q = w.people[k]
+        if not near(w, n, k) or (k != p.guardian and q.home != p.home):
+            continue
+        reserve = int(bool(q.thirst or p.thirst) and not w.economy.jar.get(k, 0))
+        spent = min(burden, max(0, q.labor - reserve))
+        if not spent or not _can_supervise(w, k, spent):
+            continue
+        source = w.emit(
+            k,
+            "childcare plan",
+            f"{k} set aside time for {n}.",
+            audience=[],
+            causes=[p.care_root, p.origin, q.formation],
+            choice="look after",
+            changes={"hours": spent, "needed": burden},
+        )
+        begin(w, Task(actor=k, verb="supervise", target=n, units=spent, cause=source))
+        return
+    if w.at % DAY < H * 14 and (p.guardian == w.player or p.age < 2 and w.day > p.care_day + 1):
+        w.emit(
+            n,
+            "care needed",
+            f"{n} still needs someone to look after them today.",
+            audience=[n, *[k for k in dict.fromkeys([p.guardian, *p.parents]) if near(w, n, k)]],
+            urgent=True,
+            causes=[p.care_root, p.origin],
+            until=(w.day + 1) * DAY,
+        )
+
+
+def _by_example(w: World, n: str, k: str) -> None:
+    p, r = w.people[n], w.people[k]
+    age_days = w.day - p.born
     if age_days % 91 == 0 and p.age >= 2 and p.customs and n != w.player:
         # Learned expectations move toward a particular caregiver's example.
         field = sorted(p.customs)[(age_days // 91) % len(p.customs)]
@@ -1542,6 +1582,9 @@ def _illness(w: World, n: str, age_days: int) -> None:
     # Age and circumstances alter incidence. A warning always precedes a lethal check.
     age_risk = min(1000, max(0, p.age - 50) ** 3 // 430)
     illness = 12 + int(w.season == "winter") * 8 + min(20, p.hunger * 3)
+    illness += min(60, p.clothing.nights * 4)
+    if p.age < 2 and p.care_day < w.day - 1:
+        illness += 15
     chance = draw(w, "monthly health", 1000)
     if chance > age_risk + illness:
         return
@@ -1559,8 +1602,14 @@ def _illness(w: World, n: str, age_days: int) -> None:
         "health warning" if danger else "illness",
         text,
         audience=listeners,
-        causes=[p.origin, p.formation],
-        changes={"health": p.health},
+        causes=[p.origin, p.formation, p.clothing.exposed if p.clothing.nights else 0, p.care_root],
+        changes={
+            "health": p.health,
+            "cold nights": p.clothing.nights,
+            "health draw": chance,
+            "age risk": age_risk,
+            "illness risk": illness,
+        },
         urgent=danger,
     )
     if danger:
@@ -1629,7 +1678,8 @@ def daily(w: World) -> None:
         if not p.alive or n in w.travel or n in w.civic.imprisoned:
             continue
         if p.age < ADULT:
-            _dependent(w, n, age_days)
+            if not p.guardian and age_days % 30 == 0:
+                _guardian(w, n)
             if p.age >= 12 and age_days % 30 == 0:
                 _apprentice(w, n)
         elif (p.thirst >= 2 or p.hunger >= 4 or n in w.society.lodging) and p.labor:

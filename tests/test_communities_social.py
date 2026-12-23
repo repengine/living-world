@@ -20,7 +20,8 @@ def _days(w: World, days: int) -> None:
         social.daily(w)
         from living_world.simulation.clock import advance
 
-        # Settle outstanding contributions on the real clock before skipping days.
+        # Reach ordinary family care and settle pending visits before skipping days.
+        advance(w, w.at + 3600)
         while w.tasks or w.travel:
             advance(w, min([*w.travel.values(), *(t.due for t in w.tasks.values())]))
         w.check()

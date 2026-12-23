@@ -9,6 +9,19 @@ from pydantic import Field
 from ..domain import Record
 
 
+class Clothing(Record):
+    condition: int = Field(default=180, ge=0)
+    original: int = Field(default=180, gt=0)
+    maker: str = ""
+    source: int = 0
+    warning: int = 0
+    exposed: int = 0
+    fatigue: int = 0
+    sheltered: bool = True
+    obstacle: str = ""
+    nights: int = 0
+
+
 class Bond(Record):
     first_day: int = -1
     familiarity: int = 0
@@ -111,6 +124,8 @@ class Identity(Record):
     estate_source: int = 0
     generation: int = 0
     care_day: int = -1
+    care_hours: int = 0
+    clothing: Clothing = Clothing()
     last_exchange: int = -1
     refusal_until: dict[str, int] = {}
     retry_work: dict[str, int] = {}

@@ -272,7 +272,7 @@ The main work belongs in `state.py`, `resources.py`, `economy.py`, `production.p
   illness and injury. Preserve the cause of each warning through recovery
   or death. Permit multiple contributors. Keep the final injury distinct
   from earlier causes and explicitly mark cases with insufficient evidence.
-- [ ] At the start and end of a workday account for available workers and
+- [x] At the start and end of a workday account for available workers and
   hours, dependents, stores, seed, pending shipments, water withdrawals,
   processing capacity, spoilage, price, purchasing power and unpaid claims.
   Track a day's intended consumption as well as actual consumption.

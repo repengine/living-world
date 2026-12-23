@@ -169,16 +169,21 @@ def test_material_hold_interrupt_cancel_and_release(tmp_path: Path) -> None:
     db.fork("shift", "stop")
     _, cancelled = db.run("stop", Command(kind="action", text="cancel"))
     assert accounts.totals(cancelled) == initial and cancelled.economy.stock[shop]["wood"] == before
-    assert not cancelled.tasks and not cancelled.economy.occupied
+    # Other residents can be caring for their children in the meantime.
+    retained = {key: owner for key, owner in partial.economy.occupied.items() if owner != "Bess"}
+    assert (
+        cancelled.tasks.keys() == partial.tasks.keys() - {"Bess"}
+        and cancelled.economy.occupied == retained
+    )
     assert cancelled.people["Bess"].labor == 7
     _, paused = Ledger(tmp_path).run("shift", Command(kind="action", text="interrupt"))
-    assert not paused.economy.occupied and paused.people["Bess"].labor == 7
+    assert paused.economy.occupied == retained and paused.people["Bess"].labor == 7
     assert paused.suspended["Bess"].due == 3 * H
     copy = paused.model_copy(deep=True)
     accounts.consume(copy, shop, "wood", before)
     with pytest.raises(Invalid, match="materials"):
         activities.resume(copy, "Bess")
-    assert "Bess" in copy.suspended and not copy.economy.occupied
+    assert "Bess" in copy.suspended and copy.economy.occupied == retained
     revision, done = db.run("shift", Command(kind="action", text="resume"))
     assert done.people["Bess"].labor == 4 and done.economy.work["build"] == 4
     assert done.economy.stock[shop]["wood"] == before - 2 and done.at == 4 * H + 60
@@ -193,7 +198,13 @@ def test_material_hold_interrupt_cancel_and_release(tmp_path: Path) -> None:
             z.economy.assets["Bess tools"].condition = 0
             clock.advance(z, z.tasks["Bess"].due)
             assert z.events[-1].kind == "blocked"
-        assert not z.tasks and not z.economy.occupied and z.economy.stock[shop]["wood"] == before
+        assert (
+            "Bess" not in z.tasks
+            and "Bess" not in z.economy.occupied.values()
+            and z.economy.stock[shop]["wood"] == before
+        )
+        if cause != "wear":
+            assert z.economy.occupied == retained
         z.check()
     z = opening()
     a = z.people["Ruan"]
@@ -220,7 +231,9 @@ def test_changed_agreement_and_personal_water_timing() -> None:
     social.perform(w, "Ruan", "accept", "", "Alys", 1)
     clock.advance(w, t.due)
     assert w.society.offers[0].accepted != old.accepted and not w.society.offers[0].contributions
-    assert not w.economy.work and w.events[-1].kind == "blocked"
+    assert not w.economy.work and any(
+        e.actor == "Alys" and e.kind == "blocked" and t.cause in e.causes for e in w.events
+    )
     w.check()
     for action in ["answer 1 water Ewan", "carry 1 water Ewan"]:
         w = opening()

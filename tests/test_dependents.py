@@ -182,3 +182,100 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
     assert w.society.lodging["Ruan"].host == "Bo"
     assert w.society.lodging["Ruan"].due == 3
     w.check()
+
+
+def test_real_nursing_requires_presence_at_the_end_of_the_hour() -> None:
+    w = opening()
+    p = w.people[CHILD]
+    p.sick_until = 5
+    p.health = 84
+    clock.advance(w, H)
+    nurse = next(k for k, t in w.tasks.items() if t.verb == "care" and t.target == CHILD)
+    assert p.sick_until == 5 and not p.care_root
+    from living_world.simulation import activities
+
+    with pytest.raises(Invalid, match="workspace"):
+        clock.begin(w, Task(actor="Jon", verb="care", target=CHILD))
+    blocked = w.model_copy(deep=True)
+    activities.stop(blocked, nurse)
+    clock.advance(w, 2 * H)
+    clock.advance(blocked, 2 * H)
+    assert w.people[CHILD].sick_until == 4 and w.people[CHILD].health > 84
+    assert w.people[nurse].labor == 7 and p.care_hours == 1
+    assert not blocked.people[CHILD].care_root and blocked.people[CHILD].sick_until == 5
+    assert not any(task.target == CHILD for task in w.tasks.values())
+    w.check()
+    blocked.check()
+
+
+@pytest.mark.parametrize(
+    ("dry", "clothed", "hours"),
+    [(True, True, 0), (True, False, 1), (False, True, 1), (False, False, 2)],
+)
+def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, hours: int) -> None:
+    from living_world.simulation import provision, shelter
+
+    w = opening()
+    n = "Jon"
+    p = w.people[n]
+    w.weather[p.town] = "frost"
+    p.clothing.condition = 10 if clothed else 1
+    w.economy.assets[p.home + " roof"].condition = 12 if dry else 0
+    shelter.exposure(w)
+    assert p.clothing.sheltered == dry and p.labor == 8 - hours and p.clothing.nights == int(hours > 0)
+    if hours:
+        cold = next(e for e in w.events if e.number == p.clothing.exposed)
+        assert cold.changes["hours"] == -hours
+        if not clothed:
+            assert p.clothing.warning in cold.causes
+    provision.nourish(w, n, [])
+    exposure = w.economy.exposures[n]
+    assert exposure.sheltered == dry and exposure.cold_hours == hours and not exposure.harm
+    w.check()
+
+
+def test_cloth_has_to_arrive_and_be_sewn_before_it_protects_a_child() -> None:
+    w = opening()
+    p = w.people[CHILD]
+    p.clothing.condition = 0
+    shop = "Greyhaven market"
+    price = w.economy.markets[p.town].prices["cloth"]
+    accounts.endow(w, G, price + 10, {})
+    funds = w.people[G].coins
+    clock.advance(w, 3 * H)
+    assert w.tasks[G].verb == "buy" and w.tasks[G].follow == "clothes"
+    dear = w.model_copy(deep=True)
+    dear.economy.markets[p.town].prices["cloth"] += 1
+    clock.advance(dear, 4 * H)
+    assert not dear.people[CHILD].clothing.condition and dear.people[G].coins == funds
+    before = accounts.totals(w)
+    stock = w.economy.stock[shop]["cloth"]
+    clock.advance(w, 4 * H)
+    assert w.tasks[G].verb == "repair" and w.tasks[G].due == 6 * H
+    assert w.economy.stock[shop]["cloth"] == stock - 1 and accounts.totals(w) == before
+    assert w.people[G].coins == funds - price and not p.clothing.condition
+    clock.advance(w, 6 * H)
+    assert p.clothing.maker == G and p.clothing.condition >= 180
+    assert w.economy.consumed["cloth"] == 1
+    assert w.people[G].labor == 5 and w.economy.work["sew"] == 2
+    w.check()
+
+
+def test_player_preserves_fabric_on_cancel_and_cannot_spend_it_twice() -> None:
+    w = opening()
+    p = w.people[CHILD]
+    p.clothing.condition = 0
+    play.enter(w, G, "")
+    accounts.endow(w, G, 0, {"cloth": 1})
+    play.step(w, Command(kind="order", text="in 1h, repair clothes Effie"), disabled)
+    clock.advance(w, 2 * H)
+    assert w.people[G].inventory["cloth"] == 0
+    play.step(w, Command(kind="action", text="cancel"), disabled)
+    assert w.people[G].inventory["cloth"] == 1 and p.clothing.condition == 0
+    play.step(w, Command(kind="action", text="repair clothes Effie"), disabled)
+    assert p.clothing.maker == G and w.at == 4 * H
+    play.step(w, Command(kind="order", text="in 1h, repair clothes Effie"), disabled)
+    play.step(w, Command(kind="wait", until=7 * H), disabled)
+    assert w.stopping and any(e.kind == "missed order" for e in w.events)
+    assert w.economy.consumed["cloth"] == 1
+    w.check()

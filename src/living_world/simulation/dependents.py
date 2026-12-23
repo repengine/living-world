@@ -277,3 +277,47 @@ def review(w: World, ask: Ask) -> None:
         c.need = short
         if g != w.player:
             decide_care(w, c, ask)
+
+
+def rounds(w: World) -> None:
+    """People who can see a need make room for nursing before other duties."""
+    from .clock import begin
+
+    present = [n for n in w.living() if n not in w.travel and n not in w.civic.imprisoned]
+    for n in present:
+        p = w.people[n]
+        if p.care_day == w.day or f"care:{n}" in w.economy.occupied:
+            continue
+        if p.danger_since >= 0 or p.sick_until > w.day or (p.age >= 70 and (w.day - p.born) % 15 == 0):
+            for helper in present:
+                q = w.people[helper]
+                if (
+                    helper == n
+                    or helper == w.player
+                    or helper in w.suspended
+                    or not production.can_work(w, helper)
+                    or q.town != p.town
+                    or (
+                        not (q.home and q.home == p.home)
+                        and helper not in p.parents
+                        and helper not in p.children
+                        and helper != p.partner
+                    )
+                ):
+                    continue
+                if q.customs.get("care", 50) + q.reputation.get(n, 0) < 40:
+                    continue
+                src = w.emit(
+                    helper,
+                    "nursing plan",
+                    f"{helper} will look in on {n}.",
+                    choice="nurse",
+                    audience=[],
+                    causes=[p.danger_event, p.illness_source, p.care_root],
+                )
+                begin(w, Task(actor=helper, verb="care", target=n, cause=src))
+                break
+    for n in present:
+        p = w.people[n]
+        if p.guardian and p.age < 18 and (w.at % DAY == H or p.age < 6):
+            kin._dependent(w, n, w.day - p.born)

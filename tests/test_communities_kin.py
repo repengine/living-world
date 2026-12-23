@@ -54,6 +54,9 @@ def test_family_consent_birth_and_next_generation() -> None:
     assert conception in w.events[child.origin - 1].causes
     assert q.children == [child.name]
     _day(w, 281)
+    advance(w, w.at + 3600)
+    assert not child.care_root and w.tasks[p.name].target == child.name
+    advance(w, w.at + 7200)
     assert p.labor == 2 and child.care_root
     assert len(child.memories) > 0
     old_events = w.serial
@@ -312,6 +315,8 @@ def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() ->
     before = q.labor
     child = w.people[p.children[0]]
     kin._dependent(w, child.name, 1)
+    assert q.labor == before and w.tasks[q.name].target == child.name
+    advance(w, w.at + 7200)
     assert q.labor == before - 2 and child.care_day == w.day
     w.check()
 
