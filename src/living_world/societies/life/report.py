@@ -123,7 +123,8 @@ def personal_state(w: World, name: str) -> dict[str, object]:
             for domain, s in skills.items()
         },
         "experience": {k: s.contexts for k, s in skills.items()},
-        "rank": {k: assets.rank(w, name, k) for k in skills},
+        # Opening a notebook for an unfamiliar domain does not confer a rank.
+        "rank": {k: level for k in skills if (level := assets.rank(w, name, k)) > 0},
     }
 
 

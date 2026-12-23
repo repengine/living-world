@@ -206,6 +206,8 @@ Cross-history comparisons ignore the positions of source events. Identical skill
 and relationships can cite different event numbers when another resident speaks.
 Compare actual ability, experience, rank, plans and social impressions separately
 so differences measure what happened to people.
+When comparing skill ranks, treat first exposure with zero rank the same as
+an untrained domain. Keep that experience in the skill and practice reports.
 
 The registered privacy challenge exposed five disclosures when a note described
 its own confidentiality in prose. Give an explicitly entrusted phrase a source

@@ -369,6 +369,7 @@ def test_invitation_terms_show_roles_and_relative_time() -> None:
 
 
 def test_comparison_ignores_journal_positions_but_keeps_skill_and_trust() -> None:
+    from living_world.societies.life.material_types import Competence
     from living_world.societies.life.report import personal_state
     from living_world.societies.life.social import Bond
 
@@ -389,6 +390,10 @@ def test_comparison_ignores_journal_positions_but_keeps_skill_and_trust() -> Non
     assert before["relationships"] != after["relationships"]
     assert before["skill"] != after["skill"]
     assert before["goals"] == after["goals"]
+    w.material.skills[n]["new trade"] = Competence(familiarity=3)
+    assert before["rank"] == personal_state(w, n)["rank"]
+    w.material.skills[n]["new trade"].familiarity = 20
+    assert before["rank"] != personal_state(w, n)["rank"]
 
 
 def test_entrusted_phrases_cannot_escape_through_private_reasoning(tmp_path: Path) -> None:
