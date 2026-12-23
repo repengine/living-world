@@ -34,3 +34,14 @@ Distinguish wakeups from reasons, facts from beliefs, office from custody. Prese
 evidence unchanged. The approved B15 repeat uses seed 42, both settlements, one Luna worker
 and a new shared maximum of 150 submissions or two additional weekly points through hour 24.
 Stop on unknown usage or reset. Never extend that allocation or advance past the review.
+
+## Living society
+Use the [C-series](LIVING_SOCIETY.md) for version 3 regional work. Preserve both historical
+journal formats, rules and closed budgets. People own every new contribution, with one
+private inference per meaningful NPC turn. Organizations have no minds. Distinguish a
+standing mandate, an observation, a private interpretation and an executed change.
+Give every transfer, promise, disclosure and activity a verifiable source. Preserve quiet lives.
+C20 authorizes one new continuing seed-42 history after offline validation, both settlements,
+one Luna worker, 24 hours or 150 submissions or +2 weekly points, whichever comes first.
+Count every submitted attempt. Stop on invalid telemetry, reset or failed integrity.
+Review actual depth and a 30-day forecast together before setting any subsequent cap.

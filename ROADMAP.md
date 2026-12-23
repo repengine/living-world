@@ -180,3 +180,7 @@ Verify the full experience.
 The separate [autonomous society experiment](SOCIETIES.md) has its own acceptance gates.
 
 The [regional pass](REALITY.md) precedes continuing the [A-series](SOCIETIES.md). It addresses the agency, elapsed-time and causality failures of the first live trial.
+
+The [living society pass](LIVING_SOCIETY.md) follows the B16 review. Economic interdependence,
+personal memories and privately chosen contact address the identical outcomes of the B15
+control and live day. Hold the longer campaigns through joint review.
