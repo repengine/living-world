@@ -12,9 +12,10 @@ from pydantic import Field
 from ...domain import Record, content_digest
 from ...providers import Unavailable
 from ..life.inference import STANDARD, InferenceRecord, Local
-from .state import World
+from .state import World, timestamp
 
 MODEL = "community-choice-2:" + Local().identity
+MARKET_MODEL = "community-market-1:" + Local().identity
 
 
 def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
@@ -25,8 +26,20 @@ def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
     return f"{larger} exceeds {smaller} by {abs(quantity - threshold)}."
 
 
+def balance(stock: int, cost: int, reserve: int, unit: str) -> str:
+    """Show the consequence of one contemplated spend without choosing for the actor."""
+    left = stock - cost
+    margin = left - reserve
+    difference = (
+        "exactly the reserve"
+        if not margin
+        else f"{abs(margin)} {unit} {'above' if margin > 0 else 'below'} the reserve"
+    )
+    return f"Spending {cost} {unit} leaves {left} {unit}, {difference}."
+
+
 class Question(Record):
-    role: Literal["judgment", "speech", "interpret"]
+    role: Literal["judgment", "speech", "interpret", "recall"]
     actor: str
     facts: list[str]
     goal: str
@@ -36,6 +49,7 @@ class Question(Record):
 
     def prompt(self) -> str:
         instruction = {
+            "recall": "Choose the line you wish to say in response. Prefer a direct answer when you know it and are willing to share.",
             "judgment": "Choose the best option for your stated objective using only the evidence. Check costs and constraints.",
             "speech": "Choose a response and speak in your own voice. No invented facts, promises, actions or quotations. Use only your observations. Be specific.",
             "interpret": "Match the speaker's intended action. Choose clarification when no option fits. Do not grant results.",
@@ -121,23 +135,33 @@ def disabled(q: Question) -> Reply:
 
 
 def decide(w: World, ask: Ask, q: Question) -> Reply:
-    if not w.local or w.model != MODEL:
+    if not w.local or w.model not in (MODEL, MARKET_MODEL):
         raise Unavailable("Local model contract changed")
     return ask(q.model_copy(update={"seed": (w.at << 32) + w.seed}))
 
 
-def personal(w: World, n: str) -> list[str]:
+def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
     p = w.people[n]
+    identity = f"I am {n}, {p.work}, in {p.town}. My manner is {p.voice or 'direct'}."
+    weather = f"The weather here is {w.weather[p.town]}."
+    if observed:
+        # A speaker's purse and unrelated earlier transfers are private by default.
+        return [identity, weather] + (["I'm short of provisions."] if p.hunger else [])
     return [
-        f"I am {n}, {p.work}, in {p.town}. My manner is {p.voice or 'direct'}.",
+        identity,
         f"I carry {p.coins} coins and {p.inventory.get('food', 0)} meals.",
-        f"The weather here is {w.weather[p.town]}.",
+        weather,
         *[
             f"I remember {m.text}"
             for m in p.memories[-2:]
             if m.kind in {"work", "teaching", "aid", "repayment"}
         ],
     ]
+
+
+SHAREABLE_MEMORIES = frozenset(
+    {"birth", "inheritance", "apprenticeship", "partnership", "guardian", "death", "learned trade"}
+)
 
 
 def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
@@ -185,24 +209,52 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             notes.append(f"{a.person} has asked for {a.amount} {a.item}.")
     if topic.intersection({"remember", "heard", "lately", "happened", "news", "before", "history"}):
         for memory in reversed(p.milestones):
-            if memory.kind in {
-                "birth",
-                "inheritance",
-                "apprenticeship",
-                "partnership",
-                "guardian",
-                "death",
-                "learned trade",
-            }:
+            if memory.kind in SHAREABLE_MEMORIES:
                 notes.append("Personal recollection: " + memory.text)
                 break
     return notes[:5]
 
 
-def speech(w: World, n: str, speaker: str, words: str, ask: Ask) -> str:
+def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
+    """Bind documentary replies to visible evidence. Leave opinions open to free speech."""
+    p = w.people[n]
+    topic = set(re.findall(r"[a-z]+", words.casefold()))
+    lines: list[str] = []
+    if topic.intersection({"asked", "request", "requested", "asking", "ask", "bring", "material"}):
+        for a in w.appeals.values():
+            if a.town == p.town and {n, speaker}.issubset(a.witnesses) and a.due > w.at:
+                who = "You" if a.person == speaker else "I" if a.person == n else a.person
+                lines.append(f"{who} asked for {a.item}. We still need {a.amount} {a.item}.")
+    elif topic.intersection({"news", "heard", "history", "remember", "happened"}):
+        for m in reversed(p.milestones):
+            if m.kind in SHAREABLE_MEMORIES:
+                when = timestamp(m.at).split(" · ")[0].lower()
+                detail = m.text
+                if m.kind == "inheritance":
+                    detail = detail.partition(" with ")[0].rstrip(".") + "."
+                lines.append(f"I remember this from {when}. {detail}")
+                if len(lines) == 3:
+                    break
+    elif topic.intersection({"job", "occupation", "profession"}) or (
+        "work" in topic and "what" in topic and "do" in topic and "you" in topic
+    ):
+        article = "an" if p.work[:1].lower() in "aeiou" else "a"
+        lines.append(f"I’m {article} {p.work}.")
+        if p.apprentice:
+            lines.append(f"I’m learning from {p.apprentice}.")
+    else:
+        return []
+    return [
+        *(line for line in lines if not any(x.casefold() in line.casefold() for x in p.protected)),
+        "Could you be more specific?",
+        "I’d rather keep that to myself.",
+    ]
+
+
+def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bool = False) -> str:
     """The reply is attributed testimony, never an order, transfer or established observation."""
     p = w.people[n]
-    facts = personal(w, n)
+    facts = personal(w, n, observed=observed)
     if w.edition == "E2" and w.local:
         facts.extend(conversation(w, n, speaker, words))
     b = p.bonds.get(speaker)
@@ -210,14 +262,27 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask) -> str:
         facts.append(
             f"I have met {speaker} before and feel " + ("wary." if b.trust < 0 else "at ease.")
         )
-    if n in w.replies:
+    if n in w.replies and not (observed and "coins" in w.replies[n].lower()):
         facts.append("In this conversation " + w.replies[n])
+    if observed:
+        facts = [s for s in facts if not s.startswith("Personal recollection:")]
     safe = [s for s in facts if not any(x.casefold() in s.casefold() for x in p.protected)]
     for secret in p.protected:
         if secret:
             words = re.sub(re.escape(secret), "[private]", words, flags=re.I)
     options = ["answer using a fact above", "ask a relevant question", "decline to answer"]
-    if w.local:
+    choices = recollections(w, n, speaker, words) if w.local and observed else []
+    if choices:
+        q = Question(
+            role="recall",
+            actor=n,
+            facts=safe,
+            goal=f"{speaker} says “{words}”",
+            options=choices,
+            seed=w.seed,
+        )
+        line = choices[decide(w, ask, q).choice - 1]
+    elif w.local:
         q = Question(
             role="speech",
             actor=n,
@@ -230,6 +295,9 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask) -> str:
         line = response.words.strip()
         if (
             len(line) > 220
+            or observed
+            and len(line) == 160
+            and line[-1] not in ".!?…"
             or any(x.casefold() in line.casefold() for x in p.protected)
             or re.search(r"[{}<>]", line)
             or w.edition == "E2"

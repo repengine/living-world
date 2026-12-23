@@ -49,6 +49,11 @@ living there at the time. The first day is day zero. Saved player branches
 can have much finer time resolution than the founding history. Choose a
 fresh branch name to begin. The final date and history stay intact.
 
+For a difficult moment in the saved history, start on day **17275** as
+**Anya**. Ask about grain. Anya is responsible for the market and can sign
+a purchase order. The [comparison of possible outcomes](acceptance/community-grain.md)
+contains spoilers.
+
 ## Take a turn
 
 Type a response. **Things to try** fills in an attempt for you to edit. Choose
@@ -86,6 +91,11 @@ back through what your character witnessed. Expand a resolved check for its
 inputs, dice, result and effect. **Notebook** collects possessions, records,
 memories, commitments and instructions.
 
+New local conversations can draw on a witnessed request, a dated family
+memory or the speaker's occupation. The speaker can share a detail, ask
+for clarification or decline. Casual speech can still include inaccurate
+claims. Check a request in your notebook before acting on it.
+
 ## Intervene while there is time
 
 A resident's own aims, obligations and past experience remain in their
@@ -98,6 +108,7 @@ the wait. The world keeps its original deadlines.
 | A neighbor asks for two portions | `answer 1 food Mira` gives one portion now. `volunteer Mira` creates a promise. `refuse Mira` declines it. Replace Mira with the actual name. The request lasts 18 hours. |
 | A contested inheritance | Ask about your estate. Use `contest Vera` within thirty days as a local competing claimant. The hearing can redistribute remaining coins. |
 | Loose shingles | Ask about the roof. `buy 1 boards`, then `repair roof` before rain spoils supplies. Two wood also work. |
+| Grain stocks falling | Ask “How much grain is left?” The market delegate can use `reserve grain` to buy supplies for up to thirty days or `reserve cancel` to stop future purchases. Others can `petition grain`. |
 | A shortage at the spring | Ask about water. `petition water` requests priority for drinking. With authority, `reserve water` enacts it and `reserve abolish` restores open access. This can reduce grazing, cooking or crop yields where those tasks use water. |
 | A public hearing | `support Giles` or `oppose Giles` before the announced time. Inspection of a local document such as `inspect pasture` may supply evidence. |
 | The boat needs a new skipper | `nominate Ruan` as the current commander or an experienced fisher. The incumbent and nominee both need to agree. |

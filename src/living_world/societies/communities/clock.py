@@ -128,6 +128,7 @@ def _day(w: World, ask: Ask) -> None:
             if w.player and w.people[w.player].alive:
                 _execute(w, order)
     economy.daily(w)
+    plans.market_review(w, ask)
     social.daily(w)
     appeals.request_help(w)
     politics.daily(w)

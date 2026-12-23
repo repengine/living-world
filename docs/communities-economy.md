@@ -70,3 +70,30 @@ The closures interact. Extra repair and milling took time during a month with am
 Use `economy.market(w, town)` for stock, prices, bids, shortages, production, losses, alternatives, wages and reserves. `economy.report(w)` includes the wider balances and transit. These are research views. A character does not automatically know their contents. Repeated actions accumulate by worker, task and market. The event log records exceptional changes and direct actions. The daily labor allowance is an effort budget, separate from a command's elapsed time.
 
 `w.check()` compares holdings across all purses, treasuries, stores, outside accounts and cargo with opening balances plus declared additions and production, less consumption and recorded losses. It checks arrears against named creditors, tool condition, land limits and natural stock balances. Run `.venv/bin/python -m pytest tests/test_communities_economy.py -q` for the deterministic checks. Prices use a bounded shortage rule. A town has one clearing market, and transport capacity is modeled by lane without simulating each external worker.
+
+## A merchant's standing order
+
+A local market delegate may sign `reserve grain` or stop future purchases
+with `reserve cancel`. Any resident can `petition grain`. A successful
+hearing still requires the delegate to be present and willing. Explicit
+opposition overrides a standing pledge. When the delegate is the player,
+only explicit support counts.
+
+The order lasts through the next thirty daily settlements. Its target is four
+times the market's daily food target, measured in grain. Each day the merchant
+deducts stock and inbound grain, limits the lot by affordability, the outside
+store and remaining transport capacity, and pays the ordinary import price
+plus tolls from the market purse. The order has priority over ordinary outside
+freight. Delivery still takes at least three days on the coast or five inland.
+A block can prevent purchase or hold a lot on the road. Cancelling leaves
+paid cargo in transit. Travel or custody suspends purchasing. Loss of office,
+moving away or death ends the order.
+
+In a local history advanced with `run --market-review`, the delegate can
+consider the order independently. The merchant observes the local shortfall,
+personal priorities, reserve target, cost bounds and uncertainty about
+delivery. A different merchant, exhaustion of stock, restored supplies or
+a change in ability to afford a full shipment can change the decision.
+A stable deficit does not trigger another model call each day. A merchant
+controlled by the player keeps the decision. The [summer shortage experiment](acceptance/community-grain.md)
+shows why this additional protocol remains opt-in.

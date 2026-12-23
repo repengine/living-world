@@ -94,3 +94,41 @@ The five complete studies total 1,040 local requests. Request durations
 overlap when concurrent. Token counts here are local model tokens, with
 no conversion to weekly subscription points. The historical run and player
 experiments are separate workloads.
+
+## Follow-up after fifty years
+
+A fresh 200-pair cohort received the remaining balance after each possible
+gift or a signed arrival margin for the journey. The actors and amounts
+changed again. All 400 first replies were valid. **361 of 400** agreed with
+the stated objective, with **166 of 200** pairs correct. Reserve decisions
+matched 25 of 40 and journey decisions 20 of 40. Grain matched 37, consent
+39 and the other six objectives 40 each. The run used 47,588 input tokens,
+2,400 output tokens and 696.7 cumulative request seconds. The manifest is
+`8d4f2c2ae634de5b6db3dbc289c96d391a402480564c2acd53b789d9f4b00aaf`.
+This is weak evidence of improvement. The [grain purchase probe](community-grain.md)
+exposed sensitivity to option order in the actual game.
+
+For new play commands, the engine can now offer the speaker lines supported
+by a visible open request, a known occupation or dated personal recollections.
+The speaker privately decides what to share or whether to ask for clarification
+or decline. This limits expression in those answers. The model still speaks
+freely in other exchanges. The speaker's purse is omitted, private claim
+amounts are stripped from inheritance recollections, and visibly cut-off
+replies at the length ceiling are withheld. Previously accepted and pending
+commands keep their original protocol.
+
+A new test used the last 40 founders in order, four materials and quantities
+from one to five. Twenty people also featured in the earlier cohort. All
+40 named their occupation and all 40 identified the correct outstanding
+request. None repeated the protected text or hidden request literally,
+or changed the material state. The 80 local decisions used 13,139 input
+and 480 output tokens. These tests measure selection from verified evidence.
+The [repeat browser campaigns](community-browser.md) show how much error
+remains in unconstrained replies.
+
+```sh
+export PYTHONPATH=src
+lab=$(mktemp -d)
+.venv/bin/python scripts/community_study.py --projected --out "$lab/pairs"
+.venv/bin/python scripts/community_encounters.py --observed --out "$lab/recall"
+```

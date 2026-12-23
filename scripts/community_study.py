@@ -10,6 +10,7 @@ from living_world.providers import Unavailable
 from living_world.societies.communities.decisions import (
     Question,
     Receipt,
+    balance,
     comparison,
     personal,
     request,
@@ -92,15 +93,16 @@ CASES = [
 ]
 
 
-def pairs(supported: bool = False) -> list[tuple[str, Question, int]]:
+def pairs(supported: bool = False, projected: bool = False) -> list[tuple[str, Question, int]]:
     w = founding()
     names = sorted(w.people)
     result = []
+    cohort = 2 if projected else int(supported)
     for k, (label, statement, task, left, right) in enumerate(CASES):
         for i in range(20):
-            n = names[(k * 17 + i * 7 + 2 * int(supported)) % 60]
+            n = names[(k * 17 + i * 7 + 2 * cohort) % 60]
             p = w.people[n]
-            b = 4 + i + 3 * int(supported)
+            b = 4 + i + 3 * cohort
             a = b - 2
             for high in (False, True):
                 args = dict(
@@ -112,7 +114,7 @@ def pairs(supported: bool = False) -> list[tuple[str, Question, int]]:
                     consent="has agreed" if high else "has not agreed",
                 )
                 extra = []
-                if supported and k < 7:
+                if cohort and k < 7:
                     x = int(str(args["x"]))
                     labels = [
                         ("Meals held", "Meals needed for the larger gift and reserve"),
@@ -125,6 +127,13 @@ def pairs(supported: bool = False) -> list[tuple[str, Question, int]]:
                     ]
                     lhs, rhs = labels[k]
                     extra = [comparison(lhs, x, rhs, 2 * b if k == 0 else b)]
+                    if projected and label == "Reserve":
+                        extra = [balance(x, gift, b, "meals") for gift in (a, b)]
+                    if projected and label == "Journey":
+                        relation = "before" if x < b else "after"
+                        extra = [
+                            f"Walking now puts me at the landing {abs(x - b)} hour(s) {relation} departure."
+                        ]
                 choices = [left.format(**args), right.format(**args)]
                 truth = 1 + int(high)
                 if i % 2:
@@ -159,12 +168,16 @@ def encounters(supported: bool = False) -> list[Question]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--supported", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--supported", action="store_true")
+    mode.add_argument(
+        "--projected", action="store_true", help="New pairs with physical consequences only"
+    )
     opt = parser.parse_args()
-    trials = pairs(opt.supported)
+    trials = pairs(opt.supported, opt.projected)
     protocol = content_digest(
         [[q.key(), expected] for _, q, expected in trials]
-        + [q.key() for q in encounters(opt.supported)]
+        + ([] if opt.projected else [q.key() for q in encounters(opt.supported)])
     )
     print(protocol, flush=True)
     if not opt.out:
@@ -206,6 +219,9 @@ def main() -> None:
             usage([r[3] for r in results if r[3]]),
             flush=True,
         )
+
+        if opt.projected:
+            return
 
         def dialogue(q: Question) -> tuple[Receipt, Receipt]:
             first = call(q)

@@ -290,3 +290,55 @@ def test_armed_column_alternatives_in_player_time(choice: str) -> None:
     else:
         assert not w.counters.get("blow") and all(v == 1250 for v in w.treasury.values())
     w.check()
+
+
+def test_grain_import_needs_signature_stock_time_and_money() -> None:
+    from living_world.societies.communities import freight
+
+    w = opening()
+    play.enter(w, "Mira", "")
+    shop = "Greyhaven market"
+    e = w.economy
+    accounts.consume(w, shop, "grain", e.stock[shop]["grain"] - 455)
+    assert "reserve grain" in play.suggestions(w)
+    with pytest.raises(Invalid):
+        act(w, "Jon", "reserve", "grain")
+    act(w, "Jon", "petition", "grain")
+    act(w, "Vera", "support", target="Jon")
+    agreed = w.model_copy(deep=True)
+    politics.hearing(w, w.civic.orders[0])
+    assert "grain Greyhaven" not in w.civic.service
+    act(agreed, "Mira", "support", target="Jon")
+    politics.hearing(agreed, agreed.civic.orders[0])
+    assert "reserve cancel" in play.inquiry(agreed, "grain")
+    act(w, "Mira", "reserve", "grain")
+    with pytest.raises(Invalid):
+        act(w, "Mira", "reserve", "grain")
+    source = w.civic.service["grain Greyhaven"]
+    before = e.cash[shop]
+    w.blocked["outside"] = 2
+    w.at = DAY
+    freight.draw_grain(w, "Greyhaven")
+    assert not e.freight and e.cash[shop] == before and w.events[-1].kind == "unfilled order"
+    w.at = 2 * DAY
+    freight.draw_grain(w, "Greyhaven")
+    assert w.events[-1].causes == [source]
+    assert e.stock[shop]["grain"] == 455 and e.cash[shop] == before - 9
+    assert len(e.freight) == 1 and e.freight[0].units == 25
+    w.at = 3 * DAY
+    freight.draw_grain(w, "Greyhaven")
+    assert len(e.freight) == 1
+    act(w, "Mira", "reserve", "cancel")
+    w.at = e.freight[0].due * DAY
+    freight.receive(w)
+    assert e.stock[shop]["grain"] == 480 and not e.freight
+    w.check()
+    accounts.transfer(agreed, shop, "Mira", "coins", agreed.economy.cash[shop])
+    agreed.at = 2 * DAY
+    freight.draw_grain(agreed, "Greyhaven")
+    assert not agreed.economy.freight
+    agreed.at = 31 * DAY
+    freight.draw_grain(agreed, "Greyhaven")
+    assert "grain Greyhaven" not in agreed.civic.service
+    assert "lapsed" in agreed.events[-1].text
+    agreed.check()

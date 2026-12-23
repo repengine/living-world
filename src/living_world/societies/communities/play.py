@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 
-from . import appeals, clock, economy, kin, politics, social
+from . import appeals, clock, economy, freight, kin, politics, social
 from .accounts import endow
-from .decisions import Ask, Question, decide, speech
+from .decisions import MARKET_MODEL, MODEL, Ask, Question, decide, speech
 from .state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 
 LOCATIONS = (
@@ -267,6 +267,13 @@ def suggestions(w: World) -> list[str]:
     for o in w.civic.orders:
         if o.town == p.town and n not in o.support + o.opposition:
             out += ["support " + o.person, "oppose " + o.person]
+    if (
+        not p.away
+        and n not in w.travel
+        and w.economy.stock[p.town + " market"]["grain"] < freight.grain_target(w, p.town)
+        and not w.civic.service.get("grain " + p.town)
+    ):
+        out.insert(0, "reserve grain" if w.economy.markets[p.town].delegate == n else "petition grain")
     spring = w.economy.land[p.town].resources["water"]
     if spring.stock < spring.limit // 4 and not w.civic.service.get("water " + p.town):
         out.append("reserve water" if w.civic.leaders[p.town] == n else "petition water")
@@ -285,6 +292,26 @@ def inquiry(w: World, text: str) -> str:
         return ", ".join(nearby(w)) or "You see nobody close enough to speak to."
     if "aim" in lower or "plan" in lower:
         return p.goal
+    if "grain" in lower and "price" not in lower:
+        if p.away or p.name in w.travel:
+            raise Invalid("You cannot inspect the grain stores from here.")
+        stock = w.economy.stock[p.town + " market"]["grain"]
+        merchant = w.economy.markets[p.town].delegate
+        deadline = w.civic.service.get("expiry grain " + p.town)
+        rule = (
+            f"An import order runs through day {deadline} since founding."
+            if deadline
+            else "No special import order is open."
+        )
+        if merchant == w.player:
+            rule += (
+                " Use ‘reserve cancel’ to end future purchases."
+                if deadline
+                else " Use ‘reserve grain’ to buy grain from the market purse for up to 30 days."
+            )
+        elif not deadline:
+            rule += " Try ‘petition grain’. The merchant must agree."
+        return f"The market has {stock} grain. {rule}"
     if "market" in lower or "price" in lower:
         if p.away or p.name in w.travel:
             raise Invalid("You cannot see the stalls.")
@@ -361,6 +388,8 @@ def duration(text: str) -> int:
 
 
 def prepare(w: World, cmd: Command) -> Command:
+    if cmd.kind == "say" and w.local and w.edition == "E2":
+        return cmd.model_copy(update={"observed_reply": True})
     if cmd.kind in {"advance", "wait"}:
         if bool(w.player) != (cmd.kind == "wait"):
             raise Invalid("Use a player wait after entering the world.")
@@ -663,7 +692,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         if k not in nearby(w):
             raise Invalid("Choose someone who can hear you.")
         event = w.emit(n, "speech", f"You say to {k}, “{text}”", audience=[k, n])
-        answer = speech(w, k, n, text, ask)
+        answer = speech(w, k, n, text, ask, observed=cmd.observed_reply)
         e = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event])
         social.react(w, n, k, "visit", e)
         social.react(w, k, n, "visit", event)
@@ -714,6 +743,16 @@ def step(w: World, cmd: Command, ask: Ask) -> bool:
     w.stop_reason = ""
     w.until_watch = ""
     if cmd.kind in {"advance", "wait"}:
+        if cmd.market_review:
+            if (
+                cmd.kind != "advance"
+                or w.player
+                or w.edition != "E2"
+                or not w.local
+                or w.model not in (MODEL, MARKET_MODEL)
+            ):
+                raise Invalid("Choose a local E2 history without a player for market review.")
+            w.model = MARKET_MODEL
         if cmd.kind == "wait":
             w.waiting = 0
             if cmd.text.lower().startswith("until ") and cmd.text.lower() not in {

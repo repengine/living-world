@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from . import politics
+from . import freight, politics
 from .accounts import transfer
-from .decisions import Ask, Question, comparison, decide
+from .decisions import MARKET_MODEL, Ask, Question, balance, comparison, decide
 from .production import TRIALS, trade
 from .state import Person, Pursuit, World
 
@@ -282,3 +282,55 @@ def review(w: World, n: str, ask: Ask) -> None:
         f.status = "resting" if choice == "keep my present routine" else "acted"
         if choice in {"inspect the survey", "repay a creditor"}:
             f.next_review = w.day + 1
+
+
+def market_review(w: World, ask: Ask) -> None:
+    """Let a named merchant reconsider at a local shortfall, then again at exhaustion."""
+    if w.model != MARKET_MODEL or not w.local:
+        return
+    e = w.economy
+    for town in w.towns:
+        n = e.markets[town].delegate
+        if not n or n == w.player or n not in politics.local(w, town) or n in w.civic.imprisoned:
+            continue
+        key = "supply assessment " + town
+        shop = town + " market"
+        stock = e.stock[shop]["grain"]
+        target = freight.grain_target(w, town)
+        if stock >= target or w.civic.service.get("grain " + town):
+            w.signatures.pop(key, None)
+            continue
+        purse = e.cash[shop]
+        capacity = e.land[town].capacity
+        cost = freight.import_price("grain", capacity) + w.civic.toll.get(town, 0)
+        signature = str((n, stock == 0, purse >= cost))
+        if w.signatures.get(key) == signature:
+            continue
+        p = w.people[n]
+        options = ["authorize outside grain purchases", "retain the usual arrangements"]
+        q = Question(
+            actor=n,
+            role="judgment",
+            options=options,
+            goal=f"My personal aim is {p.goal or 'security'}. As merchant I weigh local food security against the cost and risk of importing. What shall I do?",
+            facts=[
+                f"In {town} I manage the market. Its stores hold {stock} grain against a reserve target of {target}.",
+                f"The market has {e.stock[shop]['food']} prepared portions and {purse} coins.",
+                f"My empathy is {p.traits.get('empathy', 50)} out of 100. My tolerance for risk is {p.traits.get('risk', 50)} out of 100.",
+                f"A standing order tries to fill only the deficit, up to {capacity} grain per day for 30 days, with at least {e.land[town].travel_days} days in transit. Supply and delivery are uncertain.",
+                f"One full shipment costs {cost} coins including tolls. At most {30 * cost} coins for 30 shipments.",
+                balance(purse, 30 * cost, 0, "coins"),
+                "Keeping the current arrangements adds no spending or extra shipments.",
+            ],
+        )
+        choice = options[decide(w, ask, q).choice - 1]
+        w.signatures[key] = signature
+        src = w.emit(
+            n,
+            "supply decision",
+            f"{n} weighed {' or '.join(options)} and chose to {choice}.",
+            audience=[],
+            changes={"stock": stock, "target": target, "purse": purse, "full lot cost": cost},
+        )
+        if choice == options[0]:
+            freight.commission(w, n, True, src)

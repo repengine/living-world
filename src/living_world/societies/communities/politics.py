@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ...mechanics import attempt
+from . import freight
 from .accounts import consume, endow, transfer
 from .state import DAY, Expedition, H, Hearing, Invalid, World, draw
 
@@ -164,9 +165,19 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         "pasture" not in c.records or w.economy.fields["old pasture"].town != town
     ):
         raise Invalid("There is no local survey on file.")
-    if subject not in {"lease", "pasture", "relief", "water", "road", "election", "levy", "complaint"}:
+    if subject not in {
+        "lease",
+        "pasture",
+        "relief",
+        "water",
+        "grain",
+        "road",
+        "election",
+        "levy",
+        "complaint",
+    }:
         raise Invalid(
-            "Name a claim about pasture, relief, water, a road, an election, a levy or a complaint."
+            "Name a claim about pasture, relief, water, grain, a road, an election, a levy or a complaint."
         )
     due = w.at + 2 * DAY
     source = w.emit(
@@ -264,6 +275,22 @@ def hearing(w: World, o: Hearing) -> None:
                 w.people[holder].work = "fisher"
         else:
             effect = "The nomination lacks consent or support."
+    elif granted and subject == "grain":
+        merchant = w.economy.markets[t].delegate
+        if c.service.get("grain " + t):
+            effect = "A grain order is already open."
+        elif (
+            merchant in local(w, t)
+            and merchant not in c.imprisoned
+            and merchant not in o.opposition
+            and (
+                merchant in o.support or merchant != w.player and w.economy.pledge.get(merchant, False)
+            )
+        ):
+            freight.commission(w, merchant, True, o.source)
+            effect = f"{merchant} signed a grain order."
+        else:
+            effect = "No merchant agreed to pay for grain."
     elif granted and subject == "water":
         reserve(w, speaker, True)
         effect = "Set drinking water aside before the day's work."
@@ -593,7 +620,9 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
     authority = n == c.leaders[t]
     if verb in {"mint", "tax", "toll", "retire", "divert", "free", "arrest"} and not authority:
         raise Invalid("The mandate belongs to someone else.")
-    if verb == "reserve":
+    if verb == "reserve" and item in {"grain", "cancel"}:
+        freight.commission(w, n, item == "grain")
+    elif verb == "reserve":
         if item not in {"water", "abolish"}:
             raise Invalid("Choose reserve water or reserve abolish.")
         reserve(w, n, item == "water")

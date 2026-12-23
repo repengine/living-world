@@ -33,6 +33,8 @@ class Command(Record):
     text: str = Field(default="", max_length=3000)
     target: str = ""
     until: int = 0
+    observed_reply: bool = False
+    market_review: bool = False
 
 
 class Event(Record):

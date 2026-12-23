@@ -327,3 +327,92 @@ def test_personal_speech_over_real_open_events() -> None:
     assert "8000" not in line and w.economy.stock == original
     facts = decisions.conversation(w, "Ewan", "Hale", "How is your roof? Heard any food prices lately?")
     assert any("roof" in s for s in facts) and any("food" in s for s in facts)
+
+
+def test_local_recall_stays_with_witnesses_and_replays(tmp_path: Path) -> None:
+    from living_world.societies.communities.ties import remember
+
+    w = opening()
+    w.model, w.local = MODEL, True
+    appeals.open_request(w, "Jon", "cloth", 8, "Mira")
+    appeals.open_request(w, "Hale", "wood", 3, "Ewan")
+    remember(
+        w.people["Ewan"],
+        0,
+        1,
+        "inheritance",
+        "Ada succeeded to Vera's estate with 25 coins.",
+        milestone=True,
+    )
+    roles = []
+
+    def recorded(q: Question) -> Receipt:
+        assert "8 cloth" not in q.prompt() and "coins" not in q.prompt()
+        roles.append(q.role)
+        return response(q)
+
+    a = Ledger(tmp_path, recorded)
+    a.start("news", w)
+    a.enter("news", "choice", "Hale")
+    for text, phrase in [
+        ("What do you do for work?", "skipper"),
+        ("What did I ask for?", "3 wood"),
+        ("Any news?", "year 1, day 1"),
+        ("How do you feel?", "I remember."),
+    ]:
+        _, after = a.run("choice", Command(kind="say", target="Ewan", text=text))
+        assert phrase in after.events[-1].text
+    assert roles == ["recall", "recall", "recall", "speech"]
+    assert a.replay("choice") == 5
+    assert w.appeals["Hale"].amount == 3
+    assert len(decisions.recollections(w, "Mira", "Hale", "What did Jon request?")) == 2
+    assert not Command.model_validate_json(
+        '{"kind":"say","target":"Ewan","text":"Any news?"}'
+    ).observed_reply
+    assert "below" in decisions.balance(6, 4, 3, "meals")
+    assert "exactly" in decisions.balance(7, 4, 3, "meals")
+    assert "above" in decisions.balance(8, 4, 3, "meals")
+
+
+def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -> None:
+    from living_world.societies.communities import accounts, plans
+
+    w = opening()
+    w.local, w.model = True, decisions.MARKET_MODEL
+    market = "Greyhaven market"
+    accounts.consume(w, market, "grain", w.economy.stock[market]["grain"] - 5)
+    calls: list[Question] = []
+
+    def choose(q: Question) -> Reply:
+        assert q.actor == "Mira" and w.people["Mira"].protected[0] not in q.prompt()
+        calls.append(q)
+        return Reply(choice=2 if len(calls) == 1 else 1)
+
+    plans.market_review(w, choose)
+    plans.market_review(w, choose)
+    assert len(calls) == 1 and not w.events[-1].audience
+    assert "grain Greyhaven" not in w.civic.service
+    accounts.consume(w, market, "grain", 5)
+    plans.market_review(w, choose)
+    assert len(calls) == 2 and w.events[-1].kind == "grain order"
+    assert w.events[-1].causes == [w.events[-2].number]
+    assert w.events[-2].changes["stock"] == 0
+    plans.market_review(w, disabled)
+    w.check()
+    a = Ledger(tmp_path, response)
+    w = opening()
+    a.start("offline", w)
+    cmd = Command(kind="advance", until=DAY, market_review=True)
+    with pytest.raises(Invalid):
+        a.run("offline", cmd)
+    assert not a.pending("offline")
+    w.local, w.model = True, MODEL
+    accounts.consume(w, market, "grain", w.economy.stock[market]["grain"])
+    a.start("origin", w)
+    a.fork("origin", "review")
+    rev, updated = a.run("review", cmd)
+    assert updated.model == decisions.MARKET_MODEL and a.load("origin")[1].model == MODEL
+    assert a.replay("review") == rev
+    play.enter(w, "Mira", "")
+    w.model = decisions.MARKET_MODEL
+    plans.market_review(w, disabled)

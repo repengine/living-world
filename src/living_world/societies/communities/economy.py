@@ -189,6 +189,7 @@ def daily(w: World) -> None:
         m.food_loss += provision.decay(stock, m.capacity, e.spoiled, w.day)
         production.renew(w, town)
         freight.post(w, town, len(residents))
+        freight.draw_grain(w, town)
         if not residents:
             continue
         start = w.day % len(residents)

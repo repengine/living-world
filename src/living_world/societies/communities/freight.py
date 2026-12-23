@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .accounts import cash, increase, inventory, transfer
 from .resources import Cargo
-from .state import Invalid, World
+from .state import DAY, Invalid, World
 
 BASE = {
     "food": 1,
@@ -63,7 +63,16 @@ def load(w: World, route: str) -> int:
 
 
 def dispatch(
-    w: World, agent: str, seller: str, buyer: str, town: str, item: str, units: int, price: int
+    w: World,
+    agent: str,
+    seller: str,
+    buyer: str,
+    town: str,
+    item: str,
+    units: int,
+    price: int,
+    *,
+    order: int = 0,
 ) -> bool:
     e = w.economy
     route = "outside" if "outside" in {seller, buyer} else "road"
@@ -106,6 +115,8 @@ def dispatch(
         "dispatch",
         f"{seller} sent {units} {item} to {buyer} by {route}. Expected in {duration} days.",
         changes={"units": units, "price": price, "toll": tariff, "days": duration},
+        causes=[order],
+        public=bool(order),
         town=town,
     )
     e.freight.append(
@@ -197,6 +208,106 @@ def authorized(w: World, town: str) -> str:
     return agent.name
 
 
+def grain_target(w: World, town: str) -> int:
+    # Four measures of cereal for each portion in the local daily market target.
+    return w.economy.markets[town].needs.get("food", 0) * 4
+
+
+def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
+    p = w.people[n]
+    town = p.town
+    if (
+        w.economy.markets[town].delegate != n
+        or not p.alive
+        or p.away
+        or n in w.travel
+        or n in w.civic.imprisoned
+    ):
+        raise Invalid("Only the local merchant can sign a market order. Try ‘petition grain’.")
+    key = "grain " + town
+    previous = w.civic.service.get(key, 0)
+    if bool(previous) == enabled:
+        raise Invalid("This order is already in that state.")
+    expiry = w.day + 30
+    text = (
+        "authorizes up to 30 daily grain purchases from the market purse"
+        if enabled
+        else "cancels future grain purchases"
+    )
+    event = w.emit(
+        n,
+        "grain order",
+        f"{n} {text} in {town}.",
+        public=True,
+        causes=[previous, source],
+        until=expiry * DAY if enabled else 0,
+    )
+    if enabled:
+        w.civic.service[key] = event
+        w.civic.service["expiry " + key] = expiry
+        w.signatures[key] = n
+    else:
+        _clear(w, key)
+
+
+def _clear(w: World, key: str) -> None:
+    del w.civic.service[key], w.civic.service["expiry " + key], w.signatures[key]
+
+
+def draw_grain(w: World, town: str) -> None:
+    """A signed instruction buys only the shortfall. Existing lots stay in transit."""
+    key = "grain " + town
+    source = w.civic.service.get(key)
+    if not source:
+        return
+    n = w.signatures[key]
+    e = w.economy
+    p = w.people[n]
+    if (
+        w.day > w.civic.service["expiry " + key]
+        or not p.alive
+        or p.town != town
+        or p.away
+        or e.markets[town].delegate != n
+    ):
+        w.emit(
+            n,
+            "grain order",
+            f"The grain order in {town} has lapsed.",
+            public=True,
+            audience=[],
+            town=town,
+            causes=[source],
+        )
+        _clear(w, key)
+        return
+    if n in w.civic.imprisoned or n in w.travel:
+        return
+    buyer = town + " market"
+    pending = sum(lot.units for lot in e.freight if lot.buyer == buyer and lot.item == "grain")
+    need = grain_target(w, town) - e.stock[buyer]["grain"] - pending
+    if need <= 0:
+        return
+    capacity = e.land[town].capacity - load(w, town + " outside")
+    available = max(0, cash(w, buyer) - w.civic.toll.get(town, 0))
+    qty = min(need, capacity, e.stock["outside"]["grain"], available * 3 // BASE["grain"])
+    if not dispatch(
+        w, n, "outside", buyer, town, "grain", qty, import_price("grain", qty), order=source
+    ):
+        w.emit(
+            n,
+            "unfilled order",
+            "No affordable grain shipment could be arranged today.",
+            town=town,
+            public=True,
+            causes=[source],
+        )
+
+
+def import_price(item: str, qty: int) -> int:
+    return max(1, (qty * BASE[item] + 2) // 3)
+
+
 def orders(w: World, town: str) -> None:
     """Sell a surplus or replenish reserves on the merchant's four-day dispatch cycle."""
     e = w.economy
@@ -240,7 +351,7 @@ def orders(w: World, town: str) -> None:
             and stocks[item] + pending < reserve * 2 // 3
             and (cash(w, key) > 180 or not stocks[item])
         ):
-            dispatch(w, n, "outside", key, town, item, qty, max(1, (qty * BASE[item] + 2) // 3))
+            dispatch(w, n, "outside", key, town, item, qty, import_price(item, qty))
     for item, bid in BIDS.items():
         keep = e.markets[town].needs["food"] * 74 if item == "grain" else e.markets[town].needs[item]
         qty = min(capacity - load(w, town + " outside"), stocks.get(item, 0) - keep, e.demand[item])
