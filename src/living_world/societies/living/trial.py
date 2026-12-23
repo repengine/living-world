@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 from pathlib import Path
+from sqlite3 import Row
 
 from ...domain import Invalid
 from ..meter import Allocation
@@ -45,9 +46,35 @@ def reconcile(a: Ledger, runner: Repeat) -> None:
         raise Invalid("Unreconciled live decisions. Stop for review.")
 
 
+class DayTrial(Repeat):
+    """Always pause on a different deadline. Recheck isolated rounding on explicit resume."""
+
+    def same_window(self, history: list[Row]) -> bool:
+        original = history[0]["reset"]
+        for i, r in enumerate(history):
+            if i and r["used"] < history[i - 1]["used"]:
+                return False
+            if r["reset"] == original:
+                continue
+            # No dispatch on an outlier. Both the exit observation and a later
+            # fresh reading must independently return to the original deadline.
+            if (
+                abs(r["reset"] - original) != 1
+                or i + 2 >= len(history)
+                or r["observed"] >= original - 1
+            ):
+                return False
+            if any(
+                x["reset"] != original or x["used"] != r["used"]
+                for x in (history[i - 1], history[i + 1], history[i + 2])
+            ):
+                return False
+        return True
+
+
 def trial(root: Path) -> None:
     a = Ledger(root)
-    runner = Repeat(root, LIMIT)
+    runner = DayTrial(root, LIMIT)
     reconcile(a, runner)
     try:
         run_day(a, runner, opening())
@@ -56,7 +83,7 @@ def trial(root: Path) -> None:
 
 
 def usage(root: Path) -> dict[str, object]:
-    runner = Repeat(root, LIMIT)
+    runner = DayTrial(root, LIMIT)
     data = runner.usage()
     with runner.connect() as db:
         rows = db.execute(

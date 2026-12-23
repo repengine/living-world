@@ -180,3 +180,60 @@ def test_early_stop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         with pytest.raises(Unavailable):
             trial(tmp_path)
     assert count == 1 and usage(tmp_path)["weekly_change"] == 2
+
+
+@pytest.mark.parametrize(
+    "changes,allowed",
+    [
+        ([0, 1], False),
+        ([0, 1, 0], False),
+        ([0, 1, 0, 0], True),
+        ([0, 1, 1, 0, 0], False),
+        ([0, 2, 0, 0], False),
+        ([0, 604800, 0, 0], False),
+        ([0, -1, 0, 0], True),
+    ],
+)
+def test_recheck_without_moving_window(tmp_path: Path, changes: list[int], allowed: bool) -> None:
+    from living_world.societies.living.trial import DayTrial
+
+    runner = DayTrial(tmp_path, LIMIT)
+    with runner.connect() as db:
+        for change in changes:
+            db.execute(
+                "INSERT INTO observations(observed,used,reset) VALUES (10000,6,?)", (20000 + change,)
+            )
+
+        def stable() -> bool:
+            return runner.same_window(db.execute("SELECT * FROM observations ORDER BY seq").fetchall())
+
+        assert stable() == allowed
+        db.execute("UPDATE observations SET used=5 WHERE seq=2")
+        assert not stable()
+
+
+def test_pause_confirm_then_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from living_world.societies.living.minds import Private, view
+    from living_world.societies.living.trial import DayTrial
+
+    offsets = iter([0, 1, 0, 0, 0])
+    runner = DayTrial(tmp_path, LIMIT)
+
+    def fake(prompt: str, usage: list[Tokens], model: str) -> str:
+        usage.append(Tokens(input=100, cached=0, output=20, reasoning=0))
+        return '{"intent":"Stay"}'
+
+    monkeypatch.setattr(meter, "run_client", fake)
+    monkeypatch.setattr(meter, "weekly", lambda: meter.Window(used=6, reset=4000000000 + next(offsets)))
+    task = Private(actor="Kit", view=view(opening(), "Kit"), question="Consider", role="Character")
+    runner(task)
+    with pytest.raises(Unavailable):
+        runner(task)
+    assert runner.report()["attempts"] == 1
+    runner.record(0)
+    runner(task)
+    assert runner.report()["attempts"] == 2
+    monkeypatch.setattr(meter, "weekly", lambda: meter.Window(used=8, reset=4000000000))
+    with pytest.raises(Unavailable):
+        runner(task)
+    assert runner.report()["attempts"] == 2

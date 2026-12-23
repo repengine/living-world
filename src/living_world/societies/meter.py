@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from sqlite3 import Row
 from typing import Literal
 
 from pydantic import Field, ValidationError
@@ -341,6 +342,9 @@ class Trial(Meter):
             ):
                 raise Unavailable("Changed allocation")
 
+    def same_window(self, history: list[Row]) -> bool:
+        return all(x["reset"] == history[0]["reset"] for x in history)
+
     def __call__(self, t: Task) -> Proposal | Ruling:
         model = self.allocation.routes.get(t.role)
         if not model:
@@ -355,15 +359,16 @@ class Trial(Meter):
                     "INSERT INTO observations(observed,used,reset) VALUES(?,?,?)",
                     (time.time(), x.used, x.reset),
                 )
-                first = db.execute("SELECT * FROM observations ORDER BY seq LIMIT 1").fetchone()
-                stop = db.execute(
-                    "SELECT 1 FROM observations WHERE used>=? OR used<? OR reset!=? OR reset<=observed",
-                    (
-                        min(99, first["used"] + self.allocation.weekly_points),
-                        first["used"],
-                        first["reset"],
-                    ),
-                ).fetchone()
+                history = db.execute(
+                    "SELECT used,reset,observed FROM observations ORDER BY seq"
+                ).fetchall()
+                baseline = history[0]
+                stop = any(
+                    r["used"] >= min(99, baseline["used"] + self.allocation.weekly_points)
+                    or r["used"] < baseline["used"]
+                    or min(r["reset"], baseline["reset"]) <= r["observed"]
+                    for r in history
+                ) or not self.same_window(history)
                 slot = int(db.execute("SELECT COUNT(*) FROM samples").fetchone()[0])
                 blocked = db.execute("SELECT 1 FROM samples WHERE status='unknown'").fetchone()
                 if not stop and not blocked and slot < self.allocation.requests:

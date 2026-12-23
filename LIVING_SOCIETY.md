@@ -92,3 +92,5 @@ See the [laboratory guide](docs/living.md) and [offline results](docs/acceptance
 - [ ] Deliver evidence and a 30-day projection. Continue only under a new cap.
 
 The first C20 noon batch paused after three malformed proposals for one person. Keep the rejected attempts charged and the saved decisions unchanged. Give future private requests exact action spellings. Record bounded schema error categories for repairs without retaining rejected prose. Resume only after offline validation, reconciliation and replay under the same allocation.
+
+C20 paused at 13:02 on one reading one second above the original future reset timestamp. The next reading restored the exact original timestamp. A C20 resume must confirm that same timestamp again before dispatch. Only an isolated one-second discrepancy surrounded by identical usage readings qualifies. Retain the original deadline, all observations, the first weekly baseline and all submissions. A changed window, decreased meter, repeated discrepancy, missing usage or exceeded cap remains a stop. Earlier experiments retain exact timestamp equality.
