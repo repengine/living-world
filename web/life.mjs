@@ -18,7 +18,7 @@ const opts = { cwd: "..", env: { ...process.env, PYTHONPATH: "src" } };
 const python = ".venv/bin/python";
 const run = (...params) =>
   JSON.parse(execFileSync(python, [...args, ...params], opts));
-const parent = real ? "d-month" : "village";
+const parent = real ? "d-acceptance" : "village";
 const branch = (name) => ["--line", name];
 const prefix = real ? "d-play" : "offline";
 if (!real) {
@@ -63,6 +63,7 @@ try {
     ["resident", "Bess", "Yard"],
   ]) {
     const line = prefix + "-" + who;
+    const started = performance.now();
     run(...branch(parent), "enter", line, "--" + who, name);
     await visit(line, "play", async (page) => {
       const read = () => page.locator("main").innerText();
@@ -129,6 +130,8 @@ try {
         "What is the most difficult part of your work today?",
         others[0],
       );
+      const journal = await page.locator(".journal").innerText();
+      assert.ok(journal.includes(name + " to " + others[0]));
       await turn("Inquiry", "What do I remember?");
       await turn(
         "Action",
@@ -150,6 +153,19 @@ try {
     });
     const last = run(...branch(line), "report");
     assert.equal(last.seconds, before.seconds + 86400);
+    assert.equal(
+      last.usage.attempts,
+      before.usage.attempts + last.branch_usage.attempts,
+    );
+    if (real) {
+      assert.ok(last.branch_usage.attempts > 0);
+      assert.equal(last.branch_usage.subscription_decisions, 0);
+      console.log(JSON.stringify({
+        line,
+        wall: (performance.now() - started) / 1000,
+        usage: last.branch_usage,
+      }));
+    }
     assert.equal(run(...branch(line), "replay").verified, last.revision);
     console.log(line, last.hash, last.revision);
   }

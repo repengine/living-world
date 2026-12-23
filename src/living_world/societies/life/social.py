@@ -229,6 +229,8 @@ def _validate(w: World, n: str, a: Intention) -> Turn | None:
         if a.kind == "follow up" and t.action.kind != "ask":
             raise Invalid("Reply or close this exchange")
         if a.kind in {"accept", "counter"}:
+            if a.kind == "counter" and not can_counter(w, t):
+                raise Invalid("Respond to the alternative or make a fresh proposal later")
             if a.kind == "counter" and a.item != t.action.item:
                 raise Invalid("A different purpose needs a new proposal")
             if t.action.kind not in {"propose", "counter"} or (a.kind == "accept") != _same_terms(
@@ -387,6 +389,11 @@ def _admit(w: World, a: Agreement) -> bool:
     return True
 
 
+def can_counter(w: World, t: Turn) -> bool:
+    # An automatic next-day alternative must not keep moving a negotiated date.
+    return w.config.edition == 4 or t.action.kind == "propose"
+
+
 def options(w: World, n: str, private: bool = True) -> list[Opportunity]:
     menu = [x for a in appointments(w, n) if (x := _meeting(w, n, a))]
     if not private:
@@ -416,6 +423,8 @@ def options(w: World, n: str, private: bool = True) -> list[Opportunity]:
             )
         else:
             for kind, due in (("counter", a.due + DAY), ("accept", a.due)):
+                if kind == "counter" and not can_counter(w, t):
+                    continue
                 if _available(w, n, due, a.hours):
                     responses.insert(
                         0,

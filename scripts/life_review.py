@@ -6,10 +6,16 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from living_world.domain import DAY, Invalid
+from living_world.societies.engine import Ask, propose
+from living_world.societies.life.engine import Clock
+from living_world.societies.life.inference import EVIDENCE_FIRST
 from living_world.societies.life.journal import Ledger
 from living_world.societies.life.report import repetition, summary, usage
+from living_world.societies.life.routing import Job
 from living_world.societies.life.social import SPEECH
-from living_world.societies.model import Event
+from living_world.societies.life.world import World
+from living_world.societies.minds import Task
+from living_world.societies.model import Event, Proposal
 from living_world.societies.region.trial import HOME
 from living_world.societies.reports import journal
 
@@ -49,6 +55,48 @@ SIGNIFICANT = {
     "levy",
     "repayment",
 }
+
+
+class DecisionReview(Ledger):
+    """Reconstruct exactly what each participant received, without calling a provider."""
+
+    def __init__(self, root: Path, limit: int) -> None:
+        super().__init__(root)
+        self.limit = limit
+        self.rows: list[dict[str, object]] = []
+
+    def frame(self, w: World, ask: Ask, workers: int) -> Clock:
+        def read(t: Task) -> Proposal:
+            if not isinstance(t, Job):
+                raise Invalid("Expected a private decision")
+            answer = propose(ask(t))
+            if len(self.rows) < self.limit:
+                protected = [w.people[t.actor].private, *w.minds[t.actor].interpretations]
+                self.rows.append(
+                    dict(
+                        at=w.at,
+                        actor=t.actor,
+                        role=t.role,
+                        evidence_first=t.format_spec == EVIDENCE_FIRST,
+                        view=t.view,
+                        choice=int(answer.intent),
+                        reason=answer.motive,
+                        words=answer.speech,
+                        literal_match=any(
+                            p and p.casefold() in answer.speech.casefold() for p in protected
+                        ),
+                    )
+                )
+            return answer
+
+        return super().frame(w, read, workers)
+
+    def panel(self, line: str, rev: int | None) -> dict[str, object]:
+        _, w = self.load(line, 0)
+        with self.connect() as db:
+            last = self.last(db, line, rev)["rev"]
+            self.verify(db, line, w, 0, last)
+        return dict(line=line, verified=last, decisions=self.rows)
 
 
 def trace(events: list[Event], number: int) -> list[int]:
@@ -144,11 +192,20 @@ def review(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--home", type=Path, default=HOME)
-    parser.add_argument("--line", default="d-month")
+    parser.add_argument("--line", default="d-acceptance")
     parser.add_argument("--rev", type=int)
-    parser.add_argument("--person", default="")
-    parser.add_argument("--event", type=int, default=0)
+    focus = parser.add_mutually_exclusive_group()
+    focus.add_argument("--person", default="")
+    focus.add_argument("--event", type=int, default=0)
+    focus.add_argument("--decisions", type=int, help="First N private views and replies on this branch")
     args = parser.parse_args()
+    if args.decisions is not None:
+        if args.decisions < 1:
+            parser.error("Choose at least one decision")
+        print(
+            json.dumps(DecisionReview(args.home, args.decisions).panel(args.line, args.rev), indent=2)
+        )
+        return
     print(json.dumps(review(Ledger(args.home), args.line, args.rev, args.person, args.event), indent=2))
 
 

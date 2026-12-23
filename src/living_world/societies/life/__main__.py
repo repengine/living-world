@@ -35,6 +35,9 @@ def main(argv: list[str]) -> None:
     sub = p.add_subparsers(dest="op", required=True)
     init = sub.add_parser("init")
     init.add_argument("--local", action="store_true")
+    styles = init.add_mutually_exclusive_group()
+    styles.add_argument("--evidence-first", action="store_true")
+    styles.add_argument("--adaptive", action="store_true")
     init.add_argument("--coast", action="store_true")
     run = sub.add_parser("run")
     group = run.add_mutually_exclusive_group(required=True)
@@ -66,14 +69,17 @@ def main(argv: list[str]) -> None:
         return
     a = Ledger(args.home)
     line = args.line
-    local = Local(args.model_port)
     if args.op == "init":
+        if (args.evidence_first or args.adaptive) and not args.local:
+            raise Invalid("Selecting a decoder requires --local")
+        local = Local(args.model_port, evidence=args.evidence_first, adaptive=args.adaptive)
         w = opening(both=not args.coast)
         if args.local:
             w.routes = dict.fromkeys(["Character", "Reflection"], local.identity)
         a.start(line, w)
     elif args.op == "run":
         _, w = a.load(line)
+        local = Local.restore(args.model_port, w.routes.get("Character", ""))
         target = (args.days or 0) * DAY + (args.hours or 0) * H
         action = None if args.resume else Command(kind="wait" if w.player else "advance", until=target)
         a.run(line, action, ask=provider(local) if w.routes else None, workers=args.workers)
@@ -99,6 +105,7 @@ def main(argv: list[str]) -> None:
             _, w = a.load(line)
             if not w.player:
                 raise Invalid("Select a player branch first")
+            local = Local.restore(args.model_port, w.routes.get("Character", ""))
             app = player(a, line, provider(local) if w.routes else None)
         else:
             app = inspect(a)

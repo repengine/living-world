@@ -77,6 +77,12 @@ def test_command_line(tmp_path: Path) -> None:
     cli("report")
     cli("replay")
     cli("--line", "local", "init", "--local")
+    with pytest.raises(Invalid, match="requires --local"):
+        cli("--line", "missing", "init", "--adaptive")
+    cli("--line", "local-branch", "init", "--local", "--adaptive")
+    assert Ledger(tmp_path).load("local-branch")[1].routes != Ledger(tmp_path).load("local")[1].routes
+    with pytest.raises(Invalid, match="fixed allocation"):
+        cli("--line", "local", "trial")
     with pytest.raises(Invalid):
         cli("play")
     with pytest.raises(Invalid):

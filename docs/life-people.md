@@ -63,7 +63,12 @@ evidence with the speaker as source. It cannot rewrite physical facts.
 
 An offer binds its two participants only after an independently chosen acceptance
 of the same time, place, purpose, duration, quantity and price. A counteroffer needs
-fresh assent and preserves the original roles. Consent reserves time. At completion
+fresh assent and preserves the original roles. Under rule package 5 each
+proposal has one alternative date. The proposer may accept it, decline, close
+the exchange or leave it unanswered. A new approach can happen later. This
+prevents two people saying “tomorrow” from shifting the meeting by a day
+every time either person speaks. Offers name who teaches, buys or lends,
+and show the proposed time relative to the present day. Consent reserves time. At completion
 each participant must independently attend the right meeting. Only then can a
 lesson, loan, sale or application proceed. The responsible resolver rechecks
 physical access, funds, stock, capacity or skill. Someone who turned up alone

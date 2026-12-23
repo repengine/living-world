@@ -161,6 +161,17 @@ def test_counter_changes_time_without_reversing_roles_or_transferring_early() ->
     assert not w.social.agreements and not t.resolved
     _choose(w, "Iona", "counter", "The following day?")
     assert not w.social.agreements
+    assert all(a.kind != "counter" for a in social.options(w, "Ewan"))
+    turn = social.inbox(w, "Ewan")
+    assert turn
+    with pytest.raises(Invalid, match="alternative"):
+        social.speak(
+            w,
+            "Ewan",
+            turn.action.model_copy(
+                update={"target": "Iona", "due": turn.action.due + DAY, "cause": turn.event}
+            ),
+        )
     assert "Ewan offers trade food" in people.context(w, "Ewan")
     _choose(w, "Ewan", "accept", "Yes, the following day.")
     a = w.social.agreements[0]

@@ -13,7 +13,14 @@ from ..model import Proposal
 from ..region.state import H
 from . import knowledge, material, people, social
 from .contracts import Intention, Opportunity, Reply, parse_reply
-from .inference import InferenceRecord, Local, reply_schema
+from .inference import (
+    CHOICE_FIRST,
+    EVIDENCE_FIRST,
+    InferenceRecord,
+    Local,
+    evidence_first,
+    reply_schema,
+)
 from .world import World
 
 SPEAK = social.SPEECH | {"write"}
@@ -52,7 +59,7 @@ class Job(Task):
     seed: int
     spoken: list[bool]
     output_contract: dict[str, object]
-    format_spec: str = "Return only JSON with choice (one number), words (string), reason (private, under 90 characters)."
+    format_spec: str = CHOICE_FIRST
 
     def prompt(self, compact: bool = True) -> str:
         return "\n".join([self.view, self.question, self.format_spec])
@@ -130,6 +137,30 @@ def describe(a: Intention) -> str:
     )
 
 
+def describe_for(w: World, n: str, a: Intention) -> str:
+    if w.config.edition == 4 or a.kind not in {"propose", "accept", "counter"}:
+        return describe(a)
+    prior = social.inbox(w, n) if a.kind != "propose" else None
+    host = prior.proposer if prior else n
+    guest = a.target if host == n else n
+    offset = a.due // DAY - w.at // DAY
+    day = {0: "today", 1: "tomorrow"}.get(offset, f"in {offset} days")
+    date = f"{day} at {a.due // H % 24}:00 at {a.site} for {a.hours}h"
+    subject = a.item
+    if a.item.startswith("lesson "):
+        subject = f"{host} teaches {guest} {a.item.removeprefix('lesson ')}"
+    elif a.item.startswith("trade "):
+        subject = f"{host} sells {guest} {a.units} {a.item.removeprefix('trade ')} for {a.price} coins"
+    elif a.item == "loan":
+        subject = f"{host} lends {guest} {a.units} coins, repayment {a.units + a.price}"
+    act = {
+        "counter": "suggest a different time to",
+        "accept": "accept the arrangement with",
+        "propose": "offer to meet",
+    }[a.kind]
+    return f"{act} {a.target}: {subject}, {date} [words]"
+
+
 def job(w: World, n: str, why: str, choices: list[Opportunity]) -> Job:
     p = w.people[n]
     role: Literal["Reflection", "Character", "Adjudicator"] = (
@@ -167,7 +198,7 @@ def job(w: World, n: str, why: str, choices: list[Opportunity]) -> Job:
             observations,
             f"Consider: {why}",
             "Options:",
-            *(f"{i}. {describe(a)}" for i, a in enumerate(choices, 1)),
+            *(f"{i}. {describe_for(w, n, a)}" for i, a in enumerate(choices, 1)),
         ]
     )
     if not private:
@@ -175,13 +206,21 @@ def job(w: World, n: str, why: str, choices: list[Opportunity]) -> Job:
             if sensitive:
                 view = view.replace(sensitive, "[withheld]")
     seed = int(content_digest([w.seed, w.at, n, view])[:8], 16)
+    # Only words actually received since the last decision can change response order.
+    # The speaker's own text and undelivered letters cannot switch another person's job.
+    incoming = bool(social.inbox(w, n)) or any(
+        turn.action.target == n and turn.delivered and turn.delivery >= w.consulted.get(n, -1)
+        for turn in w.social.turns
+    )
+    evidence = evidence_first(identity, incoming)
     return Job(
         role=role,
         actor=n,
         view=view,
         question="Choose one option. Quiet choices are fine. If the choice has [words], write one natural sentence speaking directly to the listener in the first person. Use only observed details. Avoid labels and dates. Otherwise words must be empty. Give a concrete reason for the choice.",
         spoken=spoken,
-        output_contract=reply_schema(spoken),
+        output_contract=reply_schema(spoken, evidence=evidence),
+        format_spec=EVIDENCE_FIRST if evidence else CHOICE_FIRST,
         identity=identity,
         edition=w.edition,
         seed=seed,

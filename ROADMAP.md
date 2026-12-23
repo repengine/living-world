@@ -194,3 +194,10 @@ The [player guide](docs/life.md) explains how individual offers become scheduled
 meetings and why a long absence stops at new lethal danger. To audit model cost and
 agency, verify local decisions against their recorded outputs and report each
 play branch's own usage separately from its inherited history.
+
+The first local trials exposed two separate problems. The order of the response
+fields matters for reasoning about evidence and recognizing a direct invitation.
+The measured decoder chooses that order before dispatch and never asks twice to
+improve a valid choice. Rolling counteroffers let people postpone a meeting each
+time they accepted it in words. Rule package 5 limits each proposal to one new
+date and identifies the actual parties in every offer. Keep old packages replayable.

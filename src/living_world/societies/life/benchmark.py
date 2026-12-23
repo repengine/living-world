@@ -13,7 +13,15 @@ from pydantic import ValidationError
 
 from ...domain import Record, content_digest
 from .contracts import Reply, parse_reply
-from .inference import Incomplete, InferenceRecord, Local, reply_schema
+from .inference import (
+    CHOICE_FIRST,
+    EVIDENCE_FIRST,
+    Incomplete,
+    InferenceRecord,
+    Local,
+    evidence_first,
+    reply_schema,
+)
 
 Predict = Callable[[str, dict[str, object], int], InferenceRecord]
 
@@ -405,7 +413,7 @@ class Case(Record):
                 self.view,
                 "Options:",
                 *(f"{i}. {s}" for i, s in enumerate(self.options, 1)),
-                "Return only JSON with choice (one number), words (string), reason (private, under 90 characters).",
+                CHOICE_FIRST,
             ]
         )
 
@@ -459,11 +467,17 @@ class Sample(Record):
     unmetered_failure: bool = False
 
 
-def measure(predict: Predict, c: Case) -> Sample:
+def measure(predict: Predict, c: Case, *, incoming: bool = False) -> Sample:
     prompt = c.prompt()
+    identity = getattr(predict, "identity", "")
+    evidence = isinstance(identity, str) and evidence_first(identity, incoming)
+    if evidence and not prompt.endswith(EVIDENCE_FIRST):
+        if not prompt.endswith(CHOICE_FIRST):
+            raise ValueError("Unknown response format")
+        prompt = prompt.removesuffix(CHOICE_FIRST) + EVIDENCE_FIRST
     start = time.monotonic()
     try:
-        raw = predict(prompt, reply_schema(c.spoken), 42)
+        raw = predict(prompt, reply_schema(c.spoken, evidence=evidence), 42)
     except Incomplete:
         return Sample(
             case=c.family,
@@ -535,7 +549,7 @@ def encounter(predict: Predict, number: int) -> list[Sample]:
         int(busy),
         not flip,
     )
-    second = measure(predict, response)
+    second = measure(predict, response, incoming=True)
     if not second.reply:
         return [first, second]
     accepted = response.options[second.reply.choice - 1].startswith("Accept")
@@ -547,7 +561,7 @@ def encounter(predict: Predict, number: int) -> list[Sample]:
         int(not accepted),
         flip,
     )
-    return [first, second, measure(predict, follow)]
+    return [first, second, measure(predict, follow, incoming=True)]
 
 
 def summarize(rows: list[Sample], elapsed: float) -> dict[str, object]:
@@ -580,6 +594,9 @@ def summarize(rows: list[Sample], elapsed: float) -> dict[str, object]:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8698)
+    styles = parser.add_mutually_exclusive_group()
+    styles.add_argument("--evidence-first", action="store_true")
+    styles.add_argument("--adaptive", action="store_true")
     parser.add_argument("--workers", type=int, choices=[1, 2, 4], default=4)
     parser.add_argument(
         "--suite", choices=("screen", "held", "confirm", "encounters"), default="screen"
@@ -588,7 +605,7 @@ def main(argv: list[str]) -> None:
     args = parser.parse_args(argv)
     if args.out.exists():
         raise FileExistsError(args.out)
-    model = Local(args.port)
+    model = Local(args.port, evidence=args.evidence_first, adaptive=args.adaptive)
     start = time.monotonic()
     with ThreadPoolExecutor(args.workers) as pool:
         if args.suite == "encounters":

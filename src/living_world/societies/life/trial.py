@@ -125,6 +125,6 @@ def trial() -> None:
         raise Unavailable("D0–D26 require acceptance evidence before any subscription work")
     window = Window(HOME)
     try:
-        day(Ledger(HOME), window, Local())
+        day(Ledger(HOME), window, Local(adaptive=True))
     finally:
         print(json.dumps(window.usage(), indent=2))

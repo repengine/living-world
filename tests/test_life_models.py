@@ -152,7 +152,7 @@ def test_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, suite: str, n: int
         )
 
     m = Mock(side_effect=respond, identity="fake")
-    monkeypatch.setattr(bench, "Local", lambda port: m)
+    monkeypatch.setattr(bench, "Local", lambda port, evidence, adaptive: m)
     path = tmp_path / "metrics.json"
     bench.main(["--suite", suite, "--out", str(path), "--workers", "1"])
     report = json.loads(path.read_text())
@@ -260,3 +260,46 @@ def test_concurrent_private_results_retained_in_case_order(
     with pytest.raises(FileExistsError):
         bench.main(argv)
     local.assert_called_once()
+
+
+def test_evidence_before_choice_is_a_separate_model_revision() -> None:
+    seen: list[str] = []
+
+    class Probe(Local):
+        def __call__(self, prompt: str, schema: dict[str, object], seed: int) -> InferenceRecord:
+            seen.append(prompt)
+            assert schema == reply_schema([False, False], evidence=True)
+            assert '"reason"' in json.dumps(schema) and json.dumps(schema).index(
+                '"reason"'
+            ) < json.dumps(schema).index('"choice"')
+            return completion(1)
+
+    v5 = Probe(evidence=True)
+    assert inference.evidence_first(v5.identity) and v5.identity != Local().identity
+    assert (
+        Local().identity == "llama.cpp:94abd688734a3a4458df27ac029473a9d3b4fb93a2150bb7c8be6ef76ee5794f"
+    )
+    case = bench.cases(True)[0]
+    sample = bench.measure(v5, case)
+    assert sample.valid and seen == [
+        case.prompt().removesuffix(inference.CHOICE_FIRST) + inference.EVIDENCE_FIRST
+    ]
+
+
+def test_encounter_uses_the_same_two_formats_as_play() -> None:
+    predict = Mock(
+        identity=Local(adaptive=True).identity,
+        side_effect=[
+            completion(2, "Will you join me this morning?"),
+            completion(2, "I work then."),
+            completion(1),
+        ],
+    )
+    assert all(r.matched for r in bench.encounter(predict, 0))
+    assert [call.args[0].splitlines()[-1] for call in predict.call_args_list] == [
+        inference.EVIDENCE_FIRST,
+        inference.CHOICE_FIRST,
+        inference.CHOICE_FIRST,
+    ]
+    assert predict.call_args_list[0].args[1] == reply_schema([True, True], evidence=True)
+    assert predict.call_args_list[1].args[1] == reply_schema([True, True])

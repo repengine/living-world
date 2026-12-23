@@ -23,7 +23,7 @@ from .engine import choices
 from .journal import Ledger
 from .play import inquiry, menu, scene, timestamp
 from .report import usage
-from .routing import describe
+from .routing import describe_for
 
 
 def inspect(a: Ledger) -> FastAPI:
@@ -44,7 +44,7 @@ def inspect(a: Ledger) -> FastAPI:
             ),
             "Choices": lambda w, n: [
                 dict(
-                    action=describe(x),
+                    action=describe_for(w, n, x),
                     score=x.score,
                     components=x.components,
                     requires_personal_decision=not x.familiar,
@@ -124,7 +124,7 @@ def render(a: Ledger, line: str, message: str = "") -> str:
     )
     status = f"Your current activity is {escape(p.current)}." if p.current else ""
     contacts = options(social.present(w, n))
-    actions = "".join(f"<li>{escape(describe(x))}</li>" for x in menu(w))
+    actions = "".join(f"<li>{escape(describe_for(w, n, x))}</li>" for x in menu(w))
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harbour journal</title><style>{STYLE}</style></head>
     <body><main><header><small>{timestamp(w.at)} · {escape(w.sites[p.place])}</small><h1>{escape(n)} at {escape(p.place)}</h1></header>
     <p class="lead">{escape(scene(w))}</p>{compact}<p role="status">{escape(message)}</p>

@@ -4,6 +4,8 @@ All controls use fresh seed-42 worlds. The two source populations are 30 people 
 and 60 across Greyhaven and Alderwick. All figures in this note describe controls without
 a speaking model. Reproduction instructions are in [the lab guide](../life.md).
 
+These controls were repeated with rule package 5 after correcting rolling counteroffers. The new 30-day control reached the same stocks, consumption and event counts as the earlier edition. The two rule packages retain different checkpoint identities. All 57 published frames of the earlier local diagnostic and both one-day evaluations still replayed.
+
 ## Elapsed time
 
 These runs retained the current state, audited balances, round-tripped checkpoints and
@@ -20,16 +22,16 @@ living and deceased people in the initial population. Nobody died in either ordi
 | 365 | 622,610 | 288 | 1,246,989 | 635 |
 | 1,825 | 3,112,177 | 290 | 6,233,483 | 634 |
 
-Five years took 66.46 and 148.28 wall seconds during concurrent local work.
+Five years took 54.97 and 124.59 wall seconds during concurrent local work.
 Cash including outside holdings balanced to 401,472 and 402,945 respectively. There
 was one coin outstanding on day seven and none outstanding on day thirty. The last
 checkpoint had zero failed commands in either population. Missed shifts and economic
 shortfalls have separate event types. These runs establish mechanical durability.
 They have no aging, reproduction or autonomous social innovation.
 
-The full two-town control `d-control` also recorded every frame to disk for the first
+The full two-town control `d-baseline` also recorded every frame to disk for the first
 30 days. All 120 revisions replayed. The resulting digest matched the in-memory
-month at `0946783f32da18a9da59535eb334e0cd80cddd2eb057039067faa430e2ad2f29`.
+month at `357d744c2923e1357693c22ad239007a351a5ea13cd9b8138604eaacfb2a642b`.
 Two 20-turn browser controls from a disposable engine day reached the following
 midnight and replayed at revision 21, including entry. The parent digest stayed fixed.
 The replay check also ran on isolated database copies of the older A live day and

@@ -24,12 +24,17 @@ It cannot invent speech, consent, career changes or other personal decisions. Us
 
 Follow the [pinned model instructions](acceptance/life-models.md) first. The default
 4B server listens at 127.0.0.1 on port 8698. Keep its terminal open while playing.
+For a new world, `--adaptive` uses the evidence-first response format for
+independent decisions and the choice-first format for incoming conversation.
+The flags affect response order within the same private call. Run, play and
+resume read the selected policy from the original world. The older diagnostic
+policies are still available with `--local` alone or `--local --evidence-first`.
 Each person has an individual record, calendar, interests, contacts and memories.
 They share weights and receive different private requests. No long-running model
 session, remote service or separate adapter per person is needed.
 
 ```sh
-make life ARGS="--line local-example init --local"
+make life ARGS="--line local-example init --local --adaptive"
 make life ARGS="--line local-example run --days 1 --workers 4"
 make life ARGS="--line local-example report"
 make life ARGS="--line example compare local-example"
@@ -133,7 +138,7 @@ PYTHONPATH=src .venv/bin/python scripts/life_soak.py --days 30 --shock rebellion
 
 The long controls discard transient event buffers after each daily audit. Use
 `make life` for a complete journal. The offline browser suite uses temporary
-worlds. Only after a qualifying local month named `d-month`, run
+worlds. Only after a qualifying local month named `d-acceptance`, run
 `cd web && node life.mjs --local-month` once for two 20-turn local branches.
 
 The separate D27 comparison has one fixed home, branch and allocation. Only
@@ -149,11 +154,17 @@ the line and event number from your own journal.
 
 ```sh
 export PYTHONPATH=src
-.venv/bin/python scripts/life_review.py --line d-month
-.venv/bin/python scripts/life_review.py --line d-month --person Fara --rev 28
-.venv/bin/python scripts/life_review.py --line d-month --event 11852
-make life ARGS="--line d-control compare d-month"
+.venv/bin/python scripts/life_review.py --line d-acceptance
+.venv/bin/python scripts/life_review.py --line d-acceptance --person Fara --rev 28
+.venv/bin/python scripts/life_review.py --line d-acceptance --decisions 200
+.venv/bin/python scripts/life_review.py --line d-acceptance --event 1
+make life ARGS="--line d-baseline compare d-acceptance"
 ```
+
+The decisions report replays the branch and reconstructs the first requested
+number of private views, options, choices, words and reasons. It does not
+call a model. Use it to check whose experience a speaker is actually citing.
+It checks for literal copies of private phrases and cannot detect all paraphrases.
 
 The roster includes each resident's work, health, stores, relationships, decisions
 and activity. A person's experience includes what they witnessed. The event trace

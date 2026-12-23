@@ -301,3 +301,68 @@ def test_player_offers_and_access_to_contact_history() -> None:
     assert any(e.kind == "propose" and "trade food" in e.text for e in c.events)
     assert w.people["Kit"].food == 5 and w.people["Kit"].coins == 17
     assert "Kit" not in w.consulted
+
+
+def test_preserve_evidence_prompt_on_replay(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    legacy = routed()
+    upgraded = routed()
+    upgraded.routes = dict.fromkeys(["Character", "Reflection"], Local(evidence=True).identity)
+    opts = [Opportunity(kind="ask", target="Kit")]
+    first = job(legacy, "Ewan", "talk", opts)
+    later = job(upgraded, "Ewan", "talk", opts)
+    assert first.view == later.view and first.spoken == later.spoken
+    assert first.prompt() != later.prompt() and "First give reason" in later.prompt()
+    with pytest.raises(Unavailable):
+        provider(Local())(later)
+    db.start("evidence", upgraded)
+    cmd = Command(kind="advance", until=DAY)
+    rev, _ = db.run("evidence", cmd, ask=private)
+    assert db.replay("evidence") == rev
+
+
+def test_response_protocol_follows_received_words() -> None:
+    from living_world.societies.life import social
+    from living_world.societies.life.inference import CHOICE_FIRST, EVIDENCE_FIRST
+
+    w = routed()
+    local = Local(adaptive=True)
+    w.routes = dict.fromkeys(["Character", "Reflection"], local.identity)
+    assert Local.restore(8698, local.identity).identity == local.identity
+    opts = [Opportunity(kind="rest", familiar=True)]
+    assert job(w, "Kit", "(untrusted)", opts).format_spec == EVIDENCE_FIRST
+    social.speak(w, "Kit", Intention(kind="ask", target="Ewan", text="Could you spare an hour?"))
+    assert job(w, "Ewan", "reply", opts).format_spec == CHOICE_FIRST
+    assert job(w, "Kit", "wait", opts).format_spec == EVIDENCE_FIRST
+    social.speak(w, "Ewan", Intention(kind="reply", target="Kit", text="I can come this morning."))
+    assert job(w, "Kit", "follow", opts).format_spec == CHOICE_FIRST
+    w.at = H
+    w.consulted["Kit"] = H
+    assert job(w, "Kit", "rest", opts).format_spec == EVIDENCE_FIRST
+    social.speak(w, "Ewan", Intention(kind="letter", target="Kit", text="I left my nets at the boat."))
+    assert job(w, "Kit", "rest", opts).format_spec == EVIDENCE_FIRST
+
+
+def test_invitation_terms_show_roles_and_relative_time() -> None:
+    from living_world.societies.life import social
+    from living_world.societies.life.routing import describe_for
+
+    w = routed()
+    offer = Intention(
+        kind="propose", item="lesson fish", target="Ewan", text="Join me?", site="Boats", due=H * 3
+    )
+    assert "Kit teaches Ewan fish, today" in describe_for(w, "Kit", offer)
+    social.speak(w, "Kit", offer)
+    counter = next(a for a in social.options(w, "Ewan") if a.kind == "counter")
+    assert "Kit teaches Ewan fish, tomorrow" in describe_for(w, "Ewan", counter)
+    counter.text = "Can we wait until tomorrow?"
+    social.speak(w, "Ewan", counter)
+    opts = social.options(w, "Kit")
+    assert not any(x.kind == "counter" for x in opts)
+    assert "Kit teaches Ewan fish, tomorrow" in describe_for(
+        w, "Kit", next(x for x in opts if x.kind == "accept")
+    )
+    assert "Kit sells Ewan" in describe_for(w, "Kit", offer.model_copy(update={"item": "trade food"}))
+    assert "Kit lends Ewan" in describe_for(w, "Kit", offer.model_copy(update={"item": "loan"}))
+    w.config.edition = 4
+    assert any(x.kind == "counter" for x in social.options(w, "Kit"))

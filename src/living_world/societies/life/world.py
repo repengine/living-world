@@ -18,7 +18,7 @@ from .social import Social
 
 
 class LifeRules(Record):
-    edition: Literal[4]
+    edition: Literal[4, 5]
     local_walk: int = Field(gt=0)
     road_journey: int = Field(gt=0)
     memory_days: int = Field(gt=0)
