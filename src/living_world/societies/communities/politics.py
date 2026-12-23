@@ -14,6 +14,7 @@ VERBS = {
     "oppose",
     "challenge",
     "tax",
+    "toll",
     "mint",
     "retire",
     "divert",
@@ -568,7 +569,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
     t = p.town
     c = w.civic
     authority = n == c.leaders[t]
-    if verb in {"mint", "tax", "retire", "divert", "free", "arrest"} and not authority:
+    if verb in {"mint", "tax", "toll", "retire", "divert", "free", "arrest"} and not authority:
         raise Invalid("The mandate belongs to someone else.")
     if verb == "nominate":
         nominate(w, n, target)
@@ -598,6 +599,13 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             f"{n} speaks in {verb} of {target}'s claim.",
             causes=[case.source],
             public=True,
+        )
+    elif verb == "toll":
+        if units > 8:
+            raise Invalid("The toll must be eight coins or less.")
+        c.toll[t] = 0 if item == "abolish" else units
+        w.emit(
+            n, "toll", f"{n} sets the charge on each incoming lot to {c.toll[t]} coins.", public=True
         )
     elif verb == "tax":
         if units > 20:
@@ -647,6 +655,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
                 "theft",
                 f"{n} takes {units} {item} from {target}.",
                 audience=[n, target] if observed else [n],
+                urgent=observed and target == w.player and w.edition == "E2",
             )
             if observed:
                 c.suspicion.setdefault(target, {})[n] = e
@@ -687,6 +696,15 @@ def daily(w: World) -> None:
         chair = c.leaders[t]
         if chair not in locals_ or chair in c.imprisoned:
             continue
+        if w.edition == "E2" and chair != w.player:
+            leader = w.people[chair]
+            rate = int(
+                w.treasury[t] < 125
+                and leader.traits.get("diligence", 50) >= 60
+                and w.economy.stock[t + " market"].get("food", 0) > len(locals_) * 3
+            )
+            if rate != c.toll[t]:
+                perform(w, chair, "toll", "" if rate else "abolish", "", 1)
         if w.treasury[t] > 500 and chair != w.player:
             c.rate[t] = max(1, c.rate[t] - 1)
         elif w.treasury[t] < 200 and chair != w.player:

@@ -192,3 +192,43 @@ def test_project_limits_and_blocked_plans() -> None:
     w.people["Ari"].inventory["food"] = 0
     appeals.request_help(w)
     assert "Ari" in w.appeals
+
+
+def test_desperation_offers_a_risk_without_revealing_a_purse() -> None:
+    w = opening()
+    p = w.people["Mira"]
+    p.hunger = 5
+    p.traits.update(risk=100, honesty=0)
+    p.contacts["Ada"] = 0
+    p.needs = plans.motives(w, p)
+    accounts.consume(w, "Mira", "food", p.inventory["food"])
+    option = "try stealing a meal from Ada"
+    assert option in plans.alternatives(w, "Mira")
+    accounts.consume(w, "Ada", "food", w.people["Ada"].inventory["food"])
+    assert option in plans.alternatives(w, "Mira")
+    with pytest.raises(Invalid):
+        plans.implement(w, "Mira", option)
+    accounts.endow(w, "Ada", 0, {"food": 1})
+    plans.implement(w, "Mira", option)
+    assert p.inventory.get("food") == 1
+    act(w, "Ada", "divert")
+    act(w, "Mira", "audit")
+    option = "report Ada to the chair"
+    assert option in plans.alternatives(w, "Mira")
+    plans.implement(w, "Mira", option)
+    assert w.civic.orders[0].subject == "complaint"
+    act(w, "Ada", "toll", units=3)
+    assert w.civic.toll["Greyhaven"] == 3
+    act(w, "Ada", "toll", "abolish")
+    assert not w.civic.toll["Greyhaven"]
+    w.check()
+
+
+def test_roof_time_and_outside_reach() -> None:
+    w = opening()
+    play.enter(w, "Ewan", "")
+    assert "repair roof" in play.inquiry(w, "shelter")
+    assert play.parse(w, "ship 2 fish outside", "", disabled).target == "outside"
+    play.step(w, Command(kind="action", text="work fish"), disabled)
+    assert w.at == 4 * H
+    w.check()

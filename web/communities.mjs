@@ -13,7 +13,7 @@ const { values } = parseArgs({
   options: {
     "local-history": { type: "boolean" },
     quick: { type: "boolean" },
-    line: { type: "string", default: "e-acceptance" },
+    line: { type: "string", default: "e-generations" },
     resident: { type: "string" },
     prefix: { type: "string" },
     shots: { type: "string" },

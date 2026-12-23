@@ -132,6 +132,9 @@ def _day(w: World, ask: Ask) -> None:
         if (
             p.focus is None
             or p.focus.next_review <= w.day
+            or w.edition == "E2"
+            and p.hunger >= 5
+            and w.day > p.focus.reviewed + 1
             or p.arrears >= 15
             and p.focus.reviewed + 7 < w.day
         ):

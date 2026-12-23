@@ -60,6 +60,29 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         res["seek civilian work"] = (
             p.arrears + p.traits.get("independence", 50) - p.traits.get("loyalty", 50) // 2
         )
+    if w.edition == "E2":
+        if p.hunger >= 5 and not p.inventory.get("food") and p.traits.get("risk", 50) >= 55:
+            candidates = [
+                k
+                for k in p.contacts
+                if k in politics.local(w, p.town) and k != n and w.people[k].age >= 18
+            ]
+            if candidates:
+                k = min(candidates, key=lambda k: p.reputation.get(k, 0))
+                res["try stealing a meal from " + k] = max(
+                    1, needs["survival"] + p.traits.get("risk", 50) // 3 - p.traits.get("honesty", 50)
+                )
+        for k in w.civic.suspicion.get(n, {}):
+            if (
+                k != n
+                and k in politics.local(w, p.town)
+                and k not in w.civic.imprisoned
+                and w.civic.leaders[p.town]
+            ):
+                res["report " + k + " to the chair"] = p.traits.get("honesty", 50) + max(
+                    0, -p.reputation.get(k, 0)
+                )
+                break
     if p.hunger >= 3 and w.civic.leaders[p.town]:
         res["petition for relief"] = 40 + p.hunger * 5
     if w.blocked.get("road", 0) > w.day and w.civic.leaders[p.town]:
@@ -96,7 +119,13 @@ def implement(w: World, n: str, choice: str) -> str:
     from . import exchange, kin
 
     p = w.people[n]
-    if choice.startswith("try improving "):
+    if choice.startswith("try stealing"):
+        politics.perform(w, n, "steal", "food", choice.removeprefix("try stealing a meal from "), 1)
+    elif choice.startswith("report "):
+        other = choice[7:].removesuffix(" to the chair")
+        politics.perform(w, n, "denounce", "", other, 1)
+        politics.petition(w, n, "complaint", other)
+    elif choice.startswith("try improving "):
         from .production import experiment
 
         experiment(w, n, choice.split()[-1])
@@ -155,7 +184,7 @@ def review(w: World, n: str, ask: Ask) -> None:
     f = p.focus
     if not f or f.aim != (p.goal or "keep the household secure"):
         f = p.focus = Pursuit(aim=p.goal or "keep the household secure", source=p.formation)
-    if f.next_review > w.day and p.arrears < 15:
+    if f.next_review > w.day and p.arrears < 15 and not (w.edition == "E2" and p.hunger >= 5):
         return
     p.needs = motives(w, p)
     options = alternatives(w, n)
@@ -182,7 +211,8 @@ def review(w: World, n: str, ask: Ask) -> None:
     choice = ranked[0]
     question = ""
     difficult = len(ranked) > 1 and (
-        abs(options[choice] - options[ranked[1]]) <= 6
+        any(option.startswith(("try stealing", "report ")) for option in ranked)
+        or abs(options[choice] - options[ranked[1]]) <= 6
         or (
             choice
             in {
@@ -208,6 +238,18 @@ def review(w: World, n: str, ask: Ask) -> None:
                 f"My strongest present need is {max(p.needs, key=p.needs.__getitem__)}.",
                 *([f"Previous difficulty: {f.obstacle}"] if f.obstacle else []),
                 *p.readings.values(),
+                *(
+                    [
+                        f"I missed {p.hunger} meals. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
+                        *[
+                            m.text
+                            for m in p.memories[-2:]
+                            if m.kind in {"teaching", "care", "theft", "betrayal", "aid", "harm"}
+                        ],
+                    ]
+                    if w.edition == "E2"
+                    else []
+                ),
             ],
             options=ranked,
             seed=w.seed,

@@ -1,4 +1,4 @@
-"""E1. Local truths, private experience and pending business on one timeline."""
+"""E2. Local truths, private experience and pending business on one timeline."""
 
 from __future__ import annotations
 
@@ -169,7 +169,7 @@ class Appeal(Record):
 
 class World(Record):
     version: int = 5
-    edition: str = "E1"
+    edition: str = "E2"
     seed: int
     streams: dict[str, int] = {}
     rules: Rules
@@ -290,7 +290,7 @@ class World(Record):
 
         if (
             self.version != 5
-            or self.edition != "E1"
+            or self.edition not in {"E1", "E2"}
             or self.at < 0
             or self.towns not in ([TOWNS[0]], list(TOWNS))
             or (self.player and self.player not in self.people)

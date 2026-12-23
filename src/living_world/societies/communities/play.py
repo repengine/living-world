@@ -268,6 +268,11 @@ def inquiry(w: World, text: str) -> str:
             ", ".join(f"{k} costs {v}" for k, v in w.economy.markets[p.town].prices.items())
             or "No prices posted yet."
         )
+    if "roof" in lower or "shelter" in lower:
+        roof = w.economy.assets.get(p.home + " roof")
+        if not roof or p.away or p.name in w.travel or roof.town != p.town:
+            return "You cannot inspect your roof here."
+        return f"The roof at {p.home} is at {roof.condition}/{roof.original}. To repair it use ‘repair roof’ with one board or two wood."
     if "tool" in lower:
         return (
             ", ".join(
@@ -461,6 +466,9 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
     if mapped == "move" and names.get(tail) in w.towns:
         mapped = "travel"
     target = listener
+    if mapped == "ship" and tail.endswith(" outside"):
+        target = "outside"
+        tail = tail.removesuffix(" outside")
     if mapped in social.VERBS | {
         "request",
         "refuse",
@@ -537,6 +545,21 @@ def start(w: World, t: Task, ask: Ask) -> None:
         clock.advance(w, w.at + 1, ask)
         return
     seconds = t.units * H if t.verb == "rest" else MINUTES.get(t.verb, 1) * 60
+    if w.edition == "E2" and t.verb == "work":
+        from .production import TOOLS, labor_cost, trade
+
+        p = w.people[n]
+        skill = t.item or trade(p.work)
+        asset = w.economy.assets.get(w.economy.tools.get(n, ""))
+        equipped = bool(
+            asset
+            and asset.town == p.town
+            and asset.owner == n
+            and asset.condition
+            and trade(p.work) == skill
+        )
+        rank = p.skills.get(skill, 0) + int(skill in w.economy.methods.get(n, []))
+        seconds = H * labor_cost(skill, rank, skill in TOOLS and not equipped)
     t.started = w.at
     t.due = w.at + seconds
     t.cause = w.emit(

@@ -256,7 +256,13 @@ def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> N
     e = w.economy
     p = w.people[n]
     tool = e.assets.get(name)
-    if not tool or tool.town != p.town or tool.condition >= tool.original or tool.owner != n:
+    if (
+        not tool
+        or tool.tool == "roof"
+        or tool.town != p.town
+        or tool.condition >= tool.original
+        or tool.owner != n
+    ):
         raise Invalid("Select damaged equipment in your custody")
     skill = p.skills.get("repair", 0) + int("repair" in e.methods.get(n, []))
     parts = inventory(w, stock)
@@ -299,12 +305,20 @@ def salvage(w: World, n: str, name: str, target: str) -> None:
     e = w.economy
     p = w.people[n]
     old = e.assets.get(name)
-    if old is None or old.town != p.town or old.owner != n or old.original == 0 or p.labor < 3:
+    if (
+        old is None
+        or old.tool == "roof"
+        or old.town != p.town
+        or old.owner != n
+        or old.original == 0
+        or p.labor < 3
+    ):
         raise Invalid("No available equipment to dismantle")
     patch = e.assets.get(target)
     if target and (
         not patch
         or patch is old
+        or patch.tool == "roof"
         or patch.town != p.town
         or patch.owner == w.player
         and n != w.player
@@ -444,6 +458,12 @@ def tend(w: World, n: str, account: str, rank: int, requested: str) -> int:
     return handled
 
 
+def labor_cost(skill: str, rank: int, improvised: bool) -> int:
+    if skill == "till":
+        return 3 if rank >= 2 else 2
+    return (2 if skill in {"gather", "hearth"} else 4) + int(improvised)
+
+
 def produce(
     w: World, n: str, skill: str, account: str, *, routine: bool = False, requested: str = ""
 ) -> int:
@@ -482,11 +502,7 @@ def produce(
         if equipped:
             tool = shared_tool
     improvised = skill in TOOLS and not equipped
-    hours = 2 if skill in {"gather", "hearth", "till"} else 4
-    if skill == "till" and rank >= 2:
-        hours = 3
-    if improvised and skill != "till":
-        hours += 1
+    hours = labor_cost(skill, rank, improvised)
     if p.labor < hours:
         return 0
     weather = w.weather[town]

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import accounts, exchange, freight, production, provision
+from . import accounts, exchange, freight, production, provision, shelter
 from .accounts import consume as consume
 from .accounts import endow as endow
 from .accounts import totals
@@ -21,6 +21,7 @@ def settle(w: World, n: str, town: str, home: str) -> None:
         e.homes[home] = Home(town=town, delegate=n, owner=n)
         e.cash[home + " pantry"] = 0
         e.stock[home + " pantry"] = {}
+        shelter.build(w, home, n)
     e.pledge.setdefault(n, p.traits.get("independence", 50) < 90)
     e.enrollment[n] = w.day
 
@@ -124,6 +125,8 @@ def initialize(w: World) -> None:
         home.pooled = style == "pooled"
         home.rent = int(rent)
         home.owner = ("Ada" if home.town == TOWNS[0] else "Hugh") if home.rent else home.delegate
+        if w.edition == "E2":
+            e.assets[name + " roof"].owner = home.owner
         if home.pooled:
             e.stock[name + " pantry"] = {"food": len(members.split()) * 2}
             e.cash[name + " pantry"] = 8
@@ -172,6 +175,7 @@ def daily(w: World) -> None:
         by_town[p.town].append(n)
         if p.home in e.homes:
             groups.setdefault(p.home, []).append(n)
+    shelter.weather(w, groups)
     freight.receive(w)
     exchange.contracts(w)
     if not w.day % 7:
@@ -288,7 +292,10 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         e.rations[n] = units
         w.emit(n, "rations", f"{n} set aside {units} meals a day.", changes={"portions": units})
     elif verb == "repair":
-        production.mend(w, n, item, n)
+        if w.edition == "E2" and item in {"roof", p.home + " roof"}:
+            shelter.mend(w, n)
+        else:
+            production.mend(w, n, item, n)
     elif verb == "salvage":
         production.salvage(w, n, item, target)
     elif verb == "experiment":
@@ -331,6 +338,10 @@ def check(w: World) -> None:
         for x in e.assets.values()
     ):
         raise Invalid("Invalid tool")
+    if w.edition == "E2" and any(
+        label + " roof" not in e.assets or e.assets[label + " roof"].tool != "roof" for label in e.homes
+    ):
+        raise Invalid("Missing roof")
     if any(x.source > w.serial for x in e.freight) or any(q < 0 for q in e.demand.values()):
         raise Invalid("Invalid outside order")
 

@@ -54,7 +54,7 @@ def panel(ledger: Ledger, line: str, count: int) -> list[dict[str, object]]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
-    p.add_argument("--line", default="e-acceptance")
+    p.add_argument("--line", default="e-generations")
     p.add_argument("--count", type=int, default=200)
     args = p.parse_args()
     a = Ledger(args.home)

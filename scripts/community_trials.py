@@ -14,7 +14,7 @@ from living_world.societies.communities.journal import Ledger
 from living_world.societies.communities.state import Command, World, opening
 
 SEEDS = tuple(range(41, 61))
-HOLDOUT = (107, 233, 381)
+HOLDOUT = (107, 233, 381, 613, 907, 1279)
 CHECKPOINTS = (1, 30, 365, 5 * 365, 50 * 365)
 
 
@@ -71,6 +71,10 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
     seed, days, both, label = spec
     start = time.monotonic()
     w = opening(seed, both)
+    if label.startswith("cut-"):
+        for item in label.split("-")[1:]:
+            if item != "none":
+                clock.block(w, item, days + 1)
     if label in {"neither", "parts", "flour", "both"}:
         clock.block(w, "outside", days + 1)
         if label == "neither":
@@ -159,7 +163,7 @@ def main() -> None:
     p.add_argument("mode", choices=["matrix", "freight", "history", "holdout"])
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
-    p.add_argument("--line", default="e-acceptance")
+    p.add_argument("--line", default="e-generations")
     p.add_argument("--days", type=int, choices=CHECKPOINTS, default=1825)
     args = p.parse_args()
     if args.mode == "history":
@@ -168,7 +172,19 @@ def main() -> None:
     specs = (
         matrix(args.mode == "holdout")
         if args.mode != "freight"
-        else [(42, 33, True, k) for k in ["neither", "parts", "flour", "both"]]
+        else [
+            (42, 33, True, k)
+            for k in [
+                "cut-none",
+                "cut-parts",
+                "cut-flour",
+                "cut-parts-flour",
+                "neither",
+                "parts",
+                "flour",
+                "both",
+            ]
+        ]
     )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for result in pool.map(control, specs):

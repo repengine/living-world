@@ -117,7 +117,7 @@ adult from that history for `RESIDENT`. Keep the original model running and
 give the two new branches a fresh prefix. This retains both stories locally.
 
 ```sh
-node web/communities.mjs --local-history --line e-acceptance --resident "$RESIDENT" --prefix e-play
+node web/communities.mjs --local-history --line e-generations --resident "$RESIDENT" --prefix e-play
 ```
 
 The driver submits through the browser and chooses people and opportunities

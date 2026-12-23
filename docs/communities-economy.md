@@ -1,0 +1,72 @@
+# Making a living in the two settlements
+
+The communities experiment starts from named households, usable equipment, cultivated land and existing winter stores. For the first spring, last year's grain is already in storage. Every later crop must be planted, tended and harvested. A poor crop can leave a household hungry months after the work that failed.
+
+## Try it in play
+
+Choose an adult with time, supplies and a suitable local partner where needed. A first paid shift in a person's occupation uses the local market's stock and pays a wage. Private work draws from the worker's own stock. On a signed hire the output goes to the person paying. A request may fail if circumstances change before completion.
+
+| Example action | Consequence to look for |
+| --- | --- |
+| `buy 3 grain`, `buy 1 fuel`, `work hearth` | Use water and fuel to cook privately. Earlier steps can fill only part of an order. |
+| `work gather`, `work fish`, `work chop` | Draw on local stocks. A storm rules out fishing. Untrained people can work at a disadvantage. |
+| `store 2 food`, `retrieve 1 food` | Check pooled pantry access, delegated authority and the protected reserve. |
+| `eat 3`, `ration 2` | Eat from inventory now or change a standing ration. Lowering the ration leaves ordinary nutritional requirements unchanged. |
+| `buy 1 boards`, `repair roof` | Use a board and two hours of effort to protect a damaged home. A patch with two wood is less durable. |
+| `salvage Jon plough for Dain tools` | As Jon, sacrifice a plough to patch Dain's damaged equipment if authorized. A new shared replacement costs local materials. |
+| `repair Vera plough` | As Vera, restore damaged equipment. Parts, scrap and timber give different results. |
+| `teach build Bran`, `experiment build` | As an experienced builder, offer instruction or spend time and wood testing an improvement. |
+| `give 1 food Vera`, `barter 4 grain:wool Vera` | Give up actual goods or offer an exchange at the local relative price, subject to the other person's reserve and willingness. |
+| `lend 4 Vera`, `repay 4 Jon` | An adult short of cash may accept credit due in seven days. A missed payment can damage trust. |
+| `hire 6 mine Odo` | In Alderwick, offer six coins for a shift tomorrow. Ore goes to the employer. A completed shift can leave wages unpaid. |
+| `ship 3 boards Alderwick` | In Greyhaven, sell a lot to the inland market if purchasing power and road capacity permit. |
+
+## What can run short
+
+**Land and water.** Greyhaven has coastal fishing, a harbor, woods and limited farmland. Alderwick has more arable strips, a river fishery and larger ore seams. Both draw on springs, pasture, herds and uncultivated food. Biological recovery depends on remaining stock, season and weather. Ore is finite. Seasonal labor competes with other work. Rain reduces irrigation, and untreated soil loses productivity. Harvests yield grain and straw. A share goes to the owner and the market reserves seed before grain can be sold or milled. Crops left at the first winter freeze are lost.
+
+**Shelter.** In edition E2 a storm costs an occupied roof one point of condition. Residents present in town see loose shingles at four points and get an urgent warning when the roof starts leaking. Only subsequent rain or storms damage stored meals and reduce available labor. A willing adult may buy timber and undertake repairs if enough money remains for other needs. An earlier patch can prevent the loss. Skill and material affect the repair's life. Edition E1 retains the earlier behavior.
+
+**Skills and equipment.** One work context supplies learning credit at most twice. Further progress needs difficult or different feedback, with a ceiling influenced by aptitude. Instruction costs both parties time and cannot raise the learner above the teacher. A trial consumes a sample even on failure. A repeatable improvement can raise effective skill and pass to a proficient pupil. Methods are defined for particular operations. The experiment does not simulate arbitrary inventions.
+
+**Money and meals.** Posted prices respond to stocks, unmet funded orders and currency issuance. A short purse can leave a worker or pensioner with a named claim. An unpaid worker can accept meals against market arrears, including for a dependent. Households differ in pooling, rent, members' commitments and authority over common stock. A person short of food may seek household support, forage, exchange time or grain for meals, or receive relief if funded. A smaller hearth draws labor away from other uses. Failed relief can cause lasting harm. A personal warning precedes damage from continued deprivation. A deceased worker's claims pass with the estate when possible. Obligations that lapse are counted separately.
+
+**Distance.** Each market's delegate can order specific goods every four days under a standing mandate. Paid consignments leave the source immediately and remain in transit until delivery or spoilage. The road usually needs one day. The outside journey takes three or five days depending on origin. Weather can add two days. A closure can affect one good or the entire route. Perishable shipments more than four days old can be lost. Outside stock, demand and money are finite. A buyer pays any toll into the originating treasury.
+
+## Reproduce the matched freight controls
+
+From `v4/`, run this offline probe. Each row starts a fresh regional history. Only the named goods are blocked. The route stays available for other goods subject to ordinary weather.
+
+```bash
+PYTHONPATH=src .venv/bin/python - <<'PY'
+from living_world.societies.communities import clock
+from living_world.societies.communities.state import DAY, opening
+
+for denied in ((), ("parts",), ("flour",), ("parts", "flour")):
+    w = opening(42, True)
+    w.blocked = {good: 34 for good in denied}
+    clock.advance(w, 33 * DAY)
+    w.check()
+    e = w.economy
+    print(denied, e.work["grind"], e.work["repair"], e.work["build"],
+          e.deliveries.get("parts", 0), e.deliveries.get("flour", 0),
+          e.missed_meals, e.hunger_deaths)
+PY
+```
+
+At the E2 economics implementation checkpoint, the offline policy produced these results.
+
+| Denied | Grinding hours | Repair hours | Building hours | Parts delivered | Flour delivered | Missed portions | Deprivation deaths |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| None | 103 | 124 | 376 | 33 | 375 | 0 | 0 |
+| Parts | 103 | 232 | 336 | 0 | 375 | 0 | 0 |
+| Flour | 169 | 112 | 380 | 61 | 0 | 0 | 0 |
+| Both | 164 | 232 | 336 | 0 | 0 | 0 | 0 |
+
+The closures interact. Extra repair and milling took time during a month with ample starting grain. This result alone says little about winter survival. Longer E1 development controls exposed both insufficient purchasing power and harvest shortfalls as populations grew. A regional headcount can conceal the near loss of one town.
+
+## Inspect and verify
+
+Use `economy.market(w, town)` for stock, prices, bids, shortages, production, losses, alternatives, wages and reserves. `economy.report(w)` includes the wider balances and transit. These are research views. A character does not automatically know their contents. Repeated actions accumulate by worker, task and market. The event log records exceptional changes and direct actions. The daily labor allowance is an effort budget, separate from a command's elapsed time.
+
+`w.check()` compares holdings across all purses, treasuries, stores, outside accounts and cargo with opening balances plus declared additions and production, less consumption and recorded losses. It checks arrears against named creditors, tool condition, land limits and natural stock balances. Run `.venv/bin/python -m pytest tests/test_communities_economy.py -q` for the deterministic checks. Prices use a bounded shortage rule. A town has one clearing market, and transport capacity is modeled by lane without simulating each external worker.

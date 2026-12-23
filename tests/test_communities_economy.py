@@ -490,3 +490,81 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> 
     provision.household_recourse(w, child, 1, [child])
     assert e.in_kind[guardian] == 2 and w.people[guardian].arrears == 6
     economy.check(w)
+
+
+def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
+    from living_world.societies.communities import shelter
+
+    w = opening()
+    w.player = "Jon"
+    label = w.people["Jon"].home
+    group = {label: ["Jon"]}
+    roof = w.economy.assets[label + " roof"]
+    roof.condition = 5
+    w.weather[COAST] = "storm"
+    with pytest.raises(Invalid):
+        do(w, "Jon", "salvage", label + " roof")
+    with pytest.raises(Invalid):
+        do(w, "Jon", "repair", "roof")
+    shelter.weather(w, group)
+    assert w.events[-1].kind == "roof warning" and w.player in w.events[-1].audience
+    for _ in range(4):
+        w.at += DAY
+        shelter.weather(w, group)
+    assert w.events[-1].kind == "roof leak" and not roof.condition
+    w.at += DAY
+    w.weather[COAST] = "rain"
+    timely = World.model_validate_json(w.model_dump_json())
+    economy.endow(timely, "Jon", 0, {"boards": 1})
+    do(timely, "Jon", "repair", "roof")
+    with pytest.raises(Invalid):
+        do(timely, "Jon", "repair", "roof")
+    before = w.economy.stock[label + " pantry"]["food"]
+    shelter.weather(w, group)
+    shelter.weather(timely, group)
+    assert w.events[-1].kind == "rain damage" and w.events[-1].changes["food"] == -1
+    assert w.people["Jon"].labor == 7 and timely.people["Jon"].labor == 6
+    assert timely.economy.stock[label + " pantry"]["food"] == before
+    w.player = ""
+    economy.transfer(w, "Jon", "outside", "coins", w.people["Jon"].coins)
+    assert not shelter.mend(w, "Jon", members=["Jon"])
+    economy.transfer(w, "outside", "Jon", "coins", 20)
+    shelter.weather(w, group)
+    assert roof.condition > 0 and roof.maker == "Jon"
+    assert w.economy.assets[label + " roof"].quality < timely.economy.assets[label + " roof"].quality
+    timely.check()
+    w.check()
+
+
+def test_older_edition_omits_roofs_and_disallows_repair() -> None:
+    from living_world.societies.communities import shelter
+
+    w = opening()
+    w.edition = "E1"
+    w.economy.assets = {k: x for k, x in w.economy.assets.items() if x.tool != "roof"}
+    shelter.build(w, "South farm", "Jon")
+    with pytest.raises(Invalid):
+        do(w, "Jon", "repair", "roof")
+    clock.advance(w, 2 * DAY)
+    assert not any(x.tool == "roof" for x in w.economy.assets.values())
+    w.check()
+
+
+def test_shelter_condition_and_patching_are_available_in_play() -> None:
+    from living_world.societies.communities import play
+    from living_world.societies.communities.decisions import disabled
+    from living_world.societies.communities.state import Command, H
+
+    w = opening()
+    play.enter(w, "Jon", "")
+    roof = w.economy.assets["South farm roof"]
+    roof.condition = 4
+    start = w.at
+    for kind, text in [("inquiry", "roof"), ("action", "buy 1 boards"), ("action", "repair roof")]:
+        command = play.prepare(w, Command(kind=kind, text=text))
+        play.step(w, command, disabled)
+        if kind == "inquiry":
+            assert "4/" in w.events[-1].text and "South farm" in w.events[-1].text
+    assert roof.source and roof.condition > 4 and w.at >= start + 2 * H
+    assert w.people["Jon"].inventory["boards"] == 0
+    w.check()

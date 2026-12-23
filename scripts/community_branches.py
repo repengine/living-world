@@ -135,7 +135,7 @@ def branch(a: Ledger, parent: str, line: str, c: Opportunity, action: str) -> di
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
-    p.add_argument("--line", default="e-acceptance")
+    p.add_argument("--line", default="e-generations")
     p.add_argument("--prefix", default="e-intervention")
     p.add_argument("--count", type=int, default=12)
     p.add_argument("--first", type=int, default=1)
