@@ -545,6 +545,87 @@ def _tree(value: object) -> str:
     return "—" if value is None or value == "" else escape(str(value))
 
 
+def _loss_window(a: Ledger, line: str, loss: Event, link: Callable[[int], str]) -> str:
+    """Private, bounded context. Only explicit source edges support causal claims."""
+    start = max(0, loss.at - 30 * DAY)
+    limit = 4096
+    prior = a.history(line, before=loss.number, limit=limit + 1)
+    groups: dict[str, list[Event]] = {
+        "Warnings and constraints": [],
+        "Choices and requests": [],
+        "Local orders and supply": [],
+    }
+    for e in prior[-limit:]:
+        if e.at < start:
+            continue
+        if e.actor == loss.actor and e.kind in {
+            "starvation risk",
+            "thirst risk",
+            "shortage causes",
+            "health warning",
+            "illness",
+            "recovered",
+            "malnutrition",
+        }:
+            groups["Warnings and constraints"].append(e)
+        elif e.town == loss.town and e.kind in {
+            "supply decision",
+            "grain order",
+            "water rights",
+            "water order",
+            "unfilled order",
+            "waterworks",
+        }:
+            groups["Local orders and supply"].append(e)
+        elif (
+            e.actor == loss.actor
+            and e.kind
+            in {
+                "decision",
+                "deliberation",
+                "obstacle",
+                "appeal",
+                "petition",
+                "unmet",
+                "resolved",
+                "stay",
+                "unkept word",
+                "missed delivery",
+            }
+        ) or (
+            loss.actor in e.audience
+            and e.kind
+            in {
+                "assistance",
+                "refusal",
+                "volunteer",
+                "explanation",
+                "extension",
+                "food aid",
+                "water aid",
+                "aid",
+            }
+        ):
+            groups["Choices and requests"].append(e)
+    body = [
+        "<h3>Before the death</h3>",
+        "<p>Selected records from the preceding 30 days. A nearby order may have been unknown "
+        "to this resident. Check the witnesses and causes before attributing a loss.</p>",
+    ]
+    if len(prior) > limit and prior[0].at >= start:
+        body.append(f"<p>Partial window. Earlier records continue at {link(prior[0].number)}.</p>")
+    for title, rows in groups.items():
+        body.append(f"<details><summary>{title} ({len(rows)})</summary>")
+        for row in rows:
+            evidence = ""
+            if row.kind == "shortage causes":
+                limits = [k for k in row.changes if k not in {"missed", "dry"}]
+                evidence = f"<p>{escape(', '.join(limits))}</p>"
+            body.append(f"{link(row.number)}{_event(row, '')}{evidence}")
+        body.append("</details>")
+    return "".join(body)
+
+
 def _trace(a: Ledger, line: str, before: int, event: int) -> str:
     def link(number: int) -> str:
         return f'<a href="{_query(line=line, tab="Timeline", event=number)}">Event {number}</a>'
@@ -563,6 +644,7 @@ def _trace(a: Ledger, line: str, before: int, event: int) -> str:
         return f"""<p><a href="{_query(line=line, tab="Timeline")}">← Full timeline</a></p>
         <h2>Event {event} · {actor}</h2>{_event(e, "")}
         <h3>Causes</h3><p>{causes}</p>
+        {_loss_window(a, line, e, link) if e.kind == "death" else ""}
         {_tree(dict(town=e.town, audience=e.audience, changes=e.changes, until=timestamp(e.until) if e.until else None, urgent=e.urgent))}"""
     rows = a.history(line, limit=PAGE_SIZE + 1, before=before or None)
     body = "".join(

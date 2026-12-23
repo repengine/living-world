@@ -10,7 +10,15 @@ from living_world.domain import Check
 from living_world.providers import Unavailable
 from living_world.societies.communities import browser, play
 from living_world.societies.communities.journal import Ledger
-from living_world.societies.communities.state import Command, Conflict, Event, Invalid, World, opening
+from living_world.societies.communities.state import (
+    DAY,
+    Command,
+    Conflict,
+    Event,
+    Invalid,
+    World,
+    opening,
+)
 
 ORIGIN = {"Origin": "http://testserver"}
 
@@ -310,7 +318,6 @@ def test_paused_speech_never_retries_on_read_or_substitutes_a_policy(tmp_path: P
 
 
 def test_enter_a_prior_month_without_rewriting_it(tmp_path: Path) -> None:
-    from living_world.societies.communities.state import DAY
 
     a = Ledger(tmp_path)
     a.start("coast", opening())
@@ -323,3 +330,36 @@ def test_enter_a_prior_month_without_rewriting_it(tmp_path: Path) -> None:
     assert post(client, "visitor", "past", target="Swift", base="1", day="41") == 200
     assert a.load("past")[1].day == 41 and a.load("coast")[1].day == 61 and a.replay("past") == 2
     assert post(client, "visitor", "future", target="Swift", base="4") == 409
+
+
+def test_private_loss_view_separates_recent_evidence_and_direct_causes() -> None:
+    ledger, w = sample_ledger()
+    w.emit("Ari", "thirst risk", "Last season's warning.")
+    w.at += 31 * DAY
+    risk = w.emit("Ari", "starvation risk", "Food is running low.")
+    w.emit("Ari", "shortage causes", "Two missed.", changes={"missed": 2, "no fuel": 1}, audience=[])
+    w.emit("Ari", "decision", "Private purchase option.", audience=[])
+    w.emit("Bess", "refusal", "No water to spare.", audience=["Ari", "Bess"])
+    w.emit("Bess", "grain order", "Reserve grain here.", town=w.people["Ari"].town)
+    w.emit("Bess", "grain order", "Distant order.", town="elsewhere")
+    w.emit("Bess", "decision", "Someone else's deliberation.", audience=[])
+    loss = w.emit("Ari", "death", "Ari died of deprivation.", causes=[risk])
+    w.emit("Bess", "grain order", "Posthumous rescue.", town=w.people["Ari"].town)
+    client = TestClient(browser.inspector(ledger, "opening"))
+    url = f"/?tab=Timeline&event={loss}"
+    page = client.get(url).text
+    causes, window = page.split("Before the death")
+    assert f"Event {risk}" in causes and "Reserve grain" not in causes
+    for included in (
+        "Food is running low",
+        "no fuel",
+        "Private purchase",
+        "No water to spare",
+        "Reserve grain here",
+    ):
+        assert included in window
+    for excluded in ("Last season", "Distant order", "Someone else", "Posthumous rescue"):
+        assert excluded not in window
+    assert "Partial window" not in window
+    play_page = TestClient(browser.player(ledger, "opening")).get(url).text
+    assert "Private purchase option" not in play_page and "Before the death" not in play_page
