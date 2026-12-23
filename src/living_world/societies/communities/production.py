@@ -381,7 +381,35 @@ def plot_for(w: World, n: str, requested: str = "", account: str = "") -> tuple[
     )
 
 
-def tend(w: World, n: str, account: str, rank: int, requested: str) -> int:
+def defer_watering(w: World, n: str, field: Field, draw: int) -> bool:
+    """A worker can leave a discretionary trip undone at the cost of crop growth."""
+    e = w.economy
+    t = field.town
+    stock = e.land[t].resources["water"].stock
+    p = w.people[n]
+    # Current headcount and spring level are visible. No future weather or harvest.
+    residents = max(1, e.markets[t].needs["food"] // 4)
+    if stock < draw or stock > residents * 10 or n == w.player:
+        return False
+    caution = p.traits.get("diligence", 50) + p.traits.get("empathy", 50)
+    risk = 2 * int(field.owner == n) + int(field.growth < 60)
+    reserve = max(1, 3 + caution // 25 - risk + int(p.thirst > 0))
+    if stock - draw >= reserve * residents:
+        return False
+    # One record per person and day, even if another job is attempted later.
+    key = "watering " + n
+    if w.signatures.get(key) != str(w.day):
+        w.signatures[key] = str(w.day)
+        w.emit(
+            n,
+            "conservation",
+            f"{n} passed up irrigation with {stock} at the spring for {residents} residents. The crop will need another worker or lose growth.",
+            changes={"proposed draw": draw, "reserve days": reserve, "spring": stock},
+        )
+    return True
+
+
+def tend(w: World, n: str, account: str, rank: int, requested: str, *, routine: bool = False) -> int:
     selected = plot_for(w, n, requested, account)
     if not selected:
         return -1
@@ -415,7 +443,11 @@ def tend(w: World, n: str, account: str, rank: int, requested: str) -> int:
         )
     elif season in {"spring", "summer"} and field.sown:
         draw = 0 if weather == "rain" else 2 + int(weather == "dry")
-        if draw and (e.conserved.get(n, False) or not process_water(w, town, "irrigation", draw)):
+        if draw and (
+            e.conserved.get(n, False)
+            or (routine and defer_watering(w, n, field, draw))
+            or not process_water(w, town, "irrigation", draw)
+        ):
             increase(e.denied_work, "irrigation " + town, 1)
             return -1
         if draw:
@@ -518,7 +550,7 @@ def produce(
     outputs: dict[str, int] = {}
     detail = skill
     if skill == "till":
-        if tend(w, n, account, rank // 2 if improvised else rank, requested) < 0:
+        if tend(w, n, account, rank // 2 if improvised else rank, requested, routine=routine) < 0:
             return 0
     elif skill == "fish":
         if weather == "storm":

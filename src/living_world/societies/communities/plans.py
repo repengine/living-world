@@ -129,8 +129,16 @@ def implement(w: World, n: str, choice: str) -> str:
 
         verb, _, item = choice.partition(" ")
         water.perform(w, n, verb, item, "", 1)
-    elif choice == "buy a board for the waterworks":
-        exchange.spot(w, n, "boards", 1, True)
+    elif choice.startswith("buy parts and repair ") or choice == "buy a board for the waterworks":
+        from . import economy
+
+        repair = choice.startswith("buy parts")
+        item = "parts" if repair else "boards"
+        if not w.economy.stock[p.town + " market"].get(item):
+            return "The market has no " + item + " available."
+        economy.perform(w, n, "buy", item, "", 1)
+        if repair:
+            economy.perform(w, n, "repair", choice.split()[-1], "", 1)
     elif choice == "order six grain":
         freight.private_order(w, n, 6)
     elif choice.startswith("propose delegate "):
@@ -321,7 +329,7 @@ def review(w: World, n: str, ask: Ask) -> None:
         w.emit(n, "obstacle", f.obstacle, causes=[src])
     else:
         f.status = "resting" if choice == "keep my present routine" else "acted"
-        if choice in {"inspect the survey", "repay a creditor"}:
+        if choice in {"inspect the survey", "repay a creditor", "buy a board for the waterworks"}:
             f.next_review = w.day + 1
 
 
@@ -342,6 +350,16 @@ def relief_options(w: World, n: str) -> dict[str, int]:
         if not water.priority(w, t) and n != c.leaders[t]:
             options["petition for water"] = 63 + min(20, 5 * p.thirst)
         moves = water.water_options(w, n)
+        if (
+            p.labor >= 3
+            and not p.inventory.get("parts")
+            and e.stock[t + " market"].get("parts")
+            and p.coins >= e.markets[t].prices["parts"] + 5
+        ):
+            for kind in ("well", "cistern"):
+                works = e.projects.get(t + " " + kind)
+                if works and not works.remaining and works.condition <= 5:
+                    options["buy parts and repair " + kind] = 55 + p.traits.get("diligence", 50) // 4
         for option in moves:
             if option in {"carry water", "drink"}:
                 options[option] = 80 if p.thirst else 39

@@ -200,3 +200,52 @@ def test_expired_or_unavailable_buyer_cannot_be_charged() -> None:
     freight.ship(w, "Bess", OTHER, "boards", 5)
     assert len(w.economy.freight) == 1
     w.check()
+
+
+def test_field_worker_can_spare_water_at_the_cost_of_growth() -> None:
+    from living_world.societies.communities import production
+
+    w = opening()
+    n = "Jon"
+    e = w.economy
+    plot = e.fields[n + " plot"]
+    plot.sown = plot.strips
+    src = e.land[T].resources["water"]
+    production.withdraw(src, src.stock - 135)
+    w.people[n].traits.update(diligence=99, empathy=90)
+    alternative = w.model_copy(deep=True)
+    player = w.model_copy(deep=True)
+    assert not production.produce(w, n, "till", S, routine=True, requested=n + " plot")
+    assert not plot.growth and src.stock == 135 and w.events[-1].kind == "conservation"
+    alternative.people[n].traits.update(diligence=10, empathy=10)
+    for copy in [alternative, player]:
+        if copy is player:
+            copy.player = n
+        assert production.produce(copy, n, "till", S, routine=True, requested=n + " plot")
+        assert copy.economy.fields[n + " plot"].growth
+        assert copy.economy.land[T].resources["water"].stock == 133
+        copy.check()
+    w.check()
+
+
+def test_repair_is_possible_without_already_owning_parts() -> None:
+    from living_world.societies.communities import plans, production
+    from living_world.societies.communities.resources import Waterworks
+
+    w = opening()
+    n = "Mira"
+    e = w.economy
+    p = w.people[n]
+    src = e.land[T].resources["water"]
+    production.withdraw(src, src.stock - 1)
+    job = e.projects[T + " well"] = Waterworks(
+        site="quay", owner=n, town=T, flow=10, remaining=0, source=0, condition=0
+    )
+    choice = "buy parts and repair well"
+    assert choice in plans.relief_options(w, n)
+    coins, parts = p.coins, e.stock[S]["parts"]
+    plans.implement(w, n, choice)
+    assert p.coins == coins - e.markets[T].prices["parts"]
+    assert p.labor == 5 and job.condition > 0 and e.stock[S]["parts"] == parts - 1
+    assert choice not in plans.relief_options(w, n)
+    w.check()

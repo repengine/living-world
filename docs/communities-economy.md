@@ -75,9 +75,10 @@ Use `economy.market(w, town)` for stock, prices, bids, shortages, production, lo
 
 A local market delegate may sign `reserve grain` or stop future purchases
 with `reserve cancel`. Any resident can `petition grain`. A successful
-hearing still requires the delegate to be present and willing. Explicit
-opposition overrides a standing pledge. When the delegate is the player,
-only explicit support counts.
+hearing can authorize public relief under its recorded terms. The market's
+own funds require the delegate's authority. A job mandate for ordinary trade
+is independent of decisions to donate or join a shared pantry. Taking
+over the delegate suspends automatic purchasing until you sign an order.
 
 The order lasts through the next thirty daily settlements. Its target is four
 times the market's daily food target, measured in grain. Each day the merchant
@@ -89,11 +90,26 @@ A block can prevent purchase or hold a lot on the road. Cancelling leaves
 paid cargo in transit. Travel or custody suspends purchasing. Loss of office,
 moving away or death ends the order.
 
-In a local history advanced with `run --market-review`, the delegate can
+In normal play and autonomous histories, the delegate can
 consider the order independently. The merchant observes the local shortfall,
 personal priorities, reserve target, cost bounds and uncertainty about
 delivery. A different merchant, exhaustion of stock, restored supplies or
 a change in ability to afford a full shipment can change the decision.
 A stable deficit does not trigger another model call each day. A merchant
 controlled by the player keeps the decision. The [summer shortage experiment](acceptance/community-grain.md)
-shows why this additional protocol remains opt-in.
+documents the earlier experiment on revision `a447bdc`.
+
+## When the spring runs low
+
+A trip takes one hour and can carry three drinks. A willing carrier can
+help someone who cannot work. A drink in your jar or a shared household
+store can spare you a trip. People on the road need provisions. Shortages
+of meals and drinks accumulate separately and leave different injuries.
+
+The chair can put drinking ahead of production for 30 days. The market
+then has less water for cooking. A worker can also skip discretionary
+irrigation as the spring falls, giving up growth and the chance to earn
+that wage. A player's `conserve` instruction toggles this choice until
+changed. Use `prospect well` on land you control or `build cistern` at home.
+Construction takes boards and several shifts. A well draws finite groundwater.
+A cistern needs rain. Worn works need a part and two hours to repair.
