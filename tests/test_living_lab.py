@@ -137,6 +137,8 @@ def test_live_shape_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     def fake(prompt: str, usage: list[Tokens], model: str) -> str:
         nonlocal count
         count += 1
+        if count == 2:
+            assert "json_invalid" in prompt
         usage.append(Tokens(input=14000, cached=11000, output=200, reasoning=25))
         assert model == "gpt-6-luna" and "one JSON" in prompt
         return '{"intent":"Go on"}' if count > 1 else "malformed"
@@ -147,6 +149,10 @@ def test_live_shape_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     a = Ledger(tmp_path)
     assert a.load(LINE)[1].at == DAY
     assert usage(tmp_path)["attempts"] == count
+    with Repeat(tmp_path, LIMIT).connect() as db:
+        assert (
+            "json_invalid" in db.execute("SELECT issues FROM format_errors WHERE slot=0").fetchone()[0]
+        )
     assert usage(tmp_path)["accepted"] == count - 1
     assert summary(a, LINE)["unpublished"] == 0
     assert "dispatch" in TestClient(browser(a, tmp_path)).get("/?tab=Usage").text

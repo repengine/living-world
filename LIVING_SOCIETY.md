@@ -90,3 +90,5 @@ See the [laboratory guide](docs/living.md) and [offline results](docs/acceptance
 ## Phase 21 — Joint review [In progress]
 
 - [ ] Deliver evidence and a 30-day projection. Continue only under a new cap.
+
+The first C20 noon batch paused after three malformed proposals for one person. Keep the rejected attempts charged and the saved decisions unchanged. Give future private requests exact action spellings. Record bounded schema error categories for repairs without retaining rejected prose. Resume only after offline validation, reconciliation and replay under the same allocation.

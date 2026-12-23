@@ -166,6 +166,7 @@ class Meter(Database):
         queued: float,
         send: Callable[[str, list[Tokens]], str],
         model: str = MODEL,
+        diagnostics: list[str] | None = None,
     ) -> Proposal | Ruling | None:
         usage: list[Tokens] = []
         start = time.monotonic()
@@ -181,9 +182,24 @@ class Meter(Database):
                 answer = result.model_dump_json(exclude_defaults=True)
                 status = "ok"
                 return result
-        except ValidationError:
+        except ValidationError as exc:
             if not usage:
                 raise
+            if diagnostics is not None:
+                for err in exc.errors(include_url=False, include_input=False, include_context=False)[
+                    :4
+                ]:
+                    field = str(err["loc"][0]) if err["loc"] else "object"
+                    diagnostics.append(
+                        (
+                            field
+                            if field in Proposal.model_fields
+                            or field in {"act", "response", "evidence", "import_units", "deal"}
+                            else "field"
+                        )
+                        + " "
+                        + err["type"]
+                    )
         finally:
             tokens = usage[-1] if usage else None
             with self.connect() as db:
@@ -329,6 +345,7 @@ class Trial(Meter):
         model = self.allocation.routes.get(t.role)
         if not model:
             raise Unavailable("Role requires an explicit subscription model")
+        issues: list[str] = []
         for attempt_no in range(3):
             queued = time.monotonic()
             x = weekly()
@@ -358,21 +375,30 @@ class Trial(Meter):
                 raise Unavailable("Paused for budget or telemetry review")
             task = (
                 t
-                if attempt_no != 1
+                if not attempt_no
                 else t.model_copy(
                     update={
                         "question": t.question
-                        + " Return only valid schema fields. Check required fields and bounds."
+                        + " Return only valid schema fields. Check required fields and bounds. Previous format errors: "
+                        + ", ".join(issues)
                     }
                 )
             )
+            issues.clear()
             r = self.one(
                 slot,
                 Case(category=t.role, task=task, compact=attempt_no == 0),
                 queued,
                 lambda prompt, usage: run_client(prompt, usage, model),
                 model,
+                issues,
             )
+            if issues:
+                with self.connect() as db:
+                    db.execute(
+                        "CREATE TABLE IF NOT EXISTS format_errors(slot INTEGER PRIMARY KEY,issues TEXT)"
+                    )
+                    db.execute("INSERT INTO format_errors VALUES(?,?)", (slot, json.dumps(issues)))
             if r:
                 return r
         raise Unavailable("Invalid proposal after correction. Pending review.")

@@ -208,6 +208,10 @@ class Private(Packet):
             + "\n"
             + self.question
             + ("" if compact else "\n" + json.dumps(Thought.model_json_schema()))
+            + '\nOutput one JSON object without markdown. Required key "intent" is a short string. Use exact keys only, omit unused keys and nulls. No nested objects. '
+            + 'For an oak purchase the only order field is "import_units" (integer). No act named import, order_oak, speak, talk or wait exists. Use "act":"ask" with "target" and "speech" for conversation or "act":"reply" for an incoming message. "evidence" is a list of integers. '
+            + "Allowed act values: "
+            + ", ".join(Thought.model_json_schema()["properties"]["act"]["enum"])
         )
 
 
