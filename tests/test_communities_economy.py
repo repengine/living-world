@@ -1,0 +1,492 @@
+"""Physical and financial counterfactuals in fresh E-series worlds, entirely offline."""
+
+import pytest
+
+from living_world.societies.communities import (
+    accounts,
+    clock,
+    economy,
+    exchange,
+    freight,
+    production,
+    provision,
+)
+from living_world.societies.communities.state import DAY, TOWNS, Invalid, World, opening
+
+COAST, TOWN = TOWNS
+SHOP = COAST + " market"
+HALL = TOWN + " market"
+
+
+def do(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
+    assert economy.perform(w, n, verb, item, target, units)
+
+
+def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
+    w = opening()
+    assert {"Giles plot", "old pasture"} <= w.economy.fields.keys()
+    first = accounts.totals(w)
+    with pytest.raises(Invalid):
+        economy.initialize(w)
+    with pytest.raises(Invalid):
+        economy.transfer(w, "Jon", "Vera", "food", 500)
+    with pytest.raises(Invalid):
+        economy.endow(w, "Jon", -1, {})
+    with pytest.raises(Invalid):
+        accounts.cash(w, "missing")
+    with pytest.raises(Invalid):
+        accounts.inventory(w, "missing")
+    with pytest.raises(Invalid):
+        accounts.make(w, "Jon", "coins", 1)
+    with pytest.raises(Invalid):
+        accounts.consume(w, "Jon", "coins", 500)
+    with pytest.raises(Invalid):
+        accounts.transfer(w, "Jon", "Jon", "food", 1)
+    assert accounts.totals(w) == first
+    clock.advance(w, 15 * DAY)
+    restored = World.model_validate_json(w.model_dump_json())
+    economy.daily(restored)
+    assert restored.model_dump() == w.model_dump()
+    clock.advance(w, 33 * DAY)
+    clock.advance(restored, 33 * DAY)
+    assert w.model_dump() == restored.model_dump()
+    assert w.economy.opening == first
+    assert w.economy.produced["food"] and w.economy.consumed["food"] and w.economy.spoiled["food"]
+    assert economy.report(w)["totals"] == accounts.totals(w)
+    w.check()
+
+
+def test_four_matched_33_day_blockades_shift_real_labor() -> None:
+    worlds = {}
+    for parts in (False, True):
+        for flour in (False, True):
+            w = opening()
+            w.blocked = {k: 34 for k, cut in (("parts", parts), ("flour", flour)) if cut}
+            clock.advance(w, 33 * DAY)
+            w.check()
+            e = w.economy
+            worlds[parts, flour] = e
+            assert e.hunger_deaths == 0
+            for k, cut in (("parts", parts), ("flour", flour)):
+                assert bool(e.deliveries.get(k, 0)) != cut
+                assert bool(e.outside_sold.get(k, 0)) != cut
+                if cut:
+                    assert not any(lot.item == k for lot in e.freight)
+    for blocked in (False, True):
+        assert worlds[blocked, True].work["grind"] > worlds[blocked, False].work["grind"]
+        assert worlds[True, blocked].work["repair"] > worlds[False, blocked].work["repair"]
+
+
+@pytest.mark.parametrize("both", [False, True])
+def test_winter_store_and_yearly_harvest_use_finite_land(both: bool) -> None:
+    w = opening(both=both)
+    clock.advance(w, 170 * DAY)
+    assert all(f.sown for f in w.economy.fields.values() if f.owner in {"Jon", "Vera"})
+    assert not w.economy.last_harvest
+    held = World.model_validate_json(w.model_dump_json())
+    held.blocked["harvest"] = 365
+    clock.advance(w, 365 * DAY)
+    clock.advance(held, 365 * DAY)
+    assert w.economy.last_harvest["Jon plot"] > 0
+    assert w.economy.produced["straw"] > 0
+    assert not held.economy.last_harvest and held.economy.lost_crops
+    assert w.economy.produced["grain"] > held.economy.produced.get("grain", 0)
+    for t in w.towns:
+        resources = w.economy.land[t].resources
+        assert resources["water"].recovered and resources["wood"].recovered
+        assert resources["ore"].recovered == 0
+    w.check()
+    held.check()
+
+
+def test_specialists_complete_more_work_per_unit_and_others_can_substitute() -> None:
+    w = opening()
+    a, b = "Dain", "Mira"
+    for name in a, b:
+        economy.endow(w, name, 0, {"fuel": 2, "flour": 30})
+    before = {k: w.people[k].inventory["food"] for k in (a, b)}
+    for name in a, b:
+        assert production.produce(w, name, "bake", name)
+    assert w.people[a].inventory["food"] - before[a] > w.people[b].inventory["food"] - before[b]
+    assert w.people[a].labor > w.people[b].labor
+    assert not production.produce(w, b, "bake", b)
+    w.people[b].labor = 8
+    assert not production.produce(w, b, "forge", b)
+    assert not production.produce(w, b, "bogus", b)
+    for task, good in [("mine", "ore"), ("chop", "wood"), ("gather", "food")]:
+        w.people[b].labor = 8
+        qty = accounts.available(w, b, good)
+        do(w, b, "work", task)
+        assert accounts.available(w, b, good) > qty
+    w.weather[COAST] = "storm"
+    w.people[b].labor = 8
+    with pytest.raises(Invalid):
+        do(w, b, "work", "fish")
+    assert production.produce(w, b, "fish", b) == 0
+    w.check()
+
+
+def test_tool_salvage_requires_owner_and_damages_donor_capacity() -> None:
+    w = opening()
+    e = w.economy
+    name = "Jon plough"
+    second = "Dain tools"
+    e.assets[second].condition = 0
+    w.player = "Dain"
+    with pytest.raises(Invalid):
+        do(w, "Jon", "salvage", name, second)
+    w.player = "Jon"
+    with pytest.raises(Invalid):
+        do(w, "Vera", "salvage", name, second)
+    do(w, "Jon", "salvage", name, second)
+    assert not e.assets[name].condition and e.assets[second].condition > 0
+    assert e.assets[second].maker == "Jon" and e.assets[second].source == e.assets[name].source
+    with pytest.raises(Invalid):
+        do(w, "Jon", "salvage", name, second)
+    do(w, "Jon", "work", "till")
+    assert e.markets[COAST].fallback["till"]
+    tool = e.assets["Vera plough"]
+    tool.condition = 0
+    with pytest.raises(Invalid):
+        do(w, "Vera", "repair", "Vera plough")
+    economy.endow(w, "Vera", 0, {"wood": 2})
+    do(w, "Vera", "repair", "Vera plough")
+    rough = tool.condition
+    tool.condition = 0
+    economy.endow(w, "Vera", 0, {"parts": 1})
+    do(w, "Vera", "repair", "Vera plough")
+    assert tool.condition > rough and w.people["Vera"].inventory["scrap"] == 1
+    with pytest.raises(Invalid):
+        do(w, "Vera", "repair", "Vera plough")
+    w.check()
+
+
+def test_low_quality_growth_requires_different_problems_and_a_willing_student() -> None:
+    w = opening()
+    n = "Bran"
+    skill = "build"
+    p = w.people[n]
+    p.skills[skill] = 0
+    p.aptitude[skill] = 82
+    for _ in range(100):
+        production.learn(w, n, skill, "same joint", 2)
+    assert p.skills[skill] == 1
+    w.player = n
+    with pytest.raises(Invalid):
+        do(w, "Bess", "teach", skill, n)
+    w.player = "Bess"
+    do(w, "Bess", "teach", skill, n)
+    assert p.labor == 7 and w.people["Bess"].labor == 7
+    assert p.bonds["Bess"].respect > 0
+    with pytest.raises(Invalid):
+        do(w, n, "teach", skill, "Bess")
+    with pytest.raises(Invalid):
+        do(w, n, "teach", skill, "Hugh")
+    with pytest.raises(Invalid):
+        do(w, "Bess", "experiment", "bogus")
+    economy.endow(w, "Bess", 0, {"wood": 16})
+    for _ in range(16):
+        w.people["Bess"].labor = 8
+        do(w, "Bess", "experiment", skill)
+        assert w.events[-1].check or w.events[-2].check
+        if skill in w.economy.methods.get("Bess", []):
+            break
+    assert skill in w.economy.methods["Bess"]
+    with pytest.raises(Invalid):
+        do(w, "Bess", "experiment", skill)
+    p.skills[skill] = 2
+    do(w, "Bess", "teach", skill, n)
+    assert skill in w.economy.methods[n]
+    w.check()
+
+
+def test_bilateral_terms_defaults_gifts_and_repayment() -> None:
+    w = opening()
+    a, b = "Jon", "Vera"
+    w.player = b
+    with pytest.raises(Invalid):
+        do(w, a, "give", "coins", b)
+    w.player = a
+    do(w, a, "give", "coins", b)
+    assert w.people[b].bonds[a].gratitude
+    with pytest.raises(Invalid):
+        do(w, a, "barter", "wood", b)
+    with pytest.raises(Invalid):
+        do(w, a, "barter", "grain:flour", b)
+    economy.endow(w, a, 0, {"grain": 8})
+    economy.endow(w, b, 0, {"wool": 4})
+    do(w, a, "barter", "grain:wool", b, 4)
+    assert w.people[a].inventory["wool"] == 2 and w.people[b].inventory["grain"] == 4
+    with pytest.raises(Invalid):
+        do(w, a, "lend", target=b)
+    economy.transfer(w, b, "outside", "coins", w.people[b].coins)
+    do(w, a, "lend", target=b, units=4)
+    assert w.people[b].debts[a] == 4
+    w.at = 7 * DAY
+    exchange.defaults(w)
+    assert w.economy.defaulted[b][a]
+    w.player = b
+    with pytest.raises(Invalid):
+        do(w, b, "repay", target=a, units=5)
+    do(w, b, "repay", target=a, units=4)
+    assert not w.people[b].debts and not w.economy.defaulted[b]
+    w.check()
+
+
+def test_hiring_wages_and_unfilled_contract() -> None:
+    w = opening()
+    a, b = "Hugh", "Odo"
+    economy.endow(w, a, 20, {})
+    do(w, a, "hire", "mine", b, 6)
+    with pytest.raises(Invalid):
+        do(w, a, "hire", "mine", b, 6)
+    economy.transfer(w, a, "outside", "coins", w.people[a].coins)
+    exchange.contracts(w)
+    assert not w.people[b].arrears
+    w.at += DAY
+    exchange.contracts(w)
+    assert w.people[a].inventory["ore"] and w.people[b].arrears == 6
+    economy.transfer(w, "outside", a, "coins", 15)
+    exchange.pay_old_claims(w)
+    assert not w.people[b].arrears
+    assert w.people[a].coins == 9
+    w.people[b].labor = 8
+    do(w, a, "hire", "bake", b, 6)
+    w.at += DAY
+    exchange.contracts(w)
+    assert w.events[-1].kind == "lapsed contract"
+    assert w.people[a].coins == 9 and not w.economy.contracts
+    w.check()
+
+
+def test_worker_can_accept_meals_against_arrears_without_duplicate_pay() -> None:
+    w = opening()
+    n = "Alys"
+    economy.transfer(w, SHOP, "outside", "coins", accounts.cash(w, SHOP))
+    assert not exchange.claim(w, SHOP, n, 5)
+    provision.household_recourse(w, n, 2, [n])
+    assert w.economy.in_kind[n] == 2
+    assert w.people[n].arrears == 3
+    before = w.people[n].coins
+    economy.transfer(w, "outside", SHOP, "coins", 10)
+    exchange.pay_old_claims(w)
+    assert w.people[n].coins == before + 3
+    w.check()
+
+
+def test_spot_trades_household_rights_prices_and_failed_orders() -> None:
+    w = opening()
+    n = "Vera"
+    p = w.people[n]
+    p.labor = 16
+    do(w, n, "buy", "parts", units=5)
+    assert p.inventory["parts"] == 3
+    assert w.economy.markets[COAST].unfilled["parts"] == 2
+    with pytest.raises(Invalid):
+        do(w, n, "buy", "parts")
+    with pytest.raises(Invalid):
+        do(w, n, "buy", "imaginary")
+    do(w, n, "store", "parts")
+    with pytest.raises(Invalid):
+        do(w, n, "retrieve", "parts")
+    do(w, "Jon", "retrieve", "parts")
+    do(w, "Jon", "sell", "parts")
+    do(w, n, "retrieve", "food")
+    with pytest.raises(Invalid):
+        do(w, "Ruan", "store", "food")
+    w.civic.issued += 600
+    freight.post(w, COAST, 30)
+    assert w.economy.markets[COAST].prices["food"] == 2
+    assert not economy.perform(w, n, "other", "food", "", 1)
+    with pytest.raises(Invalid):
+        do(w, n, "work", units=0)
+    with pytest.raises(Invalid):
+        do(w, n, "work", "unknown")
+    with pytest.raises(Invalid):
+        do(w, n, "work", "guard")
+    w.travel[n] = w.at + 10
+    w.destinations[n] = TOWN
+    with pytest.raises(Invalid):
+        do(w, n, "work", "grind")
+    w.check()
+
+
+def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
+    w = opening()
+    e = w.economy
+    n = "Bess"
+    w.civic.toll[COAST] = 2
+    w.weather[COAST] = "storm"
+    initial = w.treasury[COAST]
+    economy.endow(w, n, 0, {"boards": 42, "fish": 4})
+    with pytest.raises(Invalid):
+        do(w, n, "ship", "boards", COAST)
+    with pytest.raises(Invalid):
+        do(w, n, "ship", "boards", TOWN, 37)
+    do(w, n, "ship", "boards", TOWN, 32)
+    assert w.treasury[COAST] == initial + 2 and e.freight[0].due == 3
+    w.blocked["road"] = 5
+    w.at += 3 * DAY
+    freight.receive(w)
+    assert w.events[-1].kind == "cargo held" and e.freight[0].units == 32
+    w.at += 2 * DAY
+    freight.receive(w)
+    assert e.deliveries["boards"] == 32
+    e.demand["boards"] = 1
+    with pytest.raises(Invalid):
+        do(w, n, "ship", "boards", "outside", 2)
+    do(w, n, "ship", "boards", "outside", 1)
+    with pytest.raises(Invalid):
+        do(w, n, "ship", "boards", "outside", 1)
+    do(w, n, "ship", "fish", "outside", 4)
+    w.at += 5 * DAY
+    freight.receive(w)
+    assert e.spoiled["fish"] == 4 and not e.freight
+    w.check()
+
+
+def test_player_nourishment_routines_and_warning_before_death() -> None:
+    w = opening()
+    n = "Luz"
+    w.player = n
+    do(w, n, "ration", units=2)
+    with pytest.raises(Invalid):
+        do(w, n, "ration", units=5)
+    do(w, n, "eat", units=3)
+    with pytest.raises(Invalid):
+        do(w, n, "eat", units=2)
+    w.at += DAY
+    economy.daily(w)
+    assert not w.people[n].hunger and n not in w.economy.days_worked
+    w.at += DAY
+    economy.daily(w)
+    assert w.economy.danger[n] and w.people[n].health == 100
+    w.routines = True
+    do(w, n, "ration", units=3)
+    w.at += DAY
+    economy.daily(w)
+    assert w.economy.days_worked[n] == w.day
+    assert w.people[n].hunger < 3
+    w.routines = False
+    for _ in range(20):
+        w.at += DAY
+        for p in w.people.values():
+            p.labor = 8
+        economy.daily(w)
+        if not w.people[n].alive:
+            break
+    assert w.economy.hunger_deaths and not w.people[n].alive
+    assert w.society.estates[n]
+    assert w.economy.assets["Luz millstone"].owner == w.society.estates[n]
+    w.check()
+
+
+def test_check_rejects_impossible_checkpoints_and_balances() -> None:
+    w = opening()
+    w.people["Jon"].inventory["food"] += 1
+    with pytest.raises(Invalid, match="Unbalanced"):
+        economy.check(w)
+    w.people["Jon"].inventory["food"] -= 1
+    w.people["Jon"].arrears += 1
+    with pytest.raises(Invalid, match="outstanding wages"):
+        economy.check(w)
+    w.people["Jon"].arrears -= 1
+    w.economy.land[COAST].resources["water"].stock += 1
+    with pytest.raises(Invalid, match="reserve"):
+        economy.check(w)
+    w.economy.land[COAST].resources["water"].stock -= 1
+    w.economy.fields["Jon plot"].strips += 100
+    with pytest.raises(Invalid, match="Land"):
+        economy.check(w)
+    w.economy.fields["Jon plot"].strips -= 100
+    w.economy.assets["Jon plough"].condition = 100
+    with pytest.raises(Invalid, match="tool"):
+        economy.check(w)
+
+
+def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
+    w = opening()
+    e = w.economy
+    n = "Mira"
+    for item in ("food", "flour"):
+        economy.consume(w, SHOP, item, e.stock[SHOP][item])
+    grain = e.stock[SHOP]["grain"]
+    provision.workday(w, COAST, [n, "Ruan", "Jon"])
+    assert e.markets[COAST].fallback["second shift"]
+    assert e.stock[SHOP]["grain"] < grain
+    assert e.stock[SHOP]["food"] and w.people[n].labor < 8
+    child = "Dain"
+    p = w.people[child]
+    p.home = ""
+    p.age = 8
+    p.labor = 0
+    p.guardian = ""
+    treasury = w.treasury[COAST]
+    provision.household_recourse(w, child, 2, [child])
+    assert w.treasury[COAST] < treasury
+    economy.transfer(w, COAST, "outside", "coins", w.treasury[COAST])
+    p.hunger = 4
+    e.markets[COAST].throughput = 1
+    provision.household_recourse(w, child, 1, [child])
+    assert e.markets[COAST].fallback["surplus relief"]
+    assert not e.markets[COAST].throughput
+    economy.endow(w, child, 0, {"grain": 1})
+    provision.household_recourse(w, child, 1, [child])
+    assert e.markets[COAST].fallback["grain barter"]
+    economy.check(w)
+
+
+def test_protected_seed_stocks_and_private_crops() -> None:
+    w = opening()
+    e = w.economy
+    f = e.fields["Vera plot"]
+    f.sown = 3
+    w.at = 190 * DAY
+    assert production.produce(w, "Jon", "till", "Jon", requested="Vera plot") == 0
+    assert production.produce(w, "Vera", "till", SHOP, requested="Vera plot") > 0
+    saved = e.stock[COAST + " seed"]["grain"]
+    assert saved == 9
+    economy.consume(w, SHOP, "grain", e.stock[SHOP]["grain"])
+    w.at = 366 * DAY
+    assert production.produce(w, "Vera", "till", SHOP, requested="Vera plot")
+    assert f.sown and e.stock[COAST + " seed"]["grain"] < saved
+    economy.check(w)
+
+
+def test_estate_transfers_unpaid_work_and_cancels_self_claims() -> None:
+    w = opening()
+    e = w.economy
+    for source in (SHOP, "Jon", "Vera"):
+        economy.transfer(w, source, "outside", "coins", accounts.cash(w, source))
+    exchange.claim(w, SHOP, "Jon", 4)
+    exchange.claim(w, "Jon", "Vera", 1)
+    exchange.claim(w, "Jon", "Ruan", 2)
+    exchange.claim(w, "Vera", "Jon", 3)
+    economy.inherit(w, "Jon", "Vera")
+    assert e.arrears[SHOP] == {"Vera": 4}
+    assert e.arrears["Vera"] == {"Ruan": 2}
+    assert e.lapsed == {"Jon": 3, "Vera": 1}
+    economy.inherit(w, "Vera", "")
+    assert not w.people["Vera"].arrears and not w.people["Ruan"].arrears
+    economy.check(w)
+
+
+def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> None:
+    w = opening()
+    e = w.economy
+    economy.transfer(w, SHOP, "outside", "coins", accounts.cash(w, SHOP))
+    guardian, child = "Vera", "Ruan"
+    p = w.people[child]
+    p.home = ""
+    p.guardian = guardian
+    p.age = 8
+    p.labor = 0
+    economy.transfer(w, guardian, "outside", "coins", w.people[guardian].coins)
+    assert not exchange.claim(w, SHOP, guardian, 8)
+    provision.household_recourse(w, child, 2, [child])
+    assert e.in_kind[guardian] == 2
+    assert w.people[guardian].arrears == 6
+    w.player = guardian
+    provision.household_recourse(w, child, 1, [child])
+    assert e.in_kind[guardian] == 2 and w.people[guardian].arrears == 6
+    economy.check(w)

@@ -1,0 +1,194 @@
+import pytest
+
+from living_world.societies.communities import accounts, appeals, clock, plans, play, politics
+from living_world.societies.communities.decisions import disabled
+from living_world.societies.communities.state import DAY, Command, H, Invalid, World, opening
+
+
+def act(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
+    assert politics.perform(w, n, verb, item, target, units)
+
+
+def test_assent_and_competing_claims() -> None:
+    w = opening()
+    assert w.economy.fields["old pasture"].owner == "Hugh"
+    plans.review(w, "Giles", disabled)
+    assert "pasture" in w.people["Giles"].known_docs
+    w.at = DAY
+    plans.review(w, "Giles", disabled)
+    assert w.civic.orders[0].subject == "pasture"
+    act(w, "Nico", "support", target="Giles")
+    with pytest.raises(Invalid):
+        act(w, "Nico", "oppose", target="Giles")
+    politics.hearing(w, w.civic.orders[0])
+    assert w.economy.fields["old pasture"].owner == "Giles"
+    with pytest.raises(Invalid):
+        act(w, "Mira", "inspect", "pasture")
+    with pytest.raises(Invalid):
+        act(w, "Mira", "petition", "pasture")
+    with pytest.raises(Invalid):
+        act(w, "Mira", "petition", "diamonds")
+    play.enter(w, "Ruan", "")
+    act(w, "Ewan", "nominate", target="Ruan")
+    assert w.stopping and "support Ewan" in play.suggestions(w)
+    refused = w.model_copy(deep=True)
+    for z, stance in [(w, "support"), (refused, "oppose")]:
+        act(z, "Ruan", stance, target="Ewan")
+        politics.hearing(z, z.civic.orders[0])
+        z.check()
+    assert w.civic.custody["lease"] == "Ruan" and refused.civic.custody["lease"] == "Ewan"
+
+
+def test_power_finance_and_effects_of_ballots() -> None:
+    w = opening()
+    for v in ("tax", "mint", "divert", "retire", "arrest", "free"):
+        with pytest.raises(Invalid):
+            act(w, "Mira", v)
+    with pytest.raises(Invalid):
+        act(w, "Ada", "tax", units=25)
+    act(w, "Ada", "tax", units=12)
+    accounts.endow(w, "Ada", 0, {"iron": 1, "wood": 1})
+    act(w, "Ada", "mint", units=10)
+    act(w, "Ada", "retire", units=5)
+    with pytest.raises(Invalid):
+        act(w, "Ada", "retire", units=8)
+    assert w.civic.issued == 5
+    act(w, "Mira", "audit")
+    act(w, "Ada", "divert", units=8)
+    assert "Mira" not in w.events[-1].audience
+    with pytest.raises(Invalid):
+        act(w, "Mira", "denounce", target="Ada")
+    act(w, "Mira", "audit")
+    act(w, "Mira", "denounce", target="Ada")
+    for subject in ("road", "relief", "levy", "complaint", "election"):
+        act(w, "Jon", "petition", subject, "Ada")
+        act(w, "Mira", "support", target="Jon")
+        politics.hearing(w, w.civic.orders[0])
+        if subject == "complaint":
+            assert "Ada" in w.civic.imprisoned
+            w.at += DAY
+            politics.daily(w)
+    assert w.counters["election"] and w.civic.construction["Greyhaven"]
+    clock.block(w, "road", 5)
+    act(w, "Ada", "repair road")
+    assert w.blocked["road"] == w.day + 3
+    act(w, "Mira", "challenge")
+    w.people["Mira"].away = True
+    politics.hearing(w, w.civic.orders[0])
+    w.people["Mira"].away = False
+    assert w.counters["adjourned"] == 1
+    w.check()
+
+
+def test_observed_vs_unobserved_theft() -> None:
+    cases = set()
+    for seed in range(1, 20):
+        w = opening(seed)
+        act(w, "Mira", "steal", "food", "Ada")
+        seen = "Ada" in w.events[-1].audience
+        cases.add(seen)
+        if seen:
+            assert w.people["Ada"].bonds["Mira"].resentment
+            act(w, "Ada", "arrest", target="Mira")
+            with pytest.raises(Invalid):
+                clock.travel(w, "Mira", "Alderwick")
+            act(w, "Ada", "free", target="Mira")
+        else:
+            with pytest.raises(Invalid):
+                act(w, "Ada", "arrest", target="Mira")
+        w.check()
+    assert cases == {True, False}
+
+
+def test_combat_is_a_choice_even_at_the_boundary() -> None:
+    w = opening()
+    play.enter(w, "Mira", "")
+    act(w, "Ewan", "threaten", target="Mira")
+    assert "parley" in play.suggestions(w)
+    passive = w.model_copy(deep=True)
+    for _ in range(3):
+        play.step(passive, Command(kind="wait", until=120), disabled)
+    assert all(e.actor != "Mira" for e in passive.events if e.kind == "blow")
+    with pytest.raises(Invalid):
+        act(w, "Mira", "strike", target="Ada")
+    act(w, "Mira", "defend")
+    play.step(w, Command(kind="action", text="strike Ewan"), disabled)
+    blow = w.events[-1]
+    assert blow.kind == "blow" and blow.actor == "Mira" and blow.check and "Ewan" in blow.text
+    assert w.at == 1
+    play.step(w, Command(kind="direction", text="I concede"), disabled)
+    assert not w.civic.army
+    with pytest.raises(Invalid):
+        act(w, "Mira", "parley")
+    w.check()
+
+
+@pytest.mark.parametrize("mode", ["raid", "deal", "recall", "starve", "block", "defend"])
+def test_conflict_from_muster_to_aftermath(mode: str) -> None:
+    w = opening()
+    with pytest.raises(Invalid):
+        politics.begin(w, "Mira", "Alderwick", True)
+    politics.begin(w, "Hugh", "Greyhaven", True)
+    a = w.civic.army
+    assert a and len(a.party) > 1 and len(a.defenders) > 1 and "Ada" not in w.events[-1].audience
+    if mode == "deal":
+        act(w, "Hugh", "parley")
+        assert any(e.kind == "parley" and e.check for e in w.events)
+    elif mode == "recall":
+        act(w, "Hugh", "withdraw")
+    elif mode == "starve":
+        for n in a.party:
+            accounts.consume(w, n, "food", w.people[n].inventory["food"])
+            w.people[n].hunger = 2
+    elif mode == "block":
+        clock.block(w, "road", 2)
+    elif mode == "defend":
+        with pytest.raises(Invalid):
+            act(w, "Ada", "defend")
+        clock.advance(w, 6 * H)
+        act(w, "Ada", "defend")
+        assert "Ada" in a.defenders
+    clock.advance(w, 23 * H)
+    assert w.civic.army is None and w.counters["aftermath"]
+    if mode in {"starve", "block", "recall"}:
+        assert not w.counters.get("blow")
+    if mode == "raid":
+        assert a.rounds == 6 and w.counters["blow"] == 6
+    w.check()
+
+
+def test_project_limits_and_blocked_plans() -> None:
+    w = opening()
+    p = w.people["Nico"]
+    p.arrears = 70
+    plans.review(w, "Nico", disabled)
+    assert p.work == "porter"
+    p = w.people["Ari"]
+    p.skills["forge"] = 9
+    p.goal = "guard"
+    p.hunger = 4
+    p.needs = plans.motives(w, p)
+    clock.block(w, "road", 10)
+    opts = plans.alternatives(w, "Ari")
+    assert {
+        "seek a guard post",
+        "use my strongest trade",
+        "petition for relief",
+        "petition for road repairs",
+    } <= opts.keys()
+    for option in ("use my strongest trade", "seek a guard post", "support a common table"):
+        plans.implement(w, "Ari", option)
+    w.treasury["Alderwick"] = 0
+    assert plans.implement(w, "Ari", "seek a guard post")
+    w.people["Ewan"].town = "Alderwick"
+    assert plans.implement(w, "Ewan", "repay a creditor")
+    w.blocked.clear()
+    w.people["Giles"].town = "Greyhaven"
+    for t in (1, 8, 15, 22):
+        w.at = t * DAY
+        plans.review(w, "Giles", disabled)
+    f = w.people["Giles"].focus
+    assert f and f.status == "dormant" and f.attempts == 3
+    w.people["Ari"].inventory["food"] = 0
+    appeals.request_help(w)
+    assert "Ari" in w.appeals

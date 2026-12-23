@@ -1,0 +1,361 @@
+"""Personal consequences, explicit consent, stories and cooperative work."""
+
+import pytest
+
+from living_world.societies.communities import kin, social
+from living_world.societies.communities.accounts import totals, transfer
+from living_world.societies.communities.production import withdraw
+from living_world.societies.communities.state import DAY, Invalid, World, opening
+from living_world.societies.communities.ties import bond
+
+
+def _days(w: World, days: int) -> None:
+    for _ in range(days):
+        w.at += DAY
+        for p in w.people.values():
+            if p.alive:
+                p.labor = 8
+        kin.daily(w)
+        social.daily(w)
+        if w.travel:
+            from living_world.societies.communities.clock import advance
+
+            advance(w, max(w.travel.values()))
+        w.check()
+
+
+def test_aid_and_reciprocity_change_real_balances() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    q = w.people["Ruan"]
+    before = p.coins, q.coins
+    assert not social.perform(w, p.name, "work", "till", "", 1)
+    assert not p.bonds and not q.bonds
+    assert social.perform(w, p.name, "aid", "coins", q.name, 2)
+    assert before == (p.coins + 2, q.coins - 2)
+    b = q.bonds[p.name]
+    assert b.obligation == 1 and b.gratitude and b.trust > 0
+    assert not p.bonds[q.name].gratitude
+    old = b.model_dump_json()
+    social.react(w, q.name, p.name, "aid", b.last)
+    assert old == b.model_dump_json()
+    assert social.perform(w, q.name, "aid", "", p.name, 1)
+    assert b.obligation == 0
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "aid", "coins", q.name, 999)
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "aid", "coins", q.name, 0)
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "aid", "food", "Odo", 1)
+    with pytest.raises(Invalid):
+        social.react(w, p.name, q.name, "aid", w.serial + 1)
+    w.check()
+
+
+def test_two_different_witnesses_and_no_automatic_forgiveness() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    q = w.people["Sela"]
+    p.traits["pride"] = 10
+    q.traits["pride"] = 90
+    source = w.emit("Bran", "damage", "Bran damaged the net.", audience=[p.name, q.name])
+    for witness in [p.name, q.name]:
+        social.react(w, witness, "Bran", "harm", source)
+    assert p.bonds["Bran"].resentment < q.bonds["Bran"].resentment
+    assert "Bran" not in w.people["Hale"].reputation
+    social.perform(w, p.name, "forgive", "", "Bran", 1)
+    assert p.bonds["Bran"].resentment == 0 and q.bonds["Bran"].resentment > 0
+    assert p.bonds["Bran"].remembered_harm == source
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "forgive", "", "Bran", 1)
+
+
+def test_gossip_and_correction_follow_the_actual_chain() -> None:
+    w = opening()
+    known = totals(w)
+    assert social.perform(w, "Alys", "accuse", "Sela", "Ruan", 1)
+    assert social.perform(w, "Ruan", "gossip", "Sela", "Hale", 1)
+    listener = w.people["Hale"]
+    witness = w.people["Ruan"]
+    assert listener.reputation["Sela"] < 0
+    report = listener.gossip[-1]
+    assert report.source == "Ruan" and report.origin != report.heard
+    assert report.confidence < witness.gossip[-1].confidence
+    assert not report.invented and "Sela" not in listener.bonds
+    assert not w.people["Sela"].gossip and not w.people["Nell"].gossip
+    before = listener.reputation["Sela"]
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "correct", "Sela", "Hale", 1)
+    with pytest.raises(Invalid):
+        social.perform(w, "Nell", "gossip", "Sela", "Hale", 1)
+    with pytest.raises(Invalid):
+        social.perform(w, "Nell", "accuse", "Nell", "Hale", 1)
+    assert social.perform(w, "Alys", "correct", "Sela", "Ruan", 1)
+    assert witness.reputation["Sela"] == 0
+    assert witness.bonds["Alys"].trust < 0
+    assert listener.reputation["Sela"] == before
+    assert social.perform(w, "Ruan", "gossip", "Sela", "Hale", 1)
+    assert report.corrected and listener.reputation["Sela"] == 0
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "gossip", "Sela", "Hale", 1)
+    assert totals(w) == known and "theft" not in w.counters
+
+
+def test_player_never_auto_accepts_or_pays() -> None:
+    w = opening()
+    w.player = "Alys"
+    assert social.perform(w, "Ruan", "visit", "", w.player, 1)
+    assert w.stopping and w.society.offers[0].target == w.player
+    social.daily(w)
+    social.daily(w)
+    assert not w.people[w.player].bonds
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "visit", "", w.player, 1)
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "accept", "", w.player, 1)
+    social.perform(w, w.player, "decline", "", "Ruan", 1)
+    assert w.people["Ruan"].bonds[w.player].kind == "refusal"
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "visit", "", w.player, 1)
+    p = w.people[w.player]
+    coins = p.coins
+    social.perform(w, p.name, "pledge", "coins", "Hale", 2)
+    social.perform(w, "Hale", "accept", "", p.name, 1)
+    assert w.society.offers[-1].due == 3
+    _days(w, 4)
+    assert w.society.broken == 1 and p.coins == coins
+    assert w.people["Hale"].bonds[p.name].resentment
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "fulfill", "", "Hale", 1)
+
+
+def test_expiration_is_not_a_refusal() -> None:
+    w = opening()
+    w.player = "Ruan"
+    social.perform(w, "Alys", "gather", "", "Ruan", 1)
+    _days(w, 4)
+    assert not w.people["Alys"].bonds.get("Ruan")
+    assert not w.society.broken
+    assert "expired" in w.counters
+
+
+def test_joint_work_requires_actual_contributions_by_both() -> None:
+    w = opening()
+    p = w.people["Ruan"]
+    q = w.people["Alys"]
+    social.perform(w, p.name, "project", "gather", q.name, 1)
+    social.perform(w, q.name, "accept", "", p.name, 1)
+    wild = w.economy.land[p.town].resources["wild"].stock
+    assert social.perform(w, p.name, "contribute", "", q.name, 1)
+    assert w.society.projects == 0 and p.labor < 7
+    assert w.economy.land[p.town].resources["wild"].stock < wild
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "contribute", "", q.name, 1)
+    assert social.perform(w, q.name, "contribute", "", p.name, 1)
+    assert w.society.projects == w.society.kept == 1 and not w.society.offers
+    assert p.bonds[q.name].respect > 0 and q.bonds[p.name].respect > 0
+    assert len(w.events[-1].causes) == 2
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "project", "invented", q.name, 1)
+    w.check()
+
+
+def test_terms_cannot_be_replaced_by_the_beneficiary() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    q = w.people["Hale"]
+    before = p.coins
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "pledge", "silver", q.name, 1)
+    social.perform(w, p.name, "pledge", "coins", q.name, 3)
+    social.perform(w, q.name, "accept", "", p.name, 1)
+    with pytest.raises(Invalid):
+        social.perform(w, q.name, "fulfill", "coins", p.name, 20)
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "contribute", "", q.name, 1)
+    social.perform(w, p.name, "fulfill", "food", q.name, 1)
+    assert p.coins == before - 3
+    assert w.society.kept == 1
+    w.check()
+
+
+def test_gathering_requires_agreement_then_links_only_those_present() -> None:
+    w = opening()
+    w.player = "Hale"
+    w.people["Jon"].traits["sociability"] = 100
+    social.perform(w, "Alys", "gather", "", "Ruan", 1)
+    assert not w.people["Alys"].bonds
+    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    audience = w.events[-1].audience
+    assert w.player not in audience and len(audience) > 2
+    assert not w.people[w.player].bonds
+    for witness in audience:
+        assert w.people[witness].last_exchange == 0
+    assert w.people["Ruan"].bonds["Alys"].last == w.serial
+
+
+def test_private_preferences_change_help_and_family_planning() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    q = w.people["Ruan"]
+    q.hunger = 1
+    p.customs["sharing"] = 0
+    p.traits["empathy"] = 0
+    amount = q.inventory["food"]
+    social._initiative(w, p.name, [p.name, q.name])
+    assert q.inventory["food"] == amount
+    p.customs["sharing"] = 85
+    social._initiative(w, p.name, [p.name, q.name])
+    assert q.inventory["food"] == amount + 1
+    q.hunger = 0
+    p.hunger = 3
+    social._initiative(w, p.name, [p.name])
+    social._initiative(w, p.name, [p.name, q.name])
+    assert not w.society.offers
+    p.hunger = 0
+    social.perform(w, p.name, "partner", "", q.name, 1)
+    a = w.society.offers[-1]
+    assert not social._willing(w, a)
+    b = bond(q, p.name)
+    b.first_day = -120
+    b.familiarity = 4
+    b.affection = b.trust = 30
+    assert social._willing(w, a)
+    social.perform(w, q.name, "accept", "", p.name, 1)
+    social.perform(w, p.name, "family", "", q.name, 1)
+    assert social._willing(w, w.society.offers[-1])
+    q.hunger = 5
+    assert not social._willing(w, w.society.offers[-1])
+
+
+def test_offline_social_policies_age_and_reload() -> None:
+    w = opening()
+    _days(w, 365)
+    copy = World.model_validate_json(w.model_dump_json())
+    _days(w, 500)
+    _days(copy, 500)
+    assert copy.model_dump() == w.model_dump()
+    assert w.society.unions and w.society.births and w.society.apprenticeships
+    assert w.counters["visit"] and w.counters["lesson"] and w.counters["custom"]
+    assert w.counters["testimony"]
+    assert all(
+        len(p.gossip) <= 8 and len(p.memories) <= 10 and len(p.milestones) <= 20
+        for p in w.people.values()
+    )
+
+
+def _grudge() -> World:
+    w = opening()
+    shop = w.towns[0] + " market"
+    for name, item, other in (("Alys", "grain", "Ruan"), ("Ruan", "fuel", "Alys")):
+        p = w.people[name]
+        transfer(w, name, shop, "food", p.inventory["food"])
+        transfer(w, name, shop, "coins", p.coins)
+        transfer(w, shop, name, item, 1)
+        p.hunger = 4
+        event = w.emit(
+            other, "quarrel", f"{other} damaged {name}'s belongings.", audience=[name, other]
+        )
+        social.react(w, name, other, "harm", event)
+    wild = w.economy.land[w.towns[0]].resources["wild"]
+    withdraw(wild, wild.stock)
+    w.check()
+    return w
+
+
+def test_resentful_neighbors_only_pool_their_supper_when_both_need_it() -> None:
+    stuck = _grudge()
+    choice = World.model_validate_json(stuck.model_dump_json())
+    shop = choice.towns[0] + " market"
+    price = choice.economy.markets[choice.towns[0]].prices["food"]
+    transfer(choice, shop, "Ruan", "coins", price)
+    # One private purse changes. Alys still sees the same neighbor and makes the same bid.
+    for w in (stuck, choice):
+        assert w.people["Ruan"].bonds["Alys"].resentment > 0
+        social.daily(w)
+        assert w.society.offers[0].actor == "Alys" and w.society.offers[0].item == "supper"
+    assert stuck.society.offers == choice.society.offers
+    for w in (stuck, choice):
+        _days(w, 2)
+        w.check()
+        assert w.people["Ruan"].bonds["Alys"].resentment > 0
+        assert "shared supper" not in w.economy.stock
+    assert stuck.society.projects == 1 and choice.society.projects == 0
+    assert choice.counters["declined"] >= 1
+    assert choice.people["Ruan"].inventory["fuel"] == choice.people["Alys"].inventory["grain"] == 1
+    assert stuck.people["Ruan"].inventory["fuel"] == stuck.people["Alys"].inventory["grain"] == 0
+    assert [stuck.people[x].inventory["food"] for x in ("Ruan", "Alys")] == [1, 1]
+    assert [choice.people[x].inventory["food"] for x in ("Ruan", "Alys")] == [0, 0]
+    assert stuck.people["Ruan"].bonds["Alys"].respect > choice.people["Ruan"].bonds["Alys"].respect
+
+
+def test_accepted_supper_fails_if_grain_is_gone_without_faking_betrayal() -> None:
+    w = _grudge()
+    social.daily(w)
+    _days(w, 1)
+    agreement = w.society.offers[0]
+    assert agreement.accepted
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "contribute", "", "Alys", 1)
+    transfer(w, "Alys", w.towns[0] + " market", "grain", 1)
+    _days(w, 4)
+    assert agreement.impediments and w.society.broken == 1
+    assert w.people["Ruan"].inventory["fuel"] == 1
+    assert w.people["Ruan"].bonds["Alys"].kind == "impeded"
+    assert not w.society.projects
+    w.check()
+
+
+def test_withdraw_offer_and_reject_changed_location() -> None:
+    w = opening()
+    social.perform(w, "Ruan", "partner", "", "Alys", 1)
+    social.perform(w, "Ruan", "decline", "", "Alys", 1)
+    assert not w.society.offers and w.events[-1].kind == "withdrawal"
+    assert not w.people["Alys"].bonds
+    social.perform(w, "Ruan", "project", "gather", "Alys", 1)
+    for k in ["Alys", "Ruan"]:
+        w.people[k].town = w.towns[1]
+    with pytest.raises(Invalid):
+        social.perform(w, "Alys", "accept", "", "Ruan", 1)
+    assert not w.society.offers[0].accepted
+
+
+def test_cannot_retract_after_the_chain_has_been_forgotten() -> None:
+    w = opening()
+    social.perform(w, "Alys", "accuse", "Ruan", "Hale", 1)
+    w.people["Hale"].gossip.clear()
+    before = w.model_dump()
+    with pytest.raises(Invalid):
+        social.perform(w, "Alys", "correct", "Ruan", "Hale", 1)
+    assert w.model_dump() == before
+
+
+def test_direct_care_continues_without_new_obligations_for_every_meal() -> None:
+    w = opening()
+    for day in range(1, 5):
+        w.at = day * DAY
+        social.perform(w, "Alys", "aid", "food", "Ruan", 1)
+    p = w.people["Ruan"]
+    assert p.bonds["Alys"].shared == 4 and p.bonds["Alys"].obligation == 1
+    assert len(p.gossip) == 1
+    w.check()
+
+
+def test_correction_changes_willingness_to_help_without_exposing_the_truth() -> None:
+    w = opening()
+    helper = w.people["Alys"]
+    hungry = w.people["Ruan"]
+    helper.traits["empathy"] = 42
+    helper.customs["sharing"] = 45
+    hungry.hunger = 1
+    before = hungry.inventory["food"]
+    social.perform(w, "Hale", "accuse", hungry.name, helper.name, 1)
+    unchanged = World.model_validate_json(w.model_dump_json())
+    social.perform(w, "Hale", "correct", hungry.name, helper.name, 1)
+    for branch in (w, unchanged):
+        social._initiative(branch, helper.name, [helper.name, hungry.name])
+        assert "theft" not in branch.counters
+        branch.check()
+    assert unchanged.people[hungry.name].inventory["food"] == before
+    assert hungry.inventory["food"] == before + 1
+    assert "Hale" not in hungry.reputation

@@ -1,0 +1,303 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from living_world.providers import Unavailable
+from living_world.societies.communities import appeals, clock, decisions, kin, play
+from living_world.societies.communities.__main__ import main
+from living_world.societies.communities.decisions import (
+    MODEL,
+    Question,
+    Receipt,
+    Reply,
+    disabled,
+)
+from living_world.societies.communities.journal import Ledger
+from living_world.societies.communities.state import (
+    DAY,
+    Command,
+    Conflict,
+    H,
+    Invalid,
+    World,
+    opening,
+)
+from living_world.societies.life.inference import STANDARD, InferenceRecord
+
+
+def response(q: Question) -> Receipt:
+    return Receipt(
+        role=q.role,
+        actor=q.actor,
+        sample=InferenceRecord(
+            model=STANDARD,
+            text='{"choice":1,"words":"I remember."}' if q.role == "speech" else '{"choice":1}',
+            input_tokens=7,
+            output_tokens=1,
+            seconds=0.1,
+        ),
+    )
+
+
+def turn(w: World, text: str, kind: str = "action", target: str = "") -> None:
+    cmd = play.prepare(w, Command(kind=kind, text=text, target=target))
+    play.step(w, cmd, disabled)
+
+
+def test_replay_controls_parent_and_pause(tmp_path: Path) -> None:
+    a = Ledger(tmp_path)
+    w = opening(both=False)
+    assert len(w.living()) == 30
+    a.start("year", w)
+    with pytest.raises(Invalid):
+        a.start("year", w)
+    with pytest.raises(Invalid):
+        a.start("", w)
+    with pytest.raises(Invalid):
+        a.load("missing")
+    with pytest.raises(Invalid):
+        a.run("year", None)
+    rev, final = a.run("year", Command(kind="advance", until=366 * DAY))
+    assert rev == 13 and a.replay("year") == rev
+    assert final.day == 366 and final.season == "spring"
+    a.fork("year", "old", 1)
+    assert a.replay("old") == 0 and a.load("old")[1].day == 30
+    a.enter("old", "new", visitor="Blue")
+    with pytest.raises(Conflict):
+        a.run("new", Command(kind="inquiry", text="food"), expected=0)
+    with pytest.raises(Invalid):
+        a.run("new", Command(kind="action", text="nonsense"))
+    assert not a.pending("new")
+    a.run("new", Command(kind="say", text="What work?", target="Mira"))
+    assert a.replay("new") == 2 and "Blue" not in a.load("year")[1].people
+    rows = a.history("new", viewer="Blue")
+    assert rows[-1].kind == "reply" and "merchant" in rows[-1].text
+    assert all(e.number < rows[-1].number for e in a.history("new", before=rows[-1].number))
+    assert not a.history("new", viewer="Nobody")
+    with pytest.raises(Invalid):
+        a.history("unknown")
+    with a.connect() as db:
+        db.execute("update frames set hash='bad' where line='new' and rev=2")
+    with pytest.raises(Invalid):
+        a.load("new")
+    with pytest.raises(Invalid):
+        a.replay("new")
+
+
+def test_crash_retry_never_repeats_recorded_reply(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def offline(q: Question) -> Receipt:
+        calls.append(q.key())
+        if len(calls) == 2:
+            raise Unavailable("lost")
+        return response(q)
+
+    a = Ledger(tmp_path, offline)
+    w = opening()
+    w.local = True
+    w.model = MODEL
+    a.start("a", w)
+    with pytest.raises(Unavailable):
+        a.run("a", Command(kind="advance", until=DAY * 3))
+    assert a.pending("a") and a.load("a")[0] == 0
+    a.pause("a")
+    with pytest.raises(Conflict):
+        a.run("a", Command(kind="advance", until=DAY))
+    rev, w = a.run("a", None)
+    assert calls.count(calls[0]) == 1 and calls[1] == calls[2] and w.day == 3
+    assert a.usage("a")["calls"] == len(calls) - 1 and Ledger(tmp_path).replay("a") == rev
+    a.enter("a", "b", "Ewan")
+    for kind, text, target in [
+        ("say", "Who are you?", "Mira"),
+        ("say", "What?", "Mira"),
+        ("action", "whittle a toy", ""),
+    ]:
+        a.run("b", Command(kind=kind, text=text, target=target))
+    assert a.history("b")[-1].kind == "clarification" and a.replay("b") == 4
+    assert a.usage("b")["input_tokens"] == 21
+
+
+def test_invalid_receipts_and_disclosure(tmp_path: Path) -> None:
+    q = Question(role="speech", actor="Ada", facts=[], goal="test", options=["yes", "no"])
+    assert response(q).answer(q).words
+    with pytest.raises(ValueError):
+        response(q).answer(q.model_copy(update={"actor": "Bess"}))
+    assert q.key() != q.model_copy(update={"legacy": True}).key()
+    w = opening()
+    with pytest.raises(Unavailable):
+        decisions.decide(w, disabled, q)
+    w.local = True
+    w.model = MODEL
+
+    def bad(q: Question) -> Receipt:
+        return response(q.model_copy(update={"actor": "Not me"}))
+
+    a = Ledger(tmp_path, bad)
+    a.start("w", w)
+    with pytest.raises(Unavailable):
+        a.run("w", Command(kind="advance", until=DAY))
+    assert a.pending("w")
+    secret = w.people["Ada"].protected[0]
+
+    def leak(q: Question) -> Reply:
+        assert secret not in q.prompt()
+        return Reply(choice=1, words=secret)
+
+    assert secret not in decisions.speech(w, "Ada", "Mira", "hello", leak)
+    assert "equals" in decisions.comparison("funds", 4, "cost", 4)
+    assert decisions.comparison("funds", 4, "cost", 7).startswith("cost")
+
+
+def test_time_and_branch_death() -> None:
+    w = opening()
+    for actor, visitor in [("Nobody", ""), ("", "Ada"), ("Ada", "J"), ("", "")]:
+        with pytest.raises(Invalid):
+            play.enter(w, actor, visitor)
+    play.enter(w, "Jon", "")
+    with pytest.raises(Invalid):
+        play.enter(w, "Giles", "")
+    for t in ["0", "3650d", "10 goats"]:
+        with pytest.raises(Invalid):
+            play.duration(t)
+    assert play.duration("5 weeks") == 35 * DAY
+    assert play.prepare(w, Command(kind="wait", text="until morning")).until == 7 * H
+    assert play.prepare(w, Command(kind="wait", text="until midnight")).until == DAY
+    with pytest.raises(Invalid):
+        turn(w, "1h", "advance")
+    with pytest.raises(Invalid):
+        turn(w, "continue", "wait")
+    turn(w, "i intend to find my sister", "direction")
+    assert "find my sister" in play.inquiry(w, "my aims")
+    turn(w, "I feel upset", "direction")
+    with pytest.raises(Invalid):
+        turn(w, "Ada is dead", "direction")
+    kin.death(w, "Jon", "wounds")
+    assert "died" in play.scene(w)
+    with pytest.raises(Invalid):
+        turn(w, "1h", "wait")
+    with pytest.raises(Invalid):
+        turn(w, "rest")
+    fork = w.model_copy(deep=True)
+    turn(w, "end story", "direction")
+    assert "closed" in play.scene(w)
+    play.enter(fork, "Bess", "")
+    assert fork.player == "Bess" and not fork.ended
+
+
+def test_actions_observation_and_reversible_interrupts() -> None:
+    w = opening()
+    play.enter(w, "Jon", "")
+    assert "plough" in play.inquiry(w, "tools")
+    assert "Mira" in play.inquiry(w, "who is here")
+    for s in ("price", "know", "food", "health", "learn", "family", "owe", "remember"):
+        assert play.inquiry(w, s)
+    turn(w, "record my family history")
+    assert "my family history" in play.inquiry(w, "remember")
+    turn(w, "walk to the Mill then rest 1")
+    assert w.people["Jon"].site == "Mill" and w.at > H
+    for text in (
+        "walk to nowhere",
+        "rest 1000",
+        "eat 0",
+        "give food to Mira then rest",
+        "hello",
+        "turn back",
+        "resume",
+        "interrupt",
+        "take apart my plough to patch tools",
+    ):
+        with pytest.raises(Invalid):
+            turn(w, text)
+    with pytest.raises(Invalid):
+        turn(w, "give 1 food Mira", "action", "Ewan")
+    turn(w, "I strip my plough to patch Bess's tools")
+    assert w.economy.assets["Jon plough"].original == 0
+    assert play.parse(w, "make a simple meal", "", disabled).item == "hearth"
+    turn(w, "in 1h, buy 1 food", "order")
+    turn(w, "watch for purchase", "watch")
+    turn(w, "rest 3")
+    assert w.stopping and "interrupt" in play.suggestions(w) and "midway" in play.scene(w)
+    turn(w, "interrupt")
+    assert "unfinished" in play.scene(w)
+    turn(w, "resume")
+    assert not w.tasks and not w.suspended
+    turn(w, "clear", "watch")
+    turn(w, "in 10 minutes, buy 1 food", "order")
+    turn(w, "go to Alderwick")
+    assert "road" in play.scene(w) and "turn back" in play.suggestions(w)
+    turn(w, "turn back")
+    turn(w, "travel Alderwick")
+    assert w.people["Jon"].town == "Alderwick"
+    clock.travel(w, "Jon", "Greyhaven")
+    clock.block(w, "road", 2)
+    turn(w, "1d", "wait")
+    assert w.people["Jon"].town == "Alderwick" and not w.travel
+    with pytest.raises(Invalid):
+        clock.travel(w, "Jon", "Greyhaven")
+    with pytest.raises(Invalid):
+        clock.block(w, "fake", 1)
+    with pytest.raises(Invalid):
+        clock.advance(w, w.at)
+    with pytest.raises(Invalid):
+        turn(w, "nonsense", "order")
+    with pytest.raises(Invalid):
+        turn(w, "in 1 minute, strike Mira", "order")
+    turn(w, "authorize routines", "order")
+    turn(w, "cancel orders", "order")
+    assert w.routines and not w.orders
+    turn(w, "until accounts", "wait")
+    assert w.stopping and w.waiting and "levy" in w.stop_reason
+    w.check()
+
+
+def test_timed_appeal_is_personal_and_can_expire() -> None:
+    w = opening()
+    play.enter(w, "Mira", "")
+    appeals.open_request(w, "Ewan", "food", 2, "Mira")
+    assert "answer 2 food Ewan" in play.suggestions(w)
+    assert play.notebook(w)["Open requests"]
+    for s in ("answer 2 coins Ewan", "refuse Bess"):
+        with pytest.raises(Invalid):
+            clock.deliver(w, play.parse(w, s, "", disabled))
+    accepted = w.model_copy(deep=True)
+    rejected = w.model_copy(deep=True)
+    turn(accepted, "answer 1 food Ewan")
+    assert accepted.appeals["Ewan"].amount == 1
+    turn(accepted, "answer 1 food Ewan")
+    assert not accepted.appeals
+    turn(rejected, "refuse Ewan")
+    turn(rejected, "1 day", "wait")
+    assert not rejected.appeals and rejected.counters["unmet"]
+    assert accepted.people["Ewan"].bonds["Mira"].trust > rejected.people["Ewan"].bonds["Mira"].trust
+    turn(w, "volunteer Ewan")
+    turn(w, "19 hours", "wait")
+    assert w.counters["unkept word"] == 1
+    turn(w, "request 1 food Bess")
+    w.people["Bess"].traits["empathy"] = 100
+    turn(w, "19h", "wait")
+    while "Mira" in w.appeals:
+        turn(w, "continue", "wait")
+    assert not w.appeals and w.counters["assistance"]
+    with pytest.raises(Invalid):
+        appeals.open_request(w, "Ewan", "weird", 2)
+    with pytest.raises(Invalid):
+        appeals.open_request(w, "Ewan", "food", 2, "Giles")
+    w.check()
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def run(*args: str) -> str:
+        main(["--home", str(tmp_path), *args])
+        return capsys.readouterr().out
+
+    run("init", "--block", "parts", "3")
+    run("run", "--days", "31")
+    run("fork", "control")
+    run("enter", "mine", "--resident", "Ari")
+    run("--line", "mine", "turn", "action", "record hello")
+    assert "hello" in run("--line", "mine", "events", "--viewer", "Ari")
+    assert "mine" in run("lines") and json.loads(run("report"))["day"] == 31
+    run("pause")
+    assert json.loads(run("replay"))["verified"] == 2

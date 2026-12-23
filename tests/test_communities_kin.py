@@ -1,0 +1,358 @@
+"""The counterfactuals here move the clock only across family transitions."""
+
+import pytest
+
+from living_world.societies.communities import kin, social
+from living_world.societies.communities.accounts import totals
+from living_world.societies.communities.clock import advance, travel
+from living_world.societies.communities.state import DAY, YEAR, Invalid, World, opening
+from living_world.societies.communities.ties import bond
+
+
+def _accept(w: World, n: str, k: str, kind: str, item: str = "") -> None:
+    assert social.perform(w, n, kind, item, k, 1)
+    assert social.perform(w, k, "accept", "", n, 1)
+
+
+def _day(w: World, day: int) -> None:
+    w.at = day * DAY
+    for p in w.people.values():
+        if p.alive:
+            p.labor = 8
+    kin.daily(w)
+
+
+def test_family_consent_birth_and_next_generation() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    q = w.people["Ruan"]
+    assert not kin.eligible(w, p.name, q.name, "family")
+    assert not kin.eligible(w, p.name, "Kit", "partner")
+    assert not kin.eligible(w, p.name, "Fara", "partner")
+    assert kin.related(w, "Kit", "Effie")
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "partner", "", "Kit", 1)
+    _accept(w, p.name, q.name, "partner")
+    assert q.partner == p.name and p.partner == q.name
+    _accept(w, p.name, q.name, "family")
+    assert p.pregnancy and p.pregnancy.other == q.name
+    conception = p.pregnancy.event
+    assert not kin.eligible(w, p.name, q.name, "family")
+    old = totals(w)
+    _day(w, 266)
+    assert p.pregnancy.warned
+    _day(w, 279)
+    assert p.pregnancy and not p.children
+    _day(w, 280)
+    child = w.people[p.children[0]]
+    assert not p.pregnancy and w.society.births == 1 and p.recover_until == 336
+    assert child.generation == 1 and child.age == 0 and child.parents == [p.name, q.name]
+    assert child.coins == 0 and not child.inventory and totals(w) == old
+    assert child.aptitude != q.aptitude and child.traits != p.traits and not child.skills
+    assert conception in w.events[child.origin - 1].causes
+    assert q.children == [child.name]
+    _day(w, 281)
+    assert p.labor == 2 and child.care_root
+    assert len(child.memories) > 0
+    old_events = w.serial
+    kin.daily(w)
+    assert old_events == w.serial
+    _day(w, 280 + 18 * YEAR)
+    assert not child.guardian
+    assert not kin.eligible(w, p.name, child.name, "partner")
+    other = w.people["Nell" if not child.gestates else "Sol"]
+    _accept(w, child.name, other.name, "partner")
+    _accept(w, child.name, other.name, "family")
+    _day(w, 560 + 18 * YEAR)
+    grandchild = w.people[child.children[0]]
+    assert grandchild.generation == 2
+    assert child.origin in w.events[grandchild.origin - 1].causes
+    assert kin.related(w, p.name, grandchild.name)
+    kin.check(w)
+
+
+def test_withdrawal_and_competing_partners() -> None:
+    w = opening()
+    assert social.perform(w, "Alys", "partner", "", "Ruan", 1)
+    _accept(w, "Ruan", "Sela", "partner")
+    with pytest.raises(Invalid):
+        social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    assert len(w.society.offers) == 1
+    social.perform(w, "Ruan", "decline", "", "Alys", 1)
+    assert not w.people["Alys"].partner
+    assert social.perform(w, "Sela", "separate", "", "Ruan", 1)
+    assert not w.people["Sela"].partner and not w.people["Ruan"].partner
+    assert w.people["Sela"].court_after > 0
+    with pytest.raises(Invalid):
+        kin.separate(w, "Sela", "Ruan")
+    assert w.society.separations == 1
+
+
+def test_adoptive_ties_and_guardians() -> None:
+    w = opening()
+    child = w.people["Effie"]
+    b = bond(child, "Alys")
+    b.trust = -1
+    _accept(w, "Alys", "Iona", "adopt", child.name)
+    assert child.guardian == "Iona" and w.society.adoptions == 0
+    b.trust = 11
+    _accept(w, "Alys", "Iona", "adopt", child.name)
+    assert child.guardian == "Alys" and child.home == w.people["Alys"].home
+    assert kin.related(w, child.name, "Alys")
+    assert child.parents == ["Iona", "Ewan", "Alys"]
+    kin.death(w, "Alys", "illness")
+    assert child.guardian in {"Iona", "Ewan"}
+    assert not kin.eligible(w, "Alys", "Ruan", "partner")
+    assert not kin.eligible(w, "Alys", "nobody", "partner")
+    w.check()
+
+
+def test_illness_warning_and_a_caregiver() -> None:
+    w = opening()
+    p = w.people["Meg"]
+    p.born = -30 * 1600
+    w.player = p.name
+    _day(w, 30)
+    assert p.danger_since == 30 and w.stopping == p.danger_event and p.frail
+    assert "Death" in w.events[p.danger_event - 1].text
+    assert w.people["Nara"].labor == 8
+    social.perform(w, "Nara", "care", "", p.name, 1)
+    assert p.care_day == 30 and p.bonds["Nara"].gratitude > 0 and w.people["Nara"].labor == 7
+    with pytest.raises(Invalid):
+        kin.care(w, "Nara", "Meg")
+    _day(w, 33)
+    assert p.alive and p.danger_since == 30 and not p.labor
+    _day(w, 34)
+    event = next(e for e in w.events if e.kind == "health crisis")
+    assert event.check and event.check.input["circumstance"] == 1
+    assert p.care_root in event.causes
+    assert not w.ended
+    w.check()
+
+
+def test_will_creditors_dependents_and_succession() -> None:
+    w = opening()
+    p = w.people["Ewan"]
+    q = w.people["Kit"]
+    w.player = p.name
+    debt = p.debts["Mira"]
+    opening_balance = totals(w)
+    before = w.people["Mira"].coins
+    original = q.coins
+    cash = p.coins
+    social.perform(w, p.name, "will", "", q.name, 1)
+    assert p.will == q.name
+    kin.death(w, p.name, "illness")
+    assert not p.alive and not p.coins and not p.debts
+    assert not w.people["Iona"].partner and w.people["Iona"].widowed == p.name
+    assert w.people["Mira"].coins == before + min(cash, debt)
+    assert q.coins == original + max(0, cash - debt)
+    assert q.debts.get("Mira", 0) == max(0, debt - cash)
+    assert w.society.estates[p.name] == q.name == w.civic.custody["lease"]
+    assert not w.ended and w.stopping
+    assert totals(w) == opening_balance
+    serial = w.serial
+    kin.death(w, "Ewan", "duplicate notification")
+    assert w.serial == serial
+    w.check()
+
+
+def test_pass_on_unpaid_debts_and_reassign_creditor() -> None:
+    w = opening()
+    account = w.people["Giles"]
+    account.debts["Odo"] = account.coins + 12
+    w.economy.loan_due["Giles"] = {"Odo": 14}
+    w.people["May"].debts["Giles"] = 8
+    w.economy.loan_due["May"] = {"Giles": 21}
+    kin.bequeath(w, "Giles", "Willa")
+    kin.death(w, "Giles", "wounds")
+    assert w.people["Willa"].debts["Odo"] == 12
+    assert w.people["May"].debts == {"Willa": 8}
+    assert w.economy.loan_due["Willa"] == {"Odo": 14}
+    assert w.economy.loan_due["May"] == {"Willa": 21}
+    assert w.economy.fields["Giles plot"].owner == "Willa"
+    assert w.economy.fields["old pasture"].owner == "Hugh"
+    kin.bequeath(w, "Willa", "Ari")
+    source = w.people["Willa"].estate_source
+    kin.death(w, "Willa", "old age")
+    assert source in w.events[w.people["Ari"].estate_source - 1].causes
+    assert w.economy.fields["Giles plot"].owner == "Ari"
+    w.check()
+
+
+def test_claim_hearing_and_transmission_delay() -> None:
+    w = opening()
+    w.people["Kit"].town = w.towns[1]
+    w.blocked["road"] = 3
+    kin.death(w, "Iona", "old age")
+    assert w.society.notices and not w.people["Kit"].grief
+    assert all("Kit" not in e.audience for e in w.events if e.kind in {"death", "inheritance"})
+    assert social.perform(w, "Effie", "contest", "", "Iona", 1)
+    before = w.people["Effie"].coins
+    with pytest.raises(Invalid):
+        kin.contest(w, "Effie", "Iona")
+    _day(w, 2)
+    assert w.society.probate["Iona"].ruling == "held"
+    assert w.society.notices and not w.people["Kit"].grief
+    _day(w, 3)
+    assert not w.society.notices and w.people["Kit"].grief
+    assert w.society.probate["Iona"].ruling == "adjusted"
+    assert w.people["Effie"].coins > before
+    w.check()
+
+
+def test_departure_blockade_and_a_move() -> None:
+    w = opening()
+    p = w.people["Ruan"]
+    cash = totals(w)
+    with pytest.raises(Invalid):
+        kin.move(w, "Iona", "leave", "", 12)
+    with pytest.raises(Invalid):
+        kin.move(w, "Kit", "leave", "", 12)
+    assert social.perform(w, p.name, "leave", "", "", 7)
+    assert p.away and p.name not in w.living()
+    w.blocked["outside"] = 8
+    _day(w, 7)
+    assert p.away
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "return", "", "", 1)
+    _day(w, 8)
+    assert not p.away and w.society.arrivals == 1
+    with pytest.raises(Invalid):
+        kin.move(w, p.name, "migrate", "Reed farm", 1)
+    travel(w, p.name, w.towns[1])
+    advance(w, w.travel[p.name])
+    assert p.town == w.towns[1]
+    assert social.perform(w, p.name, "migrate", "", "", 1)
+    assert p.former_home == "Salt steps" and p.former_town == w.towns[0]
+    assert p.home in w.economy.homes and totals(w) == cash
+    w.check()
+
+
+def test_automatic_move_and_apprenticeship() -> None:
+    w = opening()
+    p = w.people["Sela"]
+    p.traits["independence"] = 85
+    p.hunger = 2
+    p.born = -(25 * 360)
+    _day(w, 240)
+    assert p.seeking_home and p.name in w.travel
+    advance(w, w.travel[p.name])
+    _day(w, 241)
+    assert p.former_home == "Yard loft" and p.town == w.towns[1]
+    child = w.people["Effie"]
+    child.born = w.day + 1 - 30 * 150
+    _day(w, 242)
+    assert child.age == 12 and child.apprentice and child.apprentice_since == 242
+    tutor = child.apprentice
+    w.people[tutor].town = w.towns[1]
+    _day(w, 452)
+    assert not child.apprentice
+    _day(w, 482)
+    assert child.apprentice and child.apprentice != tutor
+    _day(w, 512)
+    assert child.formation
+    w.check()
+
+
+def test_invalid_checkpoints() -> None:
+    w = opening()
+    p = w.people["Iona"]
+    p.partner = ""
+    with pytest.raises(Invalid):
+        kin.check(w)
+    p.partner = "Ewan"
+    p.guardian = p.name
+    with pytest.raises(Invalid):
+        kin.check(w)
+    p.guardian = ""
+    _accept(w, "Alys", "Ruan", "partner")
+    _accept(w, "Alys", "Ruan", "family")
+    w.people["Alys"].gestates = False
+    with pytest.raises(Invalid):
+        kin.check(w)
+    w.people["Alys"].gestates = True
+    social.perform(w, "Ewan", "visit", "", "Jon", 1)
+    w.society.offers.append(w.society.offers[0])
+    with pytest.raises(Invalid):
+        kin.check(w)
+
+
+def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() -> None:
+    w = opening()
+    _accept(w, "Alys", "Hale", "partner")
+    _accept(w, "Alys", "Hale", "family")
+    _day(w, 280)
+    p = w.people["Alys"]
+    q = w.people["Hale"]
+    q.traits["loyalty"] = 100
+    w.economy.homes[p.home].delegate = p.name
+    w.player = q.name
+    kin._migrate(w, q.name)
+    assert p.home != q.home
+    w.player = ""
+    p.labor = 2
+    kin._migrate(w, q.name)
+    assert p.home == q.home and q.former_home == "Shrine quarters"
+    assert w.events[-2].kind == "offered lodging"
+    assert w.events[-2].number in w.events[-1].causes
+    p.labor = 0
+    before = q.labor
+    child = w.people[p.children[0]]
+    kin._dependent(w, child.name, 1)
+    assert q.labor == before - 2 and child.care_day == w.day
+    w.check()
+
+
+def test_unclaimed_estate_and_unsupported_minor() -> None:
+    w = opening(both=False)
+    for n, q in w.people.items():
+        if n not in {"Ewan", "Effie"}:
+            q.away = True
+    p = w.people["Ewan"]
+    child = w.people["Effie"]
+    child.guardian = p.name
+    kin.death(w, p.name, "old age")
+    assert not child.guardian
+    assert "unaccompanied" in w.counters
+    with pytest.raises(Invalid):
+        kin.bequeath(w, "Effie", "Iona")
+    w.check()
+    w = opening(both=False)
+    kin.move(w, "Hale", "migrate", "", 1)
+    town = w.towns[0]
+    food = w.people["Hale"].inventory["food"]
+    initial = w.economy.stock[town + " market"]["food"]
+    kin.death(w, "Hale", "illness")
+    assert not w.society.estates["Hale"]
+    assert w.economy.stock[town + " market"]["food"] == initial + food
+    w.check()
+
+
+def test_offline_away_route_and_unknown_claims() -> None:
+    w = opening(both=False)
+    p = w.people["Sela"]
+    p.traits["independence"] = 100
+    p.hunger = 2
+    p.household_since = -181
+    kin._migrate(w, p.name)
+    assert p.away
+    _day(w, p.return_day)
+    assert not p.away
+    kin.death(w, "Ewan", "old age")
+    w.society.probate["Ewan"].event = w.serial + 1
+    with pytest.raises(Invalid):
+        kin.check(w)
+
+
+def test_guardianship_remains_part_of_family_history_after_adulthood() -> None:
+    w = opening()
+    child = w.people["Sil"]
+    kin.death(w, "May", "illness")
+    guardian = child.guardian
+    assert guardian and guardian in child.raised_by and guardian not in child.parents
+    child.born = 1 - YEAR * 18
+    _day(w, 1)
+    assert not child.guardian and kin.related(w, guardian, child.name)
+    assert not kin.eligible(w, guardian, child.name, "partner")
+    w.check()

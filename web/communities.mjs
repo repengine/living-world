@@ -1,0 +1,567 @@
+// Two browser-only journeys. The operator and CLI verify outcomes after play.
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright";
+
+const { values } = parseArgs({
+  options: {
+    "local-history": { type: "boolean" },
+    quick: { type: "boolean" },
+    line: { type: "string", default: "e-acceptance" },
+    resident: { type: "string" },
+    prefix: { type: "string" },
+    shots: { type: "string" },
+    home: { type: "string" },
+  },
+});
+const local = !!values["local-history"];
+if (local) {
+  assert.ok(
+    values.resident && !values.quick,
+    "Choose a resident from the finished history for full local play.",
+  );
+} else
+  assert.ok(
+    !values.home,
+    "Offline controls always use a new temporary directory.",
+  );
+const parent = local ? values.line : "founding";
+const prefix = values.prefix ?? (local ? "e-play" : "offline");
+const root = local
+  ? values.home
+  : await mkdtemp(join(tmpdir(), "v4-community-"));
+const opts = {
+  cwd: fileURLToPath(new URL("../", import.meta.url)),
+  env: { ...process.env, PYTHONPATH: "src" },
+};
+const python = ".venv/bin/python";
+const args = [
+  "-m",
+  "living_world.societies.communities",
+  ...(root ? ["--home", root] : []),
+];
+const run = (line, ...params) =>
+  JSON.parse(
+    execFileSync(python, [...args, "--line", line, ...params], {
+      ...opts,
+      maxBuffer: 16 * 1024 * 1024,
+    }),
+  );
+const target = values.quick ? 6 : 100;
+const stories = [
+  ["visitor", "Kestrel", prefix + "-visitor"],
+  ["resident", values.resident ?? "Bess", prefix + "-resident"],
+];
+
+async function visit(browser, line, op, use) {
+  const proc = spawn(python, [...args, "--line", line, op, "--port", "0"], {
+    ...opts,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  const errors = [];
+  try {
+    const url = await new Promise((resolve, reject) => {
+      let log = "";
+      proc.stderr.on("data", (buf) => {
+        log = (log + buf).slice(-4000);
+        const match = log.match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (match) resolve(match[0]);
+        if (buf.toString().includes("Traceback")) console.error(log);
+      });
+      proc.on("error", reject);
+      proc.on("exit", () => reject(new Error("Local server quit. " + log)));
+    });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    page.setDefaultTimeout(local ? 300000 : 15000);
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("request", (req) => {
+      if (new URL(req.url()).origin !== url) errors.push(req.url());
+    });
+    await page.goto(url);
+    await use(page);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally {
+    if (proc.exitCode === null && !proc.signalCode) {
+      const done = once(proc, "exit");
+      proc.kill();
+      await done;
+    }
+  }
+}
+async function responsive(page, scene) {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+      scene,
+    );
+    if (values.shots) {
+      await mkdir(values.shots, { recursive: true });
+      await page.screenshot({
+        path: join(values.shots, scene + "-" + width + ".png"),
+      });
+    }
+  }
+}
+const link = (page, name) =>
+  page.getByRole("link", { name, exact: true }).click();
+const read = (page) => page.locator("main").innerText();
+const revision = async (page) =>
+  Number(await page.locator('input[name="revision"]').first().inputValue());
+async function submit(page, button, expected = 303) {
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.waitForEvent("domcontentloaded"),
+    button.click(),
+  ]);
+  assert.equal(
+    res.status(),
+    expected,
+    await page
+      .getByRole("alert")
+      .allTextContents()
+      .then((a) => a.join(" ")),
+  );
+}
+async function journey(page, mode, name, line) {
+  const visitor = mode === "visitor";
+  const form = page
+    .locator("form")
+    .filter({ has: page.locator('input[value="' + mode + '"]') });
+  const person = form.locator('[name="target"]');
+  if (visitor) await person.fill(name);
+  else await person.selectOption({ label: name });
+  await form.locator('input[name="text"]').fill(line);
+  await submit(page, form.getByRole("button"));
+  assert.equal(await revision(page), 1);
+  const caption = () => page.locator(".caption .kicker").textContent();
+  const town = async () => (await caption()).split(" · ")[1];
+  const home = await town();
+  const destination = home === "Greyhaven" ? "Alderwick" : "Greyhaven";
+  const options = () =>
+    page
+      .locator("[data-act]")
+      .evaluateAll((items) => items.map((x) => x.dataset.act));
+  const neighbors = async () =>
+    (await page.locator("#recipient option").allTextContents()).slice(1);
+  const neighborsAtHome = await neighbors();
+  const friend = neighborsAtHome[0];
+  assert.ok(friend, "The starting place has no interlocutor.");
+  assert.ok((await caption()).startsWith(name + " · "));
+  await responsive(page, mode + "-arrival");
+  await page.locator("[data-act]").first().click();
+  assert.equal(await page.locator("#words").inputValue(), (await options())[0]);
+  await page.locator("[data-person]").first().click();
+  assert.equal(await page.getByLabel("Listener").inputValue(), friend);
+  const counts = {};
+  let turns = 0;
+  const readScene = async () => {
+    const text = await read(page);
+    assert.doesNotMatch(
+      text,
+      /Private research|llama\.cpp|community-choice-|hands shake hauling rope/,
+    );
+    assert.ok(
+      !text.includes("You have died."),
+      "The story ended at turn " + turns,
+    );
+    return text;
+  };
+  const write = async (kind, text, targetName = "", expected = 303) => {
+    const prev = await revision(page);
+    await page.getByLabel("Mode").selectOption(kind);
+    if (await page.locator("#recipient select").isVisible())
+      await page
+        .getByLabel("Listener")
+        .selectOption({ label: targetName || "Choose…" });
+    await page.getByLabel("Your response").fill(text);
+    await submit(
+      page,
+      page.getByRole("button", { name: "Continue", exact: true }),
+      expected,
+    );
+    if (expected !== 303) {
+      assert.equal(await revision(page), prev);
+      assert.equal(await page.locator("#words").inputValue(), text);
+      return;
+    }
+    turns++;
+    counts[kind] = (counts[kind] ?? 0) + 1;
+    const visible = await readScene();
+    assert.ok((await revision(page)) > prev, kind + " " + text);
+    if (kind === "say")
+      assert.ok(
+        visible.includes(targetName + " says"),
+        "No visible reply from " + targetName,
+      );
+    if (local && turns % 10 === 0)
+      console.log(
+        line,
+        turns,
+        await page.locator(".caption p").last().textContent(),
+      );
+  };
+  const act = (text) => write("action", text);
+  const ask = (text) => write("inquiry", text);
+  const wait = (text) => write("wait", text);
+  const order = (text) => write("order", text);
+  const watch = (text) => write("watch", text);
+  const direct = (text) => write("direction", text);
+  const speak = (listener, text) => write("say", text, listener);
+  const offered = async (pattern, fallback) =>
+    act((await options()).find((x) => pattern.test(x)) ?? fallback);
+  const available = async (preferred, index = 0) => {
+    const people = await neighbors();
+    const other = people.includes(preferred)
+      ? preferred
+      : (people[index] ?? people[0]);
+    assert.ok(other, "No one is within earshot on turn " + turns);
+    return other;
+  };
+  // Keep a stale form open. Its rejected submission must leave the first turn intact.
+  const oldTab = await page.context().newPage();
+  await oldTab.goto(page.url());
+  await oldTab.getByLabel("Your response").fill("walk to Hall");
+  await ask(visitor ? "What do I carry?" : "What do I remember?");
+  await submit(
+    oldTab,
+    oldTab.getByRole("button", { name: "Continue", exact: true }),
+    409,
+  );
+  assert.match(await read(oldTab), /story has changed/);
+  assert.equal(await revision(oldTab), 2);
+  await oldTab.close();
+  await direct(
+    visitor
+      ? "I intend to find work that will pay for a room"
+      : "I intend to keep my household fed while the road is open",
+  );
+  await order("authorize routines");
+  await act("walk to the Market");
+  await speak(
+    friend,
+    visitor
+      ? "I just arrived. What kind of work do you do here?"
+      : "How is work going for you this week?",
+  );
+  const answer = await page
+    .locator(".moment.witness .prose")
+    .last()
+    .textContent();
+  const followup = /food|eat|meal|hungry/i.test(answer)
+    ? "I was thinking about supper too. Are you short of food?"
+    : /rather not|private|myself/i.test(answer)
+      ? "Fair enough. Is there a good place for a walk?"
+      : visitor
+        ? "Is there anything you could use a hand with?"
+        : "Do you have enough supplies for the next few days?";
+  await speak(friend, followup);
+  await responsive(page, mode + "-conversation");
+  await write("direction", "I owned this market last year.", "", 409);
+  assert.match(await readScene(), /branching/i);
+  if (!values.quick) {
+    // A modest undertaking, one promise and a morning to check for a reply.
+    await ask("What prices are posted at the market?");
+    await act(visitor ? "work gather" : "work");
+    await act("pledge 1 food " + friend);
+    await wait("until morning");
+
+    await ask("What did I promise?");
+    await offered(/^fulfill /, "visit " + friend);
+    await speak(await available(friend), "How are you managing for meals?");
+    await act("buy 2 food");
+    await act(visitor ? "go to the Fields" : "walk to Mill");
+    await act(visitor ? "work gather" : "buy 1 grain then grind grain");
+    await ask("Which skills have I learned?");
+    await act(
+      "record I asked " + friend + " about work. Check back after the trip.",
+    );
+    await order("in 2 hours, eat");
+    await wait("3 hours");
+
+    // Household stores, a second neighbor and an offer of joint work.
+    await ask("Who is in my family?");
+    await ask("How much food do I have?");
+    await act(visitor ? "sell 1 food" : "store 1 food");
+    const second = await available(neighborsAtHome[1], 1);
+    await speak(
+      second,
+      visitor
+        ? "Would you rather work together or do you prefer to work alone?"
+        : "What would make gathering food easier for you?",
+    );
+    await act("project gather " + second);
+    await watch("shortage");
+    await act("sleep 6");
+    await wait("until morning");
+    await offered(/^contribute /, "work gather");
+    await ask("What do I still owe?");
+
+    // Investigate a public record and plan a trip over the pass.
+    await act("walk to the Hall");
+    await act(home === "Greyhaven" ? "inspect lease" : "inspect pasture");
+    await ask("What do I know from the records?");
+    await offered(visitor ? /^support / : /^oppose /, "visit " + friend);
+    await act("buy 1 wood");
+    await act("repair the road");
+    await watch("clear");
+    await direct("I intend to compare the cost of food in " + destination);
+    await wait("until morning");
+    await act("travel " + destination);
+    assert.equal(await town(), destination);
+    await responsive(page, mode + "-across-the-pass");
+
+    const away = await available("", 1);
+    await ask("What prices are posted at this market?");
+    await speak(
+      away,
+      visitor
+        ? "Do you get enough work at this time of year?"
+        : "Which food do you usually keep in reserve?",
+    );
+    const localAnswer = await page
+      .locator(".moment.witness .prose")
+      .last()
+      .textContent();
+    await speak(
+      away,
+      /grain|bread|ration|market/i.test(localAnswer)
+        ? "Do you buy locally, or does it come over the pass?"
+        : "What would make the road easier to use?",
+    );
+    await act(destination === "Greyhaven" ? "walk to Harbor" : "walk to Forge");
+    await act(destination === "Greyhaven" ? "go fishing" : "work chop");
+    await act("visit " + away);
+    await act("buy 1 grain");
+    await act("prepare a meal");
+    await act("record I crossed the pass and spoke with " + away + ".");
+    await wait("until morning");
+
+    // Keep an ear open for business, follow up on evidence, offer real food.
+    await act("walk to Hall");
+    await act(
+      destination === "Greyhaven" ? "inspect lease" : "inspect pasture",
+    );
+    await ask("What records do I know now?");
+    await offered(/^support /, "visit " + away);
+    await speak(await available(away), "Is there anyone here you rely on?");
+    await act("aid 1 food " + away);
+    await act("walk to Inn");
+    await act("rest 4");
+    await watch("arrival");
+    await wait("1 day");
+
+    await watch("clear");
+    await ask("What do I carry for the journey home?");
+    await act("buy 1 food");
+    await ask("How many coins are left?");
+    await speak(
+      await available(away),
+      "I plan to head back today. Do you have any news to share?",
+    );
+    await offered(/^(accept|answer) /, "visit " + away);
+    await act(
+      "record I want to compare what I heard with what I see on my return.",
+    );
+    await act("walk to Ford");
+    await act("rest 1");
+    await act("travel " + home);
+    assert.equal(await town(), home);
+
+    const familiar = await available(friend);
+    await speak(
+      familiar,
+      visitor
+        ? "What has kept you busy since I left?"
+        : "How did the household fare while I was away?",
+    );
+    await ask("What do I remember about the trip?");
+    await act("walk to Market");
+    await ask("What prices are posted at the market today?");
+    await act(visitor ? "sell 1 food" : "retrieve 1 food");
+    await offered(/^fulfill |^contribute /, "visit " + familiar);
+    await act("buy 1 grain");
+    await act("work hearth");
+    await order("in 6 hours, work gather");
+    await wait("until morning");
+
+    // Change instructions, take back direct control and test practical choices.
+    await order("cancel orders");
+    await order("revoke routines");
+    await ask("What tools are mine?");
+    await act("work gather");
+    await act("experiment gather");
+    await ask("What have I learned?");
+    await act("eat");
+    await act(visitor ? "walk to the Wood" : "walk to the Market");
+    await act(visitor ? "work chop" : "buy 1 food");
+    await order("authorize routines");
+
+    await direct(
+      visitor
+        ? "I intend to make a living from local work"
+        : "I intend to keep enough in reserve for my family",
+    );
+    await wait("until morning");
+    await ask("What commitments are left?");
+    await offered(/^(decline|refuse) /, "visit " + familiar);
+    await speak(
+      await available(familiar),
+      visitor
+        ? "What do you expect from the coming season?"
+        : "What would you like to do when the chores are done?",
+    );
+    await act("gather " + familiar);
+    await act(
+      "record I came home to " + home + " after visiting " + destination + ".",
+    );
+    await watch("food");
+    await wait("1 day");
+    await ask("What do I remember?");
+  }
+  assert.equal(turns, target);
+  await link(page, "Notebook");
+  assert.match(await read(page), /Commitments/);
+  if (!values.quick)
+    assert.ok((await read(page)).includes("I crossed the pass"));
+  await responsive(page, mode + "-notebook");
+  await link(page, "Journal");
+  if (!values.quick) {
+    await page.getByRole("link", { name: /Older entries/ }).click();
+    await page.getByRole("link", { name: /Newer entries/ }).click();
+  }
+  await link(page, "Branches");
+  assert.match(await read(page), /Starting point/);
+  await link(page, "Scene");
+  assert.equal(await revision(page), target + 1);
+  return counts;
+}
+
+async function inspect(page) {
+  for (const tab of [
+    "Timeline",
+    "People",
+    "Economy",
+    "Institutions",
+    "Overview",
+    "Usage",
+  ]) {
+    await link(page, tab);
+    assert.match(await read(page), /Private research/i);
+    if (tab === "Timeline") {
+      await page.locator("article a").first().click();
+      assert.match(await read(page), /Causes/);
+    }
+    if (tab === "People") assert.match(await read(page), /Viewpoint/);
+    if (tab === "Usage") assert.match(await read(page), /input tokens/);
+    await responsive(page, "research-" + tab);
+  }
+}
+
+let browser;
+let passed = false;
+try {
+  if (!local) {
+    run(parent, "init");
+    run(parent, "run", "--days", "1");
+  }
+  const before = run(parent, "report");
+  assert.equal(before.mode, local ? "local" : "policy");
+  assert.equal(before.day, local ? 365 * 50 : 1);
+  assert.equal(before.player, "");
+  assert.equal(before.pending, false);
+  const lines = run(parent, "lines");
+  for (const [mode, name, line] of stories) {
+    assert.equal(before.living.includes(name), mode === "resident");
+    assert.ok(
+      !lines.includes(line),
+      "Choose a fresh --prefix for both branches.",
+    );
+  }
+  browser = await chromium.launch();
+  for (const [mode, name, line] of stories) {
+    const start = performance.now();
+    let counts;
+    await visit(browser, parent, "play", async (page) => {
+      await responsive(page, "opening");
+      counts = await journey(page, mode, name, line);
+    });
+    const result = run(line, "report");
+    assert.equal(result.player, name);
+    assert.equal(result.pending, false);
+    assert.equal(result.revision, target + 1);
+    assert.ok(result.seconds > before.seconds);
+    assert.ok(
+      local ? result.usage.calls >= counts.say : result.usage.calls === 0,
+    );
+    assert.equal(run(line, "replay").verified, result.revision);
+    assert.equal(run(parent, "report").hash, before.hash);
+    const events = run(
+      line,
+      "events",
+      "--viewer",
+      name,
+      "--limit",
+      "500",
+    ).filter((e) => e.number > before.events);
+    const witnessed = (kind) => events.filter((e) => e.kind === kind).length;
+    assert.equal(witnessed("reply"), counts.say);
+    if (!values.quick) {
+      assert.ok(witnessed("journey") >= 2);
+      assert.ok(
+        events.some(
+          (e) => e.kind === "written" && e.text.includes("crossed the pass"),
+        ),
+      );
+      assert.ok(
+        events.some(
+          (e) => e.kind === "written" && e.text.includes("came home"),
+        ),
+      );
+    }
+    console.log(
+      JSON.stringify({
+        line,
+        name,
+        hash: result.hash,
+        revision: result.revision,
+        turns: counts,
+        elapsed: result.seconds - before.seconds,
+        observed: events.length,
+        blocked: witnessed("blocked"),
+        replies: witnessed("reply"),
+        distinctListeners: new Set(
+          events.filter((e) => e.kind === "reply").map((e) => e.actor),
+        ).size,
+        uniqueReplies: new Set(
+          events
+            .filter((e) => e.kind === "reply")
+            .map((e) => e.text.split("“").at(-1)),
+        ).size,
+        checks: events.filter((e) => e.check).length,
+        witnessedKinds: Object.fromEntries(
+          [...new Set(events.map((e) => e.kind))]
+            .sort()
+            .map((k) => [k, witnessed(k)]),
+        ),
+        usage: result.usage,
+        wall: Math.round(performance.now() - start) / 1000,
+      }),
+    );
+  }
+  await visit(browser, stories[0][2], "inspect", inspect);
+  passed = true;
+} finally {
+  await browser?.close();
+  if (!local && passed) await rm(root, { recursive: true, force: true });
+  if (!local && !passed) console.error("Offline failure retained at " + root);
+}
