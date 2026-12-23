@@ -1,5 +1,7 @@
 """What remains knowable after a witness leaves, a record vanishes or a fact changes."""
 
+import re
+
 from ...domain import DAY, Invalid
 from . import assets
 from .contracts import Intention, Opportunity
@@ -7,13 +9,27 @@ from .world import Belief, Page, World
 
 
 def learn(
-    w: World, n: str, about: str, text: str, source: str, via: str, event: int, certainty: int
+    w: World,
+    n: str,
+    about: str,
+    text: str,
+    source: str,
+    via: str,
+    event: int,
+    certainty: int,
+    *,
+    protected: str = "",
 ) -> None:
     if not (0 < event <= w.serial and w.people[n].alive and text.strip() and about.strip()):
         raise Invalid("Missing source or listener")
     notes = w.beliefs[n]
     if any(x.event == event for x in notes):
         return
+    if protected:
+        if not re.search(r"[^\W_]", protected) or protected not in text or len(protected) > 64:
+            raise Invalid("Identify a short literal confidence in the source")
+        # The restriction survives forgetting. It is never a source for recall.
+        w.confidences.setdefault(n, {})[event] = protected
     contrary = [x for x in notes if x.about == about and x.claim != text]
     for other in contrary:
         other.disputed = True
@@ -35,11 +51,24 @@ def learn(
         notes.pop(min(range(len(notes)), key=lambda i: (notes[i].confidence, notes[i].at)))
 
 
-def tell(w: World, n: str, listener: str, about: str, text: str, event: int) -> None:
+def tell(
+    w: World, n: str, listener: str, about: str, text: str, event: int, *, confidential: bool = False
+) -> None:
     """Delivery is established by the speech or letter resolver, never a distant actor lookup."""
     bond = w.social.bonds.get(listener, {}).get(n)
     confidence = max(10, min(85, 45 + (bond.trust if bond else 0)))
-    learn(w, listener, about, text, n, "heard", event, confidence)
+    learn(
+        w, listener, about, text, n, "heard", event, confidence, protected=text if confidential else ""
+    )
+
+
+def withhold(w: World, n: str, text: str) -> str:
+    """Remove registered literals from every channel of a speech-capable packet."""
+    for phrase in w.confidences.get(n, {}).values():
+        tokens = re.findall(r"[^\W_]+", phrase)
+        pattern = r"(?<![^\W_])" + r"[\W_]+".join(map(re.escape, tokens)) + r"(?![^\W_])"
+        text = re.sub(pattern, "[withheld]", text, flags=re.IGNORECASE)
+    return text
 
 
 def observe(w: World, n: str) -> None:
@@ -161,9 +190,11 @@ def daily(w: World) -> None:
             w.emit("", "illegible", page.title, [], [page.source])
 
 
-def context(w: World, n: str) -> str:
+def context(w: World, n: str, *, private: bool = True) -> str:
+    sealed = {} if private else w.confidences.get(n, {})
     return "\n".join(
-        f"Day {x.at // DAY + 1}, {x.via} ({x.source}), {'disputed' if x.disputed else 'uncertain' if x.confidence < 60 else 'likely'}: {x.about} — {x.claim[:150]}"
+        f"Day {x.at // DAY + 1}, {x.via} ({x.source}), {'disputed' if x.disputed else 'uncertain' if x.confidence < 60 else 'likely'}: {x.about} — "
+        + ("confidential, do not share" if x.event in sealed else x.claim[:150])
         for x in w.beliefs[n][-4:]
     )
 
@@ -175,7 +206,7 @@ def options(w: World, n: str) -> list[Opportunity]:
         if x.language in w.literacy[n]
         and not any(k.about == x.about and k.at >= x.written and k.via == "read" for k in w.beliefs[n])
     ]
-    if w.literacy[n] and w.beliefs[n]:
+    if w.literacy[n] and w.beliefs[n] and w.beliefs[n][-1].event not in w.confidences.get(n, {}):
         last = w.beliefs[n][-1]
         if not any(x.author == n and x.about == last.about and x.claim == last.claim for x in w.pages):
             choices.append(

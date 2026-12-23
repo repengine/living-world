@@ -84,7 +84,7 @@ The [guide](docs/life.md) covers setup, continuation and play. The [offline cont
 
 - [ ] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
 
-The [response protocol](docs/acceptance/life-decisions.md) matched 182/200 original choices, 193/200 confirmation choices and 20/20 conversation chains. The [transfer study](docs/acceptance/life-grounding.md) found substantial confusion when loading role context. Keep D19 active while testing a single resident per decision. Preserve the failed trials and withhold subscription work until local acceptance.
+The [response protocol](docs/acceptance/life-decisions.md) matched 182/200 original choices, 193/200 confirmation choices and 20/20 conversation chains. The [transfer study](docs/acceptance/life-grounding.md) found substantial confusion when loading role context. The [single-resident test](docs/acceptance/life-single-role.md) reached 131/200 with five synthetic disclosures. A narrowly scoped protection fix passed 10/10. In the [actual opening](docs/acceptance/life-voices.md), 108/200 decisions were clearly grounded. D19 remains active. No hybrid dispatch.
 
 ## Phase 20 — Training [In progress]
 

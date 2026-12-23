@@ -76,6 +76,12 @@ All player forms require same-origin submission and the current revision.
 - **Say** addresses the selected person here. A listener can decline, answer, ask
   a question or leave something unanswered. A specific invitation is available as
   an action such as `invite Bess to Yard in 3 hours` with Bess selected.
+  To entrust a short literal phrase to a listener, select **Action** and type
+  `confide copper gull`. Ordinary speech does not register a confidence.
+  The recipient can remember it in private. Its source is withheld in
+  speech-capable prompts and the model cannot repeat the literal phrase
+  in dialogue, a letter or a public note. This does not detect paraphrases
+  or confer secrecy on related ideas. The operator can still see the record.
   Both parties need the same terms. A warm sentence alone cannot create an appointment.
   A question at the end of your answer can reopen the conversation. You can also
   select a listener and use **Action** to offer a meeting here. For example, enter
@@ -173,3 +179,8 @@ connection without proving that each earlier event was necessary. The review als
 counts meetings between the same two people for the same purpose, and measures
 repeated phrases across all days. Compare that with repetitions within each day
 in the ordinary report. Familiar routines can be desirable even when repeated.
+
+In `compare`, numeric deltas subtract the first line from the second. Compare
+`changed_experience` for exposure to different learning contexts,
+`changed_skill` for ability or technique and `changed_rank` for a level change.
+Identical evidence stored at different journal positions does not count as a change.

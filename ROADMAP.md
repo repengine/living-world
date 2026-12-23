@@ -201,3 +201,14 @@ The measured decoder chooses that order before dispatch and never asks twice to
 improve a valid choice. Rolling counteroffers let people postpone a meeting each
 time they accepted it in words. Rule package 5 limits each proposal to one new
 date and identifies the actual parties in every offer. Keep old packages replayable.
+
+Cross-history comparisons ignore the positions of source events. Identical skills
+and relationships can cite different event numbers when another resident speaks.
+Compare actual ability, experience, rank, plans and social impressions separately
+so differences measure what happened to people.
+
+The registered privacy challenge exposed five disclosures when a note described
+its own confidentiality in prose. Give an explicitly entrusted phrase a source
+and recipient, withhold it from speaking prompts and reject literal disclosure
+before publication. Recheck that public and restricted versions remain distinct.
+A focused follow-up cannot replace the original score.

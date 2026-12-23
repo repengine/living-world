@@ -185,7 +185,11 @@ def job(w: World, n: str, why: str, choices: list[Opportunity]) -> Job:
         f"Day {x.at // DAY + 1} · {x.source}: {x.text[:150]}"
         for x in p.recent[-4:]
         if private
-        or x.kind not in {"reflection", "direction", "instructions", "routine", "inquiry", "viewpoint"}
+        or (
+            x.event not in w.confidences.get(n, {})
+            and x.kind
+            not in {"reflection", "direction", "instructions", "routine", "inquiry", "viewpoint"}
+        )
     )
     view = "\n".join(
         [
@@ -194,7 +198,7 @@ def job(w: World, n: str, why: str, choices: list[Opportunity]) -> Job:
             f"{p.voice}. {p.history}." + (f" Private concern: {p.private}." if private else ""),
             people.context(w, n, private=private),
             material.context(w, n),
-            knowledge.context(w, n),
+            knowledge.context(w, n, private=private),
             observations,
             f"Consider: {why}",
             "Options:",
@@ -202,6 +206,7 @@ def job(w: World, n: str, why: str, choices: list[Opportunity]) -> Job:
         ]
     )
     if not private:
+        view = knowledge.withhold(w, n, view)
         for sensitive in [p.private, *w.minds[n].interpretations]:
             if sensitive:
                 view = view.replace(sensitive, "[withheld]")
@@ -234,6 +239,8 @@ def decision(w: World, n: str, a: Opportunity, answer: Proposal | None) -> Inten
     if answer:
         choice.reason = answer.motive
         if a.kind in SPEAK:
+            if knowledge.withhold(w, n, answer.speech) != answer.speech:
+                raise Invalid("Cannot disclose an entrusted confidence")
             choice.text = answer.speech
     data = {
         "kind": a.kind,

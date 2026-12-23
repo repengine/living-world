@@ -366,3 +366,62 @@ def test_invitation_terms_show_roles_and_relative_time() -> None:
     assert "Kit lends Ewan" in describe_for(w, "Kit", offer.model_copy(update={"item": "loan"}))
     w.config.edition = 4
     assert any(x.kind == "counter" for x in social.options(w, "Kit"))
+
+
+def test_comparison_ignores_journal_positions_but_keeps_skill_and_trust() -> None:
+    from living_world.societies.life.report import personal_state
+    from living_world.societies.life.social import Bond
+
+    w = opening()
+    n = "Fara"
+    w.social.bonds.setdefault(n, {})["Anya"] = Bond(trust=2, last=123)
+    skill = next(iter(w.material.skills[n].values()))
+    skill.techniques["demonstration"] = 42
+    before = personal_state(w, n)
+    w.lives[n].plans[0].origin += 1
+    w.social.bonds[n]["Anya"].last += 1
+    skill.last_feedback += 1
+    skill.techniques["demonstration"] += 1
+    assert before == personal_state(w, n)
+    skill.techniques["lesson"] = 88
+    w.social.bonds[n]["Anya"].trust += 1
+    after = personal_state(w, n)
+    assert before["relationships"] != after["relationships"]
+    assert before["skill"] != after["skill"]
+    assert before["goals"] == after["goals"]
+
+
+def test_entrusted_phrases_cannot_escape_through_private_reasoning(tmp_path: Path) -> None:
+    from living_world.societies.life import knowledge
+
+    db = Ledger(tmp_path)
+    w = routed()
+    assert "confidences" not in w.model_dump()
+    db.start("plain", w)
+    db.enter("plain", "player", actor="Kit")
+    cmd = Command(kind="action", text="confide Cold tide", target="Ewan")
+    rev, w = db.run("player", cmd, ask=private)
+    assert db.replay("player") == rev
+    assert "Cold tide" in knowledge.context(w, "Ewan")
+    assert "Cold tide" not in knowledge.context(w, "Bess")
+    assert not any(a.kind == "write" for a in knowledge.options(w, "Ewan"))
+    assert db.load("player")[1].confidences == w.confidences
+    assert "Cold tide" in job(w, "Ewan", "review", [Opportunity(kind="rest")]).prompt()
+    for kind in ["reply", "letter", "write"]:
+        opt = Opportunity(kind=kind, target="Kit")
+        task = job(w, "Ewan", "Cold-tide?", [opt])
+        assert "confidential" in task.prompt() and "cold" not in task.prompt().lower()
+        with pytest.raises(Invalid, match="confidence"):
+            decision(
+                w,
+                "Ewan",
+                opt,
+                Answer(intent="1", motive="A question", speech="The label is COLD_TIDE!"),
+            )
+    w.beliefs["Ewan"].clear()
+    assert knowledge.withhold(w, "Ewan", "cold tide") == "[withheld]"
+    assert knowledge.withhold(w, "Ewan", "cold tides") == "cold tides"
+    with pytest.raises(Invalid):
+        play.direct(w, "confide " + "x" * 65, "Ewan")
+    with pytest.raises(Invalid):
+        knowledge.learn(w, "Kit", "label", "plain", "Kit", "seen", w.serial, 80, protected="missing")

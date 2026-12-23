@@ -136,6 +136,7 @@ def render(a: Ledger, line: str, message: str = "") -> str:
     <details><summary>Available actions</summary><p>Try “walk to Quay”, “rest for 2 hours”, “interrupt”, “resume”, “authorize routines” or “choose 1”. Add your own words after a numbered speech choice. Use Direction for “I intend to …”.</p><ol>{actions}</ol></details>
     <details><summary>Possessions and plans</summary><p>{personal} {status}</p></details>
     <details><summary>People and skills</summary><p>{escape(inquiry(w, "contacts"))}</p><p>{escape(inquiry(w, "skills"))}</p>
+    <p>With a listener selected, use Action and “confide” followed by a short phrase to keep those words out of their generated speech and writing.</p>
     <p>To arrange a meeting, select a listener and use Action. Try “offer 1 food for 2 coins in 3 hours: Shall I bring you supper?” You can also offer a lesson or a loan. Both people must agree and show up.</p></details>
     <details><summary>Getting around</summary><p>{escape(inquiry(w, "destinations"))}</p>
     <p>Use “walk to” and a place name. Wait for travel to finish.</p></details>

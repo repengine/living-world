@@ -53,7 +53,18 @@ class Social(Record):
     agreements: list[Agreement] = []
 
 
-SPEECH = {"follow up", "ask", "reply", "decline", "close", "propose", "accept", "counter", "letter"}
+SPEECH = {
+    "follow up",
+    "ask",
+    "reply",
+    "decline",
+    "close",
+    "propose",
+    "accept",
+    "counter",
+    "letter",
+    "confide",
+}
 RESPONSES = {"follow up", "accept", "decline", "counter", "close", "reply"}
 
 
@@ -188,7 +199,9 @@ def _deliver(w: World, t: Turn) -> None:
         t.delivered = t.event
         contact(w, t.actor, a.target, a.kind, t.event)
     contact(w, a.target, t.actor, a.kind, t.delivered)
-    if a.kind in {"letter", "reply"} or (a.kind == "ask" and not a.text.rstrip().endswith("?")):
+    if a.kind == "confide":
+        tell(w, t.actor, a.target, f"confidence from {t.actor}", a.text, t.delivered, confidential=True)
+    elif a.kind in {"letter", "reply"} or (a.kind == "ask" and not a.text.rstrip().endswith("?")):
         tell(w, t.actor, a.target, a.item or f"word from {t.actor}", a.text, t.delivered)
     if a.kind == "follow up":
         answer = a.text.replace("!", ".").rpartition(".")[0].strip()

@@ -543,6 +543,7 @@ def context(w: World, n: str, *, private: bool = True) -> str:
     recent = [
         f"{x.actor} to {x.action.target} ({x.action.kind}): {x.action.text[:120]}"
         for x in w.social.turns
+        if private or x.action.kind != "confide"
         if x.actor == n or (x.action.target == n and x.delivered)
     ]
     relation = ""

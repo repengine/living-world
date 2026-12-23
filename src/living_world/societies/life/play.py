@@ -216,6 +216,11 @@ def direct(w: World, text: str, target: str) -> tuple[Intention, str]:
     n = w.player
     p = w.people[n]
     lower = text.lower().removeprefix("i ").rstrip(".")
+    if text.casefold().startswith("confide "):
+        phrase = text.split(" ", 1)[1].strip()
+        if len(phrase) > 64 or not any(ch.isalnum() for ch in phrase):
+            raise Invalid("Choose a private phrase of at most 64 characters")
+        return Intention(kind="confide", target=target, text=phrase), "social"
     if text.casefold().startswith("offer "):
         return offer(w, text, target), "social"
     if m := re.fullmatch(r"(?:go|walk|travel) to (.+)", lower):

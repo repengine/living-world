@@ -7,7 +7,7 @@ from statistics import median
 from ...domain import DAY, Invalid, digest
 from ..model import Event
 from ..reports import journal
-from . import social
+from . import assets, social
 from .inference import InferenceRecord
 from .journal import Ledger
 from .world import World
@@ -109,6 +109,24 @@ def report(a: Ledger, line: str, revision: int | None = None) -> dict[str, objec
     )
 
 
+def personal_state(w: World, name: str) -> dict[str, object]:
+    """Evidence references are local to a history and cannot be compared across runs."""
+    skills = w.material.skills[name]
+    return {
+        "goals": [p.model_dump(exclude={"origin"}) for p in w.lives[name].plans],
+        "relationships": {
+            other: b.model_dump(exclude={"last"}) for other, b in w.social.bonds.get(name, {}).items()
+        },
+        "skill": {
+            domain: s.model_dump(exclude={"last_feedback", "techniques", "contexts"})
+            | {"techniques": sorted(s.techniques)}
+            for domain, s in skills.items()
+        },
+        "experience": {k: s.contexts for k, s in skills.items()},
+        "rank": {k: assets.rank(w, name, k) for k in skills},
+    }
+
+
 def compare(a: Ledger, left: str, right: str) -> dict[str, object]:
     _, x = a.load(left)
     _, y = a.load(right)
@@ -117,13 +135,15 @@ def compare(a: Ledger, left: str, right: str) -> dict[str, object]:
     differences = {}
     for n, p in sorted(x.people.items()):
         q = y.people[n]
+        before, after = personal_state(x, n), personal_state(y, n)
         differences[n] = dict(
             coins=q.coins - p.coins,
             meals=q.food - p.food,
             health=y.minds[n].health - x.minds[n].health,
+            arrears=q.wage_due - p.wage_due,
+            debt=sum(q.debts.values()) - sum(p.debts.values()),
             changed_location=q.place != p.place,
-            changed_goals=x.lives[n].plans != y.lives[n].plans,
-            changed_relationships=x.social.bonds.get(n) != y.social.bonds.get(n),
-            changed_skill=x.material.skills[n] != y.material.skills[n],
+            changed_work=q.work != p.work,
+            **{f"changed_{key}": value != after[key] for key, value in before.items()},
         )
     return dict(control=report(a, left), comparison=report(a, right), differences=differences)

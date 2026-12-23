@@ -56,6 +56,11 @@ class Page(Record):
     technical: bool = False
 
 
+def no_confidences(values: dict[str, dict[int, str]]) -> bool:
+    # Preserve the serialized form and digest of histories predating this field.
+    return not values
+
+
 class World(Village):
     version: int = Field(default=4, ge=4, le=4)
     config: LifeRules
@@ -66,6 +71,7 @@ class World(Village):
     activities: dict[str, Activity] = {}
     suspended: dict[str, Activity] = {}
     beliefs: dict[str, list[Belief]] = {}
+    confidences: dict[str, dict[int, str]] = Field(default_factory=dict, exclude_if=no_confidences)
     literacy: dict[str, list[str]] = {}
     pages: list[Page] = []
     consulted: dict[str, int] = {}
@@ -140,6 +146,11 @@ class World(Village):
             raise Invalid("Unanchored written evidence")
         if any(n not in self.activities for n in self.reservations.values()):
             raise Invalid("Orphan reservation")
+        for recipient, claims in self.confidences.items():
+            if recipient not in self.people or any(
+                not 0 < source <= self.serial or not phrase.strip() for source, phrase in claims.items()
+            ):
+                raise Invalid("Missing source or recipient for a confidence")
         material.check(self)
 
 
