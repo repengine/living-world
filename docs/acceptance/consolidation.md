@@ -250,3 +250,15 @@ including a new case spanning midnight. In a fresh restored branch, the
 first hour remained spent, the second was charged to the following day
 and an expired project received no credit. Other forms of activity still
 need their own timing and consent tests as they join the common clock.
+
+### Phase 3 follow-up
+
+At 7c79deb, 488 tests passed with 96% coverage. All browser exercises ran,
+then the older Inquiry soak exposed a timing regression. A group could
+complete its project before an incoming contribution and leave the turn
+with no observable result. Give the participant the completion notice,
+settle the remaining work once and cap both spending and progress at the
+remaining work. Seeds 2 and 3 in `test_project_finishes_during_shift`
+separate a participant finishing it from another party doing so. Nine
+project cases and the full offline reference soak passed after correction
+(450 turns with replay, plus a separate ten-year advance).

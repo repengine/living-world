@@ -101,7 +101,7 @@ def investments(w: World, t: Turn, bids: dict[str, int]) -> None:
     supply = w.stock
     for n in order:
         g = w.groups[n]
-        spend = min(g.funds, bids[n], supply)
+        spend = min(g.funds, bids[n], supply, max(0, 10 - g.progress))
         supply -= spend
         g.funds -= spend
         g.progress += spend

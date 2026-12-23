@@ -10,7 +10,7 @@ from typing import Literal
 from .campaign_clock import advance, apprentice, here, injure, learn, observe, train
 from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
 from .generation import expand
-from .institutions import civic, contract, credit, crime, mediate, trial, witness
+from .institutions import civic, complete_project, contract, credit, crime, mediate, trial, witness
 from .mechanics import resolve
 from .providers import Brain, Line
 from .pursuits import visible_activity
@@ -629,9 +629,14 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
             raise Invalid("That project is complete.")
         end = w.at + 7200
         advance(w, t, b, 7200)
-        if w.at == end and a.alive and not g.finished:
-            g.progress += 2
-            t.emit(w, "Contribution", f"You spend two hours helping {group} with its work.")
+        if w.at == end and a.alive:
+            if g.finished:
+                t.emit(w, "WorkEnded", f"The {group} project finishes while you are there. {g.project}")
+            else:
+                g.progress = min(10, g.progress + 2)
+                t.emit(w, "Contribution", f"You spend two hours helping {group} with its work.")
+                if g.progress == 10:
+                    complete_project(w, t, group)
     elif verb == "search":
         if not advance(w, t, b, 1800):
             return

@@ -644,3 +644,16 @@ def test_project_commits_at_completion(w: World, activity: str, minutes: int, re
     assert group.progress - before == (2 if activity.startswith("help") and completed else 0)
     assert w.pc.projects.get("Map the coast", 0) == int(activity.startswith("project") and completed)
     assert any(e.kind in {"ProjectWork", "Contribution"} for e in result.events) == completed
+
+
+@pytest.mark.parametrize(("seed", "completed_by_group"), [(3, True), (2, False)])
+def test_project_finishes_during_shift(seed: int, completed_by_group: bool) -> None:
+    w = compile_pack(Premise(name="Ash", seed=seed), Brain({}))
+    w.at = 7 * 3600
+    g = w.groups["Harbour Guild"]
+    g.progress = 9
+    turn = act(w, "help Harbour Guild")
+    assert w.at == 9 * 3600 and g.finished and g.progress == 10
+    assert w.places[g.site].detail.count(g.project) == 1
+    assert [e.kind for e in turn.visible(w)] == ["WorkEnded" if completed_by_group else "Contribution"]
+    assert g.funds == 120 - int(completed_by_group)
