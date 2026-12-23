@@ -198,3 +198,55 @@ authority, resources, payment and restart. No live judgment was assessed.
 Food and water recourse inside daily settlement, care, instructional time,
 institutional actions, plans and initiative still need examination. A
 posting makes no claim that the person independently invented the job.
+
+### Delivery and occupancy review (following b0c0075)
+
+At b0c0075, 469 Python tests passed at 96% total coverage. The browser
+check still required a direct link from completed work to its first
+attempt. The recorded visitor history showed attempt 256, interruption
+257, resumption 258 and work 259. The resumption did not cite the
+interruption. It now cites both. The revised browser check follows all
+four records and subtracts paused time. An authorized shift also kept Bess
+busy at 07. The two 100-turn offline journeys now choose meals and water
+alone while arranging personal work, then authorize routine shifts and
+wait until noon. Both passed and replayed. This is automated evidence.
+
+## Phase 4 engineering review
+
+The water queue charged labor without time. Departure took water instantly
+from the spring, and midnight replenishment could supply yesterday's drink.
+The queue now opens at 05 for priority and at 20 for ordinary collection.
+One carrier can take at most one jar per one-hour outing. Check each
+recipient and the source on arrival in the original claim order. Travel
+uses actual provisions. In the same ten 25-day drought controls (41–50)
+every person survived with 3–113 missed portions and 58–137 missed drinks.
+Seed 42 had three missed portions and 69 missed drinks. The first day now
+has only one measure for thirty people before the first overnight recharge.
+The opening condition and cost of waiting explain why the previous zero
+misses must not carry forward.
+
+Private cooking, gathering and shifting goods for meals now use the clock.
+Inspection of public upkeep and meal claims found that a missing, imprisoned
+or incapacitated official could spend and a player could act involuntarily.
+New discretionary spending requires a present authorized person. Finding 06
+now has a zero to three coin gradient and two independent households in both
+orders. A limited relief fund supplies one portion per turn and resumes at
+the next claimant after the last portion. Personal, household, barter,
+wage and donation channels appear separately. Finding 08 now has the price
+and stock at a person's turn, the pre-meal and closing stocks, accumulated
+exposure, potential harm, capped harm and the mechanism of injury. The
+tests distinguish a final dry day while still hungry from simultaneous
+injuries. Neither balances alone nor an aggregate label prove delivery.
+
+Reviewing the four blockades showed why a mandatory increase in hours
+called "repair" was misleading. More forge work can coexist with fewer
+scrap-recovery shifts. Compare deliveries, substitution, net parts available,
+remaining stock and hours. A separate controlled shortage checks actual
+scrap-to-part conversion against a well-supplied market. These checks do
+not yet establish the causal effects of removing a particular smith.
+
+The combined focused run passed 240 tests, followed by 14 physical tests
+including a new case spanning midnight. In a fresh restored branch, the
+first hour remained spent, the second was charged to the following day
+and an expired project received no credit. Other forms of activity still
+need their own timing and consent tests as they join the common clock.

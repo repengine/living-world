@@ -249,7 +249,7 @@ async function journey(page, mode, name, line) {
       ? "I intend to find work that will pay for a room"
       : "I intend to keep my household fed while the road is open",
   );
-  await order("authorize routines");
+  await order("authorize meals and water");
   await act("walk to the Market");
   await speak(
     friend,
@@ -409,7 +409,7 @@ async function journey(page, mode, name, line) {
     await wait("until morning");
 
     // Change instructions, take back direct control and test practical choices.
-    await order("revoke routines");
+    await order("revoke meals and water");
     await ask("What tools are mine?");
     await act("work gather");
     await act("experiment gather");
@@ -424,7 +424,8 @@ async function journey(page, mode, name, line) {
         ? "I intend to make a living from local work"
         : "I intend to keep enough in reserve for my family",
     );
-    await wait("until morning");
+    // A morning shift keeps its full duration after routines are authorized.
+    await wait("until noon");
     await ask("What commitments are left?");
     await offered(/^(decline|refuse) /, "visit " + familiar);
     await speak(
@@ -540,19 +541,28 @@ try {
         (e) => e.kind === "attempt" && e.causes.includes(instruction?.number),
       );
       assert.equal(started?.at, instruction?.at + 60);
-      assert.ok(
-        events.some(
-          (e) => e.kind === "interruption" && e.causes.includes(started.number),
-        ),
+      const interrupted = events.find(
+        (e) => e.kind === "interruption" && e.causes.includes(started.number),
       );
+      assert.ok(interrupted);
+      const resumed = events.find(
+        (e) => e.kind === "resumed" &&
+          e.causes.includes(started.number) && e.causes.includes(interrupted.number),
+      );
+      assert.ok(resumed && resumed.at >= interrupted.at);
       const work = events.find(
-        (e) => e.kind === "work" && e.causes.includes(started.number),
+        (e) => e.kind === "work" && e.causes.includes(resumed.number),
       );
       assert.ok(work && work.changes.food > 0 && work.changes.hours < 0);
-      assert.equal(work.at - started.at, -3600 * work.changes.hours);
+      assert.equal(
+        interrupted.at - started.at + work.at - resumed.at,
+        -3600 * work.changes.hours,
+      );
       physicalChain = {
         order: instruction.number,
         start: started.number,
+        pause: interrupted.number,
+        resume: resumed.number,
         completion: work.number,
         changes: work.changes,
       };

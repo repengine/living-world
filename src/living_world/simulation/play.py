@@ -103,6 +103,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
     w.orders = []
     w.replies = {}
     w.routines = False
+    w.provisions = False
     w.waiting = 0
     w.waiting_watch = ""
     w.player_notices.clear()
@@ -302,7 +303,13 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Watches": w.watches,
         "Instructions": [
-            ("Daily routines authorized" if w.routines else "I choose my own work"),
+            (
+                "Daily routines authorized"
+                if w.routines
+                else "Meals and water authorized. I choose my own work."
+                if w.provisions
+                else "I choose my own meals, water and work."
+            ),
             *[
                 f"{payer} hiring {'closed' if h.revoked or h.expires <= w.day else 'open'} until {timestamp(h.expires * DAY)}. {h.committed} of {h.limit} coins promised."
                 for payer, h in w.economy.hiring.items()
@@ -498,8 +505,10 @@ def prepare(w: World, cmd: Command) -> Command:
         if not when:
             if text == "continue":
                 when = w.waiting
-            elif text in {"until morning", "until midnight"}:
-                when = w.day * DAY + (7 * H if "morning" in text else 0)
+            elif text in {"until morning", "until noon", "until midnight"}:
+                when = (
+                    w.day * DAY + {"until morning": 7, "until noon": 12, "until midnight": 0}[text] * H
+                )
                 if when <= w.at:
                     when += DAY
             elif text.startswith("until "):
@@ -786,8 +795,14 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             w.watches.append(_watch(text))
         w.emit(n, "watch", "Current watches · " + (", ".join(w.watches) or "none"))
     elif cmd.kind == "order":
-        if low in {"authorize routines", "revoke routines"}:
-            w.routines = low.startswith("authorize")
+        if low in {
+            "authorize routines",
+            "revoke routines",
+            "authorize meals and water",
+            "revoke meals and water",
+        }:
+            w.routines = low == "authorize routines"
+            w.provisions = low == "authorize meals and water"
         elif low == "cancel orders":
             w.orders.clear()
         elif low.startswith("in ") and "," in text:
@@ -810,7 +825,9 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             order.cause = w.emit(n, "authorized", text, until=order.due)
             w.orders.append(order)
         else:
-            raise Invalid("Try ‘authorize routines’ or ‘in 3 hours, work hearth’.")
+            raise Invalid(
+                "Try ‘authorize meals and water’, ‘authorize routines’ or ‘in 3 hours, work hearth’."
+            )
         w.emit(n, "instruction", text)
     elif cmd.kind == "say":
         k = cmd.target
@@ -833,7 +850,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             from . import activities
 
             task = activities.stop(w, n, suspend=low == "interrupt")
-            w.emit(n, "interruption", f"You {low} your work.", causes=[task.cause])
+            task.interrupted = w.emit(n, "interruption", f"You {low} your work.", causes=[task.cause])
         elif low == "resume":
             from . import activities
 
@@ -873,6 +890,7 @@ def step(w: World, cmd: Command, ask: Ask) -> bool:
             elif cmd.text.lower().startswith("until ") and cmd.text.lower() not in {
                 "until morning",
                 "until midnight",
+                "until noon",
             }:
                 w.until_watch = _watch(cmd.text)
         clock.advance(w, min(cmd.until, w.at + 30 * DAY), ask)

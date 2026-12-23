@@ -183,8 +183,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     if e.last_day >= w.day:
         return
     e.last_day = w.day
-    e.delivered_by.clear()
-    e.water_limits.clear()
     for n, p in w.people.items():
         if p.alive and p.away:
             e.away_days += 1
@@ -221,16 +219,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
         e.before[town] = survival.stocktake(w, town, residents)
     if before_work:
         before_work(w)
-    for town, residents in by_town.items():
-        if water.priority(w, town):
-            water.distribute(w, town, residents, groups)
-        elif water.available(w, town) >= len(residents):
-            # When water is plentiful but a trip was missed, collect before
-            # taking on another shift. Scarce supplies still follow the queue.
-            urgent = [n for n in residents if w.people[n].thirst]
-            if urgent:
-                water.distribute(w, town, urgent, groups)
-        e.competing[town] = 1
     if not w.day % 7:
         exchange.pay_old_claims(w)
         for label, members in groups.items():
@@ -254,9 +242,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             p = w.people[n]
             if p.age >= 65:
                 exchange.claim(w, town, n, 2)
-        if not water.priority(w, town):
-            water.distribute(w, town, names, groups)
-        e.after[town] = survival.stocktake(w, town, names)
+        e.before_meals[town] = survival.stocktake(w, town, names)
         m.throughput = provision.relief_limit(w, town)
         meals = names
         rationing = stock["food"] < len(residents) * 3
@@ -264,13 +250,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             mark = e.food_line.get(town, 0)
             at = next((i for i, k in enumerate(residents) if w.people[k].claim_order > mark), 0)
             meals = residents[at:] + residents[:at]
-        for n in meals:
-            p = w.people[n]
-            if p.alive and not p.away:
-                prior = stock["food"]
-                provision.nourish(w, n, groups.get(p.home, []))
-                if rationing and stock["food"] < prior:
-                    e.food_line[town] = p.claim_order
+        provision.settle_meals(w, town, meals, groups, rationing=rationing)
         if w.day % 7 == 0:
             for n in names:
                 p = w.people[n]
@@ -286,6 +266,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
                     exchange.spot(
                         w, n, "grain", min(14, p.inventory["grain"] - 40), False, routine=True
                     )
+        e.after[town] = survival.stocktake(w, town, names)
         if w.day % 30 == 0 and m.delegate:
             w.emit(
                 m.delegate,
@@ -297,7 +278,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             )
     for n in travelers:
         provision.nourish(w, n, [])
-    e.competing.clear()
     e.travelers.clear()
 
 

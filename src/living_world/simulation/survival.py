@@ -1,7 +1,7 @@
 """Daily evidence at the person and town scale. Research records are not public facts."""
 
 from ..domain.accounts import increase
-from ..domain.resources import Exposure, Stores, Totals
+from ..domain.resources import Access, Exposure, Stores, Totals
 from ..domain.state import DAY, World
 from . import production, water
 
@@ -32,7 +32,7 @@ def stocktake(w: World, town: str, names: list[str]) -> Stores:
                 earliest = lot.due
     meal, fish = inv["flour"], inv["fish"]
     wet = water.available(w, town)
-    if water.priority(w, town) and not e.competing.get(town):
+    if water.priority(w, town):
         wet = max(0, wet - water.claims(w, town))
     process_water = wet
     stock = inv.copy()
@@ -149,7 +149,7 @@ def tally(w: World, n: str, row: Exposure) -> None:
         group.missed_drinks += row.missed_drinks
 
 
-def limits(w: World, n: str, missed: int, dry: int) -> list[str]:
+def limits(w: World, n: str, missed: int, dry: int, access: Access | None = None) -> list[str]:
     p = w.people[n]
     e = w.economy
     t = p.town
@@ -157,21 +157,29 @@ def limits(w: World, n: str, missed: int, dry: int) -> list[str]:
     if missed:
         if n in w.travel:
             out.append("travel stores")
-        elif n == w.player and not w.routines:
+        elif not w.manages_needs(n):
             out.append("no meal order")
         elif e.rations.get(n, 4) < (2 if p.age < 8 else 3):
             out.append("ration")
         else:
-            if e.stock[t + " market"]["food"] < 1:
-                out.append("empty ready stores")
-            if p.coins < e.markets[t].prices["food"]:
-                out.append("unaffordable")
+            if access:
+                if access.stock < 1:
+                    out.append("empty ready stores")
+                elif access.stock < max(0, (2 if p.age < 8 else 3) - access.private):
+                    out.append("short ready stores")
+                if access.funds < access.price:
+                    out.append("unaffordable")
+                elif access.funds < access.price * max(0, (2 if p.age < 8 else 3) - access.private):
+                    out.append("partly affordable")
+                if not access.able:
+                    out.append("unable to work")
+                out.extend(x for x in access.limits if x not in out)
             if p.home in e.homes and not e.homes[p.home].pooled:
                 out.append("unshared stores")
-            if not production.can_work(w, n):
-                out.append("unable to work")
-            if t in e.after:
-                out.extend(x for x in e.after[t].limits if x not in out)
+            if t in e.before_meals:
+                out.extend(
+                    x for x in e.before_meals[t].limits if x not in out and x != "empty ready stores"
+                )
             if not out:
                 out.append("unresolved")
     if dry:
@@ -179,7 +187,16 @@ def limits(w: World, n: str, missed: int, dry: int) -> list[str]:
     return out
 
 
-def settle(w: World, n: str, required: int, intended: int, eaten: int, drank: int, coins: int) -> None:
+def settle(
+    w: World,
+    n: str,
+    required: int,
+    intended: int,
+    eaten: int,
+    drank: int,
+    coins: int,
+    access: Access | None = None,
+) -> None:
     p = w.people[n]
     e = w.economy
     missed = max(0, required - eaten)
@@ -190,7 +207,7 @@ def settle(w: World, n: str, required: int, intended: int, eaten: int, drank: in
     food_risk = n in e.danger
     water_risk = n in e.dehydrated
     prior = e.exposures.get(n)
-    obstacles = limits(w, n, missed, dry) if missed or dry else []
+    obstacles = limits(w, n, missed, dry, access) if missed or dry else []
     price = e.markets[p.town].prices["food"]
     row = Exposure(
         day=w.day,
@@ -214,11 +231,15 @@ def settle(w: World, n: str, required: int, intended: int, eaten: int, drank: in
         ill=sick,
         health=p.health,
         traveler=n in w.travel or n in e.travelers,
+        access=access,
+        prior_health=p.health,
         limits=obstacles,
     )
     e.exposures[n] = row
     tally(w, n, row)
-    source = e.aid_source.pop(n, 0) or e.travelers.get(n, 0)
+    source = e.aid_source.pop(n, 0) or (
+        access.requests[-1] if access and access.requests else e.travelers.get(n, 0)
+    )
     for kind, counter, balance, active in (
         ("food", e.danger, p.hunger, food_risk),
         ("water", e.dehydrated, p.thirst, water_risk),
@@ -283,6 +304,10 @@ def settle(w: World, n: str, required: int, intended: int, eaten: int, drank: in
     injury = min(p.health, row.food_injury + row.water_injury)
     if not injury:
         return
+    row.harm = injury
+    row.mechanism = (
+        "mixed" if row.food_injury and row.water_injury else "water" if row.water_injury else "food"
+    )
     p.health -= injury
     row.health = p.health
     increase(e.impairment, n, injury)
@@ -319,17 +344,9 @@ def settle(w: World, n: str, required: int, intended: int, eaten: int, drank: in
     if not p.health:
         from .kin import death
 
-        kind = (
-            "mixed"
-            if p.hunger and p.thirst
-            else "water"
-            if row.water_injury
-            else "food"
-            if row.food_injury
-            else "unknown"
-        )
+        kind = row.mechanism
         increase(e.deaths_by_cause, kind, 1)
         e.hunger_deaths += 1
         e.markets[p.town].casualties += 1
         p.danger_event = row.source
-        death(w, n, "deprivation")
+        death(w, n, "deprivation", cause=row.source)

@@ -154,6 +154,30 @@ class Lease(Record):
     source: int
 
 
+class Access(Record):
+    """Evidence at the person's turn and actual quantities obtained by channel."""
+
+    price: int
+    funds: int
+    stock: int
+    private: int
+    willing: bool
+    able: bool
+    purchased: int = 0
+    pantry: int = 0
+    household: int = 0
+    guardian: int = 0
+    earned: int = 0
+    given: int = 0
+    bartered: int = 0
+    public: int = 0
+    donated: int = 0
+    public_stock: int = 0
+    public_funds: int = 0
+    requests: list[int] = []
+    limits: list[str] = []
+
+
 class Exposure(Record):
     day: int
     town: str
@@ -172,6 +196,10 @@ class Exposure(Record):
     ill: bool
     health: int
     traveler: bool
+    access: Access | None = None
+    prior_health: int = 0
+    harm: int = 0
+    mechanism: str = ""
     food_injury: int = 0
     water_injury: int = 0
     limits: list[str] = []
@@ -293,7 +321,9 @@ class Economy(Record):
     exposures: dict[str, Exposure] = {}
     deaths_by_cause: dict[str, int] = {}
     before: dict[str, Stores] = {}
+    before_meals: dict[str, Stores] = {}
     after: dict[str, Stores] = {}
+    relief_line: dict[str, int] = {}
     required_meals: int = 0
     drink_days: int = 0
     missed_drinks: int = 0
@@ -320,5 +350,4 @@ class Economy(Record):
     cultivate: dict[str, bool] = {}
     sequence: int = 0
     work_lost: dict[str, int] = {}
-    competing: dict[str, int] = {}
     travelers: dict[str, int] = {}

@@ -135,6 +135,13 @@ def verify(w: World) -> None:
         raise Invalid("Invalid payroll authorization")
     occupied: dict[str, str] = {}
     for n, task in w.tasks.items():
+        if task.verb == "fetch" and (
+            task.due - task.started + task.elapsed != H
+            or not 1 <= len(task.clients) <= 3
+            or not task.clients.keys() <= w.people.keys()
+            or min(task.clients.values()) < 0
+        ):
+            raise Invalid("Invalid water collection")
         if not (order := task.batch):
             continue
         if (

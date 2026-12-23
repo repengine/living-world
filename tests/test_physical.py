@@ -240,3 +240,31 @@ def test_turn_back_retraces_only_the_road_already_travelled(tmp_path: Path) -> N
     rev, back = Ledger(tmp_path).run("road", Command(kind="action", text="turn back"))
     assert back.at == H and not back.travel and not back.departed
     assert back.people["Kestrel"].town == "Greyhaven" and db.replay("road") == rev
+
+
+def test_midnight_preserves_partial_effort_and_does_not_extend_the_agreement() -> None:
+    from living_world.domain.state import Task
+    from living_world.simulation import clock, social
+
+    w = opening()
+    w.player = "Alys"
+    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
+    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    project = w.society.offers[0]
+    w.at = project.due * DAY + 23 * H
+    w.stopping = 0
+    clock.begin(w, Task(actor="Alys", verb="contribute", target="Ruan"))
+    clock.advance(w, (project.due + 1) * DAY)
+    assert project not in w.society.offers and not project.contributions
+    task = w.tasks["Alys"]
+    assert task.charged == 1 and task.elapsed == H and task.due == w.at + H
+    restored = World.model_validate_json(w.model_dump_json())
+    for branch in (w, restored):
+        prior = branch.people["Alys"].labor
+        branch.stopping = 0
+        clock.advance(branch, task.due)
+        assert branch.people["Alys"].labor == prior - 1
+        assert any(e.actor == "Alys" and e.kind == "blocked" for e in branch.events)
+        assert not any(e.actor == "Alys" and e.kind == "work" for e in branch.events)
+        branch.check()
+    assert restored.model_dump() == w.model_dump()

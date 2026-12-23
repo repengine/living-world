@@ -33,20 +33,24 @@ def release(w: World, t: Task) -> None:
             del w.economy.occupied[place]
 
 
+def account_time(w: World, task: Task, *, final: bool = False) -> None:
+    """Charge each elapsed whole hour once. A cancelled part hour is also spent."""
+    task.elapsed += w.at - task.started
+    task.started = w.at
+    if task.batch:
+        spent = min(task.batch.hours, (task.elapsed + (H - 1 if final else 0)) // H)
+        p = w.people[task.actor]
+        p.labor = max(0, p.labor - (spent - task.charged))
+        task.charged = spent
+
+
 def stop(w: World, n: str, *, suspend: bool = False) -> Task:
     if suspend and n in w.suspended:
         raise Invalid("Finish your earlier interrupted task or cancel this one.")
     task = w.tasks.pop(n)
     release(w, task)
-    task.elapsed += w.at - task.started
+    account_time(w, task, final=not suspend)
     task.due -= w.at
-    # Account for elapsed whole hours once across any number of pauses.
-    # A final cancellation also spends a partly used hour.
-    if task.batch:
-        spent = min(task.batch.hours, (task.elapsed + (0 if suspend else H - 1)) // H)
-        p = w.people[n]
-        p.labor = max(0, p.labor - (spent - task.charged))
-        task.charged = spent
     if suspend:
         w.suspended[n] = task
     return task
@@ -68,7 +72,7 @@ def resume(w: World, n: str) -> Task:
         "resumed",
         f"{n} resumes {t.verb} {t.item}.".replace(" .", "."),
         until=t.due,
-        causes=[t.cause],
+        causes=[t.cause, t.interrupted],
     )
     return t
 
@@ -120,7 +124,7 @@ def bind(w: World, t: Task, seconds: int) -> int:
             t.agreement = batch.authority = contract.source
             t.batch = batch
             w.economy.contracts.remove(contract)
-    if t.verb == "employment" and t.batch:
+    if t.verb in {"employment", "prepare"} and t.batch:
         reserve(w, t)
         return t.batch.hours * H
     if t.verb == "work":

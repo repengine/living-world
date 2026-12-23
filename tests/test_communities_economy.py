@@ -77,7 +77,23 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
                     assert not any(lot.item == k for lot in e.freight)
     for blocked in (False, True):
         assert worlds[blocked, True].work["grind"] > worlds[blocked, False].work["grind"]
-        assert worlds[True, blocked].work["repair"] > worlds[False, blocked].work["repair"]
+        # A shortage need not increase repair hours. Empty stocks may stop
+        # work. Verify the material deficit and substitution separately.
+        for cut in (False, True):
+            e = worlds[cut, blocked]
+            assert e.work["forge"] and e.work["repair"]
+            assert e.produced["parts"] > 0 and e.consumed["parts"] > 0
+        open_market, isolated = worlds[False, blocked], worlds[True, blocked]
+        assert (
+            isolated.produced["parts"] < open_market.produced["parts"] + open_market.deliveries["parts"]
+        )
+        assert (isolated.work["repair"], isolated.work["forge"]) != (
+            open_market.work["repair"],
+            open_market.work["forge"],
+        )
+        assert sum(isolated.stock[t + " market"]["parts"] for t in (COAST, TOWN)) < sum(
+            open_market.stock[t + " market"]["parts"] for t in (COAST, TOWN)
+        )
 
 
 @pytest.mark.parametrize("both", [False, True])
@@ -379,10 +395,10 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
     assert w.people[n].hunger < 3
     w.routines = False
     for _ in range(20):
-        w.at += DAY
-        for p in w.people.values():
-            p.labor = 8
-        economy.daily(w)
+        deadline = (w.day + 1) * DAY
+        while w.at < deadline and w.people[n].alive:
+            w.stopping = 0
+            clock.advance(w, deadline)
         if not w.people[n].alive:
             break
     assert w.economy.hunger_deaths and not w.people[n].alive

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
-from ..domain.resources import Batch, Home
+from ..domain.resources import Access, Batch, Home
 from ..domain.state import Invalid, World
 from . import freight, production, survival, water
 from .exchange import claim, spot
@@ -174,7 +174,7 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
 def public_stores(w: World, town: str) -> None:
     """Only the existing treasury surplus can finance public maintenance."""
     leader = w.civic.leaders.get(town, "")
-    if w.treasury[town] <= 360 or not eligible(w, leader, town):
+    if w.treasury[town] <= 360 or leader == w.player or not eligible(w, leader, town):
         return
     e = w.economy
     shop = town + " market"
@@ -198,24 +198,38 @@ def public_stores(w: World, town: str) -> None:
         )
 
 
-def household_recourse(w: World, n: str, needed: int, members: list[str]) -> None:
+def ledger(w: World, n: str) -> Access:
+    p = w.people[n]
+    e = w.economy
+    return Access(
+        price=e.markets[p.town].prices["food"],
+        funds=p.coins,
+        stock=e.stock[p.town + " market"]["food"] if n not in w.travel else 0,
+        private=p.inventory.get("food", 0),
+        willing=w.manages_needs(n),
+        able=production.can_work(w, n),
+    )
+
+
+def private_recourse(w: World, n: str, needed: int, members: list[str], book: Access) -> int:
+    """Settle available transfers only. Work must have taken place earlier."""
     p = w.people[n]
     e = w.economy
     town = p.town
-    price = e.markets[town].prices["food"]
+    price = book.price
     pool = p.home + " pantry"
     home = e.homes.get(p.home)
     if home and home.pooled and home.town == town:
-        ready = min(e.stock[pool].get("food", 0), needed)
-        if ready:
-            transfer(w, pool, n, "food", ready)
-        needed -= ready
+        book.pantry = min(e.stock[pool].get("food", 0), needed)
+        if book.pantry:
+            transfer(w, pool, n, "food", book.pantry)
+            needed -= book.pantry
         if needed and e.cash[pool] >= price:
-            needed -= spot(w, n, "food", needed, True, payer=pool, routine=True)
+            book.household = spot(w, n, "food", needed, True, payer=pool, routine=True)
+            needed -= book.household
     if needed and p.guardian and p.guardian != w.player and eligible(w, p.guardian, town):
-        needed -= spot(w, n, "food", needed, True, payer=p.guardian, routine=True)
-    # A merchant can extinguish a worker's own overdue claim in food at the
-    # posted quote. Coin is never created and the claim cannot also be paid later.
+        book.guardian = spot(w, n, "food", needed, True, payer=p.guardian, routine=True)
+        needed -= book.guardian
     shop = town + " market"
     debt = e.arrears.get(shop, {})
     for creditor in (n, p.guardian):
@@ -230,148 +244,214 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
             w.people[creditor].arrears -= qty * price
             if not debt[creditor]:
                 del debt[creditor]
-            if creditor not in e.in_kind or n == w.player:
-                w.emit(
-                    creditor,
-                    "payment in kind",
-                    f"{creditor} used part of the overdue pay for {n}'s meals.",
-                    audience=[creditor, n],
-                    changes={"food": qty, "debt": -qty * price},
-                )
-            increase(e.in_kind, creditor, qty)
-            needed -= qty
-    if needed and n != w.player and production.can_work(w, n):
-        prior = p.inventory.get("food", 0)
-        if any(p.inventory.get(k, 0) for k in ("grain", "fish", "flour")):
-            production.produce(w, n, "hearth", n, routine=True)
-        if p.inventory.get("food", 0) < prior + needed:
-            production.produce(w, n, "gather", n, routine=True)
-        needed = max(0, prior + needed - p.inventory.get("food", 0))
-    if not needed:
-        return
-    for donor in members:
-        q = w.people[donor]
-        if (
-            donor in {n, w.player}
-            or not q.alive
-            or q.town != town
-            or q.away
-            or donor in w.travel
-            or q.age < 18
-            or q.traits.get("empathy", 50) + q.traits.get("loyalty", 50) < 80
-        ):
-            continue
-        qty = min(needed, max(0, q.inventory.get("food", 0) - 4))
-        if qty:
-            transfer(w, donor, n, "food", qty)
-        elif q.coins >= price * needed + 6:
-            qty = spot(w, n, "food", needed, True, payer=donor, routine=True)
-        if qty:
-            source = w.emit(
-                donor,
-                "food aid",
-                f"{donor} provided {n} with {qty} portions.",
-                movement=w.assistance(donor, n, "food", qty),
-                audience=[donor, n],
-                changes={"food": qty},
+            event = w.emit(
+                creditor,
+                "payment in kind",
+                f"{creditor} used part of the overdue pay for {n}'s meals.",
+                audience=[creditor, n],
+                changes={"food": qty, "debt": -qty * price},
             )
-            react(w, n, donor, "aid", source)
+            book.requests.append(event)
+            increase(e.in_kind, creditor, qty)
+            book.earned += qty
             needed -= qty
-            if not needed:
-                return
-    # Available labor can be exchanged for a meal while sorting deliveries.
-    if needed and n != w.player and e.stock[shop]["food"]:
-        for worker in (n, p.guardian, *members):
+    if needed:
+        for donor in members:
+            q = w.people[donor]
             if (
-                worker
-                and worker != w.player
-                and worker in w.people
-                and w.people[worker].town == town
-                and production.can_work(w, worker)
-                and w.people[worker].labor >= 2
-                and (worker in {n, p.guardian} or e.extra_shift.get(worker, False))
+                donor in {n, w.player}
+                or not eligible(w, donor, town)
+                or q.traits.get("empathy", 50) + q.traits.get("loyalty", 50) < 80
             ):
-                qty = min(needed, e.stock[shop]["food"])
-                transfer(w, shop, n, "food", qty)
-                w.people[worker].labor -= 2
-                increase(e.work, "packing", 2)
-                increase(e.markets[town].fallback, "labor for food", qty)
-                needed -= qty
-                break
-    # The local buying club can take a grain lot in exchange for cooked meals.
-    if needed and p.inventory.get("grain", 0) >= needed and e.stock[shop]["food"] >= needed:
-        transfer(w, n, shop, "grain", needed)
-        transfer(w, shop, n, "food", needed)
-        increase(e.markets[town].fallback, "grain barter", needed)
-        return
-    if (
-        needed
-        and w.treasury[town] >= price * needed
-        and eligible(w, w.civic.leaders.get(town, ""), town)
-    ):
-        qty = spot(w, n, "food", needed, True, payer=town, routine=True)
+                continue
+            portions = min(needed, max(0, q.inventory.get("food", 0) - 4))
+            if portions:
+                transfer(w, donor, n, "food", portions)
+            affordable = min(needed - portions, max(0, q.coins - 6) // price)
+            if affordable:
+                portions += spot(w, n, "food", affordable, True, payer=donor, routine=True)
+            if portions:
+                src = w.emit(
+                    donor,
+                    "food aid",
+                    f"{donor} provided {n} with {portions} portions.",
+                    movement=w.assistance(donor, n, "food", portions),
+                    audience=[donor, n],
+                    changes={"food": portions},
+                )
+                react(w, n, donor, "aid", src)
+                book.given += portions
+                book.requests.append(src)
+                needed -= portions
+                if not needed:
+                    break
+    if needed:
+        qty = min(needed, p.inventory.get("grain", 0), e.stock[shop]["food"])
         if qty:
-            increase(e.relief, town, qty)
-            needed -= qty
-    # Under a merchant's relief pledge, food unlikely to survive the night
-    # can go to applicants. This stock is finite and comes out of tomorrow's sale.
-    merchant = e.markets[town]
-    donor = merchant.delegate
-    if needed and merchant.throughput and relief_limit(w, town):
-        qty = min(needed, merchant.throughput, e.stock[shop]["food"])
-        if qty:
+            transfer(w, n, shop, "grain", qty)
             transfer(w, shop, n, "food", qty)
-            merchant.throughput -= qty
-            increase(merchant.fallback, "surplus relief", qty)
-            if p.hunger >= 3 and n != donor:
+            increase(e.markets[town].fallback, "grain barter", qty)
+            book.bartered = qty
+            needed -= qty
+    return needed
+
+
+def common_table(w: World, town: str, claims: dict[str, int], books: dict[str, Access]) -> None:
+    """One portion per claimant per pass. Resume after the last actual share."""
+    if not claims:
+        return
+    e = w.economy
+    shop = town + " market"
+    chair = w.civic.leaders.get(town, "")
+    authorized = chair != w.player and eligible(w, chair, town)
+    merchant = e.markets[town]
+    donated = min(merchant.throughput, relief_limit(w, town))
+    price = merchant.prices["food"]
+    balance = w.treasury[town]
+    stock = e.stock[shop]["food"]
+    applicants = sorted(claims, key=lambda k: w.people[k].claim_order)
+    for k in applicants:
+        book = books[k]
+        book.public_stock = stock
+        book.public_funds = balance
+        if not authorized:
+            book.limits.append("relief unavailable")
+        elif balance < price:
+            book.limits.append("unfunded relief")
+    mark = e.relief_line.get(town, 0)
+    at = next((i for i, k in enumerate(applicants) if w.people[k].claim_order > mark), 0)
+    applicants = applicants[at:] + applicants[:at]
+    while applicants and stock and (donated or authorized and balance >= price):
+        for n in applicants:
+            if not stock:
+                break
+            if authorized and balance >= price:
+                books[n].public += 1
+                balance -= price
+            elif donated:
+                books[n].donated += 1
+                donated -= 1
+            else:
+                break
+            stock -= 1
+            claims[n] -= 1
+            e.relief_line[town] = w.people[n].claim_order
+        applicants = [n for n in applicants if claims[n]]
+    for n, unmet in claims.items():
+        b = books[n]
+        if b.public:
+            qty = spot(w, n, "food", b.public, True, payer=town, routine=True)
+            if qty != b.public:
+                raise Invalid("Public meal allocation could not be settled.")
+            increase(e.relief, town, qty)
+            src = w.emit(
+                chair,
+                "public meals",
+                f"{chair} released {qty * price} public coins for {n}'s {qty} portions.",
+                audience=[chair, n],
+                changes={"food": qty, "coins": -qty * price},
+            )
+            b.requests.append(src)
+        if b.donated:
+            donor = merchant.delegate
+            transfer(w, shop, n, "food", b.donated)
+            merchant.throughput -= b.donated
+            increase(merchant.fallback, "surplus relief", b.donated)
+            if n != donor:
                 src = w.emit(
                     donor,
                     "food aid",
                     f"{donor} released spare portions to {n}.",
-                    movement=w.assistance(donor, n, "food", qty),
+                    movement=w.assistance(donor, n, "food", b.donated),
                     audience=[donor, n],
-                    changes={"food": qty},
+                    changes={"food": b.donated},
                 )
                 react(w, n, donor, "aid", src)
+                b.requests.append(src)
+        if unmet:
+            if not stock:
+                b.limits.append("public stock exhausted")
+            if authorized and balance < price:
+                b.limits.append("public funds exhausted")
+
+
+def household_recourse(w: World, n: str, needed: int, members: list[str]) -> None:
+    book = ledger(w, n)
+    lack = private_recourse(w, n, needed, members, book)
+    if lack:
+        common_table(w, w.people[n].town, {n: lack}, {n: book})
 
 
 def eat(w: World, n: str, units: int) -> None:
-    if w.economy.eaten.get(n, 0) + units > 4:
-        raise Invalid("Already fed for this day")
+    if units <= 0 or w.economy.eaten.get(n, 0) + units > 4:
+        raise Invalid("Choose one to four portions in a day.")
     consume(w, n, "food", units)
     increase(w.economy.eaten, n, units)
     w.emit(n, "meal", f"{n} ate {units} portions.", changes={"food": -units})
 
 
-def nourish(w: World, n: str, members: list[str]) -> None:
+def requirement(w: World, n: str) -> int:
+    return 2 if w.people[n].age < 8 else 3
+
+
+def need(w: World, n: str) -> int:
+    goal = w.economy.rations.get(n, requirement(w, n))
+    return max(0, goal - w.economy.eaten.get(n, 0) - w.people[n].inventory.get("food", 0))
+
+
+def settle_meals(
+    w: World, town: str, names: list[str], groups: dict[str, list[str]], *, rationing: bool = False
+) -> None:
     e = w.economy
+    records: dict[str, Access] = {}
+    awaiting = {}
+    for n in names:
+        p = w.people[n]
+        book = records[n] = ledger(w, n)
+        if n in w.travel or not book.willing:
+            continue
+        short = need(w, n)
+        if short and p.coins:
+            book.purchased = spot(w, n, "food", short, True, routine=True)
+            short -= book.purchased
+        if short:
+            lack = private_recourse(w, n, short, groups.get(p.home, []), book)
+            if lack:
+                awaiting[n] = lack
+        if rationing and book.stock > e.stock[town + " market"]["food"]:
+            e.food_line[town] = p.claim_order
+    common_table(w, town, awaiting, records)
+    # Only after everyone has had a chance to eat can a buyer replenish a spare.
+    for n in names:
+        p = w.people[n]
+        book = records[n]
+        base = requirement(w, n)
+        aim = e.rations.get(n, base)
+        consumed = e.eaten.pop(n, 0)
+        if book.willing:
+            eat_now = min(max(0, aim - consumed), p.inventory.get("food", 0))
+            if eat_now:
+                consume(w, n, "food", eat_now)
+                consumed += eat_now
+            if (
+                not rationing
+                and n not in w.travel
+                and not p.inventory.get("food")
+                and consumed >= aim
+                and p.coins >= book.price
+            ):
+                book.purchased += spot(w, n, "food", 1, True, routine=True)
+        drank = e.drink_credit.pop(n, 0)
+        if not drank and water.from_store(w, n):
+            drank = 1
+        if not drank and n not in w.travel and not water.available(w, town):
+            e.water_limits[n] = "empty source"
+        survival.settle(w, n, base, aim, consumed, drank, book.funds, book)
+
+
+def nourish(w: World, n: str, members: list[str]) -> None:
     p = w.people[n]
-    town = p.town
-    funds = p.coins
-    baseline = 2 if p.age < 8 else 3
-    aim = e.rations.get(n, baseline)
-    voluntary = n != w.player or w.routines
-    present = n not in w.travel
-    consumed = e.eaten.pop(n, 0)
-    want = max(0, aim - consumed)
-    if present and voluntary:
-        stock = p.inventory.get("food", 0)
-        if stock < want + 1 and p.coins:
-            spot(w, n, "food", want + 1 - stock, True, routine=True)
-        lack = want - p.inventory.get("food", 0)
-        if lack > 0:
-            household_recourse(w, n, lack, members)
-    if voluntary:
-        eat_now = min(want, p.inventory.get("food", 0))
-        if eat_now:
-            consume(w, n, "food", eat_now)
-            consumed += eat_now
-    if present and town not in e.competing:
-        water.distribute(w, town, [n], {p.home: members})
-    drank = e.drink_credit.pop(n, 0)
-    if not drank and not present and water.from_store(w, n):
-        drank = 1
-    survival.settle(w, n, baseline, aim, consumed, drank, funds)
+    settle_meals(w, p.town, [n], {p.home: members})
 
 
 def fatigue(w: World, n: str) -> None:

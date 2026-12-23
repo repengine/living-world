@@ -40,12 +40,12 @@ may have working code while earlier evidence remains outstanding.
 - [x] Use one application and journal for campaigns, research and historical entry. Protect pending work, immutable branches, retry, death and offline replay.
 - [x] Enter one history twice through the browser, interrupt and restore both branches independently.
 
-## Phase 3 — Physical action [Active]
+## Phase 3 — Physical action [Complete]
 
 - [x] Schedule activities, reserve inputs and capacity, recheck execution and commit actual progress. Share timing across direct, joint and routine work.
-- [ ] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.
+- [x] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.
 
-## Phase 4 — Survival and access [In progress]
+## Phase 4 — Survival and access [Active]
 
 - [ ] Separate exposure, harm and access to meals, drink, clothing, care and shelter. Track competing claims, processing, transport and alternative hosts.
 - [ ] Follow one dependent through partial relief, a guardian's decision, actual intake, displaced labor and an inaccessible remedy.

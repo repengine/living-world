@@ -204,6 +204,8 @@ class Task(Record):
     obstacle: str = ""
     decision: int = 0
     follow: str = ""
+    clients: dict[str, int] = {}
+    interrupted: int = 0
 
 
 class Appeal(Record):
@@ -250,6 +252,11 @@ class World(Record):
     orders: list[Task] = []
     player: str = ""
     routines: bool = False
+    provisions: bool = False
+
+    def manages_needs(self, n: str) -> bool:
+        return n != self.player or self.routines or self.provisions
+
     ended: bool = False
     serial: int = 0
     events: list[Event] = Field(default_factory=list, exclude=True)

@@ -909,10 +909,8 @@ def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
     if bool(priority(w, town)) == enabled:
         return
     text = "reserves drinking water ahead of work" if enabled else "restores open access to the spring"
-    # Daily distribution follows dawn hearings, but can precede a player's action.
-    # Grant thirty actual distributions in either case.
-    previous = w.economy.after.get(town)
-    first_day = w.day + int(w.day == 0 or (previous is not None and previous.day == w.day))
+    # The priority queue opens at five. Only unstarted rounds count.
+    first_day = w.day + int(w.at % DAY >= 5 * H)
     until = first_day + 30 if enabled else 0
     cost = (
         f" Workshops may lose a shift. The chair can lift the order. It expires on day {until}."

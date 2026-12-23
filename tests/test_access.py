@@ -1,0 +1,196 @@
+"""Follow each meal, public allocation, water trip and injury through its own evidence."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Command, H, World
+from living_world.settings.coast import opening
+from living_world.simulation import (
+    activities,
+    clock,
+    livelihoods,
+    meals,
+    politics,
+    provision,
+    survival,
+    water,
+)
+
+T = "Greyhaven"
+S = T + " market"
+
+
+def isolate(w: World, n: str) -> None:
+    p = w.people[n]
+    if p.coins:
+        accounts.transfer(w, n, "outside", "coins", p.coins)
+    if p.inventory.get("food"):
+        accounts.consume(w, n, "food", p.inventory["food"])
+    pool = p.home + " pantry"
+    if pool in w.economy.cash:
+        if w.economy.cash[pool]:
+            accounts.transfer(w, pool, "outside", "coins", w.economy.cash[pool])
+        if qty := w.economy.stock[pool].get("food"):
+            accounts.consume(w, pool, "food", qty)
+    p.labor = 0
+
+
+@pytest.mark.parametrize("funds", range(4))
+def test_each_affordable_portion_can_reach_effie(funds: int) -> None:
+    w = opening()
+    for k in ["Effie", "Iona", "Ewan", "Kit"]:
+        isolate(w, k)
+    accounts.transfer(w, T, "outside", "coins", w.treasury[T] - funds)
+    initial = w.economy.stock[S]["food"]
+    before = accounts.totals(w)
+    provision.nourish(w, "Effie", ["Effie", "Kit", "Iona", "Ewan"])
+    meal = w.economy.exposures["Effie"]
+    assert meal.required == 3 and meal.eaten == funds and meal.missed == 3 - funds
+    assert meal.access and meal.access.public == funds and meal.access.public_funds == funds
+    assert w.treasury[T] == 0 and w.economy.stock[S]["food"] == initial - funds
+    assert accounts.totals(w) == before | {"food": before["food"] - funds}
+    w.check()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_public_funds_rotate_between_households_instead_of_the_first_claimant(reverse: bool) -> None:
+    w = opening()
+    names = ["Alys", "Luz"]
+    for n in names:
+        isolate(w, n)
+    if reverse:
+        names.reverse()
+    accounts.transfer(w, T, "outside", "coins", w.treasury[T] - 1)
+    for i in (1, 2):
+        w.at = i * DAY
+        provision.settle_meals(w, T, names, {})
+        assert sum(w.economy.exposures[n].eaten for n in names) == 1
+        if i == 1:
+            accounts.transfer(w, "outside", T, "coins", 1)
+    assert [w.economy.rollups["person:" + n].eaten for n in names] == [1, 1]
+    w.check()
+
+
+@pytest.mark.parametrize("chair", ["custody", "incapacity", "vacancy", "player", "present"])
+def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> None:
+    w = opening()
+    isolate(w, "Luz")
+    accounts.endow(w, S, 0, {"boards": 24})
+    if chair == "custody":
+        politics.hold(w, "Ada", w.emit("Cato", "judgment", "Cato took Ada into custody."))
+    elif chair == "incapacity":
+        w.people["Ada"].health = 15
+    elif chair == "vacancy":
+        w.civic.leaders[T] = ""
+    elif chair == "player":
+        w.player = "Ada"
+    before = w.treasury[T]
+    provision.public_stores(w, T)
+    provision.nourish(w, "Luz", [])
+    assert (w.treasury[T] < before) == (chair == "present")
+    assert w.economy.exposures["Luz"].eaten == 3 * int(chair == "present")
+    assert bool(w.economy.relief.get(T)) == (chair == "present")
+    assert bool(w.civic.construction.get(T)) == (chair == "present")
+    w.check()
+
+
+def test_last_portion_is_visible_to_only_the_first_customer() -> None:
+    w = opening()
+    for k in ("Luz", "Ruan"):
+        isolate(w, k)
+        accounts.transfer(w, "outside", k, "coins", 3)
+    accounts.consume(w, S, "food", w.economy.stock[S]["food"] - 1)
+    provision.settle_meals(w, T, ["Luz", "Ruan"], {}, rationing=True)
+    a, b = (w.economy.exposures[k] for k in ("Luz", "Ruan"))
+    assert a.access and b.access and a.access.stock == 1 and b.access.stock == 0
+    assert a.eaten == 1 and b.eaten == 0
+    assert "short ready stores" in a.limits and "empty ready stores" not in a.limits
+    assert "empty ready stores" in b.limits
+    w.check()
+
+
+@pytest.mark.parametrize(("fed", "wet", "cause"), [(3, 0, "water"), (0, 1, "food"), (0, 0, "mixed")])
+def test_damage_is_capped_and_recovery_does_not_count_as_cause(fed: int, wet: int, cause: str) -> None:
+    w = opening()
+    p = w.people["Jon"]
+    for _ in range(2):
+        w.at += DAY
+        survival.settle(w, "Jon", 3, 3, 0, 0, p.coins)
+    p.health = 5
+    w.at += DAY
+    survival.settle(w, "Jon", 3, 3, fed, wet, p.coins)
+    e = w.economy
+    row = e.exposures[p.name]
+    assert row.hunger and row.thirst and row.mechanism == cause
+    assert row.prior_health == row.harm == 5 and not row.health
+    assert (
+        row.food_injury + row.water_injury > 5
+        and bool(row.food_injury) == (not fed)
+        and bool(row.water_injury) == (not wet)
+    )
+    assert e.deaths_by_cause == {cause: 1}
+    assert row.source in next(x.causes for x in w.events if x.kind == "death")
+    w.check()
+
+
+def test_drawing_a_drink_needs_a_carrier_at_arrival(tmp_path: Path) -> None:
+    w = opening()
+    n = "Vera"
+    w.people["Jon"].labor = 0
+    w.people["Jon"].health = 12
+    w.economy.donate[n] = True
+    water.distribute(w, T, ["Jon"], {"South farm": ["Jon", n]})
+    assert w.tasks[n].due == H and not w.economy.drink_credit
+    clock.advance(w, H // 2)
+    blocked = w.model_copy(deep=True)
+    politics.hold(blocked, n, blocked.emit("Ada", "arrest", "Vera is taken into custody."))
+    clock.advance(blocked, H)
+    assert not blocked.economy.drink_credit and not blocked.economy.trips
+    db = Ledger(tmp_path)
+    db.start("sick", w)
+    _, done = db.run("sick", Command(kind="advance", until=H))
+    assert done.economy.drink_credit == {"Jon": 1}
+    event = next(e for e in done.events if e.kind == "water aid")
+    assert event.actor == n and event.at == H and event.movement and event.movement.recipient == "Jon"
+    assert db.replay("sick") == 1
+
+
+def test_food_for_labor_reserves_a_meal_instead_of_creating_one() -> None:
+    w = opening()
+    n = "Alys"
+    isolate(w, n)
+    w.people[n].labor = 2
+    shop = w.economy.stock[S]
+    before = shop["food"]
+    assert meals.prepare(w, n)
+    assert w.tasks[n].item == "packing" and shop["food"] == before - 3
+    clock.advance(w, H)
+    assert not w.people[n].inventory.get("food")
+    cancelled = w.model_copy(deep=True)
+    activities.stop(cancelled, n)
+    assert cancelled.economy.stock[S]["food"] == before and cancelled.people[n].labor == 1
+    clock.advance(w, 2 * H)
+    assert w.economy.work["packing"] == 2 and w.people[n].inventory["food"] == 3
+    for branch in w, cancelled:
+        branch.check()
+
+
+def test_recovered_scrap_replaces_a_part_only_after_work() -> None:
+    w = opening()
+    p = w.people["Ruan"]
+    p.work = "net maker"
+    s = w.economy.stock[S]
+    accounts.consume(w, S, "parts", s["parts"])
+    accounts.endow(w, S, 0, {"scrap": 1})
+    plentiful = w.model_copy(deep=True)
+    accounts.endow(plentiful, S, 0, {"parts": 40})
+    for branch in (w, plentiful):
+        livelihoods.workday(branch, T, [p.name])
+    assert w.tasks[p.name].item == "repair" and not s["parts"]
+    assert plentiful.tasks[p.name].item != "repair"
+    clock.advance(w, w.tasks[p.name].due)
+    assert s.get("parts") == 1 and w.economy.consumed["scrap"] == 2
+    w.check()

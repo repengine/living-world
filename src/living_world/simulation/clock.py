@@ -11,10 +11,12 @@ from . import (
     freight,
     kin,
     livelihoods,
+    meals,
     plans,
     politics,
     provision,
     social,
+    water,
 )
 from .decisions import Ask, disabled
 
@@ -58,6 +60,9 @@ def deliver(w: World, t: Task) -> None:
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
     else:
+        if t.verb == "prepare":
+            meals.finish(w, t)
+            return
         if t.verb == "employment":
             exchange.finish(w, t)
             return
@@ -141,6 +146,7 @@ MINUTES = {
     "send": 60,
     "resign": 60,
     "carry": 60,
+    "fetch": 60,
     "answer": 60,
     "lease": 60,
     "order": 60,
@@ -173,6 +179,11 @@ def begin(w: World, t: Task) -> None:
     seconds = activities.bind(w, t, seconds)
     t.started = w.at
     t.due = w.at + seconds
+    if t.verb == "fetch" and n != w.player:
+        if not t.cause or not 1 <= len(t.clients) <= water.JAR:
+            raise Invalid("No authorized water trip.")
+        w.tasks[n] = t
+        return
     t.cause = w.emit(
         n,
         "attempt",
@@ -318,6 +329,9 @@ def _day(w: World, ask: Ask) -> None:
                 public=True,
                 until=(w.day + 2) * DAY,
             )
+    for task in w.tasks.values():
+        if task.batch:
+            activities.account_time(w, task)
     for p in w.people.values():
         if p.alive:
             p.labor = 0 if p.name in w.civic.imprisoned else 8
@@ -368,12 +382,16 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         shift = next(
             (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
         )
+        collection = next(
+            (w.day * DAY + hour * H for hour in (5, 20) if w.at % DAY < hour * H), midnight
+        )
         c = w.civic
         at = min(
             [
                 until,
                 midnight,
                 shift,
+                collection,
                 *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
                 *w.travel.values(),
                 *c.imprisoned.values(),
@@ -392,6 +410,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for n in sorted(w.travel.copy()):
             if w.travel[n] == at:
                 _arrival(w, n)
+        rounds = [w.tasks.pop(k) for k, t in list(w.tasks.items()) if t.due == at and t.verb == "fetch"]
+        if rounds:
+            water.arrivals(w, rounds)
         for n in sorted(w.tasks.copy()):
             if n in w.tasks and w.tasks[n].due == at:
                 _execute(w, w.tasks.pop(n))
@@ -410,9 +431,13 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             politics.combat(w, c.army)
         if at == midnight:
             _day(w, ask)
+        elif at == collection:
+            water.rounds(w, at % DAY == 5 * H)
         elif at == shift:
             if at % DAY == 6 * H:
                 exchange.contracts(w)
+            if at % DAY == 17 * H:
+                meals.evening(w)
             livelihoods.day(w, ask)
         if w.player and not w.people[w.player].alive:
             break

@@ -37,7 +37,10 @@ def next_day(w: World) -> None:
     for p in w.people.values():
         if p.alive:
             p.labor = 8
-    w.at += DAY
+    water.rounds(w, True)
+    if w.tasks:
+        clock.advance(w, max(t.due for t in w.tasks.values()))
+    w.at = (w.day + 1) * DAY
     economy.daily(w)
     w.check()
 
@@ -106,6 +109,9 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     for day in (5, 6, 7):
         w.at = day * DAY
         p.labor = 8
+        water.distribute(w, T, [n], {})
+        w.stopping = 0
+        clock.advance(w, w.at + H)
         provision.nourish(w, n, [])
     assert n not in e.danger and p.health > 84
     w.check()
@@ -177,10 +183,12 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
     refused = w.model_copy(deep=True)
     refused.economy.donate["Vera"] = False
     refused.people["Vera"].bonds.clear()
-    provision.nourish(unsupported, n, [n])
-    provision.nourish(refused, n, [n, "Vera"])
     supported.economy.donate["Vera"] = True
-    provision.nourish(supported, n, [n, "Vera"])
+    for branch, household in [(unsupported, [n]), (refused, [n, "Vera"]), (supported, [n, "Vera"])]:
+        water.distribute(branch, T, [n], {p.home: household})
+        assert not branch.economy.drink_credit
+        clock.advance(branch, H)
+        provision.nourish(branch, n, household)
     assert unsupported.economy.exposures[n].wealth == "week"
     assert supported.economy.exposures[n].wealth == "short"
     assert unsupported.economy.exposures[n].limits == ["no able carrier"]
@@ -210,10 +218,10 @@ def test_no_teleporting_household_aid_and_no_drink_from_origin_in_transit() -> N
     w.at = 20 * H
     spring(w, 2)
     clock.travel(w, "Jon", "Alderwick")
-    assert water.available(w, T) == 1 and w.economy.eaten["Jon"] == 1
+    assert water.available(w, T) == 2 and w.economy.eaten["Jon"] == 1
     provision.nourish(w, "Jon", [])
-    assert water.available(w, T) == 1 and w.economy.exposures["Jon"].traveler
-    assert w.economy.exposures["Jon"].drank == 1
+    assert water.available(w, T) == 2 and w.economy.exposures["Jon"].traveler
+    assert w.economy.exposures["Jon"].drank == 0
     w.check()
 
 
@@ -378,7 +386,11 @@ def test_conservation_prevents_irrigation_and_improvised_cooking_uses_flour() ->
     economy.consume(w, p.name, "food", p.inventory["food"])
     economy.consume(w, SHOP, "food", e.stock[SHOP]["food"])
     economy.endow(w, p.name, 0, {"flour": 1, "straw": 2})
-    provision.household_recourse(w, p.name, 3, [p.name])
+    from living_world.simulation import meals
+
+    assert meals.prepare(w, p.name)
+    assert w.tasks[p.name].due == w.at + 2 * H and not p.inventory.get("food")
+    clock.advance(w, w.tasks[p.name].due)
     assert p.inventory["food"] == 3 and p.labor == 0 and not p.inventory["straw"]
     w.check()
 
@@ -408,7 +420,9 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
     source.growth = 20
     clock.advance(w, 25 * DAY)
     assert len(w.living()) == 30 and not e.hunger_deaths and e.work["roast"] > 0
-    assert e.missed_meals < e.required_meals // 20 and not e.missed_drinks
+    assert e.missed_meals < e.required_meals // 20
+    # Only one drink on the first day. A later replenishment cannot be backdated.
+    assert 29 <= e.missed_drinks < e.drink_days // 5
     well, cistern = (e.projects[T + " " + kind] for kind in ("well", "cistern"))
     assert well.remaining == cistern.remaining == 0
     assert well.drawn > 0 and cistern.drawn > 0 and well.maintainers and cistern.maintainers
@@ -443,7 +457,7 @@ def test_claim_sources_reconcile_mixed_day_and_changing_capacity() -> None:
     economy.consume(w, SHOP, "food", e.stock[SHOP]["food"])
     spring(w, 0)
     w.blocked["road"] = 3
-    e.after[T] = survival.stocktake(w, T, [n])
+    e.before_meals[T] = survival.stocktake(w, T, [n])
     provision.nourish(w, n, [])
     row = e.exposures[n]
     assert row.missed == 3 and row.missed_drinks == 1 and row.source
@@ -525,6 +539,7 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
             spring(branch, 13)
             order = names if branch is w else list(reversed(names))
             water.distribute(branch, T, order, {})
+            clock.advance(branch, branch.at + H)
             results.append([branch.people[k].claim_order for k in branch.economy.drink_credit])
         assert len(results[0]) == 13 and results[0] == results[1]
 
@@ -557,6 +572,8 @@ def test_one_free_hour_fills_one_jar_for_a_carer_and_two_dependents() -> None:
         p.guardian, p.home, p.labor, p.bonds = n, home, 0, {}
     spring(w, 4)
     water.distribute(w, T, names, {home: names})
+    assert not w.economy.drink_credit and w.tasks[n].due == H
+    clock.advance(w, H)
     assert len(w.economy.drink_credit) == 3
     assert w.economy.work["water"] == w.economy.trips[n] == 1
     assert not w.people[n].labor and water.available(w, T) == 1
