@@ -201,7 +201,26 @@ def daily(w: World) -> None:
             p = w.people[n]
             if p.age >= 65:
                 exchange.claim(w, town, n, 2)
-        provision.workday(w, town, names)
+        # The reserve is in custody for this work shift only. It leaves the spring
+        # permanently only when someone drinks. A short spring cannot be overdrawn.
+        spring = e.land[town].resources["water"]
+        policy = w.civic.service.get("water " + town, 0)
+        held = min(len(names), spring.stock) if policy else 0
+        spring.stock -= held
+        try:
+            provision.workday(w, town, names)
+        finally:
+            spring.stock += held
+        if held and spring.stock < 2 * len(names):
+            w.emit(
+                "",
+                "drinking reserve",
+                f"{town} set aside {held} measures from the spring before work.",
+                town=town,
+                public=True,
+                causes=[policy],
+                changes={"set aside": held},
+            )
         m.throughput = max(0, stock["food"] - len(residents) * 3) // 8
         for n in names:
             p = w.people[n]

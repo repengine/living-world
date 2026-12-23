@@ -29,6 +29,26 @@ configured service and choose **Resume turn**. During creation of a history
 with no player, use `run --resume` on that history instead. The browser never
 silently changes a local game to the offline policy.
 
+### Play from an existing history
+
+If the saved local history `e-generations` is installed, start the model in
+one terminal, then start the game in a second terminal. Both commands use the
+`v4/` working directory. The first verifies the cached artifacts before serving.
+
+```sh
+PYTHONPATH=src .venv/bin/python scripts/life_models_setup.py serve
+```
+
+```sh
+make community ARGS="--line e-generations play"
+```
+
+Open **Choose a different date** to preview a day since founding. The game
+uses the last available checkpoint on or before that day and shows the people
+living there at the time. The first day is day zero. Saved player branches
+can have much finer time resolution than the founding history. Choose a
+fresh branch name to begin. The final date and history stay intact.
+
 ## Take a turn
 
 Type a response. **Things to try** fills in an attempt for you to edit. Choose
@@ -65,6 +85,29 @@ The two latest observations appear with the scene. **Journal** goes further
 back through what your character witnessed. Expand a resolved check for its
 inputs, dice, result and effect. **Notebook** collects possessions, records,
 memories, commitments and instructions.
+
+## Intervene while there is time
+
+A resident's own aims, obligations and past experience remain in their
+notebook when you take over. Your choices can diverge from those aims.
+An urgent observation pauses time. You can act, ask for details or continue
+the wait. The world keeps its original deadlines.
+
+| What you observe | Examples of what you can do |
+| --- | --- |
+| A neighbor asks for two portions | `answer 1 food Mira` gives one portion now. `volunteer Mira` creates a promise. `refuse Mira` declines it. Replace Mira with the actual name. The request lasts 18 hours. |
+| A contested inheritance | Ask about your estate. Use `contest Vera` within thirty days as a local competing claimant. The hearing can redistribute remaining coins. |
+| Loose shingles | Ask about the roof. `buy 1 boards`, then `repair roof` before rain spoils supplies. Two wood also work. |
+| A shortage at the spring | Ask about water. `petition water` requests priority for drinking. With authority, `reserve water` enacts it and `reserve abolish` restores open access. This can reduce grazing, cooking or crop yields where those tasks use water. |
+| A public hearing | `support Giles` or `oppose Giles` before the announced time. Inspection of a local document such as `inspect pasture` may supply evidence. |
+| The boat needs a new skipper | `nominate Ruan` as the current commander or an experienced fisher. The incumbent and nominee both need to agree. |
+| A threat or muster | `defend`, `strike Hugh`, `parley`, `yield` or `withdraw` when in reach. Another person may strike while you wait. Guards can refuse to muster and hunger can end a march. |
+| A suspicious withdrawal | `audit` inspects the books. A witness can `denounce Ada` and the local office holder can act on evidence. |
+
+For more options, see the [economy guide](communities-economy.md) and
+[family and cooperation guide](communities-kin.md). Heard claims can be
+wrong. Use **Act** for commitments and transfers. A spoken answer alone
+cannot settle a transaction.
 
 ## Keep a different history
 

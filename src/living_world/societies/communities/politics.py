@@ -15,6 +15,7 @@ VERBS = {
     "challenge",
     "tax",
     "toll",
+    "reserve",
     "mint",
     "retire",
     "divert",
@@ -163,8 +164,10 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         "pasture" not in c.records or w.economy.fields["old pasture"].town != town
     ):
         raise Invalid("There is no local survey on file.")
-    if subject not in {"lease", "pasture", "relief", "road", "election", "levy", "complaint"}:
-        raise Invalid("Name a claim about pasture, relief, a road, an election, a levy or a complaint.")
+    if subject not in {"lease", "pasture", "relief", "water", "road", "election", "levy", "complaint"}:
+        raise Invalid(
+            "Name a claim about pasture, relief, water, a road, an election, a levy or a complaint."
+        )
     due = w.at + 2 * DAY
     source = w.emit(
         n,
@@ -261,6 +264,9 @@ def hearing(w: World, o: Hearing) -> None:
                 w.people[holder].work = "fisher"
         else:
             effect = "The nomination lacks consent or support."
+    elif granted and subject == "water":
+        reserve(w, speaker, True)
+        effect = "Set drinking water aside before the day's work."
     elif granted and subject == "election":
         elect(w, t, o.source)
         effect = "Residents hold a new election."
@@ -560,6 +566,22 @@ def incident(w: World, n: str, verb: str, target: str) -> None:
     w.emit(n, "stance", f"{n} chooses to {verb}.", audience=a.party + a.defenders, causes=[a.cause])
 
 
+def reserve(w: World, n: str, enabled: bool) -> None:
+    town = w.people[n].town
+    if w.civic.leaders[town] != n or n not in local(w, town) or n in w.civic.imprisoned:
+        raise Invalid(
+            "Only the local chair can change the order of water use. You can petition for water."
+        )
+    rule = "water " + town
+    if bool(w.civic.service.get(rule)) == enabled:
+        return
+    text = "reserves drinking water ahead of work" if enabled else "restores open access to the spring"
+    event = w.emit(
+        n, "water order", f"{n} {text} in {town}.", public=True, causes=[w.civic.service.get(rule, 0)]
+    )
+    w.civic.service[rule] = event if enabled else 0
+
+
 def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
     if verb not in VERBS:
         return False
@@ -571,7 +593,11 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
     authority = n == c.leaders[t]
     if verb in {"mint", "tax", "toll", "retire", "divert", "free", "arrest"} and not authority:
         raise Invalid("The mandate belongs to someone else.")
-    if verb == "nominate":
+    if verb == "reserve":
+        if item not in {"water", "abolish"}:
+            raise Invalid("Choose reserve water or reserve abolish.")
+        reserve(w, n, item == "water")
+    elif verb == "nominate":
         nominate(w, n, target)
     elif verb == "inspect":
         if item not in c.records or c.custody[item] not in local(w, t):

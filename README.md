@@ -2,6 +2,26 @@
 
 Live in a place that keeps changing when you leave. In Veyra, the pilots have brought six ships back to a city that insured nine. Take up shipbuilding, follow the paperwork, or ignore the fleet and get to know your neighbours. Far Lantern moves the same game to an orbital station.
 
+## Play the communities experiment
+
+The [fifth pass](COMMUNITIES.md) runs as its own game. Greyhaven and Alderwick
+can develop without a player. Join an existing resident or arrive as a newcomer
+at a saved date. The [player guide](docs/communities-play.md) covers starting
+a new history, personal watches, time, work and interventions.
+
+With the project installed, run these commands in `v4/` to try a fresh offline
+campaign. Choose another name if you have already used `coast-demo`.
+
+```sh
+make community ARGS="--line coast-demo init"
+make community ARGS="--line coast-demo run --days 30"
+make community ARGS="--line coast-demo play"
+```
+
+Open `http://127.0.0.1:8651/`. The demo uses policies and simple replies. A
+world created with `init --local` uses the verified local model and never
+contacts a subscription service. Its private inspector is separate from play.
+
 ## Start playing
 
 Use Python 3.12, uv, Node 22 and npm. From the repository root, run the following commands.

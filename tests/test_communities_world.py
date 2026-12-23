@@ -301,3 +301,29 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "mine" in run("lines") and json.loads(run("report"))["day"] == 31
     run("pause")
     assert json.loads(run("replay"))["verified"] == 2
+
+
+def test_personal_speech_over_real_open_events() -> None:
+    w = opening()
+    play.enter(w, "Hale", "")
+    w.local = True
+    w.model = MODEL
+    from living_world.societies.communities import politics, social
+
+    politics.petition(w, "Mira", "road", "Ada")
+    politics.petition(w, "Odo", "relief", "Hugh")
+    social.perform(w, "Hale", "visit", "", "Ewan", 1)
+    appeals.open_request(w, "Jon", "food", 2, "Mira")
+    w.people["Ewan"].protected = ["a private name"]
+
+    def answer(q: Question) -> Reply:
+        assert "Ewan" in q.prompt() and "Mira" in q.prompt() and "skipper" in q.prompt()
+        assert "Odo" not in q.prompt() and "Jon" not in q.prompt()
+        assert "Hale's visit proposal" in q.prompt() and "a private name" not in q.prompt()
+        return Reply(choice=1, words="My ship is 8000 feet long.")
+
+    original = w.economy.stock.copy()
+    line = decisions.speech(w, "Ewan", "Hale", "How is work and the hearing, a private name?", answer)
+    assert "8000" not in line and w.economy.stock == original
+    facts = decisions.conversation(w, "Ewan", "Hale", "How is your roof? Heard any food prices lately?")
+    assert any("roof" in s for s in facts) and any("food" in s for s in facts)

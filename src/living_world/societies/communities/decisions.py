@@ -140,10 +140,71 @@ def personal(w: World, n: str) -> list[str]:
     ]
 
 
+def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
+    """Only shared business and information this person can actually report."""
+    p = w.people[n]
+    topic = set(re.findall(r"[a-z]+", words.casefold()))
+    notes = []
+    if topic.intersection({"work", "job", "trade", "living", "occupation", "profession"}):
+        notes.append(f"My actual occupation is {p.work}. If asked, give that job directly.")
+        if p.apprentice:
+            notes.append(f"My instructor is {p.apprentice}.")
+    if topic.intersection(
+        {"price", "prices", "buy", "sell", "market", "food", "supplies", "fuel", "grain"}
+    ):
+        market = w.economy.markets[p.town]
+        for item in sorted(topic.intersection(market.prices)) or ["food"]:
+            notes.append(f"Today the public price for {item} is {market.prices[item]} coins.")
+    if topic.intersection({"repair", "roof", "house", "damage", "storm"}):
+        asset = w.economy.assets.get(p.home + " roof")
+        if asset and asset.town == p.town:
+            notes.append(
+                "My roof "
+                + (
+                    "leaks."
+                    if not asset.condition
+                    else "needs attention."
+                    if asset.condition <= 4
+                    else "keeps out rain."
+                )
+            )
+    for o in w.civic.orders:
+        if o.town == p.town and (
+            o.person.lower() in topic
+            or topic.intersection({"hearing", "dispute", "claim", "petition", o.subject})
+        ):
+            notes.append(
+                f"A public hearing about {o.subject} was requested by {o.person}. No decision yet."
+            )
+    for offer in w.society.offers:
+        if {n, speaker} == {offer.actor, offer.target}:
+            state = "accepted" if offer.accepted else "still waiting for an answer"
+            notes.append(f"{offer.actor}'s {offer.kind} proposal to {offer.target} is {state}.")
+    for a in w.appeals.values():
+        if speaker in a.witnesses and n in a.witnesses and a.town == p.town:
+            notes.append(f"{a.person} has asked for {a.amount} {a.item}.")
+    if topic.intersection({"remember", "heard", "lately", "happened", "news", "before", "history"}):
+        for memory in reversed(p.milestones):
+            if memory.kind in {
+                "birth",
+                "inheritance",
+                "apprenticeship",
+                "partnership",
+                "guardian",
+                "death",
+                "learned trade",
+            }:
+                notes.append("Personal recollection: " + memory.text)
+                break
+    return notes[:5]
+
+
 def speech(w: World, n: str, speaker: str, words: str, ask: Ask) -> str:
     """The reply is attributed testimony, never an order, transfer or established observation."""
     p = w.people[n]
     facts = personal(w, n)
+    if w.edition == "E2" and w.local:
+        facts.extend(conversation(w, n, speaker, words))
     b = p.bonds.get(speaker)
     if b and b.familiarity:
         facts.append(
@@ -152,6 +213,9 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask) -> str:
     if n in w.replies:
         facts.append("In this conversation " + w.replies[n])
     safe = [s for s in facts if not any(x.casefold() in s.casefold() for x in p.protected)]
+    for secret in p.protected:
+        if secret:
+            words = re.sub(re.escape(secret), "[private]", words, flags=re.I)
     options = ["answer using a fact above", "ask a relevant question", "decline to answer"]
     if w.local:
         q = Question(
@@ -168,6 +232,8 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask) -> str:
             len(line) > 220
             or any(x.casefold() in line.casefold() for x in p.protected)
             or re.search(r"[{}<>]", line)
+            or w.edition == "E2"
+            and not set(re.findall(r"\d+", line)).issubset(set(re.findall(r"\d+", " ".join(safe))))
         ):
             line = "I would rather keep that to myself."
     else:

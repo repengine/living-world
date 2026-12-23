@@ -232,3 +232,61 @@ def test_roof_time_and_outside_reach() -> None:
     play.step(w, Command(kind="action", text="work fish"), disabled)
     assert w.at == 4 * H
     w.check()
+
+
+def test_water_reserve_cost_and_consent() -> None:
+    from living_world.societies.communities import production
+
+    w = opening()
+    play.enter(w, "Jon", "")
+    with pytest.raises(Invalid):
+        act(w, "Jon", "reserve", "water")
+    act(w, "Jon", "petition", "water")
+    act(w, "Vera", "support", target="Jon")
+    politics.hearing(w, w.civic.orders[0])
+    assert "priority" in play.inquiry(w, "spring")
+    act(w, "Ada", "reserve", "abolish")
+    assert "Work draws first" in play.inquiry(w, "water")
+    spring = w.economy.land["Greyhaven"].resources["water"]
+    production.withdraw(spring, spring.stock - 30)
+    spring.growth = 0
+    w.routines = True
+    reserved = w.model_copy(deep=True)
+    act(reserved, "Ada", "reserve", "water")
+    for branch in (w, reserved):
+        clock.advance(branch, DAY)
+        assert "spring" in branch.stop_reason or any(
+            e.kind == "shortage" and "spring" in e.text for e in branch.events
+        )
+        branch.check()
+    assert reserved.counters["drinking reserve"] == 1
+    assert not sum("short of water" in e.text for e in reserved.events)
+    assert sum("short of water" in e.text for e in w.events) > 0
+    assert reserved.economy.work != w.economy.work
+
+
+@pytest.mark.parametrize("choice", ["raid", "withdraw", "parley", "cut", "refuse"])
+def test_armed_column_alternatives_in_player_time(choice: str) -> None:
+    w = opening()
+    play.enter(w, "Hugh", "")
+    if choice == "refuse":
+        w.civic.mandate["Alderwick"] = 0
+        for p in w.people.values():
+            p.traits["loyalty"] = 20
+    if choice == "cut":
+        clock.block(w, "road", 2)
+    play.step(w, Command(kind="action", text="raid Greyhaven"), disabled)
+    if choice in ("parley", "withdraw"):
+        play.step(w, Command(kind="action", text=choice), disabled)
+    while w.at < 23 * H:
+        play.step(w, Command(kind="wait", until=23 * H), disabled)
+    if choice in ("raid", "parley"):
+        assert {n for n in w.living() if w.people[n].health < 100} == {"Cato", "Fenn", "Sol"}
+        assert all(w.people[n].health == 85 for n in ("Cato", "Fenn", "Sol"))
+        if choice == "raid":
+            assert w.blocked["road"] == 3 and w.treasury == {"Greyhaven": 1242, "Alderwick": 1258}
+        else:
+            assert w.counters["blow"] == 5 and w.counters["parley"] == 1
+    else:
+        assert not w.counters.get("blow") and all(v == 1250 for v in w.treasury.values())
+    w.check()

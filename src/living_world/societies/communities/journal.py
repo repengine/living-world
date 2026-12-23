@@ -105,6 +105,15 @@ class Ledger(Database):
             raise Invalid("Checkpoint verification failed.")
         return row["rev"], w
 
+    def checkpoint_at(self, line: str, at: int) -> int:
+        with self.connect() as db:
+            result = db.execute(
+                "SELECT MAX(rev) FROM frames WHERE line=? AND at<=?", (line, at)
+            ).fetchone()[0]
+            if result is None:
+                raise Invalid("No checkpoint on or before this date.")
+            return int(result)
+
     def fork(self, parent: str, new: str, rev: int | None = None) -> None:
         base, w = self.load(parent, rev)
         self.start(new, w, parent, base)

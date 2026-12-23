@@ -16,7 +16,7 @@ from ...providers import Unavailable
 from . import play
 from .economy import report as economy_report
 from .journal import Ledger
-from .state import Command, Conflict, Event, H, Invalid, World, timestamp
+from .state import DAY, Command, Conflict, Event, H, Invalid, World, timestamp
 
 ASSETS = Path(__file__).parent
 LANDSCAPE = (ASSETS / "horizon.svg").read_text()
@@ -148,7 +148,7 @@ def _form(story: int, rev: int, kind: str = "") -> str:
     return f'<form action="/?story={story}" method="post"><input type="hidden" name="revision" value="{rev}">{fixed}'
 
 
-def _entry(w: World, story: int, rev: int) -> str:
+def _entry(w: World, story: int, rev: int, base: int, last: int) -> str:
     residents = _options(w.living())
     kinds = (
         (
@@ -165,10 +165,18 @@ def _entry(w: World, story: int, rev: int) -> str:
         ),
     )
     return (
-        '<div class="paths">'
+        (
+            f"""<details class="card"><summary>Choose a different date</summary>
+<p>Use a saved day from founding through day {last}. The latest checkpoint on or before your date opens for preview. Starting a story leaves the original history intact.</p>
+<form method="get" action="/"><input type="hidden" name="story" value="{story}">
+<label>Days since founding<input type="number" name="day" value="{w.day}" min="0" max="{last}" required></label><button type="submit">Preview date</button></form></details>"""
+            if last
+            else ""
+        )
+        + '<div class="paths">'
         + "".join(
             f"""<section><h2>{title}</h2><p>{description}</p>{_form(story, rev, kind)}
-        {who}<label>New branch name<input required name="text" maxlength="48"></label>
+        <input type="hidden" name="base" value="{base}">{who}<label>New branch name<input required name="text" maxlength="48"></label>
         <button type="submit">Begin story <span aria-hidden="true">→</span></button></form></section>"""
             for kind, title, description, who in kinds
         )
@@ -322,6 +330,7 @@ def player(a: Ledger, line: str) -> FastAPI:
         page: str = "scene",
         older: int = 0,
         *,
+        day: int | None = None,
         message: str = "",
         draft: dict[str, str] | None = None,
     ) -> HTMLResponse:
@@ -334,7 +343,16 @@ def player(a: Ledger, line: str) -> FastAPI:
         if not w.player and a.pending(branch):
             body = '<section class="card"><h2>World in progress</h2><p>Resume this history from the command line before choosing a life.</p></section>'
         elif not w.player:
-            body = _entry(w, story, rev)
+            base = rev
+            last = w.day
+            if day is not None:
+                if not 0 <= day <= last:
+                    raise HTTPException(404)
+                try:
+                    base, w = a.load(branch, a.checkpoint_at(branch, (day + 1) * DAY - 1))
+                except Invalid as exc:
+                    raise HTTPException(404) from exc
+            body = _entry(w, story, rev, base, last)
         elif page == "scene":
             body = _scene(a, branch, w, story, rev, draft or {})
         elif page == "journal":
@@ -357,8 +375,10 @@ def player(a: Ledger, line: str) -> FastAPI:
         return _html(title, nav, content, status=409 if message else 200)
 
     @app.get("/")
-    def reader(story: int = 0, page: str = "scene", older: int = 0) -> HTMLResponse:
-        return render(story, page, older)
+    def reader(
+        story: int = 0, page: str = "scene", older: int = 0, day: int | None = None
+    ) -> HTMLResponse:
+        return render(story, page, older, day=day)
 
     def apply(story: int, fields: dict[str, str]) -> int:
         branch = selected(story)
@@ -388,12 +408,15 @@ def player(a: Ledger, line: str) -> FastAPI:
                     raise Invalid("Select an available entry.")
                 if w.player and (w.people[w.player].alive or w.ended):
                     raise Invalid("Only a life that has ended can pass to a successor.")
+                entry = int(fields.get("base", str(expected)))
+                if not 0 <= entry <= expected or w.player and entry != expected:
+                    raise Invalid("Choose a valid starting day.")
                 a.enter(
                     branch,
                     text,
                     actor=target if kind != "visitor" else "",
                     visitor=target if kind == "visitor" else "",
-                    rev=expected,
+                    rev=entry,
                 )
             with registration:
                 stories.append((text, text))

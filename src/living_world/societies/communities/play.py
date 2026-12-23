@@ -164,6 +164,22 @@ def scene(w: World) -> str:
     return text
 
 
+def claims(w: World, n: str) -> list[str]:
+    p = w.people[n]
+    return [
+        k
+        for k, e in w.society.probate.items()
+        if e.heir
+        and n != e.heir
+        and n in e.claimants
+        and w.day <= e.at + 30
+        and not e.contested_by
+        and kin.near(w, n, e.heir)
+        and p.town == w.people[k].town
+        and not any(x.recipient == n and x.subject == k for x in w.society.notices)
+    ]
+
+
 def notebook(w: World) -> dict[str, list[str]]:
     n = w.player
     p = w.people[n]
@@ -206,6 +222,10 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Memories": p.record + [m.text for m in p.milestones[-8:]],
         "Records": list(p.readings.values()),
         "Personal aims": [p.goal],
+        "Inheritance claims": [
+            f"You can contest {k}’s estate before {timestamp((w.society.probate[k].at + 31) * DAY)}."
+            for k in claims(w, n)
+        ],
         "Watches": w.watches,
         "Instructions": [
             ("Daily routines authorized" if w.routines else "I choose my own work"),
@@ -230,6 +250,7 @@ def suggestions(w: World) -> list[str]:
     out = []
     if n in w.suspended:
         out.append("resume")
+    out.extend("contest " + k for k in claims(w, n))
     for request in w.appeals.values():
         if appeals.present(w, request, n) and n not in request.refused:
             out.extend(
@@ -246,6 +267,9 @@ def suggestions(w: World) -> list[str]:
     for o in w.civic.orders:
         if o.town == p.town and n not in o.support + o.opposition:
             out += ["support " + o.person, "oppose " + o.person]
+    spring = w.economy.land[p.town].resources["water"]
+    if spring.stock < spring.limit // 4 and not w.civic.service.get("water " + p.town):
+        out.append("reserve water" if w.civic.leaders[p.town] == n else "petition water")
     if p.hunger:
         out.append("eat" if p.inventory.get("food", 0) else "buy 1 food")
     if nearby(w):
@@ -268,6 +292,16 @@ def inquiry(w: World, text: str) -> str:
             ", ".join(f"{k} costs {v}" for k, v in w.economy.markets[p.town].prices.items())
             or "No prices posted yet."
         )
+    if "water" in lower or "spring" in lower:
+        if p.away or p.name in w.travel:
+            raise Invalid("You cannot inspect the spring from here.")
+        pool = w.economy.land[p.town].resources["water"]
+        rule = (
+            "Drinking water takes priority."
+            if w.civic.service.get("water " + p.town)
+            else "Work draws first. You can petition for water."
+        )
+        return f"The spring holds {pool.stock} of {pool.limit} measures. {rule}"
     if "roof" in lower or "shelter" in lower:
         roof = w.economy.assets.get(p.home + " roof")
         if not roof or p.away or p.name in w.travel or roof.town != p.town:
@@ -290,6 +324,8 @@ def inquiry(w: World, text: str) -> str:
                 "rumour": "What I have heard",
                 "rumor": "What I have heard",
                 "hearing": "Local hearings",
+                "inherit": "Inheritance claims",
+                "estate": "Inheritance claims",
                 "request": "Open requests",
                 "family": "My household",
                 "owe": "Commitments",

@@ -76,6 +76,8 @@ def _situation(w: World) -> None:
     t = p.town
     stores = w.economy.stock[t + " market"]
     topics = {
+        "water": w.economy.land[t].resources["water"].stock
+        < w.economy.land[t].resources["water"].limit // 4,
         "food": stores.get("food", 0) < 15,
         "road": w.blocked.get("road", 0) > w.day,
         "parts": stores.get("parts", 0) < 1,
@@ -92,7 +94,9 @@ def _situation(w: World) -> None:
                 if item == "road"
                 else f"The market stall for {item} is almost bare. The next delivery could take days."
             )
-            w.emit(n, "shortage", text, until=w.at + DAY)
+            if item == "water":
+                text = "The spring is below a quarter. Workshops and fields compete with households for drinking water."
+            w.emit(n, "shortage", text, until=w.at + DAY, urgent=item == "water")
 
 
 def _day(w: World, ask: Ask) -> None:
