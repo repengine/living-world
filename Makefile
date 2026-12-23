@@ -42,3 +42,7 @@ region:
 .PHONY: life
 life:
 	@$(P) -m living_world.societies.life $(ARGS)
+
+.PHONY: community
+community:
+	@$(P) -m living_world.societies.communities $(ARGS)

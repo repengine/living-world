@@ -56,3 +56,14 @@ player choice. Use isolated loopback inference without remote fallback. No organ
 D27 is the only subscription path. Require offline, model, month and browser acceptance first.
 Use one Luna worker and a single allocation across resumes. Stop at ten attempts, one additional
 weekly point, one simulated day or any integrity or telemetry failure. Stop for review.
+
+## Communities
+
+Use [the E-series](COMMUNITIES.md) for generational work. Start separate seeded
+worlds. Every person retains individual authority even during long advances.
+Individual policies may resolve ordinary agreements. Keep difficult deliberation,
+original speech and referee interpretation private and local. Record actual
+decisions, evidence, costs, interrupted actions and lost opportunities. Respect
+the player's choice to remain uninvolved. Never send an E-series job to a
+subscription or use a test double as evidence of model quality. Benchmark before
+the 50-year trial, with a resumable twelve-hour ceiling. Preserve all failures.

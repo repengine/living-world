@@ -219,3 +219,10 @@ The [local month and browser trials](docs/acceptance/life-month.md) exposed
 repeated speech across days and confused sources of knowledge. Keep D19
 active and the D27 allocation closed. The local runs establish throughput
 and replay. A separate hybrid measurement is still required for cost acceptance.
+
+[Communities](COMMUNITIES.md) is the independent fifth simulation pass. The previous
+blockade stranded food behind missing tools and skills. Test whether people can
+adapt, cooperate and transmit knowledge, and whether a player can change those
+decisions in time. Keep the fourth-pass reasoning failures visible. A new branch
+uses individual policies for ordinary agreements and private local inference for
+difficult choices and new dialogue. No E-series subscription dispatch is authorized.
