@@ -1,0 +1,20 @@
+# residence|residents in order of lease|board|rent for the week|gathering
+Lark cottage|Ewan Iona Kit Effie|pooled|0|Quay
+Salt steps|Ruan Alys|separate|4|Market
+Slip house|Bess Corin Orla|pooled|0|Quay
+Yard loft|Bran Sela|separate|3|Inn
+South farm|Jon Vera Pip|pooled|5|Market
+Mill lane|Tarn Luz Sol|separate|3|Inn
+Counting house|Mira Cato Nell Yves|pooled|0|Market
+Inn chambers|Fara Dain Anya Ren Una|pooled|0|Inn
+Shrine quarters|Ada Leo Esme Hale|separate|0|Chapel
+West tower|Maud Piers Gret|separate|0|Hall
+Barracks|Levin Wren Nico Jori|separate|0|Lodge
+Granary house|Odo Linn Harri|separate|0|Fair
+Cloth row|Clare Tove|separate|4|Fair
+Orchard house|May Sil Ned|pooled|0|Lodge
+Reed farm|Willa Ari Giles|separate|5|Fair
+Old posting house|Bo Meg Nara Rosa|pooled|0|Lodge
+Smithy court|Hal Ivo|separate|2|Fair
+Weaver cottage|Elin Jo|pooled|0|Hall
+Court chambers|Hugh Fenn Rose Olin|separate|0|Hall

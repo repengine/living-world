@@ -1,0 +1,26 @@
+# professions|work|pay per pair of shifts|vocation|observable service or output|limit
+skipper,fisher,deckhand|Boats|5|fish|catch for the quay|Sea Lark
+net maker|Boats|4|net|mended the fleet nets|Sea Lark
+fish seller|Quay|4|trade|sorted the catch for sale|
+shipwright,apprentice|Yard|5|build|dry dock commission|slip
+sawyer|Yard|4|saw|cut and stacked timber|slip
+designer|Yard|4|service|revised hull drawings|slip
+grower,gardener,farmer,tenant,orchardist|Fields|4|crop|field tending|
+herder|Fields|3|milk|milked and fed the herd|flock
+miller|Mill|5|mill|milled grain|millstone
+merchant,factor,clerk|Exchange|4|trade|reconciled cargo receipts|
+innkeeper,publican|Inn|5|host|prepared rooms|
+cook|Inn|4|cook|cooked the day's meals|oven
+musician|Inn|3|service|played for the house|
+porter|Quay|3|service|unloaded cargo|
+steward,keeper,healer|Chapel|4|service|received callers|
+messenger|Market|3|service|delivered notices|
+captain,recruiter,sergeant,scout,quartermaster,sentry,guard,soldier|Keep|4|guard|completed watch duty|
+grain dealer,draper,wool buyer,salt seller,broker|Arcade|4|trade|checked orders and quotes|
+carter|Fair|4|haul|prepared the road cart|wagon
+smith|Forge|6|smith|shaped iron into spare parts|anvil
+wheelwright|Forge|4|wheel|reconditioned wheel rims|anvil
+baker|Lodge|5|cook|baked loaves|oven
+weaver|Forge|4|weave|finished cloth|
+reeve,copyist,priest,physician|Hall|4|service|received petitioners|
+retired dyer,retired caulker,retired broker,student,traveler||0|home|domestic duties|

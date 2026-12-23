@@ -108,6 +108,9 @@ class Social(Chronicle):
             return True
         return self.send(n, c, source)
 
+    def lodgings(self, n: str) -> str:
+        return self.w.people[n].home
+
     def consent(self, n: str, x: Exchange) -> bool:
         w = self.w
         c = x.terms
@@ -142,14 +145,14 @@ class Social(Chronicle):
             if (
                 not together
                 or q.work not in {"innkeeper", "publican"}
-                or q.place != q.home
+                or q.place != self.lodgings(n)
                 or p.coins < c.price
                 or not c.price
             ):
                 return False
             p.previous_home = p.home
             p.bed = n
-            p.home = q.home
+            p.home = self.lodgings(n)
             p.residence = q.residence
             p.rent = c.price
             p.due_rent = w.at + DAY

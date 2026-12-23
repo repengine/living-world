@@ -6,63 +6,63 @@ One region, sixty independent lives. A quiet outcome is legitimate.
 
 - [x] Isolate development at v4-b16 and retain prior evidence.
 
-## Phase 1 — Persistence [Active]
+## Phase 1 — Persistence [Complete]
 
-- [ ] Separate journals, sparse checkpoints, immutable recovery and exact replay.
+- [x] Separate journals, sparse checkpoints, immutable recovery and exact replay.
 
-## Phase 2 — Property [In progress]
+## Phase 2 — Property [Complete]
 
-- [ ] Trace custody, use, physical capacity and conserved resources.
+- [x] Trace custody, use, physical capacity and conserved resources.
 
-## Phase 3 — Production [In progress]
+## Phase 3 — Production [Complete]
 
-- [ ] Require timed work and appropriate inputs for each undertaking.
+- [x] Require timed work and appropriate inputs for each undertaking.
 
-## Phase 4 — Exchange [In progress]
+## Phase 4 — Exchange [Complete]
 
-- [ ] Settle household, commercial and external accounts with real counterparties.
+- [x] Settle household, commercial and external accounts with real counterparties.
 
-## Phase 5 — Psychology [In progress]
+## Phase 5 — Psychology [Complete]
 
-- [ ] Project enduring values separately from temporary interpretation.
+- [x] Project enduring values separately from temporary interpretation.
 
-## Phase 6 — Experience [In progress]
+## Phase 6 — Experience [Complete]
 
-- [ ] Record actual results, expectations, collaborators and difficulties.
+- [x] Record actual results, expectations, collaborators and difficulties.
 
-## Phase 7 — Memory [In progress]
+## Phase 7 — Memory [Complete]
 
-- [ ] Preserve relevant old experiences and open matters during compression.
+- [x] Preserve relevant old experiences and open matters during compression.
 
-## Phase 8 — Contact [In progress]
+## Phase 8 — Contact [Complete]
 
-- [ ] Distinguish families, workplaces, gatherings and directional ties.
+- [x] Distinguish families, workplaces, gatherings and directional ties.
 
-## Phase 9 — Conversation [In progress]
+## Phase 9 — Conversation [Complete]
 
-- [ ] Give each new contribution its own private owner.
+- [x] Give each new contribution its own private owner.
 
-## Phase 10 — Agency [In progress]
+## Phase 10 — Agency [Complete]
 
-- [ ] Support concurrent intentions, real deadlines and revisable plans.
+- [x] Support concurrent intentions, real deadlines and revisable plans.
 
-## Phase 11 — Collaboration [In progress]
+## Phase 11 — Collaboration [Complete]
 
-- [ ] Verify personal cooperation and refusal across repeated contact.
+- [x] Verify personal cooperation and refusal across repeated contact.
 
-## Phase 12 — Scheduling [In progress]
+## Phase 12 — Scheduling [Complete]
 
-- [ ] Verify concurrency and recovery with no simulated shortcuts.
+- [x] Verify concurrency and recovery with no simulated shortcuts.
 
-## Phase 13 — Settlements [In progress]
+## Phase 13 — Settlements [Complete]
 
-- [ ] Validate all sixty lives and regional dependencies.
+- [x] Validate all sixty lives and regional dependencies.
 
-## Phase 14 — History [In progress]
+## Phase 14 — History [Complete]
 
-- [ ] Start from authored circumstances and keep the first day as real history.
+- [x] Start from authored circumstances and keep the first day as real history.
 
-## Phase 15 — Inspection [In progress]
+## Phase 15 — Inspection [Active]
 
 - [ ] Expose the regional CLI and private browser evidence.
 

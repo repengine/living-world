@@ -51,6 +51,7 @@ class Frame(Protocol):
 
 class Journal[W: Society | Region](Database):
     model: type[W]
+    checkpoint_every = 1
 
     def frame(self, w: W, ask: Ask, workers: int) -> Frame:
         raise NotImplementedError
@@ -79,7 +80,15 @@ class Journal[W: Society | Region](Database):
     def load(self, name: str, rev: int | None = None) -> tuple[int, W]:
         with self.connect() as db:
             row = self.last(db, name, rev)
-            return row["rev"], decode(row, self.model)
+            if row["state"] is not None:
+                return row["rev"], decode(row, self.model)
+            base = db.execute(
+                "SELECT * FROM frames WHERE line=? AND rev<? AND state IS NOT NULL ORDER BY rev DESC LIMIT 1",
+                (name, row["rev"]),
+            ).fetchone()
+            w = decode(base, self.model)
+            self.verify(db, name, w, base["rev"], row["rev"])
+            return row["rev"], w
 
     def fork(self, name: str, new: str, rev: int | None = None) -> None:
         base, w = self.load(name, rev)
@@ -168,7 +177,7 @@ class Journal[W: Society | Region](Database):
                             name,
                             rev + 1,
                             w.at,
-                            encode(w),
+                            encode(w) if done or (rev + 1) % self.checkpoint_every == 0 else None,
                             cmd.model_dump_json(),
                             EVENTS.dump_json(step.events).decode(),
                             json.dumps(answers, sort_keys=True),
@@ -194,20 +203,29 @@ class Journal[W: Society | Region](Database):
     def replay(self, name: str) -> int:
         rev, w = self.load(name, 0)
         with self.connect() as db:
-            for row in db.execute("SELECT * FROM frames WHERE line=? AND rev>0 ORDER BY rev", (name,)):
-                answers = json.loads(row["replies"])
+            return self.verify(db, name, w, rev, self.last(db, name)["rev"])
 
-                step = self.frame(w, self.recorder(w, name, rev, answers, None), 1)
-                step.step(Command.model_validate_json(row["cmd"]))
-                rev += 1
-                if (
-                    answers
-                    or rev != row["rev"]
-                    or digest(w) != row["hash"]
-                    or decode(row, self.model) != w
-                    or step.events != EVENTS.validate_json(row["events"])
-                ):
-                    raise Invalid(f"Replay diverged at {rev}")
+    def verify(self, db: Connection, name: str, w: W, rev: int, end: int) -> int:
+        for row in db.execute(
+            "SELECT * FROM frames WHERE line=? AND rev>? AND rev<=? ORDER BY rev", (name, rev, end)
+        ):
+            answers = json.loads(row["replies"])
+
+            step = self.frame(w, self.recorder(w, name, rev, answers, None), 1)
+            step.step(Command.model_validate_json(row["cmd"]))
+            rev += 1
+            if (
+                answers
+                or rev != row["rev"]
+                or digest(w) != row["hash"]
+                or row["state"] is not None
+                and decode(row, self.model) != w
+                or row["at"] != w.at
+                or step.events != EVENTS.validate_json(row["events"])
+            ):
+                raise Invalid(f"Replay diverged at {rev}")
+        if rev != end:
+            raise Invalid("Missing frame")
         return rev
 
 

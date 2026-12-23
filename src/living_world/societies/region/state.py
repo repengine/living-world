@@ -3,6 +3,8 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
+
 from ...domain import DAY, Invalid, Record, Rules
 from ...mechanics import draw
 from ..model import Memory, Mind, Proposal, Ruling, create
@@ -173,7 +175,7 @@ class Asset(Record):
 
 
 class Region(Record):
-    version: Literal[2] = 2
+    version: int = Field(default=2, ge=2, le=2)
     seed: int
     rules: Rules
     streams: dict[str, int] = {}

@@ -154,6 +154,7 @@ class Session(Life):
         if c.reflection:
             self.emit(n, "reflection", c.reflection, source)
         p.next_review = w.at + (min(c.hours * H, delay(p)) if c.deadline else delay(p))
+        self.consider(n, c, source, causes)
         if c.act == "travel" and c.travel == p.place and c.target and c.speech:
             c = c.model_copy(update={"act": "ask"})
         if c.act == "continue":
@@ -174,9 +175,15 @@ class Session(Life):
         if not ok:
             self.emit(n, "blocked", c.act + " · unavailable or lacks authority", source)
 
+    def consider(self, n: str, c: Choice, source: int, causes: list[int]) -> None:
+        """Version-specific private deliberation after recording the original choice."""
+
+    def recall(self, n: str) -> list[Memory]:
+        return evidence(self.w.people[n])
+
     def resolve(self, choices: dict[str, Choice]) -> None:
         w = self.w
-        frozen = {n: evidence(w.people[n]) for n in choices}
+        frozen = {n: self.recall(n) for n in choices}
         packets = {}
         cache = {}
         for n, c in choices.items():
@@ -277,6 +284,9 @@ class Session(Life):
         else:
             raise Invalid("Unsupported command")
 
+    def boundaries(self) -> list[int]:
+        return []
+
     def step(self, cmd: Command) -> None:
         w = self.w
         if cmd.kind not in ("advance", "wait"):
@@ -284,7 +294,7 @@ class Session(Life):
         else:
             times = [cmd.until, w.next_tick] + [p.task.due for p in w.people.values() if p.task]
             times.extend(x.delivery for x in w.letters if x.status == "sent" and x.delivery > w.at)
-            w.at = min(times)
+            w.at = min(times + self.boundaries())
             for n in w.people:
                 self.finish(n)
             if w.next_tick == w.at:

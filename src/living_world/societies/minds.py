@@ -8,7 +8,9 @@ from .model import Proposal, Ruling, Society
 
 
 class Task(Record):
-    role: Literal["Character", "Faction", "Adjudicator", "Narrator", "Interpreter"]
+    role: Literal[
+        "Character", "Faction", "Adjudicator", "Narrator", "Interpreter", "Reflection", "Memory"
+    ]
     actor: str
     view: str
     question: str
