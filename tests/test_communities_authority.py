@@ -287,7 +287,12 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     delayed = w.model_copy(deep=True)
     delayed.blocked["road"] = 3
     for z in (w, delayed):
-        clock.advance(z, max(z.travel.values()))
+        outward = max(z.travel.values()) - z.at
+        clock.advance(z, z.at + outward)
+        if z is delayed:
+            assert set(z.travel) == {"Ruan", "Alys"}
+            assert all(due == z.at + outward for due in z.travel.values())
+            clock.advance(z, z.at + outward)
         for k in ("Ruan", "Alys"):
             assert z.people[k].home == ("Salt steps" if z is delayed else "Reed farm")
         assert not z.society.lodging

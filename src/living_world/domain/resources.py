@@ -5,6 +5,41 @@ from typing import Literal
 from ..domain import Record
 
 
+class Batch(Record):
+    """One material operation with an identified payer, method and workspace."""
+
+    worker: str
+    skill: str
+    account: str
+    town: str
+    hours: int
+    rank: int
+    improvised: bool
+    detail: str
+    station: str = ""
+    equipment_source: int = 0
+    plot: str = ""
+    price: dict[str, int] = {}
+    inputs: dict[str, int] = {}
+    raw: dict[str, int] = {}
+    outputs: dict[str, int] = {}
+    seed: int = 0
+    grain: int = 0
+
+    def places(self) -> list[str]:
+        return [k for k in (self.plot, self.station) if k]
+
+    def supplies(self) -> dict[str, dict[str, int]]:
+        result = {self.account: self.inputs.copy()}
+        for item, qty in self.price.items():
+            result[self.account][item] = result[self.account].get(item, 0) + qty
+        if self.seed:
+            result[self.town + " seed"] = {"grain": self.seed}
+        if self.grain:
+            result[self.account]["grain"] = self.grain
+        return result
+
+
 class Resource(Record):
     name: str
     location: str
@@ -189,6 +224,7 @@ class Waterworks(Record):
 
 
 class Economy(Record):
+    occupied: dict[str, str] = {}
     version: Literal[1] = 1
     stock: dict[str, dict[str, int]] = {}
     cash: dict[str, int] = {}

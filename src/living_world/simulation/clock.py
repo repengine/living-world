@@ -3,18 +3,25 @@
 from __future__ import annotations
 
 from ..domain.state import DAY, H, Invalid, Task, World, draw
-from . import appeals, economy, freight, kin, plans, politics, provision, social
+from . import activities, appeals, economy, freight, kin, plans, politics, provision, social
 from .decisions import Ask, disabled
 
 
 def travel(w: World, n: str, town: str) -> None:
     p = w.people[n]
-    if n in w.travel or town not in w.towns or town == p.town or w.blocked.get("road", 0) > w.day:
+    if (
+        n in w.travel
+        or n in w.tasks
+        or town not in w.towns
+        or town == p.town
+        or w.blocked.get("road", 0) > w.day
+    ):
         raise Invalid("Choose a reachable destination across the pass.")
     if not p.alive or p.away or n in w.civic.imprisoned:
         raise Invalid("You cannot travel now.")
     hours = 6 + int(w.weather[p.town] in {"rain", "storm", "frost"}) * 2
     provision.depart(w, n)
+    w.departed[n] = w.at
     w.travel[n] = w.at + hours * H
     w.destinations[n] = town
     w.emit(n, "journey", f"{n} leaves for {town}. The road will take {hours} hours.", until=w.travel[n])
@@ -39,18 +46,45 @@ def deliver(w: World, t: Task) -> None:
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
     else:
-        for fn in (appeals.act, politics.perform, economy.perform, social.perform):
+        if t.routine and t.verb == "work":
+            if not provision.output(w, n, t.item, batch=t.batch, charged=t.charged):
+                raise Invalid("The shift could not be completed.")
+            return
+        for fn in (appeals.act, politics.perform):
             if fn(w, n, t.verb, t.item, t.target, t.units):
+                return
+        for method in (economy.perform, social.perform):
+            if method(w, n, t.verb, t.item, t.target, t.units, batch=t.batch, charged=t.charged):
                 return
         raise Invalid("That method needs clarification.")
 
 
+def turn_back(w: World, n: str) -> None:
+    if n not in w.travel or w.destinations[n] == w.people[n].town:
+        raise Invalid("You are not on the outward journey.")
+    elapsed = w.at - w.departed[n]
+    w.destinations[n] = w.people[n].town
+    w.travel[n] = w.at + elapsed
+    w.emit(
+        n,
+        "return journey",
+        f"{n} turns back. Retracing the road will take {elapsed // 60} minutes.",
+        until=w.travel[n],
+    )
+    if not elapsed:
+        _arrival(w, n)
+
+
 def _arrival(w: World, n: str) -> None:
     p = w.people[n]
-    del w.travel[n]
-    dest = w.destinations.pop(n)
-    if w.blocked.get("road", 0) > w.day:
-        w.emit(n, "delay", f"The road to {dest} is blocked. {n} returns to {p.town}.", urgent=True)
+    dest = w.destinations[n]
+    if dest != p.town and w.blocked.get("road", 0) > w.day:
+        w.emit(n, "delay", f"The road to {dest} is blocked. {n} must turn back.", urgent=True)
+        turn_back(w, n)
+        return
+    del w.travel[n], w.destinations[n], w.departed[n]
+    if dest == p.town:
+        w.emit(n, "returned", f"{n} reaches {p.town} again.")
         kin.arrive(w, n)
         return
     p.town = dest
@@ -86,7 +120,7 @@ MINUTES = {
     "teach": 60,
     "care": 60,
     "move": 15,
-    "experiment": 120,
+    "experiment": 180,
 }
 
 
@@ -94,31 +128,19 @@ def begin(w: World, t: Task) -> None:
     """A standing instruction occupies exactly the same span as direct action."""
     n = t.actor
     seconds = t.units * H if t.verb == "rest" else MINUTES.get(t.verb, 1) * 60
-    if t.verb == "petition" and t.item == "delegate":
-        seconds = H
-    if w.edition == "E2" and t.verb == "work":
-        from .production import TOOLS, labor_cost, trade
-
-        p = w.people[n]
-        skill = t.item or trade(p.work)
-        asset = w.economy.assets.get(w.economy.tools.get(n, ""))
-        equipped = bool(
-            asset
-            and asset.town == p.town
-            and asset.owner == n
-            and asset.condition
-            and trade(p.work) == skill
-        )
-        rank = p.skills.get(skill, 0) + int(skill in w.economy.methods.get(n, []))
-        seconds = H * labor_cost(skill, rank, skill in TOOLS and not equipped)
+    if n in w.tasks or n in w.travel:
+        raise Invalid("Finish the current activity first.")
+    seconds = activities.bind(w, t, seconds)
     t.started = w.at
     t.due = w.at + seconds
     t.cause = w.emit(
         n,
         "attempt",
-        f"You set out to {t.verb} {t.item} {t.target}.".replace("  ", " ").replace(" .", "."),
+        f"{'You' if n == w.player else n} {'set' if n == w.player else 'sets'} out to {t.verb} {t.item} {t.target}.".replace(
+            "  ", " "
+        ).replace(" .", "."),
         until=t.due,
-        causes=[t.cause] if t.cause else [],
+        causes=[t.cause, t.agreement],
     )
     w.tasks[n] = t
 
@@ -149,10 +171,19 @@ def _start_order(w: World, t: Task) -> None:
 
 def _execute(w: World, t: Task) -> None:
     w.cause = t.cause
+    activities.release(w, t)
     try:
+        activities.validate(w, t)
         deliver(w, t)
     except Invalid as exc:
-        w.emit(t.actor, "blocked", f"{t.verb} could not go ahead. {exc}", urgent=True)
+        if t.batch:
+            actor = w.people[t.actor]
+            actor.labor = max(0, actor.labor - (t.batch.hours - t.charged))
+        event = w.emit(t.actor, "blocked", f"{t.verb} could not go ahead. {exc}", urgent=True)
+        if t.agreement and t.verb == "contribute":
+            offer = social.find(w, t.actor, t.target)
+            if offer and offer.accepted == t.agreement:
+                offer.impediments[t.actor] = event
     finally:
         w.cause = 0
 
@@ -300,7 +331,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             if w.travel[n] == at:
                 _arrival(w, n)
         for n in sorted(w.tasks.copy()):
-            if w.tasks[n].due == at:
+            if n in w.tasks and w.tasks[n].due == at:
                 _execute(w, w.tasks.pop(n))
         for o in list(w.orders):
             if o.due == at:

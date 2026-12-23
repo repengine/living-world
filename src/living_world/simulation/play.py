@@ -309,7 +309,7 @@ def suggestions(w: World) -> list[str]:
     if p.away:
         return ["return"]
     if n in w.travel:
-        return ["turn back"]
+        return ["turn back"] if w.destinations[n] != p.town else []
     if n in w.tasks:
         return ["interrupt", "cancel"]
     if w.civic.army and politics.in_reach(w, n, w.civic.army):
@@ -783,7 +783,17 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         elif low.startswith("in ") and "," in text:
             delay, body = text.split(",", 1)
             order = parse(w, body.strip(), cmd.target, ask)
-            if order.verb not in {"work", "eat", "rest", "repair", "buy", "fulfill", "give"}:
+            if order.verb not in {
+                "work",
+                "contribute",
+                "answer",
+                "eat",
+                "rest",
+                "repair",
+                "buy",
+                "fulfill",
+                "give",
+            }:
                 raise Invalid("Name familiar work, food, repairs, purchases or an explicit transfer.")
             order.scheduled = True
             order.due = w.at + duration(delay[3:])
@@ -804,25 +814,20 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         clock.advance(w, w.at + 8 + len(text.split()) // 2, ask)
     elif cmd.kind == "action":
         if low == "turn back" and n in w.travel:
-            del w.travel[n], w.destinations[n]
-            w.emit(n, "returned", f"You turn back toward {p.town}.")
+            clock.turn_back(w, n)
+            if n in w.travel:
+                clock.advance(w, w.travel[n], ask)
         elif low in {"interrupt", "cancel"}:
             if n not in w.tasks:
                 raise Invalid("Nothing is in progress.")
-            task = w.tasks.pop(n)
-            if low == "interrupt":
-                if n in w.suspended:
-                    w.tasks[n] = task
-                    raise Invalid("Finish your earlier interrupted task or cancel this one.")
-                task.due -= w.at
-                w.suspended[n] = task
+            from . import activities
+
+            task = activities.stop(w, n, suspend=low == "interrupt")
             w.emit(n, "interruption", f"You {low} your work.", causes=[task.cause])
         elif low == "resume":
-            if n in w.travel or n in w.tasks or n not in w.suspended:
-                raise Invalid("No interrupted work is available.")
-            task = w.suspended.pop(n)
-            task.due += w.at
-            w.tasks[n] = task
+            from . import activities
+
+            task = activities.resume(w, n)
             clock.advance(w, task.due, ask)
         else:
             parts = (

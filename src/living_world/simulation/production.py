@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 from ..domain.accounts import consume, increase, inventory, make, transfer
-from ..domain.resources import Asset, Field, Resource, Territory
+from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, World
 from ..mechanics import attempt
 
@@ -82,6 +82,7 @@ def can_work(w: World, n: str) -> bool:
         and p.age >= 12
         and p.health > 15
         and p.labor > 0
+        and n not in w.tasks
         and n not in w.travel
         and n not in w.civic.imprisoned
     )
@@ -259,6 +260,7 @@ def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> N
     tool = e.assets.get(name)
     if (
         not tool
+        or name in e.occupied
         or tool.tool == "roof"
         or tool.town != p.town
         or tool.condition >= tool.original
@@ -360,6 +362,7 @@ def plot_for(w: World, n: str, requested: str = "", account: str = "") -> tuple[
         (name, pad)
         for name, pad in w.economy.fields.items()
         if pad.town == p.town
+        and name not in w.economy.occupied
         and pad.tended_day != w.day
         and (not requested or name == requested)
         and (not account or account == p.town + " market" or pad.owner == account)
@@ -409,7 +412,32 @@ def defer_watering(w: World, n: str, field: Field, draw: int) -> bool:
     return True
 
 
-def tend(w: World, n: str, account: str, rank: int, requested: str, *, routine: bool = False) -> int:
+def supplied(w: World, b: Batch) -> bool:
+    return all(
+        inventory(w, account).get(k, 0) >= v
+        for account, items in b.supplies().items()
+        for k, v in items.items()
+    )
+
+
+def seed_cost(w: World, account: str, field: Field, rank: int) -> tuple[int, int]:
+    town = field.town
+    saved = w.economy.stock[town + " seed"].get("grain", 0) if account == town + " market" else 0
+    grain = inventory(w, account).get("grain", 0)
+    amount = 3 * min(1 + rank // 2, field.strips - field.sown, (saved + grain) // 3)
+    return min(saved, amount), max(0, amount - saved)
+
+
+def tend(
+    w: World,
+    n: str,
+    account: str,
+    rank: int,
+    requested: str,
+    *,
+    routine: bool = False,
+    seed_budget: tuple[int, int] | None = None,
+) -> int:
     selected = plot_for(w, n, requested, account)
     if not selected:
         return -1
@@ -423,16 +451,14 @@ def tend(w: World, n: str, account: str, rank: int, requested: str, *, routine: 
     handled = 0
     if season == "spring" and field.sown < field.strips:
         seed = town + " seed"
-        saved = e.stock[seed].get("grain", 0) if account == market else 0
-        grain = inventory(w, account).get("grain", 0)
-        strips = min(1 + rank // 2, field.strips - field.sown, (saved + grain) // 3)
-        if strips <= 0:
+        from_store, from_sack = seed_budget or seed_cost(w, account, field, rank)
+        strips = (from_store + from_sack) // 3
+        if strips <= 0 or strips > field.strips - field.sown:
             return -1
-        from_store = min(saved, strips * 3)
         if from_store:
             consume(w, seed, "grain", from_store)
-        if from_store < strips * 3:
-            consume(w, account, "grain", strips * 3 - from_store)
+        if from_sack:
+            consume(w, account, "grain", from_sack)
         field.sown += strips
         field.rotation = w.day // YEAR
         w.emit(
@@ -501,16 +527,15 @@ def labor_cost(skill: str, rank: int, improvised: bool) -> int:
     return (2 if skill in {"gather", "hearth"} else 4) + int(improvised)
 
 
-def produce(
-    w: World, n: str, skill: str, account: str, *, routine: bool = False, requested: str = ""
-) -> int:
-    """Return hours actually worked, zero on infeasible routine. Failure never commits inputs."""
+def plan(w: World, n: str, skill: str, account: str, requested: str = "") -> Batch | None:
+    """Quote one feasible batch without spending stock, time, money or randomness."""
     e = w.economy
     p = w.people[n]
     town = p.town
     if skill not in TASKS or skill == "home" or not can_work(w, n):
-        return 0
-    tool = e.assets.get(e.tools.get(n, ""))
+        return None
+    station = e.tools.get(n, "")
+    tool = e.assets.get(station)
     equipped = bool(
         tool and tool.condition and tool.owner == n and tool.town == town and trade(p.work) == skill
     )
@@ -537,11 +562,16 @@ def produce(
             equipped = True
             price = {"wood": 5}
         if equipped:
+            station = workshop
             tool = shared_tool
+    if not equipped:
+        station = ""
+    if station and station in e.occupied:
+        return None
     improvised = skill in TOOLS and not equipped
     hours = labor_cost(skill, rank, improvised)
     if p.labor < hours:
-        return 0
+        return None
     weather = w.weather[town]
     res = e.land[town].resources
     inv = inventory(w, account)
@@ -549,30 +579,38 @@ def produce(
     raw: dict[str, int] = {}
     outputs: dict[str, int] = {}
     detail = skill
+    plot = ""
+    seed = grain = 0
     if skill == "till":
-        if tend(w, n, account, rank // 2 if improvised else rank, requested, routine=routine) < 0:
-            return 0
+        chosen = plot_for(w, n, requested, account)
+        if not chosen:
+            return None
+        plot, field = chosen
+        if w.season == "spring" and field.sown < field.strips:
+            seed, grain = seed_cost(w, account, field, rank // 2 if improvised else rank)
+            if not seed + grain:
+                return None
     elif skill == "fish":
         if weather == "storm":
-            return 0
+            return None
         fish = min(
             max(0, res["fish"].stock - res["fish"].limit // 5) // 6,
             (7 + 2 * rank) if equipped else (2 + rank),
         )
         if not fish:
-            return 0
+            return None
         raw["fish"] = outputs["fish"] = fish
     elif skill == "graze":
         herd = res["herd"].stock
         if herd < 2:
-            return 0
+            return None
         raw = {"pasture": 4, "water": 2}
         outputs = {"food": min(herd, 4 + 2 * rank) if equipped else 3, "wool": 1}
     elif skill == "chop":
         wood = res["wood"]
         amount = min((8 + rank) if equipped else 3 + rank, max(0, wood.stock - wood.limit // 6) // 3)
         if amount < 2:
-            return 0
+            return None
         raw["wood"] = amount
         outputs = {"wood": amount // 2, "fuel": amount - amount // 2}
     elif skill == "mine":
@@ -588,12 +626,12 @@ def produce(
     elif skill in {"grind", "bake", "hearth"}:
         food_batch = recipe(skill, rank, equipped, inv)
         if not food_batch:
-            return 0
+            return None
         inputs, outputs, raw, detail = food_batch
     elif skill == "gather":
         found = min(2 + int(rank >= 2), max(0, res["wild"].stock - 40) // 4)
         if not found:
-            return 0
+            return None
         raw["wild"] = found
         outputs = {"food": found}
     elif skill == "build":
@@ -608,6 +646,92 @@ def produce(
             outputs = {"scrap": 1}
     if any(inv.get(k, 0) < v for k, v in inputs.items()) or any(
         res[k].stock < v for k, v in raw.items() if k != "water"
+    ):
+        return None
+    return Batch(
+        worker=n,
+        town=town,
+        account=account,
+        skill=skill,
+        rank=rank,
+        hours=hours,
+        station=station,
+        equipment_source=tool.source if station and tool else 0,
+        plot=plot,
+        seed=seed,
+        grain=grain,
+        price=price,
+        improvised=improvised,
+        inputs=inputs,
+        raw=raw,
+        outputs=outputs,
+        detail=detail,
+    )
+
+
+def produce(
+    w: World,
+    n: str,
+    skill: str,
+    account: str,
+    *,
+    routine: bool = False,
+    requested: str = "",
+    batch: Batch | None = None,
+    charged: int = 0,
+) -> int:
+    """Commit the agreed batch at completion, rechecking control, presence and scarce inputs."""
+    b = batch or plan(w, n, skill, account, requested)
+    if not b or (b.worker, b.account, b.skill) != (n, account, skill):
+        return 0
+    p = w.people[n]
+    e = w.economy
+    town = p.town
+    weather = w.weather[town]
+    hours = b.hours
+    if (
+        not can_work(w, n)
+        or p.labor < hours - charged
+        or b.town != town
+        or skill == "fish"
+        and weather == "storm"
+    ):
+        return 0
+    if any(site in e.occupied for site in b.places()) or not supplied(w, b):
+        return 0
+    price = b.price
+    tool = e.assets.get(b.station)
+    workshop = town + " " + skill
+    if b.station:
+        if price:
+            if tool and tool.condition:
+                return 0
+        elif (
+            not tool
+            or tool.condition <= 0
+            or tool.town != town
+            or tool.source != b.equipment_source
+            or tool.owner != (town if b.station == workshop else n)
+        ):
+            return 0
+    equipped = bool(b.station)
+    rank, improvised = b.rank, b.improvised
+    raw, inputs, outputs, detail = b.raw, b.inputs, b.outputs, b.detail
+    res = e.land[town].resources
+    if any(res[k].stock < v for k, v in raw.items() if k != "water"):
+        return 0
+    if (
+        skill == "till"
+        and tend(
+            w,
+            n,
+            account,
+            rank // 2 if improvised else rank,
+            b.plot,
+            routine=routine,
+            seed_budget=(b.seed, b.grain),
+        )
+        < 0
     ):
         return 0
     if "water" in raw and not process_water(w, town, skill, raw["water"]):
@@ -643,7 +767,7 @@ def produce(
         consume(w, account, k, v)
     for k, v in outputs.items():
         make(w, account, k, v)
-    p.labor -= hours
+    p.labor -= hours - charged
     if tool and equipped:
         tool.condition = max(
             0, tool.condition - 1 - int(weather == "storm" and skill in {"chop", "till", "haul"})

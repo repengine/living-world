@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid
 from ..domain.invariants import ADULT, FAMILY
+from ..domain.resources import Batch
 from ..domain.ties import Offer, Report, bond, bounded, remember
 from ..mechanics import draw
 from . import kin
@@ -189,7 +190,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
     remember(q, w.at, event, "report", f"{n} reported {a.kind} by {subject}.", n)
 
 
-def _find(w: World, n: str, k: str) -> Offer | None:
+def find(w: World, n: str, k: str) -> Offer | None:
     return next((a for a in w.society.offers if {n, k} == {a.actor, a.target}), None)
 
 
@@ -197,7 +198,7 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
     from .production import TASKS
 
     p, q = w.people[n], w.people[k]
-    if _find(w, n, k) or p.refusal_until.get(k, 0) > w.day:
+    if find(w, n, k) or p.refusal_until.get(k, 0) > w.day:
         raise Invalid("An existing request or refusal still stands")
     if kind in FAMILY and not kin.eligible(w, n, k, kind, item):
         raise Invalid("Not an eligible family arrangement")
@@ -259,7 +260,7 @@ def _ready(w: World, n: str) -> bool:
 
 
 def _response(w: World, n: str, k: str, accept: bool) -> None:
-    a = _find(w, n, k)
+    a = find(w, n, k)
     if not a or a.accepted or w.day >= a.expires:
         raise Invalid("No current invitation")
     if n == a.actor and not accept:
@@ -401,10 +402,10 @@ def _supper(w: World, n: str, a: Offer) -> str:
     return f"{cook} used one fuel and {donor}'s grain. {donor} got one portion and {cook} got {portions - 1}."
 
 
-def _contribute(w: World, n: str, k: str, verb: str) -> None:
+def _contribute(w: World, n: str, k: str, verb: str, batch: Batch | None, charged: int) -> None:
     from . import economy
 
-    a = _find(w, n, k)
+    a = find(w, n, k)
     if not a or not a.accepted or w.day > a.due or n in a.contributions or a.town != w.people[n].town:
         raise Invalid("No outstanding joint work")
     if a.kind == "pledge" and verb == "fulfill" and a.actor == n:
@@ -414,7 +415,7 @@ def _contribute(w: World, n: str, k: str, verb: str) -> None:
         if a.item == "supper":
             text = _supper(w, n, a)
         else:
-            if not economy.perform(w, n, "work", a.item, "", 1):
+            if not economy.perform(w, n, "work", a.item, "", 1, batch=batch, charged=charged):
                 raise Invalid("No such productive task")
             text = f"{n} did {a.item} work on the shared project."
         a.contributions[n] = w.emit(
@@ -474,7 +475,17 @@ VERBS = {
 }
 
 
-def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
+def perform(
+    w: World,
+    n: str,
+    verb: str,
+    item: str,
+    target: str,
+    units: int,
+    *,
+    batch: Batch | None = None,
+    charged: int = 0,
+) -> bool:
     if verb not in VERBS:
         return False
     p = w.people[n]
@@ -519,7 +530,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         elif verb == "aid":
             _repay(w, n, target, item or "food", units)
         elif verb in {"fulfill", "contribute"}:
-            _contribute(w, n, target, verb)
+            _contribute(w, n, target, verb, batch, charged)
         elif verb in {"accept", "decline"}:
             _response(w, n, target, verb == "accept")
         else:
@@ -681,7 +692,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             for k in neighbors
             if w.people[k].age >= 12
             and (p.home == w.people[k].home or k in p.bonds)
-            and not _find(w, n, k)
+            and not find(w, n, k)
             and p.refusal_until.get(k, 0) <= w.day
             and p.reputation.get(k, 0) + min(100, p.hunger * 30) > 0
         ]
@@ -726,7 +737,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             b
             and b.trust > 25
             and p.refusal_until.get(p.partner, 0) <= w.day
-            and not _find(w, n, p.partner)
+            and not find(w, n, p.partner)
         ):
             for ward in w.people[p.partner].children:
                 if kin.eligible(w, n, p.partner, "adopt", ward) and p.traits.get("empathy", 50) > 65:
@@ -739,7 +750,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             kin.eligible(w, n, p.partner, "family")
             and _family_interest(w, n) > 0
             and p.refusal_until.get(p.partner, 0) <= w.day
-            and not _find(w, n, p.partner)
+            and not find(w, n, p.partner)
             and draw(w, "family plans", 100) <= _family_interest(w, n)
         ):
             perform(w, n, "family", "", p.partner, 1)
@@ -749,7 +760,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
         for k in neighbors
         if w.people[k].age >= 12
         and p.refusal_until.get(k, 0) <= w.day
-        and not _find(w, n, k)
+        and not find(w, n, k)
         and p.reputation.get(k, 0) >= -10
     ]
     if not available:

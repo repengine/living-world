@@ -10,7 +10,7 @@ from ..domain import Conflict as Conflict
 from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
-from .resources import Economy
+from .resources import Batch, Economy
 from .ties import Identity, Society
 
 TOWNS = ("Greyhaven", "Alderwick")
@@ -178,6 +178,13 @@ class Task(Record):
     started: int = 0
     cause: int = 0
     scheduled: bool = False
+    routine: bool = False
+    town: str = ""
+    agreement: int = 0
+    elapsed: int = 0
+    charged: int = 0
+    batch: Batch | None = None
+    obstacle: str = ""
 
 
 class Appeal(Record):
@@ -216,6 +223,7 @@ class World(Record):
     blocked: dict[str, int] = {}
     travel: dict[str, int] = {}
     destinations: dict[str, str] = {}
+    departed: dict[str, int] = {}
     tasks: dict[str, Task] = {}
     suspended: dict[str, Task] = {}
     watches: list[str] = []
@@ -380,6 +388,8 @@ class World(Record):
             or any(not 0 < event <= self.serial for event in self.civic.sentences.values())
             or (self.civic.army is not None and self.civic.army.due <= self.at)
             or self.travel.keys() != self.destinations.keys()
+            or any(n not in self.travel or start > self.at for n, start in self.departed.items())
+            or bool(self.tasks.keys() & self.travel.keys())
             or any(t <= self.at for t in self.travel.values())
             or any(t.actor != n or t.due <= self.at for n, t in self.tasks.items())
             or any(

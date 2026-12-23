@@ -103,6 +103,10 @@ def totals(w: World) -> dict[str, int]:
     stock: Counter[str] = Counter()
     for p in w.people.values():
         stock.update(p.inventory)
+    for t in w.tasks.values():
+        if t.batch:
+            for goods in t.batch.supplies().values():
+                stock.update(goods)
     for store in w.economy.stock.values():
         stock.update(store)
     for lot in w.economy.freight:
@@ -119,6 +123,25 @@ def totals(w: World) -> dict[str, int]:
 
 def verify(w: World) -> None:
     e = w.economy
+    occupied: dict[str, str] = {}
+    for n, task in w.tasks.items():
+        if not (order := task.batch):
+            continue
+        if (
+            order.worker != n
+            or order.account not in w.people
+            and order.account not in e.stock
+            or order.hours < 1
+            or task.charged > order.hours
+            or any(amount <= 0 for receipt in order.supplies().values() for amount in receipt.values())
+        ):
+            raise Invalid("Invalid work order")
+        for site in order.places():
+            if site in occupied:
+                raise Invalid("Workspace already in use")
+            occupied[site] = n
+    if occupied != e.occupied:
+        raise Invalid("Unaccounted workspace")
     if w.people.keys() & (e.stock.keys() | e.cash.keys() | w.treasury.keys()):
         raise Invalid("A private purse cannot also be an institutional account")
     if any(x < 0 for x in (*e.cash.values(), *w.treasury.values())) or any(

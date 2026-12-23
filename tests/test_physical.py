@@ -114,3 +114,129 @@ def test_warning_does_not_cross_confrontations() -> None:
     assert w.civic.army and not w.civic.army.warned
     play.step(w, Command(kind="wait", until=w.at + 60), disabled)
     assert w.people["Ruan"].health >= 1 and w.people["Ruan"].alive
+
+
+def test_direct_joint_and_ordered_gathering_share_execution(tmp_path: Path) -> None:
+    from living_world.simulation import social
+
+    db = Ledger(tmp_path)
+    w = opening()
+    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
+    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    agreement = w.society.offers[0]
+    db.start("root", w)
+    result = {}
+    for branch in ("direct", "joint", "ordered"):
+        db.enter("root", branch, actor="Alys")
+        text = "work gather" if branch == "direct" else "contribute Ruan"
+        if branch == "ordered":
+            db.run(branch, Command(kind="order", text="in 1 minute, " + text))
+            _, before = db.run(branch, Command(kind="wait", until=60 + 2 * H - 1))
+            assert before.tasks["Alys"].agreement == agreement.accepted
+            assert before.people["Alys"].inventory == w.people["Alys"].inventory
+            command = Command(kind="wait", until=60 + 2 * H)
+        else:
+            command = Command(kind="action", text=text)
+        rev, after = Ledger(tmp_path).run(branch, command)
+        assert after.at == 2 * H + (60 if branch == "ordered" else 0)
+        assert db.replay(branch) == rev
+        p = after.people["Alys"]
+        result[branch] = (p.labor, p.inventory)
+        assert ("Alys" in after.society.offers[0].contributions) == (branch != "direct")
+    assert result["direct"] == result["ordered"] == result["joint"]
+
+
+def test_material_hold_interrupt_cancel_and_release(tmp_path: Path) -> None:
+    from living_world.domain import accounts
+    from living_world.domain.state import Task
+    from living_world.simulation import activities, clock, production
+
+    db = Ledger(tmp_path)
+    w = opening()
+    shop = "Greyhaven market"
+    stock = w.economy.stock[shop]
+    initial = accounts.totals(w)
+    before = stock["wood"]
+    db.start("root", w)
+    db.enter("root", "shift", actor="Bess")
+    db.run("shift", Command(kind="order", text="in 1m, work build"))
+    _, partial = db.run("shift", Command(kind="wait", until=H + 60))
+    assert accounts.totals(partial) == initial
+    assert partial.economy.stock[shop]["wood"] == before - 2
+    assert "Bess tools" in partial.economy.occupied and not partial.economy.work
+    assert not production.plan(partial, "Bess", "build", shop)
+    assert not partial.economy.days_worked
+    db.fork("shift", "stop")
+    _, cancelled = db.run("stop", Command(kind="action", text="cancel"))
+    assert accounts.totals(cancelled) == initial and cancelled.economy.stock[shop]["wood"] == before
+    assert not cancelled.tasks and not cancelled.economy.occupied
+    assert cancelled.people["Bess"].labor == 7
+    _, paused = Ledger(tmp_path).run("shift", Command(kind="action", text="interrupt"))
+    assert not paused.economy.occupied and paused.people["Bess"].labor == 7
+    assert paused.suspended["Bess"].due == 3 * H
+    copy = paused.model_copy(deep=True)
+    accounts.consume(copy, shop, "wood", before)
+    with pytest.raises(Invalid, match="materials"):
+        activities.resume(copy, "Bess")
+    assert "Bess" in copy.suspended and not copy.economy.occupied
+    revision, done = db.run("shift", Command(kind="action", text="resume"))
+    assert done.people["Bess"].labor == 4 and done.economy.work["build"] == 4
+    assert done.economy.stock[shop]["wood"] == before - 2 and done.at == 4 * H + 60
+    assert db.replay("shift") == revision and db.replay("stop") == 1
+    for cause in ("death", "arrest", "wear"):
+        z = partial.model_copy(deep=True)
+        if cause == "death":
+            kin.death(z, "Bess", "wounds")
+        elif cause == "arrest":
+            politics.hold(z, "Bess", z.serial)
+        else:
+            z.economy.assets["Bess tools"].condition = 0
+            clock.advance(z, z.tasks["Bess"].due)
+            assert z.events[-1].kind == "blocked"
+        assert not z.tasks and not z.economy.occupied and z.economy.stock[shop]["wood"] == before
+        z.check()
+    z = opening()
+    a = z.people["Ruan"]
+    a.skills["bake"] = 2
+    z.people["Alys"].skills["bake"] = 2
+    order = production.plan(z, "Ruan", "bake", shop)
+    assert order and order.station == z.towns[0] + " bake"
+    clock.begin(z, Task(actor="Ruan", verb="work", item="bake", batch=order, routine=True))
+    assert not production.plan(z, "Alys", "bake", shop)
+    z.check()
+
+
+def test_changed_agreement_and_personal_water_timing() -> None:
+    from living_world.domain.state import Task
+    from living_world.simulation import appeals, clock, social
+
+    w = opening()
+    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
+    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    t = Task(actor="Alys", verb="contribute", target="Ruan")
+    clock.begin(w, t)
+    old = w.society.offers.pop()
+    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
+    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    clock.advance(w, t.due)
+    assert w.society.offers[0].accepted != old.accepted and not w.society.offers[0].contributions
+    assert not w.economy.work and w.events[-1].kind == "blocked"
+    w.check()
+    for action in ["answer 1 water Ewan", "carry 1 water Ewan"]:
+        w = opening()
+        play.enter(w, "Mira", "")
+        appeals.open_request(w, "Ewan", "water", 1, "Mira")
+        act(w, action)
+        assert w.at == H and w.economy.jar["Ewan"] == 1 and w.people["Mira"].labor == 7
+
+
+def test_turn_back_retraces_only_the_road_already_travelled(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    db.start("root", opening())
+    db.enter("root", "road", visitor="Kestrel")
+    db.run("road", Command(kind="order", text="in 30 minutes, work gather"))
+    _, road = db.run("road", Command(kind="action", text="travel Alderwick"))
+    assert road.at == H // 2 and road.departed["Kestrel"] == 0
+    rev, back = Ledger(tmp_path).run("road", Command(kind="action", text="turn back"))
+    assert back.at == H and not back.travel and not back.departed
+    assert back.people["Kestrel"].town == "Greyhaven" and db.replay("road") == rev

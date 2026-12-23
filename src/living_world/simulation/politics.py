@@ -140,10 +140,6 @@ def succession(w: World, n: str, event: int) -> None:
             )
         else:
             c.custody[key] = w.society.estates.get(n, "")
-    w.travel.pop(n, None)
-    w.destinations.pop(n, None)
-    w.tasks.pop(n, None)
-    w.suspended.pop(n, None)
     c.imprisoned.pop(n, None)
     c.sentences.pop(n, None)
     w.appeals.pop(n, None)
@@ -1104,7 +1100,10 @@ def hold(w: World, n: str, source: int) -> None:
     c = w.civic
     c.imprisoned[n] = w.at + DAY
     c.sentences[n] = source
-    if task := w.tasks.pop(n, None):
+    if n in w.tasks:
+        from .activities import stop
+
+        task = stop(w, n)
         w.emit(
             n,
             "interruption",

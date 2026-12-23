@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
-from ..domain.resources import Field, Home
+from ..domain.resources import Batch, Field, Home
 from ..domain.state import Invalid, World
 from . import freight, production, survival, water
 from .exchange import claim, spot
@@ -52,13 +52,24 @@ def decay(stores: dict[str, int], capacity: int, losses: dict[str, int], day: in
     return lost
 
 
-def output(w: World, n: str, skill: str, *, routine: bool = True, requested: str = "") -> int:
+def output(
+    w: World,
+    n: str,
+    skill: str,
+    *,
+    routine: bool = True,
+    requested: str = "",
+    batch: Batch | None = None,
+    charged: int = 0,
+) -> int:
     """One employer-paid shift. Additional private work uses the worker's own ingredients."""
     e = w.economy
     p = w.people[n]
     town = p.town
     key = town + " market"
-    hours = production.produce(w, n, skill, key, routine=routine, requested=requested)
+    hours = production.produce(
+        w, n, skill, key, routine=routine, requested=requested, batch=batch, charged=charged
+    )
     if not hours:
         return 0
     payer = town if skill == "guard" else key

@@ -1,0 +1,127 @@
+"""Binding, reservation and release for work that occupies the simulation clock."""
+
+from __future__ import annotations
+
+from ..domain import Invalid
+from ..domain.accounts import increase, inventory
+from ..domain.state import H, Task, World
+from . import economy, production, social
+
+
+def reserve(w: World, t: Task) -> None:
+    """Supplies in a task remain part of the balance sheet but cannot be spent twice."""
+    b = t.batch
+    if not b:
+        return
+    if any(k in w.economy.occupied for k in b.places()):
+        raise Invalid("Someone is using the required workspace.")
+    if not production.supplied(w, b):
+        raise Invalid("The agreed materials are unavailable.")
+    for account, items in b.supplies().items():
+        for item, qty in items.items():
+            inventory(w, account)[item] -= qty
+    for place in b.places():
+        w.economy.occupied[place] = t.actor
+
+
+def release(w: World, t: Task) -> None:
+    if b := t.batch:
+        for account, items in b.supplies().items():
+            for item, qty in items.items():
+                increase(inventory(w, account), item, qty)
+        for place in b.places():
+            del w.economy.occupied[place]
+
+
+def stop(w: World, n: str, *, suspend: bool = False) -> Task:
+    if suspend and n in w.suspended:
+        raise Invalid("Finish your earlier interrupted task or cancel this one.")
+    task = w.tasks.pop(n)
+    release(w, task)
+    task.elapsed += w.at - task.started
+    task.due -= w.at
+    # Account for elapsed whole hours once across any number of pauses.
+    # A final cancellation also spends a partly used hour.
+    if task.batch:
+        spent = min(task.batch.hours, (task.elapsed + (0 if suspend else H - 1)) // H)
+        p = w.people[n]
+        p.labor = max(0, p.labor - (spent - task.charged))
+        task.charged = spent
+    if suspend:
+        w.suspended[n] = task
+    return task
+
+
+def resume(w: World, n: str) -> Task:
+    if n in w.travel or n in w.tasks or n not in w.suspended or n in w.civic.imprisoned:
+        raise Invalid("No interrupted work is available.")
+    t = w.suspended[n]
+    if t.town != w.people[n].town:
+        raise Invalid("Return to the place where work began.")
+    validate(w, t)
+    reserve(w, t)
+    t.started = w.at
+    t.due += w.at
+    w.tasks[n] = w.suspended.pop(n)
+    t.cause = w.emit(
+        n,
+        "resumed",
+        f"{n} resumes {t.verb} {t.item}.".replace(" .", "."),
+        until=t.due,
+        causes=[t.cause],
+    )
+    return t
+
+
+def bind(w: World, t: Task, seconds: int) -> int:
+    """Bind the physical operation and its exact terms once, before time passes."""
+    n = t.actor
+    p = w.people[n]
+    t.town = p.town
+    skill = ""
+    field = ""
+    if t.verb == "petition" and t.item == "delegate":
+        return H
+    if t.verb == "answer":
+        appeal = w.appeals.get(t.target)
+        if appeal:
+            t.agreement = appeal.source
+            if appeal.item == "water":
+                return H
+    if t.verb == "contribute":
+        offer = social.find(w, n, t.target)
+        if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
+            t.obstacle = "No outstanding joint work."
+            return seconds
+        t.agreement = offer.accepted
+        if offer.item == "supper":
+            return H if n == offer.actor else 2 * H
+        skill = offer.item
+    if t.verb == "work":
+        skill = t.item or production.trade(p.work)
+        t.item = skill
+        field = t.target
+    if skill:
+        if t.batch is None:
+            t.batch = production.plan(w, n, skill, economy.work_account(w, n, skill), field)
+        if t.batch is None:
+            t.obstacle = "Not enough time, materials or access for this work."
+            return 60
+        reserve(w, t)
+        return t.batch.hours * H
+    return seconds
+
+
+def validate(w: World, t: Task) -> None:
+    if t.obstacle:
+        raise Invalid(t.obstacle)
+    if t.town and t.town != w.people[t.actor].town:
+        raise Invalid("The work was arranged elsewhere.")
+    if t.agreement and t.verb == "contribute":
+        offer = social.find(w, t.actor, t.target)
+        if not offer or offer.accepted != t.agreement or w.day > offer.due:
+            raise Invalid("The project terms no longer apply.")
+    if t.agreement and t.verb == "answer":
+        appeal = w.appeals.get(t.target)
+        if not appeal or appeal.source != t.agreement:
+            raise Invalid("That request has ended.")

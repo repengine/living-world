@@ -148,3 +148,17 @@ its own deadline, Direction rejects negated outcomes, and project tests
 interrupt on both sides of the actual completion. The focused physical,
 political and first playable tests passed 70 cases excluding the HTTP
 client. New browser and full checks follow the work changes.
+
+Work now quotes a batch before reserving identifiable tools, plots and
+materials. Held goods remain in totals, unavailable for another operation.
+Completion checks the original account, town, equipment, inputs and terms.
+A pause returns the resources and records elapsed work. Resume must obtain
+them again. Death and custody also release them. In seed 42 fixtures, direct,
+joint and ordered gathering each consumed two hours and two labor. Both a
+water request and direct carriage consumed an hour. A replacement agreement
+could not take credit for an earlier attempt. Bess's interrupted shift
+reserved timber, then completed, was cancelled or lost its tool in separate
+branches. The shared bake station excluded a competing worker. A road
+closure now leaves both evacuees traveling until they retrace the road.
+The focused physical and authority cases passed 43 tests. Routine settlement
+work and automated help still require timed execution in this phase.

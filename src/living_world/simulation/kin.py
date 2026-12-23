@@ -654,7 +654,11 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     p.health = p.labor = 0
     p.pregnancy = None
     w.society.lodging.pop(n, None)
-    for table in (w.travel, w.destinations, w.tasks, w.suspended):
+    if n in w.tasks:
+        from .activities import stop
+
+        stop(w, n)
+    for table in (w.travel, w.destinations, w.departed, w.suspended):
         table.pop(n, None)
     w.orders = [o for o in w.orders if o.actor != n]
     kin = _kin(w, n)

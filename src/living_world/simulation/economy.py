@@ -9,7 +9,7 @@ from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
-from ..domain.resources import Field, Home, Market
+from ..domain.resources import Batch, Field, Home, Market
 from ..domain.state import DATA, TOWNS, Invalid, World
 from . import exchange, freight, production, provision, shelter, survival, water
 from .production import can_work as can_work
@@ -300,7 +300,24 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     e.travelers.clear()
 
 
-def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
+def work_account(w: World, n: str, skill: str) -> str:
+    p = w.people[n]
+    if skill == trade(p.work) and w.economy.days_worked.get(n) != w.day:
+        return p.town + " market"
+    return n
+
+
+def perform(
+    w: World,
+    n: str,
+    verb: str,
+    item: str,
+    target: str,
+    units: int,
+    *,
+    batch: Batch | None = None,
+    charged: int = 0,
+) -> bool:
     if verb not in VERBS:
         return False
     if n not in w.people or type(units) is not int or units <= 0:
@@ -325,12 +342,14 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         skill = item or trade(p.work)
         if skill not in production.TASKS or units != 1:
             raise Invalid("Choose a single familiar kind of work")
-        if skill == trade(p.work) and e.days_worked.get(n) != w.day:
-            hours = provision.output(w, n, skill, routine=False, requested=target)
+        if work_account(w, n, skill) != n:
+            hours = provision.output(
+                w, n, skill, routine=False, requested=target, batch=batch, charged=charged
+            )
         elif skill in {"guard", "service", "trade", "haul"}:
             raise Invalid("No further paid shift available")
         else:
-            hours = production.produce(w, n, skill, n, requested=target)
+            hours = production.produce(w, n, skill, n, requested=target, batch=batch, charged=charged)
         if not hours:
             raise Invalid("Not enough time, materials or access for this work")
     elif verb in {"buy", "sell"}:
