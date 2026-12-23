@@ -50,6 +50,13 @@ class Project(Record):
     stage: str = "open"
 
 
+class ShiftMemory(Record):
+    at: int
+    event: int
+    trade: str
+    outcome: str
+
+
 class Person(Record):
     values: str
     wish: str
@@ -80,6 +87,7 @@ class Person(Record):
     contributions: int = 0
     outcome_at: int = 0
     last_result: int = 0
+    shifts: list[ShiftMemory] = []
     last_outcome: str = ""
     missed: int = 0
     interpretation: str = ""

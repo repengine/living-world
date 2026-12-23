@@ -329,3 +329,15 @@ disposable probe without full event replay. There were 713 blocked
 contributions for unavailable work and a large divergence in market cash.
 Investigate these in phases 8–11 and repeat before any scale assessment.
 The control gives no evidence of successful inference or long-run adequacy.
+
+### Phase 5 — Missing and duplicated shifts
+
+The C-series midnight routine used the current profession and most
+recent outcome even on days with no work. It also lost a real second
+experience. Ari completed 182 shifts across 91 days. One recollection is
+now linked to each actual output and its original time and trade. Failed
+work remains an obstacle without adding a completed shift. The ten-day
+test changes profession after one shift and checks that no second
+recollection appears. All 30 C-series and laboratory tests passed offline.
+This correction is to the comparison harness. The shared world must
+also retain each distinct shift, missed commitments and delayed reactions.

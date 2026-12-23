@@ -6,7 +6,7 @@ from ..region.engine import Session
 from ..region.life import market
 from ..region.state import COAST, TOWN, H
 from ..region.views import offline, present
-from .world import Freight, Tender, World
+from .world import Freight, ShiftMemory, Tender, World
 
 
 def transform(w: World, owner: str, inputs: dict[str, int], outputs: dict[str, int]) -> bool:
@@ -335,6 +335,7 @@ class Economy(Session):
         life.outcome_at = w.at
         life.last_result = p.completed_work
         life.last_outcome = text
+        life.shifts.append(ShiftMemory(at=w.at, event=p.completed_work, trade=p.work, outcome=text))
         if wage < due and p.wage_due <= due:
             self.wake(n, "Missed pay", p.completed_work)
 

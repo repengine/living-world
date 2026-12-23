@@ -34,7 +34,10 @@ def test_survey_and_secure_farmer() -> None:
     advance(s, 91 * DAY)
     assert w.people["Giles"].shortfalls and not w.people["Ari"].shortfalls
     assert w.lives["Giles"].earnings < w.lives["Ari"].earnings
-    assert w.lives["Ari"].patterns["farmer"] == 91
+    shifts = [e for e in s.events if e.actor == "Ari" and e.kind == "output"]
+    recollected = [e for e in s.events if e.actor == "Ari" and e.kind == "recollection"]
+    assert w.lives["Ari"].patterns["farmer"] == len(shifts) == 182
+    assert [e.causes for e in recollected] == [[e.number] for e in shifts]
     assert len(w.lives["Ari"].important) <= 16
     assert any("harvested" in e.text for e in s.events)
     assert any(e.kind == "receipt" for e in s.events)
@@ -339,3 +342,24 @@ def test_no_deceased_viewpoint() -> None:
     assert not bool(w.player)
     session.step(Command(kind="enter", actor="Bess"))
     assert w.player == "Bess"
+
+
+def test_one_shift_is_one_experience_even_if_the_worker_changes_trade() -> None:
+    w = opening()
+    s = Day(w)
+    advance(s, 13 * H)
+    n = "Ari"
+    life = w.lives[n]
+    assert len(life.shifts) == 1
+    result = life.shifts[0]
+    w.people[n].work = w.people["Ewan"].work
+    s.remember_day(n)
+    for day in range(1, 11):
+        w.at = day * DAY
+        s.remember_day(n)
+    assert life.patterns == {"farmer": 1}
+    recalled = [m for m in life.important if m.kind == "recollection"]
+    assert len(recalled) == 1 and recalled[0].at == result.at and "farmer" in recalled[0].text
+    s.difficulty(n, "The pass is closed", result.event)
+    s.remember_day(n)
+    assert life.patterns == {"farmer": 1}

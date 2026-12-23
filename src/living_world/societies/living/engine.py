@@ -156,16 +156,16 @@ class Day(People):
 
     def remember_day(self, n: str) -> None:
         w = self.world
-        p = w.people[n]
         life = w.lives[n]
-        if life.last_outcome:
-            summary = f"Day {w.at // DAY} · {life.last_outcome} Balance {p.coins}, food {p.food}."
-            key = self.emit(n, "recollection", summary, life.last_result, remember=False)
-            life.patterns[p.work] = life.patterns.get(p.work, 0) + 1
-            life.important = (
-                life.important
-                + [Memory(at=w.at, event=key, source=n, kind="recollection", text=summary)]
-            )[-16:]
+        for shift in life.shifts:
+            summary = f"Day {shift.at // DAY + 1} · {shift.trade}. {shift.outcome}"
+            key = self.emit(n, "recollection", summary, shift.event, remember=False)
+            life.patterns[shift.trade] = life.patterns.get(shift.trade, 0) + 1
+            life.important = [
+                *life.important,
+                Memory(at=shift.at, event=key, source=n, kind="recollection", text=summary),
+            ][-16:]
+        life.shifts.clear()
 
     def tick(self) -> None:
         w = self.world
