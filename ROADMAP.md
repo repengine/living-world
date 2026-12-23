@@ -29,12 +29,12 @@ may have working code while earlier evidence remains outstanding.
 - [x] Preserve prior requirements and observations at a95cab7 and reproduce the offline audit.
 - [x] Map sources, callers, tests, ownership, known gaps and acceptance obligations. Validate the new roadmap alongside historical ones.
 
-## Phase 1 — Trustworthy comparisons [Active]
+## Phase 1 — Trustworthy comparisons [Complete]
 
-- [ ] Verify actual interventions, settlement boundaries, assistance, population, orders and delivery. Reconcile the journal with independent counts.
-- [ ] Separate attempts, obstacles, completions and lasting effects. Enforce elapsed budgets through failure, resume and final publication.
+- [x] Verify actual interventions, settlement boundaries, assistance, population, orders and delivery. Reconcile the journal with independent counts.
+- [x] Separate attempts, obstacles, completions and lasting effects. Enforce elapsed budgets through failure, resume and final publication.
 
-## Phase 2 — Shared world and history [In progress]
+## Phase 2 — Shared world and history [Active]
 
 - [ ] Extract the population, accounts, shared traits and infrastructure. Give consequential entities stable identities.
 - [ ] Use one application and journal for campaigns, research and historical entry. Protect pending work, immutable branches, retry, death and offline replay.

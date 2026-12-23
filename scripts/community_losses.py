@@ -13,8 +13,8 @@ from living_world.societies.communities.state import World, opening
 class Losses:
     def __init__(self, w: World) -> None:
         self.history = {
-            t: deque([(sum(p.town == t and p.alive for p in w.people.values()), 0)], maxlen=31)
-            for t in w.towns
+            t: deque([(population, w.economy.markets[t].casualties)], maxlen=31)
+            for t, population in w.population().items()
         }
         self.first: dict[str, int] = {}
         self.alerts: list[dict[str, int | str]] = []
@@ -30,7 +30,7 @@ class Losses:
 
     def observe(self, w: World) -> None:
         e = w.economy
-        residents = Counter(p.town for p in w.people.values() if p.alive and not p.away)
+        residents = w.population()
         for t, series in self.history.items():
             total = e.markets[t].casualties
             if not e.land[t].resources["water"].stock:

@@ -314,6 +314,7 @@ def _repay(w: World, n: str, k: str, item: str, units: int, source: int = 0) -> 
         n,
         "pledge kept" if source else "aid",
         text,
+        movement=w.assistance(n, k, item, units),
         audience=[n, k],
         causes=[source, actor.last],
         changes={item: units},

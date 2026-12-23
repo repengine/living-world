@@ -14,12 +14,12 @@ from community_losses import Losses
 
 from living_world.domain import DAY, digest
 from living_world.societies.communities import clock, decisions, freight, politics
-from living_world.societies.communities.journal import Ledger
+from living_world.societies.communities.journal import BENCHMARKS, Ledger
 from living_world.societies.communities.state import Command, World, opening
 
 SEEDS = tuple(range(41, 61))
 HOLDOUT = (107, 233, 381, 613, 907, 1279)
-CHECKPOINTS = (1, 30, 365, 5 * 365, 50 * 365)
+CHECKPOINTS = (*BENCHMARKS, 50 * 365)
 
 
 def metrics(w: World) -> dict[str, object]:
@@ -31,7 +31,9 @@ def metrics(w: World) -> dict[str, object]:
         serial=w.serial,
         people=len(w.people),
         alive=len(active),
-        population=dict(Counter(p.town for p in active)),
+        population=w.population(),
+        away=sum(p.away for p in active),
+        traveling=sum(not p.away and p.name in w.travel for p in active),
         generations=dict(Counter(p.generation for p in active)),
         deaths=w.counters.get("death", 0),
         hunger_deaths=e.hunger_deaths,
@@ -135,10 +137,7 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
                 w.check()
             if w.day % 365 == 0:
                 annual.append(
-                    [
-                        sum(p.alive and not p.away and p.town == t for p in w.people.values())
-                        for t in w.towns
-                    ]
+                    list(w.population().values())
                     + [w.society.births, w.economy.hunger_deaths, w.economy.missed_meals]
                 )
             w.events = []
@@ -175,11 +174,6 @@ def history(a: Ledger, line: str, limit: int) -> None:
             break
         if days <= w.day:
             continue
-        if days == 18250:
-            cost = a.usage(line)["wall_ms"] / 1000
-            projected = cost * days / w.day * max(1, len(w.living()) / 60)
-            if w.day < 1825 or projected >= 43200 or len(set(w.people[n].town for n in w.living())) < 2:
-                raise ValueError("Review population and measured five-year forecast before scaling.")
         rev, w = a.run(line, None if a.pending(line) else Command(kind="advance", until=days * DAY))
         if w.day != days:
             raise ValueError("Recheck pending target.")

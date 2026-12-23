@@ -1,4 +1,4 @@
-"""Register witnessed opportunities on a verified daily replay before comparing four arms."""
+"""Register witnessed opportunities on a verified daily replay before comparing matched arms."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import csv
 import io
 import json
+import zlib
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -21,11 +22,11 @@ from living_world.societies.communities import (
     politics,
     water,
 )
-from living_world.societies.communities.journal import Ledger
-from living_world.societies.communities.state import YEAR, Command, H, Invalid, World
+from living_world.societies.communities.journal import EVENTS, Ledger
+from living_world.societies.communities.state import YEAR, Command, Event, H, Invalid, World
 
 FAMILIES = ("shortage", "access", "project", "authority", "household", "migration")
-ARMS = ("unentered", "routine", "timely", "different")
+ARMS = ("unentered", "routine", "timely", "different", "delayed")
 
 
 @dataclass(frozen=True)
@@ -375,11 +376,32 @@ def horizons(at: int, days: int) -> dict[str, int]:
     return dict(sorted(targets.items(), key=lambda t: t[1]))
 
 
+def intervention(events: list[Event], resident: str, at: int) -> tuple[int, str]:
+    attempts = [e for e in events if e.kind == "attempt" and e.actor == resident]
+    if len(attempts) != 1 or attempts[0].at != at:
+        raise Invalid("Expected exactly one intervention attempt at the registered time.")
+    number = attempts[0].number
+    effects = [e for e in events if number in e.causes]
+    if any(e.kind in {"blocked", "obstacle", "missed order"} for e in effects):
+        return number, "blocked"
+    if any(e.changes.get("unfilled") for e in effects):
+        return number, "partial"
+    # Execution is local to this command. It says nothing about later benefit.
+    return number, "executed" if effects else "pending"
+
+
 def branch(
     a: Ledger, parent: str, line: str, c: Opportunity, arm: str, days: int, resume: bool
 ) -> dict[str, object]:
+    """Accept only a prefix of the registered command stream, including pending work."""
+    if arm not in ARMS or days < 0 or (arm == "delayed" and days == 0):
+        raise Invalid("Unknown study arm or horizon.")
     entered = arm != "unentered"
-    action = {"timely": c.timely, "different": c.different}.get(arm, "")
+    action = {"timely": c.timely, "different": c.different, "delayed": c.timely}.get(arm, "")
+    act_at = c.at + DAY if arm == "delayed" else c.at
+    preview = a.preview(parent, c.at)
+    if preview.base != c.revision or c.resident not in preview.state.living():
+        raise Invalid("Study origin changed.")
     if line not in a.lines():
         if entered:
             a.enter(parent, line, c.resident, at=c.at)
@@ -387,35 +409,96 @@ def branch(
             a.fork(parent, line, at=c.at)
     elif not resume:
         raise Invalid("Branch exists. Use a fresh prefix or resume the exact same plan.")
+    else:
+        a.replay(line)
+    origin = int(preview.advance is not None)
+    rev = origin + int(entered)
     with a.connect() as db:
         if tuple(db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()) != (
             parent,
             c.revision,
         ):
             raise Invalid("Study ancestry changed.")
-        commands = [
-            Command.model_validate_json(r[0])
+        saved = {
+            r["rev"]: Command.model_validate_json(r["cmd"])
             for r in db.execute(
-                "SELECT cmd FROM frames WHERE line=? AND rev>0 AND at>=? ORDER BY rev", (line, c.at)
+                "SELECT rev, cmd FROM frames WHERE line=? AND rev>0 ORDER BY rev", (line,)
             )
-        ]
-    if any(cmd.kind == "action" and cmd.text != action for cmd in commands):
-        raise Invalid("Intervention changed.")
-    _, w = a.load(line)
-    if w.player != (c.resident if entered else ""):
+        }
+        pending = db.execute("SELECT rev, cmd FROM pending WHERE line=?", (line,)).fetchone()
+    if (
+        origin
+        and saved.get(1) != preview.advance
+        or digest(a.load(line, origin)[1]) != digest(preview.state)
+    ):
+        raise Invalid("Study prefix changed.")
+    if entered and saved.get(rev) != Command(kind="enter", target=c.resident):
         raise Invalid("Unexpected viewpoint.")
-    if a.pending(line):
-        _, w = a.run(line, None)
-    if entered and not w.routines:
-        _, w = a.run(line, Command(kind="order", text="authorize routines"))
-    if action and w.at == c.at and not any(cmd.kind == "action" for cmd in commands):
-        _, w = a.run(line, Command(kind="action", text=action))
+    if pending and pending["rev"] != len(saved):
+        raise Invalid("Stale pending work.")
+    _, w = a.load(line, rev)
+    if w.at != c.at or w.player != (c.resident if entered else ""):
+        raise Invalid("Unexpected entry.")
+    serial = w.serial
+    authorized = not entered
+    attempted = False
+    result = "no intervention"
+    attempt_id = 0
+    targets = horizons(c.at, days)
+    while True:
+        expected: Command | None = None
+        if not authorized:
+            expected = Command(kind="order", text="authorize routines")
+        elif w.people[c.resident].alive:
+            if action and not attempted and w.at == act_at:
+                expected = Command(kind="action", text=action)
+            else:
+                ends = [t for t in targets.values() if t > w.at]
+                if action and not attempted:
+                    if w.at > act_at:
+                        raise Invalid("Missed intervention.")
+                    ends.append(act_at)
+                if ends:
+                    expected = Command(kind="wait" if entered else "advance", until=min(ends))
+        if expected is None:
+            if rev < len(saved) or pending:
+                raise Invalid("Extra command after the registered endpoint.")
+            break
+        before = w.at
+        if rev + 1 in saved:
+            if saved[rev + 1] != expected:
+                raise Invalid("Recorded command does not match the registered arm.")
+            rev, w = a.load(line, rev + 1)
+        else:
+            if pending and Command.model_validate_json(pending["cmd"]) != expected:
+                raise Invalid("Pending command does not match the registered arm.")
+            rev, w = a.run(line, None if pending else expected, expected=rev)
+            pending = None
+        if expected.kind == "order":
+            if not w.routines or w.at != c.at:
+                raise Invalid("Routine care was not authorized at entry.")
+            authorized = True
+        elif expected.kind == "action":
+            attempted = True
+            with a.connect() as db:
+                blob = db.execute(
+                    "SELECT events FROM frames WHERE line=? AND rev=?", (line, rev)
+                ).fetchone()[0]
+            attempt_id, result = intervention(
+                EVENTS.validate_json(zlib.decompress(blob)), c.resident, act_at
+            )
+        elif not before < w.at <= expected.until:
+            raise Invalid("Unmatched advance.")
     observations: dict[str, object] = {}
-    row: dict[str, object] = {"arm": arm, "line": line, "action": action, "observations": observations}
-    for label, end in horizons(c.at, days).items():
-        while w.at < end and w.people[c.resident].alive:
-            _, w = a.run(line, Command(kind="wait" if entered else "advance", until=end))
-
+    row: dict[str, object] = {
+        "arm": arm,
+        "line": line,
+        "action": action if attempted else "",
+        "observations": observations,
+        "attempt": attempt_id or None,
+        "outcome": result if attempted or not action else "died before attempt",
+    }
+    for label, end in targets.items():
         if w.at < end:
             break
         current = w if w.at == end else a.load(line, a.checkpoint_at(line, end))[1]
@@ -424,8 +507,13 @@ def branch(
         if label == "immediate":
             row["effects"] = [
                 (e.at, e.actor, e.kind, e.changes)
-                for e in a.history(line, viewer=c.resident, before=current.serial + 1, limit=300)
-                if e.at > c.at
+                for e in a.history(
+                    line,
+                    viewer=c.resident,
+                    before=current.serial + 1,
+                    limit=max(1, current.serial - serial),
+                )
+                if e.number > serial
             ]
         if not current.people[c.resident].alive:
             break
@@ -487,7 +575,8 @@ def main() -> None:
     args = p.parse_args()
     a = Ledger(args.home)
     cases, plan = register(a, args.line, args.count, args.through)
-    plan.update(days=args.days, prefix=args.prefix, arms=ARMS)
+    arms = tuple(arm for arm in ARMS if args.days or arm != "delayed")
+    plan.update(days=args.days, prefix=args.prefix, arms=arms, delay_seconds=DAY)
     path = args.manifest or args.home / (args.prefix + ".json")
     if not args.prefix.isidentifier() and not args.prefix.replace("-", "_").isidentifier():
         p.error("Use a plain prefix.")
@@ -509,7 +598,7 @@ def main() -> None:
         match = Matched(a, args.line, c, args.days)
         siblings = Ledger(args.home, match.ask, cached=match.lookup)
         common = list(horizons(c.at, args.days))
-        for arm in ARMS:
+        for arm in arms:
             line = f"{args.prefix}-{i}-{arm}"
             if args.resume:
                 match.collect(a, line)

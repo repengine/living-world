@@ -178,7 +178,13 @@ def implement(w: World, n: str, choice: str) -> str:
         politics.petition(w, n, subject, w.civic.leaders[p.town])
     elif choice == "support a common table":
         transfer(w, n, p.town + " market", "coins", 3)
-        w.emit(n, "gift", f"{n} puts three coins towards the market stores.", public=True)
+        w.emit(
+            n,
+            "gift",
+            f"{n} puts three coins towards the market stores.",
+            public=True,
+            changes={"coins": -3},
+        )
     elif choice != "keep my present routine":
         job = "porter"
         if choice == "seek a guard post":
@@ -322,6 +328,7 @@ def review(w: World, n: str, ask: Ask) -> None:
         f"{n} weighed {', '.join(ranked)} and chose to {choice}. Priority was {f.aim}.",
         causes=[f.source, politics.unfunded_relief(w, n) if p.hunger else 0],
         changes=options,
+        choice=choice,
         audience=[],
     )
     f.source = src
@@ -473,6 +480,7 @@ def official_choice(
         f"{n} weighed {', '.join(options)} and chose to {options[policy]}. Priority was {goal} {' '.join(facts)}",
         audience=[],
         changes={option: int(i == policy) for i, option in enumerate(options)},
+        choice=options[policy],
     )
     if topic == "supply":
         source = w.emit(

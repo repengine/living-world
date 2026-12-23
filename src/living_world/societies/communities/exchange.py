@@ -70,6 +70,7 @@ def spot(
                     "coins": (-1 if buy else 1) * qty * price,
                     item: qty if buy else -qty,
                     "price": price,
+                    "unfilled": units - qty,
                 },
             )
     elif not routine:
@@ -247,6 +248,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             n,
             "gift",
             f"{n} gave {target} {units} {item}.",
+            movement=w.assistance(n, target, item, units),
             audience=[n, target],
             changes={item: -units},
         )

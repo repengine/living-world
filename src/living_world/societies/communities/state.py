@@ -36,6 +36,19 @@ class Command(Record):
     observed_reply: bool = False
 
 
+class Movement(Record):
+    """Transfer-time facts for the private ledger. Witnesses can include bystanders."""
+
+    sender: str
+    recipient: str
+    item: str
+    amount: int = Field(gt=0)
+    sender_home: str = ""
+    recipient_home: str = ""
+    destination: str = ""
+    payer: str = ""
+
+
 class Event(Record):
     number: int
     at: int
@@ -49,6 +62,8 @@ class Event(Record):
     check: Check | None = None
     urgent: bool = False
     until: int = 0
+    movement: Movement | None = None
+    choice: str = ""
 
 
 class Pursuit(Record):
@@ -180,7 +195,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 6
+    version: int = 7
     edition: str = "E2"
     seed: int
     streams: dict[str, int] = {}
@@ -237,6 +252,25 @@ class World(Record):
     def living(self) -> list[str]:
         return sorted(n for n, p in self.people.items() if p.alive and not p.away)
 
+    def population(self) -> dict[str, int]:
+        """Use one residence convention for losses, endpoint and annual counts."""
+        result = dict.fromkeys(self.towns, 0)
+        for n, p in self.people.items():
+            if p.alive and not p.away and n not in self.travel:
+                result[p.town] += 1
+        return result
+
+    def assistance(self, giver: str, recipient: str, item: str, amount: int) -> Movement:
+        return Movement(
+            sender=giver,
+            recipient=recipient,
+            item=item,
+            amount=amount,
+            sender_home=self.people[giver].home,
+            recipient_home=self.people[recipient].home,
+            destination=self.people[recipient].town,
+        )
+
     def emit(
         self,
         actor: str,
@@ -251,6 +285,8 @@ class World(Record):
         urgent: bool = False,
         until: int = 0,
         check: Check | None = None,
+        movement: Movement | None = None,
+        choice: str = "",
     ) -> int:
         place = town or (self.people[actor].town if actor in self.people else "")
         seen = set(audience if audience is not None else ([actor] if actor in self.people else []))
@@ -275,6 +311,8 @@ class World(Record):
             causes=sources,
             changes=changes or {},
             check=check,
+            movement=movement,
+            choice=choice,
             urgent=urgent,
             until=until,
         )
@@ -303,7 +341,7 @@ class World(Record):
         from . import economy, kin
 
         if (
-            self.version != 6
+            self.version != type(self).model_fields["version"].default
             or self.edition not in {"E1", "E2"}
             or self.at < 0
             or self.towns not in ([TOWNS[0]], list(TOWNS))

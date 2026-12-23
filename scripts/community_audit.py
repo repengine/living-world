@@ -10,9 +10,51 @@ from living_world.societies.communities.journal import EVENTS, Ledger
 from living_world.societies.communities.state import Event
 
 
+def performance(choice: Event, row: list[Event]) -> str:
+    """Report evidence of the immediate activity. Causal edges alone cannot prove benefit."""
+    same = [e for e in row if e.actor == choice.actor]
+    if choice.choice in {"keep my present routine", "retain open use", "retain the usual arrangements"}:
+        return "deferred"
+    if any(e.kind in {"refusal", "declined"} for e in same):
+        return "declined"
+    blocked = any(e.kind in {"obstacle", "blocked", "missed order"} for e in same)
+    performed = any(
+        e.kind
+        in {
+            "gift",
+            "purchase",
+            "sale",
+            "livelihood",
+            "repayment",
+            "will",
+            "carry",
+            "grain order",
+            "water order",
+            "dispatch",
+            "aid",
+            "assistance",
+            "pledge kept",
+        }
+        for e in same
+    )
+    if (blocked and performed) or any(e.changes.get("unfilled") for e in same):
+        return "partial"
+    if blocked:
+        return "blocked"
+    if performed:
+        return "completed"
+    return (
+        "attempted"
+        if any(e.kind in {"attempt", "petition", "nomination"} for e in same)
+        else "unverified"
+    )
+
+
 def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict[str, object]]:
     choices: dict[int, Event] = {}
     effects: dict[int, list[Event]] = {}
+    follow: dict[int, int] = {}
+    ledger.replay(line)
     with ledger.connect() as db:
         for (raw,) in db.execute("SELECT events FROM frames WHERE line=? ORDER BY rev", (line,)):
             for e in EVENTS.validate_json(zlib.decompress(raw)):
@@ -21,9 +63,10 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
                         choices[e.number] = e
                         effects[e.number] = []
                 else:
-                    for src in e.causes:
-                        if src in effects:
-                            effects[src].append(e)
+                    for root in {follow.get(src, src) for src in e.causes} & effects.keys():
+                        effects[root].append(e)
+                        if e.kind in {"supply decision", "grain order", "dispatch", "attempt"}:
+                            follow[e.number] = root
     ids = list(choices)
     if count < 1:
         raise ValueError("Select a positive sample size")
@@ -32,7 +75,7 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
     previous: dict[str, tuple[Event, str]] = {}
     selected = {ids[((2 * i + 1) * len(ids)) // (2 * count)] for i in range(count)}
     for key, choice in choices.items():
-        option = choice.text.rsplit("chose to ", 1)[1].split(". Priority", 1)[0]
+        option = choice.choice
         assert option in choice.changes and not choice.audience
         last = previous.get(choice.actor)
         previous[choice.actor] = (choice, option)
@@ -48,9 +91,9 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
                 same_choice=bool(last and last[1] == option),
                 same_options=bool(last and last[0].changes.keys() == choice.changes.keys()),
                 days_since_previous=(choice.at - last[0].at) // 86400 if last else None,
-                attributed_effect=any(
-                    choice.number in e.causes and e.actor == choice.actor for e in row
-                ),
+                direct_link=any(choice.number in e.causes and e.actor == choice.actor for e in row),
+                performance=performance(choice, row),
+                deliveries=[e.number for e in row if e.kind == "delivery"],
                 options=choice.changes,
                 choice=option,
                 goal=choice.text.split("Priority was ")[-1],
@@ -93,7 +136,8 @@ def main() -> None:
                     "highest",
                     "same_choice",
                     "same_options",
-                    "attributed_effect",
+                    "direct_link",
+                    "performance",
                 ]
             }
         )

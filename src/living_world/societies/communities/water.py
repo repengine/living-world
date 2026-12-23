@@ -327,6 +327,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             + ("." if n == name else f" for {name}."),
             audience=witnesses,
             changes={"water": units, "shared": shared, "hours": -1},
+            movement=w.assistance(n, name, "water", units) if not household and n != name else None,
         )
         if not household:
             e.aid_source[name] = event
@@ -411,6 +412,7 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
                 k,
                 "water aid",
                 f"{k} brought water to {n}.",
+                movement=w.assistance(k, n, "water", 1),
                 audience=[k, n],
                 causes=[e.dehydrated.get(n, 0)],
                 changes={"water": 1, "hours": -trip},

@@ -204,6 +204,8 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
             n,
             "assistance",
             f"{n} brings {target} {quantity} {a.item}.",
+            # The carrier already recorded a water transfer. This is its acknowledgment.
+            movement=None if a.item == "water" else w.assistance(n, target, a.item, quantity),
             audience=[n, target],
             changes={a.item: quantity},
             causes=[a.source, *a.causes],

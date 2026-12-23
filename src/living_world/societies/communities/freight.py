@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .accounts import cash, increase, inventory, transfer
 from .resources import Cargo
-from .state import DAY, Invalid, World
+from .state import DAY, Invalid, Movement, World
 
 BASE = {
     "food": 1,
@@ -115,18 +115,27 @@ def dispatch(
     increase(e.routes, route + " " + item, units)
     if route == "outside":
         increase(e.outside_routes, town, units)
+    destination = buyer.removesuffix(" market") if buyer.endswith(" market") else town
     source = w.emit(
         agent,
         "dispatch",
         f"{seller} sent {units} {item} to {buyer} by {route}. Expected in {duration} days.",
         changes={"units": units, "price": price, "toll": tariff, "days": duration},
+        movement=Movement(
+            sender=seller,
+            recipient=buyer,
+            payer=payer,
+            item=item,
+            amount=units,
+            destination=destination,
+        ),
         causes=[order],
         public=bool(order) or payer == town,
         town=town,
     )
     e.freight.append(
         Cargo(
-            destination=buyer.removesuffix(" market") if buyer.endswith(" market") else town,
+            destination=destination,
             sender=seller,
             buyer=buyer,
             route=route,
@@ -226,6 +235,7 @@ def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
         n,
         "grain order",
         f"{n} {text} in {town}.",
+        changes={"signed" if enabled else "cancelled": 1},
         public=True,
         causes=[previous, source],
         until=expiry * DAY if enabled else 0,
@@ -262,6 +272,7 @@ def draw_grain(w: World, town: str) -> None:
             n,
             "grain order",
             f"The grain order in {town} has lapsed.",
+            changes={"lapsed": 1},
             public=True,
             audience=[],
             town=town,
@@ -428,6 +439,7 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
             m.delegate,
             "grain order",
             f"The outgoing mandate in {town} ended. Paid cargo remains in transit.",
+            changes={"cancelled": 1},
             public=True,
             town=town,
             causes=[source, w.civic.service["grain " + town]],

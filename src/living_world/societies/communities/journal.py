@@ -23,6 +23,8 @@ from .state import DAY, Command, Conflict, Event, Invalid, World
 EXTRA = """
 CREATE TABLE IF NOT EXISTS expenses(line TEXT,rev INTEGER,calls INTEGER,tokens_in INTEGER,
  tokens_out INTEGER,ms INTEGER,wall REAL,PRIMARY KEY(line,rev));
+CREATE TABLE IF NOT EXISTS effort(line TEXT,rev INTEGER,started REAL,elapsed REAL,status TEXT);
+CREATE INDEX IF NOT EXISTS runtimes ON effort(line,rev);
 CREATE TABLE IF NOT EXISTS bounds(line TEXT,rev INTEGER,last INTEGER,PRIMARY KEY(line,rev));
 CREATE TABLE IF NOT EXISTS witnesses(line TEXT, rev INTEGER, viewer TEXT, first INTEGER, PRIMARY KEY(line,viewer,rev));
 CREATE TABLE IF NOT EXISTS submissions(line TEXT, rev INTEGER, key TEXT, role TEXT, actor TEXT,
@@ -31,6 +33,8 @@ CREATE INDEX IF NOT EXISTS dispatches ON submissions(line,rev);
 CREATE INDEX IF NOT EXISTS chronological ON bounds(line,last);
 """
 EVENTS = TypeAdapter(list[Event])
+LOCAL_LIMIT = 12 * 3600
+BENCHMARKS = (1, 30, 365, 5 * 365)
 
 
 def checksum(w: World, cmd: str, events: bytes, replies: str) -> str:
@@ -263,6 +267,10 @@ class Ledger(Database):
 
     def usage(self, line: str) -> dict[str, int]:
         with self.connect() as db:
+            spent, interrupted = db.execute(
+                """SELECT SUM(elapsed), SUM(status='abandoned') FROM effort WHERE line=?""",
+                (line,),
+            ).fetchone()
             r = db.execute(
                 "SELECT SUM(calls),SUM(tokens_in),SUM(tokens_out),SUM(ms),SUM(wall) FROM expenses WHERE line=?",
                 (line,),
@@ -289,7 +297,9 @@ class Ledger(Database):
             input_tokens=r[1] or 0,
             output_tokens=r[2] or 0,
             milliseconds=r[3] or 0,
-            wall_ms=round((r[4] or 0) * 1000),
+            accepted_ms=round((r[4] or 0) * 1000),
+            abandoned_frames=interrupted or 0,
+            wall_ms=round((spent or 0) * 1000),
         )
 
     def pending(self, line: str) -> bool:
@@ -313,7 +323,7 @@ class Ledger(Database):
             (line, rev, key, r.role, r.actor),
         )
 
-    def _ask(self, line: str, rev: int, replies: dict[str, Receipt]) -> Ask:
+    def _ask(self, line: str, rev: int, replies: dict[str, Receipt], deadline: float | None) -> Ask:
         def invoke(q: Question) -> Reply:
             key = q.key()
             with self.connect() as db:
@@ -338,6 +348,8 @@ class Ledger(Database):
                         )
                     replies[key] = receipt
                     return result
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise Unavailable("Twelve hours reached. No further local submissions.")
                 attempt = db.execute(
                     "INSERT INTO submissions VALUES(?,?,?,?,?,'pending',NULL,NULL,NULL,NULL)",
                     (line, rev, key, q.role, q.actor),
@@ -377,6 +389,36 @@ class Ledger(Database):
             if valid:
                 db.execute("INSERT INTO work VALUES(?,?,?,?)", (line, rev, key, encoded))
 
+    def _spent(self, line: str) -> float:
+        """Called with the writer lock. A crashed frame can only be bounded from above."""
+        with self.connect() as db:
+            now = time.time()
+            db.execute(
+                """UPDATE effort SET status='abandoned',
+                   elapsed=CASE WHEN started<=? THEN ?-started ELSE ? END
+                   WHERE line=? AND elapsed IS NULL""",
+                (now, now, LOCAL_LIMIT, line),
+            )
+            return float(
+                db.execute("SELECT SUM(elapsed) FROM effort WHERE line=?", (line,)).fetchone()[0] or 0
+            )
+
+    @staticmethod
+    def _forecast(db: sqlite3.Connection, line: str, w: World, until: int, wall: float) -> None:
+        if until <= BENCHMARKS[-1] * DAY:
+            return
+        checkpoints = {
+            row[0]
+            for row in db.execute(
+                "SELECT at FROM frames WHERE line=? AND at<=?", (line, BENCHMARKS[-1] * DAY)
+            )
+        }
+        if not all(day * DAY in checkpoints for day in BENCHMARKS):
+            raise Unavailable("Benchmark days 1, 30, 365 and 1825 before a longer local history.")
+        projected = wall * until / w.at * max(1, len(w.living()) / 60)
+        if projected >= LOCAL_LIMIT or not all(w.population().values()):
+            raise Unavailable("Review the measured forecast and population before a longer history.")
+
     def run(self, line: str, cmd: Command | None, *, expected: int | None = None) -> tuple[int, World]:
         from .play import prepare, step
 
@@ -384,6 +426,10 @@ class Ledger(Database):
             rev, w = self.load(line)
             if expected is not None and rev != expected:
                 raise Conflict("Stale revision")
+            wall = self._spent(line)
+            limited = w.local and not w.player
+            if limited and wall >= LOCAL_LIMIT:
+                raise Unavailable("Twelve hours reached. Review this history offline.")
             with self.connect() as db:
                 old = db.execute("SELECT * FROM pending WHERE line=?", (line,)).fetchone()
                 if cmd is None:
@@ -404,35 +450,54 @@ class Ledger(Database):
                     db.execute(
                         "INSERT INTO pending VALUES(?,?,?,0)", (line, rev, cmd.model_dump_json())
                     )
-            wall = self.usage(line)["wall_ms"] / 1000
+                if limited:
+                    self._forecast(db, line, w, cmd.until, wall)
             while True:
                 replies: dict[str, Receipt] = {}
                 start = time.monotonic()
-                try:
-                    done = step(w, cmd, self._ask(line, rev, replies))
-                    w.check()
-                except Invalid:
-                    with self.connect() as db:
-                        db.execute("DELETE FROM work WHERE line=?", (line,))
-                        db.execute("DELETE FROM pending WHERE line=?", (line,))
-                    raise
-                elapsed = time.monotonic() - start
+                deadline = start + LOCAL_LIMIT - wall if limited else None
                 with self.connect() as db:
-                    db.execute("BEGIN IMMEDIATE")
-                    self._guard(db, line, rev)
-                    rev += 1
-                    self._write(db, line, rev, w, cmd.model_dump_json(), replies, elapsed)
-                    db.execute("DELETE FROM work WHERE line=?", (line,))
-                    if done:
-                        db.execute("DELETE FROM pending WHERE line=?", (line,))
-                    else:
-                        db.execute("UPDATE pending SET rev=? WHERE line=?", (rev, line))
+                    frame = db.execute(
+                        "INSERT INTO effort VALUES(?,?,?,NULL,'active')", (line, rev, time.time())
+                    ).lastrowid
+                try:
+                    done = step(w, cmd, self._ask(line, rev, replies, deadline))
+                    w.check()
+                    with self.connect() as db:
+                        db.execute("BEGIN IMMEDIATE")
+                        self._guard(db, line, rev)
+                        self._write(db, line, rev + 1, w, cmd.model_dump_json(), replies, 0)
+                        db.execute("DELETE FROM work WHERE line=?", (line,))
+                        if done:
+                            db.execute("DELETE FROM pending WHERE line=?", (line,))
+                        else:
+                            db.execute("UPDATE pending SET rev=? WHERE line=?", (rev + 1, line))
+                        elapsed = time.monotonic() - start
+                        db.execute(
+                            "UPDATE expenses SET wall=? WHERE line=? AND rev=?",
+                            (elapsed, line, rev + 1),
+                        )
+                        db.execute(
+                            "UPDATE effort SET elapsed=?,status='accepted' WHERE rowid=?",
+                            (elapsed, frame),
+                        )
+                except BaseException as exc:
+                    with self.connect() as db:
+                        db.execute(
+                            "UPDATE effort SET elapsed=?,status='failed' WHERE rowid=?",
+                            (time.monotonic() - start, frame),
+                        )
+                        if isinstance(exc, Invalid):
+                            db.execute("DELETE FROM work WHERE line=?", (line,))
+                            db.execute("DELETE FROM pending WHERE line=?", (line,))
+                    raise
+                rev += 1
+                wall += elapsed
+                if limited and (wall > LOCAL_LIMIT or (wall == LOCAL_LIMIT and not done)):
+                    self.pause(line)
+                    raise Unavailable("Twelve hours reached. The accepted checkpoint is retained.")
                 if done:
                     return rev, w
-                wall += elapsed
-                if w.local and not w.player and wall >= 43200:
-                    self.pause(line)
-                    raise Unavailable("Twelve hours reached. Review before resuming.")
 
     def replay(
         self,
@@ -440,6 +505,7 @@ class Ledger(Database):
         *,
         through: int | None = None,
         observe_day: Callable[[World, int], None] | None = None,
+        observe_events: Callable[[list[Event]], None] | None = None,
     ) -> int:
         """A study observer may inspect every day on an autonomous replay.
 
@@ -448,7 +514,7 @@ class Ledger(Database):
         from .play import step
 
         rev, w = self.load(line, 0)
-        if observe_day:
+        if observe_day and w.at == 0:
             observe_day(w, 0)
         with self.connect() as db:
             parent, base = db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()
@@ -474,11 +540,16 @@ class Ledger(Database):
                     while w.at < row["at"]:
                         end = min(row["at"], (w.day + 1) * DAY)
                         step(w, cmd.model_copy(update={"until": end}), take)
-                        observe_day(w, rev + int(w.at == row["at"]))
+                        if observe_events:
+                            observe_events(w.events)
+                        if w.at % DAY == 0:
+                            observe_day(w, rev + int(w.at == row["at"]))
                         events.extend(w.events)
                     w.events = events
                 else:
                     step(w, cmd, take)
+                    if observe_events:
+                        observe_events(w.events)
                 rev += 1
                 if (
                     used != saved

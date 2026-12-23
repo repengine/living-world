@@ -23,9 +23,7 @@ def report(w: World) -> dict[str, object]:
         population=len(w.people),
         living=w.living(),
         alive=sum(p.alive for p in w.people.values()),
-        towns={
-            t: sum(p.town == t and p.alive and not p.away for p in w.people.values()) for t in w.towns
-        },
+        towns=w.population(),
         model=w.model,
         mode="local" if w.local else "policy",
         player=w.player,
@@ -110,7 +108,7 @@ def main(argv: list[str] | None = None) -> None:
         print(
             json.dumps(
                 [
-                    e.model_dump()
+                    e.model_dump(exclude={"movement", "choice"} if c.viewer else set())
                     for e in a.history(line, limit=c.limit, before=c.before, viewer=c.viewer)
                 ],
                 indent=2,

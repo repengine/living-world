@@ -18,7 +18,9 @@ typecheck:
 	$(P) -m mypy src scripts tests
 	npm --prefix web run check
 test:
-	$(P) -m pytest -q --cov=src/living_world --cov-report=term-missing --cov-fail-under=90
+	$(P) -m pytest -q --cov=src/living_world --cov=community_branches --cov=community_audit \
+		--cov=community_grain --cov=community_losses --cov=community_observations --cov=community_trials \
+		--cov-report=term-missing --cov-fail-under=90
 playtest: build
 	npm --prefix web test
 replay:

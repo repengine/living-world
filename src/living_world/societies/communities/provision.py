@@ -401,6 +401,7 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
                 donor,
                 "food aid",
                 f"{donor} provided {n} with {qty} portions.",
+                movement=w.assistance(donor, n, "food", qty),
                 audience=[donor, n],
                 changes={"food": qty},
             )
@@ -457,6 +458,7 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
                     donor,
                     "food aid",
                     f"{donor} released spare portions to {n}.",
+                    movement=w.assistance(donor, n, "food", qty),
                     audience=[donor, n],
                     changes={"food": qty},
                 )
