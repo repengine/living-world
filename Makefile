@@ -38,3 +38,7 @@ living:
 .PHONY: region
 region:
 	@$(P) -m living_world.societies.region $(ARGS)
+
+.PHONY: life
+life:
+	@$(P) -m living_world.societies.life $(ARGS)

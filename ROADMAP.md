@@ -186,3 +186,7 @@ personal memories and privately chosen contact address the identical outcomes of
 control and live day. Hold the longer campaigns through joint review.
 
 The [first C-series day](docs/acceptance/living-day1.md) reached midnight. Preserve the history and hold further subscription work for joint review. The day exposed repeated conversations, few durable agreements and an interaction between manual work and scheduled shifts.
+
+The [autonomous life pass](AUTONOMOUS_LIFE.md) follows the C20 cost and interaction review.
+Use individual motives, material pressure and persistent evidence to sustain life away from the
+player. Reserve private inference for new contributions and consequential choices.

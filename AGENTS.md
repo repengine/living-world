@@ -45,3 +45,14 @@ C20 authorizes one new continuing seed-42 history after offline validation, both
 one Luna worker, 24 hours or 150 submissions or +2 weekly points, whichever comes first.
 Count every submitted attempt. Stop on invalid telemetry, reset or failed integrity.
 Review actual depth and a 30-day forecast together before setting any subsequent cap.
+
+## Autonomous life
+
+Use [the D-series](AUTONOMOUS_LIFE.md) for version 4 of the experiment. All D tests start
+from fresh seed-42 worlds. C20 remains historical. Reversible familiar behavior and standing
+instructions may run locally in the engine. Every new meaningful social contribution,
+commitment and major decision requires that individual's own private model call or direct
+player choice. Use isolated loopback inference without remote fallback. No organization minds.
+D27 is the only subscription path. Require offline, model, month and browser acceptance first.
+Use one Luna worker and a single allocation across resumes. Stop at ten attempts, one additional
+weekly point, one simulated day or any integrity or telemetry failure. Stop for review.

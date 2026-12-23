@@ -29,6 +29,7 @@ def validate() -> None:
     check_phases(Path("SOCIETIES.md").read_text(), 17)
     check_phases(Path("REALITY.md").read_text(), 17)
     check_phases(Path("LIVING_SOCIETY.md").read_text(), 22)
+    check_phases(Path("AUTONOMOUS_LIFE.md").read_text(), 29)
     instructions = Path("AGENTS.md").read_text()
     for term in ("90%", "mypy", "Ruff", "Direction", "replay", "one owner"):
         assert term.lower() in instructions.lower(), term
