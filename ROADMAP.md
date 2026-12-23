@@ -226,3 +226,28 @@ adapt, cooperate and transmit knowledge, and whether a player can change those
 decisions in time. Keep the fourth-pass reasoning failures visible. A new branch
 uses individual policies for ordinary agreements and private local inference for
 difficult choices and new dialogue. No E-series subscription dispatch is authorized.
+
+The [regional controls](docs/acceptance/community-controls.md) now include
+finite water, weather damage and a drinking-water priority rule. Two failing
+histories prompted a measured comparison of reserving water and enlarging
+natural supply. Both can leave more missed meals. The [intervention trials](docs/acceptance/community-interaction.md)
+follow twelve witnessed opportunities in the same generation history through
+three branches each. Previewing an earlier date gives the player another
+chance to enter while a claim is still open. E4 stays active because local
+judgment and dialogue [still fail grounding checks](docs/acceptance/community-local.md).
+No expansion to a kingdom or further subscription trial follows automatically.
+
+The [50-year review](docs/acceptance/communities.md) covers the historical
+decision audit, three generational traces, two browser campaigns and their
+repeats. In the last decade of the local run, the coastal market ran out of
+grain while holding enough money to purchase it. Give the merchant a
+time-limited supply order, a petition requiring consent and an optional
+private shortage review. Preserve the original history and compare taking
+action early, acting later and letting the opportunity pass. The
+[merchant comparison](docs/acceptance/community-grain.md) found that
+reordering the alternatives changed four of five model decisions.
+
+New local speech commands pin a protocol for recollections and outstanding
+requests. Earlier pending and accepted turns retain their recorded protocol.
+The [browser follow-up](docs/acceptance/community-browser.md) still found
+unsupported assertions. Leave E4 active and keep later trials provisional.

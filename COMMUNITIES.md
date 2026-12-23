@@ -4,52 +4,70 @@ The E-series builds on the [D-series evidence](docs/acceptance/life-month.md).
 D19 remains open. Keep the earlier worlds, original audit results and subscription
 allocations sealed. Each phase requires a usable player interaction and a paired
 control. A feature checklist records implementation. Acceptance also requires
-the experimental evidence below.
+the experimental evidence below. The runnable ruleset is E2. The earlier E1
+checkpoint is a development comparison. Opening a new community selects E2.
+
+- [Results and limits of the 50-year run](docs/acceptance/communities.md)
+- [Three generational traces](docs/acceptance/community-lineage.md)
+- [Two 100-turn campaigns and their repeats](docs/acceptance/community-browser.md)
+- [A merchant can change a town’s fate](docs/acceptance/community-grain.md)
+- [Start a player branch](docs/communities-play.md)
+- [Economy and physical adaptation](docs/communities-economy.md)
+- [Cooperation, kinship and inheritance](docs/communities-kin.md)
+- [Population and loss controls](docs/acceptance/community-controls.md)
+- [Local decisions and conversation](docs/acceptance/community-local.md)
+- [Twelve intervention studies](docs/acceptance/community-interaction.md)
 
 ## Phase 0 — Isolation [Complete]
 - [x] Restore the backup into an independent bare repository and verify the checkpoint.
 - [x] Register a separate package, database, governance checks and reproducible baselines.
 
-## Phase 1 — Physical world [Active]
-- [ ] Model regional travel, seasons, shelter, finite stocks, renewable resources and losses.
-- [ ] Show personally observable signs of deterioration before preventable harm.
+## Phase 1 — Physical world [Complete]
+- [x] Model regional travel, seasons, shelter, finite stocks, renewable resources and losses.
+- [x] Show personally observable signs of deterioration before preventable harm.
 
-## Phase 2 — Practical adaptation [In progress]
-- [ ] Give ordinary people useful alternatives when a specialist, tool or route fails.
-- [ ] Compare the four day-33 freight cases and measure the cost of each alternative.
+## Phase 2 — Practical adaptation [Complete]
+- [x] Give ordinary people useful alternatives when a specialist, tool or route fails.
+- [x] Compare the four day-33 freight cases and measure the cost of each alternative.
 
-## Phase 3 — Household economy [In progress]
-- [ ] Trace production, property, reserves, employment, gifts, credit and exchange.
-- [ ] Separate domestic purchasing power, outside accounts, fiscal changes and losses.
+## Phase 3 — Household economy [Complete]
+- [x] Trace production, property, reserves, employment, gifts, credit and exchange.
+- [x] Separate domestic purchasing power, outside accounts, fiscal changes and losses.
 
-## Phase 4 — Agency [In progress]
-- [ ] Record personal alternatives, evidence, goals, obstacles, change and abandonment.
-- [ ] Judge 200 fresh paired decisions, 40 encounters and 200 decisions from history.
+## Phase 4 — Agency [Active]
+- [x] Record personal alternatives, evidence, goals, obstacles, changed plans and periods of inactivity.
+- [x] Judge 200 fresh paired decisions and 40 two-exchange encounters.
+- [x] Audit 200 contested decisions from the completed local history.
+- [ ] Resolve the difference between first-choice scores and reliable paired reasoning.
+  The supported run scored 163 of 200 pairs. The follow-up reached 166.
+  Four of five merchant decisions changed when the options were reversed.
+  Bound factual replies helped with requests, but free speech still invented
+  details. Keep this phase active and the subsequent work provisional.
 
 ## Phase 5 — Cooperation [In progress]
-- [ ] Trace obligations, assistance, resentment, reputation, attribution and correction.
-- [ ] Vary dependence, alternatives and knowledge independently of personality.
+- [x] Trace obligations, assistance, resentment, reputation, attribution and correction.
+- [x] Vary dependence, alternatives and knowledge independently of personality.
 
 ## Phase 6 — Generations [In progress]
-- [ ] Grow families, transmit knowledge and settle obligations after death.
-- [ ] Trace actual consequences from founders through grandchildren.
+- [x] Grow families, transmit knowledge and settle obligations after death.
+- [x] Trace actual consequences from founders through grandchildren.
 
 ## Phase 7 — Historical time [In progress]
-- [ ] Check pause, retry, replay, missed interventions and irreversible branches.
-- [ ] Benchmark day 1, day 30, year 1 and year 5 before attempting year 50.
+- [x] Check pause, retry, replay, missed interventions and irreversible branches.
+- [x] Benchmark day 1, day 30, year 1 and year 5 before attempting year 50.
 
 ## Phase 8 — Interdependence [In progress]
-- [ ] Connect settlements through specific people, routes, freight, families and migration.
-- [ ] Compare changes in dependence and regional exposure across histories.
+- [x] Connect settlements through specific people, routes, freight, families and migration.
+- [x] Compare changes in dependence and regional exposure across histories.
 
 ## Phase 9 — Government and conflict [In progress]
-- [ ] Resolve personal claims, public authority, common works, succession and enforcement.
-- [ ] Exercise negotiation, refusal, organized violence and aftermath in separate trials.
+- [x] Resolve personal claims, public authority, common works, succession and enforcement.
+- [x] Exercise negotiation, refusal, organized violence and aftermath in separate trials.
 
 ## Phase 10 — A place to return to [In progress]
-- [ ] Generate a 50-year local history in 12 hours and replay its saved evidence.
-- [ ] Compare 20 village years, 20 regional five-year and 20 regional fifty-year runs,
+- [x] Generate a 50-year local history in 12 hours and replay its saved evidence.
+- [x] Compare 20 village years, 20 regional five-year and 20 regional fifty-year runs,
   five century controls and withheld confirmation seeds. Keep every collapse.
-- [ ] Play 100 browser turns each as visitor and resident. Compare twelve genuine
+- [x] Play 100 browser turns each as visitor and resident. Compare twelve genuine
   opportunities by timely, different or delayed, and absent intervention at 0, 7 and 90 days.
-- [ ] Review observations, agency, measured costs and limitations before any expansion.
+- [x] Review observations, agency, measured costs and limitations before any expansion.

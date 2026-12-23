@@ -8,6 +8,9 @@ The [fifth pass](COMMUNITIES.md) runs as its own game. Greyhaven and Alderwick
 can develop without a player. Join an existing resident or arrive as a newcomer
 at a saved date. The [player guide](docs/communities-play.md) covers starting
 a new history, personal watches, time, work and interventions.
+The [50-year review](docs/acceptance/communities.md) includes a playable
+food shortage, three generational histories and the results of entering
+as a visitor or resident.
 
 With the project installed, run these commands in `v4/` to try a fresh offline
 campaign. Choose another name if you have already used `coast-demo`.
