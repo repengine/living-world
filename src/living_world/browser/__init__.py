@@ -164,6 +164,8 @@ def _aside(w: World, story: int) -> str:
             f'<button type="button" class="person" data-mode="inquiry" data-act="{s}">{s}</button>'
             for s in questions
         )
+        if task := w.tasks.get(w.player):
+            prompts += f'<button type="button" class="person" data-mode="wait" data-act="until free">Wait for {escape(task.verb)} to finish at {timestamp(task.due)}</button>'
         if w.waiting > w.at:
             prompts += f'<button type="button" class="person" data-mode="wait" data-act="continue">Resume wait until {timestamp(w.waiting)}</button>'
         suggestions += f"<section><h2>Ask or wait</h2>{prompts}</section>"

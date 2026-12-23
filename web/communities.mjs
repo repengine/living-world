@@ -168,6 +168,7 @@ async function journey(page, mode, name, line) {
   assert.equal(await page.locator("#words").inputValue(), "What changed?");
   const counts = {};
   let turns = 0;
+  let extraWaits = 0;
   const readScene = async () => {
     const text = await read(page);
     assert.doesNotMatch(
@@ -426,6 +427,13 @@ async function journey(page, mode, name, line) {
     );
     // A morning shift keeps its full duration after routines are authorized.
     await wait("until noon");
+    // News can interrupt a wait with the shift still in progress. Follow the
+    // visible activity to its end before choosing another voluntary act.
+    while ((await options()).includes("interrupt")) {
+      assert.ok(extraWaits < 8, "The current shift has not finished.");
+      await wait("until free");
+      extraWaits++;
+    }
     await ask("What commitments are left?");
     await offered(/^(decline|refuse) /, "visit " + familiar);
     await speak(
@@ -442,7 +450,7 @@ async function journey(page, mode, name, line) {
     await wait("1 day");
     await ask("What do I remember?");
   }
-  assert.equal(turns, target);
+  assert.equal(turns, target + extraWaits);
   await link(page, "Notebook");
   assert.match(await read(page), /Commitments/);
   if (!values.quick)
@@ -456,7 +464,7 @@ async function journey(page, mode, name, line) {
   await link(page, "Branches");
   assert.match(await read(page), /Starting point/);
   await link(page, "Scene");
-  assert.equal(await revision(page), target + 1);
+  assert.equal(await revision(page), turns + 1);
   return counts;
 }
 
@@ -515,7 +523,7 @@ try {
     const result = run(line, "report");
     assert.equal(result.player, name);
     assert.equal(result.pending, false);
-    assert.equal(result.revision, target + 1);
+    assert.equal(result.revision, Object.values(counts).reduce((a, b) => a + b, 0) + 1);
     assert.ok(result.seconds > before.seconds);
     assert.ok(
       local ? result.usage.calls >= counts.say : result.usage.calls === 0,

@@ -281,3 +281,20 @@ def test_midnight_preserves_partial_effort_and_does_not_extend_the_agreement() -
         assert not any(e.actor == "Alys" and e.kind == "work" for e in branch.events)
         branch.check()
     assert restored.model_dump() == w.model_dump()
+
+
+def test_finish_a_shift_after_a_watch_without_waiting_an_extra_hour(tmp_path: Path) -> None:
+    from living_world.domain.state import Task
+    from living_world.simulation import clock
+
+    db = Ledger(tmp_path)
+    w = opening()
+    play.enter(w, "Alys", "")
+    with pytest.raises(Invalid):
+        play.prepare(w, Command(kind="wait", text="until free"))
+    clock.begin(w, Task(actor="Alys", verb="work", item="gather"))
+    clock.advance(w, H + 15)
+    db.start("shift", w)
+    _, w = db.run("shift", Command(kind="wait", text="until free"))
+    assert w.at == 2 * H and "Alys" not in w.tasks and w.people["Alys"].practice["gather"].count == 1
+    assert db.replay("shift")

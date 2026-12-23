@@ -384,3 +384,14 @@ in Alderwick could previously hear Bess refusing water in Greyhaven.
 Ari must hear Maud locally and miss Bess's refusal. The nearby order
 still appears as research context only. All 13 HTTP cases passed with
 both positive and negative checks.
+
+### Phase 5 — News during a shift
+
+023fc20 passed all 532 Python tests. In the browser, news woke a
+resident before noon while work was still in progress. The next action
+was rightly refused. A new wait option follows the current task's actual
+due time, still respecting watches. A focused replay finished a two-hour
+shift after an interruption at 1 hour and 15 seconds. The browser checks
+on the corrected snapshot passed with 100 turns for Kestrel and 101 for
+Bess including the extra wait. Both branches replayed and the separate
+library check restored across a server restart.

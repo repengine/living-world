@@ -530,6 +530,10 @@ def prepare(w: World, cmd: Command) -> Command:
         if not when:
             if text == "continue":
                 when = w.waiting
+            elif text in {"until free", "until finished"}:
+                if w.player not in w.tasks:
+                    raise Invalid("You have no work in progress.")
+                when = w.tasks[w.player].due
             elif text in {"until morning", "until noon", "until midnight"}:
                 when = (
                     w.day * DAY + {"until morning": 7, "until noon": 12, "until midnight": 0}[text] * H
