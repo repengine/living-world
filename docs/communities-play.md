@@ -81,6 +81,12 @@ unfinished tasks and danger. `interrupt` suspends ongoing work, `resume`
 takes it up again and `cancel` stops the current attempt. On the road you
 can `turn back`. Waiting through danger can have lasting consequences.
 
+An instruction like `in 1 minute, work gather` sets the **start** of work.
+The gathering itself takes time. Being on the road or already working when
+it falls due can cost the opportunity. An interruption keeps the remaining
+work on your branch. A long interrupted wait remembers its original
+deadline. Use **Wait** with `continue` to keep going.
+
 The action vocabulary is bounded. For an unfamiliar description the local
 interpreter may suggest a familiar action or ask for clarification. A sentence
 cannot create a resource, settle someone else's choice or force a success.
@@ -167,17 +173,20 @@ node web/communities.mjs --quick
 node web/communities.mjs --shots /tmp/community-shots
 ```
 
-Use the local trial only on a completed 50-year history. Choose an available
-adult from that history for `RESIDENT`. Keep the original model running and
-give the two new branches a fresh prefix. This retains both stories locally.
+For a local trial, use a completed history with no pending work. Choose an
+available adult with time for a gathering shift. Keep the model running
+and give the two new stories a fresh prefix. The example below uses a
+history stopped on day 365. For the full 50-year study omit `--through-day`.
+The driver verifies the actual date against the requested one.
 
 ```sh
-node web/communities.mjs --local-history --line e-generations --resident "$RESIDENT" --prefix e-play
+node web/communities.mjs --local-history --line adapt-42 --through-day 365 --resident Bess --prefix adapt-play
 ```
 
 The driver submits through the browser and chooses people and opportunities
 from the player's controls. It checks phone and desktop widths, stale tabs,
-a refused rewrite, personal notes, outbound and return journeys, speech,
+a refused rewrite, reloading a scheduled order, interrupted work and its
+physical result, personal notes, outbound and return journeys, speech,
 journal paging, the unchanged parent and offline replay. It prints turn
 counts, witnessed events, repeated replies and local costs. A blocked in-world
 attempt counts as a turn when the story records it. An invalid submission,
