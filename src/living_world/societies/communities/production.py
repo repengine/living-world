@@ -106,6 +106,7 @@ def chart(town: str) -> Territory:
             ),
             "wood": pool("wood", "Oak wood", 2600 if coast else 3900, 8 if coast else 12),
             "water": pool("water", "Spring", 2200, 175),
+            "groundwater": pool("groundwater", "Aquifer", 6400 if coast else 8800, 0),
             "pasture": pool("pasture", "Commons", 540, 6),
             "herd": pool("herd", "Grazing pens", 12, 1),
             "ore": pool("ore", "Beach seams" if coast else "Hill mine", 1300 if coast else 19000, 0),
@@ -325,7 +326,7 @@ def salvage(w: World, n: str, name: str, target: str) -> None:
         or patch.condition >= patch.original
         or patch.owner not in w.people
         or not w.people[patch.owner].alive
-        or not e.pledge.get(patch.owner, False)
+        or not e.donate.get(patch.owner, False)
     ):
         raise Invalid("No permission to patch that equipment")
     quantity = 2 + int(old.condition > old.original // 2)
@@ -370,7 +371,7 @@ def plot_for(w: World, n: str, requested: str = "", account: str = "") -> tuple[
         and (
             pad.owner in {n, account}
             or pad.owner == p.town
-            or (pad.owner != w.player and w.economy.pledge.get(pad.owner, False))
+            or (pad.owner != w.player and w.economy.cultivate.get(pad.owner, False))
         )
     ]
     return min(
@@ -414,10 +415,12 @@ def tend(w: World, n: str, account: str, rank: int, requested: str) -> int:
         )
     elif season in {"spring", "summer"} and field.sown:
         draw = 0 if weather == "rain" else 2 + int(weather == "dry")
-        if draw and water.stock < draw:
+        if draw and (e.conserved.get(n, False) or not process_water(w, town, "irrigation", draw)):
+            increase(e.denied_work, "irrigation " + town, 1)
             return -1
         if draw:
             withdraw(water, draw)
+            increase(e.water_used, town + " irrigation", draw)
         field.tended += 1
         field.growth += max(
             0, 1 + int(rank >= 1) + int(weather == "rain") - int(weather in {"storm", "dry", "frost"})
@@ -431,8 +434,10 @@ def tend(w: World, n: str, account: str, rank: int, requested: str) -> int:
         # bounds this secondary output.
         make(w, account, "straw", handled // 5)
         rent = handled // 20
+        receiver = field.owner
         if account == market and field.owner in w.people and rent:
-            transfer(w, account, field.owner, "grain", rent)
+            receiver = rent_account(w, town, n, field.owner)
+            transfer(w, account, receiver, "grain", rent)
         if account == market:
             seed = town + " seed"
             room = e.land[town].farmland * 3 - e.stock[seed].get("grain", 0)
@@ -447,7 +452,7 @@ def tend(w: World, n: str, account: str, rank: int, requested: str) -> int:
             n,
             "harvest",
             f"{n} brought in {handled} grain from {name}.",
-            audience=[n, field.owner] if field.owner in w.people else [n],
+            audience=[n, receiver] if receiver in w.people else [n],
             changes={"grain": handled, "soil": field.soil},
         )
     elif season in {"autumn", "winter"} and field.soil < 90:
@@ -548,36 +553,11 @@ def produce(
     elif skill == "weave":
         inputs = {"wool": 2}
         outputs = {"cloth": 1 + int(equipped and rank >= 2)}
-    elif skill == "grind":
-        amount = min(inv.get("grain", 0), 18 + rank * 3 if equipped else 5 + rank)
-        if amount <= 0:
+    elif skill in {"grind", "bake", "hearth"}:
+        food_batch = recipe(skill, rank, equipped, inv)
+        if not food_batch:
             return 0
-        inputs = {"grain": amount}
-        outputs = {"flour": amount if equipped else max(1, amount * 3 // 4)}
-    elif skill == "bake":
-        # Fish is perishable. Protect seed grain and prefer the fresh catch.
-        portions = 22 + rank * 2 if equipped else 6 + rank
-        fish = min(portions, inv.get("fish", 0))
-        flour = min(portions - fish, inv.get("flour", 0))
-        if not fish + flour:
-            return 0
-        if fish:
-            inputs["fish"] = fish
-        if flour:
-            inputs["flour"] = flour
-        inputs["fuel"] = 2 if equipped else 1
-        raw["water"] = (fish + flour + 4) // 5
-        outputs = {"food": (fish + flour) * (3 + int(equipped and rank >= 2))}
-        detail = "bake " + ("mixed" if flour and fish else "fish" if fish else "flour")
-    elif skill == "hearth":
-        ingredient = next((k for k in ("fish", "flour", "grain") if inv.get(k, 0)), "")
-        if not ingredient:
-            return 0
-        qty = min(3 + rank // 2, inv[ingredient])
-        inputs = {ingredient: qty, "fuel": 1}
-        raw["water"] = 1
-        outputs = {"food": qty * (2 + int(rank > 1 or ingredient == "flour"))}
-        detail = "hearth " + ingredient
+        inputs, outputs, raw, detail = food_batch
     elif skill == "gather":
         found = min(2 + int(rank >= 2), max(0, res["wild"].stock - 40) // 4)
         if not found:
@@ -594,17 +574,11 @@ def produce(
         else:
             inputs = {"wood": 1}
             outputs = {"scrap": 1}
-    if (
-        "fuel" in inputs
-        and inv.get("fuel", 0) < inputs["fuel"]
-        and skill in {"hearth", "bake"}
-        and inv.get("straw", 0) >= 2 * inputs["fuel"]
-    ):
-        inputs["straw"] = inputs.pop("fuel") * 2
-        detail += " burning straw"
     if any(inv.get(k, 0) < v for k, v in inputs.items()) or any(
-        res[k].stock < v for k, v in raw.items()
+        res[k].stock < v for k, v in raw.items() if k != "water"
     ):
+        return 0
+    if "water" in raw and not process_water(w, town, skill, raw["water"]):
         return 0
     if price:
         for k, v in price.items():
@@ -627,7 +601,12 @@ def produce(
             source=src,
         )
     for k, v in raw.items():
-        withdraw(res[k], v)
+        if k == "water":
+            from .water import collect
+
+            collect(w, town, v, skill)
+        else:
+            withdraw(res[k], v)
     for k, v in inputs.items():
         consume(w, account, k, v)
     for k, v in outputs.items():
@@ -660,3 +639,82 @@ def produce(
         cause=source,
     )
     return hours
+
+
+def process_water(w: World, town: str, method: str, amount: int) -> bool:
+    # A commitment at the day boundary cannot run ahead of protected drinking.
+    from .water import available, claims, priority
+
+    e = w.economy
+    pool = e.land[town].resources["water"]
+    need = claims(w, town) if priority(w, town) and not e.competing.get(town) else 0
+    supply = available(w, town) if method in {"hearth", "bake"} else pool.stock
+    if supply - need < amount:
+        increase(e.denied_work, town + " limited " + method, 1)
+        return False
+    return True
+
+
+def recipe(
+    skill: str, rank: int, equipped: bool, inv: dict[str, int]
+) -> tuple[dict[str, int], dict[str, int], dict[str, int], str] | None:
+    """The market coverage estimate and actual work must use identical batches."""
+    detail = skill
+    inputs: dict[str, int] = {}
+    outputs: dict[str, int] = {}
+    raw: dict[str, int] = {}
+    if skill == "grind":
+        amount = min(inv.get("grain", 0), 18 + rank * 3 if equipped else 5 + rank)
+        if amount <= 0:
+            return None
+        inputs = {"grain": amount}
+        outputs = {"flour": amount if equipped else max(1, amount * 3 // 4)}
+    elif skill == "bake":
+        # Fish is perishable. Protect seed grain and prefer the fresh catch.
+        portions = 22 + rank * 2 if equipped else 6 + rank
+        fish = min(portions, inv.get("fish", 0))
+        flour = min(portions - fish, inv.get("flour", 0))
+        if not fish + flour:
+            return None
+        if fish:
+            inputs["fish"] = fish
+        if flour:
+            inputs["flour"] = flour
+        inputs["fuel"] = 2 if equipped else 1
+        raw["water"] = (fish + flour + 4) // 5
+        outputs = {"food": (fish + flour) * (3 + int(equipped and rank >= 2))}
+        detail = "bake " + ("mixed" if flour and fish else "fish" if fish else "flour")
+    elif skill == "hearth":
+        ingredient = next((k for k in ("fish", "flour", "grain") if inv.get(k, 0)), "")
+        if not ingredient:
+            return None
+        qty = min(3 + rank // 2, inv[ingredient])
+        inputs = {ingredient: qty, "fuel": 1}
+        raw["water"] = 1
+        outputs = {"food": qty * (2 + int(rank > 1 or ingredient == "flour"))}
+        detail = "hearth " + ingredient
+    if (
+        "fuel" in inputs
+        and inv.get("fuel", 0) < inputs["fuel"]
+        and skill in {"hearth", "bake"}
+        and inv.get("straw", 0) >= 2 * inputs["fuel"]
+    ):
+        inputs["straw"] = inputs.pop("fuel") * 2
+        detail += " burning straw"
+    return inputs, outputs, raw, detail
+
+
+def rent_account(w: World, town: str, actor: str, owner: str) -> str:
+    """Rent follows the title. Physical goods stay in the producing settlement."""
+    if owner not in w.people:
+        return owner
+    p = w.people[owner]
+    if p.town == town and not p.away and owner not in w.travel and owner not in w.civic.imprisoned:
+        return owner
+    for name, store in w.society.deposits.items():
+        if store.owner == owner and store.town == town:
+            return name
+    from .kin import deposit
+
+    event = w.emit(actor, "rent held", f"The rent due to {owner} awaits collection in {town}.")
+    return deposit(w, town, owner, event)

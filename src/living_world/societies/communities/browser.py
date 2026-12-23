@@ -148,8 +148,9 @@ def _form(story: int, rev: int, kind: str = "") -> str:
     return f'<form action="/?story={story}" method="post"><input type="hidden" name="revision" value="{rev}">{fixed}'
 
 
-def _entry(w: World, story: int, rev: int, base: int, last: int) -> str:
+def _entry(w: World, story: int, rev: int, base: int, last: int, day: int | None) -> str:
     residents = _options(w.living())
+    date = f'<input type="hidden" name="day" value="{day}">' if day is not None else ""
     kinds = (
         (
             "visitor",
@@ -167,7 +168,7 @@ def _entry(w: World, story: int, rev: int, base: int, last: int) -> str:
     return (
         (
             f"""<details class="card"><summary>Choose a different date</summary>
-<p>Use a saved day from founding through day {last}. The latest checkpoint on or before your date opens for preview. Starting a story leaves the original history intact.</p>
+<p>Choose a day from founding through day {last}. Preview the start of that day using recorded decisions. Starting a story leaves the original history intact.</p>
 <form method="get" action="/"><input type="hidden" name="story" value="{story}">
 <label>Days since founding<input type="number" name="day" value="{w.day}" min="0" max="{last}" required></label><button type="submit">Preview date</button></form></details>"""
             if last
@@ -176,7 +177,7 @@ def _entry(w: World, story: int, rev: int, base: int, last: int) -> str:
         + '<div class="paths">'
         + "".join(
             f"""<section><h2>{title}</h2><p>{description}</p>{_form(story, rev, kind)}
-        <input type="hidden" name="base" value="{base}">{who}<label>New branch name<input required name="text" maxlength="48"></label>
+        <input type="hidden" name="base" value="{base}">{date}{who}<label>New branch name<input required name="text" maxlength="48"></label>
         <button type="submit">Begin story <span aria-hidden="true">→</span></button></form></section>"""
             for kind, title, description, who in kinds
         )
@@ -208,7 +209,8 @@ placeholder="{escape(MODES[mode][2])}">{escape(draft.get("text", ""))}</textarea
 <p>Try “walk to the market”, “buy 1 food” or “work gather”. Name a neighbor to visit, or choose Speak and a listener to talk. An offer needs their consent.</p>
 <p>Ask about your family or what you owe. Direction can set an intention with “I intend to …”. To change the past, open Branches.</p>
 <p>Wait “until morning” or “2 hours”. A watch or urgent event can wake you early. Use “continue” to finish a wait.</p>
-<p>Use Standing order to “authorize routines”, “revoke routines”, schedule work or “cancel orders”. Your Notebook lists current plans.</p></details></section>"""
+<p>Ask “What changed?” for current warnings. Ask about grain, water or your roof for local evidence. Post “request 1 food”, answer “answer 1 food NAME” or decline with “refuse NAME”. A private request names the listener. Ask “shelter NAME” before trying “move NAME”. A host must offer a place first.</p>
+<p>Use Standing order to “authorize routines”, “revoke routines”, schedule work or “cancel orders”. An order like “in 2 hours, work gather” sets the start, then the work takes time. You can interrupt, resume or cancel it. Your Notebook lists current plans.</p></details></section>"""
 
 
 def _aside(w: World, story: int) -> str:
@@ -227,6 +229,22 @@ def _aside(w: World, story: int) -> str:
             f"<details><summary>{len(here) - 4} more nearby</summary>{''.join(people[4:])}</details>"
         )
     suggestions = f"<section><h2>Things to try</h2>{actions}</section>" if actions else ""
+    if not w.ended and w.people[w.player].alive:
+        questions = [
+            "What changed?",
+            "What can I do about grain?",
+            "Is there drinking water?",
+            "Any deliveries due?",
+        ]
+        if w.player in w.travel or w.people[w.player].away:
+            questions = ["What can I carry?", "How is my health?"]
+        prompts = "".join(
+            f'<button type="button" class="person" data-mode="inquiry" data-act="{s}">{s}</button>'
+            for s in questions
+        )
+        if w.waiting > w.at:
+            prompts += f'<button type="button" class="person" data-mode="wait" data-act="continue">Resume wait until {timestamp(w.waiting)}</button>'
+        suggestions += f"<section><h2>Ask or wait</h2>{prompts}</section>"
     return f"""<aside><section><h2>Nearby</h2>{speaking}</section>
 {suggestions}<section><h2>While away</h2><p>Routines are {"on" if w.routines else "paused"}.</p>
 <a href="{_query(story=story, page="notebook")}">Plans and watches →</a></section></aside>"""
@@ -271,6 +289,24 @@ def _scene(a: Ledger, line: str, w: World, story: int, rev: int, draft: dict[str
 
 def _notebook(w: World) -> str:
     notes = play.notebook(w)
+    n = w.player
+    if task := w.tasks.get(n):
+        notes["Instructions"].append(f"{task.verb} {task.item} in progress until {timestamp(task.due)}")
+    if paused := w.suspended.get(n):
+        notes["Instructions"].append(f"Interrupted {paused.verb} {paused.item}. Resume when ready.")
+    for guest, h in w.society.lodging.items():
+        if n == (h.guardian or guest):
+            if h.due or not h.consent:
+                notes["Commitments"].append(f"Awaiting word from {h.host} about lodging for {guest}.")
+            elif not h.declined and not h.moving:
+                act = f"send {guest} {h.host}" if h.guardian else f"move {h.host}"
+                notes["Commitments"].append(
+                    f"{h.host} offers a bed until {timestamp(h.expires * DAY)}. Try ‘{act}’."
+                )
+        elif n == h.host and not h.due and not h.consent:
+            notes["Commitments"].append(
+                f"{guest} seeks lodging. Try ‘host {guest}’ to offer a bed if you have room."
+            )
     contents = []
     for topic, entries in notes.items():
         rows = "".join(f"<li>{escape(x)}</li>" for x in entries)
@@ -349,10 +385,11 @@ def player(a: Ledger, line: str) -> FastAPI:
                 if not 0 <= day <= last:
                     raise HTTPException(404)
                 try:
-                    base, w = a.load(branch, a.checkpoint_at(branch, (day + 1) * DAY - 1))
+                    view = a.preview(branch, day * DAY)
+                    base, w = view.base, view.state
                 except Invalid as exc:
                     raise HTTPException(404) from exc
-            body = _entry(w, story, rev, base, last)
+            body = _entry(w, story, rev, base, last, day)
         elif page == "scene":
             body = _scene(a, branch, w, story, rev, draft or {})
         elif page == "journal":
@@ -411,12 +448,18 @@ def player(a: Ledger, line: str) -> FastAPI:
                 entry = int(fields.get("base", str(expected)))
                 if not 0 <= entry <= expected or w.player and entry != expected:
                     raise Invalid("Choose a valid starting day.")
+                kwargs: dict[str, int] = {}
+                if "day" in fields:
+                    if w.player:
+                        raise Invalid("Select an available date.")
+                    kwargs["at"] = int(fields["day"]) * DAY
                 a.enter(
                     branch,
                     text,
                     actor=target if kind != "visitor" else "",
                     visitor=target if kind == "visitor" else "",
                     rev=entry,
+                    **kwargs,
                 )
             with registration:
                 stories.append((text, text))

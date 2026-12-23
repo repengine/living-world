@@ -9,6 +9,12 @@ A feature checklist records implementation. Acceptance also requires
 the experimental evidence below. The runnable ruleset is E2. The earlier E1
 checkpoint is a development comparison. Opening a new community selects E2.
 
+New histories use checkpoint format 6. Merchants can transact without donating
+personal assets. People spend hours fetching drinking water and can build
+finite alternatives to the spring. The daily review now includes public
+remedies before work. Use Git revision `a447bdc` for the earlier history
+and reports below. Start a fresh history with the current code.
+
 The [adaptation and decision plan](ADAPTATION.md) continues phase 4.
 It prioritizes the actions people have available under pressure, then measures how
 they choose between them. Kingdom-scale work awaits that evidence.

@@ -7,9 +7,10 @@ import sqlite3
 import time
 import zlib
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from ...domain import content_digest, digest
 from ...persistence import Database
@@ -17,13 +18,16 @@ from ...providers import Unavailable
 from ..archive import SCHEMA
 from . import decisions
 from .decisions import Ask, Question, Receipt, Reply
-from .state import Command, Conflict, Event, Invalid, World
+from .state import DAY, Command, Conflict, Event, Invalid, World
 
 EXTRA = """
 CREATE TABLE IF NOT EXISTS expenses(line TEXT,rev INTEGER,calls INTEGER,tokens_in INTEGER,
  tokens_out INTEGER,ms INTEGER,wall REAL,PRIMARY KEY(line,rev));
 CREATE TABLE IF NOT EXISTS bounds(line TEXT,rev INTEGER,last INTEGER,PRIMARY KEY(line,rev));
 CREATE TABLE IF NOT EXISTS witnesses(line TEXT, rev INTEGER, viewer TEXT, first INTEGER, PRIMARY KEY(line,viewer,rev));
+CREATE TABLE IF NOT EXISTS submissions(line TEXT, rev INTEGER, key TEXT, role TEXT, actor TEXT,
+ status TEXT, tokens_in INTEGER, tokens_out INTEGER, seconds REAL, response TEXT);
+CREATE INDEX IF NOT EXISTS dispatches ON submissions(line,rev);
 CREATE INDEX IF NOT EXISTS chronological ON bounds(line,last);
 """
 EVENTS = TypeAdapter(list[Event])
@@ -33,25 +37,54 @@ def checksum(w: World, cmd: str, events: bytes, replies: str) -> str:
     return content_digest([digest(w), cmd, events.hex(), replies])
 
 
+@dataclass
+class Preview:
+    base: int
+    state: World
+    advance: Command | None = None
+    used: dict[str, Receipt] | None = None
+
+
+def _recorded(saved: dict[str, Receipt], used: dict[str, Receipt]) -> Ask:
+    def take(q: Question) -> Reply:
+        key = q.key()
+        if key not in saved:
+            raise Invalid("No recorded decision.")
+        used[key] = saved[key]
+        return saved[key].answer(q)
+
+    return take
+
+
 class Ledger(Database):
-    def __init__(self, root: Path, provider: Callable[[Question], Receipt] = decisions.request) -> None:
+    def __init__(
+        self,
+        root: Path,
+        provider: Callable[[Question], Receipt] = decisions.request,
+        *,
+        cached: Callable[[Question], Receipt | None] | None = None,
+    ) -> None:
         super().__init__(root / "communities", "generations.sqlite3", SCHEMA + EXTRA)
         self.provider = provider
+        self.cached = cached
 
     def lines(self) -> list[str]:
         with self.connect() as db:
             return [r[0] for r in db.execute("SELECT name FROM lines ORDER BY name")]
 
     def start(self, line: str, w: World, parent: str = "", base: int = 0) -> None:
+        with self.connect() as db:
+            self._create(db, line, w, parent, base)
+
+    def _create(self, db: sqlite3.Connection, line: str, w: World, parent: str, base: int) -> None:
         if not line.strip() or len(line) > 80 or len(line.splitlines()) != 1:
             raise Invalid("Use a short branch name.")
         w.check()
         try:
-            with self.connect() as db:
-                db.execute("INSERT INTO lines VALUES(?,?,?)", (line, parent, base))
-                self._write(db, line, 0, w, "", {}, 0)
+            db.execute("INSERT INTO lines VALUES(?,?,?)", (line, parent, base))
         except sqlite3.IntegrityError as exc:
             raise Invalid("This story name is taken.") from exc
+        self._write(db, line, 0, w, "", {}, 0)
 
     def _write(
         self,
@@ -100,7 +133,15 @@ class Ledger(Database):
             ).fetchone()
         if not row:
             raise Invalid("This revision does not exist.")
-        w = World.model_validate_json(zlib.decompress(row["state"]))
+        try:
+            w = World.model_validate_json(zlib.decompress(row["state"]))
+        except (ValidationError, zlib.error) as exc:
+            raise Invalid(
+                "Unreadable checkpoint. Older histories require their original engine."
+            ) from exc
+        if w.version != World.model_fields["version"].default:
+            raise Invalid("Unsupported community revision. Open this history with its original engine.")
+        w.check()
         if row["hash"] != checksum(w, row["cmd"], row["events"], row["replies"]) or w.at != row["at"]:
             raise Invalid("Checkpoint verification failed.")
         return row["rev"], w
@@ -114,19 +155,81 @@ class Ledger(Database):
                 raise Invalid("No checkpoint on or before this date.")
             return int(result)
 
-    def fork(self, parent: str, new: str, rev: int | None = None) -> None:
-        base, w = self.load(parent, rev)
-        self.start(new, w, parent, base)
+    def fork(self, parent: str, new: str, rev: int | None = None, *, at: int | None = None) -> None:
+        view = self._view(parent, rev, at)
+        with self.connect() as db:
+            self._fork(db, parent, new, view)
+
+    def _view(self, parent: str, rev: int | None, at: int | None) -> Preview:
+        if at is None:
+            return Preview(*self.load(parent, rev))
+        view = self.preview(parent, at)
+        if rev is not None and rev != view.base:
+            raise Invalid("The selected date and revision disagree.")
+        return view
+
+    def _fork(self, db: sqlite3.Connection, parent: str, new: str, view: Preview) -> int:
+        origin = self.load(parent, view.base)[1] if view.advance else view.state
+        self._create(db, new, origin, parent, view.base)
+        if not view.advance:
+            return 1
+        answers = view.used or {}
+        self._write(db, new, 1, view.state, view.advance.model_dump_json(), answers, 0)
+        for key, r in answers.items():
+            self._reuse(db, new, 0, key, r)
+        return 2
+
+    def preview(self, parent: str, at: int) -> Preview:
+        """Replay just the requested prefix, with no provider and no write to either branch."""
+        from .play import step
+
+        if not 0 <= at <= self.load(parent)[1].at:
+            raise Invalid("Choose a date within the saved history.")
+        base, w = self.load(parent, self.checkpoint_at(parent, at))
+        if w.player:
+            raise Invalid("Choose a history without a player.")
+        if at == w.at:
+            return Preview(base, w)
+        self.load(parent, base + 1)  # Verify the source frame before trusting its receipts.
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT cmd,events,replies FROM frames WHERE line=? AND rev=?", (parent, base + 1)
+            ).fetchone()
+        cmd = Command.model_validate_json(row["cmd"])
+        if cmd.kind != "advance" or cmd.until < at:
+            raise Invalid("No autonomous interval covers this date.")
+        cmd = cmd.model_copy(update={"until": at})
+        used: dict[str, Receipt] = {}
+        step(w, cmd, _recorded(decisions.parse(row["replies"]), used))
+        expected = [e for e in EVENTS.validate_json(zlib.decompress(row["events"])) if e.at <= at]
+        if w.at != at or w.events != expected:
+            raise Invalid("The saved history does not match this date.")
+        w.check()
+        return Preview(base, w, cmd, used)
 
     def enter(
-        self, parent: str, new: str, actor: str = "", visitor: str = "", rev: int | None = None
+        self,
+        parent: str,
+        new: str,
+        actor: str = "",
+        visitor: str = "",
+        rev: int | None = None,
+        *,
+        at: int | None = None,
     ) -> tuple[int, World]:
-        from .play import validate_entry
+        """Create and enter one child atomically, including its verified historical prefix."""
+        from .play import step, validate_entry
 
-        base, w = self.load(parent, rev)
+        view = self._view(parent, rev, at)
+        w = view.state
         validate_entry(w, actor, visitor)
-        self.start(new, w, parent, base)
-        return self.run(new, Command(kind="enter", target=actor, text=visitor), expected=0)
+        with self.connect() as db:
+            index = self._fork(db, parent, new, view)
+            cmd = Command(kind="enter", target=actor, text=visitor)
+            step(w, cmd, decisions.disabled)
+            w.check()
+            self._write(db, new, index, w, cmd.model_dump_json(), {}, 0)
+        return index, w
 
     def _frames(self, line: str, before: int | None, viewer: str) -> Iterator[bytes]:
         with self.connect() as db:
@@ -164,7 +267,24 @@ class Ledger(Database):
                 "SELECT SUM(calls),SUM(tokens_in),SUM(tokens_out),SUM(ms),SUM(wall) FROM expenses WHERE line=?",
                 (line,),
             ).fetchone()
+            log = db.execute(
+                """
+                SELECT SUM(status!='reused'),SUM(status='reused'),SUM(status='failed'),
+                SUM(status='interrupted'),SUM(status='pending'),
+                SUM(status!='reused' AND tokens_in IS NULL),SUM(tokens_in),SUM(tokens_out),SUM(seconds)
+                FROM submissions WHERE line=?""",
+                (line,),
+            ).fetchone()
         return dict(
+            submissions=log[0] or 0,
+            reused=log[1] or 0,
+            failed=log[2] or 0,
+            interrupted=log[3] or 0,
+            in_flight=log[4] or 0,
+            unpriced=log[5] or 0,
+            submitted_input_tokens=log[6] or 0,
+            submitted_output_tokens=log[7] or 0,
+            submitted_ms=round((log[8] or 0) * 1000),
             calls=r[0] or 0,
             input_tokens=r[1] or 0,
             output_tokens=r[2] or 0,
@@ -186,6 +306,13 @@ class Ledger(Database):
         ).fetchone():
             raise Unavailable("Paused. Resume this computation.")
 
+    @staticmethod
+    def _reuse(db: sqlite3.Connection, line: str, rev: int, key: str, r: Receipt) -> None:
+        db.execute(
+            "INSERT INTO submissions VALUES(?,?,?,?,?,'reused',NULL,NULL,NULL,NULL)",
+            (line, rev, key, r.role, r.actor),
+        )
+
     def _ask(self, line: str, rev: int, replies: dict[str, Receipt]) -> Ask:
         def invoke(q: Question) -> Reply:
             key = q.key()
@@ -194,23 +321,61 @@ class Ledger(Database):
                 row = db.execute(
                     "SELECT response FROM work WHERE line=? AND rev=? AND key=?", (line, rev, key)
                 ).fetchone()
-            if row:
-                receipt = Receipt.model_validate_json(row[0])
-                result = receipt.answer(q)
-            else:
-                receipt = self.provider(q)
-                try:
+                receipt = (
+                    Receipt.model_validate_json(row[0])
+                    if row
+                    else self.cached(q)
+                    if self.cached
+                    else None
+                )
+                if receipt:
                     result = receipt.answer(q)
-                except ValueError as exc:
-                    raise Unavailable("Invalid personal reply. Resume locally.") from exc
-                with self.connect() as db:
-                    db.execute(
-                        "INSERT INTO work VALUES(?,?,?,?)", (line, rev, key, receipt.model_dump_json())
-                    )
+                    self._reuse(db, line, rev, key, receipt)
+                    if not row:
+                        db.execute(
+                            "INSERT INTO work VALUES(?,?,?,?)",
+                            (line, rev, key, receipt.model_dump_json()),
+                        )
+                    replies[key] = receipt
+                    return result
+                attempt = db.execute(
+                    "INSERT INTO submissions VALUES(?,?,?,?,?,'pending',NULL,NULL,NULL,NULL)",
+                    (line, rev, key, q.role, q.actor),
+                ).lastrowid
+            # Commit dispatch before inference. A crash leaves an unpriced, resumable attempt.
+            try:
+                receipt = self.provider(q)
+                result = receipt.answer(q)
+            except (ValueError, Unavailable) as exc:
+                self._finish(attempt, line, rev, key, receipt, False)
+                if isinstance(exc, Unavailable):
+                    raise
+                raise Unavailable("Invalid personal reply. Resume locally.") from exc
+            self._finish(attempt, line, rev, key, receipt, True)
             replies[key] = receipt
             return result
 
         return invoke
+
+    def _finish(
+        self, attempt: int | None, line: str, rev: int, key: str, r: Receipt | None, valid: bool
+    ) -> None:
+        sample = r.sample if r else None
+        encoded = r.model_dump_json() if r else None
+        with self.connect() as db:
+            db.execute(
+                """UPDATE submissions SET status=?,tokens_in=?,tokens_out=?,seconds=?,response=? WHERE rowid=?""",
+                (
+                    "answered" if valid else "failed",
+                    sample.input_tokens if sample else None,
+                    sample.output_tokens if sample else None,
+                    sample.seconds if sample else None,
+                    encoded,
+                    attempt,
+                ),
+            )
+            if valid:
+                db.execute("INSERT INTO work VALUES(?,?,?,?)", (line, rev, key, encoded))
 
     def run(self, line: str, cmd: Command | None, *, expected: int | None = None) -> tuple[int, World]:
         from .play import prepare, step
@@ -224,9 +389,15 @@ class Ledger(Database):
                 if cmd is None:
                     if old is None:
                         raise Invalid("No pending work.")
+                    db.execute(
+                        "UPDATE submissions SET status='interrupted' WHERE line=? AND status='pending'",
+                        (line,),
+                    )
                     cmd = Command.model_validate_json(old["cmd"])
                     db.execute("UPDATE pending SET paused=0 WHERE line=?", (line,))
                 else:
+                    if cmd.kind == "enter":
+                        raise Invalid("Enter on a new branch.")
                     if old:
                         raise Conflict("Resume pending work first.")
                     cmd = prepare(w, cmd)
@@ -263,26 +434,54 @@ class Ledger(Database):
                     self.pause(line)
                     raise Unavailable("Twelve hours reached. Review before resuming.")
 
-    def replay(self, line: str) -> int:
+    def replay(
+        self,
+        line: str,
+        *,
+        through: int | None = None,
+        observe_day: Callable[[World, int], None] | None = None,
+    ) -> int:
+        """A study observer may inspect every day on an autonomous replay.
+
+        The same reconstructed states, events and receipts must still match at each frame.
+        """
         from .play import step
 
         rev, w = self.load(line, 0)
+        if observe_day:
+            observe_day(w, 0)
         with self.connect() as db:
             parent, base = db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()
             if parent and self.load(parent, base)[1] != w:
                 raise Invalid("The parent checkpoint differs.")
             for row in db.execute("SELECT * FROM frames WHERE line=? AND rev>0 ORDER BY rev", (line,)):
+                if through is not None and rev >= through:
+                    break
                 saved = decisions.parse(row["replies"])
 
-                def again(q: Question, saved: dict[str, Receipt] = saved) -> Reply:
-                    if q.key() not in saved:
-                        raise Invalid("No recorded decision.")
-                    return saved.pop(q.key()).answer(q)
-
-                step(w, Command.model_validate_json(row["cmd"]), again)
+                used: dict[str, Receipt] = {}
+                cmd = Command.model_validate_json(row["cmd"])
+                take = _recorded(saved, used)
+                if observe_day:
+                    if (
+                        cmd.kind != "advance"
+                        or w.player
+                        or row["at"] != min(cmd.until, w.at + 30 * DAY)
+                        or row["at"] <= w.at
+                    ):
+                        raise Invalid("Daily observers require an autonomous history.")
+                    events: list[Event] = []
+                    while w.at < row["at"]:
+                        end = min(row["at"], (w.day + 1) * DAY)
+                        step(w, cmd.model_copy(update={"until": end}), take)
+                        observe_day(w, rev + int(w.at == row["at"]))
+                        events.extend(w.events)
+                    w.events = events
+                else:
+                    step(w, cmd, take)
                 rev += 1
                 if (
-                    saved
+                    used != saved
                     or rev != row["rev"]
                     or w.at != row["at"]
                     or w.events != EVENTS.validate_json(zlib.decompress(row["events"]))

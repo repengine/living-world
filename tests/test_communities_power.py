@@ -238,11 +238,16 @@ def test_water_reserve_cost_and_consent() -> None:
     from living_world.societies.communities import production
 
     w = opening()
-    play.enter(w, "Jon", "")
+    # Hold the chair in both branches. An autonomous Ada could reverse open use
+    # when she sees the shortage before the day's first shift.
+    play.enter(w, "Ada", "")
     with pytest.raises(Invalid):
         act(w, "Jon", "reserve", "water")
     act(w, "Jon", "petition", "water")
     act(w, "Vera", "support", target="Jon")
+    act(w, "Ada", "support", target="Jon")
+    w.stopping = 0
+    w.stop_reason = ""
     politics.hearing(w, w.civic.orders[0])
     assert "priority" in play.inquiry(w, "spring")
     act(w, "Ada", "reserve", "abolish")

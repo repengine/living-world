@@ -53,11 +53,6 @@ def main(argv: list[str] | None = None) -> None:
     run = commands.add_parser("run")
     run.add_argument("--days", type=int)
     run.add_argument("--resume", action="store_true")
-    run.add_argument(
-        "--market-review",
-        action="store_true",
-        help="Enable private shortage decisions in this local history and its future branches",
-    )
     for op in ["play", "inspect"]:
         commands.add_parser(op).add_argument("--port", type=int, default=8651 if op == "play" else 8652)
     for op in ["report", "pause", "replay", "lines"]:
@@ -95,12 +90,10 @@ def main(argv: list[str] | None = None) -> None:
         a.fork(line, c.new, c.rev)
         line = c.new
     elif c.op == "run":
-        if c.resume and c.market_review:
-            raise Invalid("A resume uses the stored decision protocol.")
         if c.resume:
             a.run(line, None)
         elif c.days:
-            a.run(line, Command(kind="advance", until=c.days * DAY, market_review=c.market_review))
+            a.run(line, Command(kind="advance", until=c.days * DAY))
         else:
             raise Invalid("Set a target day or resume.")
     elif c.op == "turn":

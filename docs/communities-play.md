@@ -31,7 +31,7 @@ silently changes a local game to the offline policy.
 
 ### Play from an existing history
 
-If the saved local history `e-generations` is installed, start the model in
+For a local history you created with the current build, start the model in
 one terminal, then start the game in a second terminal. Both commands use the
 `v4/` working directory. The first verifies the cached artifacts before serving.
 
@@ -40,19 +40,18 @@ PYTHONPATH=src .venv/bin/python scripts/life_models_setup.py serve
 ```
 
 ```sh
-make community ARGS="--line e-generations play"
+make community ARGS="--line first-coast play"
 ```
 
 Open **Choose a different date** to preview a day since founding. The game
-uses the last available checkpoint on or before that day and shows the people
-living there at the time. The first day is day zero. Saved player branches
+reconstructs the selected day from a checkpoint and recorded decisions.
+The people available reflect that date. The first day is day zero. Saved player branches
 can have much finer time resolution than the founding history. Choose a
 fresh branch name to begin. The final date and history stay intact.
 
-For a difficult moment in the saved history, start on day **17275** as
-**Anya**. Ask about grain. Anya is responsible for the market and can sign
-a purchase order. The [comparison of possible outcomes](acceptance/community-grain.md)
-contains spoilers.
+The older `e-generations` history and [Anya's grain crisis](acceptance/community-grain.md)
+belong to revision `a447bdc`. Keep that database separate. Fresh worlds use
+format 6 and will develop their own opportunities.
 
 ## Take a turn
 
@@ -110,6 +109,8 @@ the wait. The world keeps its original deadlines.
 | Loose shingles | Ask about the roof. `buy 1 boards`, then `repair roof` before rain spoils supplies. Two wood also work. |
 | Grain stocks falling | Ask “How much grain is left?” The market delegate can use `reserve grain` to buy supplies for up to thirty days or `reserve cancel` to stop future purchases. Others can `petition grain`. |
 | A shortage at the spring | Ask about water. `petition water` requests priority for drinking. With authority, `reserve water` enacts it and `reserve abolish` restores open access. This can reduce grazing, cooking or crop yields where those tasks use water. |
+| Your neighbor cannot get water | `carry water` fills your jar. `carry water Mira` brings a drink to Mira if accessible. A journey or job may use the hours you need. |
+| The market has stopped buying | Ask about stocks. The delegate can `reserve trade` or `reserve suspend`. A neighbor can `petition supply Mira` when Mira is the delegate, `petition accounts` or `petition delegate Hugh`. A nominee can decline. |
 | A public hearing | `support Giles` or `oppose Giles` before the announced time. Inspection of a local document such as `inspect pasture` may supply evidence. |
 | The boat needs a new skipper | `nominate Ruan` as the current commander or an experienced fisher. The incumbent and nominee both need to agree. |
 | A threat or muster | `defend`, `strike Hugh`, `parley`, `yield` or `withdraw` when in reach. Another person may strike while you wait. Guards can refuse to muster and hunger can end a march. |

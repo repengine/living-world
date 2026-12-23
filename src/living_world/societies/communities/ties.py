@@ -58,6 +58,9 @@ class Report(Record):
 
 
 class Identity(Record):
+    last_appeal: int = 0
+    appeal_item: str = ""
+    appeal_pressure: int = 0
     born: int = 0
     died: int = -1
     origin: int = 0
@@ -97,6 +100,8 @@ class Identity(Record):
     former_home: str = ""
     former_town: str = ""
     seeking_home: str = ""
+    next_move: int = 0
+    about_move: int = 0
     return_day: int = 0
     will: str = ""
     bequest: int = 0
@@ -123,6 +128,26 @@ class Offer(Record):
     town: str = ""
 
 
+class Lodging(Record):
+    host: str
+    home: str
+    town: str
+    source: int
+    expires: int
+    consent: int = 0
+    declined: bool = False
+    due: int = 0
+    guardian: str = ""
+    moving: bool = False
+    companions: list[str] = []
+
+
+class Deposit(Record):
+    town: str
+    owner: str
+    source: int
+
+
 class Estate(Record):
     event: int
     heir: str
@@ -147,6 +172,9 @@ class Notice(Record):
 
 class Society(Record):
     notices: list[Notice] = []
+    lodging: dict[str, Lodging] = {}
+    inn_register: dict[str, str] = {}
+    deposits: dict[str, Deposit] = {}
     offers: list[Offer] = []
     estates: dict[str, str] = {}
     probate: dict[str, Estate] = {}

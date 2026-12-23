@@ -319,6 +319,7 @@ def test_enter_a_prior_month_without_rewriting_it(tmp_path: Path) -> None:
     result = client.get("/?day=41")
     assert "Choose a different date" in result.text and 'name="base" value="1"' in result.text
     assert client.get("/?day=70").status_code == 404
-    assert post(client, "visitor", "past", target="Swift", base="1") == 200
-    assert a.load("past")[1].day == 30 and a.load("coast")[1].day == 61 and a.replay("past") == 1
+    assert 'name="day" value="41"' in result.text
+    assert post(client, "visitor", "past", target="Swift", base="1", day="41") == 200
+    assert a.load("past")[1].day == 41 and a.load("coast")[1].day == 61 and a.replay("past") == 2
     assert post(client, "visitor", "future", target="Swift", base="4") == 409

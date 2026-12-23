@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from . import freight, politics
 from .accounts import transfer
-from .decisions import MARKET_MODEL, Ask, Question, balance, comparison, decide
+from .decisions import Ask, Question, comparison, decide
 from .production import TRIALS, trade
-from .state import Person, Pursuit, World
+from .state import Invalid, Person, Pursuit, World
 
 
 def motives(w: World, p: Person) -> dict[str, int]:
@@ -14,7 +14,9 @@ def motives(w: World, p: Person) -> dict[str, int]:
     contact = max(p.contacts.values(), default=p.household_since)
     income = p.inventory.get("food", 0)
     return {
-        "survival": min(100, p.hunger * 12 + max(0, 80 - p.health) + max(0, 3 - income) * 10),
+        "survival": min(
+            100, p.thirst * 24 + p.hunger * 12 + max(0, 80 - p.health) + max(0, 3 - income) * 10
+        ),
         "family": min(
             100,
             p.grief
@@ -83,8 +85,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
                     0, -p.reputation.get(k, 0)
                 )
                 break
-    if p.hunger >= 3 and w.civic.leaders[p.town]:
-        res["petition for relief"] = 40 + p.hunger * 5
+    res.update(relief_options(w, n))
     if w.blocked.get("road", 0) > w.day and w.civic.leaders[p.town]:
         res["petition for road repairs"] = p.traits.get("diligence", 40)
     if (
@@ -112,14 +113,29 @@ def alternatives(w: World, n: str) -> dict[str, int]:
             res["use my strongest trade"] = 40 + needs["autonomy"]
     if p.age >= 18 and p.coins >= 35 and needs["belonging"] > 50:
         res["support a common table"] = p.traits.get("empathy", 50)
-    return res
+    return {
+        k: v
+        for k, v in res.items()
+        if not (reason := evidence(w, n, k)) or p.considered.get(k) != reason
+    }
 
 
 def implement(w: World, n: str, choice: str) -> str:
     from . import exchange, kin
 
     p = w.people[n]
-    if choice.startswith("try stealing"):
+    if choice.startswith(("build ", "prospect ", "repair ")) or choice in {"carry water", "drink"}:
+        from . import water
+
+        verb, _, item = choice.partition(" ")
+        water.perform(w, n, verb, item, "", 1)
+    elif choice == "buy a board for the waterworks":
+        exchange.spot(w, n, "boards", 1, True)
+    elif choice == "order six grain":
+        freight.private_order(w, n, 6)
+    elif choice.startswith("propose delegate "):
+        politics.petition(w, n, "delegate", choice.removeprefix("propose delegate "))
+    elif choice.startswith("try stealing"):
         politics.perform(w, n, "steal", "food", choice.removeprefix("try stealing a meal from "), 1)
     elif choice.startswith("report "):
         other = choice[7:].removesuffix(" to the chair")
@@ -145,7 +161,7 @@ def implement(w: World, n: str, choice: str) -> str:
     elif choice == "inspect the survey":
         politics.perform(w, n, "inspect", "pasture", "", 1)
     elif choice.startswith("petition") or choice == "file the land claim":
-        subject = "road" if "road" in choice else "relief" if "relief" in choice else "pasture"
+        subject = "pasture" if choice == "file the land claim" else choice.split()[2]
         politics.petition(w, n, subject, w.civic.leaders[p.town])
     elif choice == "support a common table":
         transfer(w, n, p.town + " market", "coins", 3)
@@ -176,20 +192,22 @@ def implement(w: World, n: str, choice: str) -> str:
 
 
 def review(w: World, n: str, ask: Ask) -> None:
-    from .state import Invalid
-
     p = w.people[n]
     if p.age < 18 or n == w.player or n in w.travel or n in w.civic.imprisoned:
         return
     f = p.focus
     if not f or f.aim != (p.goal or "keep the household secure"):
         f = p.focus = Pursuit(aim=p.goal or "keep the household secure", source=p.formation)
-    if f.next_review > w.day and p.arrears < 15 and not (w.edition == "E2" and p.hunger >= 5):
+    if (
+        f.next_review > w.day
+        and p.arrears < 15
+        and not (w.edition == "E2" and (p.hunger >= 5 or p.thirst > 0))
+    ):
         return
     p.needs = motives(w, p)
     options = alternatives(w, n)
     ranked = sorted(options, key=options.__getitem__, reverse=True)
-    f.next_review = w.day + (7 if p.hunger or f.obstacle else 60)
+    f.next_review = w.day + (2 if p.thirst or p.hunger else 7 if f.obstacle else 60)
     signature = str(
         (
             ranked,
@@ -199,9 +217,28 @@ def review(w: World, n: str, ask: Ask) -> None:
             p.coins >= sum(p.debts.values()) if p.debts else False,
             bool(p.debts),
             p.will,
+            min(3, p.thirst),
+            min(3, p.hunger // 3),
+            (
+                p.last_appeal,
+                w.civic.leaders[p.town],
+                w.economy.markets[p.town].delegate,
+                freight.closed(w, "outside", "grain"),
+                p.coins >= freight.import_price("grain", 6) + w.civic.toll.get(p.town, 0),
+            )
+            if p.thirst or p.hunger
+            else (),
+            tuple(evidence(w, n, k) for k in ranked),
         )
     )
-    if signature == f.signature and (not f.obstacle or f.attempts >= 3):
+    if (
+        signature == f.signature
+        and (not f.obstacle or f.attempts >= 3)
+        and not (
+            f.chosen.startswith(("build ", "repair ", "carry ", "drink", "order six"))
+            and w.day >= f.reviewed + 2
+        )
+    ):
         return
     if signature != f.signature:
         f.attempts = 0
@@ -211,7 +248,7 @@ def review(w: World, n: str, ask: Ask) -> None:
     choice = ranked[0]
     question = ""
     difficult = len(ranked) > 1 and (
-        any(option.startswith(("try stealing", "report ")) for option in ranked)
+        any(option.startswith(("try stealing", "report ", "propose delegate ")) for option in ranked)
         or abs(options[choice] - options[ranked[1]]) <= 6
         or (
             choice
@@ -240,7 +277,7 @@ def review(w: World, n: str, ask: Ask) -> None:
                 *p.readings.values(),
                 *(
                     [
-                        f"I missed {p.hunger} meals. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
+                        f"My hunger is {p.hunger}. My thirst is {p.thirst}. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
                         *[
                             m.text
                             for m in p.memories[-2:]
@@ -256,6 +293,10 @@ def review(w: World, n: str, ask: Ask) -> None:
         )
         choice = ranked[decide(w, ask, q).choice - 1]
         question = q.key()
+    if choice == "keep my present routine":
+        for option in ranked:
+            if reason := evidence(w, n, option):
+                p.considered[option] = reason
     f.chosen = choice
     src = w.emit(
         n,
@@ -284,53 +325,253 @@ def review(w: World, n: str, ask: Ask) -> None:
             f.next_review = w.day + 1
 
 
-def market_review(w: World, ask: Ask) -> None:
-    """Let a named merchant reconsider at a local shortfall, then again at exhaustion."""
-    if w.model != MARKET_MODEL or not w.local:
-        return
+def relief_options(w: World, n: str) -> dict[str, int]:
+    """Act on witnessed conditions. No access to a neighbor's books."""
+    from . import water
+
+    p = w.people[n]
+    t = p.town
     e = w.economy
-    for town in w.towns:
-        n = e.markets[town].delegate
-        if not n or n == w.player or n not in politics.local(w, town) or n in w.civic.imprisoned:
-            continue
-        key = "supply assessment " + town
-        shop = town + " market"
-        stock = e.stock[shop]["grain"]
-        target = freight.grain_target(w, town)
-        if stock >= target or w.civic.service.get("grain " + town):
-            w.signatures.pop(key, None)
-            continue
-        purse = e.cash[shop]
-        capacity = e.land[town].capacity
-        cost = freight.import_price("grain", capacity) + w.civic.toll.get(town, 0)
-        signature = str((n, stock == 0, purse >= cost))
-        if w.signatures.get(key) == signature:
-            continue
-        p = w.people[n]
-        options = ["authorize outside grain purchases", "retain the usual arrangements"]
-        q = Question(
-            actor=n,
-            role="judgment",
-            options=options,
-            goal=f"My personal aim is {p.goal or 'security'}. As merchant I weigh local food security against the cost and risk of importing. What shall I do?",
-            facts=[
-                f"In {town} I manage the market. Its stores hold {stock} grain against a reserve target of {target}.",
-                f"The market has {e.stock[shop]['food']} prepared portions and {purse} coins.",
-                f"My empathy is {p.traits.get('empathy', 50)} out of 100. My tolerance for risk is {p.traits.get('risk', 50)} out of 100.",
-                f"A standing order tries to fill only the deficit, up to {capacity} grain per day for 30 days, with at least {e.land[town].travel_days} days in transit. Supply and delivery are uncertain.",
-                f"One full shipment costs {cost} coins including tolls. At most {30 * cost} coins for 30 shipments.",
-                balance(purse, 30 * cost, 0, "coins"),
-                "Keeping the current arrangements adds no spending or extra shipments.",
-            ],
+    c = w.civic
+    if not freight.present(w, t, n):
+        return {}
+    pressure = p.hunger >= 3
+    dry = e.land[t].resources["water"].stock < e.markets[t].needs["food"] // 2
+    options: dict[str, int] = {}
+    if p.thirst or dry:
+        if not water.priority(w, t) and n != c.leaders[t]:
+            options["petition for water"] = 63 + min(20, 5 * p.thirst)
+        moves = water.water_options(w, n)
+        for option in moves:
+            if option in {"carry water", "drink"}:
+                options[option] = 80 if p.thirst else 39
+            elif option.startswith(("prospect", "build", "repair")):
+                options[option] = 55 + p.traits.get("diligence", 50) // 4
+        if (
+            p.labor >= 2
+            and not p.inventory.get("boards")
+            and p.coins > e.markets[t].prices["boards"] + 4
+        ):
+            if any(e.projects[k].remaining for k in (t + " well", t + " cistern") if k in e.projects):
+                options["buy a board for the waterworks"] = 58
+    if pressure:
+        empty = not e.stock[t + " market"]["food"]
+        if not empty and c.leaders[t]:
+            options["petition for relief"] = 40 + p.hunger * 5
+        if empty or not c.leaders[t]:
+            if (
+                p.labor
+                and p.coins >= freight.import_price("grain", 6) + c.toll.get(t, 0)
+                and not any(x.buyer == n for x in e.freight)
+            ):
+                options["order six grain"] = 74 + p.traits.get("independence", 50) // 4
+            if not c.service.get("grain " + t):
+                options["petition for grain"] = 73 + p.hunger
+                if c.leaders[t]:
+                    options["petition for purchase"] = 59 + p.hunger
+            merchant = e.markets[t].delegate
+            if not freight.active(w, t) or (p.hunger >= 8 and not c.service.get("grain " + t)):
+                options["petition for accounts"] = 58
+                willing = [k for k in p.contacts if k != merchant and freight.present(w, t, k)]
+                if willing:
+                    who = max(willing, key=lambda k: p.reputation.get(k, 0))
+                    options["propose delegate " + who] = 62 + p.hunger + p.reputation.get(who, 0) // 4
+    return options
+
+
+def evidence(w: World, n: str, choice: str) -> str:
+    """A changed menu alone does not reopen a personal commitment."""
+    p = w.people[n]
+    if choice == "arrange an inheritance":
+        return str(
+            (
+                sorted(k for k in p.children if w.people[k].alive),
+                p.partner,
+                p.health < 45,
+                p.home,
+                len(p.debts),
+            )
         )
-        choice = options[decide(w, ask, q).choice - 1]
-        w.signatures[key] = signature
-        src = w.emit(
+    if choice in {"file the land claim", "inspect the survey"}:
+        field = w.economy.fields["old pasture"]
+        return str((p.town, field.owner, p.readings.get("pasture"), w.civic.leaders[p.town]))
+    if choice in {"seek a guard post", "seek civilian work", "use my strongest trade"}:
+        return str(
+            (
+                p.work,
+                p.town,
+                p.arrears // 30,
+                p.coins < 8,
+                max(p.skills, key=p.skills.__getitem__, default=""),
+            )
+        )
+    return ""
+
+
+def official_choice(
+    w: World,
+    ask: Ask,
+    n: str,
+    topic: str,
+    options: list[str],
+    facts: list[str],
+    policy: int,
+    signature: str,
+) -> int:
+    key = topic + " assessment " + w.people[n].town
+    if w.signatures.get(key) == signature:
+        return -1
+    p = w.people[n]
+    goal = f"My aim is {p.goal or 'security'}. Protect people in my care while weighing the cost to their livelihoods. Choose what to do."
+    facts = [
+        *facts,
+        f"My tolerance for risk is {p.traits.get('risk', 50)} out of 100. My empathy is {p.traits.get('empathy', 50)}.",
+    ]
+    previous = p.considered.get(topic)
+    if previous:
+        facts.append(f"My last response to this issue was to {previous}.")
+    if w.local:
+        q = Question(actor=n, role="judgment", options=options, facts=facts, goal=goal)
+        policy = decide(w, ask, q).choice - 1
+    w.signatures[key] = signature
+    p.considered[topic] = options[policy]
+    source = w.emit(
+        n,
+        "deliberation" if w.local else "decision",
+        f"{n} weighed {', '.join(options)} and chose to {options[policy]}. Priority was {goal} {' '.join(facts)}",
+        audience=[],
+        changes={option: int(i == policy) for i, option in enumerate(options)},
+    )
+    if topic == "supply":
+        source = w.emit(
             n,
             "supply decision",
-            f"{n} weighed {' or '.join(options)} and chose to {choice}.",
+            f"{n} chose to {options[policy]}.",
             audience=[],
-            changes={"stock": stock, "target": target, "purse": purse, "full lot cost": cost},
+            causes=[source],
+            changes={"stock": w.economy.stock[p.town + " market"]["grain"]},
         )
-        if choice == options[0]:
-            freight.commission(w, n, True, src)
+    return source if policy == 0 else 0
+
+
+def water_review(w: World, town: str, ask: Ask) -> None:
+    from .water import priority
+
+    n = w.civic.leaders.get(town, "")
+    spring = w.economy.land[town].resources["water"]
+    people = max(1, w.economy.markets[town].needs["food"] // 4)
+    if priority(w, town) or spring.stock > 2 * people:
+        w.signatures.pop("water assessment " + town, None)
+        return
+    if n == w.player or not freight.present(w, town, n):
+        return
+    p = w.people[n]
+    critical = spring.stock < people
+    source = official_choice(
+        w,
+        ask,
+        n,
+        "water",
+        ["reserve drinking water for thirty days", "retain open use"],
+        [
+            f"I chair {town}. The spring has {spring.stock} measures for {people} residents.",
+            "Each needs a drink daily. Work can exhaust the spring before everyone drinks. Priority can reduce baking and harvests.",
+        ],
+        0 if critical or p.traits.get("empathy", 50) + p.traits.get("diligence", 50) > 75 else 1,
+        str((n, critical, spring.stock == 0)),
+    )
+    if source > 0:
+        politics.reserve(w, n, True, source)
+
+
+def market_review(w: World, ask: Ask) -> None:
+    """Every runtime sees the same turning points, with explicit jurisdiction."""
+    e = w.economy
+    for town in w.towns:
+        water_review(w, town, ask)
+        market = e.markets[town]
+        n = market.delegate
+        if n == w.player or not freight.present(w, town, n):
+            continue
+        shop = town + " market"
+        stock = e.stock[shop]
+        grain = stock["grain"]
+        target = freight.grain_target(w, town)
+        pending = freight.incoming(w, town, "grain")
+        if grain >= target or w.civic.service.get("grain " + town):
+            w.signatures.pop("supply assessment " + town, None)
+            continue
+        purse = e.cash[shop]
+        lane = e.land[town]
+        gap = max(0, target - grain - pending)
+        toll = w.civic.toll.get(town, 0)
+        cost = freight.import_price("grain", min(gap, lane.capacity)) + toll if gap else 0
+        pop = max(1, market.needs["food"] // 4)
+        ready = stock["food"]
+        inventory = grain + stock["flour"] + stock["fish"]
+        days = (ready + inventory * 3) // (3 * pop)
+        shift = e.before.get(town)
+        usable = shift.processable if shift and shift.day == w.day else 0
+        unmet = market.unmet.get("food", 0)
+        eta = min(
+            (x.due - w.day for x in e.freight if x.buyer == shop and x.item == "grain"), default=-1
+        )
+        urgent = days <= lane.travel_days + 4  # Next dispatch, storm delay and one processing day.
+        closed = freight.closed(w, "outside", "grain")
+        payroll = sum(e.arrears.get(shop, {}).values())
+        small = freight.import_price("grain", min(6, gap)) + toll if gap else 0
+        # Changes in danger and physical feasibility justify a fresh review.
+        sig = str(
+            (
+                n,
+                grain == 0,
+                purse >= cost,
+                purse >= small,
+                purse - cost >= payroll,
+                closed,
+                urgent,
+                days <= lane.travel_days,
+                not gap,
+                eta >= 0 and eta <= days,
+                ready == 0 and days == 0,
+                unmet > 0,
+                ready + usable < 3 * pop,
+            )
+        )
+        if w.signatures.get("supply assessment " + town) == sig:
+            continue
+        impending = (
+            "Waiting risks severe harm before the next delivery."
+            if urgent
+            else "There is time to reconsider."
+        )
+        facts = [
+            f"I manage {town}'s market for {pop} residents. We have {grain} grain against a reserve target of {target}.",
+            f"We have {ready} portions and sold {market.last.get('food', 0)} recently. With milling, fuel and water, supplies may last {ready // (3 * pop)} to {days} days. {impending}",
+            f"The market left {unmet} portions unfilled. Cooking could add about {usable} portions this shift before competing claims.",
+            f"{pending} grain already paid for. "
+            + (
+                f"Expected in {eta} days."
+                if eta >= 0
+                else "A lot is overdue."
+                if pending
+                else "No confirmed arrival."
+            ),
+            f"The market has {purse} coins and owes {payroll} in wages. Six measures or the remaining deficit cost {small}. The next full lot costs {cost}, leaving {purse - cost}.",
+            f"A standing order fills only the deficit for 30 days, at most {lane.capacity} daily, taking {lane.travel_days} to {lane.travel_days + 2} days in transit. Outside stock is uncertain. "
+            + ("The route is currently blocked." if closed else "The route is open."),
+            "Waiting preserves the present arrangements. No extra shipments will be ordered.",
+        ]
+        buy = freight.willing(w, town) and (urgent or purse - cost >= payroll)
+        source = official_choice(
+            w,
+            ask,
+            n,
+            "supply",
+            ["authorize outside grain purchases", "retain the usual arrangements"],
+            facts,
+            0 if buy else 1,
+            sig,
+        )
+        if source > 0:
+            freight.commission(w, n, True, source)

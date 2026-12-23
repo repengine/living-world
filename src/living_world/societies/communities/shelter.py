@@ -98,7 +98,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                     and p.age >= 18
                     and can_work(w, k)
                     and p.labor >= 2
-                    and (k == home.delegate or e.pledge.get(k, False))
+                    and (k == home.delegate or e.extra_shift.get(k, False))
                     and p.traits.get("diligence", 50) >= 10 * roof.condition
                     and mend(w, k, members=present)
                 ):
@@ -128,6 +128,10 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
             if waste:
                 pantry["food"] -= waste
                 increase(e.spoiled, "food", waste)
+            storage = min(e.cisterns.get(label, 0), 1)
+            if storage:
+                e.cisterns[label] -= storage
+                e.spilled += storage
             hours = 0
             for k in present:
                 if w.people[k].labor:
@@ -139,5 +143,5 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                 f"Rain came through at {label}. The household lost rest and {waste} portions.",
                 audience=present,
                 causes=[roof.source],
-                changes={"food": -waste, "hours": -hours},
+                changes={"food": -waste, "water": -storage, "hours": -hours},
             )

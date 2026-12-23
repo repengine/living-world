@@ -148,7 +148,8 @@ def test_will_creditors_dependents_and_succession() -> None:
     assert w.people["Mira"].coins == before + min(cash, debt)
     assert q.coins == original + max(0, cash - debt)
     assert q.debts.get("Mira", 0) == max(0, debt - cash)
-    assert w.society.estates[p.name] == q.name == w.civic.custody["lease"]
+    assert w.society.estates[p.name] == q.name
+    assert not w.civic.custody["lease"] and "no commander" in w.civic.records["lease"]
     assert not w.ended and w.stopping
     assert totals(w) == opening_balance
     serial = w.serial
@@ -225,7 +226,8 @@ def test_departure_blockade_and_a_move() -> None:
     assert p.town == w.towns[1]
     assert social.perform(w, p.name, "migrate", "", "", 1)
     assert p.former_home == "Salt steps" and p.former_town == w.towns[0]
-    assert p.home in w.economy.homes and totals(w) == cash
+    assert p.home in w.economy.homes and w.economy.consumed["food"] == 2
+    assert totals(w) == cash | {"food": cash["food"] - 2}
     w.check()
 
 
@@ -235,13 +237,20 @@ def test_automatic_move_and_apprenticeship() -> None:
     p.traits["independence"] = 85
     p.hunger = 2
     p.born = -(25 * 360)
+    p.contacts["Willa"] = 200
     _day(w, 240)
+    assert p.name not in w.travel
+    assert w.society.lodging[p.name].host == "Willa"
+    _day(w, 241)
+    assert w.society.lodging[p.name].consent
+    _day(w, 242)
     assert p.seeking_home and p.name in w.travel
     advance(w, w.travel[p.name])
-    _day(w, 241)
     assert p.former_home == "Yard loft" and p.town == w.towns[1]
+    assert p.home == w.people["Willa"].home
+    w = opening()
     child = w.people["Effie"]
-    child.born = w.day + 1 - 30 * 150
+    child.born = 242 - 30 * 150
     _day(w, 242)
     assert child.age == 12 and child.apprentice and child.apprentice_since == 242
     tutor = child.apprentice

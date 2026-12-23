@@ -1,0 +1,202 @@
+"""Cross-system checks from the preliminary Communities audit."""
+
+import pytest
+
+from living_world.societies.communities import accounts, economy, freight, kin, politics
+from living_world.societies.communities.state import DAY, Invalid, founding, opening
+
+T = "Greyhaven"
+S = T + " market"
+OTHER = "Alderwick"
+
+
+@pytest.mark.parametrize("independence", [89, 90, 91])
+def test_trade_independent_of_gifts(independence: int) -> None:
+    w = founding(42, True)
+    w.people["Mira"].traits["independence"] = independence
+    kin.initialize(w)
+    economy.initialize(w)
+    politics.initialize(w)
+    accounts.consume(w, S, "grain", w.economy.stock[S]["grain"] - 10)
+    w.civic.imprisoned["Mira"] = DAY
+    freight.orders(w, T)
+    assert not w.economy.freight
+    w.civic.imprisoned.clear()
+    freight.orders(w, T)
+    assert w.economy.pledge["Mira"] == (independence < 90)
+    assert [(lot.item, lot.units) for lot in w.economy.freight] == [("flour", 72)]
+    w.check()
+
+
+def test_merchants_consent_and_transfer() -> None:
+    w = opening()
+    w.player = "Odo"
+    accounts.endow(w, "Bess", 0, {"boards": 36})
+    e = w.economy
+    remote = OTHER + " market"
+    before = e.cash[remote]
+    with pytest.raises(Invalid):
+        freight.ship(w, "Bess", OTHER, "boards", 36)
+    assert e.cash[remote] == before
+    freight.mandate(w, "Odo", True)
+    freight.ship(w, "Bess", OTHER, "boards", 36)
+    freight.mandate(w, "Odo", False)
+    assert e.cash[remote] == before - 72
+    with pytest.raises(Invalid):
+        freight.mandate(w, "Bess", True)
+    w.at = DAY
+    freight.receive(w)
+    assert e.deliveries["boards"] == 36
+    freight.handover(w, OTHER, "", w.serial)
+    assert not freight.active(w, OTHER)
+    assert not e.markets[OTHER].quoted_demand
+    w.check()
+
+
+def test_prepaid_shipments_are_not_reordered() -> None:
+    w = opening()
+    e = w.economy
+    accounts.consume(w, S, "grain", e.stock[S]["grain"] - 460)
+    accounts.endow(w, OTHER + " market", 0, {"grain": 1600})
+    for town in w.towns:
+        freight.publish(w, town)
+    w.at = DAY
+    freight.orders(w, OTHER)
+    assert freight.incoming(w, T, "grain") == 20
+    freight.commission(w, "Mira", True)
+    freight.draw_grain(w, T)
+    assert freight.incoming(w, T, "grain") == 20
+    previous = e.cash[S]
+    freight.handover(w, T, "Bess", w.serial)
+    assert not w.civic.service.get("grain " + T)
+    w.at = DAY * 2
+    freight.receive(w)
+    assert e.cash[S] == previous and e.stock[S]["grain"] == 480
+    w.check()
+
+
+def test_three_separate_purses() -> None:
+    w = opening()
+    e = w.economy
+    chair = w.civic.leaders[T]
+    w.player = chair
+    accounts.consume(w, S, "grain", e.stock[S]["grain"] - 460)
+    initial = w.treasury[T]
+    shop = e.cash[S]
+    personal = w.people[chair].coins
+    w.civic.toll[T] = 1
+    freight.purchase(w, chair, 0)
+    assert w.treasury[T] == initial - 7 and w.people[chair].coins == personal
+    with pytest.raises(Invalid):
+        freight.purchase(w, chair, 0)
+    freight.private_order(w, chair, 6)
+    assert w.people[chair].coins == personal - 3 and e.cash[S] == shop
+    w.at = DAY * 5
+    freight.receive(w)
+    assert e.stock[S]["grain"] == 480
+    assert w.people[chair].inventory["grain"] >= 6
+    w.check()
+
+
+def test_reconsider_before_exhaustion_and_distinguish_wait_from_no_call() -> None:
+    from living_world.societies.communities import decisions, plans
+
+    w = opening()
+    w.local, w.model = True, decisions.MODEL
+    calls = []
+
+    def ask(q: decisions.Question) -> decisions.Reply:
+        assert "residents" in q.prompt() and "wages" in q.prompt()
+        calls.append(q.actor)
+        return decisions.Reply(choice=2)
+
+    e = w.economy
+    for amount in (450, 449, 150, 90, 1, 0):
+        accounts.consume(w, S, "grain", e.stock[S]["grain"] - amount)
+        plans.market_review(w, ask)
+        plans.market_review(w, ask)
+    assert len(calls) >= 3 and len(calls) <= 4
+    assert [ev.changes["stock"] for ev in w.events if ev.kind == "supply decision"][:2] == [450, 90]
+    assert not w.civic.service.get("grain " + T)
+    assert (
+        'choice":2'
+        not in decisions.Question(
+            role="judgment", actor="Mira", options=["go", "stay"], goal="Safe", facts=[]
+        ).prompt()
+    )
+
+
+def test_ordinary_policy_reaches_relief_and_orders_settle() -> None:
+    from living_world.societies.communities import clock, decisions, plans
+
+    w = opening()
+    e = w.economy
+    accounts.consume(w, S, "grain", e.stock[S]["grain"] - 140)
+    spring = e.land[T].resources["water"]
+    spring.drawn += spring.stock - 1
+    spring.stock = 1
+    plans.market_review(w, decisions.disabled)
+    for topic in ("water", "grain"):
+        assert w.civic.service[topic + " " + T]
+    assert e.cash[S] == 1850
+    before = e.deliveries.get("grain", 0)
+    clock.advance(w, DAY * 8)
+    assert e.deliveries.get("grain", 0) > before
+    assert not w.counters.get("deliberation")
+    w.check()
+
+
+def test_will_deferral_depends_on_own_evidence() -> None:
+    from living_world.societies.communities import decisions, plans
+
+    w = opening()
+    w.local, w.model = True, decisions.MODEL
+    p = w.people["Mira"]
+    p.age = 60
+    p.children = ["Kit"]
+
+    def wait(q: decisions.Question) -> decisions.Reply:
+        return decisions.Reply(choice=q.options.index("keep my present routine") + 1)
+
+    plans.review(w, "Mira", wait)
+    assert "arrange an inheritance" in p.considered
+    p.coins += 80
+    p.needs["belonging"] = 60
+    assert "arrange an inheritance" not in plans.alternatives(w, "Mira")
+    p.children.append("Jon")
+    assert "arrange an inheritance" in plans.alternatives(w, "Mira")
+
+
+def test_private_cargo_stays_in_town_through_inheritance_or_travel() -> None:
+    for died in (True, False):
+        w = opening()
+        p = w.people["Ruan"]
+        kin.bequeath(w, "Ruan", "Alys")
+        freight.private_order(w, "Ruan", 6)
+        start = w.people["Alys"].inventory.get("grain", 0)
+        if died:
+            kin.death(w, "Ruan", "accident")
+        else:
+            p.town = OTHER
+        w.at = 5 * DAY
+        freight.receive(w)
+        assert not p.inventory.get("grain")
+        if died:
+            assert w.people["Alys"].inventory["grain"] >= start + 6
+        else:
+            assert any(w.economy.stock[k].get("grain", 0) == 6 for k in w.society.deposits)
+        assert "Ruan" not in w.events[-1].audience
+        w.check()
+
+
+def test_expired_or_unavailable_buyer_cannot_be_charged() -> None:
+    w = opening()
+    accounts.endow(w, "Bess", 0, {"boards": 36})
+    w.at = 6 * DAY
+    with pytest.raises(Invalid):
+        freight.ship(w, "Bess", OTHER, "boards", 5)
+    assert not w.economy.freight
+    freight.publish(w, OTHER)
+    freight.ship(w, "Bess", OTHER, "boards", 5)
+    assert len(w.economy.freight) == 1
+    w.check()

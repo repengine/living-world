@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from . import accounts, exchange, freight, production, provision, shelter
+from collections.abc import Callable
+
+from . import accounts, exchange, freight, production, provision, shelter, survival, water
 from .accounts import consume as consume
 from .accounts import endow as endow
 from .accounts import totals
@@ -12,6 +14,8 @@ from .production import chart, equip
 from .production import trade as trade
 from .resources import Field, Home, Market
 from .state import DATA, TOWNS, Invalid, World
+from .water import water_options as water_options
+from .water import water_view as water_view
 
 
 def settle(w: World, n: str, town: str, home: str) -> None:
@@ -23,6 +27,12 @@ def settle(w: World, n: str, town: str, home: str) -> None:
         e.stock[home + " pantry"] = {}
         shelter.build(w, home, n)
     e.pledge.setdefault(n, p.traits.get("independence", 50) < 90)
+    e.donate.setdefault(n, p.traits.get("empathy", 50) + p.traits.get("loyalty", 50) >= 65)
+    e.extra_shift.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("empathy", 50) >= 68)
+    e.cultivate.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("ambition", 50) >= 55)
+    if not p.claim_order:
+        e.sequence += 1
+        p.claim_order = e.sequence
     e.enrollment[n] = w.day
 
 
@@ -57,10 +67,12 @@ def inherit(w: World, n: str, heir: str) -> None:
             home.owner = heir or home.town
         if home.delegate == n:
             home.delegate = heir
-    for market in e.markets.values():
-        if market.delegate == n:
-            market.delegate = heir
+    for works in e.projects.values():
+        if works.owner == n:
+            works.owner = heir or works.town
+    e.spilled += e.jar.pop(n, 0)
     e.danger.pop(n, None)
+    e.dehydrated.pop(n, None)
 
 
 def initialize(w: World) -> None:
@@ -109,6 +121,14 @@ def initialize(w: World) -> None:
             "scrap": 1,
             "cloth": 5,
         }
+    # The founding register supplies stable claim positions even when a checkpoint
+    # is decoded with a different dictionary order. New residents join at the end.
+    if not e.sequence:
+        for row in homes.values():
+            for name in row[1].split():
+                if name in w.people:
+                    e.sequence += 1
+                    w.people[name].claim_order = e.sequence
     for n, p in w.people.items():
         specialty = trade(p.work)
         if specialty != "home":
@@ -135,27 +155,38 @@ def initialize(w: World) -> None:
         freight.post(w, town, sum(p.town == town for p in w.people.values()))
 
 
-VERBS = exchange.PARTIES | {
-    "work",
-    "repair",
-    "salvage",
-    "experiment",
-    "buy",
-    "sell",
-    "store",
-    "retrieve",
-    "ship",
-    "ration",
-    "eat",
-}
+VERBS = (
+    exchange.PARTIES
+    | water.VERBS
+    | {
+        "work",
+        "repair",
+        "salvage",
+        "experiment",
+        "buy",
+        "sell",
+        "store",
+        "retrieve",
+        "ship",
+        "ration",
+        "eat",
+    }
+)
 
 
-def daily(w: World) -> None:
+def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     """Settle once per elapsed day, regardless of the clock's checkpoint cadence."""
     e = w.economy
     if e.last_day >= w.day:
         return
     e.last_day = w.day
+    e.delivered_by.clear()
+    e.water_limits.clear()
+    for n, p in w.people.items():
+        if p.alive and p.away:
+            e.away_days += 1
+            e.drink_credit.pop(n, None)
+            e.eaten.pop(n, None)
     if not w.day % 30:
         # Personal reserves and shared pantries have smaller, less frequently
         # opened stores. Both lose surplus or perishable stock.
@@ -173,10 +204,30 @@ def daily(w: World) -> None:
             travelers.append(n)
             continue
         by_town[p.town].append(n)
-        if p.home in e.homes:
+        if p.home in e.homes and e.homes[p.home].town == p.town:
             groups.setdefault(p.home, []).append(n)
     shelter.weather(w, groups)
     freight.receive(w)
+    for town, residents in by_town.items():
+        m = e.markets[town]
+        stock = e.stock[town + " market"]
+        m.food_loss += provision.decay(stock, m.capacity, e.spoiled, w.day)
+        production.renew(w, town)
+        water.renewable(w, town)
+        freight.post(w, town, len(residents))
+        e.before[town] = survival.stocktake(w, town, residents)
+    if before_work:
+        before_work(w)
+    for town, residents in by_town.items():
+        if water.priority(w, town):
+            water.distribute(w, town, residents, groups)
+        elif water.available(w, town) >= len(residents):
+            # When water is plentiful but a trip was missed, collect before
+            # taking on another shift. Scarce supplies still follow the queue.
+            urgent = [n for n in residents if w.people[n].thirst]
+            if urgent:
+                water.distribute(w, town, urgent, groups)
+        e.competing[town] = 1
     exchange.contracts(w)
     if not w.day % 7:
         exchange.pay_old_claims(w)
@@ -186,13 +237,12 @@ def daily(w: World) -> None:
     for town, residents in by_town.items():
         m = e.markets[town]
         stock = e.stock[town + " market"]
-        m.food_loss += provision.decay(stock, m.capacity, e.spoiled, w.day)
-        production.renew(w, town)
-        freight.post(w, town, len(residents))
         freight.draw_grain(w, town)
         if not residents:
+            e.after[town] = survival.stocktake(w, town, residents)
             continue
         start = w.day % len(residents)
+        residents.sort(key=lambda n: w.people[n].claim_order)
         names = residents[start:] + residents[:start]
         if w.day % 4 == 1:
             freight.orders(w, town)
@@ -202,31 +252,24 @@ def daily(w: World) -> None:
             p = w.people[n]
             if p.age >= 65:
                 exchange.claim(w, town, n, 2)
-        # The reserve is in custody for this work shift only. It leaves the spring
-        # permanently only when someone drinks. A short spring cannot be overdrawn.
-        spring = e.land[town].resources["water"]
-        policy = w.civic.service.get("water " + town, 0)
-        held = min(len(names), spring.stock) if policy else 0
-        spring.stock -= held
-        try:
-            provision.workday(w, town, names)
-        finally:
-            spring.stock += held
-        if held and spring.stock < 2 * len(names):
-            w.emit(
-                "",
-                "drinking reserve",
-                f"{town} set aside {held} measures from the spring before work.",
-                town=town,
-                public=True,
-                causes=[policy],
-                changes={"set aside": held},
-            )
+        provision.workday(w, town, names)
+        if not water.priority(w, town):
+            water.distribute(w, town, names, groups)
+        e.after[town] = survival.stocktake(w, town, names)
         m.throughput = max(0, stock["food"] - len(residents) * 3) // 8
-        for n in names:
+        meals = names
+        rationing = stock["food"] < len(residents) * 3
+        if rationing:
+            mark = e.food_line.get(town, 0)
+            at = next((i for i, k in enumerate(residents) if w.people[k].claim_order > mark), 0)
+            meals = residents[at:] + residents[:at]
+        for n in meals:
             p = w.people[n]
             if p.alive and not p.away:
+                prior = stock["food"]
                 provision.nourish(w, n, groups.get(p.home, []))
+                if rationing and stock["food"] < prior:
+                    e.food_line[town] = p.claim_order
         if w.day % 7 == 0:
             for n in names:
                 p = w.people[n]
@@ -253,6 +296,8 @@ def daily(w: World) -> None:
             )
     for n in travelers:
         provision.nourish(w, n, [])
+    e.competing.clear()
+    e.travelers.clear()
 
 
 def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
@@ -264,12 +309,17 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
     e = w.economy
     if not p.alive or p.away or n in w.travel:
         raise Invalid("The person is not here")
+    if verb == "drink":
+        water.perform(w, n, verb, item, target, units)
+        return True
     if verb == "eat":
         provision.eat(w, n, units)
         return True
     if not can_work(w, n):
         raise Invalid("No available working time")
-    if verb in exchange.PARTIES:
+    if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
+        water.perform(w, n, verb, item, target, units)
+    elif verb in exchange.PARTIES:
         exchange.counterpart(w, n, verb, item, target, units)
     elif verb == "work":
         skill = item or trade(p.work)
@@ -327,6 +377,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
 
 def check(w: World) -> None:
     accounts.verify(w)
+    water.verify(w)
     e = w.economy
     if e.land.keys() != set(w.towns) or e.markets.keys() != set(w.towns):
         raise Invalid("Missing regional resources")
@@ -404,6 +455,14 @@ def report(w: World) -> dict[str, object]:
         "lost_crops": e.lost_crops,
         "nutrition_days": e.ration_days,
         "missed_meals": e.missed_meals,
+        "required_meals": e.required_meals,
+        "drink_days": e.drink_days,
+        "missed_drinks": e.missed_drinks,
+        "away_days": e.away_days,
+        "deaths_by_cause": dict(e.deaths_by_cause),
+        "water_use": dict(e.water_used),
+        "work_lost": dict(e.work_lost),
+        "blocked_attempts": dict(e.denied_work),
         "deprivation_deaths": e.hunger_deaths,
         "public_relief": dict(e.relief),
         "pending_wages": sum(p.arrears for p in w.people.values()),

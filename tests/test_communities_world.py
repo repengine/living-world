@@ -378,7 +378,7 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
     from living_world.societies.communities import accounts, plans
 
     w = opening()
-    w.local, w.model = True, decisions.MARKET_MODEL
+    w.local, w.model = True, decisions.MODEL
     market = "Greyhaven market"
     accounts.consume(w, market, "grain", w.economy.stock[market]["grain"] - 5)
     calls: list[Question] = []
@@ -402,17 +402,28 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
     a = Ledger(tmp_path, response)
     w = opening()
     a.start("offline", w)
-    cmd = Command(kind="advance", until=DAY, market_review=True)
-    with pytest.raises(Invalid):
-        a.run("offline", cmd)
+    cmd = Command(kind="advance", until=DAY)
+    a.run("offline", cmd)
     assert not a.pending("offline")
     w.local, w.model = True, MODEL
     accounts.consume(w, market, "grain", w.economy.stock[market]["grain"])
     a.start("origin", w)
     a.fork("origin", "review")
     rev, updated = a.run("review", cmd)
-    assert updated.model == decisions.MARKET_MODEL and a.load("origin")[1].model == MODEL
+    assert updated.model == decisions.MODEL and a.load("origin")[1].model == MODEL
     assert a.replay("review") == rev
     play.enter(w, "Mira", "")
-    w.model = decisions.MARKET_MODEL
+    w.model = decisions.MODEL
     plans.market_review(w, disabled)
+
+
+def test_speech_keeps_whole_sentences_from_a_capped_reply() -> None:
+    w = opening()
+    w.local = True
+    w.model = MODEL
+    raw = "I carry water. " + "a" * 145
+    assert len(raw) == 160
+    answer = decisions.speech(w, "Ada", "Mira", "Hello", lambda q: Reply(choice=1, words=raw))
+    assert answer == "I carry water."
+    answer = decisions.speech(w, "Ada", "Mira", "Hello", lambda q: Reply(choice=1, words="a" * 159))
+    assert answer == "I would rather keep that to myself."

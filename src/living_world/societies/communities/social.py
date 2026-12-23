@@ -460,6 +460,11 @@ VERBS = {
     "contribute",
     "care",
     "migrate",
+    "host",
+    "shelter",
+    "evacuate",
+    "send",
+    "relocate",
     "leave",
     "return",
     "will",
@@ -477,6 +482,9 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         or (verb != "return" and (p.away or n in w.travel or n in w.civic.imprisoned or p.labor < 1))
     ):
         raise Invalid("No time or opportunity for that action")
+    if verb in {"host", "shelter", "evacuate", "send", "relocate"}:
+        kin.lodging(w, n, verb, item, target)
+        return True
     if verb in {"migrate", "leave", "return"}:
         kin.move(w, n, verb, item, units)
     elif verb == "contest":
@@ -514,7 +522,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             _response(w, n, target, verb == "accept")
         else:
             _offer(w, n, target, verb, item, units)
-    if verb not in {"care", "contribute", "return"}:
+    if verb not in {"care", "contribute", "leave", "return"}:
         p.labor -= 1
     return True
 

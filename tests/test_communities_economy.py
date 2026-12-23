@@ -353,6 +353,7 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
     with pytest.raises(Invalid):
         do(w, n, "ration", units=5)
     do(w, n, "eat", units=3)
+    do(w, n, "carry", "water", units=3)
     with pytest.raises(Invalid):
         do(w, n, "eat", units=2)
     w.at += DAY

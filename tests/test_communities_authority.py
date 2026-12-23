@@ -1,0 +1,543 @@
+"""Matched authority, experience and mobility controls on a fresh map."""
+
+import pytest
+
+from living_world.societies.communities import accounts, appeals, clock, freight, kin, politics, social
+from living_world.societies.communities.state import DAY, H, Invalid, World, opening
+from living_world.societies.communities.ties import bond
+
+
+def vote(w: World, n: str, subject: str, target: str = "") -> None:
+    politics.petition(w, n, subject, target)
+    politics.perform(w, "Ruan", "support", "", n, 1)
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_conflicted_chair_cannot_block_a_witnessed_recall(available: bool) -> None:
+    w = opening()
+    town = w.towns[0]
+    w.civic.leaders[town] = "Mira"
+    politics.perform(w, "Alys", "challenge", "", "", 1)
+    politics.petition(w, "Ruan", "election", "")
+    assert len(w.civic.orders) == 1
+    hearing = w.civic.orders[0]
+    assert hearing.support == ["Alys", "Ruan"]
+    if not available:
+        w.people["Mira"].away = True
+    politics.hearing(w, hearing)
+    assert w.civic.leaders[town] not in {"", "Mira"} and not w.civic.votes
+    assert next(e.actor for e in w.events if e.kind == "ballot") not in {"Mira", "Alys"}
+    assert w.economy.markets[town].delegate == "Mira"
+    w.check()
+
+
+def test_opposition_and_player_abstention_survive_replay() -> None:
+    w = opening()
+    w.player = "Mira"
+    town = w.towns[0]
+    vote(w, "Alys", "election")
+    politics.perform(w, "Bess", "oppose", "", "Alys", 1)
+    objection = w.serial
+    saved = World.model_validate_json(w.model_dump_json())
+    for x in (w, saved):
+        politics.hearing(x, x.civic.orders[0])
+        vote_event = next(e for e in x.events if e.kind == "ballot")
+        assert objection in vote_event.causes
+        assert vote_event.changes["Bess"] == -1 and "Mira" not in vote_event.changes
+        assert x.civic.leaders[town] == "Ada"
+    assert saved.model_dump_json() == w.model_dump_json()
+
+
+def test_vacancy_and_unwilling_successor() -> None:
+    w = opening()
+    town = w.towns[0]
+    w.civic.leaders[town] = ""
+    vote(w, "Alys", "election")
+    politics.hearing(w, w.civic.orders[0])
+    assert w.civic.leaders[town]
+    vote(w, "Alys", "delegate", "Cato")
+    refusal = w.model_copy(deep=True)
+    refusal.people["Cato"].traits.update(ambition=0, diligence=0)
+    abstain = w.model_copy(deep=True)
+    abstain.player = "Cato"
+    for z in (abstain, refusal):
+        politics.hearing(z, z.civic.orders[0])
+        assert z.economy.markets[town].delegate == "Mira"
+    politics.hearing(w, w.civic.orders[0])
+    assert w.economy.markets[town].delegate == "Cato"
+    assert "delegate Greyhaven" in w.people["Cato"].known_docs
+    assert politics.perform(w, "Cato", "resign", "delegate", "", 1)
+    assert w.economy.markets[town].delegate != "Cato"
+    with pytest.raises(Invalid):
+        politics.perform(w, "Cato", "resign", "delegate", "", 1)
+
+
+def test_paid_freight_and_estate_are_independent_of_eligibility() -> None:
+    w = opening()
+    t = w.towns[0]
+    key = t + " market"
+    accounts.consume(w, key, "grain", w.economy.stock[key]["grain"] - 5)
+    freight.commission(w, "Mira", True)
+    freight.draw_grain(w, t)
+    lot = w.economy.freight[0]
+    balance = w.economy.cash[key]
+    kin.bequeath(w, "Mira", "Effie")
+    kin.death(w, "Mira", "illness")
+    assert w.society.estates["Mira"] == "Effie"
+    successor = freight.authorized(w, t)
+    assert successor and successor != "Effie"
+    assert not w.civic.service.get("grain " + t)
+    w.at = lot.due * DAY
+    freight.receive(w)
+    freight.receive(w)
+    assert w.economy.stock[key]["grain"] == 5 + lot.units
+    assert w.economy.cash[key] == balance and not w.economy.freight
+    assert w.events[-1].causes == [lot.source]
+    w.check()
+
+
+def test_road_petition_rechecks_work_and_funds() -> None:
+    w = opening()
+    town = w.towns[0]
+    w.blocked["road"] = 100
+    politics.petition(w, "Alys", "road", "")
+    with pytest.raises(Invalid):
+        politics.perform(w, "Effie", "support", "", "Alys", 1)
+    politics.petition(w, "Ruan", "road", "")
+    idle = w.model_copy(deep=True)
+    for p in idle.people.values():
+        p.labor = 0
+    poor = w.model_copy(deep=True)
+    accounts.transfer(poor, town, "Ada", "coins", poor.treasury[town])
+    for z in (w, idle, poor):
+        before = z.treasury[town]
+        politics.hearing(z, z.civic.orders[0])
+        assert z.blocked["road"] == (98 if z is w else 100)
+        assert before - z.treasury[town] == (12 if z is w else 0)
+        z.check()
+
+
+def test_accounts_and_authorized_spending_are_distinct() -> None:
+    w = opening()
+    t = w.towns[0]
+    shop = t + " market"
+    politics.perform(w, "Ada", "divert", "", "", 1)
+    vote(w, "Alys", "accounts")
+    politics.hearing(w, w.civic.orders[0])
+    assert w.civic.suspicion["Alys"]["Ada"]
+    accounts.consume(w, shop, "grain", w.economy.stock[shop]["grain"])
+    before = w.treasury[t]
+    other = w.economy.cash[shop]
+    vote(w, "Alys", "purchase")
+    withheld = w.model_copy(deep=True)
+    withheld.player = "Ada"
+    for z in (w, withheld):
+        politics.hearing(z, z.civic.orders[0])
+        assert (z.treasury[t] < before) == (z is w)
+        assert z.economy.cash[shop] == other
+        assert bool(z.economy.freight) == (z is w)
+        z.check()
+
+
+def test_direct_help_requires_capacity_at_delivery() -> None:
+    w = opening()
+    w.people["Ruan"].traits["empathy"] = 100
+    appeals.open_request(w, "Alys", "coins", 1, "Ruan")
+    idle = w.model_copy(deep=True)
+    idle.people["Ruan"].labor = 0
+    jailed = w.model_copy(deep=True)
+    jailed.civic.imprisoned["Ruan"] = 2 * DAY
+    for z in (w, idle, jailed):
+        coins = z.people["Ruan"].coins
+        clock.advance(z, 18 * H)
+        assert coins - z.people["Ruan"].coins == int(z is w)
+        assert z.events[-1].kind == ("resolved" if z is w else "unmet")
+
+
+def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
+    w = opening()
+    appeals.open_request(w, "Alys", "food", 2, "Ruan")
+    w.player = "Ruan"
+    appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+    w.people["Ruan"].labor = 0
+    broken = w.model_copy(deep=True)
+    appeals.act(w, "Ruan", "explain", "", "Alys", 1)
+    clock.advance(w, 18 * H)
+    assert w.appeals["Alys"].revised
+    blocked = w.model_copy(deep=True)
+    w.people["Ruan"].labor = 1
+    appeals.act(w, "Ruan", "answer", "food", "Alys", 2)
+    clock.advance(broken, 18 * H)
+    appeals.settle(blocked, blocked.appeals["Alys"])
+    assert (
+        w.people["Alys"].bonds["Ruan"].trust
+        > blocked.people["Alys"].bonds["Ruan"].trust
+        > broken.people["Alys"].bonds["Ruan"].trust
+    )
+    assert (
+        w.counters["resolved"]
+        and blocked.counters["missed delivery"]
+        and broken.counters["unkept word"]
+    )
+
+
+def test_unmet_request_reconsiders_new_danger_and_records_refusal() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    appeals.open_request(w, p.name, "coins", 1, "Ruan")
+    appeals.act(w, "Ruan", "refuse", "", p.name, 1)
+    refusal = w.serial
+    clock.advance(w, 18 * H)
+    assert refusal in w.events[-1].causes
+    failure = w.serial
+    p.thirst = 2
+    appeals.request_help(w)
+    assert w.appeals[p.name].item == "water" and failure in w.events[-1].causes
+    appeals.act(w, "Mira", "answer", "water", p.name, 1)
+    assert w.economy.jar[p.name] == 1
+    appeals.request_help(w)
+    assert p.name not in w.appeals
+    w.check()
+
+
+def test_help_and_retracted_accusations_change_the_next_contact() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    p.traits["pride"] = 100
+    bond(p, "Ruan").trust = 8
+    bond(p, "Mira").trust = 6
+    assert appeals.preferred(w, p.name) == "Ruan"
+    social.perform(w, "Bess", "accuse", "Ruan", p.name, 1)
+    assert appeals.preferred(w, p.name) == "Mira"
+    social.perform(w, "Bess", "correct", "Ruan", p.name, 1)
+    assert appeals.preferred(w, p.name) == "Ruan"
+    social.perform(w, "Mira", "aid", "food", p.name, 1)
+    assert appeals.preferred(w, p.name) == "Mira"
+    prior = p.bonds["Mira"].last
+    appeals.open_request(w, p.name, "food", 1)
+    assert w.appeals[p.name].witnesses == ["Alys", "Mira"]
+    assert prior in w.events[-1].causes
+
+
+def test_cross_town_estate_awaits_collection_and_successor() -> None:
+    w = opening()
+    p = w.people["Kit"]
+    kin.bequeath(w, "Ewan", "Kit")
+    p.town = w.towns[1]
+    w.blocked["road"] = 10
+    before = p.inventory.copy()
+    kin.death(w, "Ewan", "illness")
+    assert p.inventory == before and not p.estate_source
+    depot = next(iter(w.society.deposits))
+    assert w.economy.stock[depot]["food"] == 7
+    kin.death(w, "Kit", "illness")
+    heir = w.society.deposits[depot].owner
+    assert heir != "Kit"
+    assert w.people[heir].town == w.towns[0]
+    n = w.people[heir].inventory["food"]
+    w.at = DAY
+    kin.daily(w)
+    assert w.people[heir].inventory["food"] == n + 7
+    assert depot not in w.society.deposits
+    w.check()
+
+
+def test_lodging_refusal_and_player_consent() -> None:
+    w = opening()
+    w.player = "Jon"
+    social.perform(w, "Alys", "shelter", "", "Jon", 1)
+    with pytest.raises(Invalid):
+        kin.relocate(w, "Alys", "Jon")
+    social.perform(w, "Jon", "host", "", "Alys", 1)
+    kin.relocate(w, "Alys", "Jon")
+    assert w.people["Alys"].home == w.people["Jon"].home
+    w.player = ""
+    w.people["Mira"].hunger = 10
+    social.perform(w, "Alys", "shelter", "", "Mira", 1)
+    assert "Alys" not in w.society.lodging
+    assert w.events[-1].kind == "lodging refused"
+    w.check()
+
+
+def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
+    w = opening()
+    for k in ("Ruan", "Alys"):
+        w.people[k].contacts["Willa"] = 0
+        social.perform(w, k, "shelter", "", "Willa", 1)
+    w.at = DAY
+    kin.daily(w)
+    w.at = 2 * DAY
+    kin.daily(w)
+    p = w.people["Ruan"]
+    p.debts["Mira"] = 2
+    w.blocked["road"] = 3
+    with pytest.raises(Invalid, match="road"):
+        social.perform(w, p.name, "evacuate", "", "Alys", 1)
+    assert not w.travel
+    w.blocked.clear()
+    empty = w.model_copy(deep=True)
+    accounts.consume(empty, "Alys", "food", empty.people["Alys"].inventory["food"])
+    with pytest.raises(Invalid, match="meal"):
+        social.perform(empty, p.name, "evacuate", "", "Alys", 1)
+    assert not empty.travel
+    social.perform(w, p.name, "evacuate", "", "Alys", 1)
+    assert set(w.travel) == {"Ruan", "Alys"}
+    delayed = w.model_copy(deep=True)
+    delayed.blocked["road"] = 3
+    for z in (w, delayed):
+        clock.advance(z, max(z.travel.values()))
+        for k in ("Ruan", "Alys"):
+            assert z.people[k].home == ("Salt steps" if z is delayed else "Reed farm")
+        assert not z.society.lodging
+        z.check()
+    p.labor = 8
+    social.perform(w, p.name, "return", "", "", 1)
+    clock.advance(w, w.travel[p.name])
+    assert p.home == "Salt steps" and p.debts["Mira"] == 2
+    w.check()
+
+
+def test_guardian_can_bring_dependents_but_cannot_abandon_them() -> None:
+    w = opening()
+    p = w.people["Iona"]
+    p.thirst = 2
+    p.contacts["May"] = 0
+    kin.daily(w)
+    assert w.society.lodging["Iona"].host == "May"
+    w.at = DAY
+    kin.daily(w)
+    w.at = 2 * DAY
+    kin.daily(w)
+    assert {"Iona", "Kit", "Effie"} <= w.travel.keys()
+    clock.advance(w, max(w.travel.values()))
+    assert all(w.people[k].home == "Orchard house" for k in ("Iona", "Kit", "Effie"))
+    assert w.people["Ewan"].home == "Lark cottage"
+    assert p.partner == "Ewan" and w.people["Effie"].guardian == "Iona"
+    w.check()
+
+
+def test_guardianship_requires_an_actual_offer_and_an_eligible_guardian() -> None:
+    w = opening()
+    with pytest.raises(Invalid):
+        social.perform(w, "Iona", "send", "Effie", "Bess", 1)
+    # The other parent has rented a room nearby. No change to the family tree.
+    kin.move(w, "Ewan", "migrate", "", 1)
+    social.perform(w, "Iona", "send", "Effie", "Ewan", 1)
+    child = w.people["Effie"]
+    assert child.guardian == "Iona"
+    assert w.society.lodging["Effie"].consent
+    social.perform(w, "Iona", "send", "Effie", "Ewan", 1)
+    assert child.guardian == "Ewan" and child.home == w.people["Ewan"].home
+    assert w.people["Kit"].guardian == "Iona"
+    assert child.parents == ["Iona", "Ewan"]
+    w.check()
+
+
+def test_away_passage_is_not_a_free_escape_from_deprivation() -> None:
+    w = opening()
+    p = w.people["Ruan"]
+    p.hunger = 18
+    accounts.consume(w, p.name, "food", p.inventory["food"])
+    with pytest.raises(Invalid):
+        kin.move(w, p.name, "leave", "", 7)
+    assert p.name in w.living() and p.hunger == 18
+    p.health = 11
+    accounts.endow(w, p.name, 0, {"food": 1})
+    with pytest.raises(Invalid):
+        kin.move(w, p.name, "leave", "", 7)
+
+
+def test_explicit_extension_is_bounded_and_authorized_by_requester() -> None:
+    w = opening()
+    w.player = "Alys"
+    appeals.act(w, "Alys", "request", "food", "Ruan", 1)
+    appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+    with pytest.raises(Invalid):
+        appeals.act(w, "Ruan", "explain", "", "Alys", 1)
+    accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
+    with pytest.raises(Invalid):
+        appeals.act(w, "Ruan", "answer", "", "Alys", 1)
+    appeals.act(w, "Ruan", "explain", "", "Alys", 1)
+    with pytest.raises(Invalid):
+        appeals.act(w, "Ruan", "delay", "", "Alys", 1)
+    appeals.act(w, "Alys", "delay", "", "Ruan", 1)
+    assert w.appeals["Alys"].due == 30 * H
+    with pytest.raises(Invalid):
+        appeals.act(w, "Alys", "delay", "", "Ruan", 1)
+    with pytest.raises(Invalid):
+        appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+
+
+def test_public_and_private_orders_use_only_their_authorized_purses() -> None:
+    w = opening()
+    t = w.towns[0]
+    key = t + " market"
+    w.player = "Mira"
+    politics.perform(w, "Mira", "reserve", "trade", "", 1)
+    assert freight.active(w, t)
+    politics.perform(w, "Mira", "reserve", "suspend", "", 1)
+    assert not freight.active(w, t)
+    with pytest.raises(Invalid):
+        politics.perform(w, "Mira", "purchase", "grain", "", 1)
+    balances = (w.economy.cash[key], w.treasury[t], w.people["Mira"].coins)
+    politics.perform(w, "Mira", "order", "grain", "", 6)
+    assert w.people["Mira"].coins < balances[2]
+    assert w.economy.cash[key] == balances[0] and w.treasury[t] == balances[1]
+    accounts.consume(w, key, "grain", w.economy.stock[key]["grain"])
+    w.player = "Ada"
+    politics.perform(w, "Ada", "purchase", "grain", "", 1)
+    assert w.treasury[t] < balances[1] and w.economy.cash[key] == balances[0]
+    w.check()
+
+
+def test_succession_hands_down_the_water_order_and_the_right_to_revoke() -> None:
+    w = opening()
+    t = w.towns[0]
+    politics.reserve(w, "Ada", True)
+    source = w.civic.service["water " + t]
+    expiry = w.economy.water_until[t]
+    w.people["Ada"].health = 11
+    with pytest.raises(Invalid):
+        politics.perform(w, "Ada", "tax", "", "", 3)
+    politics.daily(w)
+    new = w.civic.leaders[t]
+    assert new != "Ada" and "Ada" in w.people[new].readings["chair " + t]
+    assert w.civic.service["water " + t] == source and w.economy.water_until[t] == expiry
+    politics.reserve(w, new, False)
+    assert not w.civic.service["water " + t]
+    assert source in w.events[-1].causes
+
+
+def test_past_sponsor_or_current_delegate_cannot_confer_office_by_proxy() -> None:
+    w = opening()
+    t = w.towns[0]
+    vote(w, "Alys", "delegate", "Cato")
+    # Friendship with the sponsor does not accept a post for a reluctant nominee.
+    bond(w.people["Cato"], "Alys").trust = 90
+    w.people["Cato"].traits.update(ambition=0, diligence=0)
+    politics.hearing(w, w.civic.orders[0])
+    assert w.economy.markets[t].delegate == "Mira"
+    vote(w, "Alys", "delegate", "Cato")
+    politics.perform(w, "Mira", "resign", "delegate", "", 1)
+    chosen = w.economy.markets[t].delegate
+    politics.hearing(w, w.civic.orders[0])
+    assert w.economy.markets[t].delegate == chosen
+    assert "changed hands" in w.events[-1].text
+
+
+def test_direct_request_for_grain_requires_consent_and_affordable_route() -> None:
+    w = opening()
+    town = w.towns[0]
+    accounts.consume(w, town + " market", "grain", 4100)
+    blocked = w.model_copy(deep=True)
+    blocked.blocked["outside"] = 30
+    held = w.model_copy(deep=True)
+    held.player = "Mira"
+    for z in (w, blocked, held):
+        politics.petition(z, "Alys", "supply", "Mira")
+        assert bool(z.civic.service.get("grain " + town)) == (z is w)
+        assert not z.civic.orders
+        assert z.events[0].audience == ["Alys", "Mira"]
+        z.check()
+    assert blocked.counters["supply refusal"]
+    assert held.counters == {"supply request": 1}
+    with pytest.raises(Invalid):
+        politics.petition(w, "Alys", "supply", "Mira")
+    with pytest.raises(Invalid):
+        politics.petition(held, "Alys", "supply", "Cato")
+
+
+def test_private_offers_recheck_cost_and_refusals_are_witnessed() -> None:
+    w = opening()
+    bond(w.people["Mira"], "Ruan").trust = 50
+    estranged = w.model_copy(deep=True)
+    estranged.people["Mira"].bonds["Ruan"].resentment = 100
+    appeals.open_request(estranged, "Ruan", "food", 1, "Mira")
+    assert estranged.appeals["Ruan"].refused == ["Mira"]
+    appeals.open_request(w, "Ruan", "food", 1, "Mira")
+    assert w.appeals["Ruan"].pledged == ["Mira"]
+    w.people["Mira"].labor = 0
+    clock.advance(w, 18 * H)
+    case = w.appeals["Ruan"]
+    assert case.revised and case.blocked["Mira"]
+    w.people["Mira"].labor = 1
+    appeals.settle(w, case)
+    assert w.counters["resolved"]
+    assert not w.counters.get("unkept word")
+    w.check()
+
+
+def test_rejected_help_does_not_reopen_on_identical_evidence() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    p.hunger = 2
+    accounts.consume(w, p.name, "food", p.inventory["food"])
+    bond(p, "Mira").trust = 30
+    appeals.request_help(w)
+    appeals.act(w, "Mira", "refuse", "", p.name, 1)
+    appeals.settle(w, w.appeals[p.name])
+    appeals.request_help(w)
+    assert p.name not in w.appeals
+    p.hunger += 1
+    appeals.request_help(w)
+    assert p.name in w.appeals
+    w.check()
+
+
+def test_posted_address_opens_a_route_without_promising_lodging() -> None:
+    w = opening()
+    p = w.people["Ruan"]
+    assert not p.contacts and not p.bonds
+    p.thirst = 2
+    blocked = w.model_copy(deep=True)
+    blocked.blocked["road"] = 7
+    dry = w.model_copy(deep=True)
+    dry.people["Bo"].thirst = 8
+    for z in (w, blocked, dry):
+        for day in (0, 1, 2):
+            z.at = day * DAY
+            kin.daily(z)
+        z.check()
+    assert "Ruan" in w.travel
+    assert w.destinations["Ruan"] == "Alderwick"
+    assert "Ruan" not in blocked.travel
+    assert any(e.kind == "stay" and "route" in e.text for e in blocked.events)
+    assert "Ruan" not in dry.travel
+    assert dry.counters["lodging refused"]
+    assert not any(e.kind == "lodging refused" and "Ruan" in e.audience for e in dry.events)
+    assert any(e.kind == "lodging reply" and "Ruan" in e.audience for e in dry.events)
+
+
+def test_office_claim_and_objection_require_current_authority() -> None:
+    w = opening()
+    for item in ("delegate", "complaint"):
+        with pytest.raises(Invalid):
+            politics.petition(w, "Alys", item, "")
+    with pytest.raises(Invalid):
+        politics.petition(w, "Effie", "road", "")
+    politics.petition(w, "Alys", "road", "")
+    with pytest.raises(Invalid):
+        politics.petition(w, "Alys", "water", "")
+    politics.petition(w, "Ruan", "road", "")
+    w.player = "Mira"
+    politics.hearing(w, w.civic.orders[0])
+    assert "authorized" in w.events[-1].text
+    assert not w.civic.construction[w.towns[0]]
+
+
+def test_empty_mandate_does_not_spend_or_infer_a_player_vote() -> None:
+    w = opening()
+    t = w.towns[0]
+    for n in politics.local(w, t):
+        w.people[n].traits.update(ambition=0, diligence=0)
+    w.player = "Cato"
+    politics.perform(w, "Mira", "resign", "delegate", "", 1)
+    assert freight.authorized(w, t) == ""
+    cash = w.economy.cash[t + " market"]
+    freight.orders(w, t)
+    assert w.economy.cash[t + " market"] == cash
+    vote(w, "Alys", "delegate", "Cato")
+    politics.perform(w, "Cato", "support", "", "Alys", 1)
+    politics.hearing(w, w.civic.orders[0])
+    assert freight.authorized(w, t) == "Cato" and not freight.active(w, t)
+    w.check()

@@ -61,7 +61,15 @@ class Home(Record):
 
 class Market(Record):
     delegate: str
+    suspended: bool = False
+    mandate_author: str = ""
+    mandate_source: int = 0
+    quote_day: int = -1
+    quoted_demand: dict[str, int] = {}
+    quoted_surplus: dict[str, int] = {}
+    quote_expiry: int = 0
     prices: dict[str, int] = {}
+    unmet: dict[str, int] = {}
     unfilled: dict[str, int] = {}
     traded: dict[str, int] = {}
     bids: dict[str, int] = {}
@@ -76,6 +84,7 @@ class Market(Record):
 
 
 class Cargo(Record):
+    destination: str
     sender: str
     buyer: str
     route: str
@@ -96,6 +105,87 @@ class Lease(Record):
     wage: int
     due: int
     source: int
+
+
+class Exposure(Record):
+    day: int
+    town: str
+    home: str
+    age: int
+    wealth: str
+    required: int
+    intended: int
+    eaten: int
+    drink_required: int
+    drank: int
+    missed: int
+    missed_drinks: int
+    hunger: int
+    thirst: int
+    ill: bool
+    health: int
+    traveler: bool
+    food_injury: int = 0
+    water_injury: int = 0
+    limits: list[str] = []
+    source: int = 0
+
+
+class Totals(Record):
+    days: int = 0
+    required: int = 0
+    eaten: int = 0
+    missed: int = 0
+    drink_required: int = 0
+    drank: int = 0
+    missed_drinks: int = 0
+
+
+class Stores(Record):
+    day: int
+    population: int
+    dependents: int
+    workers: int
+    hours: int
+    ill: int
+    food: int
+    pantries: int
+    grain: int
+    flour: int
+    fish: int
+    seed: int
+    fuel: int
+    reserve: int
+    water: int
+    withdrawals: int
+    spoiled: int
+    pending: dict[str, int]
+    first_delivery: int
+    price: int
+    cash: int
+    claims: int
+    purchasing_power: int
+    millers: int
+    cooks: int
+    processable: int
+    ready: int
+    limits: list[str]
+
+
+class Waterworks(Record):
+    site: str
+    owner: str
+    town: str
+    flow: int
+    remaining: int
+    source: int
+    condition: int = 0
+    stored: int = 0
+    captured: int = 0
+    drawn: int = 0
+    lost: int = 0
+    last_work: int = -1
+    maintainers: list[str] = []
 
 
 class Economy(Record):
@@ -148,3 +238,38 @@ class Economy(Record):
     days_worked: dict[str, int] = {}
     in_kind: dict[str, int] = {}
     impairment: dict[str, int] = {}
+    dehydrated: dict[str, int] = {}
+    injury: dict[str, int] = {}
+    rollups: dict[str, Totals] = {}
+    exposures: dict[str, Exposure] = {}
+    deaths_by_cause: dict[str, int] = {}
+    before: dict[str, Stores] = {}
+    after: dict[str, Stores] = {}
+    required_meals: int = 0
+    drink_days: int = 0
+    missed_drinks: int = 0
+    away_days: int = 0
+    water_until: dict[str, int] = {}
+    projects: dict[str, Waterworks] = {}
+    jar: dict[str, int] = {}
+    cisterns: dict[str, int] = {}
+    water_used: dict[str, int] = {}
+    drink_credit: dict[str, int] = {}
+    delivered_by: dict[str, str] = {}
+    trips: dict[str, int] = {}
+    collected: int = 0
+    spilled: int = 0
+    consumed_water: int = 0
+    conserved: dict[str, bool] = {}
+    water_line: dict[str, int] = {}
+    food_line: dict[str, int] = {}
+    denied_work: dict[str, int] = {}
+    water_limits: dict[str, str] = {}
+    aid_source: dict[str, int] = {}
+    extra_shift: dict[str, bool] = {}
+    donate: dict[str, bool] = {}
+    cultivate: dict[str, bool] = {}
+    sequence: int = 0
+    work_lost: dict[str, int] = {}
+    competing: dict[str, int] = {}
+    travelers: dict[str, int] = {}

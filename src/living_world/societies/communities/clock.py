@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import appeals, economy, kin, plans, politics, social
+from . import appeals, economy, freight, kin, plans, politics, provision, social
 from .decisions import Ask, disabled
 from .state import DAY, H, Invalid, Task, World, draw
 
@@ -14,6 +14,7 @@ def travel(w: World, n: str, town: str) -> None:
     if not p.alive or p.away or n in w.civic.imprisoned:
         raise Invalid("You cannot travel now.")
     hours = 6 + int(w.weather[p.town] in {"rain", "storm", "frost"}) * 2
+    provision.depart(w, n)
     w.travel[n] = w.at + hours * H
     w.destinations[n] = town
     w.emit(n, "journey", f"{n} leaves for {town}. The road will take {hours} hours.", until=w.travel[n])
@@ -31,7 +32,8 @@ def deliver(w: World, t: Task) -> None:
         w.emit(n, "arrived", f"{n} reaches the {t.item}.")
     elif t.verb == "rest":
         before = p.health
-        p.health = min(100, p.health + min(t.units, 3))
+        ceiling = max(before, 100 - w.economy.impairment.get(n, 0))
+        p.health = min(ceiling, before + min(t.units, 3))
         w.emit(n, "rest", f"{n} rests for {t.units} hours.", changes={"health": p.health - before})
     elif t.verb == "record":
         p.record = (p.record + [t.item])[-40:]
@@ -49,10 +51,100 @@ def _arrival(w: World, n: str) -> None:
     dest = w.destinations.pop(n)
     if w.blocked.get("road", 0) > w.day:
         w.emit(n, "delay", f"The road to {dest} is blocked. {n} returns to {p.town}.", urgent=True)
+        kin.arrive(w, n)
         return
     p.town = dest
     p.site = "Square"
     w.emit(n, "arrived", f"{n} reaches {dest}.", public=True)
+    kin.arrive(w, n)
+
+
+MINUTES = {
+    "explain": 15,
+    "delay": 15,
+    "host": 60,
+    "shelter": 60,
+    "evacuate": 60,
+    "relocate": 60,
+    "send": 60,
+    "resign": 60,
+    "carry": 60,
+    "order": 60,
+    "prospect": 120,
+    "build": 120,
+    "support": 2,
+    "oppose": 2,
+    "petition": 5,
+    "visit": 30,
+    "gather": 60,
+    "project": 10,
+    "adopt": 30,
+    "repair": 120,
+    "repair road": 120,
+    "salvage": 180,
+    "work": 120,
+    "teach": 60,
+    "care": 60,
+    "move": 15,
+    "experiment": 120,
+}
+
+
+def begin(w: World, t: Task) -> None:
+    """A standing instruction occupies exactly the same span as direct action."""
+    n = t.actor
+    seconds = t.units * H if t.verb == "rest" else MINUTES.get(t.verb, 1) * 60
+    if t.verb == "petition" and t.item == "delegate":
+        seconds = H
+    if w.edition == "E2" and t.verb == "work":
+        from .production import TOOLS, labor_cost, trade
+
+        p = w.people[n]
+        skill = t.item or trade(p.work)
+        asset = w.economy.assets.get(w.economy.tools.get(n, ""))
+        equipped = bool(
+            asset
+            and asset.town == p.town
+            and asset.owner == n
+            and asset.condition
+            and trade(p.work) == skill
+        )
+        rank = p.skills.get(skill, 0) + int(skill in w.economy.methods.get(n, []))
+        seconds = H * labor_cost(skill, rank, skill in TOOLS and not equipped)
+    t.started = w.at
+    t.due = w.at + seconds
+    t.cause = w.emit(
+        n,
+        "attempt",
+        f"You set out to {t.verb} {t.item} {t.target}.".replace("  ", " ").replace(" .", "."),
+        until=t.due,
+        causes=[t.cause] if t.cause else [],
+    )
+    w.tasks[n] = t
+
+
+def _start_order(w: World, t: Task) -> None:
+    n = t.actor
+    p = w.people[n]
+    w.orders.remove(t)
+    if (
+        n != w.player
+        or not p.alive
+        or p.away
+        or n in w.travel
+        or n in w.tasks
+        or n in w.civic.imprisoned
+    ):
+        w.emit(
+            n,
+            "missed order",
+            f"You could not begin {t.verb} {t.item} while unavailable. No supplies changed hands.",
+            causes=[t.cause],
+            urgent=True,
+        )
+        return
+    t.scheduled = True
+    begin(w, t)
 
 
 def _execute(w: World, t: Task) -> None:
@@ -65,38 +157,58 @@ def _execute(w: World, t: Task) -> None:
         w.cause = 0
 
 
-def _situation(w: World) -> None:
-    """Notice developing local problems, without exposing household stores or private motives."""
-    if not w.player:
-        return
+def outlook(w: World) -> dict[str, str]:
+    """What can be seen now. Exclude private stores, absent officials' plans and distant stock."""
     n = w.player
+    if not n or n in w.travel:
+        return {}
     p = w.people[n]
-    if not p.alive or p.away or n in w.travel:
-        return
+    if not p.alive or p.away:
+        return {}
     t = p.town
-    stores = w.economy.stock[t + " market"]
-    topics = {
-        "water": w.economy.land[t].resources["water"].stock
-        < w.economy.land[t].resources["water"].limit // 4,
-        "food": stores.get("food", 0) < 15,
-        "road": w.blocked.get("road", 0) > w.day,
-        "parts": stores.get("parts", 0) < 1,
-        "fuel": stores.get("fuel", 0) < 2,
-    }
-    for item, scarce in topics.items():
-        k = "notice:" + t + ":" + item
-        if not scarce:
-            w.signatures.pop(k, None)
-        elif k not in w.signatures:
-            w.signatures[k] = str(w.day)
-            text = (
-                "Carters turn back from the road to the pass."
-                if item == "road"
-                else f"The market stall for {item} is almost bare. The next delivery could take days."
+    e = w.economy
+    stores = e.stock[t + " market"]
+    notes: dict[str, str] = {}
+    water = e.land[t].resources["water"]
+    if water.stock < water.limit // 4:
+        level = "dry" if not water.stock else "below a quarter"
+        notes["water"] = (
+            f"The spring is {level}. Fields and workshops compete with households for drinking water. Ask about water before the next day."
+        )
+    target = freight.grain_target(w, t)
+    if stores["grain"] < target:
+        merchant = e.markets[t].delegate
+        holder = f"{merchant} runs the market." if merchant else "The market has no delegate."
+        level = (
+            "empty"
+            if not stores["grain"]
+            else "nearly empty"
+            if stores["grain"] < target // 4
+            else "below reserve"
+        )
+        notes["grain"] = (
+            f"The grain stall is {level}. {holder} Flour may run short before new grain arrives. Ask about grain."
+        )
+    for item, minimum in (("food", 15), ("fuel", 2), ("parts", 1)):
+        if stores.get(item, 0) < minimum:
+            level = "empty" if not stores.get(item) else "almost bare"
+            notes[item] = f"The market stall for {item} is {level}. The next delivery could take days."
+    if w.blocked.get("road", 0) > w.day:
+        notes["road"] = "Carters are turning back from the pass. Deliveries may be late."
+    return notes
+
+
+def _situation(w: World) -> None:
+    if not w.player or w.player in w.travel or w.people[w.player].away:
+        return
+    t = w.people[w.player].town
+    current = outlook(w)
+    for item, text in current.items():
+        if w.player_notices.get(item) != t + text:
+            w.emit(
+                w.player, "shortage", text, until=w.at + DAY, urgent=item in {"water", "grain", "food"}
             )
-            if item == "water":
-                text = "The spring is below a quarter. Workshops and fields compete with households for drinking water."
-            w.emit(n, "shortage", text, until=w.at + DAY, urgent=item == "water")
+    w.player_notices = {key: t + text for key, text in current.items()}
 
 
 def _day(w: World, ask: Ask) -> None:
@@ -121,14 +233,9 @@ def _day(w: World, ask: Ask) -> None:
     for p in w.people.values():
         if p.alive:
             p.labor = 0 if p.name in w.civic.imprisoned else 8
+            provision.fatigue(w, p.name)
     kin.daily(w)
-    for order in list(w.orders):
-        if order.due <= w.at:
-            w.orders.remove(order)
-            if w.player and w.people[w.player].alive:
-                _execute(w, order)
-    economy.daily(w)
-    plans.market_review(w, ask)
+    economy.daily(w, lambda sim: plans.market_review(sim, ask))
     social.daily(w)
     appeals.request_help(w)
     politics.daily(w)
@@ -138,13 +245,12 @@ def _day(w: World, ask: Ask) -> None:
             p.focus is None
             or p.focus.next_review <= w.day
             or w.edition == "E2"
-            and p.hunger >= 5
+            and (p.hunger >= 5 or p.thirst > 0)
             and w.day > p.focus.reviewed + 1
             or p.arrears >= 15
             and p.focus.reviewed + 7 < w.day
         ):
             plans.review(w, n, ask)
-    _situation(w)
     if w.player:
         for agreement in w.society.offers:
             if (
@@ -195,8 +301,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 _execute(w, w.tasks.pop(n))
         for o in list(w.orders):
             if o.due == at:
-                w.orders.remove(o)
-                _execute(w, o)
+                _start_order(w, o)
         for a in list(w.appeals.values()):
             if a.due == at:
                 appeals.settle(w, a)
@@ -209,8 +314,10 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             _day(w, ask)
         if w.player and not w.people[w.player].alive:
             break
-    if w.stopping and until > w.at:
+        _situation(w)
+    if w.stopping and until > w.at and w.waiting <= w.at:
         w.waiting = until
+        w.waiting_watch = w.until_watch
 
 
 def block(w: World, what: str, days: int) -> None:

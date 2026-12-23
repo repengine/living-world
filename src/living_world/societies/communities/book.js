@@ -21,7 +21,7 @@ if (words && mode) {
         mode.value = "say";
         listener.value = button.dataset.person;
       } else {
-        mode.value = "action";
+        mode.value = button.dataset.mode ?? "action";
         words.value = button.dataset.act;
         if (listener) listener.value = "";
       }

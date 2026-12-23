@@ -13,7 +13,8 @@ const { values } = parseArgs({
   options: {
     "local-history": { type: "boolean" },
     quick: { type: "boolean" },
-    line: { type: "string", default: "e-generations" },
+    line: { type: "string", default: "adapt-42" },
+    "through-day": { type: "string" },
     resident: { type: "string" },
     prefix: { type: "string" },
     shots: { type: "string" },
@@ -32,7 +33,7 @@ if (local) {
     "Offline controls always use a new temporary directory.",
   );
 const parent = local ? values.line : "founding";
-const prefix = values.prefix ?? (local ? "e-play" : "offline");
+const prefix = values.prefix ?? (local ? "adapt-play" : "offline");
 const root = local
   ? values.home
   : await mkdtemp(join(tmpdir(), "v4-community-"));
@@ -162,6 +163,9 @@ async function journey(page, mode, name, line) {
   assert.equal(await page.locator("#words").inputValue(), (await options())[0]);
   await page.locator("[data-person]").first().click();
   assert.equal(await page.getByLabel("Listener").inputValue(), friend);
+  await page.getByRole("button", { name: "What changed?" }).click();
+  assert.equal(await page.getByLabel("Mode").inputValue(), "inquiry");
+  assert.equal(await page.locator("#words").inputValue(), "What changed?");
   const counts = {};
   let turns = 0;
   const readScene = async () => {
@@ -270,12 +274,21 @@ async function journey(page, mode, name, line) {
   assert.match(await readScene(), /branching/i);
   if (!values.quick) {
     // A modest undertaking, one promise and a morning to check for a reply.
-    await ask("What prices are posted at the market?");
-    await act(visitor ? "work gather" : "work");
-    await act("pledge 1 food " + friend);
+    await order("in 1 minute, work gather");
+    const pendingRevision = await revision(page);
+    await page.reload();
+    assert.equal(await revision(page), pendingRevision);
+    await link(page, "Notebook");
+    assert.match(await read(page), /work gather/);
+    await link(page, "Scene");
+    await wait("1 minute");
+    assert.ok((await options()).includes("interrupt"));
+    await act("interrupt");
+    await act("resume");
+    await act(visitor ? "order 2 grain" : "pledge 1 food " + friend);
     await wait("until morning");
 
-    await ask("What did I promise?");
+    await ask(visitor ? "Any deliveries due?" : "What did I promise?");
     await offered(/^fulfill /, "visit " + friend);
     await speak(await available(friend), "How are you managing for meals?");
     await act("buy 2 food");
@@ -285,8 +298,7 @@ async function journey(page, mode, name, line) {
     await act(
       "record I asked " + friend + " about work. Check back after the trip.",
     );
-    await order("in 2 hours, eat");
-    await wait("3 hours");
+    await ask("How is the water supply?");
 
     // Household stores, a second neighbor and an offer of joint work.
     await ask("Who is in my family?");
@@ -311,8 +323,10 @@ async function journey(page, mode, name, line) {
     await act(home === "Greyhaven" ? "inspect lease" : "inspect pasture");
     await ask("What do I know from the records?");
     await offered(visitor ? /^support / : /^oppose /, "visit " + friend);
-    await act("buy 1 wood");
-    await act("repair the road");
+    await act(visitor ? "reserve suspend" : "order 2 grain");
+    await ask(
+      visitor ? "Who holds the market mandate?" : "Any deliveries due?",
+    );
     await watch("clear");
     await direct("I intend to compare the cost of food in " + destination);
     await wait("until morning");
@@ -384,18 +398,17 @@ async function journey(page, mode, name, line) {
         ? "What has kept you busy since I left?"
         : "How did the household fare while I was away?",
     );
-    await ask("What do I remember about the trip?");
+    await ask("What changed since the trip?");
     await act("walk to Market");
     await ask("What prices are posted at the market today?");
     await act(visitor ? "sell 1 food" : "retrieve 1 food");
     await offered(/^fulfill |^contribute /, "visit " + familiar);
     await act("buy 1 grain");
     await act("work hearth");
-    await order("in 6 hours, work gather");
+    await ask("What can I do about grain?");
     await wait("until morning");
 
     // Change instructions, take back direct control and test practical choices.
-    await order("cancel orders");
     await order("revoke routines");
     await ask("What tools are mine?");
     await act("work gather");
@@ -476,7 +489,10 @@ try {
   }
   const before = run(parent, "report");
   assert.equal(before.mode, local ? "local" : "policy");
-  assert.equal(before.day, local ? 365 * 50 : 1);
+  assert.equal(
+    before.day,
+    local ? Number(values["through-day"] ?? 365 * 50) : 1,
+  );
   assert.equal(before.player, "");
   assert.equal(before.pending, false);
   const lines = run(parent, "lines");
@@ -515,7 +531,41 @@ try {
     ).filter((e) => e.number > before.events);
     const witnessed = (kind) => events.filter((e) => e.kind === kind).length;
     assert.equal(witnessed("reply"), counts.say);
+    let physicalChain;
     if (!values.quick) {
+      const instruction = events.find(
+        (e) => e.kind === "authorized" && e.actor === name,
+      );
+      const started = events.find(
+        (e) => e.kind === "attempt" && e.causes.includes(instruction?.number),
+      );
+      assert.equal(started?.at, instruction?.at + 60);
+      assert.ok(
+        events.some(
+          (e) => e.kind === "interruption" && e.causes.includes(started.number),
+        ),
+      );
+      const work = events.find(
+        (e) => e.kind === "work" && e.causes.includes(started.number),
+      );
+      assert.ok(work && work.changes.food > 0 && work.changes.hours < 0);
+      assert.equal(work.at - started.at, -3600 * work.changes.hours);
+      physicalChain = {
+        order: instruction.number,
+        start: started.number,
+        completion: work.number,
+        changes: work.changes,
+      };
+      assert.ok(
+        events.some(
+          (e) =>
+            e.kind === "reply" &&
+            e.actor !== name &&
+            events.some(
+              (s) => s.kind === "speech" && e.causes.includes(s.number),
+            ),
+        ),
+      );
       assert.ok(witnessed("journey") >= 2);
       assert.ok(
         events.some(
@@ -532,6 +582,10 @@ try {
       JSON.stringify({
         line,
         name,
+        parent,
+        openingDay: before.day,
+        openingHash: before.hash,
+        physicalChain,
         hash: result.hash,
         revision: result.revision,
         turns: counts,

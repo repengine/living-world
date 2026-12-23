@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from . import production
+from . import production, survival, water
 from .accounts import cash, consume, increase, transfer
 from .exchange import claim, spot
 from .resources import Field, Home
 from .social import react
-from .state import DAY, Invalid, World
+from .state import Invalid, World
+from .water import depart as depart
 
 
 def decay(stores: dict[str, int], capacity: int, losses: dict[str, int], day: int) -> int:
@@ -163,7 +164,7 @@ def workday(w: World, town: str, residents: list[str]) -> None:
                 for k in free
                 if k != w.player
                 and w.people[k].age >= 18
-                and e.pledge.get(k, False)
+                and e.cultivate.get(k, False)
                 and w.people[k].labor >= 4
             ]
             if tenants:
@@ -224,7 +225,7 @@ def workday(w: World, town: str, residents: list[str]) -> None:
     # pool remaining hours at smaller hearths. The other work loses that time.
     if stock["food"] < len(residents) * 3:
         for n in residents:
-            if n != w.player and e.pledge.get(n) and w.people[n].labor >= 2:
+            if n != w.player and e.extra_shift.get(n) and n not in w.tasks and w.people[n].labor >= 2:
                 if production.produce(w, n, "hearth", key, routine=True):
                     increase(m.fallback, "second shift", 1)
                 if stock["food"] >= len(residents) * 3:
@@ -246,7 +247,13 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
     if home.pooled:
         for n in members:
             p = w.people[n]
-            if n == w.player or p.age < 18 or not e.pledge.get(n, False):
+            if (
+                n == w.player
+                or p.town != home.town
+                or n in w.travel
+                or p.age < 18
+                or not e.pledge.get(n, False)
+            ):
                 continue
             if p.coins >= 14 and e.cash[pool] < 6 * len(members):
                 transfer(w, n, pool, "coins", min(4, p.coins - 12))
@@ -256,8 +263,9 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
         owner = home.owner
         payer = pool if home.pooled else home.delegate
         paid = min(cash(w, payer), home.rent)
+        receiver = production.rent_account(w, home.town, home.delegate, owner) if paid else owner
         if paid:
-            transfer(w, payer, owner, "coins", paid)
+            transfer(w, payer, receiver, "coins", paid)
         if paid < home.rent and owner in w.people:
             increase(w.people[home.delegate].debts, owner, home.rent - paid)
             e.loan_due.setdefault(home.delegate, {}).setdefault(owner, w.day + 7)
@@ -266,7 +274,11 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
                 home.delegate,
                 "rent",
                 f"{label} paid {paid} of {home.rent} rent.",
-                audience=[k for k in (home.delegate, owner) if k in w.people],
+                audience=[
+                    k
+                    for k in (home.delegate, receiver)
+                    if k in w.people and w.people[k].town == home.town and k not in w.travel
+                ],
                 changes={"paid": paid, "unpaid": home.rent - paid},
             )
 
@@ -342,7 +354,7 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
             needed -= qty
     if needed and n != w.player and production.can_work(w, n):
         prior = p.inventory.get("food", 0)
-        if p.inventory.get("grain", 0) and p.inventory.get("fuel", 0):
+        if any(p.inventory.get(k, 0) for k in ("grain", "fish", "flour")):
             production.produce(w, n, "hearth", n, routine=True)
         if p.inventory.get("food", 0) < prior + needed:
             production.produce(w, n, "gather", n, routine=True)
@@ -354,6 +366,9 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
         if (
             donor in {n, w.player}
             or not q.alive
+            or q.town != town
+            or q.away
+            or donor in w.travel
             or q.age < 18
             or q.traits.get("empathy", 50) + q.traits.get("loyalty", 50) < 80
         ):
@@ -385,7 +400,7 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
                 and w.people[worker].town == town
                 and production.can_work(w, worker)
                 and w.people[worker].labor >= 2
-                and (worker in {n, p.guardian} or e.pledge.get(worker, False))
+                and (worker in {n, p.guardian} or e.extra_shift.get(worker, False))
             ):
                 qty = min(needed, e.stock[shop]["food"])
                 transfer(w, shop, n, "food", qty)
@@ -418,7 +433,7 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
         and donor
         and donor != w.player
         and eligible(w, donor, town)
-        and e.pledge.get(donor, False)
+        and e.donate.get(donor, False)
         and w.people[donor].traits.get("empathy", 50) >= 40
     ):
         qty = min(needed, merchant.throughput, e.stock[shop]["food"])
@@ -449,6 +464,7 @@ def nourish(w: World, n: str, members: list[str]) -> None:
     e = w.economy
     p = w.people[n]
     town = p.town
+    funds = p.coins
     baseline = 2 if p.age < 8 else 3
     aim = e.rations.get(n, baseline)
     voluntary = n != w.player or w.routines
@@ -467,53 +483,17 @@ def nourish(w: World, n: str, members: list[str]) -> None:
         if eat_now:
             consume(w, n, "food", eat_now)
             consumed += eat_now
-    water = e.land[town].resources["water"]
-    dry = water.stock == 0
-    if not dry:
-        production.withdraw(water, 1)
-    missed = max(0, baseline - consumed)
-    e.missed_meals += missed
-    e.ration_days += 1
-    if not missed and not dry:
-        p.hunger = max(0, p.hunger - 2)
-        if p.hunger == 0:
-            if e.impairment.get(n, 0):
-                p.health = min(p.health + 1, 100)
-                e.impairment[n] -= 1
-            if n in e.danger:
-                w.emit(n, "recovered", f"{n} has eaten enough to recover.", causes=[e.danger.pop(n)])
-            return
-    else:
-        p.hunger += missed + int(dry) * 3
-    if p.hunger >= 3:
-        if n not in e.danger:
-            why = "water" if dry else "food"
-            src = w.emit(
-                n,
-                "starvation risk",
-                f"{n} is short of {why}. Continued deprivation threatens serious harm and death.",
-                audience=[n, p.guardian] if p.guardian else [n],
-                urgent=True,
-                until=w.at + DAY,
-                changes={"hunger": p.hunger},
-            )
-            e.danger[n] = src
-            p.danger_event = src
-        elif (missed or dry) and p.hunger >= 6:
-            injury = min(p.health, missed * 2 + int(dry) * 10 + int(p.hunger >= 12) * 4)
-            p.health -= injury
-            increase(e.impairment, n, injury)
-            w.emit(
-                n,
-                "malnutrition",
-                f"{n} lost strength from deprivation.",
-                causes=[e.danger[n]],
-                urgent=True,
-                changes={"health": -injury, "hunger": p.hunger},
-            )
-            if p.health == 0:
-                from .kin import death
+    if present and town not in e.competing:
+        water.distribute(w, town, [n], {p.home: members})
+    drank = e.drink_credit.pop(n, 0)
+    if not drank and not present and water.from_store(w, n):
+        drank = 1
+    survival.settle(w, n, baseline, aim, consumed, drank, funds)
 
-                e.hunger_deaths += 1
-                e.markets[town].casualties += 1
-                death(w, n, "deprivation")
+
+def fatigue(w: World, n: str) -> None:
+    p = w.people[n]
+    penalty = min(p.labor, p.hunger // 4 + p.thirst + w.economy.impairment.get(n, 0) // 20)
+    if penalty:
+        p.labor -= penalty
+        increase(w.economy.work_lost, n, penalty)

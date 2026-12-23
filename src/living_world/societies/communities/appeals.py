@@ -1,55 +1,82 @@
-"""A request stays open in the world, whether witnessed, answered or ignored."""
+"""Requests, private commitments and the actual capacity to help."""
 
 from __future__ import annotations
 
-from . import kin, social
+from . import economy, kin, social, water
 from .accounts import available, transfer
 from .state import Appeal, H, Invalid, World, timestamp
+from .ties import remember
 
 
 def present(w: World, a: Appeal, n: str) -> bool:
     return (
-        n in a.witnesses and n != a.person and kin.near(w, n, a.person) and w.people[n].town == a.town
+        n in a.witnesses
+        and n != a.person
+        and kin.near(w, n, a.person)
+        and w.people[n].town == a.town
+        and n not in w.civic.imprisoned
+        and a.person not in w.civic.imprisoned
     )
+
+
+def preferred(w: World, n: str) -> str:
+    """Return a known, credible supplier. Current stocks remain private."""
+    p = w.people[n]
+    options: dict[str, int] = {}
+    for k, b in p.bonds.items():
+        if not kin.near(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
+            continue
+        score = b.trust + b.gratitude + b.affection // 4 - b.resentment + p.reputation.get(k, 0)
+        if score > 5 and (p.traits.get("pride", 50) > 55 or b.gratitude or score >= 25):
+            options[k] = score
+    return max(options, key=options.__getitem__) if options else ""
 
 
 def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> None:
     p = w.people[n]
-    if n in w.appeals or n in w.travel or p.away or not p.alive:
+    if n in w.appeals or n in w.travel or p.away or not p.alive or n in w.civic.imprisoned:
         raise Invalid("One local request at a time.")
-    if item not in {
-        "food",
-        "coins",
-        "fuel",
-        "grain",
-        "parts",
-        "wood",
-        "flour",
-        "cloth",
-        "ore",
-        "scrap",
-    }:
-        raise Invalid("Name a tradable supply.")
-    if peer and (peer not in w.people or not kin.near(w, n, peer)):
+    if (
+        item
+        not in {
+            "food",
+            "coins",
+            "fuel",
+            "grain",
+            "parts",
+            "wood",
+            "flour",
+            "cloth",
+            "ore",
+            "scrap",
+            "water",
+        }
+        or amount <= 0
+    ):
+        raise Invalid("Name a tradable supply and a positive amount.")
+    if peer and (peer not in w.people or not kin.near(w, n, peer) or peer in w.civic.imprisoned):
         raise Invalid("You need a listener nearby.")
-    if not peer:
-        # Inhabitants ask their own contacts first. An open appeal reaches the local market.
-        contacts = [
-            k for k, b in p.bonds.items() if kin.near(w, n, k) and b.trust > 5 and b.resentment < 15
-        ]
-        if contacts and p.traits.get("pride", 50) > 55:
-            peer = max(contacts, key=lambda k: p.bonds[k].trust + p.bonds[k].affection)
+    if not peer and n != w.player:
+        peer = preferred(w, n)
     deadline = w.at + 18 * H
-    evidence = p.danger_event if item == "food" else p.formation
+    evidence = {
+        "food": w.economy.danger.get(n, p.danger_event),
+        "water": w.economy.dehydrated.get(n, 0),
+    }.get(item, p.formation)
+    causes = [evidence, p.last_appeal]
+    if peer:
+        if peer in p.bonds:
+            causes.append(p.bonds[peer].last)
+        causes.extend(r.corrected or r.heard for r in p.gossip if r.subject == peer)
     src = w.emit(
         n,
         "appeal",
-        f"{n} asks {'you' if peer == w.player and peer else peer or 'the market'} for {amount} {item} by {timestamp(deadline)}.",
+        f"{n} asks {peer or 'the market'} for {amount} {item} by {timestamp(deadline)}.",
         audience=[n, peer] if peer else [n],
         public=not peer,
         urgent=bool(peer),
         until=deadline,
-        causes=[evidence],
+        causes=causes,
     )
     w.appeals[n] = Appeal(
         person=n,
@@ -61,22 +88,101 @@ def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> No
         witnesses=w.events[-1].audience,
     )
     w.next_appeal[n] = w.day + 7
+    p.last_appeal = src
+    p.appeal_item = item
+    p.appeal_pressure = max(p.hunger, p.thirst)
+    if peer and peer != w.player:
+        _consider(w, w.appeals[n], peer)
+
+
+def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> None:
+    p = w.people[a.person]
+    p.last_appeal = event
+    if p.focus:
+        p.focus.next_review = w.day
+    remember(p, w.at, event, kind, w.events[-1].text, helper)
+
+
+def _obstacle(w: World, n: str, a: Appeal) -> str:
+    p = w.people[n]
+    if p.labor < 1 or p.health <= 15 or n in w.tasks:
+        return "no available working time"
+    if a.item == "water":
+        if w.economy.jar.get(a.person, 0) >= water.JAR:
+            return "no free space in the recipient's jar"
+        if not w.economy.jar.get(n, 0) and not water.available(w, a.town):
+            return "no water left to carry"
+    elif not available(w, n, a.item):
+        return "nothing left to bring"
+    return ""
+
+
+def _explain(w: World, n: str, a: Appeal) -> None:
+    why = _obstacle(w, n, a)
+    if n not in a.pledged or not why or n in a.blocked:
+        raise Invalid("Only an impeded volunteer can explain a failed delivery.")
+    src = w.emit(
+        n,
+        "explanation",
+        f"{n} reported a delivery problem to {a.person} — {why}.",
+        audience=[a.person, n],
+        causes=[a.source, *a.causes],
+        urgent=a.person == w.player,
+        until=a.due,
+    )
+    a.blocked[n] = src
+    a.causes.append(src)
+    _response(w, a, src, "explanation", n)
+
+
+def _delay(w: World, a: Appeal, n: str) -> None:
+    if n not in a.blocked or a.revised or not present(w, a, n) or n in a.refused:
+        raise Invalid("A single extension is available after an explanation.")
+    a.revised = True
+    a.due += 12 * H
+    src = w.emit(
+        a.person,
+        "extension",
+        f"{a.person} gives {n} until {timestamp(a.due)} to help.",
+        audience=[k for k in a.witnesses if k == a.person or present(w, a, k)],
+        causes=[a.source, a.blocked[n]],
+        until=a.due,
+    )
+    a.causes.append(src)
+    _response(w, a, src, "extension", n)
 
 
 def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
+    if verb in {"request", "answer"} and units < 1:
+        raise Invalid("State a positive quantity.")
     if verb == "request":
         open_request(w, n, item, units, target)
         return True
-    if verb not in {"answer", "refuse", "volunteer"}:
+    if verb == "delay" and n in w.appeals:
+        _delay(w, w.appeals[n], target)
+        return True
+    if verb not in {"answer", "refuse", "volunteer", "explain", "delay"}:
         return False
     a = w.appeals.get(target)
     if not a or not present(w, a, n) or n in a.refused:
         raise Invalid("There is no current request you can answer.")
     if item and item != a.item:
         raise Invalid("That is not what was requested.")
-    if verb == "answer":
+    if verb == "explain":
+        _explain(w, n, a)
+    elif verb == "delay":
+        raise Invalid("The person requesting help must grant an extension.")
+    elif verb == "answer":
+        if why := _obstacle(w, n, a):
+            raise Invalid("Cannot deliver with " + why + ".")
         quantity = min(a.amount, units)
-        transfer(w, n, target, a.item, quantity)
+        if a.item == "water":
+            quantity = min(quantity, water.JAR - w.economy.jar.get(target, 0))
+            economy.perform(w, n, "carry", "water", target, quantity)
+            a.causes.append(w.serial)
+        else:
+            transfer(w, n, target, a.item, quantity)
+            w.people[n].labor -= 1
         a.amount -= quantity
         src = w.emit(
             n,
@@ -86,22 +192,31 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
             changes={a.item: quantity},
             causes=[a.source, *a.causes],
         )
-        social.react(w, target, n, "aid", src)
+        a.attempts[n] = src
         a.causes.append(src)
+        social.react(w, target, n, "aid", src)
+        remember(w.people[n], w.at, src, "assistance", w.events[-1].text, target)
         if not a.amount:
             del w.appeals[target]
-            w.emit(
+            outcome = w.emit(
                 target,
                 "resolved",
                 f"{target}'s request for {a.item} has been met.",
-                audience=[k for k in a.witnesses if k == target or kin.near(w, k, target)],
+                audience=[k for k in a.witnesses if k == target or present(w, a, k)],
                 causes=a.causes,
             )
+            _response(w, a, outcome, "resolved", n)
     elif verb == "refuse":
         a.refused.append(n)
         src = w.emit(
-            n, "refusal", f"{n} declines to help {target}.", audience=[n, target], causes=[a.source]
+            n,
+            "refusal",
+            f"{n} declines to help {target}.",
+            audience=[n, target],
+            causes=[a.source, *a.causes],
         )
+        a.causes.append(src)
+        _response(w, a, src, "refusal", n)
         social.react(w, target, n, "betrayal" if n in a.pledged else "refusal", src)
     else:
         if n in a.pledged:
@@ -121,20 +236,15 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
 
 
 def request_help(w: World) -> None:
-    # Harm, depletion and a broken tool create needs. No appeal calendar or required crisis.
     for n in w.living():
         p = w.people[n]
-        if (
-            n == w.player
-            or n in w.travel
-            or n in w.appeals
-            or p.age < 12
-            or w.next_appeal.get(n, 0) > w.day
-            or n in w.civic.imprisoned
-        ):
+        if n == w.player or n in w.travel or n in w.appeals or p.age < 12 or n in w.civic.imprisoned:
             continue
-        if p.hunger >= 2 and p.inventory.get("food", 0) < 2:
-            open_request(w, n, "food", 2)
+        item = ""
+        if p.thirst and not w.economy.jar.get(n) and not w.economy.drink_credit.get(n):
+            item = "water"
+        elif p.hunger >= 2 and p.inventory.get("food", 0) < 2:
+            item = "food"
         elif w.economy.tools.get(n):
             gear = w.economy.assets[w.economy.tools[n]]
             if (
@@ -144,41 +254,93 @@ def request_help(w: World) -> None:
                 and not p.inventory.get("parts", 0)
                 and not w.economy.stock[p.town + " market"].get("parts", 0)
             ):
-                open_request(w, n, "parts", 1)
+                item = "parts"
+        if not item:
+            continue
+        urgent = p.appeal_pressure < 3 <= max(p.thirst, p.hunger)
+        changed = item != p.appeal_item and item in {"food", "water"}
+        if w.next_appeal.get(n, 0) > w.day and not (changed or urgent):
+            continue
+        open_request(w, n, item, 2 if item == "food" else 1)
+
+
+def _offer(w: World, a: Appeal, k: str) -> tuple[int, int]:
+    p = w.people[k]
+    reserve = {"food": 3, "coins": 8}.get(a.item, 0)
+    spare = (
+        min(w.economy.jar.get(k, 0) + water.available(w, p.town), water.JAR)
+        if a.item == "water"
+        else available(w, k, a.item) - reserve
+    )
+    b = p.bonds.get(a.person)
+    score = p.traits.get("empathy", 50) + p.reputation.get(a.person, 0)
+    if b:
+        score += b.obligation * 8 + b.trust - b.resentment
+    if k in a.pledged:
+        score += 25
+    return score, spare
+
+
+def _consider(w: World, a: Appeal, k: str) -> None:
+    """A known neighbor can answer in advance. Being unable to act is not a refusal."""
+    p = w.people[k]
+    if p.age < 14 or not present(w, a, k) or a.person not in p.bonds or _obstacle(w, k, a):
+        return
+    score, spare = _offer(w, a, k)
+    if score >= 75 and spare >= a.amount:
+        act(w, k, "volunteer", "", a.person, 1)
+    elif score < 25 and spare > 0:
+        act(w, k, "refuse", "", a.person, 1)
 
 
 def settle(w: World, a: Appeal) -> None:
-    # Freeze offers first. Never presume access to the player's time or property.
+    # Freeze offers before choosing a helper. Never use the player's labor or property.
     willing = []
     for k in a.witnesses:
         if k == w.player or not present(w, a, k) or k in a.refused or w.people[k].age < 14:
             continue
-        p = w.people[k]
-        reserve = {"food": 3, "coins": 8}.get(a.item, 0)
-        spare = available(w, k, a.item) - reserve
-        b = p.bonds.get(a.person)
-        reason = p.traits.get("empathy", 50) + (b.obligation * 8 + b.trust - b.resentment if b else 0)
-        if spare > 0 and reason >= 50:
-            willing.append((reason, k, spare))
+        if _obstacle(w, k, a):
+            if k in a.pledged and k not in a.blocked and k not in a.attempts:
+                _explain(w, k, a)
+            continue
+        score, spare = _offer(w, a, k)
+        if spare > 0 and score >= 50:
+            willing.append((score, k, spare))
     for _, k, spare in sorted(willing, reverse=True):
-        act(w, k, "answer", a.item, a.person, spare)
+        try:
+            act(w, k, "answer", a.item, a.person, spare)
+        except Invalid:
+            # A competing delivery may have filled the jar or depleted the spring.
+            if k in a.pledged and k not in a.blocked and _obstacle(w, k, a):
+                _explain(w, k, a)
+            continue
         if a.person not in w.appeals:
             return
+    requester = w.people[a.person]
+    if not a.revised and a.person != w.player and max(requester.hunger, requester.thirst) < 3:
+        for k in a.blocked:
+            if present(w, a, k) and k not in a.refused and requester.reputation.get(k, 0) >= 0:
+                _delay(w, a, k)
+                return
     del w.appeals[a.person]
     for k in a.pledged:
-        if k not in a.refused and w.people[k].alive:
-            src = w.emit(
-                a.person,
-                "unkept word",
-                f"{k} failed to bring the promised {a.item}.",
-                audience=[k, a.person],
-                causes=[a.source, *a.causes],
-            )
-            social.react(w, a.person, k, "betrayal", src)
-    w.emit(
+        if k in a.refused or not w.people[k].alive or k in a.attempts:
+            continue
+        explained = k in a.blocked
+        src = w.emit(
+            a.person,
+            "missed delivery" if explained else "unkept word",
+            f"{k} failed to bring the promised {a.item}.",
+            audience=[a.person, k] if present(w, a, k) else [a.person],
+            causes=[a.source, *a.causes],
+        )
+        social.react(w, a.person, k, "impeded" if explained else "betrayal", src)
+        a.causes.append(src)
+    src = w.emit(
         a.person,
         "unmet",
         f"{a.person} still lacks {a.amount} {a.item}.",
-        audience=[k for k in a.witnesses if k == a.person or kin.near(w, k, a.person)],
+        audience=[k for k in a.witnesses if k == a.person or present(w, a, k)],
         causes=[a.source, *a.causes],
     )
+    _response(w, a, src, "unmet")

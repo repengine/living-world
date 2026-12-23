@@ -10,8 +10,10 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from community_losses import Losses
+
 from living_world.domain import DAY, digest
-from living_world.societies.communities import clock, decisions
+from living_world.societies.communities import clock, decisions, freight, politics
 from living_world.societies.communities.journal import Ledger
 from living_world.societies.communities.state import Command, World, opening
 
@@ -69,6 +71,30 @@ def metrics(w: World) -> dict[str, object]:
     )
 
 
+def impose(w: World, condition: str) -> None:
+    """Feasibility control only. Never invoked by the game or scored as voluntary."""
+    for town in w.towns:
+        e = w.economy
+        m = e.markets[town]
+        people = max(1, m.needs["food"] // 4)
+        chair = w.civic.leaders[town]
+        if (
+            condition in {"priority", "imposed"}
+            and chair
+            and e.land[town].resources["water"].stock < 2 * people
+            and not w.civic.service.get("water " + town)
+        ):
+            if chair in politics.local(w, town) and chair not in w.civic.imprisoned:
+                politics.reserve(w, chair, True)
+        if (
+            condition in {"grain", "imposed"}
+            and not w.civic.service.get("grain " + town)
+            and e.stock[town + " market"]["grain"] < freight.grain_target(w, town)
+        ):
+            if m.delegate in politics.local(w, town) and m.delegate not in w.civic.imprisoned:
+                freight.commission(w, m.delegate, True)
+
+
 def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
     seed, days, both, label = spec
     start = time.monotonic()
@@ -97,11 +123,16 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
         ):
             if k != label and not (label == "both" and k in {"parts", "flour"}):
                 w.blocked[k] = days + 1
+    losses = Losses(w)
     try:
         annual = []
         while w.day < days:
-            clock.advance(w, min(days, w.day + 90, (w.day // 365 + 1) * 365) * DAY)
-            w.check()
+            if label in {"priority", "grain", "imposed"}:
+                impose(w, label)
+            clock.advance(w, (w.day + 1) * DAY)
+            losses.observe(w)
+            if not w.day % 90 or w.day == days:
+                w.check()
             if w.day % 365 == 0:
                 annual.append(
                     [
@@ -113,7 +144,11 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
             w.events = []
     except Exception as exc:
         return {"error": repr(exc), "seed": seed, "label": label, "day": w.day, "target": days}
-    return metrics(w) | dict(label=label, annual=annual, seconds=round(time.monotonic() - start, 3))
+    return (
+        metrics(w)
+        | losses.report(w)
+        | dict(label=label, annual=annual, seconds=round(time.monotonic() - start, 3))
+    )
 
 
 def matrix(held: bool) -> list[tuple[int, int, bool, str]]:
@@ -173,6 +208,9 @@ def main() -> None:
             "confirmation",
             "century",
             "quick",
+            "imposed",
+            "priority",
+            "grain",
         ],
     )
     p.add_argument("--workers", type=int, default=8)
@@ -201,7 +239,7 @@ def main() -> None:
             ]
         ]
     )
-    if args.mode in {"development", "confirmation", "century", "quick"}:
+    if args.mode in {"development", "confirmation", "century", "quick", "imposed", "priority", "grain"}:
         seeds = tuple(range(81101, 81121)) if args.mode == "confirmation" else SEEDS
         if args.mode == "century":
             seeds = SEEDS[:5]

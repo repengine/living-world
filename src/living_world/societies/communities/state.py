@@ -34,7 +34,6 @@ class Command(Record):
     target: str = ""
     until: int = 0
     observed_reply: bool = False
-    market_review: bool = False
 
 
 class Event(Record):
@@ -75,6 +74,9 @@ class Person(Identity):
     away: bool = False
     health: int = 100
     hunger: int = 0
+    thirst: int = 0
+    claim_order: int = 0
+    considered: dict[str, str] = {}
     labor: int = 8
     coins: int = 0
     arrears: int = 0
@@ -105,6 +107,8 @@ class Hearing(Record):
     source: int
     support: list[str] = []
     opposition: list[str] = []
+    evidence: list[int] = []
+    incumbent: str = ""
 
 
 class Expedition(Record):
@@ -154,6 +158,7 @@ class Task(Record):
     due: int = 0
     started: int = 0
     cause: int = 0
+    scheduled: bool = False
 
 
 class Appeal(Record):
@@ -167,10 +172,13 @@ class Appeal(Record):
     refused: list[str] = []
     pledged: list[str] = []
     causes: list[int] = []
+    attempts: dict[str, int] = {}
+    blocked: dict[str, int] = {}
+    revised: bool = False
 
 
 class World(Record):
-    version: int = 5
+    version: int = 6
     edition: str = "E2"
     seed: int
     streams: dict[str, int] = {}
@@ -204,6 +212,8 @@ class World(Record):
     signatures: dict[str, str] = {}
     counsel: dict[str, str] = {}
     waiting: int = 0
+    waiting_watch: str = ""
+    player_notices: dict[str, str] = {}
     appeals: dict[str, Appeal] = {}
     next_appeal: dict[str, int] = {}
     stop_reason: str = ""
@@ -291,7 +301,7 @@ class World(Record):
         from . import economy, kin
 
         if (
-            self.version != 5
+            self.version != 6
             or self.edition not in {"E1", "E2"}
             or self.at < 0
             or self.towns not in ([TOWNS[0]], list(TOWNS))

@@ -1,73 +1,130 @@
-"""Reconstruct exceptional losses. Compare matched copies with changed spring recharge."""
+"""Track loss windows using daily residence and individual exposures."""
 
 import argparse
 import json
+from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor
 
-from living_world.domain import digest
-from living_world.societies.communities import clock, politics
-from living_world.societies.communities.state import DAY, World, opening
+from living_world.domain import DAY, digest
+from living_world.societies.communities import clock
+from living_world.societies.communities.state import World, opening
 
 
-def follow(w: World) -> dict[str, object]:
-    dry = {t: 0 for t in w.towns}
-    initial = {t: w.economy.markets[t].casualties for t in w.towns}
-    warning = {t: 0 for t in w.towns}
-    peaks = {t: 0 for t in w.towns}
-    at = {t: 0 for t in w.towns}
-    first = {t: 0 for t in w.towns}
-    while w.day < 50 * 365:
-        clock.advance(w, w.at + DAY)
-        for e in w.events:
-            if e.kind == "starvation risk" and "water" in e.text:
-                warning[e.town] += 1
-        for t in w.towns:
-            if not w.economy.land[t].resources["water"].stock:
-                dry[t] += 1
-                if not first[t]:
-                    first[t] = w.day
-            deaths = w.economy.markets[t].casualties
-            if deaths - initial[t] > peaks[t]:
-                peaks[t] = deaths - initial[t]
-                at[t] = w.day
-            initial[t] = deaths
-        w.events = []
-        if w.day % 30 == 0:
-            w.check()
-    w.check()
-    return dict(
-        days_empty=dry,
-        first_empty=first,
-        warning=warning,
-        peak_day_deaths=peaks,
-        peak_at=at,
-        deaths=initial,
-        missing=w.economy.missed_meals,
-        living={t: sum(w.people[n].town == t for n in w.living()) for t in w.towns},
-        digest=digest(w),
-    )
+class Losses:
+    def __init__(self, w: World) -> None:
+        self.history = {
+            t: deque([(sum(p.town == t and p.alive for p in w.people.values()), 0)], maxlen=31)
+            for t in w.towns
+        }
+        self.first: dict[str, int] = {}
+        self.alerts: list[dict[str, int | str]] = []
+        self.severe: set[str] = set()
+        self.peaks: Counter[str] = Counter()
+        self.months: Counter[str] = Counter()
+        self.seasonal: list[list[int]] = []
+        self.bottlenecks: Counter[str] = Counter()
+        self.dry_deaths = 0
+        self.dry: dict[str, int] = {}
+        self.deaths: list[list[int | str]] = []
+
+    def observe(self, w: World) -> None:
+        e = w.economy
+        residents = Counter(p.town for p in w.people.values() if p.alive and not p.away)
+        for t, series in self.history.items():
+            total = e.markets[t].casualties
+            if not e.land[t].resources["water"].stock:
+                self.dry[t] = w.day
+            self.months[f"{t}-{(w.day - 1) // 30}"] += total - series[-1][1]
+            if w.day - self.dry.get(t, -50) <= 10:
+                self.dry_deaths += total - series[-1][1]
+            series.append((residents[t], total))
+            pop, then = series[0]
+            lost = total - then
+            self.peaks[t] = max(self.peaks[t], lost)
+            if residents[t] == 0 and series[-2][0]:
+                self.first.setdefault(t, w.day)
+                self.alerts.append(dict(town=t, day=w.day, kind="empty"))
+            elif residents[t] and not series[-2][0]:
+                self.alerts.append(dict(town=t, day=w.day, kind="resettled"))
+            if lost >= 20 or (pop and residents[t] * 4 <= pop * 3):
+                if t not in self.severe:
+                    self.alerts.append(
+                        dict(town=t, day=w.day, kind="severe", start=pop, end=residents[t], deaths=lost)
+                    )
+                self.severe.add(t)
+            else:
+                self.severe.discard(t)
+        for event in w.events:
+            if event.kind == "death":
+                self.deaths.append([w.day, event.town, event.actor, event.text])
+        if hasattr(e, "exposures"):
+            for exposure in e.exposures.values():
+                if exposure.day == w.day and exposure.limits:
+                    self.bottlenecks.update(exposure.limits)
+        if w.day % 365 in (91, 182, 273, 0):
+            self.seasonal.append(
+                [
+                    w.day,
+                    *[residents[t] for t in w.towns],
+                    e.missed_meals,
+                    getattr(e, "missed_drinks", 0),
+                    e.hunger_deaths,
+                ]
+            )
+
+    def report(self, w: World) -> dict[str, object]:
+        e = w.economy
+        result: dict[str, object] = dict(
+            first_empty=self.first,
+            peaks=self.peaks,
+            alerts=self.alerts,
+            months={k: v for k, v in self.months.items() if v},
+            seasonal=self.seasonal,
+            bottlenecks=self.bottlenecks,
+            deaths_log=self.deaths,
+            near_empty_spring=self.dry_deaths,
+        )
+        if hasattr(e, "rollups"):
+            cohorts = {k: v.model_dump() for k, v in e.rollups.items()}
+            for attr in ("days", "required", "missed", "drank", "missed_drinks"):
+                assert (
+                    len(
+                        {
+                            sum(v[attr] for k, v in cohorts.items() if k.startswith(kind + ":"))
+                            for kind in ("town", "home", "person", "age", "wealth")
+                        }
+                    )
+                    == 1
+                )
+            result.update(
+                cohorts=cohorts,
+                causes=e.deaths_by_cause,
+                required=e.required_meals,
+                days_exposed=e.ration_days,
+                missed_drinks=e.missed_drinks,
+                away_days=e.away_days,
+            )
+        return result
 
 
 def compare(seed: int) -> dict[str, object]:
     w = opening(seed)
-    for _ in range(42):
-        clock.advance(w, w.at + 365 * DAY)
-        w.check()
-        w.events = []
-    other = w.model_copy(deep=True)
-    for land in other.economy.land.values():
-        land.resources["water"].growth *= 2
-    reserve = w.model_copy(deep=True)
-    for chair in reserve.civic.leaders.values():
-        politics.reserve(reserve, chair, True)
-    return dict(seed=seed, base=follow(w), recharge=follow(other), reserve=follow(reserve))
+    losses = Losses(w)
+    while w.day < 50 * 365:
+        clock.advance(w, w.at + DAY)
+        losses.observe(w)
+        w.events.clear()
+        if w.day % 90 == 0:
+            w.check()
+    w.check()
+    return losses.report(w) | dict(seed=w.seed, digest=digest(w))
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("seeds", nargs="*", type=int, default=[44, 48])
     args = p.parse_args()
-    with ProcessPoolExecutor(max_workers=4) as pool:
+    with ProcessPoolExecutor(max_workers=4, max_tasks_per_child=1) as pool:
         for row in pool.map(compare, args.seeds):
             print(json.dumps(row), flush=True)
 
