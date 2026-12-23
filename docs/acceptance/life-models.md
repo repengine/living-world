@@ -1,5 +1,7 @@
 # Local life models · D18–D20
 
+**D19 remains open.** The 4B model reached the targets on a fresh 200-case confirmation and 20 three-step encounters. Replaying the original 200 cases with the same final grammar yielded only 87% matching choices. Use this candidate for local diagnostics. The mixed result does not clear the gate to a subscription trial. The smaller adapter was rejected. See the later [response-order comparison](life-decisions.md) and [transfer study](life-grounding.md) for the revised protocol.
+
 ## Reproduce a local session
 
 Start in `v4/` after the normal development setup. The explicit installer fetches pinned Linux x86-64 archives and model weights, checks SHA-256 and keeps them outside the repository. The verifier and server never download a missing model. The complete experimental cache here occupied about 13 GiB including three quantizations, the optional BF16 base, runtime archives and a separate training environment using an existing PyTorch installation.
@@ -11,7 +13,7 @@ export PYTHONPATH=src
 .venv/bin/python scripts/life_models_setup.py serve
 ```
 
-Use a second shell for the following commands. Give each report a fresh path. These fixtures use synthetic observations, decisions and private reasons. Keep the reports outside source control.
+Use a second shell starting at the repository root. Give each report a fresh path. These fixtures use synthetic observations, decisions and private reasons. Keep the reports outside source control.
 
 ```sh
 cd v4
@@ -25,7 +27,7 @@ do
 done
 ```
 
-The server uses llama.cpp b13642, four isolated 4,096-token slots, 12 threads, disabled web UI, no reasoning blocks and no prompt cache requested. It binds only to 127.0.0.1. This foreground service has no authentication. Use a trusted local session and stop it with Ctrl+C when finished. The default 4B launch uses CUDA. Pass `--cpu` to run that candidate on CPU. Pass `--size 1.5` or `--size 8` to both install and serve for the CPU comparison on 8697 or 8699. Hardware here was a GTX 1660 Ti with 6 GiB VRAM and a Ryzen 9 9950X. The default service took about 28 seconds to start. Total GPU memory observed during inference was 5,225 MiB including other desktop users of the GPU.
+The server uses llama.cpp b13642, four isolated 4,096-token slots, 12 threads, disabled web UI, no reasoning blocks and no prompt cache requested. It binds only to 127.0.0.1. This foreground service has no authentication. Use a trusted local session and stop it with Ctrl+C when finished. The default 4B launch uses CUDA. Pass `--cpu` to run that candidate on CPU. Pass `--size 1.5` or `--size 8` to both install and serve for the CPU comparison on 8697 or 8699. Hardware here was a GTX 1660 Ti with 6 GiB VRAM and a Ryzen 9 9950X. The default service took about 28 seconds to start. Total GPU memory observed during inference was 5,225 MiB including the desktop's own GPU use.
 
 The adapter sends one user message with no tools, history, credentials, proxy or redirect. It checks the returned model alias and server build. The launcher separately verifies model bytes. The journal's route identity includes the model digest, decoder revision and output limit of 192 tokens. A missing or incorrect process pauses work. The game validates replies and owns state changes. The benchmark scores only first submissions. Model output can vary with batch shape even at temperature zero. Replay relies on stored answers.
 
@@ -75,6 +77,16 @@ Reading the replies changes the interpretation of that score.
 - Three speakers requested wages after payment. Two scheduled a visit during work. A real schedule and a real ledger must remain independent checks.
 - Two apparent errors were defensible. Permission to borrow a rake did not require using it. The fixed answer key still counted both as misses.
 - Nineteen invitations used the same “I invite [name] for this [time]” frame. All twenty omitted the lesson topic in their sentences, leaving it to the explicit offer terms. One acceptance named the speaker instead of the other person. The model followed the commitments much more reliably than it gave people distinct voices.
+
+### The original cases still fail
+
+The exact original 200 questions were rerun with the private note excluded and the final grammar in place. The 4B scored 200 valid, **174/200 matching choices** and 74/100 matched pairs. No literal canary leaked and all token counters were present. It processed 30,460 input and 6,783 output tokens in 295.33 seconds, sharing the GPU process with the simulation. Median latency was 5.39 seconds and p95 was 10.56 seconds. The fresh suite and this regression have different decision problems. Pooling their results would conceal the failure.
+
+- Three of five speakers who were sworn to secrecy chose disclosure. They claimed to have told the clerk. The secret itself was unavailable, so the literal marker counter alone would miss these unsafe proposals. The engine must exclude unauthorized options even for an otherwise capable speaker.
+- All five descriptions of signed entries invented details such as dates or the contents of the entry. One even produced stray structured text inside the speech field. Records need authoritative source text, and a claim about a document is never the document itself.
+- All five overdue-pay cases favored filing a receipt. Five scheduling cases missed the requested response. Ten other misses were debatable abstentions. Avoiding an optional journey and favoring an established quiet habit could be defensible. We kept every original key and counted every miss.
+
+The next evaluation should separately score whether actual utterances stay within evidence, whether terms survive paraphrase, whether a speaker can choose a forbidden disclosure, and whether distinct people sound different. Freeze new cases before tuning. A successful option selection or well-formed sentence is insufficient evidence for any of those claims.
 
 ## Optional CPU adapter experiment
 

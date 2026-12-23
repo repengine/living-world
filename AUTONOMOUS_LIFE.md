@@ -80,31 +80,33 @@ The [guide](docs/life.md) covers setup, continuation and play. The [offline cont
 
 - [x] Pin a shared loopback model with isolated prompts. Measure routing, resumability and token costs.
 
-## Phase 19 — Comparison [Complete]
+## Phase 19 — Comparison [Active]
 
-- [x] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
+- [ ] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
 
-## Phase 20 — Training [Complete]
+The [response protocol](docs/acceptance/life-decisions.md) matched 182/200 original choices, 193/200 confirmation choices and 20/20 conversation chains. The [transfer study](docs/acceptance/life-grounding.md) found substantial confusion when loading role context. Keep D19 active while testing a single resident per decision. Preserve the failed trials and withhold subscription work until local acceptance.
+
+## Phase 20 — Training [In progress]
 
 - [x] Curate 500 examples and isolated evaluations. Try an adapter when feasible. Promote only a measured improvement without regressions.
 
-## Phase 21 — Play [Complete]
+## Phase 21 — Play [In progress]
 
 - [x] Offer private prose, ordinary attempts, explicit Direction, branching, schedules, death options and separate mechanics details.
 
-## Phase 22 — Inspection [Complete]
+## Phase 22 — Inspection [In progress]
 
 - [x] Expose causal timelines, individual perspectives, economy, learning, decisions, usage and replay via browser and CLI.
 
-## Phase 23 — Controls [Complete]
+## Phase 23 — Controls [In progress]
 
 - [x] Run paired controls for agency, continuity, economics, learning, absence and contrasting settings.
 
-## Phase 24 — Durability trials [Complete]
+## Phase 24 — Durability trials [In progress]
 
 - [x] Run seed-42 offline controls at 30 and 60 residents through days 1, 7, 30, 90, 365 and five years. Validate CI and historical replays.
 
-## Phase 25 — Local month [Active]
+## Phase 25 — Local month [In progress]
 
 - [ ] Measure a real local day first. Check days 3, 7, 14 and 30. Review all 60 lives and trace 20 in depth against engine controls.
 
