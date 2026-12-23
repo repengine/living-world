@@ -214,3 +214,8 @@ its own confidentiality in prose. Give an explicitly entrusted phrase a source
 and recipient, withhold it from speaking prompts and reject literal disclosure
 before publication. Recheck that public and restricted versions remain distinct.
 A focused follow-up cannot replace the original score.
+
+The [local month and browser trials](docs/acceptance/life-month.md) exposed
+repeated speech across days and confused sources of knowledge. Keep D19
+active and the D27 allocation closed. The local runs establish throughput
+and replay. A separate hybrid measurement is still required for cost acceptance.

@@ -70,3 +70,25 @@ The orbital control exercises equipment and records in isolation. It does not pr
 second complete economy. Likewise the five-year control cannot establish that five
 years of private thought would be interesting or affordable. The relevant tests are
 in `tests/test_life_*.py`, with the receipts for long advances in `scripts/life_soak.py`.
+
+## What survives a temporary shock
+
+A separate pair of 60-person controls applied 12 days of war or rebellion at
+the opening and continued for 30 days. All 60 lived, all 402,945 coins reconciled
+and no command failed. The baseline and each shock started from their own
+fresh world. The unpaid amount is the sum of wages due across the two towns.
+
+| Condition | Unpaid at day 1 | Unpaid at day 7 | Unpaid at day 30 | Output events by day 30 |
+|---|---:|---:|---:|---:|
+| Ordinary | 0 | 1 | 0 | 3,115 |
+| War | 7 | 50 | 45 | 3,115 |
+| Rebellion | 0 | 121 | 0 | 3,098 |
+
+The war left arrears after the intervention ended. In the rebellion control
+wages recovered, but fewer shifts produced output. The controls cannot decide
+to desert or steal. Those are personal decisions in the separate scenario tests.
+
+```sh
+PYTHONPATH=src .venv/bin/python scripts/life_soak.py --days 30 --shock war
+PYTHONPATH=src .venv/bin/python scripts/life_soak.py --days 30 --shock rebellion
+```

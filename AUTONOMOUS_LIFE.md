@@ -108,16 +108,24 @@ The [response protocol](docs/acceptance/life-decisions.md) matched 182/200 origi
 
 ## Phase 25 — Local month [In progress]
 
-- [ ] Measure a real local day first. Check days 3, 7, 14 and 30. Review all 60 lives and trace 20 in depth against engine controls.
+- [x] Measure a real local day first. Check days 3, 7, 14 and 30. Review all 60 lives and trace 20 in depth against engine controls.
+
+The [month review](docs/acceptance/life-month.md) covers 994 private calls and 120 verified revisions. Compare [all 60 residents](docs/acceptance/life-roster.md) and follow [selected histories](docs/acceptance/life-histories.md). These diagnostics preserve the evidence of D19 failures.
 
 ## Phase 26 — Browser acceptance [In progress]
 
-- [ ] Fork the local month twice. Play 20 turns per entry through the browser. Verify absence, return, loss and agency.
+- [x] Fork the local month twice. Play 20 turns per entry through the browser. Verify absence, return, loss and agency.
+
+The [browser trials](docs/acceptance/life-month.md) reached day 32 with Kestrel and Bess. Each branch replayed to revision 21. The parent stayed unchanged. Lethal loss and succession were tested separately offline.
 
 ## Phase 27 — Hybrid day [In progress]
 
 - [ ] Only after prior gates, compare a fresh matched seed-42 day. Stop at 10 submissions, +1 weekly point, 24 simulated hours or uncertain telemetry.
 
+Blocked at D19. No subscription allocation was opened.
+
 ## Phase 28 — Joint review [In progress]
 
 - [ ] Document depth, repetition, generalization, performance and actual cost. Aim for half the repetition and 90% fewer subscription tokens. Stop for review before further spending or tagging.
+
+The local month measured both same-day and month-wide repetition. The hybrid cost comparison remains outstanding.

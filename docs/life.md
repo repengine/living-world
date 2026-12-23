@@ -144,8 +144,23 @@ PYTHONPATH=src .venv/bin/python scripts/life_soak.py --days 30 --shock rebellion
 
 The long controls discard transient event buffers after each daily audit. Use
 `make life` for a complete journal. The offline browser suite uses temporary
-worlds. Only after a qualifying local month named `d-acceptance`, run
+worlds. After a complete, replayed local month named `d-acceptance`, run
 `cd web && node life.mjs --local-month` once for two 20-turn local branches.
+The [saved experiment](acceptance/life-month.md) already contains both branches.
+To inspect it on the original machine, use the following commands from `v4/`.
+These read the journal without starting an inference server.
+
+```sh
+make life ARGS="--line d-acceptance report"
+make life ARGS="--line d-play-newcomer replay"
+make life ARGS="--line d-play-resident replay"
+make life ARGS="--line d-acceptance inspect"
+```
+
+For personal play, start the [local model](acceptance/life-models.md) and
+enter a fresh branch from `d-acceptance` using a new name. Keep the two
+measured branches unchanged. D19 remains open because the local model
+sometimes confuses private knowledge, speaker roles and personal goals.
 
 The separate D27 comparison has one fixed home, branch and allocation. Only
 the trial command is allowed to reach the subscription. An allocation that stops
