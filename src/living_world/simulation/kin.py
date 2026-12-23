@@ -643,7 +643,7 @@ def _guardian(w: World, n: str) -> None:
         )
 
 
-def death(w: World, n: str, reason: str) -> None:
+def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     from .politics import succession
 
     p = w.people[n]
@@ -666,6 +666,7 @@ def death(w: World, n: str, reason: str) -> None:
         audience=recipients,
         public=not p.away,
         causes=[
+            cause,
             p.danger_event,
             p.illness_source,
             w.economy.danger.get(n, 0),

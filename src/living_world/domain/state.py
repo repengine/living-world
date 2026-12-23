@@ -111,7 +111,6 @@ class Person(Identity):
     record: list[str] = []
     protected: list[str] = []
     contacts: dict[str, int] = {}
-    pending_harm: int = 0
 
 
 class Hearing(Record):
@@ -143,6 +142,8 @@ class Expedition(Record):
     striker: str = ""
     target: str = ""
     guarded: list[str] = []
+    warned: dict[str, int] = {}
+    last_parley: int = -1
 
 
 class Civic(Record):
@@ -158,6 +159,7 @@ class Civic(Record):
     issued: int = 0
     seized: dict[str, int] = {}
     imprisoned: dict[str, int] = {}
+    sentences: dict[str, int] = {}
     suspicion: dict[str, dict[str, int]] = {}
     adjudicated: dict[int, int] = {}
     service: dict[str, int] = {}
@@ -370,6 +372,13 @@ class World(Record):
             )
             or self.towns not in ([TOWNS[0]], list(TOWNS))
             or (self.player and self.player not in self.people)
+            or any(
+                n not in self.people or not self.people[n].alive or due <= self.at
+                for n, due in self.civic.imprisoned.items()
+            )
+            or not self.civic.sentences.keys() <= self.civic.imprisoned.keys()
+            or any(not 0 < event <= self.serial for event in self.civic.sentences.values())
+            or (self.civic.army is not None and self.civic.army.due <= self.at)
             or self.travel.keys() != self.destinations.keys()
             or any(t <= self.at for t in self.travel.values())
             or any(t.actor != n or t.due <= self.at for n, t in self.tasks.items())

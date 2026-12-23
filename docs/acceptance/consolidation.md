@@ -124,3 +124,27 @@ A repeated request spanning two frames returned its own original result
 even after another revision. The empty-title counterexample initially
 created an unlisted world and now rolls back. The local conversation checks
 exercise recovery with fixtures. They say nothing about language quality.
+
+Full offline CI at cb4c168 passed 438 tests with 96.03% coverage, including
+the browser restart study and prior controls.
+
+## Phase 3 engineering review
+
+The political clock checked sentences only after daily work. Strike changed
+the due time and selected the attacking side, with a warning stored beyond
+the life of the encounter. The old campaign clock gave a player-authored
+appointment the force of a court order. Both personal and communal project
+progress preceded the time it cost.
+
+Release now precedes a simultaneous arrival, work, order, hearing and daily
+roster. The arrest probes used hour 0, 1, 12 and 23 and reopened at the last
+second before release. A declared strike waits for its side and can be
+withdrawn. A watched stance does not cause a blow. Damage records actual
+loss, clamps overkill, links the death and never reuses the warning from
+another fight. The previous test requiring a strike in one second now
+checks the opponent at 60 seconds and a reply at 72. The six-round raid
+retains its own muster, march and two-hour spacing. The old court now has
+its own deadline, Direction rejects negated outcomes, and project tests
+interrupt on both sides of the actual completion. The focused physical,
+political and first playable tests passed 70 cases excluding the HTTP
+client. New browser and full checks follow the work changes.

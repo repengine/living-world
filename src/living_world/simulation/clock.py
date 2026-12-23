@@ -283,6 +283,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 until,
                 midnight,
                 *w.travel.values(),
+                *c.imprisoned.values(),
                 *(a.due for a in w.tasks.values()),
                 *(o.due for o in c.orders),
                 *(a.due for a in w.appeals.values()),
@@ -293,6 +294,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if at <= w.at:
             raise Invalid("Event did not advance the clock.")
         w.at = at
+        # Expiration precedes arrivals, work, hearings and the new day's roster.
+        politics.release(w)
         for n in sorted(w.travel.copy()):
             if w.travel[n] == at:
                 _arrival(w, n)

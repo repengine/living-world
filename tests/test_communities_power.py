@@ -69,7 +69,8 @@ def test_power_finance_and_effects_of_ballots() -> None:
         if subject == "complaint":
             assert "Ada" in w.civic.imprisoned
             w.at += DAY
-            politics.daily(w)
+            politics.release(w)
+            assert "Ada" not in w.civic.imprisoned
     assert w.counters["election"] and w.civic.construction["Greyhaven"]
     clock.block(w, "road", 5)
     act(w, "Ada", "repair road")
@@ -116,8 +117,12 @@ def test_combat_is_a_choice_even_at_the_boundary() -> None:
     act(w, "Mira", "defend")
     play.step(w, Command(kind="action", text="strike Ewan"), disabled)
     blow = w.events[-1]
+    assert blow.kind == "blow" and blow.actor == "Ewan" and w.at == 60
+    assert w.civic.army and w.civic.army.striker == "Mira"
+    play.step(w, Command(kind="wait", until=72), disabled)
+    blow = w.events[-1]
     assert blow.kind == "blow" and blow.actor == "Mira" and blow.check and "Ewan" in blow.text
-    assert w.at == 1
+    assert w.at == 72
     play.step(w, Command(kind="direction", text="I concede"), disabled)
     assert not w.civic.army
     with pytest.raises(Invalid):
@@ -368,8 +373,7 @@ def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: 
     politics.hearing(w, w.civic.orders[0])
     assert first in w.events[-2].causes and w.civic.adjudicated[first] == w.serial
     assert ("Ada" in w.civic.imprisoned) == backed
-    w.at = DAY
-    politics.daily(w)
+    clock.advance(w, DAY)
     w = World.model_validate_json(w.model_dump_json())
     for name in ("Mira", "Jon"):
         act(w, name, "audit")

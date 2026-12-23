@@ -156,11 +156,7 @@ def remembrance(w: World, t: Turn, name: str) -> None:
 
 
 def personal_project(w: World, t: Turn, title: str) -> None:
-    if not title or len(title) > 100:
-        raise Invalid("Give the project a short name.")
     p = w.pc
-    if p.projects.get(title) == 3:
-        raise Invalid("That project is already complete.")
     p.projects[title] = p.projects.get(title, 0) + 1
     if p.projects[title] == 3:
         p.milestones.append("Completed " + title)

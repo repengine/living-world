@@ -289,6 +289,8 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
         due.extend(x.due for x in w.pc.wounds if x.due is not None)
         due.extend(w.births.values())
         due.extend(w.pc.calendar.values())
+        if w.pc.court_release is not None:
+            due.append(w.pc.court_release)
         w.at = min(end, dawn, dusk, *due)
         for parent, due_at in list(w.births.items()):
             if due_at == w.at:
@@ -312,11 +314,13 @@ def advance(w: World, t: Turn, b: Brain, seconds: int, interrupt: bool = True) -
                 w.pc.wounds.remove(injury)
                 t.emit(w, "Recovery", f"You have recovered from {injury.cause.lower()}.")
         stop = False
+        if w.pc.court_release == w.at:
+            w.pc.court_release = None
+            w.pc.plan = ""
+            t.emit(w, "Release", "Your court sentence ends. You are free to go.")
         for note, when in list(w.pc.calendar.items()):
             if when == w.at:
                 del w.pc.calendar[note]
-                if note == "release from confinement":
-                    w.pc.plan = ""
                 t.emit(w, "Appointment", f"The time you set aside for {note} has come.")
                 stop = True
         for letter in w.letters:

@@ -145,6 +145,7 @@ def succession(w: World, n: str, event: int) -> None:
     w.tasks.pop(n, None)
     w.suspended.pop(n, None)
     c.imprisoned.pop(n, None)
+    c.sentences.pop(n, None)
     w.appeals.pop(n, None)
 
 
@@ -562,7 +563,7 @@ def hearing(w: World, o: Hearing) -> None:
             effect = "The chair has already changed hands."
     elif granted and subject == "complaint":
         if incidents and o.respondent in residents:
-            c.imprisoned[o.respondent] = w.at + DAY
+            hold(w, o.respondent, vote)
             effect = f"The hearing orders {o.respondent} held for a day."
         else:
             effect = "No local evidence supports holding this person."
@@ -751,22 +752,24 @@ def combat(w: World, a: Expedition) -> None:
             )
             return
     attacker, defenders = (a.party, a.defenders) if a.rounds % 2 == 0 else (a.defenders, a.party)
-    if a.striker:
-        attacker, defenders = (a.party, a.defenders) if a.striker in a.party else (a.defenders, a.party)
-        if a.striker not in attacker or a.target and a.target not in defenders:
-            finish(w, a, "The intended opponent has left.")
-            return
+    # A player's declared attack can claim their side's next opportunity only.
+    # It survives the opposing turn and a watch. Nobody swings on the player's behalf.
+    if a.striker and (a.striker not in side or a.target and a.target not in side):
+        a.striker = a.target = ""
+    if a.striker in attacker:
+        n = a.striker
+        k = a.target or defenders[draw(w, "defence", len(defenders)) - 1]
+        a.striker = a.target = ""
     else:
-        attacker = [n for n in attacker if n != w.player]
-        if not attacker:
-            attacker, defenders = [n for n in defenders if n != w.player], attacker or [w.player]
-    attacker = [n for n in attacker if n not in a.withdrawn]
-    if not attacker:
-        finish(w, a, "The remaining fighters have left.")
-        return
-    n = a.striker or attacker[draw(w, "attack", len(attacker)) - 1]
-    k = a.target or defenders[draw(w, "defence", len(defenders)) - 1]
-    a.striker = a.target = ""
+        volunteers = [x for x in attacker if x != w.player]
+        if not volunteers:
+            a.rounds += 1
+            a.due = w.at + (2 * H if raid else 12)
+            if a.rounds >= 6:
+                finish(w, a, "The fighters draw apart.")
+            return
+        n = volunteers[draw(w, "attack", len(volunteers)) - 1]
+        k = defenders[draw(w, "defence", len(defenders)) - 1]
     guard = 2 if k in a.guarded else 0
     if guard:
         a.guarded.remove(k)
@@ -784,14 +787,17 @@ def combat(w: World, a: Expedition) -> None:
         int(x.inventory.get("tools", 0) > 0) - int(y.inventory.get("tools", 0) > 0),
         stream=f"fight:{n}",
     )
-    hurt = 34 if check.result == "success" else 15 if check.result == "cost" else 0
-    # Refuse the first potentially fatal hit without a personal warning.
-    if hurt >= y.health and not y.pending_harm:
-        hurt = y.health - 1
+    potential = 34 if check.result == "success" else 15 if check.result == "cost" else 0
+    # Only a warning from this confrontation can authorize a fatal consequence.
+    if y.health > 35:
+        a.warned.pop(k, None)
+    hurt = min(potential, max(0, y.health - (0 if k in a.warned else 1)))
     y.health -= hurt
     a.rounds += 1
     a.due = w.at + (2 * H if raid else 12)
-    danger = y.health <= 35
+    danger = 0 < y.health <= 35
+    check.input.update({"health before": y.health + hurt, "potential damage": potential})
+    check.delta += f" {k} loses {hurt} health."
     a.cause = w.emit(
         n,
         "blow",
@@ -804,11 +810,11 @@ def combat(w: World, a: Expedition) -> None:
         until=a.due,
     )
     if danger:
-        y.pending_harm = a.cause
+        a.warned[k] = a.cause
     if hurt:
         social.react(w, k, n, "harm", a.cause)
     if not y.health:
-        kin.death(w, k, "wounds")
+        kin.death(w, k, "wounds", cause=a.cause)
         a.withdrawn.append(k)
     elif danger and k != w.player and y.traits.get("risk", 50) < 60:
         a.withdrawn.append(k)
@@ -839,8 +845,12 @@ def incident(w: World, n: str, verb: str, target: str) -> None:
             finish(w, a, f"{n} leaves the confrontation.")
             return
     elif verb == "parley":
+        if a.last_parley == a.rounds:
+            raise Invalid("Wait for a response before opening another negotiation.")
         if a.commander == w.player and n != w.player:
             raise Invalid("An answer is required.")
+        a.last_parley = a.rounds
+        a.striker = a.target = ""
         check = attempt(
             w,
             "parley",
@@ -871,15 +881,18 @@ def incident(w: World, n: str, verb: str, target: str) -> None:
             raise Invalid("Choose an opponent in this confrontation.")
         if a.objective == "raid" and (a.phase == "muster" or not a.rounds and a.due > w.at + 1):
             raise Invalid("The column has not arrived.")
+        if a.striker:
+            raise Invalid("An attack is already pending. Wait, defend or withdraw.")
         a.striker = n
         a.target = target
-        a.due = min(a.due, w.at + 1)
     else:
         if n not in a.party + a.defenders:
             if (verb in {"enlist", "pursue"}) != (w.people[n].town == a.town):
                 raise Invalid("You cannot join that side from here.")
             (a.party if verb in {"enlist", "pursue"} else a.defenders).append(n)
         if verb in {"defend", "stand", "resist"}:
+            if a.striker == n:
+                a.striker = a.target = ""
             if n not in a.guarded:
                 a.guarded.append(n)
     w.emit(n, "stance", f"{n} chooses to {verb}.", audience=a.party + a.defenders, causes=[a.cause])
@@ -1061,13 +1074,12 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             if target not in c.imprisoned:
                 raise Invalid("No such prisoner.")
             del c.imprisoned[target]
+            evidence = c.sentences.pop(target, 0)
         else:
             evidence = fresh_evidence(w, n, target)
             if not evidence:
                 raise Invalid("You lack new evidence for this allegation.")
-            if verb == "arrest":
-                c.imprisoned[target] = w.at + DAY
-            elif c.leaders[t]:
+            if verb != "arrest" and c.leaders[t]:
                 c.suspicion.setdefault(c.leaders[t], {})[target] = evidence
         source = w.emit(
             n,
@@ -1078,6 +1090,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             causes=[evidence],
         )
         if verb == "arrest":
+            hold(w, target, source)
             c.adjudicated[evidence] = source
     elif verb in {"threaten", "raid"}:
         begin(w, n, target or item, verb == "raid")
@@ -1086,12 +1099,31 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
     return True
 
 
-def daily(w: World) -> None:
+def hold(w: World, n: str, source: int) -> None:
+    """One day from the actual ruling, independent of the time of day."""
     c = w.civic
-    for n, until in list(c.imprisoned.items()):
+    c.imprisoned[n] = w.at + DAY
+    c.sentences[n] = source
+    if task := w.tasks.pop(n, None):
+        w.emit(
+            n,
+            "interruption",
+            f"Custody stops {n}'s {task.verb}.",
+            causes=[source, task.cause],
+            urgent=True,
+        )
+
+
+def release(w: World) -> None:
+    c = w.civic
+    for n, until in sorted(c.imprisoned.items()):
         if until <= w.at:
             del c.imprisoned[n]
-            w.emit(n, "release", f"{n} is free to go.", public=True)
+            w.emit(n, "release", f"{n} is free to go.", public=True, causes=[c.sentences.pop(n, 0)])
+
+
+def daily(w: World) -> None:
+    c = w.civic
     if w.day % 7:
         return
     for t in w.towns:

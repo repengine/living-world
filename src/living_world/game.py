@@ -344,6 +344,7 @@ def challenge(w: World, t: Turn, b: Brain, i: Intent) -> None:
     if not combat:
         if w.pc.plan == "captive" and check.result == "success":
             w.pc.plan = ""
+            w.pc.court_release = None
         if check.result == "cost":
             w.pc.tie(target).feelings["obligation"] = "owes a favour"
         other.tie(w.player).feelings["trust"] = (
@@ -376,11 +377,19 @@ def direct(w: World, t: Turn, b: Brain, c: Command) -> None:
     if len(choices) > 1:
         raise Invalid("Choose one destination for this scene.")
     shores = [s for s in routes if w.places[s].shore]
+    if re.search(
+        r"\b(?:not|never|without|avoid(?:ed)?|no|isn.t|wasn.t|don.t|didn.t)\b|\bun(?:hurt|injured|wounded|safe)\b",
+        text,
+        re.I,
+    ):
+        raise Invalid(
+            "State the new outcome affirmatively. No injury or change of custody has been applied."
+        )
     local = Direction(
         destination=choices[0] if len(choices) == 1 else "",
-        injured=bool(re.search("wound|injur", text, re.I)),
-        protected=bool(re.search("escape|safe", text, re.I)),
-        captured=bool(re.search("captur|prisoner", text, re.I)),
+        injured=bool(re.search(r"\b(?:wounds?|wounded|injured|injur(?:y|ies))\b", text, re.I)),
+        protected=bool(re.search(r"\b(?:escapes?|escaped|safe|safety)\b", text, re.I)),
+        captured=bool(re.search(r"\b(?:captured|prisoner)\b", text, re.I)),
         defeated=bool(
             re.search(r"\b(lose|lost) (a |the |my )?(duel|fight|battle)\b|\bdefeated\b", text, re.I)
         ),
@@ -425,9 +434,10 @@ def direct(w: World, t: Turn, b: Brain, c: Command) -> None:
         injure(w, t, "A wound from the encounter")
     if d.protected:
         w.pc.plan = ""
-        w.pc.calendar.pop("release from confinement", None)
+        w.pc.court_release = None
         t.emit(w, "Escape", "You reach safety.")
     if d.captured:
+        w.pc.court_release = None
         w.pc.plan = "captive"
         t.emit(w, "Captivity", "You wake under guard. Your hands are bound.")
     if d.destination:
@@ -514,8 +524,14 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         other.memories.append("Kept word: " + word)
         t.emit(w, "PromiseKept", f"You honour your promise to {person}. “{word}”")
     elif verb == "project":
-        personal_project(w, t, arg)
+        if not arg or len(arg) > 100:
+            raise Invalid("Give the project a short name.")
+        if a.projects.get(arg) == 3:
+            raise Invalid("That project is already complete.")
+        end = w.at + 14400
         advance(w, t, b, 14400)
+        if w.at == end and a.alive:
+            personal_project(w, t, arg)
     elif verb == "return":
         item = w.items[
             exact(arg, [n for n, x in w.items.items() if x.holder == w.player and x.owner in here(w)])
@@ -611,8 +627,10 @@ def action(w: World, t: Turn, b: Brain, i: Intent) -> None:
         g = w.groups[group]
         if g.finished:
             raise Invalid("That project is complete.")
-        g.progress += 2
-        if advance(w, t, b, 7200):
+        end = w.at + 7200
+        advance(w, t, b, 7200)
+        if w.at == end and a.alive and not g.finished:
+            g.progress += 2
             t.emit(w, "Contribution", f"You spend two hours helping {group} with its work.")
     elif verb == "search":
         if not advance(w, t, b, 1800):

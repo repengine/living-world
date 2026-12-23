@@ -145,6 +145,10 @@ def scene(w: World) -> str:
         text += f" You are midway through {w.tasks[n].verb}."
     if n in w.suspended:
         text += " You have work left unfinished."
+    if (fight := w.civic.army) and politics.in_reach(w, n, fight):
+        text += f" The next exchange is due at {timestamp(fight.due)}."
+        if fight.striker == n:
+            text += " Your attack is pending. You can wait, defend or withdraw."
     if p.hunger or p.thirst:
         text += f" You have missed {_deprivation(p)}."
     if p.health < 45:
@@ -728,7 +732,10 @@ def start(w: World, t: Task, ask: Ask) -> None:
         "resist",
     }:
         clock.deliver(w, t)
-        clock.advance(w, w.at + 1, ask)
+        due = w.at + 1
+        if t.verb == "strike" and w.civic.army:
+            due = w.civic.army.due
+        clock.advance(w, due, ask)
         return
     clock.begin(w, t)
     clock.advance(w, t.due, ask)

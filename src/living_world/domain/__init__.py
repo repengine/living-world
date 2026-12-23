@@ -120,6 +120,7 @@ class Person(Record):
     pursuit: Pursuit | None = None
     milestones: list[str] = []
     calendar: dict[str, int] = {}
+    court_release: int | None = None
     reputation: dict[str, list[str]] = {}
     allegations: list[str] = []
     business: str = ""

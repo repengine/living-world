@@ -606,3 +606,41 @@ def test_elapsed_festival_keeps_its_date(w: World) -> None:
     present(w, t, Brain({}), "Until needed")
     assert "5 days ago · The community celebrated The First Lanterns." in t.line
     assert "Today" not in t.line
+
+
+@pytest.mark.parametrize("note", ["release from confinement", "tea"])
+def test_calendar_cannot_free_a_captive(w: World, note: str) -> None:
+    act(w, "arrange 11 minutes for " + note)
+    act(w, "I am captured", mode="Direction")
+    act(w, "wait 1 minute")
+    assert w.pc.plan == "captive" and not w.pc.calendar
+    act(w, "I escape", mode="Direction")
+    w.pc.court_release = w.at + 2 * DAY
+    w.pc.plan = "captive"
+    act(w, "I am captured", mode="Direction")
+    act(w, "wait 3 days")
+    assert w.pc.plan == "captive" and not w.pc.court_release
+    for sentence in [
+        "I am uninjured",
+        "I am not wounded",
+        "I did not escape",
+        "I avoid being captured",
+    ]:
+        with pytest.raises(Invalid):
+            act(w, sentence, mode="Direction")
+        assert not w.pc.wounds and w.pc.plan == "captive"
+
+
+@pytest.mark.parametrize(
+    ("activity", "minutes"), [("help Harbour Guild", 120), ("project Map the coast", 240)]
+)
+@pytest.mark.parametrize("relative", [-1, 0, 1])
+def test_project_commits_at_completion(w: World, activity: str, minutes: int, relative: int) -> None:
+    act(w, f"arrange {minutes + relative} minutes for tea")
+    group = w.groups["Harbour Guild"]
+    before = group.progress
+    result = act(w, activity)
+    completed = relative >= 0
+    assert group.progress - before == (2 if activity.startswith("help") and completed else 0)
+    assert w.pc.projects.get("Map the coast", 0) == int(activity.startswith("project") and completed)
+    assert any(e.kind in {"ProjectWork", "Contribution"} for e in result.events) == completed

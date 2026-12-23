@@ -318,5 +318,5 @@ def trial(w: World, t: Turn) -> None:
         w.pc.coins = max(0, w.pc.coins - 4)
     if check.result == "setback":
         w.pc.plan = "captive"
-        w.pc.calendar["release from confinement"] = w.at + 3 * DAY
+        w.pc.court_release = w.at + 3 * DAY
     t.emit(w, "Trial", charge + " " + check.delta, check=check)
