@@ -25,8 +25,9 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
                         if src in effects:
                             effects[src].append(e)
     ids = list(choices)
-    if len(ids) < count:
-        raise ValueError(f"Only {len(ids)} contested choices")
+    if count < 1:
+        raise ValueError("Select a positive sample size")
+    count = min(count, len(ids))
     rows: list[dict[str, object]] = []
     previous: dict[str, tuple[Event, str]] = {}
     selected = {ids[((2 * i + 1) * len(ids)) // (2 * count)] for i in range(count)}
@@ -55,7 +56,9 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
                 goal=choice.text.split("Priority was ")[-1],
                 outcome=[e.kind for e in row],
                 result=[e.text for e in row],
-                highest=choice.changes[option] == max(choice.changes.values()),
+                highest=None
+                if set(choice.changes.values()) == {0, 1}
+                else choice.changes[option] == max(choice.changes.values()),
             )
         )
     return rows
@@ -70,6 +73,13 @@ def main() -> None:
     args = p.parse_args()
     a = Ledger(args.home)
     rows = panel(a, args.line, args.count, args.mode)
+    print(
+        json.dumps(
+            dict(
+                requested=args.count, available_sample=len(rows), actors=len({r["actor"] for r in rows})
+            )
+        )
+    )
     for r in rows:
         print(json.dumps(r))
     print(

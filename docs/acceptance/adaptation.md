@@ -27,3 +27,18 @@ holdout.
   facts correct, 95% order agreement) and the twelve-hour local history limit.
   Report failures even if an aggregate or the other measure improves. No
   expansion while a failure remains unaccounted for.
+
+### Follow-up register
+
+All five revised confirmation alerts involved Alderwick, missed portions
+and ready meals still for sale. The current relief allowance estimates
+spoilage after subtracting three purchases for everyone, including people
+without money. Test the spending rule first on copies taken 90 days before
+each alert. Keep the old panel intact. Distinguish the change to a merchant's
+own offer from giving them money or power over other accounts.
+
+Reserve 81201–81220 for the follow-up. No seed entries matched that range
+in the V4 experiment tables. Keep the same duration, rules, sampling, loss
+thresholds and reporting as above. Run the first candidate at `27cbcc7` and
+the follow-up in separate workers. Investigate harms to other residents
+and the neighboring market. Keep the original decision gate closed.

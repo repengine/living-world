@@ -1,0 +1,110 @@
+"""Measure both versions' food intake at the same boundary. Store no journal or speech."""
+
+import argparse
+import csv
+import json
+import zlib
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
+
+from community_trials import control
+
+from living_world.societies.communities import provision
+from living_world.societies.communities.state import World, opening
+
+DAYS = 18250
+
+
+def measure(folder: Path, arm: str, seed: int, expected: str) -> None:
+    original = provision.nourish
+    founder = {n: bytearray(DAYS + 1) for n in opening(seed).people}
+    required = days = missed = 0
+
+    def observe(w: World, n: str, members: list[str]) -> None:
+        nonlocal required, days, missed
+        before = w.economy.missed_meals
+        need = 2 if w.people[n].age < 8 else 3
+        original(w, n, members)
+        lost = w.economy.missed_meals - before
+        assert 0 <= lost <= need
+        days += 1
+        required += need
+        missed += lost
+        if n in founder:
+            assert not founder[n][w.day]
+            founder[n][w.day] = need * 4 + lost
+
+    with patch.object(provision, "nourish", observe):
+        row = control((seed, DAYS, True, "development"))
+    if row.get("digest") != expected or missed != row["missed"]:
+        raise ValueError(f"{arm} {seed} failed endpoint check")
+    result = dict(
+        required=required, days=days, missed=missed, founders={k: v.hex() for k, v in founder.items()}
+    )
+    (folder / f"{arm}-{seed}.intake").write_bytes(zlib.compress(json.dumps(result).encode()))
+
+
+def compare(folder: Path, out: Path) -> None:
+    with out.open("w") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(
+            "arm seed all_days required missed shared_days shared_required shared_missed other_days other_required other_missed".split()
+        )
+        for a, b in (("baseline", "repaired"), ("confirm-base", "confirmation")):
+            for line in (folder / a).read_text().splitlines():
+                seed = json.loads(line)["seed"]
+                pair = [
+                    json.loads(zlib.decompress((folder / f"{arm}-{seed}.intake").read_bytes()))
+                    for arm in (a, b)
+                ]
+                assert pair[0]["founders"].keys() == pair[1]["founders"].keys()
+                common = needed = 0
+                lost = [0, 0]
+                for n in pair[0]["founders"]:
+                    for x, y in zip(*(bytes.fromhex(row["founders"][n]) for row in pair), strict=True):
+                        if x and y:
+                            assert x // 4 == y // 4
+                            common += 1
+                            needed += x // 4
+                            lost[0] += x % 4
+                            lost[1] += y % 4
+                for arm, r, m in zip((a, b), pair, lost, strict=True):
+                    writer.writerow(
+                        [
+                            arm,
+                            seed,
+                            r["days"],
+                            r["required"],
+                            r["missed"],
+                            common,
+                            needed,
+                            m,
+                            r["days"] - common,
+                            r["required"] - needed,
+                            r["missed"] - m,
+                        ]
+                    )
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("folder", type=Path)
+    p.add_argument("arm", choices=["baseline", "repaired", "confirmation", "confirm-base", "compare"])
+    p.add_argument("--workers", type=int, default=16)
+    args = p.parse_args()
+    if args.arm == "compare":
+        compare(args.folder, Path("docs/acceptance/adaptation-common.csv"))
+        return
+    with ProcessPoolExecutor(max_workers=args.workers, max_tasks_per_child=1) as pool:
+        jobs = [
+            pool.submit(measure, args.folder, args.arm, row["seed"], row["digest"])
+            for row in map(json.loads, (args.folder / args.arm).read_text().splitlines())
+        ]
+        assert len(jobs) == 20
+        for job in jobs:
+            job.result()
+
+
+if __name__ == "__main__":
+    main()

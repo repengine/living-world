@@ -27,6 +27,7 @@ KIN = {
     "learned trade",
     "learned",
     "lesson",
+    "method",
     "adulthood",
     "partnership",
     "expecting",
@@ -43,6 +44,7 @@ KIN = {
 @dataclass
 class Evidence:
     events: dict[int, Event] = field(default_factory=dict)
+    unlinked: set[int] = field(default_factory=set)
     serial: int = 0
     at: int = 0
 
@@ -107,6 +109,11 @@ def lessons(w: World, data: Evidence) -> dict[int, Lesson]:
         gained = [
             data.events[x] for x in e.causes if x in data.events and data.events[x].kind == "learned"
         ]
+        if not gained and any(x in data.events and data.events[x].kind == "method" for x in e.causes):
+            # A method and a proficiency gain can coincide. Exclude a broken
+            # edge and disclose it rather than guessing from event order.
+            data.unlinked.add(i)
+            continue
         if len(gained) != 1:
             raise Invalid(f"Missing skill gain at {i}")
         gain = gained[0]
@@ -317,6 +324,7 @@ def report(w: World, data: Evidence, proofs: set[int] | None = None) -> dict[str
         local=w.local,
         events=w.serial,
         counts=counts,
+        excluded_skill_links=sorted(data.unlinked),
         chains=selected,
         shortfall=3 - len(selected),
     )

@@ -206,6 +206,7 @@ def main() -> None:
             "holdout",
             "development",
             "confirmation",
+            "followup",
             "century",
             "quick",
             "imposed",
@@ -239,8 +240,19 @@ def main() -> None:
             ]
         ]
     )
-    if args.mode in {"development", "confirmation", "century", "quick", "imposed", "priority", "grain"}:
+    if args.mode in {
+        "development",
+        "confirmation",
+        "followup",
+        "century",
+        "quick",
+        "imposed",
+        "priority",
+        "grain",
+    }:
         seeds = tuple(range(81101, 81121)) if args.mode == "confirmation" else SEEDS
+        if args.mode == "followup":
+            seeds = tuple(range(81201, 81221))
         if args.mode == "century":
             seeds = SEEDS[:5]
         specs = [(s, 36500 if args.mode == "century" else 18250, True, args.mode) for s in seeds]
