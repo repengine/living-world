@@ -335,7 +335,9 @@ def test_private_loss_view_separates_recent_evidence_and_direct_causes() -> None
     risk = w.emit("Ari", "starvation risk", "Food is running low.")
     w.emit("Ari", "shortage causes", "Two missed.", changes={"missed": 2, "no fuel": 1}, audience=[])
     w.emit("Ari", "decision", "Private purchase option.", audience=[])
-    w.emit("Bess", "refusal", "No water to spare.", audience=["Ari", "Bess"])
+    assert w.people["Ari"].town == w.people["Maud"].town != w.people["Bess"].town
+    w.emit("Maud", "refusal", "No water to spare.", audience=["Ari", "Maud"])
+    w.emit("Bess", "refusal", "Distant refusal.", audience=["Ari", "Bess"])
     w.emit("Bess", "grain order", "Reserve grain here.", town=w.people["Ari"].town)
     w.emit("Bess", "grain order", "Distant order.", town="elsewhere")
     w.emit("Bess", "decision", "Someone else's deliberation.", audience=[])
@@ -354,7 +356,13 @@ def test_private_loss_view_separates_recent_evidence_and_direct_causes() -> None
         "Reserve grain here",
     ):
         assert included in window
-    for excluded in ("Last season", "Distant order", "Someone else", "Posthumous rescue"):
+    for excluded in (
+        "Last season",
+        "Distant order",
+        "Distant refusal",
+        "Someone else",
+        "Posthumous rescue",
+    ):
         assert excluded not in window
     assert "Partial window" not in window
     play_page = TestClient(browser.player(ledger, "opening")).get(url).text

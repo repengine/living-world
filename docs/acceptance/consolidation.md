@@ -376,3 +376,11 @@ an encounter. The final 33 focused social and knowledge cases include
 that case and retraction through multiple listeners. These are controlled
 histories and stubbed judgments. They do not validate local model quality.
 Revisit financial notices when succession and debt obligations transfer.
+
+### Phase 5 — Inspector comparison
+
+The first CI pass at 159e13a exposed an invalid inspector fixture. Ari
+in Alderwick could previously hear Bess refusing water in Greyhaven.
+Ari must hear Maud locally and miss Bess's refusal. The nearby order
+still appears as research context only. All 13 HTTP cases passed with
+both positive and negative checks.
