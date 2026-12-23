@@ -110,14 +110,23 @@ def output(
     increase(e.wages, n, paid)
     e.days_worked[n] = w.day
     increase(e.task_log.setdefault(n, {}), skill, 1)
-    if not routine or n == w.player or paid < due:
-        w.emit(
+    if (
+        not routine
+        or n == w.player
+        or paid < due
+        or "savings" in p.development.aims
+        or "pay from " + payer in p.development.outlook
+    ):
+        from .exchange import pay_experience
+
+        receipt = w.emit(
             n,
             "wage",
             f"{payer} paid {n} {paid} for {skill}.",
             changes={"earned": due, "coins": paid},
             causes=[batch.authority, p.routine.outcome],
         )
+        pay_experience(w, n, payer, receipt, paid, due)
     return hours
 
 

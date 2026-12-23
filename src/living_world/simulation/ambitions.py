@@ -1,0 +1,421 @@
+"""Private longer-term aims. A person can defer them without breaking a promise."""
+
+from __future__ import annotations
+
+from ..domain import DAY, Invalid
+from ..domain.development import Ambition, end
+from ..domain.state import Person, Task, World
+from . import kin, production
+from .decisions import Ask, Question, decide
+
+QUIET = "keep the life I have"
+URGENT = "attend to immediate needs"
+
+
+def reasons(p: Person, day: int) -> list[str]:
+    d = p.development
+    return [
+        *([f"Something I value is {d.values}."] if d.values else []),
+        *(f"I feel {i.feeling} about {i.reason}." for i in d.feeling(day)[:2]),
+        *(
+            f"I {'want' if a.stage == 'active' else 'have set aside a wish'} to {a.wish}."
+            for a in d.aims.values()
+        ),
+    ]
+
+
+def opportunities(w: World, p: Person) -> list[Ambition]:
+    """Reasons to begin, as distinct from reasons to continue. All evidence is personal."""
+    d = p.development
+    t = p.traits
+    role = production.trade(p.work)
+    result: list[Ambition] = []
+    if p.debts:
+        k = max(p.debts, key=p.debts.__getitem__)
+        result.append(
+            Ambition(
+                interest="solvency",
+                subject=k,
+                target=p.debts[k],
+                wish=f"clear my debt of {p.debts[k]} coins to {k}",
+                motive=f"I owe {k} money.",
+                priority=42 + t.get("honesty", 50) // 3 + min(30, p.debts[k]),
+            )
+        )
+    reserve = 12 + min(12, 3 * len(p.known_children)) + int(w.season in {"winter", "autumn"}) * 6
+    if (
+        p.age >= 16
+        and p.coins < reserve
+        and (p.arrears or p.coins < 6 or p.traits.get("risk", 50) < 40)
+    ):
+        result.append(
+            Ambition(
+                interest="savings",
+                subject="purse",
+                target=reserve,
+                wish=f"build a reserve of {reserve} coins from my earnings",
+                motive=f"I have {p.coins} coins. My work may be interrupted.",
+                priority=53 + min(25, p.arrears + reserve - p.coins) + (100 - t.get("risk", 50)) // 8,
+            )
+        )
+    interest = t.get("curiosity", 50) + t.get("ambition", 50)
+    valid: dict[str, int] = {}
+    for skill in dict.fromkeys([role, *p.practice, *p.skills]):
+        level = p.skills.get(skill, 0)
+        talent = p.aptitude.get(skill, 50)
+        if skill not in production.TASKS or level >= production.potential(talent):
+            continue
+        example = p.practice.get(skill)
+        if not example and not level:
+            continue
+        familiarity = min(6, example.count) if example else 0
+        valid[skill] = (
+            (interest + d.faculties.creativity) // 4
+            + talent // 7
+            + familiarity
+            + int(skill == role) * 3
+            + d.inclination("skill in " + skill, w.day)
+        )
+    if valid and interest >= 112:
+        skill = max(valid, key=valid.__getitem__)
+        level = p.skills.get(skill, 0)
+        result.append(
+            Ambition(
+                interest="mastery",
+                subject=skill,
+                target=level + 1,
+                wish=f"improve at {skill} beyond my present level {level}",
+                motive=f"I have experience of {skill} and want to learn more.",
+                priority=valid[skill],
+            )
+        )
+    autonomy = t.get("independence", 50)
+    if (
+        p.arrears >= 5
+        and autonomy >= 40
+        or autonomy >= 80
+        and t.get("ambition", 50) > 65
+        and p.coins >= 12
+    ):
+        # Ownership of a result requires a feasible personal recipe. Access can change by execution.
+        for skill in dict.fromkeys(
+            [role, *sorted(p.skills, key=p.skills.__getitem__, reverse=True), "gather"]
+        ):
+            if skill in {"guard", "service", "home", "till"} or skill not in production.TASKS:
+                continue
+            if skill == "gather" and not p.arrears:
+                continue
+            batch = production.plan(w, p.name, skill, p.name)
+            if batch and batch.outputs:
+                result.append(
+                    Ambition(
+                        interest="independence",
+                        subject=skill,
+                        target=2,
+                        wish=f"make goods from {skill} on my own account twice",
+                        motive=f"I am owed {p.arrears} coins."
+                        if p.arrears
+                        else "I can afford to try working for myself.",
+                        priority=autonomy // 2 + 24 + min(30, p.arrears),
+                    )
+                )
+                break
+    ties: dict[str, int] = {}
+    for k, b in p.bonds.items():
+        gap = w.day - p.contacts.get(k, max(b.last_day, p.household_since))
+        if gap < 28 or k in p.losses or b.resentment > 12 or p.refusal_until.get(k, 0) > w.day:
+            continue
+        attachment = b.affection + b.trust // 3 + b.gratitude // 4
+        if attachment < 20 and k not in p.known_children and k != p.known_partner:
+            continue
+        ties[k] = (
+            t.get("sociability", 50) // 3
+            + attachment // 2
+            + min(25, gap // 3)
+            + d.inclination("relationship with " + k, w.day)
+        )
+    if ties:
+        other = max(ties, key=ties.__getitem__)
+        result.append(
+            Ambition(
+                interest="companionship",
+                subject=other,
+                wish=f"spend time with {other} or exchange letters",
+                motive=f"I miss {other}. It has been at least four weeks.",
+                priority=ties[other],
+            )
+        )
+    return [
+        a
+        for a in result
+        if a.priority >= 57
+        and a.interest not in d.aims
+        and not any(
+            b.interest == a.interest
+            and b.subject == a.subject
+            and (
+                w.day - b.end_day < (91 if b.stage == "abandoned" else 60)
+                or b.stage == "fulfilled"
+                and b.interest == "independence"
+                and not p.arrears
+            )
+            for b in d.former
+        )
+    ]
+
+
+def obstacle(w: World, p: Person, a: Ambition) -> str:
+    """A change in circumstances can justify retirement, never retroactive success."""
+    if a.subject in p.losses:
+        a.review_event = p.losses[a.subject]
+        return f"I learned that {a.subject} died."
+    if a.interest == "solvency" and a.subject not in p.debts:
+        return "The debt is no longer mine to settle."
+    if a.interest == "companionship":
+        b = p.bonds.get(a.subject)
+        if b and b.resentment > 20:
+            return "I no longer want to seek their company."
+        if a.attempts >= 2 and w.day >= a.next_step:
+            return "I tried twice and we did not meet or exchange letters."
+    if (
+        a.interest == "independence"
+        and p.arrears == 0
+        and p.traits.get("independence", 50) < 70
+        and a.progress == 0
+    ):
+        return "The unpaid wages have been settled. I prefer a regular income."
+    if a.interest == "mastery":
+        effort = p.practice.get(a.subject)
+        if effort:
+            a.review_event = effort.latest
+            if effort.count - a.baseline >= 30:
+                a.obstacle = "Repeating this work has stopped helping me learn."
+                if (
+                    w.day - a.started >= 182
+                    and p.traits.get("diligence", 50) + p.traits.get("curiosity", 50) < 125
+                ):
+                    return "Two seasons of familiar work brought no improvement. I want to use my time differently."
+        if (
+            w.day - a.started >= 91
+            and (not effort or effort.last_at // DAY + 60 < w.day)
+            and production.trade(p.work) != a.subject
+        ):
+            return "I no longer have occasion to practise this trade."
+    return ""
+
+
+def assess(w: World, n: str, ask: Ask) -> None:
+    p = w.people[n]
+    d = p.development
+    if (
+        n == w.player
+        or not p.alive
+        or p.away
+        or p.age < 12
+        or n in w.travel
+        or n in w.suspended
+        or n in w.tasks
+    ):
+        return
+    urgent = p.hunger >= 3 or p.thirst >= 2 or p.health < 40
+    if d.reviewed == w.day or (d.due > w.day and urgent == (d.choice == URGENT)):
+        return
+    if d.reviewed < 0 and w.day < 1 + p.identity % 7 and not urgent and not d.trigger:
+        return
+    was = d.choice
+    before = {k: a.stage for k, a in d.aims.items()}
+    for a in list(d.aims.values()):
+        reason = obstacle(w, p, a)
+        if reason:
+            end(w, p, a, reason)
+    new = opportunities(w, p) if not urgent and n not in w.civic.imprisoned else []
+    free = max(0, 3 - len(d.aims))
+    proposed = sorted(new, key=lambda a: -a.priority)[:free]
+    eligible = [*d.aims.values(), *proposed]
+    scores: dict[str, int] = {}
+    for a in eligible:
+        appeal = a.priority + 6 * int(a.interest == d.priority) + min(12, 4 * a.progress)
+        if a.interest == "solvency" and p.coins <= 5:
+            appeal -= 25
+        if a.interest == "companionship":
+            appeal += p.grief // 3
+        if a.interest == "mastery":
+            appeal += d.inclination("skill in " + a.subject, w.day) - 14 * int(bool(a.obstacle))
+        if a.interest == "savings":
+            appeal += max(0, 8 - p.coins) * 2
+        scores[a.interest] = appeal
+    quiet = 34 + (100 - p.traits.get("ambition", 50)) // 4 + int(p.age > 60) * 9
+    if p.health < 65 or p.grief:
+        quiet += 12
+    scores[""] = quiet
+    ranked = sorted(scores, key=lambda key: -scores[key])
+    winner = ranked[0] if not urgent else ""
+    titles: dict[str, str] = {a.interest: a.wish for a in eligible}
+    labels: dict[str, str] = {**titles, "": QUIET}
+    local = False
+    # Prioritize voluntary, consequential changes. No repeated call about unchanged options.
+    key = repr(
+        (
+            sorted(titles.items()),
+            tuple(sorted(k for k in scores if scores[k] >= quiet)),
+            p.coins < 6,
+            p.arrears > 0,
+            p.health < 65,
+            bool(p.grief),
+        )
+    )
+    if (
+        w.local
+        and not urgent
+        and len(ranked) > 1
+        and key != d.local
+        and (abs(scores[winner] - scores[ranked[1]]) <= 8 or bool(was and proposed and d.aims))
+    ):
+        q = Question(
+            role="judgment",
+            actor=n,
+            goal="Choose what matters most to me for the next few weeks. I may keep my life as it is.",
+            facts=[
+                f"I am {p.age} and work as a {p.work}. I have {p.coins} coins. I am owed {p.arrears}.",
+                *reasons(p, w.day),
+                *(a.motive for a in proposed),
+                *(a.obstacle for a in d.aims.values() if a.obstacle),
+            ],
+            options=[labels[k] for k in ranked],
+        )
+        winner = ranked[decide(w, ask, q).choice - 1]
+        d.local = key
+        local = True
+    elif w.local and not urgent and key == d.local and was in labels.values():
+        winner = next(k for k in labels if labels[k] == was)
+    if winner:
+        for a in proposed:
+            if a.interest == winner or scores[a.interest] >= quiet + 10:
+                d.aims[a.interest] = a
+    d.choice = URGENT if urgent else labels[winner]
+    d.priority = winner
+    d.reviewed = w.day
+    d.due = w.day + (5 if urgent else 28 if d.aims else 56)
+    if not urgent and not winner:
+        if d.settled_since < 0:
+            d.settled_since = w.day
+    else:
+        d.settled_since = -1
+    for a in d.aims.values():
+        limited = (
+            urgent or not winner or (a.interest != winner and scores[a.interest] + 20 < scores[winner])
+        )
+        a.stage = "deferred" if limited else "active"
+    if (
+        not local
+        and d.choice == was
+        and before == {k: a.stage for k, a in d.aims.items()}
+        and all(a.origin for a in d.aims.values())
+    ):
+        return
+    evidence = [
+        d.source,
+        d.trigger,
+        p.formation,
+        p.illness_source,
+        p.danger_event,
+        *[x.event for x in d.feeling(w.day)[:2]],
+    ]
+    for a in d.aims.values():
+        if a.interest in {"mastery", "independence"} and (example := p.practice.get(a.subject)):
+            evidence.append(example.latest)
+        if a.subject in p.bonds:
+            evidence.append(p.bonds[a.subject].last)
+    src = w.emit(
+        n,
+        "personal review",
+        f"{n} decided to {d.choice}. " + " ".join(a.motive for a in proposed if a.interest in d.aims),
+        causes=evidence,
+        changes={labels[k]: v for k, v in scores.items()},
+        audience=[],
+        channel="inference",
+        choice=d.choice,
+    )
+    d.source = src
+    for a in d.aims.values():
+        if not a.origin:
+            a.origin = src
+            a.started = w.day
+            if a.interest == "mastery" and a.subject in p.practice:
+                a.baseline = p.practice[a.subject].count
+            a.next_step = w.day
+        elif before.get(a.interest) != a.stage or a.interest == winner:
+            a.reconsidered = src
+    if p.focus:
+        p.focus.next_review = w.day
+
+
+def contact(w: World, n: str) -> None:
+    """Renew a particular attachment. A sent message alone does not satisfy the wish."""
+    from .clock import begin
+    from .social import find
+
+    p = w.people[n]
+    a = p.development.active("companionship")
+    if (
+        not a
+        or n == w.player
+        or w.day < a.next_step
+        or a.attempts >= 2
+        or not production.can_work(w, n)
+        or n in w.suspended
+    ):
+        return
+    k = a.subject
+    if find(w, n, k) or p.refusal_until.get(k, 0) > w.day or k in p.losses or k in p.awaiting:
+        return
+    if kin.near(w, n, k):
+        if k in w.civic.imprisoned or k in w.tasks:
+            return
+        task = Task(actor=n, verb="visit", target=k, cause=a.origin)
+    elif k in p.addresses and p.coins >= 4 and w.blocked.get("road", 0) <= w.day:
+        text = f"I miss our time together. How have you been? I am in {p.town}."
+        task = Task(actor=n, verb="write", item=text, target=k, cause=a.origin)
+    else:
+        a.obstacle = "I have no way to reach them today."
+        a.next_step = w.day + 7
+        return
+    try:
+        begin(w, task)
+    except Invalid as exc:
+        a.obstacle = str(exc)
+        a.next_step = w.day + 2
+        return
+    a.attempts += 1
+    a.next_step = w.day + 21
+    a.obstacle = ""
+
+
+def preferences(
+    p: Person, day: int, options: dict[str, tuple[int, str]], role: str, payer: str
+) -> None:
+    """Leave all ordinary fallback options. Personal aims change how they are valued."""
+    d = p.development
+    if a := d.active("independence"):
+        options["own " + a.subject] = (
+            37 + p.traits.get("independence", 50) // 4 + min(20, p.arrears),
+            a.wish,
+        )
+    for job, (value, reason) in list(options.items()):
+        if job in {"rest", "lease"} or job.startswith("own "):
+            continue
+        conditions = d.inclination("pay from " + (p.town if job == "guard" else payer), day)
+        value += conditions * 2
+        if conditions < 0:
+            reason += ", though I have had trouble getting paid"
+        if (a := d.active("mastery")) and job == a.subject:
+            value += 10 if d.priority == "mastery" and not a.obstacle else 5
+            reason += ", a chance to " + a.wish
+        if d.active("savings") or d.active("solvency"):
+            value += 6
+        if job == role:
+            value += d.inclination("skill in " + role, day)
+        options[job] = (value, reason)
+    if "rest" in options and (p.grief or d.settled_since >= 0 and p.coins >= 24):
+        value, reason = options["rest"]
+        options["rest"] = (value + max(p.grief // 3, 8), reason)

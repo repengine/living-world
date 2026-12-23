@@ -1,0 +1,276 @@
+"""Actual execution, recall, and reconsideration across ordinary and missed opportunities."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import Invalid, accounts, development
+from living_world.domain.state import DAY, Command, H, Task, World
+from living_world.domain.ties import bond
+from living_world.settings.coast import opening
+from living_world.simulation import ambitions, clock, exchange, livelihoods, play, social
+from living_world.simulation.decisions import MODEL, Question, Reply, disabled, personal
+
+
+def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    db.start("first", opening())
+    _, w = db.run("first", Command(kind="advance", until=14 * DAY))
+
+    def get(n: str, interest: str) -> development.Ambition:
+        return next(a for a in w.people[n].development.former if a.interest == interest)
+
+    personal_work = get("Ruan", "independence")
+    ongoing = w.people["Ruan"].development.aims["mastery"]
+    assert personal_work.origin == ongoing.origin and ongoing.subject == personal_work.subject
+    assert ongoing.stage == "active" and not ongoing.proof
+    events = {e.number: e for e in db.history("first", limit=w.serial)}
+    shifts = [events[i] for i in personal_work.receipts]
+    assert len(shifts) == 2 and all(
+        e.beneficiary == "Ruan" and e.skill == "fish" and e.kind == "work" and e.changes["hours"] < 0
+        for e in shifts
+    )
+    assert all(e.number in events[personal_work.end].causes for e in shifts)
+    assert any(
+        e.actor == "Ruan"
+        and e.beneficiary == "Greyhaven market"
+        and e.number not in personal_work.receipts
+        for e in events.values()
+    )
+    payment = get("Ewan", "solvency")
+    assert payment.subject == "Mira" and payment.progress == payment.target == 15
+    assert all(events[i].kind == "repayment" and "Mira" in events[i].audience for i in payment.receipts)
+    assert not w.people["Ewan"].debts.get("Mira")
+    assert not any(
+        events[a.end].audience or events[a.origin].audience for a in (payment, personal_work)
+    )
+    assert Ledger(tmp_path).replay("first") == 1
+    personal_work.proof = personal_work.origin
+    with pytest.raises(Invalid, match="material result"):
+        w.check()
+
+
+def test_failed_method_can_still_teach_when_it_actually_improves_the_skill() -> None:
+    w = opening()
+    clock.advance(w, 7 * DAY)
+    p = w.people["Alys"]
+    aim = next(a for a in p.development.former if a.interest == "mastery")
+    bought = next(
+        e
+        for e in w.events
+        if e.kind == "purchase" and e.actor == p.name and e.changes.get("flour") == 1
+    )
+    trial = next(e for e in w.events if e.kind == "trial" and e.actor == p.name)
+    learned = w.events[aim.proof - 1]
+    assert aim.origin < bought.number < trial.number < aim.proof < aim.end
+    assert trial.check and trial.check.result == "cost" and trial.changes["flour"] == -1
+    assert trial.number in learned.causes and learned.kind == "learned"
+    assert learned.skill == aim.subject == "bake" and learned.changes["proficiency"] == aim.target
+    assert aim.subject not in w.economy.methods.get(p.name, [])
+    assert not p.inventory["flour"]
+    w.check()
+
+
+def test_same_opportunity_different_private_judgment_and_priorities() -> None:
+    w = opening()
+    w.at = 7 * DAY
+    n = "Ruan"
+    w.local, w.model = True, MODEL
+    p = w.people[n]
+    assert p.development.faculties.memory == 59 and "command" in p.development.values
+    calls: list[Question] = []
+
+    def keep(q: Question) -> Reply:
+        calls.append(q)
+        assert q.actor == n and len(q.options) == 3
+        assert any("command" in x for x in q.facts)
+        assert not any(x in q.prompt() for x in p.protected)
+        return Reply(choice=1 + q.options.index(ambitions.QUIET))
+
+    other = w.model_copy(deep=True)
+    ambitions.assess(w, n, keep)
+    d = p.development
+    assert not d.aims and d.settled_since == 7
+    w.at += 60 * DAY
+    ambitions.assess(w, n, keep)
+    assert len(calls) == 1 and d.settled_since == 7
+    ambitions.assess(other, n, lambda q: Reply(choice=1))
+    q = other.people[n]
+    assert set(q.development.aims) == {"mastery", "independence"}
+    assert not d.priority and q.development.priority == "independence"
+    assert "own fish" in livelihoods.alternatives(other, n, [], livelihoods.forecast(other, q.town))
+    assert "own fish" not in livelihoods.alternatives(w, n, [], livelihoods.forecast(w, p.town))
+    assert any("own account" in x for x in personal(other, n))
+    assert not any("own account" in x for x in personal(other, n, observed=True))
+    other.check()
+
+
+def test_hardship_interrupts_private_plans_without_completing_them() -> None:
+    w = opening()
+    n = "Ruan"
+    p = w.people[n]
+    w.at = 7 * DAY
+    ambitions.assess(w, n, disabled)
+    d = p.development
+    origins = {k: a.origin for k, a in d.aims.items()}
+    p.thirst = 2
+    w.at += DAY
+    ambitions.assess(w, n, disabled)
+    assert d.choice == ambitions.URGENT and not d.active("mastery")
+    assert len(d.aims) == 2 and all(a.stage == "deferred" for a in d.aims.values())
+    p.thirst = 0
+    w.at += DAY
+    ambitions.assess(w, n, disabled)
+    assert {k: a.origin for k, a in d.aims.items()} == origins and d.active("mastery")
+    fake = w.emit(n, "written", "I got better at fishing.")
+    with pytest.raises(Invalid, match="new skill"):
+        development.progress(w, n, "mastery", "fish", fake, 4, "An unsupported claim.")
+    with pytest.raises(Invalid, match="performance"):
+        development.end(w, p, d.aims["mastery"], "I say so", proof=fake)
+    assert not d.former
+    play.enter(w, n, "")
+    before = d.model_dump()
+    w.at += 90 * DAY
+    ambitions.assess(w, n, disabled)
+    assert d.model_dump() == before
+    w.check()
+
+
+def test_specific_creditor_partial_repayment_and_cancellation() -> None:
+    w = opening()
+    p = w.people["Ewan"]
+    w.at = 7 * DAY
+    ambitions.assess(w, p.name, disabled)
+    a = p.development.aims["solvency"]
+    exchange.repayment(w, p.name, "Mira", 5)
+    assert a.progress == 5 and not a.proof and not a.end
+    submitted = w.emit(p.name, "written", "I will pay the balance tomorrow.")
+    with pytest.raises(Invalid, match="Only repayment"):
+        development.progress(w, p.name, "solvency", "Mira", submitted, 10, "Paid.")
+    exchange.repayment(w, p.name, "Mira", 10)
+    assert len(a.receipts) == 2 and a.proof == max(a.receipts) and a.stage == "fulfilled"
+    assert p.development.former == [a]
+    w.check()
+
+
+def test_personal_interpretation_respects_temperament_spaced_experience_and_recovery() -> None:
+    w = opening()
+    p, q = w.people["Alys"], w.people["Ruan"]
+    p.traits.update(pride=95, risk=10)
+    q.traits.update(pride=10, risk=95)
+    originals = [dict(x.traits) for x in (p, q)]
+    k = "Hale"
+    issue = "relationship with Hale"
+    for _ in range(3):
+        e = w.emit(k, "harm", "Hale hurt both of them.", audience=[k, p.name, q.name])
+        for person in (p, q):
+            social.react(w, person.name, k, "harm", e)
+    assert (
+        p.development.outlook[issue].feeling == "angry"
+        and q.development.outlook[issue].feeling == "wary"
+    )
+    assert not p.development.outlook[issue].confidence
+    for day in (1, 2):
+        w.at = day * DAY
+        e = w.emit(k, "harm", "More harm", audience=[p.name, k])
+        social.react(w, p.name, k, "harm", e)
+    w.at = 45 * DAY
+    assert not p.development.feeling(w.day)
+    assert p.development.inclination(issue, w.day) < 0 and not q.development.inclination(issue, w.day)
+    for _ in range(3):
+        w.at += 8 * DAY
+        social.perform(w, k, "aid", "food", p.name, 1)
+    assert p.development.outlook[issue].confidence == 0
+    assert p.development.inclination(issue, w.day) > 0
+    assert [p.traits, q.traits] == originals
+    w.check()
+
+
+def test_unpaid_work_changes_expectations_and_an_actual_choice() -> None:
+    w = opening()
+    n = "Bess"
+    p = w.people[n]
+    market = p.town + " market"
+    accounts.transfer(w, market, p.town, "coins", w.economy.cash[market])
+    for day in range(3):
+        w.at = day * DAY
+        p.labor = 8
+        clock.begin(w, Task(actor=n, verb="work", item="build"))
+        clock.advance(w, w.tasks[n].due)
+    d = p.development
+    assert d.inclination("pay from " + market, w.day) <= -6 and p.arrears >= 12
+    ambitions.assess(w, n, disabled)
+    assert d.active("independence")
+    scores = livelihoods.alternatives(w, n, [], livelihoods.forecast(w, p.town))
+    assert "own gather" in scores
+    assert any("trouble getting paid" in reason for _, reason in scores.values())
+    prior = d.aims["independence"]
+    p.traits["independence"] = 55
+    accounts.transfer(w, p.town, market, "coins", p.arrears)
+    exchange.pay_old_claims(w)
+    assert not p.arrears
+    w.at += DAY
+    ambitions.assess(w, n, disabled)
+    assert prior.stage == "abandoned" and not prior.proof
+    w.check()
+
+
+def test_reply_or_actual_visit_needed_for_social_aim() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    k = "Ruan"
+    b = bond(p, k)
+    b.affection, b.trust = 80, 65
+    w.at = 40 * DAY
+    ambitions.assess(w, p.name, disabled)
+    a = p.development.aims["companionship"]
+    ambitions.contact(w, p.name)
+    task = w.tasks[p.name]
+    assert task.verb == "visit" and task.due == w.at + H // 2
+    clock.advance(w, task.due)
+    assert a.attempts == 1 and not a.end
+    social.perform(w, k, "decline", "", p.name, 1)
+    assert not a.proof
+    w.at = 180 * DAY
+    ambitions.contact(w, p.name)
+    clock.advance(w, w.tasks[p.name].due)
+    social.perform(w, k, "accept", "", p.name, 1)
+    assert a.stage == "fulfilled" and w.events[a.proof - 1].kind == "visit"
+    w.check()
+
+
+def test_personal_history_keeps_change_and_contentment_over_seasons() -> None:
+    w = opening()
+    clock.advance(w, 28 * DAY)
+    quiet = w.people["Giles"].development
+    assert quiet.settled_since in range(8)
+    quiet_since = quiet.settled_since
+    learning = w.people["Kit"].development.aims["mastery"]
+    origin = learning.origin
+    assert learning.subject == "fish"
+    history = {e.number: e for e in w.events}
+    for day in [91, 182, 273]:
+        w = World.model_validate_json(w.model_dump_json())
+        clock.advance(w, day * DAY)
+        history.update({e.number: e for e in w.events})
+        w.check()
+    k = w.people["Kit"]
+    retired = next(a for a in k.development.former if a.origin == origin)
+    assert (
+        retired.stage == "abandoned" and not retired.proof and retired.end_day - retired.started >= 91
+    )
+    prior = max(
+        e.at
+        for e in history.values()
+        if e.actor == "Kit" and e.kind == "work" and e.skill == "fish" and e.number < retired.end
+    )
+    assert k.work != "deckhand" and prior // DAY <= retired.end_day - 60
+    assert (
+        history[retired.review_event].at == prior
+        and retired.review_event in history[retired.end].causes
+    )
+    assert w.people["Giles"].development.settled_since == quiet_since
+    assert w.people["Ruan"].development.aims["mastery"].started < 28
+    assert w.people["Giles"].practice
+    assert not any(e.audience for e in w.events if e.kind == "personal review")

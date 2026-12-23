@@ -8,7 +8,7 @@ from ..domain import DAY, Invalid
 from ..domain.accounts import consume, transfer
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Task, World
-from . import freight, production, provision, water
+from . import ambitions, freight, production, provision, water
 from .decisions import Ask, Question, decide, disabled, personal
 
 HOURS = (6, 12, 17)
@@ -321,7 +321,10 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
         and (role != "guard" or p.arrears <= 10 or p.inventory.get("food", 0) >= 4)
     ):
         results[role] = (23 + duty + skill * 4 + income, "my usual work")
-    if n == w.player or not authority(w, p.town):
+    if n == w.player:
+        return results
+    if not authority(w, p.town):
+        ambitions.preferences(p, w.day, results, role, p.town + " market")
         return results
     if lease_room(w, n):
         results["lease"] = (
@@ -337,6 +340,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
         results[k] = (job.urgency + ability + affinity + income, job.reason)
     if p.age >= 18 and role not in {"guard", "home"}:
         results.setdefault("service", (13 + duty + income, "earn a wage for local service"))
+    ambitions.preferences(p, w.day, results, role, p.town + " market")
     return results
 
 
@@ -375,8 +379,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
         considered.append(choice)
         if choice in {"rest", "lease"}:
             break
-        private = choice == "own gather"
-        skill = "gather" if private else choice
+        private = choice.startswith("own ")
+        skill = choice.removeprefix("own ")
         account = n if private else p.town + " market"
         if skill == role and arrange_repair(w, n):
             r.blocked = "repairing equipment"
@@ -403,7 +407,11 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
             f"{n} chose {choice}. {reason.capitalize()}.",
             choice=choice,
             audience=[],
-            causes=[shift.authority if shift else 0],
+            causes=[
+                shift.authority if shift else 0,
+                p.development.source,
+                *[m.event for m in p.development.feeling(w.day)[:2]],
+            ],
             changes={k: scores[k][0] for k in ranked},
         )
     r.unavailable = considered[:-1]

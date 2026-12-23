@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.resources import AccountLine, Lease
 from ..domain.state import DAY, Invalid, Task, World, timestamp
@@ -9,6 +10,37 @@ from .production import TASKS, can_work, learn, plan, produce
 from .social import react
 
 PARTIES = {"give", "barter", "hire", "teach", "lend", "repay"}
+
+
+def pay_experience(w: World, n: str, payer: str, source: int, paid: int, due: int) -> None:
+    p = w.people[n]
+    if n == w.player:
+        return
+    if paid < due or "pay from " + payer in p.development.outlook:
+        development.interpret(
+            p,
+            source,
+            w.at,
+            "pay from " + payer,
+            1 if paid >= due else -1,
+            "relieved"
+            if paid >= due
+            else "uneasy"
+            if p.traits.get("loyalty", 50) > 65
+            else "resentful",
+            f"{payer} paid {paid} of {due} coins.",
+            lasting=paid < due,
+        )
+    if paid:
+        development.progress(
+            w,
+            n,
+            "savings",
+            "purse",
+            source,
+            p.coins,
+            "Earnings brought my savings to the amount I wanted.",
+        )
 
 
 def claim(w: World, payer: str, n: str, owed: int) -> int:
@@ -27,7 +59,14 @@ def claim(w: World, payer: str, n: str, owed: int) -> int:
         ledger[n] = total - paid
     else:
         if n in ledger:
-            w.emit(n, "paid arrears", f"{payer} has paid what it owed {n}.", changes={"coins": paid})
+            receipt = w.emit(
+                n, "paid arrears", f"{payer} has paid what it owed {n}.", changes={"coins": paid}
+            )
+            pay_experience(w, n, payer, receipt, paid, total)
+            person = w.people[n]
+            if n != w.player:
+                person.development.trigger = receipt
+                person.development.due = w.day + 1
             del ledger[n]
     w.people[n].arrears += owed - paid
     increase(e.payroll, payer, paid)
@@ -78,6 +117,16 @@ def spot(
                 },
             )
             m.receipts = [*m.receipts, AccountLine(event=source, at=w.at, text=line)][-32:]
+            if not buy:
+                development.progress(
+                    w,
+                    n,
+                    "savings",
+                    "purse",
+                    source,
+                    w.people[n].coins,
+                    "I reached my savings target through a sale.",
+                )
     elif not routine:
         raise Invalid("No available stock or purchasing power")
     if buy and qty < affordable:
@@ -127,6 +176,7 @@ def repayment(w: World, n: str, target: str, units: int) -> None:
         changes={"coins": -units, "debt": -units},
     )
     react(w, target, n, "repayment", event)
+    development.progress(w, n, "solvency", target, event, units, "The creditor received the balance.")
 
 
 def defaults(w: World) -> None:
@@ -385,3 +435,4 @@ def finish(w: World, t: Task) -> None:
     increase(w.economy.wages, t.actor, paid)
     increase(w.economy.task_log.setdefault(t.actor, {}), t.item, 1)
     react(w, b.employer, t.actor, "kept", event)
+    pay_experience(w, t.actor, b.employer, event, paid, b.wage)

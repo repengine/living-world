@@ -288,7 +288,11 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run("init", "--block", "parts", "3")
     run("run", "--days", "31")
     run("fork", "control")
-    run("enter", "mine", "--resident", "Ari")
+    current = json.loads(run("enter", "mine", "--resident", "Ari"))
+    if current["busy_until"]:
+        due = current["busy_until"]
+        current = json.loads(run("--line", "mine", "turn", "wait", "until free"))
+        assert current["seconds"] == due and not current["busy_until"]
     run("--line", "mine", "turn", "action", "record hello")
     assert "hello" in run("--line", "mine", "events", "--viewer", "Ari")
     assert "mine" in run("lines") and json.loads(run("report"))["day"] == 31

@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..domain.state import DAY, H, Invalid, Task, World, draw
 from . import (
     activities,
+    ambitions,
     appeals,
     correspondence,
     dependents,
@@ -398,6 +399,7 @@ def _day(w: World, ask: Ask) -> None:
     politics.daily(w)
     for n in w.living():
         p = w.people[n]
+        ambitions.assess(w, n, ask)
         if (
             p.focus is None
             or p.focus.next_review <= w.day
@@ -498,6 +500,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 dependents.rounds(w)
                 if at % DAY == 14 * H:
                     correspondence.respond(w, ask)
+                    for person in w.living():
+                        if "companionship" in w.people[person].development.aims:
+                            ambitions.contact(w, person)
             elif at % DAY == 3 * H:
                 shelter.upkeep(w)
                 reflection.review(w, ask)

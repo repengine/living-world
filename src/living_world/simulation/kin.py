@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..domain import Invalid
+from ..domain import Invalid, development
 from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Deposit, Estate, Lodging, Notice, Offer, Pregnancy, bond, remember
+from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
 
 if TYPE_CHECKING:
@@ -323,7 +324,14 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
 
     traits = {k: inherited(v, q.traits.get(k, 50)) for k, v in sorted(p.traits.items())}
     talents = {k: inherited(p.aptitude.get(k, 50), q.aptitude.get(k, 50)) for k in TRADES}
+    faculties = Aptitude.model_validate(
+        {
+            k: inherited(v, q.development.faculties.model_dump()[k])
+            for k, v in p.development.faculties.model_dump().items()
+        }
+    )
     child = Person(
+        development=development.Development(faculties=faculties),
         name=name,
         town=p.town,
         site=p.site,
@@ -692,6 +700,10 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     _notify(w, n, kin, event, "death", f"{n} died of {reason}.")
     for k in recipients[1:]:
         q = w.people[k]
+        if k != w.player:
+            development.interpret(
+                q, event, w.at, "bereavement", -1, "bereaved", f"I learned that {n} died.", lasting=True
+            )
         q.grief = max(60, q.grief)
         remember(q, w.at, event, "death", f"{n} died of {reason}.", n, milestone=True)
     if p.partner:

@@ -395,3 +395,40 @@ shift after an interruption at 1 hour and 15 seconds. The browser checks
 on the corrected snapshot passed with 100 turns for Kestrel and 101 for
 Bess including the extra wait. Both branches replayed and the separate
 library check restored across a server restart.
+
+### Phase 6 — Development over time
+
+The founding loader discarded individual faculties and values. The single
+pursuit described the latest action, even when the stated aim was much
+larger. The shared game now keeps that action separate from concurrent
+intentions. People weigh openings for work, solvency, savings, practice and
+companionship against immediate needs, prior experience and contentment.
+Private deliberation can change the order. A payment, a skill gain or
+a shift on the worker's own account must supply evidence for a completed
+goal. The payer's reliability and experience of a person can change over
+separate days. A passing feeling never rewrites the founding temperament.
+Difficult judgments have an individual local path. The choice test uses a
+stub. The longer histories use offline policy.
+
+In the seed 42 opening, Ruan's market work did not count toward his two
+private fishing shifts. Alys acquired flour and attempted a new process.
+She learned through a failed trial without acquiring the method. Ewan paid
+Mira. All three changes have execution evidence. In a separate seasonal
+test with JSON reloads, Kit stopped pursuing fishing after changing
+occupation, then sometimes fished again. Giles worked through three
+seasons without seeking a change. Neither outcome is required in other
+histories. Nine new cases cover these histories, private judgment, loss
+of opportunity, hardship, acknowledgment and recovery. One of 292
+integrated checks needed to handle arriving as Ari during work. The CLI
+now reports the actual finishing time and the corrected check passed.
+Luz's two housemates left before her death in another test. Naming an heir
+now supplies an actual basis for the expected transfer. The unclaimed
+estate case remains separate.
+
+The five-year probe (daily checks, round trip every 91 days) found 48
+missed meals and 812 missed drinks. Water was plentiful. 25 misses fell
+on the instant of birth, 158 had no able carrier, and 629 had no willing
+carrier under the existing classification. The final category can include
+an exhausted guardian. Reopen time and access before using this result.
+The broader systems for agreements, careers, culture and authority still
+need their own execution evidence.

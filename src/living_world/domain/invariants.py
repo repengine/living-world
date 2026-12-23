@@ -40,6 +40,7 @@ def related(w: World, x: str, y: str) -> bool:
 def check_kin(w: World) -> None:
     """Check both ends of relationships and all unresolved bids on restore."""
     for n, p in w.people.items():
+        p.development.check(w.serial, w.day)
         if p.partner:
             q = w.people.get(p.partner)
             if (

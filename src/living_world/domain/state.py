@@ -11,6 +11,7 @@ from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
 from . import knowledge
+from .development import Development
 from .resources import Batch, Economy
 from .ties import Identity, Society
 
@@ -64,6 +65,9 @@ class Event(Record):
     until: int = 0
     movement: Movement | None = None
     choice: str = ""
+    skill: str = ""
+    beneficiary: str = ""
+    counterparty: str = ""
 
 
 class Pursuit(Record):
@@ -105,6 +109,7 @@ class Person(Identity):
     site: str = "Square"
     work: str = "traveler"
     routine: Routine = Routine()
+    development: Development = Development()
     alive: bool = True
     away: bool = False
     health: int = 100
@@ -251,7 +256,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 9
+    version: int = 10
     edition: str = "E2"
     setting: str = "Greyhaven"
     roll: list[str] = []
@@ -370,6 +375,9 @@ class World(Record):
         choice: str = "",
         channel: knowledge.Channel = "observation",
         practice: str = "",
+        skill: str = "",
+        beneficiary: str = "",
+        counterparty: str = "",
     ) -> int:
         place = town or (self.people[actor].town if actor in self.people else "")
         seen = knowledge.audience(self, actor, place, audience, public)
@@ -392,6 +400,9 @@ class World(Record):
             check=check,
             movement=movement,
             choice=choice,
+            skill=skill or practice,
+            beneficiary=beneficiary,
+            counterparty=counterparty,
             urgent=urgent,
             until=until,
         )

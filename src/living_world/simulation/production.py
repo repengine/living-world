@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from ..domain import development
 from ..domain.accounts import consume, increase, inventory, make, transfer
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, World
@@ -191,6 +192,10 @@ def equip(w: World, n: str) -> None:
     w.economy.tools[n] = name
 
 
+def potential(aptitude: int) -> int:
+    return 3 + int(aptitude >= 55) + int(aptitude >= 80)
+
+
 def learn(
     w: World, n: str, skill: str, experience: str, challenge: int, ceiling: int = 5, cause: int = 0
 ) -> None:
@@ -206,19 +211,33 @@ def learn(
         return
     memory[context] = seen + 1
     aptitude = p.aptitude.get(skill, 50)
-    if level >= 3 + int(aptitude >= 55) + int(aptitude >= 80):
+    if level >= potential(aptitude):
         return
     score = memory.get(skill, 0) + (challenge * 2 + aptitude // 25 + 1) // (1 + seen)
     if score >= 6 + level * 6:
         p.skills[skill] = level + 1
         memory[skill] = 0
-        w.emit(
+        source = w.emit(
             n,
             "learned",
             f"{n} improved at {skill} through {experience}.",
             causes=[cause],
             changes={"proficiency": level + 1},
+            skill=skill,
         )
+        if n != w.player:
+            development.interpret(
+                p,
+                source,
+                w.at,
+                "skill in " + skill,
+                1,
+                "encouraged",
+                f"improved at {skill} through {experience}",
+            )
+            development.progress(
+                w, n, "mastery", skill, source, level + 1, "New experience raised my skill."
+            )
     else:
         memory[skill] = score
 
@@ -248,6 +267,19 @@ def experiment(w: World, n: str, skill: str) -> None:
         check=test,
         changes={material: -1, "hours": -3},
     )
+    if n != w.player:
+        inspired = test.result == "success" or (
+            test.result != "setback" and p.development.faculties.creativity >= 60
+        )
+        development.interpret(
+            p,
+            source,
+            w.at,
+            "skill in " + skill,
+            1 if inspired else -1,
+            "intrigued" if inspired else "frustrated",
+            f"My {skill} trial yielded {test.delta}.",
+        )
     if test.result == "success":
         w.economy.methods.setdefault(n, []).append(skill)
     if test.result != "setback":
@@ -800,8 +832,17 @@ def produce(
         experience += " in " + weather
     changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}
     source = w.emit(
-        n, "work", f"{n} spent {hours} hours on {experience}.", changes=changes, practice=skill
+        n,
+        "work",
+        f"{n} spent {hours} hours on {experience}.",
+        changes=changes,
+        practice=skill,
+        beneficiary=account,
     )
+    if account == n and outputs:
+        development.progress(
+            w, n, "independence", skill, source, 1, "I produced goods on my own account."
+        )
     p.routine.outcome = source
     p.routine.repetitions = p.routine.repetitions + 1 if p.routine.last_skill == skill else 1
     p.routine.last_skill = skill

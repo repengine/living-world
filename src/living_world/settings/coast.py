@@ -1,8 +1,9 @@
 """The two founding settlements and their recorded starting circumstances."""
 
 from ..domain import ROOT, Rules
+from ..domain.development import Development
 from ..domain.state import DATA, TOWNS, Person, World
-from ..domain.traits import Traits
+from ..domain.traits import Aptitude, Traits
 
 
 def founding(seed: int = 42, both: bool = True) -> World:
@@ -39,6 +40,12 @@ def founding(seed: int = 42, both: bool = True) -> World:
                     goal=background.split("wants ")[-1] if "wants " in background else value,
                     traits=dict(zip(Traits.model_fields, map(int, traits.split()), strict=True)),
                     pastime=pastime,
+                    development=Development(
+                        values=value,
+                        faculties=Aptitude.model_validate(
+                            dict(zip(Aptitude.model_fields, map(int, aptitude.split()), strict=True))
+                        ),
+                    ),
                     protected=[concern],
                     record=[f"My recollection · {background}"],
                 )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ..domain import Invalid
+from ..domain import Invalid, development
 from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
 from ..domain.state import DAY, H, Task, World, timestamp
@@ -213,7 +213,15 @@ def deliver(w: World) -> None:
         w.society.notices.remove(m)
         if m.kind == "letter":
             text = f"From {m.subject}, written at {timestamp(m.posted)} in {m.town} · “{m.text}”"
-            event = w.emit(k, "letter received", text, channel="letter", causes=[m.source], urgent=True)
+            event = w.emit(
+                k,
+                "letter received",
+                text,
+                channel="letter",
+                causes=[m.source],
+                urgent=True,
+                counterparty=m.subject,
+            )
             _file(w, k, m.subject, event, "letter received", text)
             p.addresses[m.subject] = m.town
             p.contacts[m.subject] = w.day
@@ -231,6 +239,8 @@ def deliver(w: World) -> None:
                     confidence=50,
                 ),
             )
+            if m.reply_to:
+                development.progress(w, k, "companionship", m.subject, event, 1, "A reply reached me.")
             if not m.reply_to:
                 p.awaiting[m.subject] = event
             if p.focus:
@@ -268,6 +278,10 @@ def deliver(w: World) -> None:
             if m.kind == "birth":
                 kin.birth_notice(w, k, m.subject)
             if m.kind == "death":
+                if k != w.player:
+                    development.interpret(
+                        p, event, w.at, "bereavement", -1, "bereaved", m.text, lasting=True
+                    )
                 p.grief = max(60, p.grief)
 
 

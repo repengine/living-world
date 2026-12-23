@@ -927,6 +927,8 @@ def step(w: World, cmd: Command, ask: Ask) -> bool:
                 "until morning",
                 "until midnight",
                 "until noon",
+                "until free",
+                "until finished",
             }:
                 w.until_watch = _watch(cmd.text)
         clock.advance(w, min(cmd.until, w.at + 30 * DAY), ask)

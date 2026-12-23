@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..domain import Invalid
+from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Concern, Evidence, learn, observed, withdraw
 from ..domain.resources import Batch
@@ -39,6 +39,8 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         # The record still identifies the last contact. Daily feeding by the same
         # parent should not create a new obligation or rumour at each meal.
         return
+    if n != w.player:
+        development.interaction(p, other, event, w.at, kind)
     warmth = p.traits.get("empathy", 50) // 20
     loyalty = p.traits.get("loyalty", 50) // 20
     pride = p.traits.get("pride", 50) // 20
@@ -434,6 +436,7 @@ def _meet(w: World, n: str, k: str, kind: str, source: int) -> None:
         for y in people:
             if x != y:
                 react(w, x, y, kind, event)
+                development.progress(w, x, "companionship", y, event, 1, "We spent time together.")
 
 
 def _needs_partner(w: World, n: str) -> bool:

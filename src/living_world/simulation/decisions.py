@@ -147,8 +147,11 @@ def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
     if observed:
         # A speaker's purse and unrelated earlier transfers are private by default.
         return [identity, weather] + (["I'm short of provisions."] if p.hunger else [])
+    from .ambitions import reasons
+
     return [
         identity,
+        *reasons(p, w.day),
         f"I carry {p.coins} coins and {p.inventory.get('food', 0)} meals.",
         weather,
         *[

@@ -29,6 +29,7 @@ def report(w: World) -> dict[str, object]:
         model=w.model,
         mode="local" if w.local else "policy",
         player=w.player,
+        busy_until=w.tasks[w.player].due if w.player in w.tasks else 0,
         events=w.serial,
         kinds=w.counters,
         generations=max(p.generation for p in w.people.values()),
@@ -110,7 +111,18 @@ def main(argv: list[str] | None = None) -> None:
         print(
             json.dumps(
                 [
-                    e.model_dump(exclude={"movement", "choice", "actor_id"} if c.viewer else set())
+                    e.model_dump(
+                        exclude={
+                            "movement",
+                            "choice",
+                            "actor_id",
+                            "skill",
+                            "beneficiary",
+                            "counterparty",
+                        }
+                        if c.viewer
+                        else set()
+                    )
                     for e in a.history(line, limit=c.limit, before=c.before, viewer=c.viewer)
                 ],
                 indent=2,

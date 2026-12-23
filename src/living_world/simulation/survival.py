@@ -1,5 +1,6 @@
 """Daily evidence at the person and town scale. Research records are not public facts."""
 
+from ..domain import development
 from ..domain.accounts import increase
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
@@ -350,6 +351,17 @@ def settle(
                 causes=[source],
                 changes={"missed": missed, "dry": dry, "hunger": p.hunger, "thirst": p.thirst},
             )
+            if n != w.player:
+                development.interpret(
+                    p,
+                    row.source,
+                    w.at,
+                    "access to " + kind,
+                    -1,
+                    "worried",
+                    f"I ran short of {kind}.",
+                    lasting=True,
+                )
             if p.danger_since < 0:
                 p.danger_event = row.source
 
@@ -362,6 +374,16 @@ def settle(
                 f"{n} has recovered from the {kind} shortage.",
                 causes=[counter.pop(n), source, e.injury.get(n, 0)],
             )
+            if n != w.player:
+                development.interpret(
+                    p,
+                    row.source,
+                    w.at,
+                    "access to " + kind,
+                    1,
+                    "relieved",
+                    f"I have enough {kind} again.",
+                )
     if not p.hunger and not p.thirst:
         if e.impairment.get(n, 0) and not sick:
             gain = min(1 + int(p.care_day >= w.day - 1), e.impairment[n], 100 - p.health)

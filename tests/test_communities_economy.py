@@ -11,6 +11,7 @@ from living_world.simulation import (
     economy,
     exchange,
     freight,
+    kin,
     livelihoods,
     production,
     provision,
@@ -371,6 +372,7 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
     w = opening()
     n = "Luz"
     w.player = n
+    kin.bequeath(w, n, "Sol")
     do(w, n, "ration", units=2)
     with pytest.raises(Invalid):
         do(w, n, "ration", units=5)
@@ -402,7 +404,7 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
         if not w.people[n].alive:
             break
     assert w.economy.hunger_deaths and not w.people[n].alive
-    assert w.society.estates[n]
+    assert w.society.estates[n] == "Sol"
     assert w.economy.assets["Luz millstone"].owner == w.society.estates[n]
     w.check()
 

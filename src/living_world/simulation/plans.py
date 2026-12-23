@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.accounts import transfer
 from ..domain.knowledge import recall
 from ..domain.state import Invalid, Person, Pursuit, Task, World
-from . import freight, politics
+from . import ambitions, freight, politics
 from .decisions import Ask, Question, comparison, decide
 from .production import TRIALS, trade
 
@@ -15,6 +15,22 @@ def motives(w: World, p: Person) -> dict[str, int]:
     contact = max(p.contacts.values(), default=p.household_since)
     income = p.inventory.get("food", 0)
     return {
+        "attachment": min(
+            100,
+            p.grief
+            + max(
+                [
+                    max(0, w.day - p.contacts.get(k, p.household_since)) // 2
+                    for k in [p.known_partner, *p.known_children]
+                    if k and k not in p.losses
+                ]
+                or [0]
+            ),
+        ),
+        "solitude": max(0, (100 - p.traits.get("sociability", 50)) // 2 - max(0, w.day - contact) * 3),
+        "esteem": min(
+            100, p.traits.get("pride", 50) // 3 + int(p.development.active("mastery") is not None) * 25
+        ),
         "survival": min(
             100, p.thirst * 24 + p.hunger * 12 + max(0, 80 - p.health) + max(0, 3 - income) * 10
         ),
@@ -36,9 +52,11 @@ def alternatives(w: World, n: str) -> dict[str, int]:
     needs = p.needs
     res = {"keep my present routine": 25}
     craft = trade(p.work)
+    goal = p.development.active("mastery")
     if (
         p.labor >= 3
         and craft in TRIALS
+        and (not goal or goal.subject != craft or goal.next_step <= w.day)
         and p.skills.get(craft, 0)
         and p.inventory.get(TRIALS[craft], 0) > 1
         and craft not in w.economy.methods.get(n, [])
@@ -46,6 +64,25 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         and p.hunger == 0
     ):
         res["try improving " + craft] = needs["curiosity"] + p.aptitude.get(craft, 0) // 5
+    if (
+        goal
+        and goal.subject in TRIALS
+        and goal.next_step <= w.day
+        and not (p.hunger or p.thirst)
+        and p.skills.get(goal.subject, 0)
+        and goal.subject not in w.economy.methods.get(n, [])
+    ):
+        material = TRIALS[goal.subject]
+        price = w.economy.markets[p.town].prices.get(material)
+        if p.labor >= 3 and p.inventory.get(material, 0) >= 1:
+            res["try improving " + goal.subject] = goal.priority
+        elif (
+            p.labor >= 1
+            and price
+            and p.coins >= price + max(9, sum(p.debts.values()))
+            and not p.development.active("savings")
+        ):
+            res["buy a sample of " + material] = goal.priority - 5
     if craft == "fish" and "lease" in w.civic.records:
         holder = w.civic.custody["lease"]
         if holder == n and p.age >= 55 and not w.civic.service.get("handover"):
@@ -161,12 +198,25 @@ def implement(w: World, n: str, choice: str) -> str:
         other = choice[7:].removesuffix(" to the chair")
         politics.perform(w, n, "denounce", "", other, 1)
         politics.petition(w, n, "complaint", other)
+    elif choice.startswith("buy a sample of "):
+        trial = p.development.active("mastery")
+        sample = choice.split()[-1]
+        if not trial or TRIALS.get(trial.subject) != sample:
+            return "I no longer plan this experiment."
+        price = w.economy.markets[p.town].prices[sample]
+        begin(w, Task(actor=n, verb="buy", item=sample, limit=price, decision=source))
+        trial.next_step = w.day + 1
     elif choice.startswith("try improving "):
-        begin(w, Task(actor=n, verb="experiment", item=choice.split()[-1], decision=source))
+        skill = choice.split()[-1]
+        begin(w, Task(actor=n, verb="experiment", item=skill, decision=source))
+        if (ambition := p.development.active("mastery")) and skill == ambition.subject:
+            ambition.attempts += 1
+            ambition.next_step = w.day + min(90, 7 * ambition.attempts)
     elif choice in {"invite a successor", "seek command of the boat"}:
         politics.perform(w, n, "nominate", "", n if choice.startswith("seek") else "", 1)
     elif choice == "repay a creditor":
-        k = max(p.debts, key=p.debts.__getitem__)
+        debt = p.development.active("solvency")
+        k = debt.subject if debt and debt.subject in p.debts else max(p.debts, key=p.debts.__getitem__)
         amount = min(p.debts[k], p.coins - 5)
         if not w.people[k].alive or not kin.near(w, n, k) or amount < 1:
             return "The creditor is out of reach."
@@ -220,8 +270,13 @@ def review(w: World, n: str, ask: Ask) -> None:
     if p.age < 18 or n == w.player or n in w.tasks or n in w.travel or n in w.civic.imprisoned:
         return
     f = p.focus
-    if not f or f.aim != (p.goal or "keep the household secure"):
-        f = p.focus = Pursuit(aim=p.goal or "keep the household secure", source=p.formation)
+    priority = p.development.active(p.development.priority)
+    aim = priority.wish if priority else p.goal or "keep the household secure"
+    if not f:
+        f = p.focus = Pursuit(aim=aim, source=p.formation)
+    elif aim != f.aim:
+        f.aim = aim
+        f.next_review = w.day
     if (
         f.next_review > w.day
         and p.arrears < 15
@@ -230,6 +285,11 @@ def review(w: World, n: str, ask: Ask) -> None:
         return
     p.needs = motives(w, p)
     options = alternatives(w, n)
+    d = p.development
+    if (a := d.active("mastery")) and (trial := "try improving " + a.subject) in options:
+        options[trial] += 12 + d.inclination("skill in " + a.subject, w.day)
+    if "repay a creditor" in options and d.active("solvency"):
+        options["repay a creditor"] += 14
     ranked = sorted(options, key=options.__getitem__, reverse=True)
     f.next_review = w.day + (2 if p.thirst or p.hunger else 7 if f.obstacle else 60)
     signature = str(
@@ -253,6 +313,7 @@ def review(w: World, n: str, ask: Ask) -> None:
             if p.thirst or p.hunger
             else (),
             tuple(evidence(w, n, k) for k in ranked),
+            tuple((a.interest, a.stage, min(3, a.attempts), bool(a.obstacle)) for a in d.aims.values()),
         )
     )
     if (
@@ -304,6 +365,7 @@ def review(w: World, n: str, ask: Ask) -> None:
                     else []
                 ),
                 *p.readings.values(),
+                *ambitions.reasons(p, w.day),
                 *(
                     [
                         f"My hunger is {p.hunger}. My thirst is {p.thirst}. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
@@ -331,7 +393,7 @@ def review(w: World, n: str, ask: Ask) -> None:
         n,
         "deliberation" if question else "decision",
         f"{n} weighed {', '.join(ranked)} and chose to {choice}. Priority was {f.aim}.",
-        causes=[f.source, politics.unfunded_relief(w, n) if p.hunger else 0],
+        causes=[f.source, p.development.source, politics.unfunded_relief(w, n) if p.hunger else 0],
         changes=options,
         choice=choice,
         audience=[],
