@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from living_world.application.journal import EVENTS, checksum
+from living_world.application.library import JOURNAL
+from living_world.application.library import home as campaign_home
 from living_world.domain.state import DAY, Event, Invalid, World
 
 # Search only explicitly linked family and vocational events. The complete sequence,
@@ -339,7 +341,7 @@ def checkpoint(row: sqlite3.Row) -> World:
 
 def audit(home: Path, line: str) -> dict[str, object]:
     """Open the saved journal read-only. Full offline replay is a separate acceptance check."""
-    path = home / "communities" / "generations.sqlite3"
+    path = home / JOURNAL
     data = Evidence()
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
@@ -386,7 +388,7 @@ def audit(home: Path, line: str) -> dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
+    parser.add_argument("--home", type=Path, default=campaign_home())
     parser.add_argument("--line", default="e-generations")
     args = parser.parse_args()
     print(json.dumps(audit(args.home, args.line), indent=2))

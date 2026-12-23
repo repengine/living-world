@@ -1,4 +1,4 @@
-"""E2. Local truths, private experience and pending business on one timeline."""
+"""Local truths, private experience and pending business on one timeline."""
 
 from __future__ import annotations
 
@@ -50,6 +50,7 @@ class Event(Record):
     number: int
     at: int
     actor: str
+    actor_id: int = 0
     town: str
     kind: str
     text: str
@@ -76,7 +77,10 @@ class Pursuit(Record):
 
 
 class Person(Identity):
-    name: str
+    # Names are immutable account handles. The roll also disambiguates lives from
+    # non-person accounts, places, objects and display names in external records.
+    name: str = Field(frozen=True)
+    identity: int = Field(default=0, frozen=True)
     town: str
     age: int = 25
     home: str = ""
@@ -192,8 +196,10 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 7
+    version: int = 8
     edition: str = "E2"
+    setting: str = "Greyhaven"
+    roll: list[str] = []
     seed: int
     streams: dict[str, int] = {}
     rules: Rules
@@ -249,6 +255,22 @@ class World(Record):
     def living(self) -> list[str]:
         return sorted(n for n, p in self.people.items() if p.alive and not p.away)
 
+    def admit(self, entrant: Person) -> Person:
+        """Allocate a permanent life number. Death and departure never free a slot."""
+        n = entrant.name
+        occupied = (*self.people, *self.towns, *self.economy.cash, *self.economy.stock, "outside")
+        if entrant.identity or not n.strip() or n.casefold() in {k.casefold() for k in occupied}:
+            raise Invalid("A person needs a distinct name and a new identity.")
+        self.roll.append(n)
+        p = entrant.model_copy(update={"identity": len(self.roll)})
+        self.people[n] = p
+        return p
+
+    def individual(self, identity: int) -> Person:
+        if not 1 <= identity <= len(self.roll):
+            raise Invalid("No such person.")
+        return self.people[self.roll[identity - 1]]
+
     def population(self) -> dict[str, int]:
         """Use one residence convention for losses, endpoint and annual counts."""
         result = dict.fromkeys(self.towns, 0)
@@ -301,6 +323,7 @@ class World(Record):
             number=self.serial,
             at=self.at,
             actor=actor,
+            actor_id=self.people[actor].identity if actor in self.people else 0,
             kind=kind,
             text=text,
             town=place,
@@ -341,6 +364,10 @@ class World(Record):
             self.version != type(self).model_fields["version"].default
             or self.edition not in {"E1", "E2"}
             or self.at < 0
+            or len(self.roll) != len(self.people)
+            or any(
+                n not in self.people or self.people[n].identity != i for i, n in enumerate(self.roll, 1)
+            )
             or self.towns not in ([TOWNS[0]], list(TOWNS))
             or (self.player and self.player not in self.people)
             or self.travel.keys() != self.destinations.keys()

@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from living_world.application.journal import EVENTS, Ledger
+from living_world.application.library import home as campaign_home
 from living_world.domain.state import Event
 
 
@@ -109,7 +110,7 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
+    p.add_argument("--home", type=Path, default=campaign_home())
     p.add_argument("--line", default="e-generations")
     p.add_argument("--count", type=int, default=200)
     p.add_argument("--mode", choices=("decision", "deliberation", "all"), default="all")

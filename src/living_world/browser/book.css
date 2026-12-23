@@ -822,3 +822,18 @@ aside summary,
 .notes li {
   overflow-wrap: anywhere;
 }
+.shelf {
+  list-style: none;
+  padding: 0;
+}
+.shelf li {
+  border-top: 1px solid var(--rule);
+  padding-block: 0.9rem;
+}
+.shelf a {
+  font: 1.28rem/1.3 var(--serif);
+}
+.shelf p {
+  font-size: 0.9rem;
+  color: var(--quiet);
+}

@@ -14,10 +14,11 @@ from pydantic import TypeAdapter, ValidationError
 
 from ..domain import content_digest, digest
 from ..domain.state import DAY, Command, Conflict, Event, Invalid, World
-from ..infrastructure.database import SCHEMA, Database
+from ..infrastructure.database import SCHEMA
 from ..providers import Unavailable
 from ..simulation import decisions
 from ..simulation.decisions import Ask, Question, Receipt, Reply
+from .library import CATALOG, JOURNAL, Library
 
 EXTRA = """
 CREATE TABLE IF NOT EXISTS expenses(line TEXT,rev INTEGER,calls INTEGER,tokens_in INTEGER,
@@ -59,7 +60,7 @@ def _recorded(saved: dict[str, Receipt], used: dict[str, Receipt]) -> Ask:
     return take
 
 
-class Ledger(Database):
+class Ledger(Library):
     def __init__(
         self,
         root: Path,
@@ -67,7 +68,7 @@ class Ledger(Database):
         *,
         cached: Callable[[Question], Receipt | None] | None = None,
     ) -> None:
-        super().__init__(root / "communities", "generations.sqlite3", SCHEMA + EXTRA)
+        super().__init__(root / JOURNAL.parent, JOURNAL.name, SCHEMA + EXTRA + CATALOG)
         self.provider = provider
         self.cached = cached
 
@@ -75,9 +76,13 @@ class Ledger(Database):
         with self.connect() as db:
             return [r[0] for r in db.execute("SELECT name FROM lines ORDER BY name")]
 
-    def start(self, line: str, w: World, parent: str = "", base: int = 0) -> None:
+    def start(
+        self, line: str, w: World, parent: str = "", base: int = 0, *, title: str | None = None
+    ) -> None:
         with self.connect() as db:
             self._create(db, line, w, parent, base)
+            if title is not None:
+                self.catalog(db, line, title, w.setting)
 
     def _create(self, db: sqlite3.Connection, line: str, w: World, parent: str, base: int) -> None:
         if not line.strip() or len(line) > 80 or len(line.splitlines()) != 1:
@@ -158,10 +163,18 @@ class Ledger(Database):
                 raise Invalid("No checkpoint on or before this date.")
             return int(result)
 
-    def fork(self, parent: str, new: str, rev: int | None = None, *, at: int | None = None) -> None:
+    def fork(
+        self,
+        parent: str,
+        new: str,
+        rev: int | None = None,
+        *,
+        at: int | None = None,
+        title: str | None = None,
+    ) -> None:
         view = self._view(parent, rev, at)
         with self.connect() as db:
-            self._fork(db, parent, new, view)
+            self._fork(db, parent, new, view, title)
 
     def _view(self, parent: str, rev: int | None, at: int | None) -> Preview:
         if at is None:
@@ -171,9 +184,15 @@ class Ledger(Database):
             raise Invalid("The selected date and revision disagree.")
         return view
 
-    def _fork(self, db: sqlite3.Connection, parent: str, new: str, view: Preview) -> int:
+    def _fork(
+        self, db: sqlite3.Connection, parent: str, new: str, view: Preview, title: str | None
+    ) -> int:
         origin = self.load(parent, view.base)[1] if view.advance else view.state
         self._create(db, new, origin, parent, view.base)
+        if title is not None:
+            if not db.execute("SELECT 1 FROM books WHERE line=?", (parent,)).fetchone():
+                raise Invalid("Cannot list a private history.")
+            self.catalog(db, new, title, origin.setting)
         if not view.advance:
             return 1
         answers = view.used or {}
@@ -219,6 +238,7 @@ class Ledger(Database):
         rev: int | None = None,
         *,
         at: int | None = None,
+        title: str | None = None,
     ) -> tuple[int, World]:
         """Create and enter one child atomically, including its verified historical prefix."""
         from ..simulation.play import step, validate_entry
@@ -227,7 +247,7 @@ class Ledger(Database):
         w = view.state
         validate_entry(w, actor, visitor)
         with self.connect() as db:
-            index = self._fork(db, parent, new, view)
+            index = self._fork(db, parent, new, view, title)
             cmd = Command(kind="enter", target=actor, text=visitor)
             step(w, cmd, decisions.disabled)
             w.check()
@@ -418,11 +438,33 @@ class Ledger(Database):
         if projected >= LOCAL_LIMIT or not all(w.population().values()):
             raise Unavailable("Review the measured forecast and population before a longer history.")
 
-    def run(self, line: str, cmd: Command | None, *, expected: int | None = None) -> tuple[int, World]:
+    def run(
+        self, line: str, cmd: Command | None, *, expected: int | None = None, token: str = ""
+    ) -> tuple[int, World]:
+        """The response to a repeated submission is its original accepted checkpoint.
+
+        An unfinished operation can only be resumed explicitly. No receipt is
+        reused with a different intent, starting revision or timeline.
+        """
         from ..simulation.play import prepare, step
 
         with self.writer(line):
             rev, w = self.load(line)
+            if token:
+                if len(token) > 100 or not token.strip() or cmd is None or expected is None:
+                    raise Invalid("Use a request key with the original turn and revision.")
+                original = cmd.model_dump_json()
+                with self.connect() as db:
+                    request = db.execute(
+                        "SELECT base,input,published FROM requests WHERE line=? AND token=?",
+                        (line, token),
+                    ).fetchone()
+                if request:
+                    if request[:2] != (expected, original):
+                        raise Conflict("This request key belongs to another turn.")
+                    if request[2] is None:
+                        raise Conflict("Resume pending work first.")
+                    return self.load(line, request[2])
             if expected is not None and rev != expected:
                 raise Conflict("Stale revision")
             wall = self._spent(line)
@@ -445,6 +487,10 @@ class Ledger(Database):
                         raise Invalid("Enter on a new branch.")
                     if old:
                         raise Conflict("Resume pending work first.")
+                    if token:
+                        db.execute(
+                            "INSERT INTO requests VALUES(?,?,?,?,NULL)", (line, token, rev, original)
+                        )
                     cmd = prepare(w, cmd)
                     db.execute(
                         "INSERT INTO pending VALUES(?,?,?,0)", (line, rev, cmd.model_dump_json())
@@ -468,6 +514,10 @@ class Ledger(Database):
                         self._write(db, line, rev + 1, w, cmd.model_dump_json(), replies, 0)
                         db.execute("DELETE FROM work WHERE line=?", (line,))
                         if done:
+                            db.execute(
+                                "UPDATE requests SET published=? WHERE line=? AND published IS NULL",
+                                (rev + 1, line),
+                            )
                             db.execute("DELETE FROM pending WHERE line=?", (line,))
                         else:
                             db.execute("UPDATE pending SET rev=? WHERE line=?", (rev + 1, line))
@@ -487,6 +537,9 @@ class Ledger(Database):
                             (time.monotonic() - start, frame),
                         )
                         if isinstance(exc, Invalid):
+                            db.execute(
+                                "DELETE FROM requests WHERE line=? AND published IS NULL", (line,)
+                            )
                             db.execute("DELETE FROM work WHERE line=?", (line,))
                             db.execute("DELETE FROM pending WHERE line=?", (line,))
                     raise

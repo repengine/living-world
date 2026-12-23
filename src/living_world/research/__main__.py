@@ -7,6 +7,7 @@ from pathlib import Path
 import uvicorn
 
 from ..application.journal import Ledger
+from ..application.library import home
 from ..domain import digest
 from ..domain.state import DAY, Command, Invalid, World, timestamp
 from ..settings.coast import opening
@@ -41,7 +42,7 @@ def report(w: World) -> dict[str, object]:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
+    parser.add_argument("--home", type=Path, default=home())
     parser.add_argument("--line", default="community")
     commands = parser.add_subparsers(required=True, dest="op")
     init = commands.add_parser("init")
@@ -109,7 +110,7 @@ def main(argv: list[str] | None = None) -> None:
         print(
             json.dumps(
                 [
-                    e.model_dump(exclude={"movement", "choice"} if c.viewer else set())
+                    e.model_dump(exclude={"movement", "choice", "actor_id"} if c.viewer else set())
                     for e in a.history(line, limit=c.limit, before=c.before, viewer=c.viewer)
                 ],
                 indent=2,
@@ -117,7 +118,8 @@ def main(argv: list[str] | None = None) -> None:
         )
         return
     elif c.op in {"play", "inspect"}:
-        from .browser import inspector, player
+        from ..browser import player
+        from .browser import inspector
 
         uvicorn.run((player if c.op == "play" else inspector)(a, line), host="127.0.0.1", port=c.port)
         return

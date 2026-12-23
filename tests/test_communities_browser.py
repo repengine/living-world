@@ -6,11 +6,12 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from living_world import browser
 from living_world.application.journal import Ledger
 from living_world.domain import Check
 from living_world.domain.state import DAY, Command, Conflict, Event, Invalid, World
 from living_world.providers import Unavailable
-from living_world.research import browser
+from living_world.research.browser import inspector
 from living_world.settings.coast import opening
 from living_world.simulation import play
 
@@ -207,7 +208,7 @@ def test_world_entry_has_no_private_backstories() -> None:
 
 def test_research_is_read_only_and_can_follow_causes() -> None:
     ledger, w = sample_ledger()
-    c = TestClient(browser.inspector(ledger, "opening"))
+    c = TestClient(inspector(ledger, "opening"))
     assert c.post("/", data={"kind": "wait"}, headers=ORIGIN).status_code == 405
     assert c.get("/book.js").status_code == 404
     for tab in ("Overview", "Timeline", "People", "Economy", "Institutions", "Usage"):
@@ -339,7 +340,7 @@ def test_private_loss_view_separates_recent_evidence_and_direct_causes() -> None
     w.emit("Bess", "decision", "Someone else's deliberation.", audience=[])
     loss = w.emit("Ari", "death", "Ari died of deprivation.", causes=[risk])
     w.emit("Bess", "grain order", "Posthumous rescue.", town=w.people["Ari"].town)
-    client = TestClient(browser.inspector(ledger, "opening"))
+    client = TestClient(inspector(ledger, "opening"))
     url = f"/?tab=Timeline&event={loss}"
     page = client.get(url).text
     causes, window = page.split("Before the death")

@@ -119,6 +119,8 @@ def totals(w: World) -> dict[str, int]:
 
 def verify(w: World) -> None:
     e = w.economy
+    if w.people.keys() & (e.stock.keys() | e.cash.keys() | w.treasury.keys()):
+        raise Invalid("A private purse cannot also be an institutional account")
     if any(x < 0 for x in (*e.cash.values(), *w.treasury.values())) or any(
         p.coins < 0 for p in w.people.values()
     ):

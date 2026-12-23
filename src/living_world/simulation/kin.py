@@ -334,7 +334,7 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
         customs=dict.fromkeys(p.customs, 50),
         household_since=w.day,
     )
-    w.people[name] = child
+    child = w.admit(child)
     _relate(w, name, n)
     _relate(w, name, q.name)
     p.pregnancy = None

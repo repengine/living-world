@@ -83,12 +83,14 @@ def enter(w: World, actor: str, visitor: str) -> None:
     if visitor:
         n = visitor
         t = w.towns[0]
-        p = w.people[n] = Person(
-            name=n,
-            town=t,
-            home=f"{n}'s lodging",
-            goal="Find a place to live",
-            traits={k: 50 for k in next(iter(w.people.values())).traits},
+        p = w.admit(
+            Person(
+                name=n,
+                town=t,
+                home=f"{n}'s lodging",
+                goal="Find a place to live",
+                traits={k: 50 for k in next(iter(w.people.values())).traits},
+            )
         )
         kin.enroll(w, n)
         economy.settle(w, n, t, p.home)

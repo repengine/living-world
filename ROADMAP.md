@@ -34,13 +34,13 @@ may have working code while earlier evidence remains outstanding.
 - [x] Verify actual interventions, settlement boundaries, assistance, population, orders and delivery. Reconcile the journal with independent counts.
 - [x] Separate attempts, obstacles, completions and lasting effects. Enforce elapsed budgets through failure, resume and final publication.
 
-## Phase 2 — Shared world and history [Active]
+## Phase 2 — Shared world and history [Complete]
 
-- [ ] Extract the population, accounts, shared traits and infrastructure. Give consequential entities stable identities.
-- [ ] Use one application and journal for campaigns, research and historical entry. Protect pending work, immutable branches, retry, death and offline replay.
-- [ ] Enter one history twice through the browser, interrupt and restore both branches independently.
+- [x] Extract the population, accounts, shared traits and infrastructure. Give consequential entities stable identities.
+- [x] Use one application and journal for campaigns, research and historical entry. Protect pending work, immutable branches, retry, death and offline replay.
+- [x] Enter one history twice through the browser, interrupt and restore both branches independently.
 
-## Phase 3 — Physical action [In progress]
+## Phase 3 — Physical action [Active]
 
 - [ ] Schedule activities, reserve inputs and capacity, recheck execution and commit actual progress. Share timing across direct, joint and routine work.
 - [ ] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.

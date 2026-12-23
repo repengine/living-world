@@ -28,18 +28,20 @@ def founding(seed: int = 42, both: bool = True) -> World:
             n, years, job, *_, voice, background, friend, concern = row.split("|")
             traits, aptitude, pastime, value = rows[n]
             # Old secrets are reported concerns. No deed or debt exists by virtue of text.
-            w.people[n] = Person(
-                name=n,
-                age=int(years),
-                home=homes[n],
-                work=job,
-                town=town,
-                voice=voice,
-                goal=background.split("wants ")[-1] if "wants " in background else value,
-                traits=dict(zip(Traits.model_fields, map(int, traits.split()), strict=True)),
-                pastime=pastime,
-                protected=[concern],
-                record=[f"My recollection · {background}"],
+            w.admit(
+                Person(
+                    name=n,
+                    age=int(years),
+                    home=homes[n],
+                    work=job,
+                    town=town,
+                    voice=voice,
+                    goal=background.split("wants ")[-1] if "wants " in background else value,
+                    traits=dict(zip(Traits.model_fields, map(int, traits.split()), strict=True)),
+                    pastime=pastime,
+                    protected=[concern],
+                    record=[f"My recollection · {background}"],
+                )
             )
     return w
 

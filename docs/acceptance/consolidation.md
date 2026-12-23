@@ -106,3 +106,21 @@ branch name, then retry the same name. For 30 reject a deceased resident
 in the common B and C entry method, then enter as Bess. These regressions
 and the regional world tests passed locally. The B and C case remains a
 synthetic boundary check.
+
+At f06b4b2 the complete check passed with 434 tests at 96.01% coverage.
+The shared history build uses new checkpoints, a permanent roll, fresh
+storage, durable player listings, request receipts and bookmarks. The
+default launch and replay use this path. First playable scenarios and their
+old transports remain test references while their functionality moves.
+
+On a disposable seed 42 history, Playwright advanced 33 days, opened day
+11 as Robin and Bess, added different watches, work orders and bookmarks,
+restarted the server, and continued both lives. The parent stayed at day
+33. The client checked both layout widths and no external requests. A
+separate real-database test interrupted a stubbed local conversation in
+two branches, reopened both in reverse order and verified offline replay,
+failed submissions and the absence of the other speaker's words.
+A repeated request spanning two frames returned its own original result
+even after another revision. The empty-title counterexample initially
+created an unlisted world and now rolls back. The local conversation checks
+exercise recovery with fixtures. They say nothing about language quality.

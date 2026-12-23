@@ -1,11 +1,9 @@
 """Local, same-origin game server. Only projections leave the service."""
 
 import asyncio
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import lru_cache
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -14,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .application.library import home as home
 from .domain import ROLES, ROOT, Command, Premise, Record
 from .persistence import Conflict, Store
 from .providers import Unavailable, catalog
@@ -30,10 +29,6 @@ class Mark(Record):
 
 class Question(Record):
     text: str = Field(min_length=1, max_length=3000)
-
-
-def home() -> Path:
-    return Path(os.environ.get("LIVING_WORLD_HOME", Path.home() / ".dnd-engine/v4"))
 
 
 @lru_cache

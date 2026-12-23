@@ -13,6 +13,7 @@ from pathlib import Path
 from community_losses import Losses
 
 from living_world.application.journal import BENCHMARKS, Ledger
+from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, digest
 from living_world.domain.state import Command, World
 from living_world.settings.coast import opening
@@ -210,7 +211,7 @@ def main() -> None:
         ],
     )
     p.add_argument("--workers", type=int, default=8)
-    p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
+    p.add_argument("--home", type=Path, default=campaign_home())
     p.add_argument("--line", default="e-generations")
     p.add_argument("--days", type=int, choices=CHECKPOINTS, default=1825)
     p.add_argument("--reverse", action="store_true")

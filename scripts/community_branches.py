@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from living_world.application.journal import EVENTS, Ledger
+from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
@@ -552,7 +553,7 @@ def export_register(plan: dict[str, object]) -> str:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
+    p.add_argument("--home", type=Path, default=campaign_home())
     p.add_argument("--line", required=True)
     p.add_argument("--prefix", default="adapt-play")
     p.add_argument("--count", type=int, default=12)

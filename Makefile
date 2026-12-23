@@ -7,8 +7,8 @@ setup:
 	npm --prefix web ci --no-audit --no-fund
 build:
 	npm --prefix web run build
-play: build
-	$(P) -m uvicorn living_world.api:app --host 127.0.0.1 --port $(PORT)
+play:
+	$(P) -m uvicorn living_world.browser.server:create --factory --host 127.0.0.1 --port $(PORT)
 check-agents:
 	$(P) scripts/check.py
 lint:
