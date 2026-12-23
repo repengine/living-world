@@ -23,6 +23,7 @@ class Losses:
         self.months: Counter[str] = Counter()
         self.seasonal: list[list[int]] = []
         self.bottlenecks: Counter[str] = Counter()
+        self.petitions: Counter[str] = Counter()
         self.dry_deaths = 0
         self.dry: dict[str, int] = {}
         self.deaths: list[list[int | str]] = []
@@ -55,6 +56,12 @@ class Losses:
             else:
                 self.severe.discard(t)
         for event in w.events:
+            if event.kind == "petition":
+                # The order persists for two days. Never infer the issue from prose.
+                subject = next(
+                    (o.subject for o in w.civic.orders if o.source == event.number), "unknown"
+                )
+                self.petitions[subject] += 1
             if event.kind == "death":
                 self.deaths.append([w.day, event.town, event.actor, event.text])
         if hasattr(e, "exposures"):
@@ -81,6 +88,7 @@ class Losses:
             months={k: v for k, v in self.months.items() if v},
             seasonal=self.seasonal,
             bottlenecks=self.bottlenecks,
+            petitions=self.petitions,
             deaths_log=self.deaths,
             near_empty_spring=self.dry_deaths,
         )

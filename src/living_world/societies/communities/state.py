@@ -143,6 +143,7 @@ class Civic(Record):
     seized: dict[str, int] = {}
     imprisoned: dict[str, int] = {}
     suspicion: dict[str, dict[str, int]] = {}
+    adjudicated: dict[int, int] = {}
     service: dict[str, int] = {}
     last_war: int = -1
     toll: dict[str, int] = {}

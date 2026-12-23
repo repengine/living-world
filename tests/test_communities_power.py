@@ -347,3 +347,38 @@ def test_grain_import_needs_signature_stock_time_and_money() -> None:
     assert "grain Greyhaven" not in agreed.civic.service
     assert "lapsed" in agreed.events[-1].text
     agreed.check()
+
+
+@pytest.mark.parametrize("backed", [True, False])
+def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: bool) -> None:
+    w = opening()
+    option = "report Ada to the chair"
+    act(w, "Ada", "divert")
+    first = w.serial
+    for name in ("Mira", "Jon"):
+        act(w, name, "audit")
+        w.people[name].needs = plans.motives(w, w.people[name])
+        assert option in plans.alternatives(w, name)
+    plans.implement(w, "Mira", option)
+    assert option not in plans.alternatives(w, "Mira")
+    if backed:
+        act(w, "Jon", "support", target="Mira")
+    politics.hearing(w, w.civic.orders[0])
+    assert first in w.events[-2].causes and w.civic.adjudicated[first] == w.serial
+    assert ("Ada" in w.civic.imprisoned) == backed
+    w.at = DAY
+    politics.daily(w)
+    w = World.model_validate_json(w.model_dump_json())
+    for name in ("Mira", "Jon"):
+        act(w, name, "audit")
+        assert w.civic.suspicion[name]["Ada"] == first
+        assert option not in plans.alternatives(w, name)
+        with pytest.raises(Invalid):
+            act(w, name, "denounce", target="Ada")
+    act(w, "Ada", "divert")
+    second = w.serial
+    act(w, "Mira", "audit")
+    assert politics.fresh_evidence(w, "Mira", "Ada") == second
+    assert option in plans.alternatives(w, "Mira")
+    assert option not in plans.alternatives(w, "Jon")
+    w.check()

@@ -79,6 +79,11 @@ def alternatives(w: World, n: str) -> dict[str, int]:
                 k != n
                 and k in politics.local(w, p.town)
                 and k not in w.civic.imprisoned
+                and politics.fresh_evidence(w, n, k)
+                and not any(
+                    o.subject == "complaint" and o.respondent == k and n in o.support + o.opposition
+                    for o in w.civic.orders
+                )
                 and w.civic.leaders[p.town]
             ):
                 res["report " + k + " to the chair"] = p.traits.get("honesty", 50) + max(
@@ -406,6 +411,9 @@ def relief_options(w: World, n: str) -> dict[str, int]:
 def evidence(w: World, n: str, choice: str) -> str:
     """A changed menu alone does not reopen a personal commitment."""
     p = w.people[n]
+    if choice.startswith("report "):
+        suspect = choice[7:].removesuffix(" to the chair")
+        return str(politics.fresh_evidence(w, n, suspect))
     if choice == "arrange an inheritance":
         return str(
             (

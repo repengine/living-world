@@ -79,6 +79,12 @@ def eligible(w: World, town: str) -> list[str]:
     return [n for n in w.living() if freight.present(w, town, n)]
 
 
+def fresh_evidence(w: World, witness: str, suspect: str) -> int:
+    """The same incident cannot support consecutive sentences, even via a second witness."""
+    incident = w.civic.suspicion.get(witness, {}).get(suspect, 0)
+    return 0 if incident in w.civic.adjudicated else incident
+
+
 def _office(w: World, town: str, post: str) -> str:
     return w.civic.leaders[town] if post == "chair" else w.economy.markets[town].delegate
 
@@ -453,13 +459,20 @@ def hearing(w: World, o: Hearing) -> None:
     documented = subject in c.records and any(subject in w.people[k].known_docs for k in support)
     granted = backing >= 2 or documented and backing > 0
     consent = chair in residents and chair not in opposition and (chair != w.player or chair in support)
+    incidents = sorted(
+        {
+            incident
+            for k in support
+            if subject == "complaint" and (incident := fresh_evidence(w, k, o.respondent))
+        }
+    )
     vote = w.emit(
         speaker,
         "ballot",
         f"{speaker} witnesses the {subject} vote. {len(support)} for, {len(opposition)} against.",
         town=t,
         public=True,
-        causes=[o.source, *o.evidence],
+        causes=[o.source, *o.evidence, *incidents],
         changes={k: 1 for k in support} | {k: -1 for k in opposition},
     )
     unfunded = False
@@ -548,7 +561,7 @@ def hearing(w: World, o: Hearing) -> None:
         else:
             effect = "The chair has already changed hands."
     elif granted and subject == "complaint":
-        if any(o.respondent in c.suspicion.get(k, {}) for k in residents) and o.respondent in residents:
+        if incidents and o.respondent in residents:
             c.imprisoned[o.respondent] = w.at + DAY
             effect = f"The hearing orders {o.respondent} held for a day."
         else:
@@ -586,6 +599,9 @@ def hearing(w: World, o: Hearing) -> None:
         causes=[vote],
         changes={"support": backing},
     )
+    if o.respondent in residents:
+        for incident in incidents:
+            c.adjudicated[incident] = report
     if unfunded and o.person in w.events[-1].audience:
         p = w.people[o.person]
         remember(p, w.at, report, "unfunded relief", w.events[-1].text, t)
@@ -1040,19 +1056,29 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
                 c.suspicion.setdefault(target, {})[n] = e
                 social.react(w, target, n, "theft", e)
             return True
+        evidence = 0
         if verb == "free":
             if target not in c.imprisoned:
                 raise Invalid("No such prisoner.")
             del c.imprisoned[target]
         else:
-            evidence = c.suspicion.get(n, {}).get(target, 0)
+            evidence = fresh_evidence(w, n, target)
             if not evidence:
-                raise Invalid("You lack evidence for this allegation.")
+                raise Invalid("You lack new evidence for this allegation.")
             if verb == "arrest":
                 c.imprisoned[target] = w.at + DAY
             elif c.leaders[t]:
                 c.suspicion.setdefault(c.leaders[t], {})[target] = evidence
-        w.emit(n, "justice", f"{n} acts to {verb} {target}.", public=True, urgent=target == w.player)
+        source = w.emit(
+            n,
+            "justice",
+            f"{n} acts to {verb} {target}.",
+            public=True,
+            urgent=target == w.player,
+            causes=[evidence],
+        )
+        if verb == "arrest":
+            c.adjudicated[evidence] = source
     elif verb in {"threaten", "raid"}:
         begin(w, n, target or item, verb == "raid")
     else:
