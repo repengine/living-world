@@ -5,10 +5,10 @@ from collections import Counter, defaultdict
 from statistics import median
 
 from ...domain import DAY, Invalid, digest
+from ...infrastructure.inference import InferenceRecord
 from ..model import Event
 from ..reports import journal
 from . import assets, social
-from .inference import InferenceRecord
 from .journal import Ledger
 from .world import World
 

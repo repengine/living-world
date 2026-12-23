@@ -7,7 +7,8 @@ from pathlib import Path
 
 from living_world.domain import content_digest
 from living_world.providers import Unavailable
-from living_world.societies.communities.decisions import (
+from living_world.settings.coast import founding
+from living_world.simulation.decisions import (
     Question,
     Receipt,
     balance,
@@ -16,7 +17,6 @@ from living_world.societies.communities.decisions import (
     request,
     usage,
 )
-from living_world.societies.communities.state import founding
 
 # Opposite evidence for the same two options. Each objective is intentionally testable.
 CASES = [

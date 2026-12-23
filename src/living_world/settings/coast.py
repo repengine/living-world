@@ -1,0 +1,55 @@
+"""The two founding settlements and their recorded starting circumstances."""
+
+from ..domain import ROOT, Rules
+from ..domain.state import DATA, TOWNS, Person, World
+from ..domain.traits import Traits
+
+
+def founding(seed: int = 42, both: bool = True) -> World:
+    """Reuse only the audited names, profiles and household groupings of the old fixture."""
+    towns = list(TOWNS) if both else [TOWNS[0]]
+    w = World(
+        seed=seed,
+        towns=towns,
+        rules=Rules.model_validate_json((ROOT / "rules/core.json").read_bytes()),
+        treasury=dict.fromkeys(towns, 1250),
+        weather=dict.fromkeys(towns, "fair"),
+    )
+    homes = {
+        n: line.split("|")[0]
+        for line in (DATA / "homes.txt").read_text().splitlines()[1:]
+        for n in line.split("|")[1].split()
+    }
+    rows = {
+        r.split("|")[0]: r.split("|")[1:] for r in (DATA / "traits.txt").read_text().splitlines()[1:]
+    }
+    for town, path in zip(towns, ["greyhaven.txt", "alderwick.txt"], strict=False):
+        for row in (DATA / path).read_text().splitlines()[1:]:
+            n, years, job, *_, voice, background, friend, concern = row.split("|")
+            traits, aptitude, pastime, value = rows[n]
+            # Old secrets are reported concerns. No deed or debt exists by virtue of text.
+            w.people[n] = Person(
+                name=n,
+                age=int(years),
+                home=homes[n],
+                work=job,
+                town=town,
+                voice=voice,
+                goal=background.split("wants ")[-1] if "wants " in background else value,
+                traits=dict(zip(Traits.model_fields, map(int, traits.split()), strict=True)),
+                pastime=pastime,
+                protected=[concern],
+                record=[f"My recollection · {background}"],
+            )
+    return w
+
+
+def opening(seed: int = 42, both: bool = True) -> World:
+    from ..simulation import economy, kin, politics
+
+    w = founding(seed, both)
+    kin.initialize(w)
+    economy.initialize(w)
+    politics.initialize(w)
+    w.check()
+    return w

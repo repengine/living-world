@@ -9,21 +9,15 @@ from typing import Protocol, cast
 
 from pydantic import TypeAdapter
 
-from ..domain import Invalid, content_digest, digest
-from ..persistence import Conflict, Database
+from ..domain import Conflict, Invalid, content_digest, digest
+from ..infrastructure.database import SCHEMA as SCHEMA
+from ..infrastructure.database import Database
 from ..providers import Unavailable
 from .engine import Ask, Round
 from .minds import Task, fixture
 from .model import Command, Event, Proposal, Ruling, Society
 from .region.state import Region
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS lines(name TEXT PRIMARY KEY,parent TEXT,base INTEGER);
-CREATE TABLE IF NOT EXISTS frames(line TEXT,rev INTEGER,at INTEGER,state BLOB,cmd TEXT,
- events TEXT,replies TEXT,hash TEXT,PRIMARY KEY(line,rev));
-CREATE TABLE IF NOT EXISTS pending(line TEXT PRIMARY KEY,rev INTEGER,cmd TEXT,paused INTEGER);
-CREATE TABLE IF NOT EXISTS work(line TEXT,rev INTEGER,key TEXT,response TEXT,PRIMARY KEY(line,rev,key));
-"""
 EVENTS = TypeAdapter(list[Event])
 
 

@@ -5,9 +5,9 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from living_world.societies.communities import appeals, decisions
-from living_world.societies.communities.decisions import Question, Receipt, Reply
-from living_world.societies.communities.state import opening
+from living_world.settings.coast import opening
+from living_world.simulation import appeals, decisions
+from living_world.simulation.decisions import Question, Receipt, Reply
 
 
 def study(folder: Path, n: str, observed: bool = False) -> dict[str, object]:

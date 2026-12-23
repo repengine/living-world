@@ -172,13 +172,17 @@ def opening(seed: int = 42, both: bool = True) -> World:
     return w
 
 
-def newcomer(w: World, n: str) -> None:
+def validate_name(w: World, n: str) -> None:
     if (
         not n.isalpha()
         or len(n) > 32
         or n.casefold() in {x.casefold() for x in (*w.people, *w.offices, *w.sites, "Mainland")}
     ):
         raise Invalid("Choose a unique given name")
+
+
+def newcomer(w: World, n: str) -> None:
+    validate_name(w, n)
     w.people[n] = Resident(
         age=25,
         work="traveler",

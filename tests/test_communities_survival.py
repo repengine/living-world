@@ -2,16 +2,9 @@
 
 import pytest
 
-from living_world.societies.communities import (
-    clock,
-    economy,
-    politics,
-    production,
-    provision,
-    survival,
-    water,
-)
-from living_world.societies.communities.state import DAY, H, Invalid, World, opening
+from living_world.domain.state import DAY, H, Invalid, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, economy, politics, production, provision, survival, water
 
 T = "Greyhaven"
 SHOP = T + " market"
@@ -308,7 +301,7 @@ def test_cistern_harvests_only_rain_and_eventually_needs_repair() -> None:
 
 
 def test_storage_and_roof_losses_follow_the_material_balance() -> None:
-    from living_world.societies.communities import shelter
+    from living_world.simulation import shelter
 
     w = opening()
     n = "Vera"

@@ -198,6 +198,9 @@ def test_restart_without_roll(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(Unavailable):
         s.command("sample", Command(key="fight", revision=0, text="fight", target="Iria"))
     second = Store(tmp_path)
+    with pytest.raises(Conflict, match="Resume unfinished work"):
+        second.command("sample", Command(key="other", revision=0, text="look"))
+    assert [job["id"] for job in second.pending()] == ["sample:fight"]
     with monkeypatch.context() as patch:
         patch.setattr(persistence, "play", lambda *args: pytest.fail("re-executed turn"))
         patch.setattr(providers, "invoke", lambda *args: '{"text":"The others stand back."}')

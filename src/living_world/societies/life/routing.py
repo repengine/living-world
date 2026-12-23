@@ -6,14 +6,7 @@ from typing import Literal
 from pydantic import ValidationError
 
 from ...domain import DAY, Invalid, content_digest
-from ...providers import Unavailable
-from ..engine import Ask, propose
-from ..minds import Task
-from ..model import Proposal
-from ..region.state import H
-from . import knowledge, material, people, social
-from .contracts import Intention, Opportunity, Reply, parse_reply
-from .inference import (
+from ...infrastructure.inference import (
     CHOICE_FIRST,
     EVIDENCE_FIRST,
     InferenceRecord,
@@ -21,6 +14,13 @@ from .inference import (
     evidence_first,
     reply_schema,
 )
+from ...providers import Unavailable
+from ..engine import Ask, propose
+from ..minds import Task
+from ..model import Proposal
+from ..region.state import H
+from . import knowledge, material, people, social
+from .contracts import Intention, Opportunity, Reply, parse_reply
 from .world import World
 
 SPEAK = social.SPEECH | {"write"}

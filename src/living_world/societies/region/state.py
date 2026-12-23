@@ -1,11 +1,10 @@
 """Persistent regional state. Only people have intentions."""
 
-from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
 
-from ...domain import DAY, Invalid, Record, Rules
+from ...domain import DAY, ROOT, Invalid, Record, Rules
 from ...mechanics import draw
 from ..model import Memory, Mind, Proposal, Ruling, create
 
@@ -301,7 +300,7 @@ def build(seed: int = 42, both: bool = True) -> Region:
         sites.update(
             dict.fromkeys(["Keep", "Crofts", "Arcade", "Lodge", "Forge", "Hall", "Fair"], TOWN)
         )
-        for row in Path(__file__).with_name("alderwick.txt").read_text().splitlines()[1:]:
+        for row in (ROOT / "settings/greyhaven/alderwick.txt").read_text().splitlines()[1:]:
             n, age, work, home, voice, story, peer, concern = row.split("|")
             v.people[n] = Mind(
                 age=int(age),

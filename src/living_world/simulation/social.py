@@ -1,0 +1,896 @@
+"""Personal responses, attributed reports, invitations and their consequences."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ..domain import Invalid
+from ..domain.invariants import ADULT, FAMILY
+from ..domain.ties import Offer, Report, bond, bounded, remember
+from ..mechanics import draw
+from . import kin
+
+if TYPE_CHECKING:
+    from ..domain.state import World
+
+
+def react(w: World, n: str, other: str, kind: str, event: int) -> None:
+    """Only the named observer updates their own view. No shared opinion pool."""
+    if not event or event > w.serial or other not in w.people or n == other or n not in w.people:
+        raise Invalid("An interpretation needs two people and its evidence")
+    p = w.people[n]
+    b = bond(p, other)
+    if event == b.last:
+        return
+    if b.first_day < 0:
+        b.first_day = w.day
+    routine = (
+        kind in {"care", "aid", "repayment", "teaching"} and b.kind == kind and w.day - b.last_day < 7
+    )
+    b.familiarity = min(100, b.familiarity + 1)
+    b.last, b.last_day, b.kind = event, w.day, kind
+    b.shared += 1
+    p.contacts[other] = w.day
+    if routine:
+        # The record still identifies the last contact. Daily feeding by the same
+        # parent should not create a new obligation or rumour at each meal.
+        return
+    warmth = p.traits.get("empathy", 50) // 20
+    loyalty = p.traits.get("loyalty", 50) // 20
+    pride = p.traits.get("pride", 50) // 20
+    weight = 0
+    if kind in {"aid", "care", "teaching", "repayment", "kept"}:
+        weight = 6 + loyalty
+        b.gratitude = min(100, b.gratitude + 4 + warmth)
+        if kind in {"aid", "care"}:
+            b.obligation = min(100, b.obligation + 1)
+            b.affection = bounded(b.affection + 3 + warmth)
+        if kind == "teaching":
+            b.respect = bounded(b.respect + 6)
+        b.resentment = max(0, b.resentment - 2 - warmth)
+    elif kind in {"harm", "theft", "betrayal", "refusal", "lie"}:
+        weight = -(
+            3 + pride if kind == "refusal" else 14 + pride + (loyalty if kind == "betrayal" else 0)
+        )
+        if kind in {"lie", "betrayal", "theft"}:
+            weight -= p.customs.get("fairness", 50) // 25
+        b.resentment = min(100, b.resentment - weight)
+        b.affection = bounded(b.affection + weight // 2)
+        b.remembered_harm = event
+        if b.hostility_since < 0:
+            b.hostility_since = w.day
+    elif kind == "impeded":
+        # The observer saw an attempt. A disappointed dependent may blame necessity
+        # or still hold a grudge. They do not automatically infer a betrayal.
+        weight = -max(0, pride - warmth)
+        b.resentment = min(100, b.resentment - weight)
+    elif kind in {"work", "visit", "gather"}:
+        # Mere company cannot erase a betrayal or buy unlimited trust.
+        goodwill = 1 + int(p.traits.get("sociability", 50) > 60)
+        if b.affection < 45 and b.resentment < 25:
+            b.affection += goodwill
+        if kind == "work" and b.respect < 40:
+            b.respect += 1
+        if b.trust < 25 and b.resentment < 10:
+            weight = 1
+    b.trust = bounded(b.trust + weight)
+    if not b.resentment:
+        b.hostility_since = -1
+    p.reputation[other] = bounded(p.reputation.get(other, 0) + weight)
+    text = f"I experienced {kind} from {other}."
+    if w.events and w.events[-1].number == event and n in w.events[-1].audience:
+        text = w.events[-1].text
+    remember(p, w.at, event, kind, text, other, milestone=kind in {"theft", "betrayal", "harm"})
+    if kind in {"theft", "harm", "betrayal", "care", "aid", "repayment", "teaching", "kept"}:
+        p.gossip = [
+            *p.gossip,
+            Report(
+                subject=other, kind=kind, source=n, heard=event, origin=event, day=w.day, confidence=100
+            ),
+        ][-8:]
+
+
+def _check_pair(w: World, n: str, k: str) -> None:
+    if not k or k not in w.people or not kin.near(w, n, k) or k in w.civic.imprisoned:
+        raise Invalid("The other person must be here and available")
+
+
+def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
+    if not subject or subject not in w.people or subject in {listener, n}:
+        raise Invalid("Name a third person as the subject")
+    p, q = w.people[n], w.people[listener]
+    claims = [a for a in reversed(p.gossip) if a.subject == subject]
+    if verb == "accuse":
+        # A deliberate unsupported allegation. It never creates a theft or eyewitness.
+        event = w.emit(
+            n, "allegation", f"{n} alleged that {subject} had stolen something.", audience=[n, listener]
+        )
+        a = Report(
+            subject=subject,
+            kind="theft",
+            source=n,
+            heard=event,
+            origin=event,
+            day=w.day,
+            confidence=65,
+            invented=True,
+        )
+        p.gossip = [*p.gossip, a][-8:]
+    else:
+        selected = next(
+            (
+                r
+                for r in claims
+                if (
+                    listener in r.passed and not r.corrected
+                    if verb == "correct"
+                    else listener not in r.passed or r.corrected
+                )
+            ),
+            None,
+        )
+        if selected is None:
+            raise Invalid("No such report available to pass on")
+        a = selected
+        if verb == "correct":
+            if not a.invented:
+                raise Invalid("Only an author can retract their accusation")
+            if not any(r.origin == a.origin and not r.corrected for r in q.gossip):
+                raise Invalid("That accusation is no longer known")
+            a.corrected = w.emit(
+                n,
+                "retraction",
+                f"{n} retracted the accusation against {subject}.",
+                audience=[n, listener],
+                causes=[a.origin],
+            )
+        if a.corrected:
+            prior = next((r for r in q.gossip if r.origin == a.origin and not r.corrected), None)
+            if not prior:
+                raise Invalid("That person has no outstanding version of this claim")
+            correction = w.emit(
+                n,
+                "correction",
+                f"{n} told {listener} that the claim about {subject} was withdrawn.",
+                audience=[n, listener],
+                causes=[a.corrected, prior.heard],
+            )
+            prior.corrected = correction
+            q.reputation[subject] = bounded(q.reputation.get(subject, 0) - prior.weight)
+            if a.invented:
+                react(w, listener, n, "lie", correction)
+            remember(q, w.at, correction, "correction", f"{n} withdrew a claim about {subject}.", n)
+            return
+        if any(r.origin == a.origin for r in q.gossip):
+            raise Invalid("That report is already known")
+        event = w.emit(
+            n,
+            "testimony",
+            f"{n} passed on a report of {a.kind} by {subject}.",
+            audience=[n, listener],
+            causes=[a.heard],
+        )
+    a.passed.append(listener)
+    credibility = q.bonds[n].trust if n in q.bonds else 0
+    confidence = max(0, min(a.confidence - 10, 50 + credibility // 2))
+    weight = confidence // 12 * (-1 if a.kind in {"harm", "theft", "betrayal"} else 1)
+    claim = Report(
+        subject=subject,
+        kind=a.kind,
+        source=n,
+        origin=a.origin,
+        heard=event,
+        day=w.day,
+        confidence=confidence,
+        weight=weight,
+    )
+    q.gossip = [*q.gossip, claim][-8:]
+    q.reputation[subject] = bounded(q.reputation.get(subject, 0) + weight)
+    remember(q, w.at, event, "report", f"{n} reported {a.kind} by {subject}.", n)
+
+
+def _find(w: World, n: str, k: str) -> Offer | None:
+    return next((a for a in w.society.offers if {n, k} == {a.actor, a.target}), None)
+
+
+def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
+    from .production import TASKS
+
+    p, q = w.people[n], w.people[k]
+    if _find(w, n, k) or p.refusal_until.get(k, 0) > w.day:
+        raise Invalid("An existing request or refusal still stands")
+    if kind in FAMILY and not kin.eligible(w, n, k, kind, item):
+        raise Invalid("Not an eligible family arrangement")
+    if kind == "pledge" and (not item or item not in p.inventory and item != "coins"):
+        raise Invalid("Name the promised goods or coins")
+    if kind == "project" and (
+        item not in TASKS.union({"supper"}) - {"home", "guard", "service", "trade", "haul"}
+        or min(p.age, q.age) < 12
+        or units != 1
+    ):
+        raise Invalid("Choose work that both participants can undertake")
+    terms = f"{units} {item}" if kind == "pledge" else item if kind in {"adopt", "project"} else ""
+    if kind == "project" and item == "supper":
+        if not p.inventory.get("grain"):
+            raise Invalid("You need grain to offer a shared supper")
+        terms = f"supper with one grain from {n}, one fuel and cooking by {k}, sharing the food"
+    request = {
+        "adopt": f"asked {k} for permission to adopt {item}",
+        "partner": f"asked {k} to become partners",
+        "family": f"asked {k} to plan for a child",
+        "pledge": f"offered to bring {terms} to {k} within three days of acceptance",
+        "project": f"proposed {terms} with {k} to be finished within three days of acceptance",
+        "gather": f"invited {k} to join a gathering",
+        "visit": f"asked {k} for a visit",
+    }[kind]
+    event = w.emit(
+        n,
+        "invitation",
+        f"{n} {request}. The offer lasts four days.",
+        audience=[n, k],
+        causes=[p.bonds[k].last if k in p.bonds else 0],
+        urgent=True,
+    )
+    w.society.offers.append(
+        Offer(
+            actor=n,
+            target=k,
+            kind=kind,
+            item=item,
+            units=units,
+            event=event,
+            expires=w.day + 4,
+            town=p.town,
+        )
+    )
+
+
+def _ready(w: World, n: str) -> bool:
+    p = w.people[n]
+    return (
+        p.alive
+        and not p.away
+        and p.labor > 0
+        and n not in w.travel
+        and n not in w.civic.imprisoned
+        and n not in w.tasks
+        and n not in w.suspended
+    )
+
+
+def _response(w: World, n: str, k: str, accept: bool) -> None:
+    a = _find(w, n, k)
+    if not a or a.accepted or w.day >= a.expires:
+        raise Invalid("No current invitation")
+    if n == a.actor and not accept:
+        w.society.offers.remove(a)
+        w.emit(
+            n,
+            "withdrawal",
+            f"{n} withdrew the {a.kind} proposal to {k}.",
+            audience=[n, k],
+            causes=[a.event],
+        )
+        return
+    if n != a.target:
+        raise Invalid("Only the invited person can agree")
+    if accept and w.people[n].town != a.town:
+        raise Invalid("This was proposed for a different settlement")
+    if accept and a.kind in FAMILY and not kin.eligible(w, k, n, a.kind, a.item):
+        raise Invalid("Changed circumstances prevent this agreement")
+    suffix = " The work is due in three days." if accept and a.kind in {"project", "pledge"} else ""
+    outcome = "accepted" if accept else "declined"
+    event = w.emit(
+        n,
+        outcome,
+        f"{n} {outcome} {k}'s {a.kind} proposal." + suffix,
+        audience=[n, k],
+        causes=[a.event],
+    )
+    if not accept:
+        w.people[k].refusal_until[n] = w.day + 90
+        w.society.offers.remove(a)
+        react(w, k, n, "refusal", event)
+        return
+    a.accepted = event
+    if a.kind in FAMILY:
+        w.society.offers.remove(a)
+        kin.join(w, a)
+    elif a.kind in {"visit", "gather"}:
+        w.society.offers.remove(a)
+        _meet(w, k, n, a.kind, event)
+    else:
+        a.due = w.day + 3
+        remember(w.people[k], w.at, event, "agreement", f"I owe {a.kind} {a.item} to {n}.", n)
+        remember(w.people[n], w.at, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
+
+
+def _repay(w: World, n: str, k: str, item: str, units: int, source: int = 0) -> None:
+    from ..domain.accounts import transfer
+
+    transfer(w, n, k, item, units)
+    text = f"{n} gave {k} {units} {item}."
+    actor = bond(w.people[n], k)
+    event = w.emit(
+        n,
+        "pledge kept" if source else "aid",
+        text,
+        movement=w.assistance(n, k, item, units),
+        audience=[n, k],
+        causes=[source, actor.last],
+        changes={item: units},
+    )
+    actor.obligation = max(0, actor.obligation - 1)
+    react(w, k, n, "kept" if source else "aid", event)
+    remember(w.people[n], w.at, event, "gift", text, k)
+    if source:
+        w.society.kept += 1
+
+
+def _meet(w: World, n: str, k: str, kind: str, source: int) -> None:
+    people = [n, k]
+    if kind == "gather":
+        for m in w.living():
+            if m in {n, k, w.player} or not _ready(w, m) or not kin.near(w, n, m):
+                continue
+            r = w.people[m]
+            if r.age >= 10 and r.traits.get("sociability", 50) + r.reputation.get(n, 0) > 70:
+                people.append(m)
+                r.labor -= 1
+                if len(people) == 5:
+                    break
+    activity = w.people[n].pastime
+    text = f"{', '.join(people)} met for {activity}."
+    event = w.emit(n, kind, text, audience=people, causes=[source])
+    for x in people:
+        w.people[x].last_exchange = w.day
+        for y in people:
+            if x != y:
+                react(w, x, y, kind, event)
+
+
+def _needs_partner(w: World, n: str) -> bool:
+    """The person's own supplies, price board and alternatives. No read of a neighbor's purse."""
+    p = w.people[n]
+    if not p.hunger or p.inventory.get("food"):
+        return False
+    price = w.economy.markets[p.town].prices.get("food", 1)
+    if w.economy.stock[p.town + " market"]["food"] and p.coins >= price:
+        return False
+    if p.inventory.get("fuel") and any(p.inventory.get(x) for x in ("grain", "fish", "flour")):
+        return False
+    home = w.economy.homes.get(p.home)
+    return not (
+        home
+        and home.pooled
+        and home.town == p.town
+        and w.economy.stock[p.home + " pantry"].get("food", 0)
+    )
+
+
+def _supper(w: World, n: str, a: Offer) -> str:
+    """One grain plus one fuel. Commit supplies only when both contributions are possible."""
+    from ..domain.accounts import transfer
+    from .production import can_work, produce
+
+    donor, cook = a.actor, a.target
+    if not w.people[donor].inventory.get("grain"):
+        raise Invalid("The agreed grain is no longer available")
+    if n == donor:
+        w.people[n].labor -= 1
+        return f"{n} prepared the table and offered a grain ration for the pot."
+    if donor not in a.contributions:
+        raise Invalid("Wait for the grain first")
+    q = w.people[cook]
+    if not q.inventory.get("fuel") or not can_work(w, n) or q.labor < 2:
+        raise Invalid("Cooking needs fuel and two hours")
+    # A transient work account keeps the recipe from using anyone's other goods.
+    pot = "shared supper"
+    w.economy.stock[pot] = {}
+    transfer(w, donor, pot, "grain", 1)
+    transfer(w, cook, pot, "fuel", 1)
+    if not produce(w, cook, "hearth", pot):
+        transfer(w, pot, donor, "grain", 1)
+        transfer(w, pot, cook, "fuel", 1)
+        del w.economy.stock[pot]
+        raise Invalid("No supper could be made")
+    portions = w.economy.stock[pot]["food"]
+    transfer(w, pot, donor, "food", 1)
+    transfer(w, pot, cook, "food", portions - 1)
+    del w.economy.stock[pot]
+    return f"{cook} used one fuel and {donor}'s grain. {donor} got one portion and {cook} got {portions - 1}."
+
+
+def _contribute(w: World, n: str, k: str, verb: str) -> None:
+    from . import economy
+
+    a = _find(w, n, k)
+    if not a or not a.accepted or w.day > a.due or n in a.contributions or a.town != w.people[n].town:
+        raise Invalid("No outstanding joint work")
+    if a.kind == "pledge" and verb == "fulfill" and a.actor == n:
+        _repay(w, n, k, a.item, a.units, a.accepted)
+    elif a.kind == "project" and verb == "contribute":
+        before = w.serial
+        if a.item == "supper":
+            text = _supper(w, n, a)
+        else:
+            if not economy.perform(w, n, "work", a.item, "", 1):
+                raise Invalid("No such productive task")
+            text = f"{n} did {a.item} work on the shared project."
+        a.contributions[n] = w.emit(
+            n,
+            "contribution",
+            text,
+            audience=[n, k],
+            causes=[a.accepted, *a.contributions.values(), *range(before + 1, w.serial + 1)],
+        )
+        if k not in a.contributions:
+            return
+        event = w.emit(
+            n,
+            "joint work",
+            f"{k} and {n} finished their {a.item} project.",
+            audience=[n, k],
+            causes=list(a.contributions.values()),
+        )
+        react(w, k, n, "work", event)
+        react(w, n, k, "work", event)
+        w.society.kept += 1
+        w.society.projects += 1
+    else:
+        raise Invalid("No such commitment")
+    w.society.offers.remove(a)
+
+
+VERBS = {
+    "visit",
+    "gather",
+    "aid",
+    "forgive",
+    "accuse",
+    "correct",
+    "gossip",
+    "pledge",
+    "accept",
+    "decline",
+    "fulfill",
+    "partner",
+    "family",
+    "separate",
+    "adopt",
+    "project",
+    "contribute",
+    "care",
+    "migrate",
+    "host",
+    "shelter",
+    "evacuate",
+    "send",
+    "relocate",
+    "leave",
+    "return",
+    "will",
+    "contest",
+}
+
+
+def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
+    if verb not in VERBS:
+        return False
+    p = w.people[n]
+    if (
+        units <= 0
+        or not p.alive
+        or (verb != "return" and (p.away or n in w.travel or n in w.civic.imprisoned or p.labor < 1))
+    ):
+        raise Invalid("No time or opportunity for that action")
+    if verb in {"host", "shelter", "evacuate", "send", "relocate"}:
+        kin.lodging(w, n, verb, item, target)
+        return True
+    if verb in {"migrate", "leave", "return"}:
+        kin.move(w, n, verb, item, units)
+    elif verb == "contest":
+        kin.contest(w, n, target)
+    else:
+        _check_pair(w, n, target)
+        if verb == "will":
+            kin.bequeath(w, n, target)
+        elif verb == "separate":
+            kin.separate(w, n, target)
+        elif verb == "care":
+            kin.care(w, n, target)
+        elif verb in {"gossip", "accuse", "correct"}:
+            _tell(w, n, target, item, verb)
+        elif verb == "forgive":
+            if target not in p.bonds or not p.bonds[target].resentment:
+                raise Invalid("No outstanding resentment")
+            b = p.bonds[target]
+            event = w.emit(
+                n,
+                "forgave",
+                f"{n} forgave {target}.",
+                audience=[n, target],
+                causes=[b.remembered_harm, b.last],
+            )
+            b.resentment = 0
+            b.hostility_since = -1
+            b.trust = bounded(b.trust + 3)
+            b.last = event
+        elif verb == "aid":
+            _repay(w, n, target, item or "food", units)
+        elif verb in {"fulfill", "contribute"}:
+            _contribute(w, n, target, verb)
+        elif verb in {"accept", "decline"}:
+            _response(w, n, target, verb == "accept")
+        else:
+            _offer(w, n, target, verb, item, units)
+    if verb not in {"care", "contribute", "leave", "return"}:
+        p.labor -= 1
+    return True
+
+
+def _family_interest(w: World, n: str) -> int:
+    p = w.people[n]
+    dependents = sum(w.people[x].alive and w.people[x].age < ADULT for x in p.children)
+    concern = sum(p.debts.values()) - p.coins
+    preference = (
+        p.traits.get("loyalty", 50)
+        + p.traits.get("empathy", 50)
+        + p.customs.get("care", 50)
+        - p.traits.get("independence", 50)
+    ) // 5
+    return (
+        40
+        + preference
+        - 19 * dependents
+        - 20 * int(concern > 20)
+        - p.grief
+        - 20 * p.hunger
+        - 12 * int(p.age < 21)
+        - 30 * int(p.age > 53)
+    )
+
+
+def _willing(w: World, a: Offer) -> bool:
+    """Evaluate an invitation from the listener's point of view at response time."""
+    p = w.people[a.target]
+    k = a.actor
+    b = p.bonds.get(k)
+    goodwill = (b.trust + b.affection - b.resentment if b else 0) + p.reputation.get(k, 0)
+    if p.danger_since >= 0 or p.town != a.town:
+        return False
+    if a.kind == "project" and a.item == "supper":
+        # A public price and one's own hunger can outweigh a finite personal grudge.
+        return bool(
+            p.inventory.get("fuel")
+            and (goodwill >= 10 or _needs_partner(w, p.name) and goodwill + min(100, p.hunger * 30) > 0)
+        )
+    if goodwill < -12:
+        return False
+    if a.kind in FAMILY:
+        if not kin.eligible(w, k, p.name, a.kind, a.item):
+            return False
+        if a.kind == "partner":
+            return (
+                p.court_after <= w.day
+                and p.grief < 25
+                and b is not None
+                and b.familiarity >= 4
+                and w.day - b.first_day >= 90
+                and goodwill + p.traits.get("loyalty", 50) // 5 >= 13
+                and abs(p.age - w.people[k].age) <= 17
+            )
+        if a.kind == "family":
+            return _family_interest(w, p.name) > 0 and goodwill >= 8
+        child = w.people[a.item]
+        return (
+            child.guardian == p.name
+            and goodwill >= 20
+            and (p.age > 60 or p.health < 50 or p.hunger > 0 or p.partner == k)
+        )
+    if a.kind == "pledge":
+        return True
+    if a.kind == "project":
+        return (
+            p.skills.get(a.item, 0) > 0
+            or p.traits.get("curiosity", 50) > 50
+            or goodwill + p.customs.get("sharing", 50) >= 60
+        )
+    return p.traits.get("sociability", 50) + goodwill >= 20 and p.hunger < 3
+
+
+def _outstanding(w: World) -> None:
+    for a in list(w.society.offers):
+        n, k = a.actor, a.target
+        if not a.accepted:
+            if w.day >= a.expires:
+                w.society.offers.remove(a)
+                w.emit(
+                    n,
+                    "expired",
+                    f"The {a.kind} invitation from {n} to {k} lapsed.",
+                    audience=[n, k],
+                    causes=[a.event],
+                )
+            elif k != w.player and _ready(w, k) and kin.near(w, n, k) and n not in w.civic.imprisoned:
+                perform(w, k, "accept" if _willing(w, a) else "decline", "", n, 1)
+            continue
+        participants = [n, k] if a.kind == "project" else [n]
+        if w.day > a.due:
+            w.society.broken += 1
+            w.society.offers.remove(a)
+            event = w.emit(
+                n,
+                "broken commitment",
+                f"The {a.kind} between {n} and {k} went unfulfilled.",
+                audience=[n, k],
+                causes=[a.accepted, *a.contributions.values(), *a.impediments.values()],
+                urgent=True,
+            )
+            for person in participants:
+                if a.kind == "project":
+                    w.people[person].retry_work[a.item] = w.day + 30
+                if person not in a.contributions:
+                    react(
+                        w,
+                        k if person == n else n,
+                        person,
+                        "impeded" if person in a.impediments else "betrayal",
+                        event,
+                    )
+            continue
+        for person in participants:
+            if (
+                person == w.player
+                or not _ready(w, person)
+                or person in a.contributions
+                or not kin.near(w, n, k)
+            ):
+                continue
+            recipient = k if person == n else n
+            if (b := w.people[person].bonds.get(recipient)) and b.resentment > 35:
+                continue
+            try:
+                perform(w, person, "contribute" if a.kind == "project" else "fulfill", "", recipient, 1)
+            except Invalid as exc:
+                if person not in a.impediments:
+                    a.impediments[person] = w.emit(
+                        person,
+                        "impediment",
+                        f"{person} tried to keep their {a.kind}. {exc}",
+                        audience=[n, k],
+                        causes=[a.accepted],
+                    )
+
+
+def _initiative(w: World, n: str, circle: list[str]) -> None:
+    """A periodic opportunity. Hunger, duty, unresolved injury and taste can all displace it."""
+    p = w.people[n]
+    neighbors = [k for k in circle if k != n and k not in w.civic.imprisoned]
+    if not neighbors:
+        return
+    contact = p.traits.get("sociability", 50)
+    if (
+        p.inventory.get("grain")
+        and p.retry_work.get("supper", 0) <= w.day
+        and _needs_partner(w, n)
+        and not any(a.actor == n and a.item == "supper" for a in w.society.offers)
+    ):
+        known = [
+            k
+            for k in neighbors
+            if w.people[k].age >= 12
+            and (p.home == w.people[k].home or k in p.bonds)
+            and not _find(w, n, k)
+            and p.refusal_until.get(k, 0) <= w.day
+            and p.reputation.get(k, 0) + min(100, p.hunger * 30) > 0
+        ]
+        if known:
+            partner = max(known, key=lambda k: p.reputation.get(k, 0))
+            perform(w, n, "project", "supper", partner, 1)
+            return
+    for k in neighbors:
+        q = w.people[k]
+        if q.home != p.home and k not in p.bonds:
+            continue
+        b = p.bonds.get(k)
+        obligation = b.obligation if b else 0
+        benefit = (
+            p.customs.get("sharing", 50)
+            + p.traits.get("empathy", 50)
+            + p.reputation.get(k, 0)
+            + 15 * obligation
+        )
+        if (
+            q.home == p.home
+            and q.hunger > 0
+            and not p.hunger
+            and p.inventory.get("food", 0) >= 2
+            and benefit >= 85
+        ):
+            perform(w, n, "aid", "food", k, 1)
+            return
+        if (
+            b
+            and b.resentment
+            and w.day - b.last_day >= 30
+            and b.gratitude + p.traits.get("empathy", 50) > b.resentment + p.traits.get("pride", 50)
+        ):
+            perform(w, n, "forgive", "", k, 1)
+            return
+    if p.hunger >= 2 or p.grief >= 30:
+        return
+    if p.partner and p.partner in neighbors:
+        b = p.bonds.get(p.partner)
+        if (
+            b
+            and b.trust > 25
+            and p.refusal_until.get(p.partner, 0) <= w.day
+            and not _find(w, n, p.partner)
+        ):
+            for ward in w.people[p.partner].children:
+                if kin.eligible(w, n, p.partner, "adopt", ward) and p.traits.get("empathy", 50) > 65:
+                    perform(w, n, "adopt", ward, p.partner, 1)
+                    return
+        if b and b.resentment > 35 and b.hostility_since >= 0 and w.day - b.hostility_since >= 30:
+            perform(w, n, "separate", "", p.partner, 1)
+            return
+        if (
+            kin.eligible(w, n, p.partner, "family")
+            and _family_interest(w, n) > 0
+            and p.refusal_until.get(p.partner, 0) <= w.day
+            and not _find(w, n, p.partner)
+            and draw(w, "family plans", 100) <= _family_interest(w, n)
+        ):
+            perform(w, n, "family", "", p.partner, 1)
+            return
+    available = [
+        k
+        for k in neighbors
+        if w.people[k].age >= 12
+        and p.refusal_until.get(k, 0) <= w.day
+        and not _find(w, n, k)
+        and p.reputation.get(k, 0) >= -10
+    ]
+    if not available:
+        return
+    if p.age >= ADULT and not p.partner and p.court_after <= w.day:
+        partners = [
+            k
+            for k in available
+            if k in p.bonds
+            and p.bonds[k].familiarity >= 4
+            and w.day - p.bonds[k].first_day >= 120
+            and p.bonds[k].affection >= 2
+            and kin.eligible(w, n, k, "partner")
+            and abs(w.people[k].age - p.age) <= 14
+        ]
+        if partners and p.traits.get("independence", 50) < 90:
+
+            def appeal(k: str) -> int:
+                q = w.people[k]
+                return (
+                    p.bonds[k].affection
+                    + p.reputation.get(k, 0)
+                    + int(p.gestates != q.gestates) * 15
+                    - abs(p.age - q.age)
+                )
+
+            perform(w, n, "partner", "", max(partners, key=appeal), 1)
+            return
+    if contact < 20 and not p.bonds:
+        return
+    # A small sample of the local company avoids comparing every life to a global optimum.
+    start = draw(w, "visiting", len(available)) - 1
+    sample = (available[start:] + available[:start])[:5]
+
+    def interest(k: str) -> int:
+        q = w.people[k]
+        prior = p.bonds.get(k)
+        return (
+            int(p.home == q.home) * 5
+            + int(p.pastime == q.pastime) * 6
+            + int(p.work == q.work) * 5
+            + int(p.gestates != q.gestates and not p.partner and not q.partner) * 9
+            + int(abs(p.age - q.age) <= 10) * 6
+            + p.reputation.get(k, 0) // 4
+            - int(bool(prior and w.day - prior.last_day < 30)) * 10
+        )
+
+    k = max(sample, key=interest)
+    if p.gossip and p.traits.get("sociability", 50) > 45 and w.day - p.last_exchange < 30:
+        for r in reversed(p.gossip):
+            if (
+                k == r.subject
+                or not r.corrected
+                and (k in r.passed or r.confidence <= 25)
+                or w.day - r.day > 60
+            ):
+                continue
+            try:
+                perform(w, n, "gossip", r.subject, k, 1)
+            except Invalid:
+                continue
+            return
+    from .production import plot_for
+
+    if (
+        p.age >= ADULT
+        and p.skills.get("till", 0)
+        and p.labor >= 2
+        and p.retry_work.get("till", 0) <= w.day
+        and w.season in {"summer", "autumn"}
+        and (available_plot := plot_for(w, n))
+        and available_plot[1].sown
+    ):
+        perform(w, n, "project", "till", k, 1)
+    elif (
+        w.people[k].home == p.home
+        and (
+            w.people[k].hunger
+            or (
+                p.customs.get("care", 50) >= 55
+                and any(
+                    w.people[child].alive and w.people[child].guardian == n and w.people[child].age < 8
+                    for child in p.children
+                )
+            )
+        )
+        and p.inventory.get("food", 0) < 2
+        and p.retry_work.get("gather", 0) <= w.day
+        and p.labor >= 2
+        and w.economy.land[p.town].resources["wild"].stock >= 64
+    ):
+        perform(w, n, "project", "gather", k, 1)
+    elif (
+        w.people[k].home == p.home
+        and w.people[k].hunger
+        and p.inventory.get("food", 0) > 1
+        and p.customs.get("sharing", 50) > 50
+    ):
+        perform(w, n, "pledge", "food", k, 1)
+    elif p.last_exchange + 10 < w.day and contact >= 20:
+        perform(w, n, "gather" if contact >= 70 and w.day - p.last_exchange > 60 else "visit", "", k, 1)
+
+
+def daily(w: World) -> None:
+    if w.society.last_social == w.day:
+        return
+    w.society.last_social = w.day
+    _outstanding(w)
+    circles: dict[str, list[str]] = {t: [] for t in w.towns}
+    for n in w.living():
+        if n not in w.travel and n not in w.civic.imprisoned:
+            circles[w.people[n].town].append(n)
+    for circle in circles.values():
+        for n in circle:
+            p = w.people[n]
+            if p.care_day == w.day:
+                continue
+            if (
+                p.danger_since >= 0
+                or p.sick_until > w.day
+                or (p.age >= 70 and (w.day - p.born) % 15 == 0)
+            ):
+                for helper in circle:
+                    q = w.people[helper]
+                    if (
+                        helper in {n, w.player}
+                        or not _ready(w, helper)
+                        or q.age < 12
+                        or q.home != p.home
+                        and helper not in p.parents
+                        and helper not in p.children
+                        and helper != p.partner
+                    ):
+                        continue
+                    if q.customs.get("care", 50) + q.reputation.get(n, 0) >= 40:
+                        perform(w, helper, "care", "", n, 1)
+                        break
+        for n in circle:
+            p = w.people[n]
+            if n == w.player or p.age < 12 or not _ready(w, n):
+                continue
+            interval = max(10, 48 - p.traits.get("sociability", 50) // 3)
+            if p.hunger >= 2 and p.inventory.get("grain") or (w.day - p.born) % interval == 0:
+                _initiative(w, n, circle)

@@ -6,8 +6,9 @@ from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor
 
 from living_world.domain import DAY, digest
-from living_world.societies.communities import clock
-from living_world.societies.communities.state import World, opening
+from living_world.domain.state import World
+from living_world.settings.coast import opening
+from living_world.simulation import clock
 
 
 class Losses:

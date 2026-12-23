@@ -1,6 +1,5 @@
 """Data carried by a branch. Time is seconds since local midnight on day one."""
 
-from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -181,7 +180,7 @@ def create(scenario: str = "village", seed: int = 42) -> Society:
     station = scenario == "station"
     homes = ["Boats", "Yard", "Fields", "Exchange", "Inn", "Chapel"]
     people: dict[str, Mind] = {}
-    rows = Path(__file__).with_name("greyhaven.txt").read_text().splitlines()[1:]
+    rows = (ROOT / "settings/greyhaven/greyhaven.txt").read_text().splitlines()[1:]
     for i in range(100 if scenario == "town" else 30):
         name, age, work, voice, story, contact, concern = rows[i % 30].split("|")
         suffix = f" {i // 30 + 1}" if i >= 30 else ""

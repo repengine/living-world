@@ -6,10 +6,11 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from living_world.societies.communities import appeals, decisions, freight, politics
-from living_world.societies.communities.decisions import Question, Receipt, Reply
-from living_world.societies.communities.state import DAY, opening
-from living_world.societies.communities.ties import remember
+from living_world.domain.state import DAY
+from living_world.domain.ties import remember
+from living_world.settings.coast import opening
+from living_world.simulation import appeals, decisions, freight, politics
+from living_world.simulation.decisions import Question, Receipt, Reply
 
 CASES = {
     "paid": ("What can I learn about supplies?", "Has the grain shipment arrived?", "cannot confirm"),

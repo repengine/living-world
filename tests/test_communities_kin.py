@@ -2,11 +2,13 @@
 
 import pytest
 
-from living_world.societies.communities import kin, social
-from living_world.societies.communities.accounts import totals
-from living_world.societies.communities.clock import advance, travel
-from living_world.societies.communities.state import DAY, YEAR, Invalid, World, opening
-from living_world.societies.communities.ties import bond
+from living_world.domain.accounts import totals
+from living_world.domain.invariants import check_kin
+from living_world.domain.state import DAY, YEAR, Invalid, World
+from living_world.domain.ties import bond
+from living_world.settings.coast import opening
+from living_world.simulation import kin, social
+from living_world.simulation.clock import advance, travel
 
 
 def _accept(w: World, n: str, k: str, kind: str, item: str = "") -> None:
@@ -68,7 +70,7 @@ def test_family_consent_birth_and_next_generation() -> None:
     assert grandchild.generation == 2
     assert child.origin in w.events[grandchild.origin - 1].causes
     assert kin.related(w, p.name, grandchild.name)
-    kin.check(w)
+    check_kin(w)
 
 
 def test_withdrawal_and_competing_partners() -> None:
@@ -269,22 +271,22 @@ def test_invalid_checkpoints() -> None:
     p = w.people["Iona"]
     p.partner = ""
     with pytest.raises(Invalid):
-        kin.check(w)
+        check_kin(w)
     p.partner = "Ewan"
     p.guardian = p.name
     with pytest.raises(Invalid):
-        kin.check(w)
+        check_kin(w)
     p.guardian = ""
     _accept(w, "Alys", "Ruan", "partner")
     _accept(w, "Alys", "Ruan", "family")
     w.people["Alys"].gestates = False
     with pytest.raises(Invalid):
-        kin.check(w)
+        check_kin(w)
     w.people["Alys"].gestates = True
     social.perform(w, "Ewan", "visit", "", "Jon", 1)
     w.society.offers.append(w.society.offers[0])
     with pytest.raises(Invalid):
-        kin.check(w)
+        check_kin(w)
 
 
 def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() -> None:
@@ -351,7 +353,7 @@ def test_offline_away_route_and_unknown_claims() -> None:
     kin.death(w, "Ewan", "old age")
     w.society.probate["Ewan"].event = w.serial + 1
     with pytest.raises(Invalid):
-        kin.check(w)
+        check_kin(w)
 
 
 def test_guardianship_remains_part_of_family_history_after_adulthood() -> None:

@@ -2,8 +2,10 @@
 
 import pytest
 
-from living_world.societies.communities import accounts, economy, freight, kin, politics
-from living_world.societies.communities.state import DAY, Invalid, founding, opening
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Invalid
+from living_world.settings.coast import founding, opening
+from living_world.simulation import economy, freight, kin, politics
 
 T = "Greyhaven"
 S = T + " market"
@@ -99,7 +101,7 @@ def test_three_separate_purses() -> None:
 
 
 def test_reconsider_before_exhaustion_and_distinguish_wait_from_no_call() -> None:
-    from living_world.societies.communities import decisions, plans
+    from living_world.simulation import decisions, plans
 
     w = opening()
     w.local, w.model = True, decisions.MODEL
@@ -127,7 +129,7 @@ def test_reconsider_before_exhaustion_and_distinguish_wait_from_no_call() -> Non
 
 
 def test_ordinary_policy_reaches_relief_and_orders_settle() -> None:
-    from living_world.societies.communities import clock, decisions, plans
+    from living_world.simulation import clock, decisions, plans
 
     w = opening()
     e = w.economy
@@ -147,7 +149,7 @@ def test_ordinary_policy_reaches_relief_and_orders_settle() -> None:
 
 
 def test_will_deferral_depends_on_own_evidence() -> None:
-    from living_world.societies.communities import decisions, plans
+    from living_world.simulation import decisions, plans
 
     w = opening()
     w.local, w.model = True, decisions.MODEL
@@ -203,7 +205,7 @@ def test_expired_or_unavailable_buyer_cannot_be_charged() -> None:
 
 
 def test_field_worker_can_spare_water_at_the_cost_of_growth() -> None:
-    from living_world.societies.communities import production
+    from living_world.simulation import production
 
     w = opening()
     n = "Jon"
@@ -229,8 +231,8 @@ def test_field_worker_can_spare_water_at_the_cost_of_growth() -> None:
 
 
 def test_repair_is_possible_without_already_owning_parts() -> None:
-    from living_world.societies.communities import plans, production
-    from living_world.societies.communities.resources import Waterworks
+    from living_world.domain.resources import Waterworks
+    from living_world.simulation import plans, production
 
     w = opening()
     n = "Mira"
@@ -252,7 +254,7 @@ def test_repair_is_possible_without_already_owning_parts() -> None:
 
 
 def test_surplus_promise_requires_an_available_and_willing_delegate() -> None:
-    from living_world.societies.communities import provision
+    from living_world.simulation import provision
 
     w = opening()
     e = w.economy
@@ -296,7 +298,7 @@ def test_an_instructor_can_pass_on_a_method_and_a_level_in_one_lesson() -> None:
 
 
 def test_spoken_answers_do_not_create_orders_or_reveal_another_conversation() -> None:
-    from living_world.societies.communities import appeals, decisions
+    from living_world.simulation import appeals, decisions
 
     w = opening()
     w.local, w.model = True, decisions.MODEL

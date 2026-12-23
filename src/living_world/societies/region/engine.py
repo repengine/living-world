@@ -233,6 +233,8 @@ class Session(Life):
     def player(self, cmd: Command) -> None:
         w = self.w
         n = cmd.actor or w.player
+        if n in w.people and not w.people[n].alive:
+            raise Invalid("Choose a living resident")
         if cmd.kind == "enter" and not w.player:
             if n not in w.people:
                 if not n.isalpha():

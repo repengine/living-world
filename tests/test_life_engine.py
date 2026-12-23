@@ -6,11 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from living_world.domain import DAY, Invalid, digest
+from living_world.infrastructure.inference import InferenceRecord, Local
 from living_world.providers import Unavailable
 from living_world.societies.life import activities, play
 from living_world.societies.life.contracts import Intention, Opportunity, Reply, parse_reply
 from living_world.societies.life.engine import Clock, order, resolve
-from living_world.societies.life.inference import InferenceRecord, Local
 from living_world.societies.life.journal import Ledger, forbid
 from living_world.societies.life.report import compare, repetition, report
 from living_world.societies.life.routing import REMOTE, Answer, Job, decision, job, provider
@@ -158,6 +158,8 @@ def test_player_absence_and_mortality(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
     db.start("origin", opening())
     db.enter("origin", "native", actor="Ruan")
+    with pytest.raises(Invalid, match="unique"):
+        db.enter("origin", "visitor", visitor="ada")
     db.enter("origin", "visitor", visitor="June")
     with pytest.raises(Invalid):
         db.enter("native", "another", actor="Ruan")
@@ -322,8 +324,8 @@ def test_preserve_evidence_prompt_on_replay(tmp_path: Path) -> None:
 
 
 def test_response_protocol_follows_received_words() -> None:
+    from living_world.infrastructure.inference import CHOICE_FIRST, EVIDENCE_FIRST
     from living_world.societies.life import social
-    from living_world.societies.life.inference import CHOICE_FIRST, EVIDENCE_FIRST
 
     w = routed()
     local = Local(adaptive=True)

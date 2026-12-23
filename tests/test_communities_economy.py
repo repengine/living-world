@@ -2,16 +2,11 @@
 
 import pytest
 
-from living_world.societies.communities import (
-    accounts,
-    clock,
-    economy,
-    exchange,
-    freight,
-    production,
-    provision,
-)
-from living_world.societies.communities.state import DAY, TOWNS, Invalid, World, opening
+from living_world.domain import accounts
+from living_world.domain.invariants import check_economy
+from living_world.domain.state import DAY, TOWNS, Invalid, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, economy, exchange, freight, production, provision
 
 COAST, TOWN = TOWNS
 SHOP = COAST + " market"
@@ -386,23 +381,23 @@ def test_check_rejects_impossible_checkpoints_and_balances() -> None:
     w = opening()
     w.people["Jon"].inventory["food"] += 1
     with pytest.raises(Invalid, match="Unbalanced"):
-        economy.check(w)
+        check_economy(w)
     w.people["Jon"].inventory["food"] -= 1
     w.people["Jon"].arrears += 1
     with pytest.raises(Invalid, match="outstanding wages"):
-        economy.check(w)
+        check_economy(w)
     w.people["Jon"].arrears -= 1
     w.economy.land[COAST].resources["water"].stock += 1
     with pytest.raises(Invalid, match="reserve"):
-        economy.check(w)
+        check_economy(w)
     w.economy.land[COAST].resources["water"].stock -= 1
     w.economy.fields["Jon plot"].strips += 100
     with pytest.raises(Invalid, match="Land"):
-        economy.check(w)
+        check_economy(w)
     w.economy.fields["Jon plot"].strips -= 100
     w.economy.assets["Jon plough"].condition = 100
     with pytest.raises(Invalid, match="tool"):
-        economy.check(w)
+        check_economy(w)
 
 
 def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
@@ -434,7 +429,7 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     economy.endow(w, child, 0, {"grain": 1})
     provision.household_recourse(w, child, 1, [child])
     assert e.markets[COAST].fallback["grain barter"]
-    economy.check(w)
+    check_economy(w)
 
 
 def test_protected_seed_stocks_and_private_crops() -> None:
@@ -451,7 +446,7 @@ def test_protected_seed_stocks_and_private_crops() -> None:
     w.at = 366 * DAY
     assert production.produce(w, "Vera", "till", SHOP, requested="Vera plot")
     assert f.sown and e.stock[COAST + " seed"]["grain"] < saved
-    economy.check(w)
+    check_economy(w)
 
 
 def test_estate_transfers_unpaid_work_and_cancels_self_claims() -> None:
@@ -469,7 +464,7 @@ def test_estate_transfers_unpaid_work_and_cancels_self_claims() -> None:
     assert e.lapsed == {"Jon": 3, "Vera": 1}
     economy.inherit(w, "Vera", "")
     assert not w.people["Vera"].arrears and not w.people["Ruan"].arrears
-    economy.check(w)
+    check_economy(w)
 
 
 def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> None:
@@ -490,11 +485,11 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> 
     w.player = guardian
     provision.household_recourse(w, child, 1, [child])
     assert e.in_kind[guardian] == 2 and w.people[guardian].arrears == 6
-    economy.check(w)
+    check_economy(w)
 
 
 def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
-    from living_world.societies.communities import shelter
+    from living_world.simulation import shelter
 
     w = opening()
     w.player = "Jon"
@@ -538,7 +533,7 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
 
 
 def test_older_edition_omits_roofs_and_disallows_repair() -> None:
-    from living_world.societies.communities import shelter
+    from living_world.simulation import shelter
 
     w = opening()
     w.edition = "E1"
@@ -552,9 +547,9 @@ def test_older_edition_omits_roofs_and_disallows_repair() -> None:
 
 
 def test_shelter_condition_and_patching_are_available_in_play() -> None:
-    from living_world.societies.communities import play
-    from living_world.societies.communities.decisions import disabled
-    from living_world.societies.communities.state import Command, H
+    from living_world.domain.state import Command, H
+    from living_world.simulation import play
+    from living_world.simulation.decisions import disabled
 
     w = opening()
     play.enter(w, "Jon", "")

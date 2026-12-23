@@ -2,9 +2,11 @@
 
 import pytest
 
-from living_world.societies.communities import accounts, appeals, clock, freight, kin, politics, social
-from living_world.societies.communities.state import DAY, H, Invalid, World, opening
-from living_world.societies.communities.ties import bond
+from living_world.domain import accounts
+from living_world.domain.state import DAY, H, Invalid, World
+from living_world.domain.ties import bond
+from living_world.settings.coast import opening
+from living_world.simulation import appeals, clock, freight, kin, politics, social
 
 
 def vote(w: World, n: str, subject: str, target: str = "") -> None:
@@ -595,7 +597,7 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
 
 
 def test_cash_failure_reopens_food_request_and_expires_at_next_levy() -> None:
-    from living_world.societies.communities import plans
+    from living_world.simulation import plans
 
     w = opening()
     p = w.people["Alys"]

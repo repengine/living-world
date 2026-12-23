@@ -8,11 +8,12 @@ from unittest.mock import Mock
 import pytest
 from pydantic import ValidationError
 
+from living_world.infrastructure import inference
+from living_world.infrastructure.inference import InferenceRecord, Local, reply_schema
 from living_world.providers import Unavailable
 from living_world.societies.life import benchmark as bench
-from living_world.societies.life import inference, training
+from living_world.societies.life import training
 from living_world.societies.life.contracts import Reply, parse_reply
-from living_world.societies.life.inference import InferenceRecord, Local, reply_schema
 
 
 def completion(choice: int, words: str = "") -> InferenceRecord:

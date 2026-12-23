@@ -1,8 +1,10 @@
 import pytest
 
-from living_world.societies.communities import accounts, appeals, clock, plans, play, politics
-from living_world.societies.communities.decisions import disabled
-from living_world.societies.communities.state import DAY, Command, H, Invalid, World, opening
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Command, H, Invalid, World
+from living_world.settings.coast import opening
+from living_world.simulation import appeals, clock, plans, play, politics
+from living_world.simulation.decisions import disabled
 
 
 def act(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
@@ -235,7 +237,7 @@ def test_roof_time_and_outside_reach() -> None:
 
 
 def test_water_reserve_cost_and_consent() -> None:
-    from living_world.societies.communities import production
+    from living_world.simulation import production
 
     w = opening()
     # Hold the chair in both branches. An autonomous Ada could reverse open use
@@ -298,7 +300,7 @@ def test_armed_column_alternatives_in_player_time(choice: str) -> None:
 
 
 def test_grain_import_needs_signature_stock_time_and_money() -> None:
-    from living_world.societies.communities import freight
+    from living_world.simulation import freight
 
     w = opening()
     play.enter(w, "Mira", "")

@@ -493,3 +493,14 @@ def test_regional_stress_variants() -> None:
     advance(s, 22 * H)
     assert w.people["Hugh"].completed_work
     w.check()
+
+
+def test_no_deceased_viewpoint() -> None:
+    w = build()
+    w.people["Ewan"].alive = False
+    session = Session(w)
+    with pytest.raises(Invalid, match="living resident"):
+        session.step(Command(kind="enter", actor="Ewan"))
+    assert not bool(w.player)
+    session.step(Command(kind="enter", actor="Bess"))
+    assert w.player == "Bess"

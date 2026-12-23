@@ -5,8 +5,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from living_world.societies.communities.journal import Ledger
-from living_world.societies.communities.state import DAY, Event, World
+from living_world.application.journal import Ledger
+from living_world.domain.state import DAY, Event, World
 
 
 class Assistance:

@@ -3,27 +3,14 @@ from pathlib import Path
 
 import pytest
 
+from living_world.application.journal import Ledger
+from living_world.domain.state import DAY, Command, Conflict, H, Invalid, World
+from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.providers import Unavailable
-from living_world.societies.communities import appeals, clock, decisions, kin, play
-from living_world.societies.communities.__main__ import main
-from living_world.societies.communities.decisions import (
-    MODEL,
-    Question,
-    Receipt,
-    Reply,
-    disabled,
-)
-from living_world.societies.communities.journal import Ledger
-from living_world.societies.communities.state import (
-    DAY,
-    Command,
-    Conflict,
-    H,
-    Invalid,
-    World,
-    opening,
-)
-from living_world.societies.life.inference import STANDARD, InferenceRecord
+from living_world.research.__main__ import main
+from living_world.settings.coast import opening
+from living_world.simulation import appeals, clock, decisions, kin, play
+from living_world.simulation.decisions import MODEL, Question, Receipt, Reply, disabled
 
 
 def response(q: Question) -> Receipt:
@@ -308,7 +295,7 @@ def test_personal_speech_over_real_open_events() -> None:
     play.enter(w, "Hale", "")
     w.local = True
     w.model = MODEL
-    from living_world.societies.communities import politics, social
+    from living_world.simulation import politics, social
 
     politics.petition(w, "Mira", "road", "Ada")
     politics.petition(w, "Odo", "relief", "Hugh")
@@ -330,7 +317,7 @@ def test_personal_speech_over_real_open_events() -> None:
 
 
 def test_local_recall_stays_with_witnesses_and_replays(tmp_path: Path) -> None:
-    from living_world.societies.communities.ties import remember
+    from living_world.domain.ties import remember
 
     w = opening()
     w.model, w.local = MODEL, True
@@ -375,7 +362,8 @@ def test_local_recall_stays_with_witnesses_and_replays(tmp_path: Path) -> None:
 
 
 def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -> None:
-    from living_world.societies.communities import accounts, plans
+    from living_world.domain import accounts
+    from living_world.simulation import plans
 
     w = opening()
     w.local, w.model = True, decisions.MODEL

@@ -2,11 +2,12 @@
 
 import pytest
 
-from living_world.societies.communities import kin, social
-from living_world.societies.communities.accounts import totals, transfer
-from living_world.societies.communities.production import withdraw
-from living_world.societies.communities.state import DAY, Invalid, World, opening
-from living_world.societies.communities.ties import bond
+from living_world.domain.accounts import totals, transfer
+from living_world.domain.state import DAY, Invalid, World
+from living_world.domain.ties import bond
+from living_world.settings.coast import opening
+from living_world.simulation import kin, social
+from living_world.simulation.production import withdraw
 
 
 def _days(w: World, days: int) -> None:
@@ -18,7 +19,7 @@ def _days(w: World, days: int) -> None:
         kin.daily(w)
         social.daily(w)
         if w.travel:
-            from living_world.societies.communities.clock import advance
+            from living_world.simulation.clock import advance
 
             advance(w, max(w.travel.values()))
         w.check()

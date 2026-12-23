@@ -5,9 +5,11 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
-from living_world.societies.communities import accounts, clock, play
-from living_world.societies.communities.decisions import disabled
-from living_world.societies.communities.state import DAY, Command, Event, World, opening
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Command, Event, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, play
+from living_world.simulation.decisions import disabled
 
 
 @dataclass

@@ -10,8 +10,9 @@ from unittest.mock import patch
 
 from community_trials import control
 
-from living_world.societies.communities import provision
-from living_world.societies.communities.state import World, opening
+from living_world.domain.state import World
+from living_world.settings.coast import opening
+from living_world.simulation import provision
 
 DAYS = 18250
 

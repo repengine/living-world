@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from living_world.societies.life.inference import LARGE, SMALL, STANDARD, WEIGHTS
+from living_world.infrastructure.inference import LARGE, SMALL, STANDARD, WEIGHTS
 
 CANDIDATES = {
     "1.5": (

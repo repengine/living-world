@@ -9,11 +9,23 @@ import sys
 import tempfile
 import zlib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from living_world.domain import DAY, digest
-from living_world.societies.communities import clock, freight, politics
-from living_world.societies.communities.journal import checksum
-from living_world.societies.communities.state import World
+if TYPE_CHECKING:
+    from living_world.application.journal import checksum
+    from living_world.domain import DAY, digest
+    from living_world.domain.state import World
+    from living_world.simulation import clock, freight, politics
+
+elif "--worker" in sys.argv:
+    # This process has only the historical source tree on PYTHONPATH.
+    from importlib import import_module
+
+    old = "living_world.societies.communities."
+    clock, freight, politics = (import_module(old + name) for name in ("clock", "freight", "politics"))
+    checksum = import_module(old + "journal").checksum
+    World = import_module(old + "state").World
+    from living_world.domain import DAY, digest
 
 ARMS = ("base", "trade", "pledge", "water", "grain", "both")
 

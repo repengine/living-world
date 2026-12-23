@@ -6,8 +6,8 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
-from living_world.societies.communities.journal import EVENTS, Ledger
-from living_world.societies.communities.state import Event
+from living_world.application.journal import EVENTS, Ledger
+from living_world.domain.state import Event
 
 
 def performance(choice: Event, row: list[Event]) -> str:

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from ...domain import DAY, Invalid, Record
+from ...domain import DAY, ROOT, Invalid, Record
 from ...mechanics import draw
 from ..model import Memory
 from ..region.life import market
@@ -197,7 +197,14 @@ class World(Region):
 
 def rows(file: str) -> list[list[str]]:
     return [
-        line.split("|") for line in Path(__file__).with_name(file + ".txt").read_text().splitlines()[1:]
+        line.split("|")
+        for line in (
+            (ROOT / "settings/greyhaven/homes.txt")
+            if file == "homes"
+            else Path(__file__).with_name(file + ".txt")
+        )
+        .read_text()
+        .splitlines()[1:]
     ]
 
 

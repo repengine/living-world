@@ -4,10 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from living_world.application.journal import Ledger
 from living_world.domain import DAY, digest
-from living_world.societies.communities import clock
-from living_world.societies.communities.decisions import Question, Reply
-from living_world.societies.communities.journal import Ledger
+from living_world.simulation import clock
+from living_world.simulation.decisions import Question, Reply
 
 
 def compare(ledger: Ledger, line: str, number: int, days: int) -> list[dict[str, object]]:

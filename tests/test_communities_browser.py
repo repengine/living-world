@@ -6,19 +6,13 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from living_world.application.journal import Ledger
 from living_world.domain import Check
+from living_world.domain.state import DAY, Command, Conflict, Event, Invalid, World
 from living_world.providers import Unavailable
-from living_world.societies.communities import browser, play
-from living_world.societies.communities.journal import Ledger
-from living_world.societies.communities.state import (
-    DAY,
-    Command,
-    Conflict,
-    Event,
-    Invalid,
-    World,
-    opening,
-)
+from living_world.research import browser
+from living_world.settings.coast import opening
+from living_world.simulation import play
 
 ORIGIN = {"Origin": "http://testserver"}
 
@@ -289,7 +283,7 @@ def test_absence_stops_observation_and_unfinished_world_stops_entry() -> None:
 
 
 def test_paused_speech_never_retries_on_read_or_substitutes_a_policy(tmp_path: Path) -> None:
-    from living_world.societies.communities.decisions import MODEL, Question, Receipt
+    from living_world.simulation.decisions import MODEL, Question, Receipt
 
     attempts: list[str] = []
 

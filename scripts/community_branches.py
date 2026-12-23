@@ -11,19 +11,11 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from living_world.domain import DAY, digest
-from living_world.societies.communities import (
-    accounts,
-    appeals,
-    decisions,
-    freight,
-    kin,
-    play,
-    politics,
-    water,
-)
-from living_world.societies.communities.journal import EVENTS, Ledger
-from living_world.societies.communities.state import YEAR, Command, Event, H, Invalid, World
+from living_world.application.journal import EVENTS, Ledger
+from living_world.domain import DAY, accounts, digest
+from living_world.domain.invariants import FAMILY
+from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
+from living_world.simulation import appeals, decisions, freight, kin, play, politics, water
 
 FAMILIES = ("shortage", "access", "project", "authority", "household", "migration")
 ARMS = ("unentered", "routine", "timely", "different", "delayed")
@@ -158,10 +150,10 @@ def openings(w: World, rev: int) -> list[Opportunity]:
             not a.accepted
             and kin.near(w, n, k)
             and w.people[n].labor
-            and (a.kind not in kin.FAMILY or kin.eligible(w, k, n, a.kind, a.item))
+            and (a.kind not in FAMILY or kin.eligible(w, k, n, a.kind, a.item))
         ):
             category = (
-                "household" if a.kind in kin.FAMILY else "project" if a.kind == "project" else "social"
+                "household" if a.kind in FAMILY else "project" if a.kind == "project" else "social"
             )
             add(n, k, a.kind, category, a.event, "accept " + k, "decline " + k)
     for r in w.appeals.values():

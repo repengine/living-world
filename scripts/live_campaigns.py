@@ -8,12 +8,12 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from living_world.campaign_clock import here
 from living_world.domain import Command, Premise, Turn, World
 from living_world.game import anchored_scene, observations
 from living_world.persistence import Store, unpack
 from living_world.projections import scene
 from living_world.providers import validate_models
-from living_world.simulation import here
 
 CASES = {"apprentice": 100, "council": 100, "duelist": 100, "custom": 100, "station": 50}
 REQUIRED = {

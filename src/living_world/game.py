@@ -7,13 +7,13 @@ import json
 import re
 from typing import Literal
 
+from .campaign_clock import advance, apprentice, here, injure, learn, observe, train
 from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
 from .generation import expand
 from .institutions import civic, contract, credit, crime, mediate, trial, witness
 from .mechanics import resolve
 from .providers import Brain, Line
 from .pursuits import visible_activity
-from .simulation import advance, apprentice, here, injure, learn, observe, train
 from .society import bond, personal_project
 
 

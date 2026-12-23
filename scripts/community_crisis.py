@@ -5,8 +5,9 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from living_world.societies.communities import clock, economy, politics, water
-from living_world.societies.communities.state import DAY, World, opening
+from living_world.domain.state import DAY, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, economy, politics, water
 
 
 def trace(w: World, t: str) -> dict[str, object]:

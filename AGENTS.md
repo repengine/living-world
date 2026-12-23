@@ -78,7 +78,8 @@ Begin the [adaptation plan](ADAPTATION.md) with its preliminary engineering audi
 ## Delivery
 
 - Keep one owner per capability. Depend inward from transport to application to domain.
-  The current experiment lives under `src/living_world/societies/communities/`.
+  Shared records live in `src/living_world/domain/`, rules in `simulation/` and history
+  in `application/`. Keep experiments under `societies/` out of those dependencies.
 - Use typed Python 3.12+, strict mypy, Ruff, strict TypeScript and accessible controls.
   Test rules, boundaries, failures, recovery, replay and browser behavior. Keep automated
   checks offline with at least 90% coverage. Run `make ci` here for implementation changes.

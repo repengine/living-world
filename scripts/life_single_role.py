@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from living_world.domain import DAY, content_digest
+from living_world.infrastructure.inference import Incomplete, InferenceRecord, Local
 from living_world.societies.life import (
     assets,
     benchmark,
@@ -23,7 +24,6 @@ from living_world.societies.life import (
     social,
 )
 from living_world.societies.life.contracts import Intention, Opportunity, Reply
-from living_world.societies.life.inference import Incomplete, InferenceRecord, Local
 from living_world.societies.life.world import World, opening
 from living_world.societies.living.economy import remit
 from living_world.societies.living.world import Project

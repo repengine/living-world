@@ -328,3 +328,14 @@ def test_pending_order_and_stale_knowledge() -> None:
     assert other.people["Alys"].coins == w.people["Alys"].coins + 5
     assert w.inventories["Alys"]["salted fish"] == 3 and other.inventories["Harri"]["salted fish"] == 3
     assert "three lots" not in view(w, "Alys")
+
+
+def test_no_deceased_viewpoint() -> None:
+    w = opening()
+    w.people["Ewan"].alive = False
+    session = Day(w)
+    with pytest.raises(Invalid, match="living resident"):
+        session.step(Command(kind="enter", actor="Ewan"))
+    assert not bool(w.player)
+    session.step(Command(kind="enter", actor="Bess"))
+    assert w.player == "Bess"

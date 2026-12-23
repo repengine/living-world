@@ -6,9 +6,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from living_world.domain import DAY, Invalid
+from living_world.infrastructure.inference import EVIDENCE_FIRST
 from living_world.societies.engine import Ask, propose
 from living_world.societies.life.engine import Clock
-from living_world.societies.life.inference import EVIDENCE_FIRST
 from living_world.societies.life.journal import Ledger
 from living_world.societies.life.report import repetition, summary, usage
 from living_world.societies.life.routing import Job

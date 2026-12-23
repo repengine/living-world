@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING
 
-from pydantic import Field
-
-from ...domain import DAY, Invalid, Record
+from ...domain import DAY, ROOT, Invalid, Record
+from ...domain.traits import Aptitude as Aptitude
+from ...domain.traits import Scale
+from ...domain.traits import Traits as Traits
 from ..living.world import Project
 from ..region.life import habit
 from ..region.state import SPECIES, H
@@ -16,30 +16,6 @@ from .contracts import Intention, Opportunity
 
 if TYPE_CHECKING:
     from .world import World
-
-Scale = Annotated[int, Field(ge=0, le=100)]
-
-
-class Traits(Record):
-    diligence: Scale = 50
-    sociability: Scale = 50
-    ambition: Scale = 50
-    honesty: Scale = 50
-    risk: Scale = 50
-    curiosity: Scale = 50
-    pride: Scale = 50
-    loyalty: Scale = 50
-    independence: Scale = 50
-    empathy: Scale = 50
-
-
-class Aptitude(Record):
-    coordination: Scale = 50
-    strength: Scale = 50
-    perception: Scale = 50
-    reasoning: Scale = 50
-    memory: Scale = 50
-    creativity: Scale = 50
 
 
 class Individual(Record):
@@ -95,7 +71,7 @@ def _start(w: World, n: str) -> None:
 
 
 def initialize(w: World) -> None:
-    for row in Path(__file__).with_name("traits.txt").read_text().splitlines()[1:]:
+    for row in (ROOT / "settings/greyhaven/traits.txt").read_text().splitlines()[1:]:
         n, traits, apt, pastime, value = row.split("|")
         if n not in w.people:
             continue

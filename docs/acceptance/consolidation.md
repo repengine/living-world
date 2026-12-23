@@ -75,3 +75,34 @@ It does not establish judgment quality or satisfy E4's twelve-opening test.
 The focused 33 tests covered about 91% across six study scripts. They now
 contribute to the CI coverage denominator. Historical counts stay attached
 to their own rules and measurement definitions.
+
+At 5d06147 the full offline check passed, with 432 tests and 96.01%
+coverage, the two 100-turn regional journeys, first playable browser and
+soak tests and research inspector checks. These are automated controls.
+
+## Phase 2 engineering review
+
+Followed the two entry points through the databases, fork, recovery and
+player methods. A branch lock was released on presentation failure and
+a second job could publish over the first. D validated the visitor's name
+after creating the branch. B and C checked membership without checking
+life. E already replays a prefix without writing and atomically forks and
+enters a child. Its single journal is the consolidation target.
+
+Extracted regional rules to simulation, records and cross-record checks
+to domain, Ledger to application, SQLite ownership and local inference to
+infrastructure, and the private tools to research. The historical engines
+consume those shared traits, assets and storage primitives where applicable.
+A static import check prevents the common layers from depending on the old
+games. The reference experiment runs its worker against its archived tree.
+The authored clock remains in campaign_clock pending transfer of the
+authored scenarios and the browser.
+
+For 23 the existing campaign job insert checks branch ownership under the
+same write transaction. The presentation-failure test reconnects, rejects a
+different operation, resumes without executing the fight twice and replays.
+For 29 validate the visitor on the exact D checkpoint before reserving the
+branch name, then retry the same name. For 30 reject a deceased resident
+in the common B and C entry method, then enter as Bess. These regressions
+and the regional world tests passed locally. The B and C case remains a
+synthetic boundary check.

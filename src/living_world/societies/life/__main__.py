@@ -8,11 +8,11 @@ from pathlib import Path
 import uvicorn
 
 from ...domain import DAY, Invalid, digest
+from ...infrastructure.inference import Local
 from ..model import Command
 from ..region.state import H
 from ..region.trial import HOME
 from .browser import inspect, player
-from .inference import Local
 from .journal import Ledger
 from .report import compare, report
 from .routing import provider

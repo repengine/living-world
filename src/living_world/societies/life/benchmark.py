@@ -12,8 +12,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from ...domain import Record, content_digest
-from .contracts import Reply, parse_reply
-from .inference import (
+from ...infrastructure.inference import (
     CHOICE_FIRST,
     EVIDENCE_FIRST,
     Incomplete,
@@ -22,6 +21,7 @@ from .inference import (
     evidence_first,
     reply_schema,
 )
+from .contracts import Reply, parse_reply
 
 Predict = Callable[[str, dict[str, object], int], InferenceRecord]
 

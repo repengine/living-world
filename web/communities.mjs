@@ -44,7 +44,7 @@ const opts = {
 const python = ".venv/bin/python";
 const args = [
   "-m",
-  "living_world.societies.communities",
+  "living_world.research",
   ...(root ? ["--home", root] : []),
 ];
 const run = (line, ...params) =>

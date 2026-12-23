@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from living_world.domain import Record, content_digest
+from living_world.infrastructure.inference import Local, evidence_first, reply_schema
 from living_world.societies.life import benchmark, routing
 from living_world.societies.life.contracts import Opportunity
-from living_world.societies.life.inference import Local, evidence_first, reply_schema
 from living_world.societies.life.world import World, opening
 
 

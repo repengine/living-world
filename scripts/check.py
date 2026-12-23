@@ -2,6 +2,7 @@
 
 import ast
 import re
+from importlib.util import resolve_name
 from pathlib import Path
 
 
@@ -40,7 +41,17 @@ def validate() -> None:
             if link.startswith("https://"):
                 continue
             assert (path.parent / link).is_file(), link
+    layers = {
+        "domain": {"simulation", "settings", "application", "infrastructure", "research", "providers"},
+        "infrastructure": {"simulation", "application", "settings", "research"},
+        "simulation": {"application", "research", "settings"},
+        "settings": {"application", "research"},
+        "application": {"research"},
+        "research": set(),
+    }
     for path in Path("src").rglob("*.py"):
+        parts = path.relative_to("src").parts
+        package = ".".join(parts[:-1])
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import | ast.ImportFrom):
                 names = (
@@ -49,6 +60,15 @@ def validate() -> None:
                     else [a.name for a in node.names]
                 )
                 assert not any(n.startswith("dnd_dm_engine") for n in names), path
+                if parts[1] not in layers:
+                    continue
+                if isinstance(node, ast.ImportFrom):
+                    owner = resolve_name("." * node.level + (node.module or ""), package)
+                    names = [owner + "." + alias.name for alias in node.names]
+                forbidden = layers[parts[1]] | {"societies", "campaign_clock", "game", "persistence"}
+                for name in names:
+                    if name.startswith("living_world."):
+                        assert name.split(".")[1] not in forbidden, (path, name)
 
 
 if __name__ == "__main__":

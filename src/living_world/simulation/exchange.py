@@ -1,0 +1,295 @@
+"""Named counterparties, accepted local trades, credit and contracts."""
+
+from __future__ import annotations
+
+from ..domain.accounts import available, cash, increase, transfer
+from ..domain.resources import Lease
+from ..domain.state import DAY, Invalid, World
+from .production import TASKS, can_work, learn, produce
+from .social import react
+
+PARTIES = {"give", "barter", "hire", "teach", "lend", "repay"}
+
+
+def claim(w: World, payer: str, n: str, owed: int) -> int:
+    """A wage is earned for work done. A creditor retains the shortfall."""
+    e = w.economy
+    ledger = e.arrears.setdefault(payer, {})
+    total = owed + ledger.get(n, 0)
+    paid = min(cash(w, payer), total)
+    if paid:
+        transfer(w, payer, n, "coins", paid)
+    if total > paid:
+        if n not in ledger:
+            w.emit(
+                n, "arrears", f"{payer} cannot meet {n}'s pay in full.", changes={"owed": total - paid}
+            )
+        ledger[n] = total - paid
+    else:
+        if n in ledger:
+            w.emit(n, "paid arrears", f"{payer} has paid what it owed {n}.", changes={"coins": paid})
+            del ledger[n]
+    w.people[n].arrears += owed - paid
+    increase(e.payroll, payer, paid)
+    return paid
+
+
+def pay_old_claims(w: World) -> None:
+    for account, ledger in w.economy.arrears.items():
+        for name in sorted(ledger):
+            if w.people[name].alive:
+                claim(w, account, name, 0)
+
+
+def spot(
+    w: World, n: str, item: str, units: int, buy: bool, *, payer: str = "", routine: bool = False
+) -> int:
+    """Posted quotes settle in affordable whole units, independent of donor or payer."""
+    e = w.economy
+    town = w.people[n].town
+    m = e.markets[town]
+    shop = town + " market"
+    if item not in m.prices or units <= 0:
+        raise Invalid("No posted price for that order")
+    price = m.prices[item] if buy else m.bids[item]
+    payer = (payer or n) if buy else shop
+    seller, buyer = (shop, n) if buy else (n, shop)
+    affordable = min(units, cash(w, payer) // price)
+    qty = min(affordable, available(w, seller, item))
+    if qty:
+        transfer(w, payer, seller, "coins", price * qty)
+        transfer(w, seller, buyer, item, qty)
+        increase(m.traded, item, qty)
+        if not routine:
+            w.emit(
+                n,
+                "purchase" if buy else "sale",
+                f"{seller} sold {buyer} {qty} of {units} {item} at {price} each.",
+                audience=[n, m.delegate] if m.delegate else [n],
+                changes={
+                    "coins": (-1 if buy else 1) * qty * price,
+                    item: qty if buy else -qty,
+                    "price": price,
+                    "unfilled": units - qty,
+                },
+            )
+    elif not routine:
+        raise Invalid("No available stock or purchasing power")
+    if buy and qty < affordable:
+        increase(m.unfilled, item, affordable - qty)
+    return qty
+
+
+def repayment(w: World, n: str, target: str, units: int) -> None:
+    p = w.people[n]
+    if not 0 < units <= p.debts.get(target, 0):
+        raise Invalid("Payment exceeds the outstanding debt")
+    transfer(w, n, target, "coins", units)
+    p.debts[target] -= units
+    if p.debts[target] == 0:
+        del p.debts[target]
+        w.economy.loan_due.get(n, {}).pop(target, None)
+        w.economy.defaulted.get(n, {}).pop(target, None)
+    event = w.emit(
+        n,
+        "repayment",
+        f"{n} repaid {target} {units} coins.",
+        audience=[n, target],
+        changes={"coins": -units, "debt": -units},
+    )
+    react(w, target, n, "repayment", event)
+
+
+def defaults(w: World) -> None:
+    e = w.economy
+    for n, debts in e.loan_due.items():
+        p = w.people[n]
+        if not p.alive or p.away:
+            continue
+        for other, due in sorted(debts.items()):
+            if due > w.day or not p.debts.get(other) or not w.people[other].alive:
+                continue
+            peer = w.people[other]
+            if p.town != peer.town or peer.away or n in w.travel or other in w.travel:
+                continue
+            if n != w.player and p.coins > 4 and p.traits.get("honesty", 50) >= 40:
+                repayment(w, n, other, min(p.coins - 4, p.debts[other]))
+            if p.debts.get(other) and other not in e.defaulted.get(n, {}):
+                event = w.emit(
+                    n,
+                    "default",
+                    f"{n} missed the due date on {other}'s loan.",
+                    audience=[n, other],
+                    changes={"unpaid": p.debts[other]},
+                )
+                e.defaulted.setdefault(n, {})[other] = event
+                react(w, other, n, "betrayal", event)
+
+
+def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
+    p = w.people[n]
+    q = w.people.get(target)
+    if (
+        not q
+        or n == target
+        or not q.alive
+        or q.away
+        or q.town != p.town
+        or target in w.travel
+        or target == w.player
+        and verb != "repay"
+    ):
+        raise Invalid("No available counterparty")
+    b = q.bonds.get(n)
+    trust = (b.trust - b.resentment) if b else 0
+    if verb not in {"give", "repay"} and (trust < -10 or q.age < 12 or target in w.civic.imprisoned):
+        raise Invalid("The other party refuses those terms")
+    if verb == "repay":
+        repayment(w, n, target, units)
+    elif verb == "teach":
+        master = p.skills.get(item, 0)
+        skill = q.skills.get(item, 0)
+        if (
+            item not in TASKS
+            or not can_work(w, target)
+            or master <= skill
+            or units != 1
+            or q.apprentice
+            and q.apprentice != n
+            and trust < 15
+        ):
+            raise Invalid("No willing learner with time for that lesson")
+        source = w.emit(
+            n,
+            "lesson",
+            f"{n} demonstrated {item} to {target} for an hour.",
+            audience=[n, target],
+            changes={"teacher hours": -1, "learner hours": -1, "level": master},
+        )
+        q.labor -= 1
+        learn(w, target, item, f"instruction from {n} at level {master}", master, master, source)
+        if (
+            item in w.economy.methods.get(n, [])
+            and skill >= 2
+            and item not in w.economy.methods.get(target, [])
+        ):
+            w.economy.methods.setdefault(target, []).append(item)
+            w.emit(target, "method", f"{target} learned {n}'s improvement to {item}.", causes=[source])
+        react(w, target, n, "teaching", source)
+    elif verb == "hire":
+        if (
+            item not in TASKS - {"home", "service", "trade", "guard", "haul"}
+            or units > p.coins
+            or units < max(2, 2 + q.skills.get(item, 0) - trust // 25)
+            or q.age < 18
+            or not can_work(w, target)
+            or any(c.worker == target for c in w.economy.contracts)
+        ):
+            raise Invalid("The worker cannot accept that offer")
+        event = w.emit(
+            n,
+            "contract",
+            f"{n} hired {target} for {item} tomorrow for {units} coins.",
+            audience=[n, target],
+            changes={"wage": units, "day": w.day + 1},
+        )
+        w.economy.contracts.append(
+            Lease(
+                employer=n, worker=target, task=item, hours=5, wage=units, due=w.day + 1, source=event
+            )
+        )
+    elif verb == "lend":
+        if (
+            q.age < 18
+            or q.coins >= 12
+            or units > 12
+            or q.debts.get(n)
+            or w.economy.defaulted.get(target, {}).get(n)
+        ):
+            raise Invalid("Borrower will not accept the loan")
+        transfer(w, n, target, "coins", units)
+        q.debts[n] = units
+        w.economy.loan_due.setdefault(target, {})[n] = w.day + 7
+        event = w.emit(
+            n,
+            "loan",
+            f"{target} borrowed {units} from {n}, due in seven days.",
+            audience=[n, target],
+            until=w.at + 7 * DAY,
+            changes={"principal": units},
+        )
+        react(w, target, n, "aid", event)
+    elif verb == "barter":
+        offer, _, want = item.partition(":")
+        prices = w.economy.markets[p.town].prices
+        if offer not in prices or want not in prices or offer == want:
+            raise Invalid("Choose two different quoted goods")
+        received = units * prices[offer] // prices[want]
+        remainder = q.inventory.get(want, 0) - received
+        if (
+            received < 1
+            or remainder < (3 if want == "food" else 0)
+            or p.inventory.get(offer, 0) < units
+        ):
+            raise Invalid("The proposed barter would exceed available stores")
+        transfer(w, n, target, offer, units)
+        transfer(w, target, n, want, received)
+        event = w.emit(
+            n,
+            "barter",
+            f"{n} traded {units} {offer} for {target}'s {received} {want}.",
+            audience=[n, target],
+            changes={offer: -units, want: received},
+        )
+        react(w, target, n, "kept", event)
+    else:
+        transfer(w, n, target, item, units)
+        event = w.emit(
+            n,
+            "gift",
+            f"{n} gave {target} {units} {item}.",
+            movement=w.assistance(n, target, item, units),
+            audience=[n, target],
+            changes={item: -units},
+        )
+        react(w, target, n, "aid", event)
+    p.labor -= 1
+
+
+def contracts(w: World) -> None:
+    pending = []
+    for c in w.economy.contracts:
+        if c.due > w.day:
+            pending.append(c)
+            continue
+        worker = w.people[c.worker]
+        boss = w.people[c.employer]
+        hours = 0
+        if (
+            c.worker != w.player
+            and boss.alive
+            and not boss.away
+            and boss.town == worker.town
+            and c.employer not in w.travel
+        ):
+            hours = produce(w, c.worker, c.task, c.employer)
+        if hours:
+            paid = claim(w, c.employer, c.worker, c.wage)
+            event = w.emit(
+                c.worker,
+                "service",
+                f"{c.worker} completed {c.task} and received {paid} of {c.wage}.",
+                audience=[c.worker, c.employer],
+                causes=[c.source],
+                changes={"hours": -hours, "coins": paid},
+            )
+            react(w, c.employer, c.worker, "kept", event)
+        else:
+            w.emit(
+                c.worker,
+                "lapsed contract",
+                f"{c.task} for {c.employer} could not go ahead.",
+                audience=[c.employer, c.worker],
+                causes=[c.source],
+            )
+    w.economy.contracts = pending

@@ -5,12 +5,12 @@ from collections import Counter
 from pathlib import Path
 
 from ...domain import DAY, ROOT, Invalid
+from ...infrastructure.inference import Local
 from ...providers import Unavailable
 from .. import meter
 from ..minds import Task
 from ..model import Command, Proposal, Ruling
 from ..region.trial import HOME, Repeat
-from .inference import Local
 from .journal import Ledger
 from .routing import REMOTE, provider
 from .world import opening

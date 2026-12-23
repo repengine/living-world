@@ -11,7 +11,7 @@ someone cautious. Recent company can make an hour alone more attractive.
 A shared task may give them a reason to meet again. Neither visit requires a plot,
 a conversation or a change of occupation.
 
-The engine reads [sixty authored profiles](../src/living_world/societies/life/traits.txt)
+The engine reads [sixty authored profiles](../settings/greyhaven/traits.txt)
 at the opening. Each includes ten traits, six aptitudes, a pastime and a value.
 Their earlier history, private worries, relationships, employment, household and
 starting plans are separate inputs. Newcomers start from neutral defaults.

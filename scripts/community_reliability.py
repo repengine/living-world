@@ -6,9 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from living_world.domain import content_digest
-from living_world.societies.communities.decisions import Question, Receipt, usage
-from living_world.societies.communities.state import opening
-from living_world.societies.life.inference import Local
+from living_world.infrastructure.inference import Local
+from living_world.settings.coast import opening
+from living_world.simulation.decisions import Question, Receipt, usage
 
 # For each objective the first state makes the first action correct.
 CASES = [

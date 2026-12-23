@@ -12,10 +12,11 @@ from pathlib import Path
 
 from community_losses import Losses
 
+from living_world.application.journal import BENCHMARKS, Ledger
 from living_world.domain import DAY, digest
-from living_world.societies.communities import clock, decisions, freight, politics
-from living_world.societies.communities.journal import BENCHMARKS, Ledger
-from living_world.societies.communities.state import Command, World, opening
+from living_world.domain.state import Command, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, decisions, freight, politics
 
 SEEDS = tuple(range(41, 61))
 HOLDOUT = (107, 233, 381, 613, 907, 1279)

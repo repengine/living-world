@@ -1,0 +1,216 @@
+"""Cross-record conditions required of every restored or published world."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from . import Invalid, accounts
+
+if TYPE_CHECKING:
+    from .state import World
+JAR = 3
+PANTRY = 8
+ADULT = 18
+FAMILY = {"partner", "family", "adopt"}
+
+
+def _ancestry(w: World, n: str) -> set[str]:
+    found = {n}
+    frontier = [n]
+    for _ in range(3):
+        frontier = [x for k in frontier for x in w.people[k].parents if x not in found]
+        found.update(frontier)
+    return found
+
+
+def related(w: World, x: str, y: str) -> bool:
+    a, b = w.people[x], w.people[y]
+    return (
+        x == y
+        or a.guardian == y
+        or b.guardian == x
+        or y in a.raised_by
+        or x in b.raised_by
+        or bool(set(a.raised_by).intersection(b.raised_by))
+        or bool(_ancestry(w, x) & _ancestry(w, y))
+        or (a.guardian != "" and a.guardian == b.guardian)
+    )
+
+
+def check_kin(w: World) -> None:
+    """Check both ends of relationships and all unresolved bids on restore."""
+    for n, p in w.people.items():
+        if p.partner:
+            q = w.people.get(p.partner)
+            if (
+                not p.alive
+                or not q
+                or not q.alive
+                or q.partner != n
+                or min(p.age, q.age) < ADULT
+                or related(w, n, p.partner)
+            ):
+                raise Invalid("Invalid partnership")
+        if p.pregnancy and (
+            not p.alive
+            or p.age < ADULT
+            or not p.gestates
+            or p.pregnancy.other not in w.people
+            or p.pregnancy.other == n
+        ):
+            raise Invalid("Invalid pregnancy")
+        if (
+            p.guardian
+            and (p.guardian not in w.people or n == p.guardian)
+            or n in p.parents
+            or n in p.children
+            or any(k == n or k not in w.people for k in p.raised_by)
+            or len(p.parents) != len(set(p.parents))
+            or len(p.children) != len(set(p.children))
+            or (p.will and (p.will == n or p.will not in w.people))
+            or (p.died >= 0 and p.alive)
+            or any(x not in w.people or n not in w.people[x].children for x in p.parents)
+            or any(x not in w.people or n not in w.people[x].parents for x in p.children)
+            or p.apprentice
+            and p.apprentice not in w.people
+            or any(k == n or k not in w.people for k in p.bonds)
+        ):
+            raise Invalid("Invalid family or acquaintance")
+    pairs = set()
+    for offer in w.society.offers:
+        pair = frozenset((offer.actor, offer.target))
+        if (
+            len(pair) != 2
+            or not pair <= w.people.keys()
+            or pair in pairs
+            or not 0 < offer.event <= w.serial
+            or not 0 <= offer.accepted <= w.serial
+            or offer.town not in w.towns
+            or offer.kind not in FAMILY | {"visit", "gather", "pledge", "project"}
+            or any(not w.people[k].alive for k in pair)
+            or (
+                offer.accepted
+                and (
+                    offer.due <= 0
+                    or offer.kind not in {"pledge", "project"}
+                    or offer.accepted <= offer.event
+                )
+            )
+            or not (offer.contributions.keys() | offer.impediments.keys()) <= pair
+            or any(
+                not offer.accepted < source <= w.serial
+                for source in (*offer.contributions.values(), *offer.impediments.values())
+            )
+        ):
+            raise Invalid("Invalid agreement")
+        pairs.add(pair)
+    for n, seat in w.society.lodging.items():
+        if (
+            n not in w.people
+            or seat.host not in w.people
+            or seat.home not in w.economy.homes
+            or seat.town not in w.towns
+            or any(k not in w.people for k in seat.companions)
+            or (seat.guardian and seat.guardian not in w.people)
+            or not 0 < seat.source <= w.serial
+            or not 0 <= seat.consent <= w.serial
+            or seat.moving
+            and (n not in w.travel or not seat.consent or seat.declined)
+        ):
+            raise Invalid("Invalid lodging arrangement")
+    for key, d in w.society.deposits.items():
+        if (
+            d.town not in w.towns
+            or d.owner not in w.people
+            and d.owner not in w.towns
+            or not 0 < d.source <= w.serial
+            or key not in w.economy.cash
+            or key not in w.economy.stock
+        ):
+            raise Invalid("Unaccounted property")
+    for notice in w.society.notices:
+        if (
+            notice.subject not in w.people
+            or notice.recipient not in w.people
+            or not 0 < notice.source <= w.serial
+        ):
+            raise Invalid("Invalid family notice")
+    for n, estate in w.society.probate.items():
+        if (
+            n not in w.people
+            or w.people[n].alive
+            or w.society.estates.get(n) != estate.heir
+            or (estate.heir and estate.heir not in w.people)
+            or any(k not in w.people for k in estate.claimants)
+            or not 0 < estate.event <= w.serial
+            or not 0 <= estate.resolved <= w.serial
+        ):
+            raise Invalid("Invalid succession record")
+
+
+def verify_water(w: World) -> None:
+    e = w.economy
+    if (
+        e.collected != sum(e.jar.values()) + sum(e.cisterns.values()) + e.spilled + e.consumed_water
+        or any(n not in w.people or not 0 <= v <= JAR for n, v in e.jar.items())
+        or any(h not in e.homes or not 0 <= v <= PANTRY for h, v in e.cisterns.items())
+    ):
+        raise Invalid("Unbalanced drinking stores")
+    if e.collected != sum(e.water_used.get(t + " drink", 0) for t in w.towns):
+        raise Invalid("Missing water collection record")
+    for town in w.towns:
+        taken = sum(v for k, v in e.water_used.items() if k.startswith(town + " "))
+        sources = e.land[town].resources["water"].drawn + sum(
+            j.drawn for j in e.projects.values() if j.town == town
+        )
+        if taken > sources:
+            raise Invalid("Water use exceeds withdrawals")
+    for job in e.projects.values():
+        if (
+            job.stored != job.captured - job.drawn - job.lost
+            or min(job.stored, job.drawn, job.condition, job.remaining) < 0
+            or job.source > w.serial
+        ):
+            raise Invalid("Unbalanced collection project")
+
+
+def check_economy(w: World) -> None:
+    accounts.verify(w)
+    verify_water(w)
+    e = w.economy
+    if e.land.keys() != set(w.towns) or e.markets.keys() != set(w.towns):
+        raise Invalid("Missing regional resources")
+    for town, land in e.land.items():
+        if sum(f.strips for f in e.fields.values() if f.town == town) > land.farmland:
+            raise Invalid("Land assigned twice")
+        for body in land.resources.values():
+            if (
+                not 0 <= body.stock <= body.limit
+                or body.stock != body.limit + body.recovered - body.drawn
+            ):
+                raise Invalid("Unbalanced natural reserve")
+    if any(
+        x.strips <= 0
+        or not 0 <= x.sown <= x.strips
+        or x.town not in w.towns
+        or not 0 <= x.soil <= 100
+        or x.owner not in w.people
+        and x.owner not in w.towns
+        for x in e.fields.values()
+    ):
+        raise Invalid("Invalid holding")
+    if any(
+        not 0 <= x.condition <= x.original
+        or x.maker not in w.people
+        or x.source > w.serial
+        or x.owner not in w.people
+        and x.owner not in w.towns
+        for x in e.assets.values()
+    ):
+        raise Invalid("Invalid tool")
+    if w.edition == "E2" and any(
+        label + " roof" not in e.assets or e.assets[label + " roof"].tool != "roof" for label in e.homes
+    ):
+        raise Invalid("Missing roof")
+    if any(x.source > w.serial for x in e.freight) or any(q < 0 for q in e.demand.values()):
+        raise Invalid("Invalid outside order")

@@ -11,8 +11,8 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from living_world.societies.communities.journal import EVENTS, checksum
-from living_world.societies.communities.state import DAY, Event, Invalid, World
+from living_world.application.journal import EVENTS, checksum
+from living_world.domain.state import DAY, Event, Invalid, World
 
 # Search only explicitly linked family and vocational events. The complete sequence,
 # including unrelated events, must still have consecutive numbers and earlier sources.

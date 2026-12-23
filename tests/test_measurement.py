@@ -11,13 +11,15 @@ from community_grain import scenario
 from community_observations import Assistance, study
 from community_trials import control, metrics
 
+from living_world.application.journal import LOCAL_LIMIT, Ledger
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Command, Event, H, Invalid, World
+from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.providers import Unavailable
-from living_world.societies.communities import accounts, appeals, clock, decisions
-from living_world.societies.communities.journal import LOCAL_LIMIT, Ledger
-from living_world.societies.communities.state import DAY, Command, Event, H, Invalid, World, opening
-from living_world.societies.life.inference import STANDARD, InferenceRecord
+from living_world.settings.coast import opening
+from living_world.simulation import appeals, clock, decisions
 
-NOW = "living_world.societies.communities.journal.time.monotonic"
+NOW = "living_world.application.journal.time.monotonic"
 ISSUE = Command(kind="action", text="buy 1 food")
 ENABLE = Command(kind="order", text="authorize routines")
 CASE = Opportunity(
@@ -375,7 +377,7 @@ def test_deliberation_cannot_be_inferred_from_private_title() -> None:
 def test_register_relevant_sources_and_exclude_unwitnessed(tmp_path: Path) -> None:
     from community_branches import horizons, openings
 
-    from living_world.societies.communities.ties import Estate, Lodging, Offer
+    from living_world.domain.ties import Estate, Lodging, Offer
 
     w = opening()
     n = "Iona"

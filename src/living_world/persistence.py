@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import fcntl
-import hashlib
 import json
 import sqlite3
 import sys
 import zlib
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
 from .domain import Command, Invalid, Premise, Turn, World, content_digest, digest
+from .domain import Conflict as Conflict
 from .game import play, present
 from .generation import compile_pack
+from .infrastructure.database import Database as Database
 from .projections import record, scene
 from .providers import Brain, Line, Unavailable
 
@@ -29,10 +27,6 @@ CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY,input TEXT,world BLOB);
 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,branch TEXT,input TEXT,paused INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS replies(job TEXT,packet TEXT,result TEXT,PRIMARY KEY(job,packet));
 """
-
-
-class Conflict(RuntimeError):
-    pass
 
 
 def unpack(blob: bytes) -> World:
@@ -64,60 +58,6 @@ def arrival(w: World) -> Turn:
     return t
 
 
-class Database:
-    _active: set[Path] = set()
-
-    def __init__(self, root: Path, filename: str, schema: str, page_size: int | None = None) -> None:
-        if page_size is not None and page_size < 1:
-            raise ValueError("History pages must have at least one turn.")
-        self.page_size = page_size
-        root.mkdir(mode=0o700, exist_ok=True, parents=True)
-        self.path = root / filename
-        with self.connect() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(schema)
-
-    @contextmanager
-    def connect(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(self.path, timeout=15)
-        db.row_factory = sqlite3.Row
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
-
-    def lock_path(self, branch: str) -> Path:
-        return self.path.with_name(hashlib.sha256(branch.encode()).hexdigest() + ".lock")
-
-    @contextmanager
-    def writer(self, branch: str) -> Iterator[None]:
-        # A process death releases the lock. Never hold a SQL transaction across a model call.
-        path = self.lock_path(branch)
-        with path.open("ab") as handle:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise Conflict("This timeline is already processing a request.") from exc
-            self._active.add(path)
-            try:
-                yield
-            finally:
-                self._active.discard(path)
-
-    def running(self, branch: str) -> bool:
-        path = self.lock_path(branch)
-        if path in self._active:
-            return True
-        # A different process may be handling this job after reconnect.
-        with path.open("ab") as probe:
-            try:
-                fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            except BlockingIOError:
-                return True
-        return False
-
-
 class Store(Database):
     def __init__(self, root: Path, *, page_size: int | None = None) -> None:
         super().__init__(root, "world.sqlite3", SCHEMA, page_size)
@@ -147,6 +87,11 @@ class Store(Database):
     def begin(self, job: str, branch: str, raw: str) -> None:
         with self.connect() as db:
             db.execute("INSERT OR IGNORE INTO jobs(id,branch,input) VALUES(?,?,?)", (job, branch, raw))
+            if (
+                branch
+                and db.execute("SELECT 1 FROM jobs WHERE branch=? AND id<>?", (branch, job)).fetchone()
+            ):
+                raise Conflict("Resume unfinished work or fork the last accepted turn first.")
             row = db.execute("SELECT input,branch FROM jobs WHERE id=?", (job,)).fetchone()
             if tuple(row) != (raw, branch):
                 raise Conflict("This request key already belongs to another operation.")

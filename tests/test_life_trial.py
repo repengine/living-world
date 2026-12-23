@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 
 from living_world.domain import DAY
+from living_world.infrastructure.inference import InferenceRecord, Local
 from living_world.providers import Tokens, Unavailable
 from living_world.societies import meter
 from living_world.societies.life.contracts import Reply
-from living_world.societies.life.inference import InferenceRecord, Local
 from living_world.societies.life.journal import Ledger
 from living_world.societies.life.routing import SubscriptionJob
 from living_world.societies.life.trial import LINE, Window, day, reconcile

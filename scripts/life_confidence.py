@@ -7,8 +7,8 @@ from pathlib import Path
 from life_single_role import FAMILIES, Trial, arrangement, measure, suite
 
 from living_world.domain import Invalid
+from living_world.infrastructure.inference import Local
 from living_world.societies.life import routing
-from living_world.societies.life.inference import Local
 from living_world.societies.life.world import opening
 
 

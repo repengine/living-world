@@ -47,4 +47,4 @@ life:
 
 .PHONY: community
 community:
-	@$(P) -m living_world.societies.communities $(ARGS)
+	@$(P) -m living_world.research $(ARGS)
