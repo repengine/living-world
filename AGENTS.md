@@ -2,7 +2,7 @@
 
 Work from `v4/`. This file governs V4. The game must install and run independently of
 the older engines, their saves and personal development tools. Use [ROADMAP.md](ROADMAP.md)
-for release work and [COMMUNITIES.md](COMMUNITIES.md) for the current simulation experiment.
+for unified development and [COMMUNITIES.md](COMMUNITIES.md) for the E4 evidence gate.
 Begin the [adaptation plan](ADAPTATION.md) with its preliminary engineering audit.
 
 ## Development and evidence

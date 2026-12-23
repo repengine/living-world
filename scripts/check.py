@@ -25,7 +25,8 @@ def check_phases(roadmap: str, phases: int = 21) -> None:
 
 
 def validate() -> None:
-    check_phases(Path("ROADMAP.md").read_text())
+    check_phases(Path("ROADMAP.md").read_text(), 20)
+    check_phases(Path("FIRST_PLAYABLE.md").read_text())
     check_phases(Path("SOCIETIES.md").read_text(), 17)
     check_phases(Path("REALITY.md").read_text(), 17)
     check_phases(Path("LIVING_SOCIETY.md").read_text(), 22)
