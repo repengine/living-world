@@ -12,16 +12,17 @@ from living_world.simulation.production import withdraw
 
 def _days(w: World, days: int) -> None:
     for _ in range(days):
-        w.at += DAY
+        w.at = (w.day + 1) * DAY
         for p in w.people.values():
             if p.alive:
                 p.labor = 8
         kin.daily(w)
         social.daily(w)
-        if w.travel:
-            from living_world.simulation.clock import advance
+        from living_world.simulation.clock import advance
 
-            advance(w, max(w.travel.values()))
+        # Settle outstanding contributions on the real clock before skipping days.
+        while w.tasks or w.travel:
+            advance(w, min([*w.travel.values(), *(t.due for t in w.tasks.values())]))
         w.check()
 
 

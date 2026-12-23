@@ -44,12 +44,12 @@ def stocktake(w: World, town: str, names: list[str]) -> Stores:
         usable = bool(tool and tool.owner == person.name and tool.town == town and tool.condition)
         millers += int(hours >= production.labor_cost("grind", 0, not (usable and role == "grind")))
         cooks += int(hours >= production.labor_cost("hearth", 0, False))
-        if not wet or not (stock["fuel"] or stock.get("straw", 0) >= 2):
+        if not (stock["fuel"] or stock.get("straw", 0) >= 2):
             continue
         recipes = (
             ("grind", "hearth")
             if index + 1 < len(workers) and role == "grind" and not stock["flour"] + stock["fish"]
-            else ("bake", "hearth")
+            else ("bake", "hearth", "roast")
         )
         for name in recipes:
             level = min(5, person.skills.get(name, 0) + int(name in e.methods.get(person.name, [])))

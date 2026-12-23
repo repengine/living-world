@@ -162,3 +162,39 @@ branches. The shared bake station excluded a competing worker. A road
 closure now leaves both evacuees traveling until they retrace the road.
 The focused physical and authority cases passed 43 tests. Routine settlement
 work and automated help still require timed execution in this phase.
+
+### Timed work and relief (following 332f068)
+
+The callers included the midnight economy, extra cooking, private hire,
+waterworks, maintenance, appeals and social agreements. The old workday
+selected and executed shifts while settling food. Moving only one production
+call left promises and purchased labor instantaneous. The new openings at
+06, 12 and 17 admit work to the same clock. Workers rank a public posting,
+their regular activity, private alternatives and rest. A local decision
+under competing pay and subsistence pressure can decline. The first
+implementation truncated rest from a crowded choice set. The refusal test
+in `test_livelihoods.py` now checks that path with injected replies.
+
+New shifts require the correct finite payroll authority. A pause, custody,
+death or completion releases reserved stock. A resident taking over a hired
+worker decides whether to keep an appointment. An employer who dies while
+materials are out can leave them to the worker. In the Jon and Vera case
+the 40 coins came from the estate, with no earned wage. The raid comparison
+reconciles payroll before measuring loot. Explanations of missed promises
+remain the player's own choice.
+
+An intermediate build passed 212 focused tests but lost 28 of 30 residents
+in the 25-day spring experiment on seed 42. The spring started at 1 with
+growth 20. Protected water left no batch for many cooks. Public postings now
+account for outstanding production and protected water. Cooks can roast
+fish with fuel. In that development control, all 30 survived with six
+missed portions and no missed drinks. Across seeds 41–50 all 30 survived,
+with 2–402 missed portions. These are offline development observations,
+not a confirmation sample. Later changes must run new controls. The test
+checks actual access, construction, withdrawals and a second drought.
+Ten further livelihood tests cover elapsed time, refusal, employers,
+authority, resources, payment and restart. No live judgment was assessed.
+
+Food and water recourse inside daily settlement, care, instructional time,
+institutional actions, plans and initiative still need examination. A
+posting makes no claim that the person independently invented the job.

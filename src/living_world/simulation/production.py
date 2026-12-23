@@ -27,7 +27,7 @@ _GROUPS: Final = {
     "home": "student,traveler",
 }
 JOBS = {job: skill for skill, group in _GROUPS.items() for job in group.split(",")}
-TASKS = frozenset(_GROUPS) | {"mine", "hearth", "gather", "service"}
+TASKS = frozenset(_GROUPS) | {"mine", "hearth", "gather", "service", "roast"}
 TOOLS = frozenset(
     {
         "till",
@@ -254,7 +254,7 @@ def experiment(w: World, n: str, skill: str) -> None:
         learn(w, n, skill, "trial with " + material, 4, cause=source)
 
 
-def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> None:
+def repair_terms(w: World, n: str, name: str, stock: str) -> tuple[str, int, int, int]:
     e = w.economy
     p = w.people[n]
     tool = e.assets.get(name)
@@ -280,6 +280,14 @@ def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> N
     hours = 1 + int(material != "parts") + int(skill == 0)
     if p.labor < hours:
         raise Invalid("Insufficient time to work on this tool")
+    return material, qty, quality, hours
+
+
+def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> None:
+    material, qty, quality, hours = repair_terms(w, n, name, stock)
+    e = w.economy
+    p = w.people[n]
+    tool = e.assets[name]
     consume(w, stock, material, qty)
     prior = tool.condition
     tool.maker = n
@@ -524,7 +532,7 @@ def tend(
 def labor_cost(skill: str, rank: int, improvised: bool) -> int:
     if skill == "till":
         return 3 if rank >= 2 else 2
-    return (2 if skill in {"gather", "hearth"} else 4) + int(improvised)
+    return (2 if skill in {"gather", "hearth", "roast"} else 4) + int(improvised)
 
 
 def plan(w: World, n: str, skill: str, account: str, requested: str = "") -> Batch | None:
@@ -623,7 +631,7 @@ def plan(w: World, n: str, skill: str, account: str, requested: str = "") -> Bat
     elif skill == "weave":
         inputs = {"wool": 2}
         outputs = {"cloth": 1 + int(equipped and rank >= 2)}
-    elif skill in {"grind", "bake", "hearth"}:
+    elif skill in {"grind", "bake", "hearth", "roast"}:
         food_batch = recipe(skill, rank, equipped, inv)
         if not food_batch:
             return None
@@ -782,10 +790,11 @@ def produce(
     experience = detail + (" by hand" if improvised else " with equipment")
     if skill in {"till", "fish", "chop", "graze", "gather", "haul"}:
         experience += " in " + weather
-    source = 0
-    if not routine:
-        changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}
-        source = w.emit(n, "work", f"{n} spent {hours} hours on {experience}.", changes=changes)
+    changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}
+    source = w.emit(n, "work", f"{n} spent {hours} hours on {experience}.", changes=changes)
+    p.routine.outcome = source
+    p.routine.repetitions = p.routine.repetitions + 1 if p.routine.last_skill == skill else 1
+    p.routine.last_skill = skill
     learn(
         w,
         n,
@@ -840,6 +849,14 @@ def recipe(
         raw["water"] = (fish + flour + 4) // 5
         outputs = {"food": (fish + flour) * (3 + int(equipped and rank >= 2))}
         detail = "bake " + ("mixed" if flour and fish else "fish" if fish else "flour")
+    elif skill == "roast":
+        # Direct heat cooks fresh fish without drawing on a household's drinking claim.
+        qty = min(4 + rank, inv.get("fish", 0))
+        if qty <= 0:
+            return None
+        inputs = {"fish": qty, "fuel": 1}
+        outputs = {"food": qty * (2 + int(rank >= 2))}
+        detail = "roast fish"
     elif skill == "hearth":
         ingredient = next((k for k in ("fish", "flour", "grain") if inv.get(k, 0)), "")
         if not ingredient:
@@ -852,7 +869,7 @@ def recipe(
     if (
         "fuel" in inputs
         and inv.get("fuel", 0) < inputs["fuel"]
-        and skill in {"hearth", "bake"}
+        and skill in {"hearth", "bake", "roast"}
         and inv.get("straw", 0) >= 2 * inputs["fuel"]
     ):
         inputs["straw"] = inputs.pop("fuel") * 2

@@ -150,6 +150,8 @@ def test_direct_help_requires_capacity_at_delivery() -> None:
     jailed = w.model_copy(deep=True)
     jailed.civic.imprisoned["Ruan"] = 2 * DAY
     for z in (w, idle, jailed):
+        clock.advance(z, 17 * H)
+        assert ("Ruan" in z.tasks) == (z is w)
         coins = z.people["Ruan"].coins
         clock.advance(z, 18 * H)
         assert coins - z.people["Ruan"].coins == int(z is w)
@@ -170,6 +172,8 @@ def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
     w.people["Ruan"].labor = 1
     appeals.act(w, "Ruan", "answer", "food", "Alys", 2)
     clock.advance(broken, 18 * H)
+    # Deliberately miss the extension, without running an intervening new day.
+    blocked.at = blocked.appeals["Alys"].due
     appeals.settle(blocked, blocked.appeals["Alys"])
     assert (
         w.people["Alys"].bonds["Ruan"].trust
@@ -286,6 +290,7 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     assert set(w.travel) == {"Ruan", "Alys"}
     delayed = w.model_copy(deep=True)
     delayed.blocked["road"] = 3
+    w.player = p.name
     for z in (w, delayed):
         outward = max(z.travel.values()) - z.at
         clock.advance(z, z.at + outward)
@@ -468,7 +473,10 @@ def test_private_offers_recheck_cost_and_refusals_are_witnessed() -> None:
     case = w.appeals["Ruan"]
     assert case.revised and case.blocked["Mira"]
     w.people["Mira"].labor = 1
-    appeals.settle(w, case)
+    w.at = case.due - H
+    appeals.dispatch(w, case)
+    assert w.tasks["Mira"].due == case.due and not w.counters.get("resolved")
+    clock.advance(w, case.due)
     assert w.counters["resolved"]
     assert not w.counters.get("unkept word")
     w.check()
@@ -482,6 +490,7 @@ def test_rejected_help_does_not_reopen_on_identical_evidence() -> None:
     bond(p, "Mira").trust = 30
     appeals.request_help(w)
     appeals.act(w, "Mira", "refuse", "", p.name, 1)
+    w.at = w.appeals[p.name].due
     appeals.settle(w, w.appeals[p.name])
     appeals.request_help(w)
     assert p.name not in w.appeals
@@ -589,8 +598,9 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
         appeals.request_help(history)
         retry = history.appeals[p.name]
         assert retry.peer == "Ruan" and loss in history.events[-1].causes
-        history.at = retry.due
-        appeals.settle(history, retry)
+        history.at = retry.due - H
+        appeals.dispatch(history, retry)
+        clock.advance(history, retry.due)
     assert answered.people[p.name].inventory["food"] == 2
     assert not p.inventory.get("food")
     w.at = 2 * DAY

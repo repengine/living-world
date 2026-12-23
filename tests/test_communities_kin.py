@@ -223,6 +223,7 @@ def test_departure_blockade_and_a_move() -> None:
     assert not p.away and w.society.arrivals == 1
     with pytest.raises(Invalid):
         kin.move(w, p.name, "migrate", "Reed farm", 1)
+    w.player = p.name
     travel(w, p.name, w.towns[1])
     advance(w, w.travel[p.name])
     assert p.town == w.towns[1]

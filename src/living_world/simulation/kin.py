@@ -658,6 +658,14 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         from .activities import stop
 
         stop(w, n)
+    # Release the deceased's materials before settling the estate.
+    for worker, t in list(w.tasks.items()):
+        if t.batch and t.batch.account == n:
+            from .activities import stop
+            from .exchange import lapse
+
+            stop(w, worker)
+            lapse(w, worker, n, t.item, t.agreement, "The employer died.")
     for table in (w.travel, w.destinations, w.departed, w.suspended):
         table.pop(n, None)
     w.orders = [o for o in w.orders if o.actor != n]

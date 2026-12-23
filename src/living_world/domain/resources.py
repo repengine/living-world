@@ -25,6 +25,10 @@ class Batch(Record):
     outputs: dict[str, int] = {}
     seed: int = 0
     grain: int = 0
+    payer: str = ""
+    wage: int = 0
+    employer: str = ""
+    authority: int = 0
 
     def places(self) -> list[str]:
         return [k for k in (self.plot, self.station) if k]
@@ -94,6 +98,15 @@ class Home(Record):
     capacity: int = 36
 
 
+class Hiring(Record):
+    author: str
+    signed: int = 0
+    expires: int
+    limit: int
+    committed: int = 0
+    revoked: bool = False
+
+
 class Market(Record):
     delegate: str
     suspended: bool = False
@@ -136,7 +149,6 @@ class Lease(Record):
     employer: str
     worker: str
     task: str
-    hours: int
     wage: int
     due: int
     source: int
@@ -224,6 +236,7 @@ class Waterworks(Record):
 
 
 class Economy(Record):
+    hiring: dict[str, Hiring] = {}
     occupied: dict[str, str] = {}
     version: Literal[1] = 1
     stock: dict[str, dict[str, int]] = {}

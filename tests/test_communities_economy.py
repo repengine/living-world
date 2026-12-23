@@ -4,9 +4,17 @@ import pytest
 
 from living_world.domain import accounts
 from living_world.domain.invariants import check_economy
-from living_world.domain.state import DAY, TOWNS, Invalid, World
+from living_world.domain.state import DAY, TOWNS, H, Invalid, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, economy, exchange, freight, production, provision
+from living_world.simulation import (
+    clock,
+    economy,
+    exchange,
+    freight,
+    livelihoods,
+    production,
+    provision,
+)
 
 COAST, TOWN = TOWNS
 SHOP = COAST + " market"
@@ -240,6 +248,8 @@ def test_hiring_wages_and_unfilled_contract() -> None:
     assert not w.people[b].arrears
     w.at += DAY
     exchange.contracts(w)
+    assert w.tasks[b].verb == "employment" and not w.people[a].inventory.get("ore")
+    clock.advance(w, w.tasks[b].due)
     assert w.people[a].inventory["ore"] and w.people[b].arrears == 6
     economy.transfer(w, "outside", a, "coins", 15)
     exchange.pay_old_claims(w)
@@ -299,6 +309,7 @@ def test_spot_trades_household_rights_prices_and_failed_orders() -> None:
         do(w, n, "work", "unknown")
     with pytest.raises(Invalid):
         do(w, n, "work", "guard")
+    w.departed[n] = w.at
     w.travel[n] = w.at + 10
     w.destinations[n] = TOWN
     with pytest.raises(Invalid):
@@ -359,9 +370,12 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
     assert w.economy.danger[n] and w.people[n].health == 100
     w.routines = True
     do(w, n, "ration", units=3)
-    w.at += DAY
-    economy.daily(w)
+    w.stopping = 0
+    clock.advance(w, w.at + 6 * H)
+    assert n in w.tasks and n not in w.economy.days_worked
+    clock.advance(w, w.tasks[n].due)
     assert w.economy.days_worked[n] == w.day
+    clock.advance(w, 3 * DAY)
     assert w.people[n].hunger < 3
     w.routines = False
     for _ in range(20):
@@ -407,7 +421,15 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     for item in ("food", "flour"):
         economy.consume(w, SHOP, item, e.stock[SHOP][item])
     grain = e.stock[SHOP]["grain"]
-    provision.workday(w, COAST, [n, "Ruan", "Jon"])
+    residents = [n, "Ruan", "Jon"]
+    w.at = 6 * H
+    livelihoods.workday(w, COAST, residents)
+    clock.advance(w, max(t.due for t in w.tasks.values()))
+    assert not e.stock[SHOP]["food"]
+    w.at = 17 * H
+    livelihoods.workday(w, COAST, residents)
+    assert w.tasks[n].item == "hearth" and not e.stock[SHOP]["food"]
+    clock.advance(w, 19 * H)
     assert e.markets[COAST].fallback["second shift"]
     assert e.stock[SHOP]["grain"] < grain
     assert e.stock[SHOP]["food"] and w.people[n].labor < 8

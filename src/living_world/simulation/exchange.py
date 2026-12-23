@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.resources import Lease
-from ..domain.state import DAY, Invalid, World
-from .production import TASKS, can_work, learn, produce
+from ..domain.state import DAY, Invalid, Task, World
+from .production import TASKS, can_work, learn, plan, produce
 from .social import react
 
 PARTIES = {"give", "barter", "hire", "teach", "lend", "repay"}
@@ -194,9 +194,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             changes={"wage": units, "day": w.day + 1},
         )
         w.economy.contracts.append(
-            Lease(
-                employer=n, worker=target, task=item, hours=5, wage=units, due=w.day + 1, source=event
-            )
+            Lease(employer=n, worker=target, task=item, wage=units, due=w.day + 1, source=event)
         )
     elif verb == "lend":
         if (
@@ -256,7 +254,21 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
     p.labor -= 1
 
 
+def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str) -> None:
+    w.emit(
+        n,
+        "lapsed contract",
+        f"{skill} for {employer} could not go ahead. {reason}",
+        audience=[employer, n],
+        causes=[source],
+        urgent=w.player in {employer, n},
+    )
+
+
 def contracts(w: World) -> None:
+    """Call in yesterday's accepted shifts before today's open offers."""
+    from .clock import begin
+
     pending = []
     for c in w.economy.contracts:
         if c.due > w.day:
@@ -264,32 +276,81 @@ def contracts(w: World) -> None:
             continue
         worker = w.people[c.worker]
         boss = w.people[c.employer]
-        hours = 0
         if (
-            c.worker != w.player
-            and boss.alive
-            and not boss.away
-            and boss.town == worker.town
-            and c.employer not in w.travel
+            c.due != w.day
+            or not boss.alive
+            or boss.away
+            or boss.town != worker.town
+            or c.employer in w.travel
+            or c.employer in w.civic.imprisoned
         ):
-            hours = produce(w, c.worker, c.task, c.employer)
-        if hours:
-            paid = claim(w, c.employer, c.worker, c.wage)
-            event = w.emit(
-                c.worker,
-                "service",
-                f"{c.worker} completed {c.task} and received {paid} of {c.wage}.",
-                audience=[c.worker, c.employer],
-                causes=[c.source],
-                changes={"hours": -hours, "coins": paid},
-            )
-            react(w, c.employer, c.worker, "kept", event)
-        else:
+            lapse(w, c.worker, c.employer, c.task, c.source, "The employer was unavailable.")
+            continue
+        if c.worker == w.player:
+            # A resident taking control still chooses whether to keep the appointment.
             w.emit(
                 c.worker,
-                "lapsed contract",
-                f"{c.task} for {c.employer} could not go ahead.",
-                audience=[c.employer, c.worker],
+                "shift due",
+                f"Your shift with {c.employer} is due today. Work {c.task} for {c.wage} coins.",
                 causes=[c.source],
+                urgent=True,
             )
+            pending.append(c)
+            continue
+        b = plan(w, c.worker, c.task, c.employer)
+        if not b:
+            lapse(
+                w,
+                c.worker,
+                c.employer,
+                c.task,
+                c.source,
+                "The worker, time or supplies were unavailable.",
+            )
+            continue
+        b.payer = b.employer = c.employer
+        b.wage, b.authority = c.wage, c.source
+        begin(
+            w,
+            Task(
+                actor=c.worker,
+                verb="employment",
+                item=c.task,
+                target=c.employer,
+                cause=c.source,
+                agreement=c.source,
+                batch=b,
+            ),
+        )
     w.economy.contracts = pending
+
+
+def finish(w: World, t: Task) -> None:
+    b = t.batch
+    if not b or not b.employer or b.employer != t.target or t.agreement != b.authority:
+        raise Invalid("No matching shift.")
+    boss = w.people[b.employer]
+    if (
+        not boss.alive
+        or boss.away
+        or boss.town != b.town
+        or boss.name in w.travel
+        or boss.name in w.civic.imprisoned
+    ):
+        raise Invalid("The employer is no longer available.")
+    hours = produce(w, t.actor, t.item, b.employer, batch=b, charged=t.charged)
+    if not hours:
+        raise Invalid("The work or its inputs are unavailable.")
+    paid = claim(w, b.employer, t.actor, b.wage)
+    event = w.emit(
+        t.actor,
+        "service",
+        f"{t.actor} completed {t.item} and received {paid} of {b.wage}.",
+        audience=[t.actor, b.employer],
+        causes=[b.authority, w.people[t.actor].routine.outcome],
+        changes={"hours": -hours, "coins": paid, "earned": b.wage},
+    )
+    w.economy.days_worked[t.actor] = w.day
+    increase(w.economy.wages, t.actor, paid)
+    increase(w.economy.task_log.setdefault(t.actor, {}), t.item, 1)
+    react(w, b.employer, t.actor, "kept", event)

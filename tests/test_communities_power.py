@@ -266,7 +266,9 @@ def test_water_reserve_cost_and_consent() -> None:
     reserved = w.model_copy(deep=True)
     act(reserved, "Ada", "reserve", "water")
     for branch in (w, reserved):
-        clock.advance(branch, DAY)
+        while branch.at < DAY:
+            branch.stopping = 0
+            clock.advance(branch, DAY)
         assert "spring" in branch.stop_reason or any(
             e.kind == "shortage" and "spring" in e.text for e in branch.events
         )
@@ -292,15 +294,17 @@ def test_armed_column_alternatives_in_player_time(choice: str) -> None:
         play.step(w, Command(kind="action", text=choice), disabled)
     while w.at < 23 * H:
         play.step(w, Command(kind="wait", until=23 * H), disabled)
+    # Account for the wages of actual daytime workers in both towns.
+    balances = {k: v + w.economy.payroll.get(k, 0) for k, v in w.treasury.items()}
     if choice in ("raid", "parley"):
         assert {n for n in w.living() if w.people[n].health < 100} == {"Cato", "Fenn", "Sol"}
         assert all(w.people[n].health == 85 for n in ("Cato", "Fenn", "Sol"))
         if choice == "raid":
-            assert w.blocked["road"] == 3 and w.treasury == {"Greyhaven": 1242, "Alderwick": 1258}
+            assert w.blocked["road"] == 3 and balances == {"Greyhaven": 1242, "Alderwick": 1258}
         else:
             assert w.counters["blow"] == 5 and w.counters["parley"] == 1
     else:
-        assert not w.counters.get("blow") and all(v == 1250 for v in w.treasury.values())
+        assert not w.counters.get("blow") and all(v == 1250 for v in balances.values())
     w.check()
 
 

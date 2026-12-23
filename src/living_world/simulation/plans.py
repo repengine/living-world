@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import transfer
-from ..domain.state import Invalid, Person, Pursuit, World
+from ..domain.state import Invalid, Person, Pursuit, Task, World
 from . import freight, politics
 from .decisions import Ask, Question, comparison, decide
 from .production import TRIALS, trade
@@ -129,21 +129,27 @@ def implement(w: World, n: str, choice: str) -> str:
     from . import exchange, kin
 
     p = w.people[n]
+    from .clock import begin
+
+    source = w.cause
     if choice.startswith(("build ", "prospect ", "repair ")) or choice in {"carry water", "drink"}:
-        from . import water
-
         verb, _, item = choice.partition(" ")
-        water.perform(w, n, verb, item, "", 1)
+        begin(w, Task(actor=n, verb=verb, item=item, decision=source))
     elif choice.startswith("buy parts and repair ") or choice == "buy a board for the waterworks":
-        from . import economy
-
         repair = choice.startswith("buy parts")
         item = "parts" if repair else "boards"
         if not w.economy.stock[p.town + " market"].get(item):
             return "The market has no " + item + " available."
-        economy.perform(w, n, "buy", item, "", 1)
-        if repair:
-            economy.perform(w, n, "repair", choice.split()[-1], "", 1)
+        begin(
+            w,
+            Task(
+                actor=n,
+                verb="buy",
+                item=item,
+                follow=choice.split()[-1] if repair else "",
+                decision=source,
+            ),
+        )
     elif choice == "order six grain":
         freight.private_order(w, n, 6)
     elif choice.startswith("propose delegate "):
@@ -155,9 +161,7 @@ def implement(w: World, n: str, choice: str) -> str:
         politics.perform(w, n, "denounce", "", other, 1)
         politics.petition(w, n, "complaint", other)
     elif choice.startswith("try improving "):
-        from .production import experiment
-
-        experiment(w, n, choice.split()[-1])
+        begin(w, Task(actor=n, verb="experiment", item=choice.split()[-1], decision=source))
     elif choice in {"invite a successor", "seek command of the boat"}:
         politics.perform(w, n, "nominate", "", n if choice.startswith("seek") else "", 1)
     elif choice == "repay a creditor":
@@ -212,7 +216,7 @@ def implement(w: World, n: str, choice: str) -> str:
 
 def review(w: World, n: str, ask: Ask) -> None:
     p = w.people[n]
-    if p.age < 18 or n == w.player or n in w.travel or n in w.civic.imprisoned:
+    if p.age < 18 or n == w.player or n in w.tasks or n in w.travel or n in w.civic.imprisoned:
         return
     f = p.focus
     if not f or f.aim != (p.goal or "keep the household secure"):
@@ -345,7 +349,11 @@ def review(w: World, n: str, ask: Ask) -> None:
         f.next_review = w.day + 7
         w.emit(n, "obstacle", f.obstacle, causes=[src])
     else:
-        f.status = "resting" if choice == "keep my present routine" else "acted"
+        f.status = (
+            "resting"
+            if choice == "keep my present routine"
+            else ("scheduled" if n in w.tasks else "acted")
+        )
         if choice in {"inspect the survey", "repay a creditor", "buy a board for the waterworks"}:
             f.next_review = w.day + 1
 
@@ -363,8 +371,11 @@ def relief_options(w: World, n: str) -> dict[str, int]:
     pressure = p.hunger >= 3
     dry = e.land[t].resources["water"].stock < e.markets[t].needs["food"] // 2
     options: dict[str, int] = {}
-    if p.thirst or dry:
-        if not water.priority(w, t) and n != c.leaders[t]:
+    unfinished = any(
+        job.town == t and job.remaining and n in job.maintainers for job in e.projects.values()
+    )
+    if p.thirst or dry or unfinished:
+        if dry and not water.priority(w, t) and n != c.leaders[t]:
             options["petition for water"] = 63 + min(20, 5 * p.thirst)
         moves = water.water_options(w, n)
         if (
@@ -378,7 +389,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
                 if works and not works.remaining and works.condition <= 5:
                     options["buy parts and repair " + kind] = 55 + p.traits.get("diligence", 50) // 4
         for option in moves:
-            if option in {"carry water", "drink"}:
+            if option in {"carry water", "drink"} and (p.thirst or dry):
                 options[option] = 80 if p.thirst else 39
             elif option.startswith(("prospect", "build", "repair")):
                 options[option] = 55 + p.traits.get("diligence", 50) // 4

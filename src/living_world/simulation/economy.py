@@ -105,6 +105,9 @@ def initialize(w: World) -> None:
         coast = town == TOWNS[0]
         e.land[town] = chart(town)
         e.markets[town] = Market(delegate="Mira" if coast else "Odo")
+        from .livelihoods import founding_terms
+
+        founding_terms(w, town, e.markets[town].delegate)
         e.cash[town + " market"] = 1850
         e.stock[town + " seed"] = {}
         e.stock[town + " market"] = {
@@ -228,7 +231,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             if urgent:
                 water.distribute(w, town, urgent, groups)
         e.competing[town] = 1
-    exchange.contracts(w)
     if not w.day % 7:
         exchange.pay_old_claims(w)
         for label, members in groups.items():
@@ -252,7 +254,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             p = w.people[n]
             if p.age >= 65:
                 exchange.claim(w, town, n, 2)
-        provision.workday(w, town, names)
         if not water.priority(w, town):
             water.distribute(w, town, names, groups)
         e.after[town] = survival.stocktake(w, town, names)
@@ -342,7 +343,7 @@ def perform(
         skill = item or trade(p.work)
         if skill not in production.TASKS or units != 1:
             raise Invalid("Choose a single familiar kind of work")
-        if work_account(w, n, skill) != n:
+        if (batch.account if batch else work_account(w, n, skill)) != n:
             hours = provision.output(
                 w, n, skill, routine=False, requested=target, batch=batch, charged=charged
             )

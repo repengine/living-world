@@ -51,6 +51,9 @@ def initialize(w: World) -> None:
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
         c.leaders[town] = chair
+        from .livelihoods import founding_terms
+
+        founding_terms(w, town, chair, public=True)
         c.mandate[town] = 65
         c.rate[town] = 6
         c.construction[town] = 0
@@ -970,6 +973,14 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         if item != "grain":
             raise Invalid("Specify grain and the quantity.")
         freight.private_order(w, n, units)
+    elif verb == "reserve" and item in {"payroll", "staff", "freeze payroll", "freeze staff"}:
+        from . import livelihoods
+
+        public = item.endswith("staff")
+        if item.startswith("freeze"):
+            livelihoods.revoke(w, t, n, public)
+        else:
+            livelihoods.renew(w, t, n, days=units, public=public)
     elif verb == "reserve" and item in {"share", "hold"}:
         if w.economy.markets[t].delegate != n or not freight.present(w, t, n):
             raise Invalid("Only the serving delegate may offer market meals.")

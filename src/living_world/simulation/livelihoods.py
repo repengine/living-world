@@ -1,0 +1,486 @@
+"""Public offers and private work decisions, at actual times of day."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..domain import DAY, Invalid
+from ..domain.accounts import consume, transfer
+from ..domain.resources import Batch, Field, Hiring
+from ..domain.state import H, Task, World
+from . import freight, production, provision, water
+from .decisions import Ask, Question, decide, disabled, personal
+
+HOURS = (6, 12, 17)
+
+
+@dataclass(frozen=True)
+class Opening:
+    """Information on a posted shift. It never grants access to a worker's private state."""
+
+    skill: str
+    reason: str
+    urgency: int
+
+
+def signer(w: World, town: str, public: bool) -> str:
+    return w.civic.leaders.get(town, "") if public else w.economy.markets[town].delegate
+
+
+def term(w: World, town: str, n: str, days: int) -> Hiring:
+    budget = days * 5 * sum(p.town == town and p.alive and not p.away for p in w.people.values())
+    return Hiring(author=n, expires=w.day + days, limit=budget)
+
+
+def founding_terms(w: World, town: str, n: str, public: bool = False) -> None:
+    """Pre-existing posts have the same finite terms as a new authorization."""
+    payer = town if public else town + " market"
+    w.economy.hiring[payer] = term(w, town, n, 30)
+
+
+def mandate(w: World, town: str, n: str, public: bool) -> str:
+    if signer(w, town, public) != n or not freight.present(w, town, n) or n in w.tasks:
+        raise Invalid("Only the present officeholder can sign for this account.")
+    return town if public else town + " market"
+
+
+def renew(w: World, town: str, n: str, days: int = 30, *, public: bool = False) -> None:
+    """Contracted pay is separate from trade, procurement and public relief."""
+    payer = mandate(w, town, n, public)
+    if not 1 <= days <= 30:
+        raise Invalid("Choose between one and thirty days of paid shifts.")
+    h = term(w, town, n, days)
+    h.signed = w.emit(
+        n,
+        "payroll terms",
+        f"{n} posts {days} days of shifts for {payer}, up to {h.limit} coins.",
+        town=town,
+        public=True,
+        changes={"limit": h.limit, "expires": h.expires},
+    )
+    w.economy.hiring[payer] = h
+
+
+def revoke(w: World, town: str, n: str, public: bool = False) -> None:
+    payer = mandate(w, town, n, public)
+    h = w.economy.hiring.get(payer)
+    if not h or h.revoked or h.expires <= w.day:
+        raise Invalid("There is no open hiring authority.")
+    h.revoked = True
+    w.emit(
+        n,
+        "payroll terms",
+        f"{n} closes new shifts for {payer}. Existing wages still stand.",
+        town=town,
+        public=True,
+        causes=[h.signed],
+    )
+
+
+def authority(w: World, town: str, public: bool = False) -> Hiring | None:
+    h = w.economy.hiring.get(town if public else town + " market")
+    if (
+        not h
+        or h.revoked
+        or h.author != signer(w, town, public)
+        or h.expires <= w.day
+        or h.committed >= h.limit
+    ):
+        return None
+    return h
+
+
+def offer(w: World, b: Batch) -> bool:
+    """A quote carries the actual payer and signer until this shift ends."""
+    if w.economy.days_worked.get(b.worker) == w.day or b.account != b.town + " market":
+        return False
+    payer, wage = provision.wage(w, b.worker, b.skill)
+    willing = authority(w, b.town, payer == b.town)
+    if not willing or willing.committed + wage > willing.limit:
+        return False
+    b.payer, b.wage, b.employer, b.authority = payer, wage, willing.author, willing.signed
+    return True
+
+
+def accept(w: World, b: Batch) -> None:
+    h = w.economy.hiring.get(b.payer)
+    if (
+        not h
+        or h.revoked
+        or h.signed != b.authority
+        or h.author != b.employer
+        or h.expires <= w.day
+        or h.committed + b.wage > h.limit
+    ):
+        raise Invalid("The payroll authorization has changed.")
+    h.committed += b.wage
+
+
+@dataclass
+class Outlook:
+    """Public kitchen commitments. Tentative outputs are never available to spend."""
+
+    stock: dict[str, int]
+    water: int
+    spring: int
+
+    def accept(self, b: Batch) -> None:
+        if b.account == b.town + " market":
+            for item, qty in b.outputs.items():
+                self.stock[item] = self.stock.get(item, 0) + qty
+            for item, qty in b.supplies()[b.account].items():
+                self.stock[item] = self.stock.get(item, 0) - qty
+        self.water -= b.raw.get("water", 0)
+        self.spring -= b.raw.get("water", 0)
+
+
+def forecast(w: World, town: str) -> Outlook:
+    need = water.claims(w, town) if water.priority(w, town) else 0
+    view = Outlook(
+        w.economy.stock[town + " market"].copy(),
+        water.available(w, town) - need,
+        w.economy.land[town].resources["water"].stock - need,
+    )
+    for t in w.tasks.values():
+        if t.town == town and t.batch and t.batch.account == town + " market":
+            # Reserved inputs have already left the trading floor.
+            for k, v in t.batch.outputs.items():
+                view.stock[k] = view.stock.get(k, 0) + v
+            view.water -= t.batch.raw.get("water", 0)
+            view.spring -= t.batch.raw.get("water", 0)
+    return view
+
+
+def notice(w: World, town: str, count: int, view: Outlook) -> list[Opening]:
+    """A public shortage creates a bid for work. No resident has yet seen or accepted it."""
+    e = w.economy
+    stock = view.stock
+    board: list[Opening] = []
+
+    def post(skill: str, reason: str, urgency: int) -> None:
+        board.append(Opening(skill, reason, urgency))
+
+    food = stock["food"]
+    demand = e.markets[town].needs["food"]
+    pressure = 35 if food < 3 * count else 16 if food < demand else 0
+    if stock["wood"] < 6 or stock["fuel"] < 12:
+        post("chop", "wood or fuel is running short", 28)
+    if view.water > 0 and (stock["flour"] < 28 or (pressure and stock["flour"] + stock["fish"] < 22)):
+        post("grind", "the kitchen needs flour", pressure or 12)
+    if pressure:
+        if view.water < max(1, count // 4):
+            if stock["fish"]:
+                post("roast", "the spring is low and fish can be roasted", pressure + 8)
+            else:
+                post("fish", "the kitchen can roast fresh fish without water", pressure + 4)
+        if view.water > 0 and stock["flour"] + stock["fish"]:
+            post("bake", "there are fewer prepared meals than usual", pressure)
+        if view.water > 0:
+            post("hearth", "the public kitchen needs meals", pressure - 4)
+        post("gather", "gather food for the market", pressure - 8)
+    if stock["parts"] < e.markets[town].needs["parts"] // 2:
+        if stock["ore"] < 2 and stock["scrap"] < 2:
+            post("mine", "the forge needs ore", 19)
+        post("forge", "spare parts are scarce", 21)
+        post("repair", "recover parts from scrap", 22 if stock["parts"] < 3 else 17)
+    if stock["fish"] < 5 and stock["flour"] < 40:
+        post("fish", "few fresh provisions", 17)
+    if stock["wool"] >= 4 and stock["cloth"] < 8:
+        post("weave", "cloth is in demand", 13)
+    if any(f.town == town and f.tended_day != w.day for f in e.fields.values()):
+        post("till", "help is wanted on the land", 14)
+    return board
+
+
+def regular(w: World, town: str, role: str, view: Outlook) -> bool:
+    e = w.economy
+    stock = view.stock
+    return not (
+        role == "home"
+        or role == "fish"
+        and stock["fish"] > 36
+        or role == "grind"
+        and stock["flour"] > 115
+        or role == "bake"
+        and stock["food"] > e.markets[town].needs["food"]
+        or role == "graze"
+        and stock["food"] > 2 * e.markets[town].needs["food"]
+        or role in {"forge", "repair"}
+        and stock["parts"]
+        + sum(
+            lot.units
+            for lot in e.freight
+            if lot.item == "parts" and lot.buyer == town + " market" and lot.due <= w.day + 3
+        )
+        >= e.markets[town].needs["parts"]
+        or role == "chop"
+        and stock["wood"] > 80
+        and stock["fuel"] > 30
+        or role == "weave"
+        and stock["cloth"] >= 24
+        or role == "build"
+        and (stock["boards"] >= 48 or stock["wood"] < 12)
+    )
+
+
+def lease_room(w: World, n: str) -> int:
+    p = w.people[n]
+    e = w.economy
+    town = p.town
+    if not (
+        w.season == "spring"
+        and w.day % 365 < 72
+        and w.day % 12 == 1
+        and e.cultivate.get(n)
+        and p.age >= 18
+        and p.labor >= 4
+        and n != w.player
+        and authority(w, town)
+    ):
+        return 0
+    if any(f.owner == n for f in e.fields.values()):
+        return 0
+    held = sum(f.strips for f in e.fields.values() if f.town == town)
+    stock = e.stock[town + " market"]
+    target = 4 * w.population()[town] // 5 + 4 * int(stock["grain"] < 1800)
+    return (
+        max(0, min(3, target - held, e.land[town].farmland - held, stock["grain"] // 3))
+        if stock["wood"] >= 3
+        else 0
+    )
+
+
+def lease(w: World, n: str) -> None:
+    room = lease_room(w, n)
+    if not room:
+        raise Invalid("The land or fencing is no longer available.")
+    town = w.people[n].town
+    key = f"{n} lease {w.day}"
+    consume(w, town + " market", "wood", 3)
+    w.economy.fields[key] = Field(town=town, owner=n, strips=room)
+    w.people[n].labor -= 1
+    w.emit(
+        n,
+        "tenancy",
+        f"{n} fenced {room} more strips for cultivation.",
+        changes={"strips": room, "wood": -3},
+    )
+
+
+def maintenance(w: World, n: str, t: Task) -> None:
+    p = w.people[n]
+    account = p.town + " market"
+    material, qty, _, hours = production.repair_terms(w, n, t.item, account)
+    price = w.economy.markets[p.town].prices[material] * qty
+    if t.target != material or t.units != hours or price > p.coins:
+        raise Invalid("Equipment repair terms changed.")
+    production.mend(w, n, t.item, account)
+    transfer(w, n, account, "coins", price)
+    w.emit(n, "repair cost", f"{n} bought {qty} {material} for the repair.", changes={"coins": -price})
+
+
+def arrange_repair(w: World, n: str) -> bool:
+    from .clock import begin
+
+    p = w.people[n]
+    key = w.economy.tools.get(n, "")
+    tool = w.economy.assets.get(key)
+    if not tool or tool.condition or not tool.original:
+        return False
+    try:
+        item, q, _, hours = production.repair_terms(w, n, key, p.town + " market")
+    except Invalid:
+        return False
+    price = w.economy.markets[p.town].prices[item] * q
+    if price > p.coins or (p.hunger and p.coins - price < 3):
+        return False
+    begin(w, Task(actor=n, verb="repair", item=key, target=item, units=hours, routine=True))
+    return True
+
+
+def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[str, tuple[int, str]]:
+    """Only a worker's own means, household and the public notice affect their ranking."""
+    p = w.people[n]
+    role = production.trade(p.work)
+    t = p.traits
+    skill = p.skills.get(role, 0)
+    income = 12 * int(p.coins < 9) + min(24, 4 * p.hunger)
+    wear = max(0, 60 - p.health) + max(0, p.arrears // 2)
+    duty = t.get("diligence", 50) // 5 + t.get("loyalty", 50) // 9
+    rest = 12 + wear + (100 - t.get("diligence", 50)) // 6 + int(p.age >= 65) * 28
+    results = {"rest": (rest, "keep time for myself")}
+    if p.hunger or p.coins < 3:
+        results["own gather"] = (
+            20 + income + min(35, p.arrears),
+            "secure a meal before risking another unpaid shift",
+        )
+    public_role = provision.wage(w, n, role)[0] == p.town
+    if (
+        authority(w, p.town, public_role)
+        and regular(w, p.town, role, view)
+        and (role != "guard" or p.arrears <= 10 or p.inventory.get("food", 0) >= 4)
+    ):
+        results[role] = (23 + duty + skill * 4 + income, "my usual work")
+    if n == w.player or not authority(w, p.town):
+        return results
+    if lease_room(w, n):
+        results["lease"] = (
+            22 + t.get("independence", 50) // 3 + p.skills.get("till", 0) * 4,
+            "secure land to work on",
+        )
+    for job in board:
+        k = job.skill
+        if k in results:
+            continue
+        ability = p.skills.get(k, 0) * 6 + p.aptitude.get(k, 50) // 10
+        affinity = t.get("empathy", 50) // 6 + t.get("curiosity", 50) // 8
+        results[k] = (job.urgency + ability + affinity + income, job.reason)
+    if p.age >= 18 and role not in {"guard", "home"}:
+        results.setdefault("service", (13 + duty + income, "earn a wage for local service"))
+    return results
+
+
+def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> None:
+    from .clock import begin
+
+    p = w.people[n]
+    r = p.routine
+    scores = alternatives(w, n, board, view)
+    ranked = sorted(scores, key=lambda k: -scores[k][0])
+    role = production.trade(p.work)
+    shift: Batch | None = None
+    # Local deliberation is for a consequential conflict, never an automatic response to a shortage.
+    crisis = p.arrears >= 15 and (p.hunger or p.coins < 3)
+    situation = str((ranked, p.arrears // 10, min(3, p.hunger), p.coins < 3, p.town, role))
+    preferred = ""
+    if w.local and n != w.player and crisis and len(ranked) > 1 and r.deliberated != situation:
+        # Preserve a way to refuse or live by one's own work even in a busy market.
+        options = list(
+            dict.fromkeys([*ranked[:3], *(k for k in ("own gather", "rest") if k in scores)])
+        )
+        q = Question(
+            role="judgment",
+            actor=n,
+            facts=personal(w, n) + [f"I am owed {p.arrears} coins."],
+            goal=p.goal,
+            options=[f"{k}. {scores[k][1]}" for k in options],
+            seed=w.seed,
+        )
+        preferred = options[decide(w, ask, q).choice - 1]
+        r.deliberated = situation
+        ranked.remove(preferred)
+        ranked.insert(0, preferred)
+    considered = []
+    for choice in ranked:
+        considered.append(choice)
+        if choice in {"rest", "lease"}:
+            break
+        private = choice == "own gather"
+        skill = "gather" if private else choice
+        account = n if private else p.town + " market"
+        if skill == role and arrange_repair(w, n):
+            r.blocked = "repairing equipment"
+            return
+        shift = production.plan(w, n, skill, account)
+        if not shift:
+            continue
+        needed = shift.raw.get("water", 0)
+        if needed and needed > (view.water if skill in {"bake", "hearth"} else view.spring):
+            shift = None
+            continue
+        if not private and not offer(w, shift):
+            shift = None
+            continue
+        break
+    else:
+        return
+    reason = scores[choice][1]
+    author = shift.employer if shift else ""
+    if (r.choice, r.reason, r.authority) != (choice, reason, author) or crisis:
+        r.source = w.emit(
+            n,
+            "work decision",
+            f"{n} chose {choice}. {reason.capitalize()}.",
+            choice=choice,
+            audience=[],
+            causes=[shift.authority if shift else 0],
+            changes={k: scores[k][0] for k in ranked},
+        )
+    r.unavailable = considered[:-1]
+    r.chosen_by = "local" if choice == preferred else "policy"
+    r.day = w.day
+    r.choice = choice
+    r.considered = ranked
+    r.reason = reason
+    r.authority = author
+    r.blocked = ""
+    if shift:
+        begin(
+            w, Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, cause=r.source)
+        )
+        view.accept(shift)
+    elif choice == "lease":
+        begin(w, Task(actor=n, verb="lease", routine=True, cause=r.source))
+
+
+def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> None:
+    """Open a work period. An available person can take, decline or defer a shift."""
+    from .clock import begin
+
+    e = w.economy
+    for public in (False, True):
+        h = e.hiring.get(town if public else town + " market")
+        author = signer(w, town, public)
+        if (
+            (not h or h.expires <= w.day or h.author != author)
+            and author != w.player
+            and freight.present(w, town, author)
+            and author not in w.tasks
+        ):
+            renew(w, town, author, public=public)
+    view = forecast(w, town)
+    for n in residents:
+        p = w.people[n]
+        if n == w.player and not w.routines or n in w.suspended or not production.can_work(w, n):
+            continue
+        if e.days_worked.get(n) == w.day or p.routine.day == w.day:
+            if (
+                n != w.player
+                and w.at % DAY == 17 * H
+                and view.stock["food"] < 3 * len(residents)
+                and e.extra_shift.get(n)
+                and p.labor >= 2
+                and authority(w, town)
+            ):
+                # Decide on an actual attainable second shift. No labor is drawn
+                # from someone who has declined or cannot reach the ingredients.
+                kind = "hearth" if view.water > 0 else "roast"
+                batch = production.plan(w, n, kind, town + " market")
+                if batch:
+                    view.accept(batch)
+                    source = w.emit(
+                        n,
+                        "extra shift",
+                        f"{n} offers to cook another batch while food is short.",
+                        causes=[p.routine.outcome],
+                    )
+                    begin(
+                        w,
+                        Task(actor=n, verb="work", item=kind, batch=batch, routine=True, cause=source),
+                    )
+            continue
+        if p.age < 18 and production.trade(p.work) == "home":
+            continue
+        choose(w, n, notice(w, town, len(residents), view), ask, view)
+
+
+def day(w: World, ask: Ask) -> None:
+    by_town: dict[str, list[str]] = {t: [] for t in w.towns}
+    for n in w.living():
+        if n not in w.travel:
+            by_town[w.people[n].town].append(n)
+    for town, names in by_town.items():
+        if names:
+            names.sort(key=lambda n: w.people[n].claim_order)
+            start = w.day % len(names)
+            workday(w, town, names[start:] + names[:start], ask)

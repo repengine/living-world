@@ -286,6 +286,11 @@ def notebook(w: World) -> dict[str, list[str]]:
             for a in w.society.offers
             if n in (a.actor, a.target)
         ]
+        + [
+            f"{c.worker} agreed to {c.task} for {c.employer} on day {c.due + 1} for {c.wage} coins."
+            for c in w.economy.contracts
+            if n in {c.worker, c.employer}
+        ]
         + [f"I owe {v} coins to {k}" for k, v in p.debts.items()],
         "Skills": [f"{k} · {v}" for k, v in p.skills.items()],
         "Memories": p.record + [m.text for m in p.milestones[-8:]],
@@ -298,6 +303,11 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Watches": w.watches,
         "Instructions": [
             ("Daily routines authorized" if w.routines else "I choose my own work"),
+            *[
+                f"{payer} hiring {'closed' if h.revoked or h.expires <= w.day else 'open'} until {timestamp(h.expires * DAY)}. {h.committed} of {h.limit} coins promised."
+                for payer, h in w.economy.hiring.items()
+                if h.author == n
+            ],
             *(t.verb + " " + t.item + " · " + timestamp(t.due) for t in w.orders),
         ],
     }

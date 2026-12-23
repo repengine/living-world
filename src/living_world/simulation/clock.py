@@ -3,7 +3,19 @@
 from __future__ import annotations
 
 from ..domain.state import DAY, H, Invalid, Task, World, draw
-from . import activities, appeals, economy, freight, kin, plans, politics, provision, social
+from . import (
+    activities,
+    appeals,
+    economy,
+    exchange,
+    freight,
+    kin,
+    livelihoods,
+    plans,
+    politics,
+    provision,
+    social,
+)
 from .decisions import Ask, disabled
 
 
@@ -46,8 +58,29 @@ def deliver(w: World, t: Task) -> None:
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
     else:
+        if t.verb == "employment":
+            exchange.finish(w, t)
+            return
+        if t.routine and t.verb == "repair":
+            livelihoods.maintenance(w, n, t)
+            return
+        if t.routine and t.verb == "lease":
+            livelihoods.lease(w, n)
+            return
         if t.routine and t.verb == "work":
-            if not provision.output(w, n, t.item, batch=t.batch, charged=t.charged):
+            if t.batch and not t.batch.payer:
+                from .production import produce
+
+                hours = produce(
+                    w, n, t.item, t.batch.account, batch=t.batch, charged=t.charged, routine=True
+                )
+                if hours and t.batch.account != n:
+                    from ..domain.accounts import increase
+
+                    increase(w.economy.markets[p.town].fallback, "second shift", 1)
+            else:
+                hours = provision.output(w, n, t.item, batch=t.batch, charged=t.charged)
+            if not hours:
                 raise Invalid("The shift could not be completed.")
             return
         for fn in (appeals.act, politics.perform):
@@ -94,6 +127,11 @@ def _arrival(w: World, n: str) -> None:
 
 
 MINUTES = {
+    "buy": 60,
+    "sell": 60,
+    "store": 60,
+    "retrieve": 60,
+    "ship": 60,
     "explain": 15,
     "delay": 15,
     "host": 60,
@@ -103,6 +141,8 @@ MINUTES = {
     "send": 60,
     "resign": 60,
     "carry": 60,
+    "answer": 60,
+    "lease": 60,
     "order": 60,
     "prospect": 120,
     "build": 120,
@@ -175,11 +215,28 @@ def _execute(w: World, t: Task) -> None:
     try:
         activities.validate(w, t)
         deliver(w, t)
+        if t.verb == "buy" and t.follow:
+            begin(
+                w,
+                Task(actor=t.actor, verb="repair", item=t.follow, decision=t.decision, cause=w.serial),
+            )
+        elif t.decision and (focus := w.people[t.actor].focus) and focus.source == t.decision:
+            focus.status = "acted"
+            if t.verb in {"build", "prospect", "buy"}:
+                focus.next_review = w.day + 1
     except Invalid as exc:
+        if t.decision and (focus := w.people[t.actor].focus) and focus.source == t.decision:
+            focus.obstacle = str(exc)
+            focus.status = "blocked"
+            focus.next_review = w.day + 1
         if t.batch:
             actor = w.people[t.actor]
             actor.labor = max(0, actor.labor - (t.batch.hours - t.charged))
         event = w.emit(t.actor, "blocked", f"{t.verb} could not go ahead. {exc}", urgent=True)
+        if t.verb == "employment":
+            exchange.lapse(w, t.actor, t.target, t.item, t.agreement, str(exc))
+        if t.routine:
+            w.people[t.actor].routine.blocked = str(exc)
         if t.agreement and t.verb == "contribute":
             offer = social.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:
@@ -308,11 +365,16 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         raise Invalid("Choose how this story continues.")
     while w.at < until and not w.stopping:
         midnight = (w.day + 1) * DAY
+        shift = next(
+            (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
+        )
         c = w.civic
         at = min(
             [
                 until,
                 midnight,
+                shift,
+                *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
                 *w.travel.values(),
                 *c.imprisoned.values(),
                 *(a.due for a in w.tasks.values()),
@@ -339,6 +401,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for a in list(w.appeals.values()):
             if a.due == at:
                 appeals.settle(w, a)
+            elif a.due - H == at and not a.dispatched:
+                appeals.dispatch(w, a)
         for case in list(c.orders):
             if case.due == at:
                 politics.hearing(w, case)
@@ -346,6 +410,10 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             politics.combat(w, c.army)
         if at == midnight:
             _day(w, ask)
+        elif at == shift:
+            if at % DAY == 6 * H:
+                exchange.contracts(w)
+            livelihoods.day(w, ask)
         if w.player and not w.people[w.player].alive:
             break
         _situation(w)

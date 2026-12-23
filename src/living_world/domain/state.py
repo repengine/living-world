@@ -76,6 +76,22 @@ class Pursuit(Record):
     chosen: str = ""
 
 
+class Routine(Record):
+    day: int = -1
+    considered: list[str] = []
+    choice: str = ""
+    reason: str = ""
+    authority: str = ""
+    source: int = 0
+    outcome: int = 0
+    last_skill: str = ""
+    repetitions: int = 0
+    blocked: str = ""
+    deliberated: str = ""
+    chosen_by: str = ""
+    unavailable: list[str] = []
+
+
 class Person(Identity):
     # Names are immutable account handles. The roll also disambiguates lives from
     # non-person accounts, places, objects and display names in external records.
@@ -86,6 +102,7 @@ class Person(Identity):
     home: str = ""
     site: str = "Square"
     work: str = "traveler"
+    routine: Routine = Routine()
     alive: bool = True
     away: bool = False
     health: int = 100
@@ -185,6 +202,8 @@ class Task(Record):
     charged: int = 0
     batch: Batch | None = None
     obstacle: str = ""
+    decision: int = 0
+    follow: str = ""
 
 
 class Appeal(Record):
@@ -202,6 +221,7 @@ class Appeal(Record):
     attempts: dict[str, int] = {}
     blocked: dict[str, int] = {}
     revised: bool = False
+    dispatched: bool = False
 
 
 class World(Record):
@@ -388,10 +408,25 @@ class World(Record):
             or any(not 0 < event <= self.serial for event in self.civic.sentences.values())
             or (self.civic.army is not None and self.civic.army.due <= self.at)
             or self.travel.keys() != self.destinations.keys()
+            or self.travel.keys() != self.departed.keys()
+            or any(n not in self.people or self.destinations[n] not in self.towns for n in self.travel)
             or any(n not in self.travel or start > self.at for n, start in self.departed.items())
             or bool(self.tasks.keys() & self.travel.keys())
             or any(t <= self.at for t in self.travel.values())
-            or any(t.actor != n or t.due <= self.at for n, t in self.tasks.items())
+            or any(
+                t.actor != n
+                or n not in self.people
+                or not self.people[n].alive
+                or t.due <= self.at
+                or not 0 <= t.started <= self.at
+                or t.town != self.people[n].town
+                or not 0 < t.cause <= self.serial
+                for n, t in self.tasks.items()
+            )
+            or any(
+                t.actor != n or not 0 < t.cause <= self.serial or t.due <= 0 or t.elapsed < 0
+                for n, t in self.suspended.items()
+            )
             or any(
                 p.name != n
                 or p.town not in self.towns

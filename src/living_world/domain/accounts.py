@@ -6,6 +6,7 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid
+from .state import H
 
 if TYPE_CHECKING:
     from .state import World
@@ -123,6 +124,15 @@ def totals(w: World) -> dict[str, int]:
 
 def verify(w: World) -> None:
     e = w.economy
+    if any(
+        payer not in w.treasury
+        and payer not in e.cash
+        or h.author not in w.people
+        or not 0 <= h.signed <= w.serial
+        or not 0 <= h.committed <= h.limit
+        for payer, h in e.hiring.items()
+    ):
+        raise Invalid("Invalid payroll authorization")
     occupied: dict[str, str] = {}
     for n, task in w.tasks.items():
         if not (order := task.batch):
@@ -131,7 +141,12 @@ def verify(w: World) -> None:
             order.worker != n
             or order.account not in w.people
             and order.account not in e.stock
+            or order.town != task.town
             or order.hours < 1
+            or task.due - task.started + task.elapsed != order.hours * H
+            or not 0 <= task.charged <= task.elapsed // H
+            or order.wage < 0
+            or bool(order.payer) != bool(order.wage)
             or task.charged > order.hours
             or any(amount <= 0 for receipt in order.supplies().values() for amount in receipt.values())
         ):

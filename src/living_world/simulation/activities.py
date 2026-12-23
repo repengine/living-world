@@ -78,6 +78,14 @@ def bind(w: World, t: Task, seconds: int) -> int:
     n = t.actor
     p = w.people[n]
     t.town = p.town
+    if t.verb == "repair" and t.routine:
+        return t.units * H
+    if t.item in {"well", "cistern"} and t.verb in {"prospect", "build", "repair"}:
+        from .water import water_options
+
+        if t.verb + " " + t.item not in water_options(w, n):
+            t.obstacle = "The site, working time or materials are unavailable."
+            return 60
     skill = ""
     field = ""
     if t.verb == "petition" and t.item == "delegate":
@@ -97,6 +105,24 @@ def bind(w: World, t: Task, seconds: int) -> int:
         if offer.item == "supper":
             return H if n == offer.actor else 2 * H
         skill = offer.item
+    if t.verb == "work" and n == w.player:
+        contract = next(
+            (c for c in w.economy.contracts if c.worker == n and c.task == t.item and c.due == w.day),
+            None,
+        )
+        if contract:
+            batch = production.plan(w, n, t.item, contract.employer)
+            if not batch:
+                raise Invalid("You do not have the time or supplies for that shift.")
+            t.target = batch.employer = batch.payer = contract.employer
+            t.verb = "employment"
+            batch.wage = contract.wage
+            t.agreement = batch.authority = contract.source
+            t.batch = batch
+            w.economy.contracts.remove(contract)
+    if t.verb == "employment" and t.batch:
+        reserve(w, t)
+        return t.batch.hours * H
     if t.verb == "work":
         skill = t.item or production.trade(p.work)
         t.item = skill
@@ -107,6 +133,15 @@ def bind(w: World, t: Task, seconds: int) -> int:
         if t.batch is None:
             t.obstacle = "Not enough time, materials or access for this work."
             return 60
+        if t.batch.account == p.town + " market":
+            from . import livelihoods
+
+            if not t.routine and not livelihoods.offer(w, t.batch):
+                t.batch = None
+                t.obstacle = "No authorized paid shift is available."
+                return 60
+            if t.batch.payer:
+                livelihoods.accept(w, t.batch)
         reserve(w, t)
         return t.batch.hours * H
     return seconds

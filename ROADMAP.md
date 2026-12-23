@@ -42,7 +42,7 @@ may have working code while earlier evidence remains outstanding.
 
 ## Phase 3 — Physical action [Active]
 
-- [ ] Schedule activities, reserve inputs and capacity, recheck execution and commit actual progress. Share timing across direct, joint and routine work.
+- [x] Schedule activities, reserve inputs and capacity, recheck execution and commit actual progress. Share timing across direct, joint and routine work.
 - [ ] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.
 
 ## Phase 4 — Survival and access [In progress]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
-from ..domain.resources import Batch, Field, Home
+from ..domain.resources import Batch, Home
 from ..domain.state import Invalid, World
 from . import freight, production, survival, water
 from .exchange import claim, spot
@@ -52,26 +52,10 @@ def decay(stores: dict[str, int], capacity: int, losses: dict[str, int], day: in
     return lost
 
 
-def output(
-    w: World,
-    n: str,
-    skill: str,
-    *,
-    routine: bool = True,
-    requested: str = "",
-    batch: Batch | None = None,
-    charged: int = 0,
-) -> int:
-    """One employer-paid shift. Additional private work uses the worker's own ingredients."""
-    e = w.economy
+def wage(w: World, n: str, skill: str) -> tuple[str, int]:
     p = w.people[n]
     town = p.town
     key = town + " market"
-    hours = production.produce(
-        w, n, skill, key, routine=routine, requested=requested, batch=batch, charged=charged
-    )
-    if not hours:
-        return 0
     payer = town if skill == "guard" else key
     due = (
         4
@@ -89,181 +73,56 @@ def output(
         due = max(2, due - 1)
     if p.age < 18:
         due -= 1
+    return payer, due
+
+
+def output(
+    w: World,
+    n: str,
+    skill: str,
+    *,
+    routine: bool = True,
+    requested: str = "",
+    batch: Batch | None = None,
+    charged: int = 0,
+) -> int:
+    """One employer-paid shift. Additional private work uses the worker's own ingredients."""
+    e = w.economy
+    p = w.people[n]
+    town = p.town
+    key = town + " market"
+    if batch is None:
+        from . import livelihoods
+
+        batch = production.plan(w, n, skill, key, requested)
+        if not batch or not livelihoods.offer(w, batch):
+            return 0
+        livelihoods.accept(w, batch)
+    if not batch.payer or not batch.employer:
+        return 0
+    hours = production.produce(
+        w, n, skill, key, routine=routine, requested=requested, batch=batch, charged=charged
+    )
+    if not hours:
+        return 0
+    payer, due = batch.payer, batch.wage
     paid = claim(w, payer, n, due)
     increase(e.wages, n, paid)
     e.days_worked[n] = w.day
     increase(e.task_log.setdefault(n, {}), skill, 1)
-    if not routine:
+    if not routine or n == w.player or paid < due:
         w.emit(
-            n, "wage", f"{payer} paid {n} {paid} for {skill}.", changes={"earned": due, "coins": paid}
+            n,
+            "wage",
+            f"{payer} paid {n} {paid} for {skill}.",
+            changes={"earned": due, "coins": paid},
+            causes=[batch.authority, p.routine.outcome],
         )
     return hours
 
 
-def workday(w: World, town: str, residents: list[str]) -> None:
-    """First fill specialist posts. Then any adult can offer time to relieve a bottleneck."""
-    e = w.economy
-    m = e.markets[town]
-    key = town + " market"
-    stock = e.stock[key]
-    assignments: dict[str, list[str]] = {}
-    free = []
-    for n in residents:
-        p = w.people[n]
-        if (
-            n == w.player
-            and not w.routines
-            or n in w.tasks
-            or e.days_worked.get(n) == w.day
-            or not production.can_work(w, n)
-        ):
-            continue
-        role = production.trade(p.work)
-        if role == "home":
-            if 18 <= p.age < 75:
-                free.append(n)
-            continue
-        if role == "guard" and p.arrears > 10 and p.inventory.get("food", 0) < 4:
-            free.append(n)
-            continue
-        assignments.setdefault(role, []).append(n)
-    for task in (
-        "chop",
-        "till",
-        "fish",
-        "graze",
-        "grind",
-        "bake",
-        "forge",
-        "repair",
-        "weave",
-        "build",
-        "guard",
-        "haul",
-        "trade",
-        "service",
-    ):
-        for n in assignments.get(task, ()):
-            if (
-                (task == "fish" and stock["fish"] > 36)
-                or (task == "grind" and stock["flour"] > 115)
-                or (task == "bake" and stock["food"] > m.needs["food"])
-                or (task == "graze" and stock["food"] > m.needs["food"] * 2)
-                or (task == "forge" and stock["parts"] >= 18)
-                or (task == "chop" and stock["wood"] > 80 and stock["fuel"] > 30)
-                or (task == "weave" and stock["cloth"] >= 24)
-                or (task == "build" and (stock["boards"] >= 48 or stock["wood"] < 12))
-                or (task == "repair" and stock["parts"] >= 10)
-                or task in {"trade", "service", "haul"}
-            ):
-                free.append(n)
-                continue
-            tool = e.assets.get(e.tools.get(n, ""))
-            if tool and not tool.condition and tool.original and tool.owner == n and tool.town == town:
-                try:
-                    production.mend(w, n, e.tools[n], key, routine=True)
-                except Invalid:
-                    pass
-            if not output(w, n, task):
-                free.append(n)
-    # Shortages are physical, and an option that proved infeasible is skipped for this round.
-    required = m.needs["food"]
-    fallow = sum(
-        1
-        for x in e.fields.values()
-        if x.town == town
-        and x.tended_day != w.day
-        and (
-            w.season in {"spring", "summer"}
-            or w.season == "autumn"
-            and x.sown
-            or w.season == "winter"
-            and x.soil < 90
-        )
-    )
-    # Recruit an additional tenant only when the winter reserve or changing
-    # population warrants another strip. The land ceiling never expands.
-    if w.season == "spring" and w.day % 365 < 72 and w.day % 12 == 1 and free:
-        held = sum(f.strips for f in e.fields.values() if f.town == town)
-        target = 4 * len(residents) // 5 + int(stock["grain"] < 1800) * 4
-        room = min(3, target - held, e.land[town].farmland - held)
-        if room > 0 and stock["wood"] >= 3 and stock["grain"] >= room * 3:
-            tenants = [
-                k
-                for k in free
-                if k != w.player
-                and w.people[k].age >= 18
-                and e.cultivate.get(k, False)
-                and w.people[k].labor >= 4
-            ]
-            if tenants:
-                tenant = max(
-                    tenants,
-                    key=lambda k: (
-                        w.people[k].skills.get("till", 0),
-                        w.people[k].traits.get("diligence", 50),
-                    ),
-                )
-                keyname = f"{tenant} lease {w.day}"
-                consume(w, key, "wood", 3)
-                e.fields[keyname] = Field(town=town, owner=tenant, strips=room)
-                w.people[tenant].labor -= 1
-                fallow += 1
-                w.emit(
-                    tenant,
-                    "tenancy",
-                    f"{tenant} fenced {room} more strips for cultivation.",
-                    changes={"strips": room, "wood": -3},
-                )
-    for n in free:
-        p = w.people[n]
-        if p.labor < 2:
-            continue
-        tasks = []
-        if stock["fuel"] < 12 or stock["wood"] < 6:
-            tasks.append("chop")
-        if stock["food"] < required and stock["flour"] + stock["fish"] < 22 and stock["grain"] > 0:
-            tasks.append("grind")
-        if stock["food"] < required:
-            if stock["flour"] + stock["fish"] > 0:
-                tasks.append("bake")
-            tasks.extend(("hearth", "gather"))
-        if fallow:
-            tasks.append("till")
-        if stock["flour"] < 28 and stock["grain"]:
-            tasks.append("grind")
-        if stock["parts"] < 3:
-            if stock["ore"] < 2 and stock["scrap"] < 2:
-                tasks.append("mine")
-            tasks.extend(("forge", "repair"))
-        if stock["fish"] < 5 and stock["flour"] < 40:
-            tasks.append("fish")
-        if stock["wool"] >= 4 and stock["cloth"] < 8:
-            tasks.append("weave")
-        for task in tasks:
-            if output(w, n, task):
-                if task == "till":
-                    fallow -= 1
-                break
-        else:
-            if p.age >= 18 and p.age < 70:
-                role = production.trade(p.work)
-                output(w, n, role if role in {"trade", "haul", "service"} else "service")
-
-    # When the staffed shops cannot cover even one day of meals, residents
-    # pool remaining hours at smaller hearths. The other work loses that time.
-    if stock["food"] < len(residents) * 3:
-        for n in residents:
-            if n != w.player and e.extra_shift.get(n) and n not in w.tasks and w.people[n].labor >= 2:
-                if production.produce(w, n, "hearth", key, routine=True):
-                    increase(m.fallback, "second shift", 1)
-                if stock["food"] >= len(residents) * 3:
-                    break
-
-
 def eligible(w: World, n: str, town: str) -> bool:
-    p = w.people.get(n)
-    return bool(p and p.alive and not p.away and n not in w.travel and p.town == town and p.age >= 18)
+    return freight.present(w, town, n) and n not in w.tasks
 
 
 def house(w: World, label: str, home: Home, members: list[str]) -> None:

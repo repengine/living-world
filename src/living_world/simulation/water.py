@@ -172,9 +172,16 @@ def water_options(w: World, n: str) -> list[str]:
         options.append("carry water")
     options.append("conserve")
     if p.labor >= 2:
-        if p.town + " well" not in e.projects and site_for(w, n):
+        busy = {
+            a.item
+            for a in w.tasks.values()
+            if a.town == p.town and a.verb in {"prospect", "build", "repair"}
+        }
+        if "well" not in busy and p.town + " well" not in e.projects and site_for(w, n):
             options.append("prospect well")
         for kind in ("well", "cistern"):
+            if kind in busy:
+                continue
             works = e.projects.get(p.town + " " + kind)
             if works and not works.remaining and works.condition <= 5 and p.inventory.get("parts", 0):
                 options.append("repair " + kind)

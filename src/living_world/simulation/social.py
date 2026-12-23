@@ -662,7 +662,18 @@ def _outstanding(w: World) -> None:
             if (b := w.people[person].bonds.get(recipient)) and b.resentment > 35:
                 continue
             try:
-                perform(w, person, "contribute" if a.kind == "project" else "fulfill", "", recipient, 1)
+                from ..domain.state import Task
+                from .clock import begin
+
+                begin(
+                    w,
+                    Task(
+                        actor=person,
+                        verb="contribute" if a.kind == "project" else "fulfill",
+                        target=recipient,
+                        cause=a.accepted,
+                    ),
+                )
             except Invalid as exc:
                 if person not in a.impediments:
                     a.impediments[person] = w.emit(

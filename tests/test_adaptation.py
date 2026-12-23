@@ -246,7 +246,14 @@ def test_repair_is_possible_without_already_owning_parts() -> None:
     choice = "buy parts and repair well"
     assert choice in plans.relief_options(w, n)
     coins, parts = p.coins, e.stock[S]["parts"]
+    from living_world.domain.state import H
+    from living_world.simulation import clock
+
     plans.implement(w, n, choice)
+    assert p.coins == coins and not job.condition
+    clock.advance(w, H)
+    assert p.inventory["parts"] and not job.condition and w.tasks[n].verb == "repair"
+    clock.advance(w, 3 * H)
     assert p.coins == coins - e.markets[T].prices["parts"]
     assert p.labor == 5 and job.condition > 0 and e.stock[S]["parts"] == parts - 1
     assert choice not in plans.relief_options(w, n)

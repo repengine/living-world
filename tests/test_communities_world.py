@@ -209,7 +209,7 @@ def test_actions_observation_and_reversible_interrupts() -> None:
     turn(w, "interrupt")
     assert "unfinished" in play.scene(w)
     turn(w, "resume")
-    assert not w.tasks and not w.suspended
+    assert w.player not in w.tasks and w.player not in w.suspended
     turn(w, "clear", "watch")
     turn(w, "in 10 minutes, buy 1 food", "order")
     turn(w, "go to Alderwick")
@@ -238,6 +238,9 @@ def test_actions_observation_and_reversible_interrupts() -> None:
     turn(w, "cancel orders", "order")
     assert w.routines and not w.orders
     turn(w, "until accounts", "wait")
+    while w.waiting and "levy" not in w.stop_reason and w.day < 14:
+        assert w.stopping and w.interrupted_at == w.at
+        turn(w, "continue", "wait")
     assert w.stopping and w.waiting and "levy" in w.stop_reason
     w.check()
 

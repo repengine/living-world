@@ -155,6 +155,7 @@ def _delay(w: World, a: Appeal, n: str) -> None:
     if n not in a.blocked or a.revised or not present(w, a, n) or n in a.refused:
         raise Invalid("A single extension is available after an explanation.")
     a.revised = True
+    a.dispatched = False
     a.due += 12 * H
     src = w.emit(
         a.person,
@@ -322,7 +323,13 @@ def _consider(w: World, a: Appeal, k: str) -> None:
         act(w, k, "refuse", "", a.person, 1)
 
 
-def settle(w: World, a: Appeal) -> None:
+def dispatch(w: World, a: Appeal) -> None:
+    from ..domain.state import Task
+    from .clock import begin
+
+    if a.dispatched or w.at != a.due - H:
+        raise Invalid("The delivery window is not open.")
+    a.dispatched = True
     # Freeze offers before choosing a helper. Never use the player's labor or property.
     willing = []
     for k in a.witnesses:
@@ -335,16 +342,30 @@ def settle(w: World, a: Appeal) -> None:
         score, spare = _offer(w, a, k)
         if spare > 0 and score >= 50:
             willing.append((score, k, spare))
+    remaining = a.amount
     for _, k, spare in sorted(willing, reverse=True):
-        try:
-            act(w, k, "answer", a.item, a.person, spare)
-        except Invalid:
-            # A competing delivery may have filled the jar or depleted the spring.
-            if k in a.pledged and k not in a.blocked and _obstacle(w, k, a):
-                _explain(w, k, a)
-            continue
-        if a.person not in w.appeals:
-            return
+        quantity = min(remaining, spare)
+        begin(
+            w,
+            Task(actor=k, verb="answer", target=a.person, item=a.item, units=quantity, cause=a.source),
+        )
+        remaining -= quantity
+        if remaining <= 0:
+            break
+
+
+def settle(w: World, a: Appeal) -> None:
+    if w.at != a.due or w.appeals.get(a.person) is not a:
+        raise Invalid("Only the outstanding request can expire at its deadline.")
+    for k in a.pledged:
+        if (
+            k != w.player
+            and k not in a.blocked
+            and k not in a.attempts
+            and present(w, a, k)
+            and _obstacle(w, k, a)
+        ):
+            _explain(w, k, a)
     requester = w.people[a.person]
     if not a.revised and a.person != w.player and max(requester.hunger, requester.thirst) < 3:
         for k in a.blocked:

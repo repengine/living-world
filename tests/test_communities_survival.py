@@ -4,7 +4,16 @@ import pytest
 
 from living_world.domain.state import DAY, H, Invalid, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, economy, politics, production, provision, survival, water
+from living_world.simulation import (
+    clock,
+    economy,
+    livelihoods,
+    politics,
+    production,
+    provision,
+    survival,
+    water,
+)
 
 T = "Greyhaven"
 SHOP = T + " market"
@@ -104,23 +113,30 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
 
 def test_water_priority_precedes_hired_work_and_expires() -> None:
     w = opening(42, False)
-    spring(w, 30)
     economy.endow(w, "Jon", 20, {"grain": 3, "fuel": 1})
     act(w, "Jon", "hire", "hearth", "Vera", 8)
     w.player = "Ada"
     w.routines = True
+    # Set the spring on the actual contracted day. Both histories consumed
+    # and produced identically until the reserve is announced.
+    while w.at < DAY:
+        w.stopping = 0
+        clock.advance(w, DAY)
+    spring(w, 30)
     reserved = w.model_copy(deep=True)
     politics.reserve(reserved, "Ada", True)
     reserved.economy.water_until[T] = 2
     for copy in w, reserved:
-        clock.advance(copy, DAY)
+        while copy.at < 2 * DAY:
+            copy.stopping = 0
+            clock.advance(copy, 2 * DAY)
+            if copy is reserved and copy.at < 2 * DAY:
+                assert water.priority(copy, T)
         copy.check()
     assert reserved.economy.missed_drinks == 0
     assert w.economy.missed_drinks > 0 and w.economy.work["hearth"] > 0
     assert reserved.economy.denied_work[T + " limited hearth"]
     assert any(x.kind == "lapsed contract" for x in reserved.events)
-    assert water.priority(reserved, T)
-    next_day(reserved)
     assert not water.priority(reserved, T)
     assert "water " + T not in reserved.civic.service
 
@@ -218,7 +234,9 @@ def test_no_cook_or_fuel_no_ready_meals_even_with_a_grain_reserve() -> None:
     economy.endow(w, SHOP, 0, {"fuel": 1})
     estimate = survival.stocktake(w, T, [n])
     assert estimate.processable == 6
-    provision.workday(w, T, [n])
+    livelihoods.workday(w, T, [n])
+    assert w.tasks[n].item == "hearth" and not stock.get("food")
+    clock.advance(w, 2 * H)
     assert stock["food"] == 6 and p.labor == 0
     assert w.economy.stock[key]["grain"] == 100
     w.check()
@@ -389,6 +407,8 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
     source = e.land[T].resources["water"]
     source.growth = 20
     clock.advance(w, 25 * DAY)
+    assert len(w.living()) == 30 and not e.hunger_deaths and e.work["roast"] > 0
+    assert e.missed_meals < e.required_meals // 20 and not e.missed_drinks
     well, cistern = (e.projects[T + " " + kind] for kind in ("well", "cistern"))
     assert well.remaining == cistern.remaining == 0
     assert well.drawn > 0 and cistern.drawn > 0 and well.maintainers and cistern.maintainers
