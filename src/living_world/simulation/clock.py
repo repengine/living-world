@@ -14,6 +14,7 @@ from . import (
     freight,
     kin,
     livelihoods,
+    making,
     meals,
     plans,
     politics,
@@ -55,7 +56,9 @@ def deliver(w: World, t: Task) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
-    if t.verb == "move":
+    if t.verb in making.ACTIONS:
+        making.deliver(w, t)
+    elif t.verb == "move":
         ways.arrive(w, t)
     elif t.verb in ways.PERMISSIONS:
         ways.decide(w, t)
@@ -246,6 +249,7 @@ def begin(w: World, t: Task) -> None:
         causes=[t.cause, t.agreement],
     )
     w.tasks[n] = t
+    activities.join(w, t)
 
 
 def _start_order(w: World, t: Task) -> None:
@@ -277,6 +281,7 @@ def _start_order(w: World, t: Task) -> None:
 
 def _execute(w: World, t: Task) -> None:
     w.cause = t.cause
+    activities.separate(w, t)
     activities.release(w, t)
     try:
         activities.validate(w, t)
@@ -492,7 +497,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if rounds:
             water.arrivals(w, rounds)
         for n in sorted(w.tasks.copy()):
-            if n in w.tasks and w.tasks[n].due == at:
+            if n in w.tasks and w.tasks[n].due == at and w.tasks[n].verb != "attend":
                 _execute(w, w.tasks.pop(n))
         if w.society.notices and at != midnight:
             correspondence.deliver(w)

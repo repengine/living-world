@@ -99,7 +99,7 @@ def test_crash_retry_never_repeats_recorded_reply(tmp_path: Path) -> None:
     for kind, text, target in [
         ("say", "Who are you?", "Mira"),
         ("say", "What?", "Mira"),
-        ("action", "whittle a toy", ""),
+        ("action", "try something with that stuff", ""),
     ]:
         a.run("b", Command(kind=kind, text=text, target=target))
     assert a.history("b")[-1].kind == "clarification" and a.replay("b") == 4

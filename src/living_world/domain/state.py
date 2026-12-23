@@ -12,6 +12,7 @@ from ..domain import Record as Record
 from ..mechanics import draw as draw
 from . import knowledge
 from .development import Development
+from .making import Design, Workshop
 from .resources import Batch, Economy
 from .ties import Identity, Society
 from .ways import Permission, Way
@@ -221,6 +222,9 @@ class Task(Record):
     clients: dict[str, int] = {}
     interrupted: int = 0
     origin: str = ""
+    design: Design | None = None
+    artifact: int = 0
+    partner: str = ""
 
 
 class CarePlan(Record):
@@ -261,7 +265,9 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 11
+    version: int = 12
+    workshop: Workshop = Workshop()
+    suggestion: str = ""
     ways: dict[str, dict[str, Way]] = {}
     permits: list[Permission] = []
     edition: str = "E2"
@@ -507,5 +513,6 @@ class World(Record):
             )
         ):
             raise Invalid("Inconsistent community checkpoint")
+        self.workshop.check(self)
         check_economy(self)
         check_kin(self)

@@ -54,6 +54,8 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         if kind == "teaching":
             b.respect = bounded(b.respect + 6)
         b.resentment = max(0, b.resentment - 2 - warmth)
+    elif kind == "gift" and b.resentment == 0:
+        b.affection = bounded(b.affection + max(1, warmth))
     elif kind in {"harm", "theft", "betrayal", "refusal", "lie"}:
         weight = -(
             3 + pride if kind == "refusal" else 14 + pride + (loyalty if kind == "betrayal" else 0)

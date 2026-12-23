@@ -234,6 +234,11 @@ def audience(w: World, actor: str, town: str, names: list[str] | None, public: b
 
 # Daily business has a separate account. Keep changes and shared experiences legible.
 PERSONAL = {
+    "gift",
+    "offered gift",
+    "demonstrated method",
+    "permission",
+    "inscription",
     "journey",
     "return journey",
     "arrived",

@@ -57,6 +57,17 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
     p.labor -= 2 - charged
     skill = max(p.skills.get("build", 0), p.skills.get("repair", 0))
     previous = roof.condition
+    from .making import covering
+
+    if cover := covering(w, home):
+        cover.installed = ""
+        cover.source = w.emit(
+            n,
+            "cover removed",
+            f"{n} took down the {cover.design.name} when patching {home}.",
+            audience=[n, cover.holder] if cover.holder in w.people else [n],
+            causes=[cover.source],
+        )
     roof.quality = skill + (2 if item == "boards" else 0)
     roof.maker = n
     roof.condition = roof.original = max(previous + 1, 20 + 5 * roof.quality)
@@ -112,6 +123,20 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                     changes={"condition": roof.condition},
                 )
         elif sky in {"storm", "rain"} and not roof.condition:
+            from .making import covering
+
+            if cover := covering(w, label):
+                cover.condition -= 1
+                cover.source = w.emit(
+                    witness,
+                    "shelter",
+                    f"The {cover.design.name} kept the rain out of {label}."
+                    + (" It needs replacing." if not cover.condition else ""),
+                    audience=present,
+                    causes=[cover.source, roof.source],
+                    changes={"condition": -1},
+                )
+                continue
             pantry = e.stock[label + " pantry"]
             waste = min(pantry.get("food", 0), 2 if sky == "storm" else 1)
             if waste:
@@ -307,6 +332,7 @@ def upkeep(w: World) -> None:
 def exposure(w: World) -> None:
     """Distinguish wear, the actual night's conditions and their effect on rest."""
     e = w.economy
+    covered = {x.installed for x in w.workshop.pieces.values() if x.installed}
     for n in w.living():
         p = w.people[n]
         if p.born_today(w.day):
@@ -315,7 +341,12 @@ def exposure(w: World) -> None:
         roof = e.assets.get(p.home + " roof")
         home = e.homes.get(p.home)
         sheltered = (
-            bool(home and home.town == p.town and (not roof or roof.condition) and n not in w.travel)
+            bool(
+                home
+                and home.town == p.town
+                and (not roof or roof.condition or p.home in covered)
+                and n not in w.travel
+            )
             or n in w.civic.imprisoned
         )
         sky = w.weather[p.town]
@@ -369,3 +400,6 @@ def exposure(w: World) -> None:
             )
         else:
             garment.nights = max(0, garment.nights - 1)
+    for cover in w.workshop.pieces.values():
+        if cover.installed and not cover.condition:
+            cover.installed = ""

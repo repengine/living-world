@@ -477,6 +477,9 @@ def _collect(w: World) -> None:
             if count:
                 destination = k if k in w.people or item == "coins" else k + " market"
                 transfer(w, account, destination, item, count)
+        for piece in w.workshop.pieces.values():
+            if piece.holder == account:
+                piece.holder = k if k in w.people else k + " market"
         del w.economy.cash[account], w.economy.stock[account], w.society.deposits[account]
         w.emit(
             k,
@@ -547,6 +550,13 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
         causes=[source, p.bequest, p.estate_source, p.formation],
         urgent=bool(heir and heir == w.player),
     )
+    for piece in w.workshop.pieces.values():
+        if piece.owner == n:
+            piece.owner = heir or p.town
+            piece.source = event
+        if piece.holder == n:
+            piece.holder = destination or p.town + " market"
+            piece.source = event
     _notify(w, n, claimants, event, "inheritance", result)
     for depot in w.society.deposits.values():
         if depot.owner == n:

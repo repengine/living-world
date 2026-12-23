@@ -60,12 +60,12 @@ may have working code while earlier evidence remains outstanding.
 - [x] Connect physical and emotional needs, values, learned dispositions, attachment and changing priorities to opportunities and concurrent intentions.
 - [x] Trace a change, persistence, an abandoned aim and contentment across seasons. Require evidence of completion.
 
-## Phase 7 — Open attempts [Active]
+## Phase 7 — Open attempts [Complete]
 
-- [ ] Translate ordinary and unfamiliar language into validated operations. Support reusable declarative methods and harmless expression.
-- [ ] Make and give a toy, repair a leaking inn and traverse a guarded route. Check downstream effects, failure, consent, interruption and replay.
+- [x] Translate ordinary and unfamiliar language into validated operations. Support reusable declarative methods and harmless expression.
+- [x] Make and give a toy, repair a leaking inn and traverse a guarded route. Check downstream effects, failure, consent, interruption and replay.
 
-## Phase 8 — Agreements [In progress]
+## Phase 8 — Agreements [Active]
 
 - [ ] Negotiate independent terms, counteroffers, schedules, dependencies, evidence, partial performance and breach.
 - [ ] Kit's extra shift must occur for the intended beneficiary. Ewan can contest performance and must perform his own obligation separately.

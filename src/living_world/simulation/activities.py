@@ -34,6 +34,46 @@ def release(w: World, t: Task) -> None:
             del w.economy.occupied[place]
 
 
+def join(w: World, t: Task) -> None:
+    """Block the partner's clock for precisely the same interval as the lead."""
+    if not t.partner:
+        return
+    b = t.batch
+    k = t.partner
+    if not b or k in w.tasks or k in w.travel or k in w.civic.imprisoned or k == t.actor:
+        raise Invalid("The other participant is unavailable.")
+    w.tasks[k] = Task(
+        actor=k,
+        verb="attend",
+        town=t.town,
+        target=t.actor,
+        item=t.item,
+        started=t.started,
+        due=t.due,
+        elapsed=t.elapsed,
+        charged=t.charged,
+        cause=t.cause,
+        agreement=t.agreement,
+        batch=Batch(
+            worker=k,
+            account=k,
+            skill=b.skill,
+            detail=b.detail,
+            rank=w.people[k].skills.get(b.skill, 0),
+            town=t.town,
+            hours=b.hours,
+            improvised=False,
+        ),
+    )
+
+
+def separate(w: World, t: Task, *, final: bool = True) -> None:
+    if not t.partner:
+        return
+    partner = w.tasks.pop(t.partner)
+    account_time(w, partner, final=final)
+
+
 def account_time(w: World, task: Task, *, final: bool = False) -> None:
     """Charge each elapsed whole hour once. A cancelled part hour is also spent."""
     task.elapsed += w.at - task.started
@@ -48,7 +88,11 @@ def account_time(w: World, task: Task, *, final: bool = False) -> None:
 def stop(w: World, n: str, *, suspend: bool = False) -> Task:
     if suspend and n in w.suspended:
         raise Invalid("Finish your earlier interrupted task or cancel this one.")
+    if w.tasks[n].verb == "attend":
+        n = w.tasks[n].target
+        suspend = False
     task = w.tasks.pop(n)
+    separate(w, task, final=not suspend)
     release(w, task)
     account_time(w, task, final=not suspend)
     task.due -= w.at
@@ -64,6 +108,8 @@ def resume(w: World, n: str) -> Task:
     if t.town != w.people[n].town:
         raise Invalid("Return to the place where work began.")
     validate(w, t)
+    if t.partner and t.batch and w.people[t.partner].labor < t.batch.hours - t.charged:
+        raise Invalid("Leave enough time for both participants.")
     reserve(w, t)
     t.started = w.at
     t.due += w.at
@@ -75,6 +121,7 @@ def resume(w: World, n: str) -> Task:
         until=t.due,
         causes=[t.cause, t.interrupted],
     )
+    join(w, t)
     return t
 
 
@@ -83,7 +130,12 @@ def bind(w: World, t: Task, seconds: int) -> int:
     n = t.actor
     p = w.people[n]
     t.town = p.town
-    from . import ways
+    from . import making, ways
+
+    if t.verb in making.ACTIONS:
+        duration = making.bind(w, t)
+        reserve(w, t)
+        return duration
 
     if t.verb == "move":
         return 60 * ways.route(w, t, starting=True).minutes
@@ -186,6 +238,12 @@ def bind(w: World, t: Task, seconds: int) -> int:
 
 
 def validate(w: World, t: Task) -> None:
+    from . import making
+
+    if t.obstacle:
+        raise Invalid(t.obstacle)
+    if t.verb in making.ACTIONS:
+        making.check(w, t)
     if t.verb == "move":
         from .ways import route
 
@@ -195,8 +253,6 @@ def validate(w: World, t: Task) -> None:
 
         if t.agreement != roof_access(w, t.actor, t.batch.station):
             raise Invalid("Permission to repair this roof changed.")
-    if t.obstacle:
-        raise Invalid(t.obstacle)
     if t.town and t.town != w.people[t.actor].town:
         raise Invalid("The work was arranged elsewhere.")
     if t.agreement and t.verb == "contribute":

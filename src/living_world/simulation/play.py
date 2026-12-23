@@ -89,6 +89,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
     w.watches = []
     w.orders = []
     w.replies = {}
+    w.suggestion = ""
     w.routines = False
     w.provisions = False
     w.waiting = 0
@@ -139,6 +140,10 @@ def scene(w: World) -> str:
             if not roof.condition
             else " The roof keeps the rain out."
         )
+    from . import making
+
+    if marks := making.see(w, n):
+        text += " " + marks[-1]
     if n in w.tasks:
         text += f" You are midway through {w.tasks[n].verb}."
     if n in w.suspended:
@@ -242,7 +247,18 @@ def _deliveries(w: World, n: str) -> list[str]:
 def notebook(w: World) -> dict[str, list[str]]:
     n = w.player
     p = w.people[n]
+    from . import making
+
     return {
+        "Handmade objects": [
+            f"{x.design.name} · made by {x.maker} from {', '.join(x.design.inputs())}. "
+            + f"Condition {x.condition}."
+            for x in making.carried(w, n)
+        ],
+        "My methods": [
+            w.workshop.pieces[src].design.describe() for src in w.workshop.learned.get(n, {}).values()
+        ],
+        "Local marks": making.see(w, n),
         "Belongings": [f"{p.coins} coins", *(f"{q} {k}" for k, q in sorted(p.inventory.items()) if q)],
         "Local routes": ways.describe(w, n),
         "My household": [
@@ -566,7 +582,7 @@ def _watch(text: str) -> str:
     return text
 
 
-def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
+def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = True) -> Task:
     n = w.player
     p = w.people[n]
     from .correspondence import parse_letter
@@ -576,6 +592,10 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
+    if low in {"yes, try that", "try that", "confirm method"}:
+        if not interpret or not w.suggestion:
+            raise Invalid("No proposed method is waiting.")
+        return parse(w, w.suggestion, listener, ask, interpret=False)
     if journey := ways.parse(w, low):
         return journey
     if low.startswith("record "):
@@ -617,7 +637,11 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
     }.items():
         if low == phrase:
             low = method
-    if low.startswith("repair road"):
+    from . import making
+
+    if proposed_task := making.parse(w, low, listener):
+        return proposed_task
+    if low == "repair road":
         return Task(actor=n, verb="repair road")
     head, _, tail = low.partition(" ")
     mapped = WORDS.get(head, head)
@@ -631,35 +655,65 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
         "refuse",
         "answer",
     } | MATERIAL | social.VERBS | politics.VERBS | {"move", "rest", "travel"}:
-        if not w.local:
+        if not w.local or not interpret:
             raise Invalid(
                 "Please describe the intended work, recipient or destination more specifically."
             )
-        methods = [
-            "work hearth",
-            "work gather",
-            "work grind",
-            "work chop",
-            "work forge",
-            "work fish",
-            "rest",
-            "parley",
-            "defend",
-            "repair road",
-            "clarify",
-        ]
+        from ..domain.making import FINISHES, PROCESSES
+        from . import production
+
         prompt = Question(
             role="interpret",
             actor=n,
-            facts=[f"I am in {p.town}."],
-            goal=text,
-            options=methods,
             seed=w.seed,
+            goal=text,
+            options=["clarify", "propose"],
+            facts=[
+                f"At {p.site} in {p.town}. Places: {', '.join(w.ways[p.town])}.",
+                "People within reach: " + ", ".join(nearby(w)),
+                "Small object: PROCESS a NAME from MATERIAL and optionally FINISH it with MATERIAL.",
+                *[f"{op} from {' or '.join(profile.materials)}" for op, profile in PROCESSES.items()],
+                "Finishes: " + ", ".join(op + " with " + args[0] for op, args in FINISHES.items()),
+                "Other methods: walk to PLACE, request passage to PLACE, mark SHAPE in dust, visit PERSON, ask to repair the inn roof, repair roof, buy GOOD, rest HOURS.",
+                "work TASK for " + ", ".join(sorted(production.TASKS)) + ".",
+                "On hand: " + ", ".join(k for k, v in p.inventory.items() if v),
+            ],
         )
-        proposed = methods[decide(w, ask, prompt).choice - 1]
-        if proposed == "clarify":
-            return Task(actor=n, verb="clarify")
-        return Task(actor=n, verb="clarify", item=proposed)
+        reply = decide(w, ask, prompt)
+        phrase = reply.words.strip().casefold()
+        if (
+            reply.choice == 2
+            and re.fullmatch(r"[a-z][a-z0-9 '-]{1,159}", phrase)
+            and " then " not in phrase
+        ):
+            try:
+                candidate = parse(w, phrase, listener, ask, interpret=False)
+                if (
+                    candidate.verb
+                    in {
+                        "make",
+                        "move",
+                        "request passage",
+                        "mark",
+                        "visit",
+                        "request repairs",
+                        "repair",
+                        "buy",
+                        "rest",
+                        "work",
+                    }
+                    and (
+                        not candidate.target
+                        or candidate.target.casefold() in low
+                        or candidate.verb in {"mark", "repair"}
+                    )
+                    and (not candidate.design or candidate.design.name in low)
+                    and (candidate.verb != "work" or candidate.item in production.TASKS)
+                ):
+                    return Task(actor=n, verb="clarify", item=phrase)
+            except Invalid:
+                pass
+        return Task(actor=n, verb="clarify")
     tail = re.sub(r"^(to |for |at |the )+", "", tail.strip())
     names = {k.lower(): k for k in [*w.people, *w.towns, *w.ways[p.town], *tools, *w.economy.homes]}
     units = 10 if mapped == "order" and tail == "grain" else 1
@@ -748,7 +802,11 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
         if key not in names:
             raise Invalid("Choose the tool to patch.")
         target = names[key]
-    item = names.get(tail, tail)
+    item = (
+        tail
+        if mapped not in {"move", "travel", "relocate"} and tail in w.economy.markets[p.town].prices
+        else names.get(tail, tail)
+    )
     if mapped == "move" and item not in w.ways[p.town]:
         raise Invalid("Choose a known place.")
     return Task(actor=n, verb=mapped, item=item, target=target, units=units)
@@ -756,11 +814,13 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
 
 def start(w: World, t: Task, ask: Ask) -> None:
     n = w.player
+    w.suggestion = ""
     if t.verb == "clarify":
+        w.suggestion = t.item
         w.emit(
             n,
             "clarification",
-            f"Do you mean ‘{t.item}’? Enter it to try."
+            f"Do you mean ‘{t.item}’? Enter ‘try that’ to proceed."
             if t.item
             else "What materials, method or person do you have in mind.",
         )
@@ -809,6 +869,8 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             w.emit(n, "ending", "Your story ends here.")
             return
         raise Invalid("Continue as someone else, branch earlier or end this story.")
+    if low not in {"yes, try that", "try that", "confirm method"} and cmd.kind != "inquiry":
+        w.suggestion = ""
     if cmd.kind == "inquiry":
         w.emit(n, "inquiry", inquiry(w, text))
     elif cmd.kind == "direction":
@@ -844,6 +906,8 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             if order.verb not in {
                 "work",
                 "contribute",
+                "make",
+                "give object",
                 "answer",
                 "eat",
                 "rest",
@@ -918,6 +982,7 @@ def step(w: World, cmd: Command, ask: Ask) -> bool:
     w.stop_reason = ""
     w.until_watch = ""
     if cmd.kind in {"advance", "wait"}:
+        w.suggestion = ""
         if cmd.kind == "wait":
             w.waiting = 0
             if cmd.text.lower().strip() == "continue":

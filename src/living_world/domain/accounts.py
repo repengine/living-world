@@ -112,6 +112,8 @@ def totals(w: World) -> dict[str, int]:
         stock.update(store)
     for lot in w.economy.freight:
         stock[lot.item] += lot.units
+    if w.workshop.pieces:
+        stock["handmade objects"] += len(w.workshop.pieces)
     if "coins" in stock:
         raise Invalid("Coin belongs in a purse")
     stock["coins"] = (
@@ -135,6 +137,23 @@ def verify(w: World) -> None:
         raise Invalid("Invalid payroll authorization")
     occupied: dict[str, str] = {}
     for n, task in w.tasks.items():
+        if task.verb == "attend":
+            lead = w.tasks.get(task.target)
+            if (
+                not lead
+                or lead.partner != n
+                or lead.due != task.due
+                or lead.started != task.started
+                or task.cause != lead.cause
+                or task.elapsed != lead.elapsed
+            ):
+                raise Invalid("Unmatched participant.")
+        if task.partner and (
+            task.partner not in w.tasks
+            or w.tasks[task.partner].target != n
+            or w.tasks[task.partner].verb != "attend"
+        ):
+            raise Invalid("Missing participant.")
         if task.verb == "fetch" and (
             task.due - task.started + task.elapsed != H
             or not 1 <= len(task.clients) <= 3

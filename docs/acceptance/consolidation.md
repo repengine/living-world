@@ -482,3 +482,31 @@ resuming. A recovery fixture that expected a model submission for dancing
 now uses genuinely ambiguous language. The original submission and retry
 counts still hold. Thirteen focused checks passed on review. The local
 interpreter and custom items are the next part of this phase.
+
+### Phase 7 — Making, transmission and method translation
+
+The old interpreter could only echo a position among ten actions. It now
+proposes a fresh, parseable method using local evidence. A player confirms
+an uncertain translation before it spends anything. The direct parser
+can combine named ordinary objects, techniques, compatible materials and
+finishes. Checkpoints retain actual designs, their evidence, custody,
+title and the people who learned them. Production consumes materials
+once and the ledger counts the resulting distinct pieces. A repeated
+method uses a fresh batch. Labels alone carry no extra mechanical power.
+New laws or operations outside the implemented physical vocabulary still
+need design. No claim of universal understanding follows from these tests.
+
+Tested the normal market, exposing and correcting a collision between
+Wood the location and wood the material. Kit spent an hour buying wood,
+two carving a toy, a further hour demonstrating it to Bess and five
+minutes offering it to Mira. The gift transferred custody and title
+without creating a debt. Both clocks were occupied during instruction.
+A repeat took another two hours. Cases include refusal, departure,
+estate transfer, ambiguous or invalid input, interrupted work, durable
+place-specific marks, replay without inference and a separate local
+translation stub that proposed making a sea horse from wood and scrap.
+A sewn cover shielded a pantry from rain, wore out, and left the leak
+unfixed. A wooden carving cannot do this. 316 integrated tests passed,
+as did strict typing after annotating the receipt log. Local language
+quality is still untested. Phase 8 traces the agreements that can
+authorize or interrupt this work.
