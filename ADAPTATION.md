@@ -1,19 +1,22 @@
 # Communities under pressure
 
-**Proposed development plan for the open [Communities agency phase](COMMUNITIES.md).**
+**Development plan for the open [Communities agency phase](COMMUNITIES.md).**
 Work in Greyhaven and Alderwick, starting with the same 60 people. The question is
 whether ordinary people notice a problem, find help, decide what to do and live
 with the consequences. A quiet season, a costly compromise and a preventable
 disaster can all be credible outcomes. Nothing schedules a crisis or requires
 anyone to save the town.
 
-**Order of work.** First prove that a person can do something useful before
-it's too late. Then test whether that person makes a defensible choice with
-the evidence available to them. Keep the player in every stage. Hold expansion
-to kingdoms until the final review.
+**Start with the engineering audit.** Read the implementation and challenge
+its assumptions before running another long history. Fix the underlying
+mechanisms, then establish whether a person can act in time and make a
+defensible choice from the evidence they have. Review the code before and
+after each phase. Keep the player in every stage. Hold expansion to kingdoms
+until the final review.
 
 | Steps | Question to settle | Evidence |
 | --- | --- | --- |
+| Preliminary audit | Which behaviors can the current code actually produce and measure? | Source traces, small counterexamples and prioritized repairs |
 | 0–1 | Why did people go without food or water? | Matched histories and the first missed chance to act |
 | 2–3 | Could help physically reach them in time? | A delivery or project traced through to the people it helped and the work it displaced |
 | 4 | Can people organize, object, learn or leave on their own? | A second shortage and the influence of experience from the first |
@@ -30,8 +33,8 @@ to kingdoms until the final review.
 | [Twenty regional controls](docs/acceptance/community-panel.csv), seeds 41–60 | The saved rows total 921 deprivation deaths, 138,503 missed portions and 2,552 living at year 50. The [water comparisons](docs/acceptance/community-controls.md) already show that protecting drinking water can also reduce meals. | The older engine combines hunger and thirst. A dry spring near a death is evidence of exposure, insufficient to classify its cause. |
 | [Local decision studies](docs/acceptance/community-local.md) and [history audit](docs/acceptance/communities.md) | 166 of 200 pairs were correct in both circumstances. Four of five merchant decisions changed with option order. Making a will appeared in 1,448 of 1,695 deliberations. Three wills resulted. | The playerless policy controls contain no model calls. Better prompts cannot explain or resolve their losses. |
 
-The first investigation focused on the emergency order. The earlier decision was
-whether to conduct ordinary business at all. In `economy.settle`, independence
+The first investigation focused on the emergency order. An earlier condition
+determined whether ordinary trade ran at all. In `economy.settle`, independence
 below 90 sets a pledge used for household contributions. `freight.orders`
 consults that pledge before it will perform any routine trade. The same flag
 also appears in emergency consent and volunteer labor. Changing Anya's entire
@@ -78,8 +81,131 @@ For every important episode follow the chain below.
 
 A blank link is a diagnostic finding. Never fill it with an invented motive.
 
+## Preliminary engineering audit
+
+**First deliverable.** Before phase 0, record the review in
+`docs/acceptance/community-engineering-audit.md`. Inspect the current code
+and compare it with reference revision `a447bdc`. Use source, existing
+evidence and small offline probes. Reserve long runs, new model calls and
+the confirmation seeds for the later experiments.
+
+### Trace the whole system
+
+- [ ] Inventory the runtime under `src/living_world/societies/communities/`,
+  the dependencies it actually calls, the browser and command entry points,
+  `tests/test_communities_*.py` and `scripts/community_*.py`. Record reviewed
+  areas and gaps. Follow behavior across files wherever ownership changes.
+- [ ] For each consequential action, trace the real caller through scheduling,
+  observation, available choices, permission, execution, settlement and later
+  reaction. Record who can write the relevant state, who reads it, when it
+  expires and what causes a fresh decision. Follow failed attempts too.
+- [ ] Compare the same situation under ordinary autonomous policy, local
+  deliberation, a player taking the role and any special experiment switch.
+  Mark each action reachable, conditional, unavailable or unverified. Identify
+  the exact condition and whether the distinction serves a purpose. Verify
+  reachability through the clock or a real command as well as direct calls.
+- [ ] Work backward from harm and forward from an ordinary successful day.
+  Check whether evidence survives journaling, replay and reporting. Trace a
+  helpful intervention through to the recipient and the cost to someone else.
+
+| Area | What to inspect and challenge |
+| --- | --- |
+| Architecture and time | In `state.py`, `resources.py` and `clock.py`, map shared flags, duplicated authority, update order, stale caches, unused paths and configuration defaults. Can an earlier update silently erase a later choice? |
+| Economy and work | Follow an order through `economy.py`, `accounts.py`, `exchange.py`, `freight.py` and `production.py`. Reconcile prices, wages, ownership, reserves, labor, cargo and payment. Who can commit another person's money? |
+| Physical survival | Trace a meal and a drink through `provision.py`, `production.py`, `shelter.py` and `kin.py`. Check units, renewal limits, priority, illness, work capacity, injury and recovery. Can two causes collapse into one statistic? |
+| Individual behavior | Follow a need through `plans.py` and the daily scheduler. Inspect hard thresholds, omitted options, default choices, repeated deferrals and the evidence that causes reconsideration. |
+| Cooperation and knowledge | In `appeals.py`, `social.py` and `ties.py`, follow a debt, promise, refusal and correction. Does a later decision use what the individual learned? Who never heard it? |
+| Public authority | Trace mandates, hearings, votes and succession through `politics.py` and the market. Test a vacant post, a conflicted office holder and a disputed order during transfer. |
+| Generations | Follow care, skill, property, obligations and knowledge through birth, migration, incapacity and death in `kin.py` and its callers. Check for lost claims and knowledge acquired without a source. |
+| Model integration | Inspect `decisions.py`, `plans.py` and `journal.py` for missing evidence, option bias, suppression, response validation, retries and reuse of past answers. Can a model ever see the choice being scored? |
+| Player and persistence | Trace `__main__.py`, `play.py`, `browser.py`, `book.js` and the ledger. Check visibility, consent, elapsed time, interruption, branching and equivalent physical consequences for the same authority. |
+| Tests and measurement | Read fixtures, assertions, worker setup, sampling and aggregation. Look for bypassed prerequisites, expected answers copied from the implementation, mixed run modes, lost failures, double counting and survivor bias. |
+
+### Start with three reproducible cases
+
+These isolated checks establish how the reference functions behave. Their
+impact on whole histories still needs a matched comparison.
+
+1. **Trade authority.** In seed 42, set Mira's independence before
+   `economy.settle` first initializes her pledge. Leave ten measures of grain
+   in Greyhaven's market and call `freight.orders`. At 89 the market ordered
+   72 units of flour. At 90 and 91 it ordered nothing. Trace every reader
+   of the pledge. Change only the authority for routine trade in the first
+   trade repair. Check that declining a donation remains possible.
+2. **Reconsideration.** With the experimental market review enabled and a
+   fixed reply to wait, reduce grain from 450 to 150 to one to zero. The
+   merchant was asked at 450 and zero. Inspect the signature in
+   `plans.market_review` and the test
+   `test_merchant_can_wait_reconsider_and_order_without_player`. Add a case
+   where waiting one more day loses the last viable delivery and a control
+   where an identical report brings no new information.
+3. **Availability by mode.** Trace `clock._day` into `plans.market_review`.
+   Only the combination of `w.local` and `MARKET_MODEL` reached the question
+   in the isolated check. Use a recording stub to verify which histories
+   actually select this configuration through the ordinary entry points.
+   Distinguish an unavailable option, a suppressed review, an explicit refusal
+   and a failed delivery in the report. Preserve offline operation.
+
+### Prioritize repairs
+
+Keep one findings table in the review. For each entry record the revision,
+function and caller, intended behavior and rationale, observed behavior,
+smallest reproducer, affected people and modes, consequence, severity,
+owning phase, proposed repair and verification status. Mark a suspicion
+as unverified until traced. Link fixes to commits and regression tests.
+Prioritize errors that corrupt observations, violate consent or conservation,
+or silently remove a person's last viable response. Then weigh the harm,
+frequency and number of other systems that depend on the affected rule.
+
+| Classification | Response |
+| --- | --- |
+| Defect | Reproduce the violated rule, repair the implementation and retain the failing case as a regression test. |
+| Design flaw | Explain why the implemented rule is implausible. Revise it and any tests that encode the old assumption. |
+| Missing capability | Specify who needs the action, what they know, its cost and consent, and how success or failure changes the world. |
+| Architectural weakness | Identify coupled responsibilities or duplicate rules. Simplify ownership and verify unaffected behavior. |
+| Calibration issue | Test nearby values after the mechanism works. Report sensitivity and tradeoffs. |
+| Evidence gap | Improve observation or measurement and leave the conclusion open until verified. |
+
+**Audit exit.** Account for every area above. Identify the first broken
+link for each confirmed failure and assign it to the earliest affected
+phase. Repair defects in the comparison tools before trusting their output.
+Block only work that depends on an unresolved finding. Record lower-impact
+deferrals and their reasons. A completed review does not close its findings.
+
+## Code review and improvement in every phase
+
+Apply this cycle to phases 0–8, including the experimental tools and final
+analysis. Keep a short record alongside each phase's evidence.
+
+1. **Review before editing.** Revisit the relevant findings. Read the live
+   callers, guards, writes and consumers. State what should be possible and
+   why. Choose a failure case and a nearby case where the rule should hold.
+2. **Improve the implementation.** Reproduce the problem at the smallest
+   useful scale. Correct the cause, remove unnecessary complexity and add
+   missing behavior. Separate structural cleanup, rule changes and tuning
+   so each can be checked. Record why an existing rule was retained when
+   the review finds it sound.
+3. **Review the finished change.** Read the diff and unchanged neighboring
+   paths in a separate pass. Try to disprove the fix using a different actor,
+   timing or constraint. Check tests against the intended behavior. Use an
+   independent reviewer where available for cross-system changes.
+4. **Verify and decide.** Run focused regressions, then an integrated short
+   case through the ordinary entry point. Compare both outcomes and costs.
+   Record the change, remaining risks and evidence for proceeding. If a
+   larger trial exposes a surprise, keep its result, reduce it to a small
+   case and reopen the responsible review before repeating affected work.
+
+Close a phase when its review and checks are recorded and no unresolved
+finding undermines its claims. Keep engineering completion separate from
+the longer studies in phase 7. If those studies overturn a claim, reopen it.
+
 ## 0. Establish a fair comparison
 
+- [ ] **Review and improve the trial tools.** Trace a seed from the command
+  line through worker setup, world creation, sampling and the published
+  table. Make the actual run mode and active rules visible. Check that a
+  failed run remains in the table and a deliberately changed condition
+  affects only its own worker. Reconcile a short case by hand.
 - [ ] Use `a447bdc` as the reference implementation. Record the simulator, rules,
   fixtures, Python environment, seed, model and experiment configuration for
   each comparison. Keep historical reports and original saves untouched.
@@ -91,32 +217,37 @@ A blank link is a diagnostic finding. Never fill it with an invented motive.
   world should use the improved behavior by default.
 - [ ] Extend `scripts/community_trials.py`, `scripts/community_losses.py`
   and `scripts/community_panel.py`. Start one clean process per seed and
-  condition. Pass explicit configuration, never
-  shared patched functions. Repeat a subset in reverse launch order and
-  under a second Python hash seed. Compare state digests, event totals and
-  individual outcomes. Record crashes, empty towns and interrupted attempts.
-- [ ] Reproduce all 20 published 50-year policy endpoints before interpreting
-  changes. Verify the existing day-33 freight cases and the seed-44 and
-  seed-48 water failures. For the historical crisis, read a copy at the
-  original revision using the reference code. Construct a small, independently
-  checked crisis fixture for the new code. Label it a reconstruction, and
-  separately test organically occurring shortages in fresh worlds.
-- [ ] Compare one change at a time on the reference workload. Start with
+  condition. Pass explicit configuration to each worker. Repeat a subset
+  in reverse launch order and under a second Python hash seed. Compare
+  state digests, event totals and individual outcomes. Record crashes,
+  empty towns and interrupted attempts.
+- [ ] Verify the existing day-33 freight cases. Use the published seed-44
+  and seed-48 water failures to design short controlled cases. Reserve the
+  full baseline reproduction for phase 7. Read a copy of the historical
+  crisis at its original revision using the reference code. Construct a
+  small, independently checked crisis fixture for the new code. Label it a
+  reconstruction. Separately test natural shortages in fresh worlds.
+- [ ] Define one-change comparisons for the short cases. Start with
   the original rules, routine trade alone, drinking priority alone, grain
   orders alone, and both orders. Document trigger, timing, consent assumptions
   and stopping rule for each imposed intervention. Use these as measures of
-  what is physically possible. Score autonomous behavior separately.
+  what is physically possible. Run each comparison as its mechanism is
+  repaired. Score autonomous behavior separately.
 
-**Exit evidence.** A reproducible baseline table, an input manifest, matched
-crisis timelines, and a list of discrepancies. If an outside experiment lacks
-an exact trigger description, report the nearest specified comparison with
-that qualification.
+**Exit evidence.** A verified short baseline, an input manifest, a crisis
+timeline and a list of discrepancies. If an outside experiment lacks an
+exact trigger description, qualify the nearest specified comparison.
 
 ## 1. Identify the bottleneck while people can still respond
 
 The main work belongs in `state.py`, `resources.py`, `economy.py`, `production.py`,
 `provision.py`, `clock.py`, `journal.py` and the inspector in `browser.py`.
 
+- [ ] **Review and improve attribution.** Follow `clock._day` through
+  `economy.daily` and `provision.nourish` to the injury and the published
+  count. Check when travel, water withdrawal and work occur. Replace
+  inference from warning text in `community_losses.py` with recorded
+  exposures. Verify the report against a hand-counted mixed shortage.
 - [ ] Separate missed meals, missed drinks, accumulated hunger, thirst,
   illness and injury. Preserve the cause of each warning through recovery
   or death. Permit multiple contributors. Keep the final injury distinct
@@ -157,6 +288,11 @@ the next irreversible consequence when warning is possible.
 The main work belongs in `economy.py`, `freight.py`, `accounts.py`, `exchange.py`,
 `provision.py` and `plans.py`.
 
+- [ ] **Review and improve the whole purchase.** Trace `freight.authorized`,
+  `orders`, `commission`, `draw_grain` and `dispatch`. Check differences in
+  eligibility, who can spend the buyer's funds and how pending lots count
+  against demand. Make the authority repair separately from pricing and
+  quantity changes. Review both settlements' books after delivery.
 - [ ] Split the merchant's standing authority from household pooling,
   donations, extra shifts and willingness to accept a new public commitment.
   Audit every use of `pledge`. Ordinary purchasing and selling follow the
@@ -189,12 +325,16 @@ with food on sale, a neighbor with grain but no safe surplus, a washed-out
 road, a paid shipment delayed during succession and a genuinely exhausted
 region. Show which actual meals an affordable delivery made possible.
 
-
 ## 3. Make hardship uneven and give water a real cost
 
 The main work belongs in `provision.py`, `production.py`, `resources.py`,
 `shelter.py`, `kin.py` and `social.py`.
 
+- [ ] **Review and improve allocation.** Trace the spring reserve through
+  work, release, household use and recovery. Check what a traveler can draw
+  and whether position in the daily queue determines repeated deprivation.
+  Correct custody and access before adjusting injury rates. Reconcile every
+  measure in a small case with competing farm and household claims.
 - [ ] Keep food and water as separate physical constraints. Hungry people
   may be fed but still thirsty. A person need not lose both a drink and
   three meals because the spring was empty. Replace the single deprivation
@@ -240,6 +380,12 @@ pays the cost and what other work is left undone.
 The main work belongs in `plans.py`, `appeals.py`, `social.py`, `politics.py`,
 `kin.py` and `clock.py`. Use the same underlying actions for a player,
 a resident acting privately and a person exercising a public mandate.
+
+- [ ] **Review and improve access to action.** Start with a rejected request.
+  Check whether the result reaches `appeals.request_help`,
+  `plans.alternatives`, `plans.implement` and the relevant political or
+  household actions. Give people a way to pursue a viable alternative on their
+  own. Recheck a justified refusal and its effect after succession.
 
 ### Recognize and respond
 
@@ -330,6 +476,13 @@ The main work belongs in `decisions.py`, `plans.py`, `journal.py` and the
 existing decision, encounter, audit and grain study scripts. Start this
 stage once the physical and social alternatives work offline.
 
+- [ ] **Review and improve decision timing.** Trace an unavailable action,
+  a deferred decision and a failed execution separately. Repair the
+  merchant's reconsideration rule using changed danger, expected arrivals
+  and time left to act. Verify with a recording stub that a new deadline
+  prompts review and an unchanged report does not. Check the assembled
+  prompt, returned choice and executed action before evaluating any model.
+
 ### Decide when a private call is justified
 
 - [ ] Separate a change in evidence from a scheduled review. Routine work,
@@ -407,6 +560,12 @@ Implement the player side alongside each earlier stage in `play.py`,
 `clock.py`, `browser.py` and the existing browser driver. This stage
 checks that the pieces work together.
 
+- [ ] **Review and improve the path from warning to action.** Trace
+  `clock._situation` through the displayed notice, a free-text attempt,
+  the command handler and the resulting world change. Repair notices
+  that arrive after the last useful decision or advertise unavailable
+  powers. Compare the same role under autonomous control and after entry,
+  including a reload during a pending order.
 - [ ] Show the first local sign, the person or institution involved, what
   the viewpoint knows, how current that information is and what may happen
   if nobody acts. Let the player ask questions, inspect accessible records,
@@ -463,11 +622,22 @@ they believe changed. Keep automated and human evidence distinct.
 
 ## 7. Run the experiments in increasing order of cost
 
+- [ ] **Review and improve the comparisons.** Check the final trial scripts
+  against phase 0, including how they count people in transit, handle
+  interrupted runs and separate imposed interventions from voluntary ones.
+  Recalculate a sample row from its underlying events. Correct any mismatch
+  and repeat the affected short comparisons before scaling up.
+
+Run the small checks during development. Use this sequence for longer
+studies once the relevant phase reviews pass. Phases 5 and 6 specify the
+model and play studies carried out here.
+
 | Stage | Population and duration | Evidence required before increasing scope |
 | --- | --- | --- |
 | Deterministic checks | Individual days, households and two-town cases | Conservation, warning before preventable harm, access, consent, attribution, concurrent claims, interruption and replay |
 | Quick comparisons | Seed 42, 33-day freight cases, a season, one year, then five years | Resolve the trade cutoff, separate water and food failures, and exercise successful, failed and unnecessary intervention |
-| Development panel | Original 20 seeds, 41–60, two towns for 50 years | Matched changes from the published panel, worst cases, timing and missing opportunities |
+| Reference reproduction | Original 20 seeds, 41–60, two towns for 50 years on `a447bdc` | Reproduce all published policy endpoints, including the water failures in 44 and 48. Resolve discrepancies before interpreting differences |
+| Development panel | Same 20 seeds and duration on reviewed revisions | Matched changes from the reference, worst cases, timing and missing opportunities |
 | Long continuity | Five original century controls, 41–45 | Inspect inheritance, office turnover, transfer of skills and records, migration, depleted stores, repair and recovery across generations |
 | Local pilot | Controlled private decisions and conversations, then a fresh two-town seed-42 history | Validate prompts, privacy, order stability, event usefulness, costs and resumability before higher volume |
 | Final confirmation | Twenty previously unused seeds, **81101–81120**, two towns for 50 years | Frozen comparison against the original implementation on those same seeds. Publish every row, including extinction, error and missing evidence |
@@ -555,6 +725,13 @@ switching to a policy. A replay must succeed with the server offline.
 
 ## 8. Decide whether the region is ready to grow
 
+- [ ] **Review and improve the final diagnosis.** Work backward from a
+  collapse or near loss and a successful recovery. Inspect the actual
+  branches taken, including how the report classified skipped decisions.
+  Challenge the explanation with a competing cause. If a missed code path
+  changes the conclusion, reopen its phase, fix it and recheck affected
+  results. Preserve the original finding and identify superseded evidence.
+
 **Across the twenty fresh histories, no town may perish with a feasible
 remedy unless the evidence shows whose informed choice prevented it and
 why.** An unresolved cause blocks expansion. A physically unavoidable
@@ -599,16 +776,17 @@ loss can be credible.
 
 ## Delivery and decision record
 
-Work in small commits on the V4 line. Each stage should include its
-behavior, deterministic tests, a player-facing example and a matched
-comparison. Use `make ci` from `v4/` for implementation. Keep full
-journals private. Publish reproducible commands, a per-seed CSV, seasonal
+Work in small commits on the V4 line. Update the audit findings with
+each phase's source review, improvements, counterexamples and remaining
+risks. For behavior changes, include deterministic tests, a player-facing
+example and a matched comparison. Use `make ci` from `v4/` for implementation.
+Keep full journals private. Publish reproducible commands, a per-seed CSV, seasonal
 plots, example timelines, cost tables and the adverse results under
 `docs/acceptance/`. Link the review from [COMMUNITIES.md](COMMUNITIES.md)
 and [ROADMAP.md](ROADMAP.md).
 
-The first implementation checkpoint is a clean reproduction of the
-trade cutoff and a matched comparison with only ordinary market authority
-changed. The first playable checkpoint lets an affected resident see the
+The first checkpoint is the preliminary audit and its prioritized repairs.
+The first trade comparison changes only ordinary market authority.
+The first playable checkpoint lets an affected resident see the
 problem early, obtain or dispute real help, and return to see who paid for
 it. Review the village evidence together before opening any kingdom work.

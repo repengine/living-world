@@ -3,6 +3,7 @@
 Work from `v4/`. This file governs V4. The game must install and run independently of
 the older engines, their saves and personal development tools. Use [ROADMAP.md](ROADMAP.md)
 for release work and [COMMUNITIES.md](COMMUNITIES.md) for the current simulation experiment.
+Begin the [adaptation plan](ADAPTATION.md) with its preliminary engineering audit.
 
 ## Development and evidence
 
@@ -15,6 +16,31 @@ for release work and [COMMUNITIES.md](COMMUNITIES.md) for the current simulation
 - Within a given build, keep checkpoints immutable, revisions monotonic and each branch
   append-only. Restore and replay accepted decisions offline. Persist pending work
   separately. Interruptions, retries and reloads must preserve time, costs and outcomes.
+
+## Engineering review in every phase
+
+- Before attributing an outcome to personality, model judgment, economic conditions or
+  emergent behavior, trace the code. Establish what the person could observe, consider,
+  authorize, execute and reconsider **in the run that produced the outcome**. A skipped
+  decision cannot count as a refusal. Record any missing evidence.
+- For Communities, audit the existing simulation, play paths, tests and experiment
+  tools before starting adaptation. Map shared state and authority across subsystems.
+  Classify findings, reproduce high-impact failures offline and assign corrective work
+  to the earliest affected phase. Resolve measurement errors before relying on results.
+- Start each phase with a dedicated source review. Read callers, state changes, early
+  returns and downstream effects. Compare routine, local-model and player paths.
+  Challenge the intended rule and the assumptions in its tests. Try a small case that
+  should change the outcome and a nearby case that should leave it alone.
+- Make improvement part of the implementation. Fix defects at their source, simplify
+  coupled or duplicate rules and add missing capabilities. Separate corrections from
+  calibration and feature changes so their effects can be tested independently.
+- Review the resulting diff and adjacent paths in a separate pass. Check the original
+  counterexample, legitimate refusals, consequences and replay. Record what changed,
+  which tests demonstrate it and what remains uncertain in the phase notes.
+- Progress from focused tests to integrated short runs, then long histories and play.
+  Hold affected conclusions and expensive trials while a defect could invalidate them.
+  Reduce surprises to small cases, reopen the relevant review and repeat affected checks
+  after repair. Coverage and replay alone cannot establish that a rule makes sense.
 
 ## People and their world
 
