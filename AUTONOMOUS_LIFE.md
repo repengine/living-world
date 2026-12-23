@@ -2,6 +2,8 @@
 
 D-series work uses fresh seed-42 worlds. The opening contains thirty people in Greyhaven and thirty in Alderwick. A quiet life is a valid result. Preserve the evidence from earlier passes. A test double cannot establish model quality.
 
+The [guide](docs/life.md) covers setup, continuation and play. The [offline controls](docs/acceptance/life-offline.md) and [local model study](docs/acceptance/life-models.md) document the measurement methods and failures. The local month uses the selected unadapted 4B model. Training changed only a local experimental adapter.
+
 ## Phase 0 — Branch and safeguards [Complete]
 
 - [x] Start from v4-c21 on v4/autonomous-life. Preserve all prior histories. Version the roadmap and isolate new data.
@@ -78,31 +80,31 @@ D-series work uses fresh seed-42 worlds. The opening contains thirty people in G
 
 - [x] Pin a shared loopback model with isolated prompts. Measure routing, resumability and token costs.
 
-## Phase 19 — Comparison [Active]
+## Phase 19 — Comparison [Complete]
 
-- [ ] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
+- [x] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
 
-## Phase 20 — Training [In progress]
+## Phase 20 — Training [Complete]
 
-- [ ] Curate 500 examples and isolated evaluations. Try an adapter when feasible. Promote only a measured improvement without regressions.
+- [x] Curate 500 examples and isolated evaluations. Try an adapter when feasible. Promote only a measured improvement without regressions.
 
-## Phase 21 — Play [In progress]
+## Phase 21 — Play [Complete]
 
-- [ ] Offer private prose, ordinary attempts, explicit Direction, branching, schedules, death options and separate mechanics details.
+- [x] Offer private prose, ordinary attempts, explicit Direction, branching, schedules, death options and separate mechanics details.
 
-## Phase 22 — Inspection [In progress]
+## Phase 22 — Inspection [Complete]
 
-- [ ] Expose causal timelines, individual perspectives, economy, learning, decisions, usage and replay via browser and CLI.
+- [x] Expose causal timelines, individual perspectives, economy, learning, decisions, usage and replay via browser and CLI.
 
-## Phase 23 — Controls [In progress]
+## Phase 23 — Controls [Complete]
 
-- [ ] Run paired controls for agency, continuity, economics, learning, absence and contrasting settings.
+- [x] Run paired controls for agency, continuity, economics, learning, absence and contrasting settings.
 
-## Phase 24 — Durability trials [In progress]
+## Phase 24 — Durability trials [Complete]
 
-- [ ] Run seed-42 offline controls at 30 and 60 residents through days 1, 7, 30, 90, 365 and five years. Validate CI and historical replays.
+- [x] Run seed-42 offline controls at 30 and 60 residents through days 1, 7, 30, 90, 365 and five years. Validate CI and historical replays.
 
-## Phase 25 — Local month [In progress]
+## Phase 25 — Local month [Active]
 
 - [ ] Measure a real local day first. Check days 3, 7, 14 and 30. Review all 60 lives and trace 20 in depth against engine controls.
 

@@ -1,0 +1,129 @@
+# Living through an ordinary month
+
+This laboratory is separate from the released game and the three earlier experiments.
+The [roadmap](../AUTONOMOUS_LIFE.md) distinguishes implementation from observed play.
+Start in `v4/`. Run `make setup` on a fresh checkout. No subscription is required for
+the world, tests, local inference or replay. No C-series data is imported.
+
+## Reproduce an engine control
+
+```sh
+make life ARGS="--line example init"
+make life ARGS="--line example run --days 1"
+make life ARGS="--line example report"
+make life ARGS="--line example replay"
+make life ARGS="--line example inspect"
+```
+
+Open `http://127.0.0.1:8648/` for the private inspector. This address serves **spoilers**.
+The engine control runs known, reversible routines and previously authorized transactions.
+It cannot invent speech, consent, career changes or other personal decisions. Use
+`init --coast` to exercise just Greyhaven. Every opening uses seed 42.
+
+## Start local inference
+
+Follow the [pinned model instructions](acceptance/life-models.md) first. The default
+4B server listens at 127.0.0.1 on port 8698. Keep its terminal open while playing.
+Each person has an individual record, calendar, interests, contacts and memories.
+They share weights and receive different private requests. No long-running model
+session, remote service or separate adapter per person is needed.
+
+```sh
+make life ARGS="--line local-example init --local"
+make life ARGS="--line local-example run --days 1 --workers 4"
+make life ARGS="--line local-example report"
+make life ARGS="--line example compare local-example"
+make life ARGS="--line local-example run --days 3"
+make life ARGS="--line local-example replay"
+```
+
+Days and hours in the CLI are **absolute elapsed targets**. Compare equal times.
+Inspect the first day's runtime and evidence before using longer targets. The month
+checkpoints are 1, 3, 7, 14 and 30 days. `pause` stops dispatch at the next journal
+guard. Use `run --resume` to continue a pending operation with its original
+configuration. Completed private answers are reused. A corrected malformed answer
+retains both local samples. If the process dies during an unanswered local request,
+a resume can repeat that unfinished computation.
+
+The default database is `~/.dnd-engine/v4-lab/life/life.sqlite3`. Set `--home`
+before a command to change the lab root for a disposable control. A line is a branch
+in the database. Never commit private histories, training weights or raw replies.
+
+## Enter the same date twice
+
+```sh
+make life ARGS="--line local-example enter visitor --newcomer Rowan"
+make life ARGS="--line local-example enter resident --resident Bess"
+make life ARGS="--line visitor play"
+```
+
+Open `http://127.0.0.1:8647/`. Use `--line resident play --port 8650` for a second
+local server. A newcomer has a small purse and food, no household and no privileged
+information. Taking over a resident preserves their history, physical activity,
+duties and promises. New voluntary decisions belong to you. Signed mandates persist.
+All player forms require same-origin submission and the current revision.
+
+- **Action** accepts `walk to Yard`, `eat`, `work for 4 hours`, `interrupt`, `resume`,
+  `continue work`, `cancel`, `rest`, `perform a ballad`, `record harbour: wind rising`
+  or a numbered opportunity such as `choose 3`. Add your own words after a speaking
+  choice. `try …` records an hour spent attempting a personal activity. A description
+  cannot transfer property, bind a stranger or establish success.
+- **Say** addresses the selected person here. A listener can decline, answer, ask
+  a question or leave something unanswered. A specific invitation is available as
+  an action such as `invite Bess to Yard in 3 hours` with Bess selected.
+  Both parties need the same terms. A warm sentence alone cannot create an appointment.
+- **Inquiry** shows local circumstances, plans, remembered claims or possessions
+  without advancing the clock. **Wait** advances a relative number of hours.
+  `schedule study at 19` changes the daily calendar. `authorize routines` lets familiar
+  behavior run while you are away. `revoke routines` restores manual control.
+- **Direction** records a present intention, mood or compatible withdrawal. Examples
+  include `I intend to join a crew`, `I feel uneasy` and `I concede` during a performance.
+  Branch from an earlier revision to change prior events. After death, use
+  `end story` in Direction, branch earlier, or name a living resident to continue.
+- **Resume** in the mode selector continues a stopped computation. The action
+  `resume` instead returns to interrupted physical work.
+
+The browser is a local prototype. Free text covers a bounded set of commands,
+social speech and personal attempts. It does not interpret arbitrary new physical
+processes. A longer absence can take considerable real time. No simulated time
+passes while the browser or model service is idle.
+
+## Inspect causes
+
+Read [individual choices](life-people.md) and [work and public accounts](life-material.md)
+for the rules behind the inspector. Every speech-capable prompt omits protected
+opening concerns and private deliberations. A witness can still be mistaken.
+An observed fact, reported claim, written statement and actual condition are
+distinct. Physical access and literacy determine who can retrieve a page.
+Wear can erase it. A technical record can convey a known technique but cannot
+grant practical judgment. An attributed author can be false.
+
+One SQLite writer publishes per branch. Every six simulated hours at most, a frame
+binds the command, model inputs through their fingerprints, accepted answers,
+dated events, causal edges and resulting state digest. Every fourth frame and
+every command boundary include a compressed snapshot. Partial work is separate.
+The same resolver receives recorded replies during verification, without a model.
+The D-series model identity includes the inference build, quantization digest and
+decoder revision. Sampling seeds use the actor, time, world seed and frozen view.
+Daily weather and contested claims have distinct seeded streams. The player and
+model never receive storage keys. The inspector can traverse causes and results.
+
+## Validate without a subscription
+
+```sh
+make ci
+PYTHONPATH=src .venv/bin/python scripts/life_soak.py --village
+PYTHONPATH=src .venv/bin/python scripts/life_soak.py
+PYTHONPATH=src .venv/bin/python scripts/life_soak.py --days 30 --shock rebellion
+```
+
+The long controls discard transient event buffers after each daily audit. Use
+`make life` for a complete journal. The offline browser suite uses temporary
+worlds. Only after a qualifying local month named `d-month`, run
+`cd web && node life.mjs --local-month` once for two 20-turn local branches.
+
+The separate D27 comparison has one fixed home, branch and allocation. Only
+the trial command is allowed to reach the subscription. An allocation that stops
+is closed to further dispatch. Counting covers malformed replies and repairs.
+Missing or inconsistent telemetry stops the trial. A rounded weekly percentage
+is shared usage and cannot prove the cost of a single request.
