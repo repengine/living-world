@@ -14,6 +14,7 @@ from . import knowledge
 from .development import Development
 from .resources import Batch, Economy
 from .ties import Identity, Society
+from .ways import Permission, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
 H = 3600
@@ -219,6 +220,7 @@ class Task(Record):
     limit: int = 0
     clients: dict[str, int] = {}
     interrupted: int = 0
+    origin: str = ""
 
 
 class CarePlan(Record):
@@ -259,7 +261,9 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 10
+    version: int = 11
+    ways: dict[str, dict[str, Way]] = {}
+    permits: list[Permission] = []
     edition: str = "E2"
     setting: str = "Greyhaven"
     roll: list[str] = []
@@ -437,6 +441,26 @@ class World(Record):
         if (
             self.version != type(self).model_fields["version"].default
             or self.edition not in {"E1", "E2"}
+            or set(self.ways) != set(self.towns)
+            or any(
+                not set(way.origins) <= self.ways[town].keys()
+                for town, places in self.ways.items()
+                for way in places.values()
+                if way.origins
+            )
+            or any(
+                g.town not in self.towns
+                or g.person not in self.people
+                or g.authority not in self.people
+                or not 0 < g.source <= self.serial
+                or g.revoked
+                and not g.source < g.revoked <= self.serial
+                or g.use == "enter"
+                and g.subject not in self.ways[g.town]
+                or g.use == "mend"
+                and g.subject not in self.economy.homes
+                for g in self.permits
+            )
             or self.at < 0
             or len(self.roll) != len(self.people)
             or any(
@@ -474,6 +498,7 @@ class World(Record):
             or any(
                 p.name != n
                 or p.town not in self.towns
+                or p.site not in self.ways[p.town]
                 or p.coins < 0
                 or min(p.inventory.values(), default=0) < 0
                 or p.age < 0

@@ -24,10 +24,25 @@ def build(w: World, label: str, n: str) -> None:
     )
 
 
+def roof_access(w: World, n: str, place: str) -> int:
+    from .ways import authorized, inn
+
+    home = place.removesuffix(" roof")
+    p = w.people[n]
+    if home == p.home:
+        return 0
+    if home != inn(w, p.town) or p.site != "Inn":
+        raise Invalid("Visit the inn to work on its roof.")
+    return authorized(w, n, "mend", home)
+
+
 def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> None:
     p = w.people[n]
     e = w.economy
-    roof = e.assets.get(p.home + " roof")
+    place = batch.station if batch else p.home + " roof"
+    roof_access(w, n, place)
+    home = place.removesuffix(" roof")
+    roof = e.assets.get(place)
     if (
         w.edition != "E2"
         or roof is None
@@ -35,8 +50,6 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
         or roof.condition >= roof.original
         or not can_work(w, n)
         or p.labor < 2 - charged
-        or batch is not None
-        and batch.station != p.home + " roof"
     ):
         raise Invalid("Choose a damaged roof where you live and leave two hours free")
     item, qty = next(iter(batch.inputs.items())) if batch else roofing(w, n)
@@ -51,13 +64,13 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
     members = [
         k
         for k in w.living()
-        if w.people[k].home == p.home and w.people[k].town == p.town and k not in w.travel
+        if w.people[k].home == home and w.people[k].town == p.town and k not in w.travel
     ]
     roof.source = w.emit(
         n,
         "roof repair",
-        f"{n} patched the roof at {p.home} with {qty} {item}.",
-        audience=members,
+        f"{n} patched the roof at {home} with {qty} {'board' if item == 'boards' and qty == 1 else item}.",
+        audience=[n, *members],
         causes=[roof.source],
         changes={item: -qty, "hours": -2, "condition": roof.condition - previous},
     )
@@ -156,11 +169,14 @@ def repair_plan(w: World, t: Task) -> Batch:
         materials = {"cloth": 1}
         rank = max(p.skills.get("weave", 0), p.skills.get("sew", 0))
     else:
-        place = p.home + " roof"
+        place = t.item if t.item.endswith(" roof") else p.home + " roof"
+        t.agreement = roof_access(w, n, place)
         roof = w.economy.assets.get(place)
         if not roof or roof.town != p.town or roof.condition >= roof.original:
             raise Invalid("Choose a damaged roof where you live.")
         item, units = roofing(w, n)
+        if t.target in {"wood", "boards"}:
+            item, units = t.target, 2 if t.target == "wood" else 1
         materials = {item: units}
         rank = max(p.skills.get("build", 0), p.skills.get("repair", 0))
     return Batch(

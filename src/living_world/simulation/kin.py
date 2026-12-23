@@ -1044,6 +1044,7 @@ def _has_room(w: World, h: Lodging, size: int = 1) -> bool:
         and p.town == h.town == home.town
         and h.host in {home.owner, home.delegate}
         and (p.home == h.home or p.former_home == h.home)
+        and (not (roof := w.economy.assets.get(h.home + " roof")) or roof.condition > 0)
         and _home_size(w, h.home) + size <= home.capacity
     )
 

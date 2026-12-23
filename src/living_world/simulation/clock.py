@@ -23,6 +23,7 @@ from . import (
     social,
     survival,
     water,
+    ways,
 )
 from .decisions import Ask, disabled
 
@@ -55,8 +56,22 @@ def deliver(w: World, t: Task) -> None:
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
     if t.verb == "move":
-        p.site = t.item
-        w.emit(n, "arrived", f"{n} reaches the {t.item}.")
+        ways.arrive(w, t)
+    elif t.verb in ways.PERMISSIONS:
+        ways.decide(w, t)
+    elif t.verb == "express":
+        from ..domain.ways import expressive
+
+        if not expressive(t.item):
+            raise Invalid("Clarify what you intend.")
+        w.emit(
+            n,
+            "expression",
+            f"{n} took time to {t.item}.",
+            audience=[
+                k for k in w.living() if w.people[k].site == p.site and w.people[k].town == p.town
+            ],
+        )
     elif t.verb == "rest":
         before = p.health
         ceiling = max(before, 100 - w.economy.impairment.get(n, 0))

@@ -362,7 +362,8 @@ def test_timing_and_projects(w: World) -> None:
         act(w, "project Build a skiff")
     with pytest.raises(Invalid):
         act(w, "project")
-    act(w, "attempt cross a broken beam")
+    with pytest.raises(Invalid, match="destination"):
+        act(w, "attempt cross a broken beam")
     t = act(w, "test Fighting")
     assert t.events[0].check
     with pytest.raises(Invalid):
@@ -657,3 +658,27 @@ def test_project_finishes_during_shift(seed: int, completed_by_group: bool) -> N
     assert w.places[g.site].detail.count(g.project) == 1
     assert [e.kind for e in turn.visible(w)] == ["WorkEnded" if completed_by_group else "Contribution"]
     assert g.funds == 120 - int(completed_by_group)
+
+
+@pytest.mark.parametrize("seed,result", [(42, "cost"), (43, "setback"), (44, "success")])
+def test_crossing_commits_after_a_real_route(seed: int, result: str) -> None:
+    w = compile_pack(Premise(name="Ash", seed=seed), Brain({}))
+    start = w.at
+    turn = act(w, "attempt cross the dangerous bridge to Anchor House")
+    check = turn.events[0].check
+    assert check and check.result == result and w.at == start + 600
+    assert w.pc.place == ("Red Quay" if result == "setback" else "Anchor House")
+    assert bool(w.pc.wounds) == (result == "cost")
+
+
+def test_attempt_requires_a_reachable_unguarded_destination(w: World) -> None:
+    w.places["Anchor House"].restricted = True
+    before = dict(w.streams)
+    for item in ("Anchor House", "the moon"):
+        with pytest.raises(Invalid):
+            act(w, "attempt cross the dangerous bridge to " + item)
+    w.places["Anchor House"].restricted = False
+    act(w, "arrange 1 minute for a visitor")
+    t = act(w, "attempt cross the dangerous bridge to Anchor House")
+    assert t.events[-1].kind == "Appointment"
+    assert w.streams == before and w.pc.place == "Red Quay" and not w.pc.wounds

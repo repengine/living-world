@@ -86,10 +86,10 @@ def test_costs_survive_invalid_actions_failures_and_resume(tmp_path: Path) -> No
     ledger.start("base", w)
     ledger.enter("base", "visit", visitor="Kestrel")
     with pytest.raises(Invalid):
-        ledger.run("visit", Command(kind="order", text="in 2 hours, dance a jig"))
+        ledger.run("visit", Command(kind="order", text="in 2 hours, do the usual thing"))
     assert ledger.usage("visit")["submissions"] == 1 and ledger.usage("visit")["calls"] == 0
     with pytest.raises(InterruptedError):
-        ledger.run("visit", Command(kind="action", text="watch the gulls"))
+        ledger.run("visit", Command(kind="action", text="do something unusual with the gulls"))
     assert ledger.pending("visit") and ledger.usage("visit")["in_flight"] == 1
     with pytest.raises(Unavailable):
         ledger.run("visit", None)
@@ -101,7 +101,7 @@ def test_costs_survive_invalid_actions_failures_and_resume(tmp_path: Path) -> No
     assert cost["submitted_ms"] == 200 and cost["calls"] == 1
     assert len(set(attempts[1:])) == 1 and ledger.replay("visit") == 2
     matched = Ledger(tmp_path, cached=simulated)
-    matched.run("visit", Command(kind="action", text="watch the gulls"))
+    matched.run("visit", Command(kind="action", text="do something unusual with the gulls"))
     assert matched.usage("visit")["reused"] == 1 and matched.replay("visit") == 3
 
 

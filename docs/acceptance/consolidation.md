@@ -457,3 +457,28 @@ These observations require a review of alternative helpers and the
 affected households' incomes in phases 11 and 19. They do not establish
 that the losses were unavoidable. Hundreds of blocked project contributions
 also warrant tracing in phase 8. All five seeds are development controls.
+
+### Phase 7 — Crossings, shelter and expression
+
+Full offline CI on 39f86ea passed 546 Python checks at 95.89% coverage,
+browser journeys and the historical reference soak. No live inference.
+
+Finding 27. The former endeavor had an unbound success string, while the
+community move assigned a site without checking access. An approach now
+needs a destination. In the historical map, 42 crossed to Anchor House
+with a scrape, 43 turned back and 44 crossed unhurt. An appointment a
+minute in stopped the crossing before a draw. In the common application
+the setting specifies duration, access and risk. Both ordinary and
+free-text attempts to enter the Keep require a pass. The actual chair
+can issue, refuse or revoke it. A change of office, expiry and interruption
+all matter. Crossing seeds 41, 42 and 47 consumed one pair of dice each.
+A rendering of a harmless activity does not earn an invented result.
+
+Before repairs, Fara's leaking roof closed the spare rooms. Ewan visited,
+asked her, bought a board and worked for two hours. Fara then offered a
+room. A separate revocation during the repair left the board and leak
+intact and cost two hours. Adjacent tests check bypass by walking and
+resuming. A recovery fixture that expected a model submission for dancing
+now uses genuinely ambiguous language. The original submission and retry
+counts still hold. Thirteen focused checks passed on review. The local
+interpreter and custom items are the next part of this phase.

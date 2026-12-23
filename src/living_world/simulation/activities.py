@@ -83,6 +83,14 @@ def bind(w: World, t: Task, seconds: int) -> int:
     n = t.actor
     p = w.people[n]
     t.town = p.town
+    from . import ways
+
+    if t.verb == "move":
+        return 60 * ways.route(w, t, starting=True).minutes
+    if t.verb in ways.PERMISSIONS:
+        return 300
+    if t.verb == "express":
+        return 600
     if t.verb in {"supervise", "care"}:
         if t.target not in w.people or t.actor == t.target:
             raise Invalid("Choose a patient or dependent here.")
@@ -102,7 +110,7 @@ def bind(w: World, t: Task, seconds: int) -> int:
             raise Invalid("Set aside enough time for care.")
         reserve(w, t)
         return hours * H
-    if t.verb == "repair" and t.item in {"clothes", "roof", p.home + " roof"}:
+    if t.verb == "repair" and (t.item in {"clothes", "roof"} or t.item.endswith(" roof")):
         from .shelter import repair_plan
 
         t.batch = repair_plan(w, t)
@@ -178,6 +186,15 @@ def bind(w: World, t: Task, seconds: int) -> int:
 
 
 def validate(w: World, t: Task) -> None:
+    if t.verb == "move":
+        from .ways import route
+
+        route(w, t)
+    if t.verb == "repair" and t.batch and t.batch.station.endswith(" roof"):
+        from .shelter import roof_access
+
+        if t.agreement != roof_access(w, t.actor, t.batch.station):
+            raise Invalid("Permission to repair this roof changed.")
     if t.obstacle:
         raise Invalid(t.obstacle)
     if t.town and t.town != w.people[t.actor].town:

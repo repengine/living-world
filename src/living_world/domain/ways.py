@@ -1,0 +1,62 @@
+"""Routes, scoped permissions and physical movement vocabulary."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from typing import Literal
+
+from pydantic import Field
+
+from . import Invalid, Record
+
+
+class Way(Record):
+    minutes: int = Field(default=15, ge=1, le=1440)
+    origins: list[str] = []
+    approach: str = ""
+    protected: bool = False
+    risk: int = Field(default=0, ge=0, le=4)
+    skill: str = "climb"
+    description: str = ""
+
+
+class Permission(Record):
+    use: Literal["enter", "mend"]
+    person: str
+    authority: str
+    town: str
+    subject: str
+    expires: int
+    source: int
+    revoked: int = 0
+
+
+def crossing(text: str, sites: Iterable[str]) -> str:
+    """An approach without a unique reachable end cannot commit a movement."""
+    match = re.fullmatch(
+        r"(?:cross|traverse|(?:walk|climb|scramble|make my way) (?:over|across)) "
+        r"(?:(?:the |a |an )?(?:(?:old|dangerous|broken|guarded|narrow|slippery|unstable) )*"
+        r"(?:bridge|pass|beam|walkway|gate|road|ford|ridge|path|stairs|river|canal|span) )?"
+        r"(?:to |into |towards? )?(?:the )?(.+)",
+        text.strip(),
+        re.I,
+    )
+    if not match:
+        return ""
+    candidates = [s for s in sites if match[1].casefold() == s.casefold()]
+    if len(candidates) != 1:
+        raise Invalid("Name one reachable destination for the crossing.")
+    return candidates[0]
+
+
+def expressive(text: str) -> bool:
+    return bool(
+        re.fullmatch(
+            r"(?:sketch|sing|hum|whistle|stretch|sit|watch|wave|bow|smile|dance|whisper|tap|nod|listen)"
+            r"(?: [\w’' -]{1,100})?",
+            text,
+            re.I,
+        )
+        and not re.search(r"\b(?:and|then|until|give|steal|take|kill|grant|force|attack)\b", text, re.I)
+    )

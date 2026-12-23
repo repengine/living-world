@@ -6,23 +6,9 @@ import re
 
 from ..domain.accounts import endow
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
-from . import appeals, clock, economy, freight, kin, politics, social, water
+from . import appeals, clock, economy, freight, kin, politics, social, water, ways
 from .decisions import Ask, Question, decide, speech
 
-LOCATIONS = (
-    "Square",
-    "Harbor",
-    "Mill",
-    "Yard",
-    "Inn",
-    "Market",
-    "Ford",
-    "Fields",
-    "Forge",
-    "Hall",
-    "Keep",
-    "Wood",
-)
 MATERIAL = {
     "carry",
     "provide",
@@ -143,6 +129,16 @@ def scene(w: World) -> str:
         else "Above the market roofs, the road winds toward the keep."
     )
     text = f"{line} You are at the {p.site} in {p.town}. The weather is {w.weather[p.town]}."
+    if (
+        p.site == "Inn"
+        and (inn := ways.inn(w, p.town))
+        and (roof := w.economy.assets.get(inn + " roof"))
+    ):
+        text += (
+            " The roof is leaking. The spare rooms are closed."
+            if not roof.condition
+            else " The roof keeps the rain out."
+        )
     if n in w.tasks:
         text += f" You are midway through {w.tasks[n].verb}."
     if n in w.suspended:
@@ -248,6 +244,7 @@ def notebook(w: World) -> dict[str, list[str]]:
     p = w.people[n]
     return {
         "Belongings": [f"{p.coins} coins", *(f"{q} {k}" for k, q in sorted(p.inventory.items()) if q)],
+        "Local routes": ways.describe(w, n),
         "My household": [
             p.home,
             *(f"Parent · {k}" for k in p.parents),
@@ -579,6 +576,8 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
+    if journey := ways.parse(w, low):
+        return journey
     if low.startswith("record "):
         return Task(actor=n, verb="record", item=text[7:])
     tools = [k for k, a in w.economy.assets.items() if a.town == p.town and a.original]
@@ -662,7 +661,7 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
             return Task(actor=n, verb="clarify")
         return Task(actor=n, verb="clarify", item=proposed)
     tail = re.sub(r"^(to |for |at |the )+", "", tail.strip())
-    names = {k.lower(): k for k in [*w.people, *w.towns, *LOCATIONS, *tools, *w.economy.homes]}
+    names = {k.lower(): k for k in [*w.people, *w.towns, *w.ways[p.town], *tools, *w.economy.homes]}
     units = 10 if mapped == "order" and tail == "grain" else 1
     count = re.search(r"\b(\d+)\b", tail)
     if count:
@@ -750,7 +749,7 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
             raise Invalid("Choose the tool to patch.")
         target = names[key]
     item = names.get(tail, tail)
-    if mapped == "move" and item not in LOCATIONS:
+    if mapped == "move" and item not in w.ways[p.town]:
         raise Invalid("Choose a known place.")
     return Task(actor=n, verb=mapped, item=item, target=target, units=units)
 

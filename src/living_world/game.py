@@ -9,6 +9,7 @@ from typing import Literal
 
 from .campaign_clock import advance, apprentice, here, injure, learn, observe, train
 from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
+from .domain.ways import crossing, expressive
 from .generation import expand
 from .institutions import civic, complete_project, contract, credit, crime, mediate, trial, witness
 from .mechanics import resolve
@@ -141,73 +142,41 @@ def parse(w: World, c: Command, b: Brain) -> Intent:
     return interpreted
 
 
-class Approach(Record):
-    kind: Literal["routine", "risky", "blocked"]
-    skill: str
-    difficulty: Literal["easy", "trained", "hard"]
-    situation: Literal["favourable", "ordinary", "difficult"]
-    explanation: str
-
-
 def endeavor(w: World, t: Turn, b: Brain, arg: str) -> None:
-    packet = json.dumps(
-        {
-            "attempt": arg,
-            "culture": w.culture.model_dump(),
-            "place": w.places[w.pc.place].detail,
-            "here": here(w),
-            "skills": list(w.pc.skills),
-            "wounds": [x.severity for x in w.pc.wounds],
-        }
-    )
-    role = "Adjudicator" if b.route("Adjudicator") != "local" else "Interpreter"
-    # Local free text cannot confer a change of ownership, knowledge or location.
-    routine = re.match(
-        r"^(read|rest|listen|watch|sketch|sing|whistle|sit|hum|stretch|write)\b", arg, re.I
-    )
-    hazard = re.search(
-        r"\b(broken|unstable|dangerous|slippery|burning|crumbling|flooded|storm|deadline|race)\b",
-        arg,
-        re.I,
-    )
-    if b.route(role) == "local" and not (routine or hazard):
-        raise Invalid(
-            "Describe the danger or use a specific action. An Interpreter can handle other wording."
+    site = w.places[w.pc.place]
+    dest = crossing(arg, site.routes)
+    if not dest:
+        if not expressive(arg):
+            raise Invalid("Name a reachable destination or describe a specific supported method.")
+        if advance(w, t, b, 600):
+            t.emit(w, "Activity", f"You take a little time to {arg}.")
+        return
+    if w.places[dest].restricted or w.pc.plan == "captive":
+        raise Invalid("The way is guarded.")
+    if not advance(w, t, b, site.routes[dest] * 60):
+        return
+    # Historical maps have no separate bridge condition. A player can
+    # specify a difficult crossing, never supply the result or destination.
+    if re.search(r"\b(dangerous|broken|unstable|slippery)\b", arg, re.I):
+        check = resolve(
+            w,
+            w.craft,
+            1,
+            (
+                f"You cross to {dest}.",
+                f"You cross to {dest}, scraping your hand on the way.",
+                f"You have to turn back before reaching {dest}.",
+            ),
+            -int(bool(w.pc.wounds)),
         )
-    plan = b.ask(
-        role,
-        "Classify feasibility of this personal attempt. Use risky only for uncertain and consequential actions. Routine activities need no roll. Block changes to custody, other actors, hidden information, location or history. Use an existing skill. Explain only observable conditions, never outcomes.",
-        packet,
-        Approach(
-            kind="risky" if hazard else "routine",
-            skill=w.craft,
-            difficulty="trained",
-            situation="ordinary",
-            explanation="A delay here could cost you two hours.",
-        ),
-    )
-    if plan.kind == "blocked":
-        t.emit(w, "Obstacle", plan.explanation)
-        return
-    if plan.kind == "routine":
-        t.emit(w, "Activity", f"You make time for the activity you chose. {arg}")
-        advance(w, t, b, 600)
-        return
-    skill = exact(plan.skill, list(w.pc.skills))
-    cost = -1 if w.pc.wounds else 0
-    check = resolve(
-        w,
-        skill,
-        {"easy": 0, "trained": 1, "hard": 2}[plan.difficulty],
-        (
-            "You achieve your aim.",
-            "You manage it, but lose two hours.",
-            "The attempt fails and the opportunity passes.",
-        ),
-        {"favourable": 1, "ordinary": 0, "difficult": -1}[plan.situation] + cost,
-    )
-    t.emit(w, "Attempt", f"{arg} — {plan.explanation} {check.delta}", check=check)
-    advance(w, t, b, 7200 if check.result == "cost" else 600)
+        t.emit(w, "Attempt", check.delta, check=check)
+        if check.result == "setback":
+            return
+        if check.result == "cost":
+            from .domain import Wound
+
+            w.pc.wounds.append(Wound(cause="A scraped hand", severity="minor", due=w.at + DAY))
+    arrive(w, t, dest)
 
 
 def converse(w: World, t: Turn, b: Brain, i: Intent) -> None:

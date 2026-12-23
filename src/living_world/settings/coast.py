@@ -4,6 +4,7 @@ from ..domain import ROOT, Rules
 from ..domain.development import Development
 from ..domain.state import DATA, TOWNS, Person, World
 from ..domain.traits import Aptitude, Traits
+from ..domain.ways import Way
 
 
 def founding(seed: int = 42, both: bool = True) -> World:
@@ -16,6 +17,30 @@ def founding(seed: int = 42, both: bool = True) -> World:
         treasury=dict.fromkeys(towns, 1250),
         weather=dict.fromkeys(towns, "fair"),
     )
+    for town in towns:
+        w.ways[town] = {
+            name: Way()
+            for name in (
+                "Square",
+                "Harbor",
+                "Mill",
+                "Yard",
+                "Inn",
+                "Market",
+                "Ford",
+                "Fields",
+                "Forge",
+                "Hall",
+                "Wood",
+            )
+        }
+        w.ways[town]["Keep"] = Way(
+            minutes=30,
+            protected=True,
+            approach="bridge",
+            risk=1,
+            description="A watchman checks passes at the narrow bridge. Several planks have split.",
+        )
     homes = {
         n: line.split("|")[0]
         for line in (DATA / "homes.txt").read_text().splitlines()[1:]

@@ -357,7 +357,7 @@ def perform(
         e.rations[n] = units
         w.emit(n, "rations", f"{n} set aside {units} meals a day.", changes={"portions": units})
     elif verb == "repair":
-        if w.edition == "E2" and item in {"roof", p.home + " roof"}:
+        if w.edition == "E2" and (item == "roof" or item.endswith(" roof")):
             shelter.mend(w, n, batch=batch, charged=charged)
         elif item == "clothes":
             shelter.clothe(w, n, target or n, batch, charged)
