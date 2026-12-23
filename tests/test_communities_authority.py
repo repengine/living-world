@@ -556,3 +556,65 @@ def test_no_electorate_cannot_record_a_weekly_ballot() -> None:
     politics.elect(w, t, 0)
     assert w.serial > start and w.civic.leaders[t] in politics.eligible(w, t)
     w.check()
+
+
+def test_unanswered_request_changes_contact_once_without_assigning_blame() -> None:
+    w = opening()
+    p = w.people["Alys"]
+    p.hunger = 4
+    accounts.consume(w, p.name, "food", p.inventory["food"])
+    bond(p, "Mira").trust = 60
+    bond(p, "Ruan").trust = 35
+    w.people["Mira"].labor = 0
+    appeals.request_help(w)
+    first = w.appeals[p.name]
+    assert first.peer == "Mira" and not first.refused
+    w.at = first.due
+    appeals.settle(w, first)
+    loss = w.serial
+    assert p.bonds["Mira"].trust == 60
+    appeals.request_help(w)
+    assert p.name not in w.appeals
+    w.at = DAY
+    answered = w.model_copy(deep=True)
+    w.people["Ruan"].labor = 0
+    for history in [answered, w]:
+        appeals.request_help(history)
+        retry = history.appeals[p.name]
+        assert retry.peer == "Ruan" and loss in history.events[-1].causes
+        history.at = retry.due
+        appeals.settle(history, retry)
+    assert answered.people[p.name].inventory["food"] == 2
+    assert not p.inventory.get("food")
+    w.at = 2 * DAY
+    appeals.request_help(w)
+    assert p.name not in w.appeals
+    assert appeals.preferred(w, p.name) == "Mira"
+    appeals.open_request(w, p.name, "water", 1)
+    assert w.appeals[p.name].peer == "Mira"
+
+
+def test_cash_failure_reopens_food_request_and_expires_at_next_levy() -> None:
+    from living_world.societies.communities import plans
+
+    w = opening()
+    p = w.people["Alys"]
+    p.hunger = 4
+    accounts.consume(w, p.name, "food", p.inventory["food"])
+    accounts.transfer(w, p.town, "Ada", "coins", w.treasury[p.town])
+    # Knowing there are meals for sale does not reveal the public balance.
+    assert "petition for relief" in plans.relief_options(w, p.name)
+    w.next_appeal[p.name] = 8
+    vote(w, p.name, "relief")
+    assert "petition for relief" not in plans.relief_options(w, p.name)
+    w.at = 2 * DAY
+    politics.hearing(w, w.civic.orders[0])
+    heard = w.serial
+    assert politics.unfunded_relief(w, p.name) == heard
+    assert "petition for relief" not in plans.relief_options(w, p.name)
+    assert not politics.unfunded_relief(w, "Bess")
+    appeals.request_help(w)
+    assert w.appeals[p.name].item == "food"
+    assert heard in next(e for e in w.events if e.number == w.appeals[p.name].source).causes
+    w.at = 7 * DAY
+    assert "petition for relief" in plans.relief_options(w, p.name)

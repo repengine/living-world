@@ -6,6 +6,7 @@ from ...mechanics import attempt
 from . import freight
 from .accounts import consume, endow, transfer
 from .state import DAY, Expedition, H, Hearing, Invalid, World, draw
+from .ties import remember
 
 VERBS = {
     "inspect",
@@ -400,6 +401,17 @@ def _repair(w: World, n: str, source: int = 0) -> None:
     )
 
 
+def unfunded_relief(w: World, n: str) -> int:
+    """A petitioner can reconsider after the next weekly collection."""
+    p = w.people[n]
+    for memory in reversed(p.memories):
+        if memory.kind == "unfunded relief" and memory.other == p.town:
+            if memory.at // (7 * DAY) == w.at // (7 * DAY):
+                return memory.event
+            break
+    return 0
+
+
 def hearing(w: World, o: Hearing) -> None:
     c = w.civic
     t = o.town
@@ -450,6 +462,7 @@ def hearing(w: World, o: Hearing) -> None:
         causes=[o.source, *o.evidence],
         changes={k: 1 for k in support} | {k: -1 for k in opposition},
     )
+    unfunded = False
     effect = "The petition fails."
     if granted and subject == "pasture" and documented:
         field = w.economy.fields["old pasture"]
@@ -556,6 +569,7 @@ def hearing(w: World, o: Hearing) -> None:
         effect = f"The weekly levy falls to {c.rate[t]} coins."
     elif granted and subject in {"relief", "road"}:
         if w.treasury[t] < 12:
+            unfunded = subject == "relief"
             effect = "The treasury cannot cover the proposal."
         elif subject == "road":
             effect = _road(w, t, vote)
@@ -572,6 +586,11 @@ def hearing(w: World, o: Hearing) -> None:
         causes=[vote],
         changes={"support": backing},
     )
+    if unfunded and o.person in w.events[-1].audience:
+        p = w.people[o.person]
+        remember(p, w.at, report, "unfunded relief", w.events[-1].text, t)
+        if p.hunger and o.person != w.player:
+            w.next_appeal[o.person] = w.day
     for k in support + opposition:
         if focus := w.people[k].focus:
             focus.next_review = w.day

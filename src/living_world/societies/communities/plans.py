@@ -282,6 +282,11 @@ def review(w: World, n: str, ask: Ask) -> None:
                 comparison("Meals stored", p.inventory.get("food", 0), "One day's meals", 3),
                 f"My strongest present need is {max(p.needs, key=p.needs.__getitem__)}.",
                 *([f"Previous difficulty: {f.obstacle}"] if f.obstacle else []),
+                *(
+                    ["I heard that the treasury could not pay my relief claim this week."]
+                    if p.hunger and politics.unfunded_relief(w, n)
+                    else []
+                ),
                 *p.readings.values(),
                 *(
                     [
@@ -310,7 +315,7 @@ def review(w: World, n: str, ask: Ask) -> None:
         n,
         "deliberation" if question else "decision",
         f"{n} weighed {', '.join(ranked)} and chose to {choice}. Priority was {f.aim}.",
-        causes=[f.source],
+        causes=[f.source, politics.unfunded_relief(w, n) if p.hunger else 0],
         changes=options,
         audience=[],
     )
@@ -374,8 +379,9 @@ def relief_options(w: World, n: str) -> dict[str, int]:
                 options["buy a board for the waterworks"] = 58
     if pressure:
         empty = not e.stock[t + " market"]["food"]
-        if not empty and c.leaders[t]:
-            options["petition for relief"] = 40 + p.hunger * 5
+        if not empty and c.leaders[t] and not politics.unfunded_relief(w, n):
+            if not any(o.person == n and o.subject == "relief" for o in c.orders):
+                options["petition for relief"] = 40 + p.hunger * 5
         if empty or not c.leaders[t]:
             if (
                 p.labor

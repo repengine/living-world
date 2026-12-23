@@ -169,6 +169,7 @@ class Appeal(Record):
     town: str
     due: int
     witnesses: list[str]
+    peer: str = ""
     refused: list[str] = []
     pledged: list[str] = []
     causes: list[int] = []

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from . import economy, kin, social, water
+from . import economy, kin, politics, social, water
 from .accounts import available, transfer
-from .state import Appeal, H, Invalid, World, timestamp
+from .state import DAY, Appeal, H, Invalid, World, timestamp
 from .ties import remember
 
 
@@ -19,17 +19,30 @@ def present(w: World, a: Appeal, n: str) -> bool:
     )
 
 
-def preferred(w: World, n: str) -> str:
+def preferred(w: World, n: str, *, avoid: str = "") -> str:
     """Return a known, credible supplier. Current stocks remain private."""
     p = w.people[n]
     options: dict[str, int] = {}
     for k, b in p.bonds.items():
-        if not kin.near(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
+        if k == avoid or not kin.near(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
             continue
         score = b.trust + b.gratitude + b.affection // 4 - b.resentment + p.reputation.get(k, 0)
         if score > 5 and (p.traits.get("pride", 50) > 55 or b.gratitude or score >= 25):
             options[k] = score
     return max(options, key=options.__getitem__) if options else ""
+
+
+def _unmet_contact(w: World, n: str, item: str) -> str:
+    """Silence is evidence about this request, not a judgment of character."""
+    p = w.people[n]
+    if item != p.appeal_item or item not in {"food", "water"}:
+        return ""
+    for m in reversed(p.memories):
+        if m.kind in {"unmet", "resolved"}:
+            if m.kind == "unmet" and m.at + 7 * DAY >= w.at:
+                return m.other
+            break
+    return ""
 
 
 def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> None:
@@ -57,13 +70,15 @@ def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> No
     if peer and (peer not in w.people or not kin.near(w, n, peer) or peer in w.civic.imprisoned):
         raise Invalid("You need a listener nearby.")
     if not peer and n != w.player:
-        peer = preferred(w, n)
+        peer = preferred(w, n, avoid=_unmet_contact(w, n, item))
     deadline = w.at + 18 * H
     evidence = {
         "food": w.economy.danger.get(n, p.danger_event),
         "water": w.economy.dehydrated.get(n, 0),
     }.get(item, p.formation)
     causes = [evidence, p.last_appeal]
+    if item == "food":
+        causes.append(politics.unfunded_relief(w, n))
     if peer:
         if peer in p.bonds:
             causes.append(p.bonds[peer].last)
@@ -86,6 +101,7 @@ def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> No
         source=src,
         due=deadline,
         witnesses=w.events[-1].audience,
+        peer=peer,
     )
     w.next_appeal[n] = w.day + 7
     p.last_appeal = src
@@ -259,7 +275,18 @@ def request_help(w: World) -> None:
             continue
         urgent = p.appeal_pressure < 3 <= max(p.thirst, p.hunger)
         changed = item != p.appeal_item and item in {"food", "water"}
-        if w.next_appeal.get(n, 0) > w.day and not (changed or urgent):
+        # One early change of channel after a personal appeal goes unanswered.
+        # A second failure or a public appeal still observes the normal interval.
+        redirect = (
+            (p.thirst >= 1 or p.hunger >= 3)
+            and bool(_unmet_contact(w, n, item))
+            and sum(m.kind == "unmet" and m.at + 7 * DAY >= w.at for m in p.memories) == 1
+            and any(
+                m.kind == "unmet" and m.event == p.last_appeal and m.at // DAY < w.day
+                for m in p.memories
+            )
+        )
+        if w.next_appeal.get(n, 0) > w.day and not (changed or urgent or redirect):
             continue
         open_request(w, n, item, 2 if item == "food" else 1)
 
@@ -343,4 +370,4 @@ def settle(w: World, a: Appeal) -> None:
         audience=[k for k in a.witnesses if k == a.person or present(w, a, k)],
         causes=[a.source, *a.causes],
     )
-    _response(w, a, src, "unmet")
+    _response(w, a, src, "unmet", a.peer)
