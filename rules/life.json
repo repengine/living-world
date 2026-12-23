@@ -1,0 +1,10 @@
+{
+  "edition": 4,
+  "local_walk": 900,
+  "road_journey": 21600,
+  "memory_days": 21,
+  "journal_hours": 6,
+  "rain_wear": 2,
+  "ordinary_wear": 1,
+  "weather": ["fair", "fair", "fair", "rain", "wind", "storm"]
+}

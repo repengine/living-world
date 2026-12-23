@@ -1,0 +1,256 @@
+"""The same clock owns hands-off time, human input, interruptions and restored jobs."""
+
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from living_world.domain import DAY, Invalid, digest
+from living_world.providers import Unavailable
+from living_world.societies.life import activities, play
+from living_world.societies.life.contracts import Intention, Opportunity, Reply, parse_reply
+from living_world.societies.life.engine import Clock, order, resolve
+from living_world.societies.life.inference import InferenceRecord, Local
+from living_world.societies.life.journal import Ledger, forbid
+from living_world.societies.life.report import compare, repetition, report
+from living_world.societies.life.routing import REMOTE, Answer, Job, decision, job, provider
+from living_world.societies.life.world import World, opening
+from living_world.societies.minds import Task
+from living_world.societies.model import Command, Proposal
+from living_world.societies.region.state import H
+from living_world.societies.reports import journal
+
+
+def private(t: Task) -> Answer:
+    assert isinstance(t, Job)
+    reply = Reply(choice=1, words="Good morning." if t.spoken[0] else "", reason="It suits me")
+    return t.decide(reply.model_dump_json())
+
+
+def routed() -> World:
+    w = opening()
+    w.routes = dict.fromkeys(["Character", "Reflection"], Local().identity)
+    return w
+
+
+def test_frozen_serial_parallel_sparse_resume(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    w = routed()
+    calls = []
+
+    def fail_once(t: Task) -> Answer:
+        calls.append(t.actor)
+        if len(calls) == 2:
+            raise Unavailable("interrupted")
+        return private(t)
+
+    db.start("serial", w)
+    db.start("parallel", w)
+    cmd = Command(kind="advance", until=DAY)
+    with pytest.raises(Unavailable):
+        db.run("serial", cmd, ask=fail_once, workers=1)
+    saved = calls[0]
+    calls.clear()
+
+    def resume(t: Task) -> Proposal:
+        calls.append(t.actor)
+        return private(t)
+
+    rev, x = db.run("serial", ask=resume, workers=1)
+    _, y = db.run("parallel", cmd, ask=private, workers=4)
+    assert digest(x) == digest(y)
+    events, answers = journal(db, "serial", rev)
+    assert len(answers) == len(calls) + 1 and saved in {r["actor"] for r in answers}
+    assert db.replay("parallel") == rev == db.replay("serial")
+    assert db.load("parallel", rev - 1)[1].at == 18 * H
+    assert report(db, "serial")["seconds"] == DAY
+    assert compare(db, "serial", "parallel")["control"]
+    assert any(e.kind == "reply" for e in events)
+    assert all(not e.audience for e in events if e.kind == "decision")
+    db.fork("serial", "short", 0)
+    with pytest.raises(Invalid):
+        compare(db, "serial", "short")
+
+
+def test_scope_provenance_and_provider_guard() -> None:
+    w = routed()
+    w.people["Ewan"].private = "unheard confidence"
+    a = Opportunity(kind="ask", target="Ewan", owner="social")
+    t = job(w, "Bess", "contact", [a])
+    assert "unheard confidence" not in t.prompt()
+    with pytest.raises(Invalid):
+        decision(w, "Bess", a, None)
+    with pytest.raises(ValidationError):
+        parse_reply('{"choice":1,"reason":"!","words":","}', [True])
+    with pytest.raises(ValidationError):
+        t.decide('{"choice":2,"reason":"Valid","words":"No"}')
+
+    class LocalStub(Local):
+        count = 0
+
+        def __call__(self, prompt: str, schema: dict[str, object], seed: int) -> InferenceRecord:
+            self.count += 1
+            return InferenceRecord(
+                model="fixture",
+                input_tokens=10,
+                output_tokens=3,
+                seconds=1,
+                text="invalid"
+                if self.count == 1
+                else '{"choice":1,"reason":"Curious","words":"Hello."}',
+            )
+
+    local = LocalStub()
+    answer = provider(local)(t)
+    assert isinstance(answer, Answer) and len(answer.samples) == 2
+    assert t.parse(answer.model_dump_json()) == answer
+    with pytest.raises(Invalid):
+        t.parse(answer.model_copy(update={"give": 5}).model_dump_json())
+    w.routes["Adjudicator"] = REMOTE
+    w.people["Bess"].hunger = 10
+    remote = job(w, "Bess", "novel", [Opportunity(kind="experiment")])
+    with pytest.raises(Unavailable):
+        provider(local)(remote)
+    assert provider(local, private)(remote).model_dump()["intent"] == "1"
+    assert repetition([("A", "Time for a walk?"), ("A", "Time for a walk.")])["repeated"] == 1
+
+
+def test_continue_does_not_restart_the_crew() -> None:
+    w = opening()
+    Clock(w, forbid).advance(9 * H)
+    before = w.activities["Ruan"].model_copy()
+    x = w.model_copy(deep=True)
+    activities.begin(w, "Ruan", Intention(kind="work", site=w.people["Ruan"].shift), "people")
+    assert before == w.activities["Ruan"]
+    for state in (w, x):
+        Clock(state, forbid).advance(14 * H)
+    for n in ("Ruan", "Kit", "Ewan"):
+        assert (w.people[n].coins, w.people[n].last_meal, w.people[n].food) == (
+            x.people[n].coins,
+            x.people[n].last_meal,
+            x.people[n].food,
+        )
+    assert w.stock == x.stock
+
+
+def test_physical_claims_and_exclusive_repair() -> None:
+    w = opening()
+    offer = Opportunity(kind="repair", site="Yard", item="slip", owner="material")
+    claims = {"Bran": offer, "Bess": offer}
+    assert order(w.model_copy(deep=True), claims) == order(w, dict(reversed(list(claims.items()))))
+    activities.begin(w, "Bess", offer, "material")
+    with pytest.raises(Invalid):
+        activities.begin(w, "Bran", offer, "material")
+    activities.interrupt(w, "Bess")
+    assert not w.reservations
+    activities.begin(w, "Bran", offer, "material")
+    Clock(w, forbid).advance(2 * H)
+    assert not w.reservations
+    with pytest.raises(Invalid):
+        resolve(w, "Bran", Intention(kind="travel", site="nowhere"), "people")
+
+
+def test_player_absence_and_mortality(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    db.start("origin", opening())
+    db.enter("origin", "native", actor="Ruan")
+    db.enter("origin", "visitor", visitor="June")
+    with pytest.raises(Invalid):
+        db.enter("native", "another", actor="Ruan")
+    with pytest.raises(Invalid):
+        db.enter("origin", "ghost", actor="Nobody")
+    db.run("visitor", Command(kind="action", text="authorize routines"))
+    _, w = db.run("visitor", Command(kind="wait", until=DAY))
+    assert w.people["June"].alive and not w.lives["June"].household
+    assert db.replay("visitor") == 6
+    _, w = db.run("native", Command(kind="wait", until=6 * DAY))
+    assert not w.people["Ruan"].alive and w.at < 6 * DAY
+    assert "Ruan" in w.material.estates
+    _, successor = db.enter("native", "other", actor="Bess")
+    assert successor.player == "Bess"
+    db.run("native", Command(kind="direction", text="end story"))
+    assert db.load("native")[1].ended
+    assert db.replay("native") and db.replay("other")
+    assert not db.load("origin")[1].player
+
+
+def test_new_activity_and_manual_history() -> None:
+    w = opening()
+    c = Clock(w, forbid)
+    c.step(Command(kind="enter", text="Kestrel"))
+    n = w.player
+
+    def act(text: str) -> None:
+        c.step(Command(kind="action", text=text))
+
+    for words in ("inventory", "schedule", "remember", "location"):
+        c.step(Command(kind="inquiry", text=words))
+        assert c.events[0].kind == "inquiry" and not w.at
+    for text in ("I feel lonely", "I intend to learn a trade"):
+        c.step(Command(kind="direction", text=text))
+    assert w.people[n].plan == "learn a trade"
+    with pytest.raises(Invalid):
+        c.step(Command(kind="direction", text="I was the mayor yesterday"))
+    act("I enter a storytelling contest")
+    act("continue")
+    act("interrupt")
+    act("resume")
+    c.step(Command(kind="wait", until=H))
+    assert any(e.check for e in c.events)
+    act("sketch a gull")
+    c.step(Command(kind="wait", until=2 * H))
+    act("Record harbour: the gulls fly low")
+    c.step(Command(kind="wait", until=3 * H))
+    assert w.pages[-1].claim == "the gulls fly low"
+    act("walk to Fair")
+    assert "on the way" in play.scene(w)
+    c.step(Command(kind="wait", until=10 * H))
+    assert w.people[n].place == "Fair"
+    for text in (
+        "walk to Atlantis",
+        "eat for 2 hours",
+        "choose 999",
+        "resume",
+        "interrupt",
+        "move the moon",
+    ):
+        with pytest.raises(Invalid):
+            act(text)
+    act("rest for 3 hours")
+    c.step(Command(kind="direction", text="I abandon my task"))
+    assert n not in w.activities
+
+
+def test_private_speaker_projection_and_player_contact() -> None:
+    w = routed()
+    c = Clock(w, private)
+    c.step(Command(kind="enter", actor="Kit"))
+    n = "Ewan"
+    w.people[n].private = "secret account"
+    w.minds[n].interpretations.append("unshared suspicion")
+    t = job(w, n, "ask", [Opportunity(kind="ask", target="Kit", owner="social")])
+    assert "secret account" not in t.prompt() and "unshared suspicion" not in t.prompt()
+    assert "secret account" in job(w, n, "rest", [Opportunity(kind="rest")]).prompt()
+    c.step(Command(kind="say", target=n, text="What can you teach me?"))
+    assert any(e.kind == "reply" and e.actor == n for e in c.events)
+    assert w.consulted[n] == 0
+    assert "Kit" not in w.consulted
+    c.step(Command(kind="action", target=n, text="invite Ewan to Boats in 4 hours"))
+    assert any(e.kind == "propose" for e in c.events)
+    with pytest.raises(Invalid):
+        c.step(Command(kind="action", target=n, text="invite Iona to Boats in 4 hours"))
+    with pytest.raises(Invalid):
+        c.step(Command(kind="delay"))
+    c.step(Command(kind="action", text="read the log"))
+    c.step(Command(kind="action", text="cancel"))
+    w.people["Kit"].alive = False
+    assert not play.menu(w)
+    assert "died" in play.scene(w)
+    with pytest.raises(Invalid):
+        c.step(Command(kind="action", text="work"))
+    with pytest.raises(Invalid):
+        c.step(Command(kind="direction", text="I feel angry"))
+    c.step(Command(kind="direction", text="end story"))
+    assert "ended" in play.scene(w)
+    with pytest.raises(Invalid):
+        c.step(Command(kind="inquiry", text="inventory"))

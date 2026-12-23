@@ -1,0 +1,248 @@
+"""Only direct input can establish a protagonist's words or voluntary choices."""
+
+import re
+
+from ...domain import DAY, Invalid
+from ..model import Command
+from ..region.state import H
+from . import activities, knowledge, social
+from .contracts import Intention, Opportunity
+from .engine import Clock, choices, resolve
+from .routing import SPEAK, describe
+from .world import World, newcomer
+
+
+def scene(w: World) -> str:
+    n = w.player
+    if not n:
+        raise Invalid("Enter on a new branch first")
+    p = w.people[n]
+    if w.ended:
+        return "This story has ended."
+    if not p.alive:
+        return "You have died. End this story, branch earlier or continue as a living resident."
+    if p.destination:
+        return f"You are on the way to {p.destination}."
+    present = social.present(w, n)
+    people = "Here with you are " + ", ".join(present) + "." if present else "You are alone here."
+    facts = " ".join(
+        f"{x.about} · {x.claim}."
+        for x in w.beliefs[n]
+        if x.via == "seen" and x.about.startswith(p.place + " ")
+    )
+    occupation = f"You are occupied with {p.current}." if p.current else ""
+    return " ".join(
+        x
+        for x in (
+            f"You are at {p.place} in {w.sites[p.place]}. The weather is {w.weather[w.sites[p.place]]}.",
+            people,
+            facts,
+            occupation,
+        )
+        if x
+    )
+
+
+def inquiry(w: World, text: str) -> str:
+    n = w.player
+    p = w.people[n]
+    words = text.casefold()
+    if any(k in words for k in ("inventory", "carry", "own", "purse", "food")):
+        items = ", ".join(f"{qty} {key}" for key, qty in sorted(w.inventories[n].items()) if qty)
+        return f"You have {p.coins} coins and {p.food} meals." + (
+            f" Your stores include {items}." if items else ""
+        )
+    if any(k in words for k in ("commit", "schedule", "appointment", "plan")):
+        plans = [f"{x.aim} ({x.stage})" for x in w.lives[n].plans]
+        plans.extend(describe(a.terms) for a in social.appointments(w, n))
+        return " · ".join(plans) or "There are no outstanding arrangements."
+    if any(k in words for k in ("remember", "heard", "know", "believe")):
+        return knowledge.context(w, n) or "You have no recent evidence."
+    return scene(w)
+
+
+def enter(w: World, cmd: Command) -> None:
+    if w.player and w.people[w.player].alive:
+        raise Invalid("Branch before changing viewpoint")
+    if cmd.text:
+        newcomer(w, cmd.text)
+    n = cmd.actor or cmd.text
+    if n not in w.people or not w.people[n].alive:
+        raise Invalid("Choose a living person")
+    w.player = n
+    w.people[n].standing = False
+    knowledge.observe(w, n)
+    w.emit(n, "viewpoint", scene(w))
+
+
+def direction(w: World, text: str) -> None:
+    n = w.player
+    p = w.people[n]
+    if text == "end story" and not p.alive:
+        w.ended = True
+    elif not p.alive:
+        raise Invalid("Choose a living viewpoint or end the story")
+    elif text.startswith("I feel ") and text[7:].casefold() in {
+        "relieved",
+        "uneasy",
+        "settled",
+        "hopeful",
+        "lonely",
+        "afraid",
+        "angry",
+    }:
+        w.minds[n].mood = text[7:]
+    elif text.startswith("I intend to ") and len(text) > 12:
+        p.plan = text[12:]
+    elif text == "I abandon my task" and n in w.activities:
+        activities.interrupt(w, n, True)
+    else:
+        raise Invalid(
+            "Use I feel … or I intend to … for present Direction. Branch earlier to change history."
+        )
+    w.emit(n, "direction", text)
+
+
+def menu(w: World) -> list[Opportunity]:
+    if w.ended or not w.player or not w.people[w.player].alive:
+        return []
+    # Projections must never advance a draw stream or mutate preferences.
+    return choices(w.model_copy(deep=True), w.player)
+
+
+def direct(w: World, text: str, target: str) -> tuple[Intention, str]:
+    n = w.player
+    p = w.people[n]
+    lower = text.lower().removeprefix("i ").rstrip(".")
+    if m := re.fullmatch(r"(?:go|walk|travel) to (.+)", lower):
+        site = next((k for k in w.sites if k.casefold() == m[1]), "")
+        if not site:
+            raise Invalid("Unknown destination")
+        return Intention(kind="travel", site=site), "people"
+    if m := re.fullmatch(r"(sleep|eat|work|rest|study|wash|chores)(?: for (\d+) hours?)?", lower):
+        hours = int(m[2] or 1)
+        if not 1 <= hours <= 24 or m[1] == "eat" and hours > 1:
+            raise Invalid("Choose a valid duration")
+        return Intention(kind=m[1], site=p.shift if m[1] == "work" else p.place, hours=hours), "people"
+    if lower == "perform" or "storytelling contest" in lower:
+        return Intention(kind="perform", site=p.place, text=text), "personal"
+    if lower.startswith(
+        (
+            "draw ",
+            "sing ",
+            "sketch ",
+            "write a poem ",
+            "watch ",
+            "listen ",
+            "fish ",
+            "walk along ",
+        )
+    ):
+        return Intention(
+            kind="pastime",
+            site=p.place,
+            text=f"{n} spends an hour on a personal activity. Their intention was “{text}”.",
+        ), "personal"
+    if lower.startswith("record ") and ":" in text:
+        subject, claim = text.split(":", 1)
+        return Intention(
+            kind="write", item=subject.split(" ", 1)[1].strip(), text=claim.strip()
+        ), "knowledge"
+    if lower.startswith("read "):
+        return Intention(kind="read", item=text.split(" ", 1)[1]), "knowledge"
+    if m := re.fullmatch(r"invite (.+) to (.+) in (\d+) hours?", lower):
+        site = next((k for k in w.sites if k.casefold() == m[2]), "")
+        if target.casefold() != m[1] or not site:
+            raise Invalid("Name the listener and a known destination")
+        return Intention(
+            kind="propose",
+            target=target,
+            site=site,
+            item="conversation",
+            text=text,
+            due=w.at // H * H + int(m[3]) * H,
+        ), "social"
+    if m := re.fullmatch(r"choose (\d+)(?: (.+))?", text, re.S):
+        options = menu(w)
+        i = int(m[1]) - 1
+        if not 0 <= i < len(options):
+            raise Invalid("No such current option")
+        a = options[i]
+        intention = Intention.model_validate(a.model_dump(include=set(Intention.model_fields)))
+        if a.kind in SPEAK:
+            if not m[2]:
+                raise Invalid("Supply your own words for this choice")
+            intention.text = m[2]
+        return intention, a.owner
+    matches = [
+        x
+        for x in menu(w)
+        if lower in {describe(x).lower(), x.kind + " " + x.item.lower(), x.kind}
+        and (not target or x.target == target)
+    ]
+    if len(matches) != 1 or matches[0].kind in SPEAK:
+        raise Invalid(
+            "That action needs clarification. Select an available activity, travel, or speak directly."
+        )
+    return Intention.model_validate(
+        matches[0].model_dump(include=set(Intention.model_fields))
+    ), matches[0].owner
+
+
+def command(clock: Clock, cmd: Command) -> None:
+    w = clock.w
+    if cmd.kind == "enter":
+        enter(w, cmd)
+        return
+    n = w.player
+    if not n or cmd.actor and cmd.actor != n:
+        raise Invalid("Act only as your current character")
+    p = w.people[n]
+    text = cmd.text.strip()
+    if cmd.kind == "direction":
+        direction(w, text)
+        return
+    if not p.alive:
+        raise Invalid("This life has ended")
+    if cmd.kind == "inquiry":
+        w.emit(n, "inquiry", inquiry(w, text))
+        return
+    if cmd.kind == "say":
+        pending = social.inbox(w, n)
+        reply = "reply" if pending and pending.actor == cmd.target else "ask"
+        a = Intention(kind=reply, target=cmd.target, text=text)
+        owner = "social"
+    elif cmd.kind != "action":
+        raise Invalid("Unsupported player command")
+    elif text in {"authorize routines", "revoke routines"}:
+        p.standing = text == "authorize routines"
+        w.emit(n, "instructions", text)
+        return
+    elif text in {"interrupt", "cancel"}:
+        activities.interrupt(w, n, text == "cancel")
+        return
+    elif text == "resume":
+        if n not in w.suspended:
+            raise Invalid("No interrupted task")
+        t = w.suspended[n]
+        activities.begin(w, n, t.action, t.owner, resume=True)
+        return
+    elif text in {"continue", "continue work"}:
+        if n not in w.activities:
+            raise Invalid("No activity in progress")
+        activities.begin(w, n, Intention(kind="continue"), "people")
+        return
+    else:
+        a, owner = direct(w, text, cmd.target)
+    event = w.emit(n, "choice", text)
+    w.cause = event
+    try:
+        resolve(w, n, a, owner)
+    finally:
+        w.cause = 0
+    if owner == "social" and a.kind in {"ask", "propose", "counter", "follow up"} and w.routes:
+        clock.decide(a.target)
+
+
+def timestamp(at: int) -> str:
+    return f"Day {1 + at // DAY} · {at // H % 24:02}:{at // 60 % 60:02}"

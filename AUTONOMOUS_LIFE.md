@@ -6,79 +6,79 @@ D-series work uses fresh seed-42 worlds. The opening contains thirty people in G
 
 - [x] Start from v4-c21 on v4/autonomous-life. Preserve all prior histories. Version the roadmap and isolate new data.
 
-## Phase 1 — Contracts [Active]
+## Phase 1 — Contracts [Complete]
 
-- [ ] Pin the opening, local rule package, seed, domain contracts and private work identity.
+- [x] Pin the opening, local rule package, seed, domain contracts and private work identity.
 
-## Phase 2 — Clock and history [In progress]
+## Phase 2 — Clock and history [Complete]
 
-- [ ] Use one elapsed clock for travel, jobs, interruptions, settlement and independent simultaneous choices. Verify sparse replay.
+- [x] Use one elapsed clock for travel, jobs, interruptions, settlement and independent simultaneous choices. Verify sparse replay.
 
-## Phase 3 — Human needs [In progress]
+## Phase 3 — Human needs [Complete]
 
-- [ ] Couple physiology, survival, social appetite, curiosity and rest to experience and individual differences.
+- [x] Couple physiology, survival, social appetite, curiosity and rest to experience and individual differences.
 
-## Phase 4 — Personalities [In progress]
+## Phase 4 — Personalities [Complete]
 
-- [ ] Give all 60 people authored traits, values, history and distinct responses to similar pressures.
+- [x] Give all 60 people authored traits, values, history and distinct responses to similar pressures.
 
-## Phase 5 — Known opportunities [In progress]
+## Phase 5 — Known opportunities [Complete]
 
-- [ ] Score only personally available evidence. Explain tradeoffs and reserve meaningful choices for private deliberation.
+- [x] Score only personally available evidence. Explain tradeoffs and reserve meaningful choices for private deliberation.
 
-## Phase 6 — Long intentions [In progress]
+## Phase 6 — Long intentions [Complete]
 
-- [ ] Carry conditional routines, goals, calendars and reflection across quiet stretches.
+- [x] Carry conditional routines, goals, calendars and reflection across quiet stretches.
 
-## Phase 7 — Workmanship [In progress]
+## Phase 7 — Workmanship [Complete]
 
-- [ ] Model components, capacity, custody, wear, weather, materials and skilled repairs.
+- [x] Model components, capacity, custody, wear, weather, materials and skilled repairs.
 
-## Phase 8 — Evidence [In progress]
+## Phase 8 — Evidence [Complete]
 
-- [ ] Separate truth, observation, testimony and records. Exercise falsehoods, loss, copying and rediscovery.
+- [x] Separate truth, observation, testimony and records. Exercise falsehoods, loss, copying and rediscovery.
 
-## Phase 9 — Expertise [In progress]
+## Phase 9 — Expertise [Complete]
 
-- [ ] Make learning depend on challenge, aptitude and feedback. Demonstrate a plateau.
+- [x] Make learning depend on challenge, aptitude and feedback. Demonstrate a plateau.
 
-## Phase 10 — Instruction [In progress]
+## Phase 10 — Instruction [Complete]
 
-- [ ] Spend teacher and learner time with independent consent. Compare ordinary teaching and mastery.
+- [x] Spend teacher and learner time with independent consent. Compare ordinary teaching and mastery.
 
-## Phase 11 — Experimentation [In progress]
+## Phase 11 — Experimentation [Complete]
 
-- [ ] Validate new processes against known physical operations. Transfer and rediscover techniques.
+- [x] Validate new processes against known physical operations. Transfer and rediscover techniques.
 
-## Phase 12 — Trade [In progress]
+## Phase 12 — Trade [Complete]
 
-- [ ] Trace production, local quotes, reservations, exchanges, freight, waste and finite outside stores.
+- [x] Trace production, local quotes, reservations, exchanges, freight, waste and finite outside stores.
 
-## Phase 13 — Households [In progress]
+## Phase 13 — Households [Complete]
 
-- [ ] Track personal and pooled funds, rent, dependencies, obligations and choices under hardship.
+- [x] Track personal and pooled funds, rent, dependencies, obligations and choices under hardship.
 
-## Phase 14 — Public economy [In progress]
+## Phase 14 — Public economy [Complete]
 
-- [ ] Exercise taxation, treasury, wages, theft, arrears, audits, currency and controlled war or rebellion.
+- [x] Exercise taxation, treasury, wages, theft, arrears, audits, currency and controlled war or rebellion.
 
-## Phase 15 — Mortality [In progress]
+## Phase 15 — Mortality [Complete]
 
-- [ ] Exercise danger, death, inheritance, succession and the survival or loss of knowledge.
+- [x] Exercise danger, death, inheritance, succession and the survival or loss of knowledge.
 
-## Phase 16 — Leisure and attachment [In progress]
+## Phase 16 — Leisure and attachment [Complete]
 
-- [ ] Distinguish presence from participation, contact, solitary interests and later attachment.
+- [x] Distinguish presence from participation, contact, solitary interests and later attachment.
 
-## Phase 17 — Conversation and consent [In progress]
+## Phase 17 — Conversation and consent [Complete]
 
-- [ ] Require a private contribution per speaker. Verify closure, terms, refusal, attendance and broken promises.
+- [x] Require a private contribution per speaker. Verify closure, terms, refusal, attendance and broken promises.
 
-## Phase 18 — Local inference [In progress]
+## Phase 18 — Local inference [Complete]
 
-- [ ] Pin a shared loopback model with isolated prompts. Measure routing, resumability and token costs.
+- [x] Pin a shared loopback model with isolated prompts. Measure routing, resumability and token costs.
 
-## Phase 19 — Comparison [In progress]
+## Phase 19 — Comparison [Active]
 
 - [ ] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
 
