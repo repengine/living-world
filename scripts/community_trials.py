@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+import platform
 import resource
 import time
 from collections import Counter
@@ -160,11 +162,24 @@ def history(a: Ledger, line: str, limit: int) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("mode", choices=["matrix", "freight", "history", "holdout"])
+    p.add_argument(
+        "mode",
+        choices=[
+            "matrix",
+            "freight",
+            "history",
+            "holdout",
+            "development",
+            "confirmation",
+            "century",
+            "quick",
+        ],
+    )
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
     p.add_argument("--line", default="e-generations")
     p.add_argument("--days", type=int, choices=CHECKPOINTS, default=1825)
+    p.add_argument("--reverse", action="store_true")
     args = p.parse_args()
     if args.mode == "history":
         history(Ledger(args.home), args.line, args.days)
@@ -186,9 +201,33 @@ def main() -> None:
             ]
         ]
     )
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for result in pool.map(control, specs):
+    if args.mode in {"development", "confirmation", "century", "quick"}:
+        seeds = tuple(range(81101, 81121)) if args.mode == "confirmation" else SEEDS
+        if args.mode == "century":
+            seeds = SEEDS[:5]
+        specs = [(s, 36500 if args.mode == "century" else 18250, True, args.mode) for s in seeds]
+        if args.mode == "quick":
+            specs = [(42, n, True, "quick") for n in (1, 33, 91, 365, 1825)]
+    if args.reverse:
+        specs.reverse()
+    failed = False
+    with ProcessPoolExecutor(max_workers=args.workers, max_tasks_per_child=1) as pool:
+        tasks = [(s, pool.submit(control, s)) for s in specs]
+        for (seed, days, both, label), job in tasks:
+            try:
+                result = job.result()
+            except Exception as exc:
+                result = {"error": repr(exc), "seed": seed, "target": days, "label": label}
+            failed |= "error" in result
+            result.update(
+                python=platform.python_version(),
+                hash_seed=os.getenv("PYTHONHASHSEED", "random"),
+                mode="policy",
+                towns=2 if both else 1,
+            )
             print(json.dumps(result), flush=True)
+    if failed:
+        raise SystemExit("Failed rows retained")
 
 
 if __name__ == "__main__":

@@ -70,3 +70,51 @@ quality and historical death counts remain unverified by these probes.
 
 Record changed rules, tests, unaffected controls, remaining risks and revisions
 as repairs proceed.
+
+### Phase 0 · A0 and A3
+
+The isolated runner exports `a447bdc` for each arm, verifies the checksum
+of the copied founding frame at revision 578, then uses offline policy
+for 365 days starting at day 17,275. Only the trade arm removes the
+single pledge check from the exported freight function. The pledge arm
+changes Anya's personal flag instead. The emergency orders start immediately.
+All six final digests matched their own reverse-order repeat with
+`PYTHONHASHSEED=849`. No inference was used.
+
+| Change | Regional deprivation deaths | Missed portions | Greyhaven after a year |
+| --- | ---: | ---: | ---: |
+| None | 97 | 3,573 | 2 |
+| Routine authority alone | 7 | 2,170 | 89 |
+| Anya's whole pledge | 3 | 1,674 | 97 |
+| Drinking priority | 97 | 3,573 | 2 |
+| Grain order | 0 | 291 | 99 |
+| Both orders | 0 | 291 | 99 |
+
+The initial count of 96 includes only those present at entry. At day 25
+there were 98. Greyhaven was empty at day 90 in the control and later
+resettled. The wider pledge reproduces the reported three deaths. The
+difference of four cannot be assigned to one of its other uses without
+another comparison. The new rules must allow a merchant to work while
+declining personal contributions.
+
+Run from `v4/` with a stable standalone copy of the old ledger. The script
+never writes the journal. Use the older package through an export for all
+historical policy comparisons.
+
+```sh
+export PYTHONPATH=src
+.venv/bin/python scripts/community_reference.py "$COPY"
+PYTHONHASHSEED=849 .venv/bin/python scripts/community_reference.py "$COPY" --reverse
+BASE=$(mktemp -d)
+git archive a447bdc src rules | tar -x -C "$BASE"
+PYTHONPATH="$BASE/src" .venv/bin/python scripts/community_trials.py freight
+PYTHONPATH="$BASE/src" .venv/bin/python scripts/community_trials.py quick
+```
+
+Eight freight cases matched the original digests in fresh workers, also
+in reverse order at hash seed 184. The first four had 60 survivors and
+zero misses by day 33. Cutting parts increased repair hours from 124 to
+232. Cutting flour raised milling hours from 103 to 169. Baseline seed 42
+had 60 alive at one year and 76 at five years with four and six misses.
+Each job has a fresh interpreter, failures retain the input and produce a
+nonzero exit. Outcome summaries still need direct exposure accounting.
