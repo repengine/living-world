@@ -141,3 +141,24 @@ the trial command is allowed to reach the subscription. An allocation that stops
 is closed to further dispatch. Counting covers malformed replies and repairs.
 Missing or inconsistent telemetry stops the trial. A rounded weekly percentage
 is shared usage and cannot prove the cost of a single request.
+
+## Audit a life
+
+The review command prints private histories. Use it only as the operator. Substitute
+the line and event number from your own journal.
+
+```sh
+export PYTHONPATH=src
+.venv/bin/python scripts/life_review.py --line d-month
+.venv/bin/python scripts/life_review.py --line d-month --person Fara --rev 28
+.venv/bin/python scripts/life_review.py --line d-month --event 11852
+make life ARGS="--line d-control compare d-month"
+```
+
+The roster includes each resident's work, health, stores, relationships, decisions
+and activity. A person's experience includes what they witnessed. The event trace
+follows only recorded causes. A sequence of private reasons can suggest a longer
+connection without proving that each earlier event was necessary. The review also
+counts meetings between the same two people for the same purpose, and measures
+repeated phrases across all days. Compare that with repetitions within each day
+in the ordinary report. Familiar routines can be desirable even when repeated.

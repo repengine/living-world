@@ -5,7 +5,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from living_world.domain import DAY
+from living_world.domain import DAY, Invalid
 from living_world.societies.life.journal import Ledger
 from living_world.societies.life.report import repetition, summary, usage
 from living_world.societies.life.social import SPEECH
@@ -39,10 +39,21 @@ SIGNIFICANT = {
     "tax",
     "reflection",
     "learning",
+    "failed",
+    "danger",
+    "arrears",
+    "received",
+    "lapsed",
+    "inspection",
+    "practice",
+    "levy",
+    "repayment",
 }
 
 
 def trace(events: list[Event], number: int) -> list[int]:
+    if not 1 <= number <= len(events):
+        raise Invalid("Choose an existing event number")
     found = set[int]()
     stack = [number]
     while stack:
@@ -65,11 +76,20 @@ def review(
     by_actor = defaultdict[str, list[Event]](list)
     talkers = Counter[str]()
     messages = []
+    meetings = defaultdict[tuple[str, str], list[int]](list)
+    days = defaultdict[str, set[int]](set)
+    repeats = Counter[tuple[str, str, str]]()
     for e in events:
         if e.kind in SPEECH:
             words = e.text.partition(": ")[2].partition(" · ")[0]
             messages.append((e.actor, words))
             talkers[e.actor] += 1
+        if e.kind == "kept":
+            a1, a2 = sorted(e.audience)
+            meetings[a1, a2].append(e.number)
+            repeats[a1, a2, e.text.partition(" met for ")[2]] += 1
+        if e.kind == "decision" and json.loads(e.text)["route"] == "private":
+            days[e.actor].add(e.at // DAY)
         if e.kind in SIGNIFICANT | SPEECH:
             for n in set(e.audience) | {e.actor}:
                 by_actor[n].append(e)
@@ -79,7 +99,13 @@ def review(
             "present": w.people[person].place,
             "goals": w.lives[person].model_dump()["plans"],
             "experience": [(e.number, e.at // DAY + 1, e.kind, e.text) for e in by_actor[person]],
-            "private": [(r["time"], r["motive"]) for r in replies if r["actor"] == person],
+            "private": [
+                (e.number, e.at, data["kind"], data["reason"])
+                for e in events
+                if e.actor == person
+                and e.kind == "decision"
+                and (data := json.loads(e.text))["route"] == "private"
+            ],
         }
     private = Counter(str(r["actor"]) for r in replies)
     roster = {
@@ -95,6 +121,7 @@ def review(
             pressure=p.wage_due,
             debts=sum(p.debts.values()),
             decisions=private[n],
+            days_consulted=len(days[n]),
             spoken=talkers[n],
             events=Counter(e.kind for e in by_actor[n]),
             collaborators=sum(b.shared > 0 for b in w.social.bonds.get(n, {}).values()),
@@ -107,6 +134,9 @@ def review(
         summary=summary(w, events),
         usage=usage(replies),
         across_days=repetition(messages),
+        meetings=[dict(pair=[k, v], events=seq) for (k, v), seq in sorted(meetings.items())],
+        same_pair_and_purpose=sum(count - 1 for count in repeats.values()),
+        event_count=len(events),
         roster=roster,
     )
 
