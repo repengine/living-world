@@ -1,11 +1,17 @@
 # Communities and generations
 
 The E-series builds on the [D-series evidence](docs/acceptance/life-month.md).
-D19 remains open. Keep the earlier worlds, original audit results and subscription
-allocations sealed. Each phase requires a usable player interaction and a paired
-control. A feature checklist records implementation. Acceptance also requires
+D19 remains open. Past runs are evidence, and prior subscription budgets are closed.
+Use their original Git revisions for reproduction. Revise the current rules directly
+and test in fresh worlds. Earlier experimental saves need no compatibility
+layer. Each phase requires a usable player interaction and a paired control.
+A feature checklist records implementation. Acceptance also requires
 the experimental evidence below. The runnable ruleset is E2. The earlier E1
 checkpoint is a development comparison. Opening a new community selects E2.
+
+The proposed [adaptation and decision plan](ADAPTATION.md) continues phase 4.
+It prioritizes the actions people have available under pressure, then measures how
+they choose between them. Kingdom-scale work awaits that evidence.
 
 - [Results and limits of the 50-year run](docs/acceptance/communities.md)
 - [Three generational traces](docs/acceptance/community-lineage.md)
@@ -38,11 +44,15 @@ checkpoint is a development comparison. Opening a new community selects E2.
 - [x] Record personal alternatives, evidence, goals, obstacles, changed plans and periods of inactivity.
 - [x] Judge 200 fresh paired decisions and 40 two-exchange encounters.
 - [x] Audit 200 contested decisions from the completed local history.
+- [ ] Give households, merchants and office holders practical responses to scarcity.
+- [ ] Explain losses, the limits on relief and the effects of action or delay in play.
 - [ ] Resolve the difference between first-choice scores and reliable paired reasoning.
   The supported run scored 163 of 200 pairs. The follow-up reached 166.
   Four of five merchant decisions changed when the options were reversed.
   Bound factual replies helped with requests, but free speech still invented
   details. Keep this phase active and the subsequent work provisional.
+- [ ] Review the twenty fresh 50-year histories, local decisions and matched player
+  interventions against the criteria in the [plan](ADAPTATION.md).
 
 ## Phase 5 — Cooperation [In progress]
 - [x] Trace obligations, assistance, resentment, reputation, attribution and correction.
