@@ -91,20 +91,20 @@ the confirmation seeds for the later experiments.
 
 ### Trace the whole system
 
-- [ ] Inventory the runtime under `src/living_world/societies/communities/`,
+- [x] Inventory the runtime under `src/living_world/societies/communities/`,
   the dependencies it actually calls, the browser and command entry points,
   `tests/test_communities_*.py` and `scripts/community_*.py`. Record reviewed
   areas and gaps. Follow behavior across files wherever ownership changes.
-- [ ] For each consequential action, trace the real caller through scheduling,
+- [x] For each consequential action, trace the real caller through scheduling,
   observation, available choices, permission, execution, settlement and later
   reaction. Record who can write the relevant state, who reads it, when it
   expires and what causes a fresh decision. Follow failed attempts too.
-- [ ] Compare the same situation under ordinary autonomous policy, local
+- [x] Compare the same situation under ordinary autonomous policy, local
   deliberation, a player taking the role and any special experiment switch.
   Mark each action reachable, conditional, unavailable or unverified. Identify
   the exact condition and whether the distinction serves a purpose. Verify
   reachability through the clock or a real command as well as direct calls.
-- [ ] Work backward from harm and forward from an ordinary successful day.
+- [x] Work backward from harm and forward from an ordinary successful day.
   Check whether evidence survives journaling, replay and reporting. Trace a
   helpful intervention through to the recipient and the cost to someone else.
 

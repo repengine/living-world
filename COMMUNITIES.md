@@ -9,9 +9,10 @@ A feature checklist records implementation. Acceptance also requires
 the experimental evidence below. The runnable ruleset is E2. The earlier E1
 checkpoint is a development comparison. Opening a new community selects E2.
 
-The proposed [adaptation and decision plan](ADAPTATION.md) continues phase 4.
+The [adaptation and decision plan](ADAPTATION.md) continues phase 4.
 It prioritizes the actions people have available under pressure, then measures how
 they choose between them. Kingdom-scale work awaits that evidence.
+See the [preliminary engineering audit](docs/acceptance/community-engineering-audit.md) for the failure cases.
 
 - [Results and limits of the 50-year run](docs/acceptance/communities.md)
 - [Three generational traces](docs/acceptance/community-lineage.md)

@@ -5,6 +5,9 @@ Each phase depends on its predecessor. A checked phase requires the test and pla
 All 21 phases have passed the first playable release criteria. Live Claude Code testing remains TBD at the owner's request. See [verification results](docs/acceptance/results.md) for the exact live roles, scripted campaigns, observations and limitations, and [release trials](docs/acceptance/campaigns.md) to repeat the checks.
 
 The current research priority is [Communities under pressure](ADAPTATION.md).
+The [engineering audit](docs/acceptance/community-engineering-audit.md) found
+that a skipped decision could look like a refusal. Trace and repair the engine
+before drawing conclusions from behavior in long trials.
 Improve the ability of individuals to adapt to scarcity, then evaluate decision
 quality, player interventions and the evidence for any preventable losses.
 Follow [V4's development guide](AGENTS.md) for experiments and verification.
