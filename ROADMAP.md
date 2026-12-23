@@ -9,6 +9,9 @@ The [engineering audit](docs/acceptance/community-engineering-audit.md)
 traced missed choices to the underlying rules and revised availability,
 work, trade and consent. The [adaptation results](docs/acceptance/adaptation.md)
 and [matched play](docs/acceptance/adapt-play.md) keep E4 active.
+The [December Python audit](docs/acceptance/v4-python-audit.md) records
+open defects in the comparison tools, Communities and the main campaign,
+with [offline examples](docs/acceptance/v4-python-probes.md) for regression tests.
 Investigate regional food and water access, multi-generation collapses,
 decision reliability and human understanding before expansion.
 Follow [V4's development guide](AGENTS.md) for experiments and verification.
