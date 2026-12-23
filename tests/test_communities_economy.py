@@ -272,12 +272,17 @@ def test_hiring_wages_and_unfilled_contract() -> None:
     exchange.pay_old_claims(w)
     assert not w.people[b].arrears
     assert w.people[a].coins == 9
-    w.people[b].labor = 8
+    # Odo is collecting water and Hugh then has a shift of his own.
+    while a in w.tasks or b in w.tasks:
+        clock.advance(w, min(w.tasks[k].due for k in [a, b] if k in w.tasks))
     do(w, a, "hire", "bake", b, 6)
-    w.at += DAY
-    exchange.contracts(w)
-    assert w.events[-1].kind == "lapsed contract"
-    assert w.people[a].coins == 9 and not w.economy.contracts
+    order = w.economy.contracts[0]
+    assert not w.people[a].inventory.get("flour")
+    clock.advance(w, order.due * DAY + 6 * H)
+    result = [e for e in w.events if order.source in e.causes and e.actor == b]
+    assert any(e.kind == "lapsed contract" for e in result)
+    assert not any(e.kind == "service" for e in result) and not w.economy.contracts
+    assert not w.people[b].arrears
     w.check()
 
 

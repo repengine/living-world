@@ -138,6 +138,9 @@ class Person(Identity):
     protected: list[str] = []
     contacts: dict[str, int] = {}
 
+    def born_today(self, day: int) -> bool:
+        return bool(self.origin and not self.age and self.born == day)
+
 
 class Hearing(Record):
     person: str

@@ -55,12 +55,12 @@ may have working code while earlier evidence remains outstanding.
 - [x] Record sourced observations, claims, conflicting beliefs and delayed communication per person.
 - [x] Retain recent, episodic, personal and autobiographical memory. Recall a betrayal without a prompt and count one shift once over ten days away.
 
-## Phase 6 — Personal development [Active]
+## Phase 6 — Personal development [Complete]
 
-- [ ] Connect physical and emotional needs, values, learned dispositions, attachment and changing priorities to opportunities and concurrent intentions.
-- [ ] Trace a change, persistence, an abandoned aim and contentment across seasons. Require evidence of completion.
+- [x] Connect physical and emotional needs, values, learned dispositions, attachment and changing priorities to opportunities and concurrent intentions.
+- [x] Trace a change, persistence, an abandoned aim and contentment across seasons. Require evidence of completion.
 
-## Phase 7 — Open attempts [In progress]
+## Phase 7 — Open attempts [Active]
 
 - [ ] Translate ordinary and unfamiliar language into validated operations. Support reusable declarative methods and harmless expression.
 - [ ] Make and give a toy, repair a leaking inn and traverse a guarded route. Check downstream effects, failure, consent, interruption and replay.

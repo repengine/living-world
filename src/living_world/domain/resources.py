@@ -378,6 +378,7 @@ class Economy(Record):
     food_line: dict[str, int] = {}
     denied_work: dict[str, int] = {}
     water_limits: dict[str, str] = {}
+    water_obstacles: dict[str, list[str]] = {}
     aid_source: dict[str, int] = {}
     extra_shift: dict[str, bool] = {}
     donate: dict[str, bool] = {}

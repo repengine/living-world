@@ -343,11 +343,29 @@ def able(w: World, n: str) -> bool:
 def helper(w: World, n: str, members: list[str], loads: dict[str, int]) -> tuple[str, str]:
     p = w.people[n]
     refused = False
-    for k in dict.fromkeys([p.guardian, *members, *p.bonds]):
-        if not k or k == n or k == w.player or k not in w.people:
+    blocks = []
+    if not p.labor and p.health > 15 and p.age >= 12:
+        blocks.append("exhausted before collection")
+    if n in w.tasks:
+        blocks.append("occupied during collection")
+    for k in dict.fromkeys([p.guardian, *p.parents, *members, *p.bonds]):
+        if not k or k == n or k not in w.people:
             continue
         q = w.people[k]
-        if q.town != p.town or q.age < 12 or not able(w, k) or loads.get(k, 0) >= JAR:
+        if k == w.player or q.town != p.town or q.age < 12 or not able(w, k) or loads.get(k, 0) >= JAR:
+            if k == p.guardian:
+                if k == w.player:
+                    blocks.append("guardian under player control")
+                elif q.town != p.town or q.away or k in w.travel:
+                    blocks.append("guardian absent")
+                elif k in w.tasks:
+                    blocks.append("guardian occupied")
+                elif loads.get(k, 0) >= JAR:
+                    blocks.append("guardian jar full")
+                elif q.health <= 15 or k in w.civic.imprisoned:
+                    blocks.append("guardian unavailable")
+                elif not q.labor:
+                    blocks.append("guardian exhausted")
             continue
         if k == p.guardian or (k in members and w.economy.donate.get(k)):
             return k, ""
@@ -359,6 +377,7 @@ def helper(w: World, n: str, members: list[str], loads: dict[str, int]) -> tuple
         ):
             return k, ""
         refused = True
+    w.economy.water_obstacles[n] = blocks
     return "", "no willing carrier" if refused else "no able carrier"
 
 
@@ -411,11 +430,58 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
         begin(w, Task(actor=k, verb="fetch", item="water", routine=True, clients=clients, cause=source))
 
 
+def morning(w: World, names: list[str]) -> list[str]:
+    """With enough water for everyone, anticipate a busy day from the household's own duties."""
+    early = set()
+    for n in names:
+        p = w.people[n]
+        if p.thirst or (
+            p.age >= 12 and (0 < p.labor <= 5 or p.recover_until > w.day or p.sick_until > w.day)
+        ):
+            early.add(n)
+        if p.guardian and (p.age < 6 or p.thirst or p.sick_until > w.day):
+            early.add(n)
+            if p.guardian != w.player:
+                early.add(p.guardian)
+            for parent in p.parents:
+                if (
+                    parent != w.player
+                    and n in w.people[parent].known_children
+                    and w.people[parent].home == p.home
+                ):
+                    early.add(parent)
+        if p.care_day == w.day and p.care_hours:
+            early.add(n)
+    return [n for n in names if n in early]
+
+
+def before_work(w: World, town: str, names: list[str]) -> None:
+    """An occupied carer can reconsider when free. Never jump a queue for scarce water."""
+    if available(w, town) < len(names):
+        return
+    e = w.economy
+    affected = [
+        n
+        for n in names
+        if not e.drink_credit.get(n)
+        and e.water_limits.get(n) in {"no able carrier", "no willing carrier", "carrier unavailable"}
+    ]
+    if not affected:
+        return
+    groups: dict[str, list[str]] = {}
+    for n in names:
+        if home := inside(w, n):
+            groups.setdefault(home, []).append(n)
+    # Someone with a free hour now can choose water ahead of another paid shift.
+    distribute(w, town, affected, groups)
+
+
 def rounds(w: World, early: bool) -> None:
     e = w.economy
     if early:
         e.delivered_by.clear()
         e.water_limits.clear()
+        e.water_obstacles.clear()
     places: dict[str, list[str]] = {t: [] for t in w.towns}
     groups: dict[str, list[str]] = {}
     for n in w.living():
@@ -427,7 +493,7 @@ def rounds(w: World, early: bool) -> None:
             groups.setdefault(home, []).append(n)
     for town, names in places.items():
         if early and not priority(w, town):
-            names = [n for n in names if w.people[n].thirst] if available(w, town) >= len(names) else []
+            names = morning(w, names) if available(w, town) >= len(names) else []
         if names:
             distribute(w, town, names, groups)
 
@@ -470,6 +536,7 @@ def arrivals(w: World, trips: list[Task]) -> None:
             e.water_line[town] = p.claim_order
             e.delivered_by[n] = k
             e.water_limits.pop(n, None)
+            e.water_obstacles.pop(n, None)
             delivered += 1
             if k != n:
                 e.aid_source[n] = w.emit(

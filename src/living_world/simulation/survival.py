@@ -267,6 +267,7 @@ def limits(w: World, n: str, missed: int, dry: int, access: Access | None = None
             if not out:
                 out.append("unresolved")
     if dry:
+        out.extend(e.water_obstacles.get(n, []))
         out.append(e.water_limits.get(n, "travel stores" if n in w.travel else "no drink"))
     return out
 

@@ -491,4 +491,5 @@ def day(w: World, ask: Ask) -> None:
         if names:
             names.sort(key=lambda n: w.people[n].claim_order)
             start = w.day % len(names)
+            water.before_work(w, town, names)
             workday(w, town, names[start:] + names[:start], ask)

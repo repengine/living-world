@@ -423,6 +423,8 @@ def settle_meals(
     w: World, town: str, names: list[str], groups: dict[str, list[str]], *, rationing: bool = False
 ) -> None:
     e = w.economy
+    # The day just ended before this boundary's births.
+    names = [n for n in names if not w.people[n].born_today(w.day)]
     records: dict[str, Access] = {}
     awaiting = {}
     for n in names:

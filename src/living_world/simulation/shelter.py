@@ -293,6 +293,8 @@ def exposure(w: World) -> None:
     e = w.economy
     for n in w.living():
         p = w.people[n]
+        if p.born_today(w.day):
+            continue
         garment = p.clothing
         roof = e.assets.get(p.home + " roof")
         home = e.homes.get(p.home)

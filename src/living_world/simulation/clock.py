@@ -392,8 +392,10 @@ def _day(w: World, ask: Ask) -> None:
         if p.alive:
             p.labor = 0 if p.name in w.civic.imprisoned else 8
             provision.fatigue(w, p.name)
-    kin.daily(w)
+    # Close consumption at the residence in which the day ended, before
+    # a midnight lodging reply, return from absence or birth starts a new day.
     economy.daily(w, lambda sim: plans.market_review(sim, ask))
+    kin.daily(w)
     social.daily(w)
     appeals.request_help(w)
     politics.daily(w)

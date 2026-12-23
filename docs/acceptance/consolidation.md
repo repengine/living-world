@@ -432,3 +432,28 @@ carrier under the existing classification. The final category can include
 an exhausted guardian. Reopen time and access before using this result.
 The broader systems for agreements, careers, culture and authority still
 need their own execution evidence.
+
+### Phase 6 — Follow-up on care and daily timing
+
+At 953334c, food and exposure were applied to new arrivals as if they had
+already lived a day. Guardians could spend the last hour available to
+collect water even after another member had set off to help. Midnight
+departure also moved a person's last meal to the road retroactively.
+Skip a newborn's first close, check each household's queued jars and able
+carriers before shifts, retry while time remains and close the preceding
+day before starting a journey. An actual traveler can still go short.
+Rechecked the adjacent cases for exhausted carers, a busy helper, a
+midnight start, a real journey and expiring employment. 296 integrated
+checks passed and strict typing passed.
+
+Repeated the same daily offline probe for 1,825 days. Seed 42 fell first
+to 17 missed portions and 702 drinks after the birth correction, then
+4 and 35 with earlier collection, 4 and 0 with a retry, and 0 and 0
+after fixing departure. Seeds 44 and 45 had neither miss. Seed 43 had
+one missed drink and seed 41 had 55 missed portions and three drinks.
+There was water in Greyhaven and no free labor for those carriers at
+20:00. Alderwick recorded unaffordable food and exhausted public relief.
+These observations require a review of alternative helpers and the
+affected households' incomes in phases 11 and 19. They do not establish
+that the losses were unavoidable. Hundreds of blocked project contributions
+also warrant tracing in phase 8. All five seeds are development controls.

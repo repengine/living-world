@@ -9,7 +9,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, dependents, kin, play, politics
+from living_world.simulation import clock, dependents, kin, play, politics, social, water
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 CHILD = "Effie"
@@ -279,3 +279,96 @@ def test_player_preserves_fabric_on_cancel_and_cannot_spend_it_twice() -> None:
     assert w.stopping and any(e.kind == "missed order" for e in w.events)
     assert w.economy.consumed["cloth"] == 1
     w.check()
+
+
+def test_a_newborns_first_day_starts_at_birth_with_a_real_carrier(tmp_path: Path) -> None:
+    w = opening()
+    for verb in ("partner", "family"):
+        social.perform(w, "Alys", verb, "", "Ruan", 1)
+        social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    w.at = 279 * DAY + 23 * H
+    db = Ledger(tmp_path)
+    db.start("family", w)
+    _, w = db.run("family", Command(kind="advance", until=280 * DAY))
+    n = w.people["Alys"].children[0]
+    child = w.people[n]
+    assert child.born == 280 and not child.thirst and not child.hunger
+    assert child.clothing.condition == child.clothing.original
+    assert n not in w.economy.exposures and w.economy.drink_days == 60
+    _, w = db.run("family", Command(kind="advance", until=280 * DAY + 5 * H))
+    carrier = next(t for t in w.tasks.values() if t.verb == "fetch" and n in t.clients)
+    assert carrier.actor != "Alys" and carrier.due == w.at + H
+    assert not w.economy.drink_credit.get(n)
+    _, w = db.run("family", Command(kind="advance", until=281 * DAY))
+    e = w.economy.exposures[n]
+    assert e.eaten == e.required == 2 and e.drank == 1 and e.cared_hours
+    assert w.economy.delivered_by[n] == carrier.actor
+    assert db.replay("family") == 3
+
+
+def test_occupied_carer_can_try_again_before_committing_to_paid_work() -> None:
+    w = opening()
+    p = w.people[CHILD]
+    p.thirst = 1
+    p.bonds = {G: p.bonds[G]}
+    w.people["Ewan"].away = True
+    w.people["Kit"].away = True
+    clock.begin(w, Task(actor=G, verb="rest", units=6))
+    clock.advance(w, 5 * H)
+    assert w.economy.water_limits[CHILD] == "no able carrier"
+    assert w.economy.water_obstacles[CHILD] == ["guardian occupied"]
+    assert not w.economy.drink_credit.get(CHILD)
+    scarce = w.model_copy(deep=True)
+    spring = scarce.economy.land[p.town].resources["water"]
+    from living_world.simulation import production
+
+    production.withdraw(spring, spring.stock - 1)
+    clock.advance(scarce, 6 * H)
+    assert not any(CHILD in t.clients for t in scarce.tasks.values())
+    clock.advance(w, 6 * H)
+    task = w.tasks[G]
+    assert task.verb == "fetch" and CHILD in task.clients and task.due == 7 * H
+    clock.advance(w, 7 * H)
+    assert w.economy.drink_credit[CHILD] and CHILD not in w.economy.water_obstacles
+    assert w.economy.delivered_by[CHILD] == G and w.people[G].labor == 7
+    w.check()
+
+
+def test_an_exhausted_guardian_was_unavailable_and_cannot_be_counted_as_refusing() -> None:
+    w = opening()
+    p = w.people[CHILD]
+    w.people[G].labor = 0
+    p.bonds = {G: p.bonds[G]}
+    w.people["Ewan"].away = True
+    w.people["Kit"].away = True
+    water.distribute(w, p.town, [CHILD], {p.home: [CHILD, G]})
+    assert w.economy.water_limits[CHILD] == "no able carrier"
+    assert w.economy.water_obstacles[CHILD] == ["guardian exhausted"]
+    assert not w.tasks
+    assert not any(e.kind == "refusal" for e in w.events)
+
+
+def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_food() -> None:
+    w = opening()
+    n = "Ruan"
+    kin._ask_bed(w, n, "Bo")
+    clock.advance(w, 2 * DAY + 23 * H)
+    p = w.people[n]
+    assert not w.society.lodging[n].due
+    while p.inventory.get("food", 0) > 1:
+        accounts.consume(w, n, "food", 1)
+    assert p.inventory["food"] == 1
+    road = w.model_copy(deep=True)
+    del road.society.lodging[n]
+    clock.travel(road, n, road.towns[1])
+    for branch in [w, road]:
+        clock.advance(branch, 3 * DAY)
+        assert n in branch.travel
+        branch.check()
+    e = w.economy
+    assert not e.exposures[n].traveler and e.exposures[n].eaten == 3
+    assert w.departed[n] == 3 * DAY and e.eaten[n] == 1
+    assert p.hunger == 0 and p.inventory["food"] == 0
+    prior = road.economy.exposures[n]
+    assert prior.traveler and prior.missed == 2 and prior.eaten == 1
+    assert "travel stores" in prior.limits and n not in road.economy.eaten
