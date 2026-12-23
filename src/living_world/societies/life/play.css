@@ -1,0 +1,21 @@
+:root {font: 18px/1.55 Georgia, serif; background:#f2eee4;color:#1c3636}
+* {box-sizing:border-box}
+body{margin:0;border-top:6px solid #99613d}
+main{max-width:42rem;margin:auto;padding:clamp(1rem,5vw,3rem);overflow-wrap:anywhere}
+header{border-bottom:1px solid #c7bfae}
+small,label,button,summary{font:600 .82rem/1.5 system-ui,sans-serif}
+small{letter-spacing:.08em;text-transform:uppercase;color:#775335}
+h1,h2{font-weight:normal;line-height:1.08}
+h1{font-size:clamp(2rem,7vw,3.3rem);margin:.25em 0 .45em}
+.lead{font-size:1.19rem}
+form{background:#fffcf3;padding:1rem;border:1px solid #c7bfae;border-radius:.4rem;margin-bottom:1rem}
+form div{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem}
+label{display:block;flex:1}
+input,textarea,select,button{border:1px solid #9baca1;border-radius:.2rem;padding:.6rem}
+input,textarea,select{font:1rem Georgia;display:block;width:100%;margin-top:.25rem;background:white;color:inherit}
+button{background:#184d49;color:white;margin-top:.75rem;min-width:8rem;cursor:pointer}
+summary{cursor:pointer;padding:.55rem 0}
+details, .journal li{border-bottom:1px solid #c7bfae}
+.journal{padding:0;list-style:none;display:flex;flex-direction:column-reverse}
+.journal li{padding:.6rem 0}
+[role=status]{color:#8d3414}

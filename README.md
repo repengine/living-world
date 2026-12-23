@@ -55,3 +55,6 @@ Run `make replay` to check local timelines offline. For a clean test installatio
 ## Autonomous society laboratory
 
 The separate [Greyhaven prototype](docs/society-lab.md) includes a playerless clock, replayable decisions, a read-only inspector and the [Luna pilot report](docs/acceptance/luna-pilot.md). See [A-series milestones](SOCIETIES.md) for the live review gate.
+
+The [autonomous life laboratory](docs/life.md) runs a fresh two-settlement world with
+individual private decisions, a local model comparison, browser play and a separate inspector.

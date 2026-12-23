@@ -79,6 +79,9 @@ def inspector[W: Region](
     tab_data: dict[str, Callable[[W, str], object]] | None = None,
     usage: Callable[[], dict[str, object]] | None = None,
     live_line: str = LINE,
+    history_usage: Callable[[str, int], dict[str, object]] | None = None,
+    decision_kinds: tuple[str, ...] = ("choice", "wake", "reflection"),
+    active: Callable[[W], object] | None = None,
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
@@ -143,7 +146,9 @@ def inspector[W: Region](
             )
         elif tab == "Usage":
             html += pretty(
-                (usage() if usage else Repeat(a.path.parent.parent).usage())
+                history_usage(line, rev)
+                if history_usage
+                else (usage() if usage else Repeat(a.path.parent.parent).usage())
                 if line == live_line
                 else {"attempts": 0, "mode": "offline"}
             )
@@ -152,7 +157,7 @@ def inspector[W: Region](
             rows = [
                 e
                 for e in events
-                if (tab == "Timeline" or e.kind in {"choice", "wake", "reflection"})
+                if (tab == "Timeline" or e.kind in decision_kinds)
                 and (not event or e.number == event or event in e.causes)
             ]
             if tab_data:
@@ -186,7 +191,9 @@ def inspector[W: Region](
                             + " · ".join(
                                 link(n, "People", person=n)
                                 for n, p in w.people.items()
-                                if p.place == site and not p.task
+                                if p.place == site
+                                and not p.task
+                                and (not active or (p.alive and not p.destination))
                             )
                         )
                 html += "</article>"
@@ -194,6 +201,8 @@ def inspector[W: Region](
             for n, p in w.people.items():
                 if p.task:
                     html += f"<p>{escape(n)} · {escape(p.task.kind)} {escape(p.task.choice.travel)} · due {p.task.due / H:.2f} h</p>"
+            if active:
+                html += pretty(active(w))
             stats = report(a, line, rev)
             del stats["decisions"]
             html += pretty(stats)

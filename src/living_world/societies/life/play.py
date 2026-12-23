@@ -54,6 +54,8 @@ def inquiry(w: World, text: str) -> str:
         )
     if any(k in words for k in ("commit", "schedule", "appointment", "plan")):
         plans = [f"{x.aim} ({x.stage})" for x in w.lives[n].plans]
+        if p.plan:
+            plans.insert(0, p.plan)
         plans.extend(describe(a.terms) for a in social.appointments(w, n))
         return " · ".join(plans) or "There are no outstanding arrangements."
     if any(k in words for k in ("remember", "heard", "know", "believe")):
@@ -94,6 +96,13 @@ def direction(w: World, text: str) -> None:
         w.minds[n].mood = text[7:]
     elif text.startswith("I intend to ") and len(text) > 12:
         p.plan = text[12:]
+    elif (
+        text in {"I concede", "I withdraw from the contest"}
+        and n in w.activities
+        and w.activities[n].action.kind == "perform"
+    ):
+        activities.interrupt(w, n, True)
+        w.emit(n, "withdrawal", f"{n} withdraws before finishing.", [n, *social.present(w, n)])
     elif text == "I abandon my task" and n in w.activities:
         activities.interrupt(w, n, True)
     else:
@@ -124,10 +133,15 @@ def direct(w: World, text: str, target: str) -> tuple[Intention, str]:
         if not 1 <= hours <= 24 or m[1] == "eat" and hours > 1:
             raise Invalid("Choose a valid duration")
         return Intention(kind=m[1], site=p.shift if m[1] == "work" else p.place, hours=hours), "people"
-    if lower == "perform" or "storytelling contest" in lower:
+    if (
+        lower == "perform"
+        or lower.startswith(("perform ", "enter a ", "compete in "))
+        and ("contest" in lower or lower.startswith("perform "))
+    ):
         return Intention(kind="perform", site=p.place, text=text), "personal"
     if lower.startswith(
         (
+            "try ",
             "draw ",
             "sing ",
             "sketch ",
@@ -214,6 +228,15 @@ def command(clock: Clock, cmd: Command) -> None:
         owner = "social"
     elif cmd.kind != "action":
         raise Invalid("Unsupported player command")
+    elif match := re.fullmatch(
+        r"schedule (sleep|wash|eat|work|chores|study|leisure) at (\d{1,2})", text.lower()
+    ):
+        hour = int(match[2])
+        if hour > 23:
+            raise Invalid("Use a clock hour from 0 to 23")
+        p.habits[hour] = "supper" if match[1] == "eat" else match[1]
+        w.emit(n, "instructions", f"{match[1]} at {hour:02}:00 when routines are authorized.")
+        return
     elif text in {"authorize routines", "revoke routines"}:
         p.standing = text == "authorize routines"
         w.emit(n, "instructions", text)
