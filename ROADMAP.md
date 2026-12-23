@@ -184,3 +184,5 @@ The [regional pass](REALITY.md) precedes continuing the [A-series](SOCIETIES.md)
 The [living society pass](LIVING_SOCIETY.md) follows the B16 review. Economic interdependence,
 personal memories and privately chosen contact address the identical outcomes of the B15
 control and live day. Hold the longer campaigns through joint review.
+
+The [first C-series day](docs/acceptance/living-day1.md) reached midnight. Preserve the history and hold further subscription work for joint review. The day exposed repeated conversations, few durable agreements and an interaction between manual work and scheduled shifts.

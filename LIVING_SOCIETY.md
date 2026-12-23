@@ -83,14 +83,16 @@ See the [laboratory guide](docs/living.md) and [offline results](docs/acceptance
 
 - [x] Check all V4 gates, prior evidence and pre-dispatch forecast.
 
-## Phase 20 — First live day [Active]
+## Phase 20 — First live day [Complete]
 
-- [ ] Stop at 24 hours, 150 attempts or two additional weekly points.
+- [x] Stop at 24 hours, 150 attempts or two additional weekly points.
 
-## Phase 21 — Joint review [In progress]
+## Phase 21 — Joint review [Complete]
 
-- [ ] Deliver evidence and a 30-day projection. Continue only under a new cap.
+- [x] Deliver evidence and a 30-day projection. Continue only under a new cap.
 
-The first C20 noon batch paused after three malformed proposals for one person. Keep the rejected attempts charged and the saved decisions unchanged. Give future private requests exact action spellings. Record bounded schema error categories for repairs without retaining rejected prose. Resume only after offline validation, reconciliation and replay under the same allocation.
+The first C20 noon batch paused after three malformed proposals for one person. Keep the rejected attempts counted and the saved decisions unchanged. Give future private requests exact action spellings. Record bounded schema error categories for repairs without retaining rejected prose. Resume only after offline validation, reconciliation and replay under the same allocation.
 
-C20 paused at 13:02 on one reading one second above the original future reset timestamp. The next reading restored the exact original timestamp. A C20 resume must confirm that same timestamp again before dispatch. Only an isolated one-second discrepancy surrounded by identical usage readings qualifies. Retain the original deadline, all observations, the first weekly baseline and all submissions. A changed window, decreased meter, repeated discrepancy, missing usage or exceeded cap remains a stop. Earlier experiments retain exact timestamp equality.
+C20 paused at 13:02 on one reading one second above the original future reset timestamp. The next reading restored the exact original timestamp. A C20 resume must confirm that same timestamp again before dispatch. Only an isolated one-second discrepancy surrounded by identical usage readings qualifies. Retain the original deadline, all observations, the first weekly baseline and all submissions. A changed window, decreased meter, consecutive discrepancies, missing usage or exceeded cap remains a stop. Earlier experiments retain exact timestamp equality.
+
+The [measured day and review](docs/acceptance/living-day1.md) closed C20 at hour 24. All 142 submissions and 139 published decisions are reconciled. C21 delivers the evidence for discussion. No continuation has been approved.

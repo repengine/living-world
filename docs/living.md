@@ -1,6 +1,6 @@
 # Greyhaven and Alderwick
 
-The third regional experiment starts with sixty people in nineteen homes. Each adult has a trade, a pension or a role at home. Younger people have school, work or chores. The opening describes past ties and obligations. It contains no invented simulation log. The first live day is the beginning of the proposed month.
+The third regional experiment starts with sixty people in nineteen homes. Each adult has a trade, a pension or a role at home. Younger people have school, work or chores. The opening describes past ties and obligations. It contains no invented simulation log. The first live day is the beginning of the proposed month. See the [measured results](acceptance/living-day1.md).
 
 ## Running the lab
 
@@ -41,7 +41,7 @@ make living ARGS="view local"
 make living ARGS="play stranger --text 'eat'"
 ```
 
-Times are absolute hours from the start. Waiting can stop early on a personal interruption. A person chosen by the player no longer receives private character calls. Use authorize or withdraw to control automatic routines. Use play with “say to NAME: words”, “go to PLACE”, rest, work, eat, repair, return or activity pause, resume and cancel. The action command also accepts a JSON Thought. Direction is separate. Rewriting history requires a fork. The lab renders local observations and compact resolved checks. The offline physical fixture only handles chalk marks. There is no live free-form campaign interface here.
+Times are absolute hours from the start. Waiting can stop early on a personal interruption. A person chosen by the player no longer receives private character calls. Use the authorize or withdraw command to control automatic routines. Use play with “say to NAME: words”, “go to PLACE”, rest, work, eat, repair, return or activity pause, resume and cancel. The action command also accepts a JSON Thought. Direction is separate. Rewriting history requires a fork. The lab renders local observations and compact resolved checks. The offline physical fixture only handles chalk marks. There is no live free-form campaign interface here.
 
 ## What happens at a boundary
 
@@ -57,3 +57,16 @@ Times are absolute hours from the start. Waiting can stop early on a personal in
 Routines runs without social contact logging or model decisions. Contact adds encounters. Full adds individual decisions, using a deterministic test double unless the specifically metered experiment is running. The double continues ordinary work and acknowledges messages. Delegating a decision to it cannot establish good characterization. Timed opportunities, shared work counters, inferred preferences and signed agreements are separate measures. A credible long friendship requires later choices informed by the relationship.
 
 The economy has fixed opening work contracts, a small set of production recipes, simplified price changes and bounded external supply. Tool ownership, work access and physical custody are separate. Hired help can establish collaboration, but bespoke contracts still need later decisions to actually do the work. Markets can hold excess stocks while an individual goes hungry. Long absence tests check conservation and continuity. They cannot validate the social plausibility of a month of live choices.
+
+## Reviewing the measured day
+
+The following commands are readbacks. The review script compares the live head with an independent offline control at the same elapsed second. It verifies every saved response and reconstructs the evidence visible at decision time. Keep the inspector and review output private.
+
+```sh
+make living ARGS="report greyhaven-alderwick-c20"
+make living ARGS="replay greyhaven-alderwick-c20"
+make living ARGS="usage"
+PYTHONPATH=src .venv/bin/python scripts/living_review.py
+```
+
+One person can make several decisions. A private contribution can be rejected on formatting, blocked at execution or heard but left unanswered. The usage command counts all attempts, including repairs, and the report counts published replies. A pending batch may contain metered replies outside the published history. Keep the entire lab directory together, including database sidecars, when preserving the experiment.
