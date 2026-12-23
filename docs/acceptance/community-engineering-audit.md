@@ -118,3 +118,60 @@ zero misses by day 33. Cutting parts increased repair hours from 124 to
 had 60 alive at one year and 76 at five years with four and six misses.
 Each job has a fresh interpreter, failures retain the input and produce a
 nonzero exit. Outcome summaries still need direct exposure accounting.
+
+### Review after implementation
+
+The following checks refer to `5ce8f23` unless a later revision is given.
+The [experiment report](adaptation.md) preserves the failures and
+comparisons, including changes prompted by the long runs.
+
+| Phase and findings | Change and independent challenge | Limits |
+| --- | --- | --- |
+| 0 · A0, A14 | The runner uses one spawned worker per condition. Daily observations precede clearing. Exceptions produce failed rows. The ledger counts rejected and pending submissions separately. Reversing the six historical arms preserved digests. In the new world day one had 60 drink requirements and 180 food requirements. | A terminated process may leave an incomplete file. The panel explicitly marks missing rows. |
+| 1 · A1, A2 | `clock` schedules work before crediting its yield. `survival` records intake, concurrent injuries, lost work and recovery for residents and travelers. Reconciled the five cohort partitions with ledgers. The mixed, meals-only and drinks-only tests check both diagnosis and outcome. | One shift of kitchen capacity is an estimate. A missing miller at closing cannot on its own explain a death. Earlier warnings are in the journal. |
+| 2 · A3, A4 | Employment, gifts and extra shifts have independent permissions. Test Mira at 89, 90 and 91 before settlement. All order 72 flour while available. Custody blocks all three. Expired quotes, the buyer's consent, separate purses, outstanding freight, death and transfer of cargo have negative tests in `test_adaptation.py`. | The four-day quote, shared freight capacity and seller's replenishment estimate are coarse. No full market for negotiated credit or joint expeditions. |
+| 3 · A5 | Priority now precedes competing contracts. Travel debits provisions. Rotation with 15 drinks for 30 people over seven days gives each three or four. A sick person needs actual help. Split withdrawals cannot evade a drinking reserve. Draining and disabling works during the second controlled drought added 90 missed drinks and 69 missed portions over three days. | Care initially consumed the last hour needed to fill a jar. Matched three-measure trips, recovery time and pre-shift access corrected that case. Seed 53 then exposed missing field decisions. See `27cbcc7` and the follow-up meal rule in `0b59506`. |
+| 4 · A6–A9 | Recheck presence, hours and consent on promises and delivery. Merge public hearings, permit independent challenges, record objections and require eligible labor. Nominees and hosts can decline. Estate, office, cargo and lodging transfer separately. Tests cover refusal, separate voting authority, travel, household care and return. | No general requisition power. A person beyond the region has unobserved circumstances. Household and friendship decisions remain simplified. |
+| 5 · A10–A11 | Ordinary days call the same pre-work assessment, with local or policy decisions. The supplier can decline. A changed arrival deadline reopens deliberation. Unchanged facts and an unrelated menu change do not revive a will. A four-way fixed-seed test separates order from judgment. | Changed-fact accuracy fails. A receipt proves which choice was made. It does not explain motive. |
+| 6 · A12 | Shared time scheduling, dated entry from an earlier frame, visibility checks, unspent waits, interruption, replay and branch-only takeover have regression cases. Phone and desktop trials exposed a clipped sentence. Strip an incomplete trailing clause at the grammar limit without another call. | The diary, display and automated checks cannot establish human understanding. Dialogue still makes unsupported assertions. |
+| 7 · A13 | Sample daily before choosing branches, include unentered controls and keep failed cases. Compare stocks and people at the same elapsed times. Preserve temporary losses and publish subgroup denominators. An independent intake observer reproduced the same terminal digest in all 80 paired histories. | A day-boundary screen can miss intraday opportunities. Founder comparisons exclude person-days when one side was absent. |
+| 8 · reopened findings | Check both falling stocks and effective access. Drought exposed that `conserve` was reachable only by explicit instruction. The severe Alderwick cases exposed a relief estimate that assumed everyone could buy. The lineage audit caught a lost proficiency link when a method immediately followed a lesson. `0b59506` records both edges and tests their presence. | The first local history still has one broken direct edge, excluded from proof. The later access comparison and remaining losses belong to separate builds. |
+
+The century review also exposed repeated ballots after the last eligible
+voter died. `8ed6573` skips those records. The repeated histories kept
+the same populations. The private Timeline now groups the preceding
+warnings, decisions, requests and town orders separately from direct
+causes on a death record. A branch and event number bound the query.
+The inspector excludes later events, and the player cannot access the
+private list. The test covers false matches to other people and towns.
+
+A final review of the first local deprivation death branched four actual
+deliberations in `27cbcc7`. The alternatives script verified the prefix
+and original response before changing one decision and using policy
+continuations. In two branches the hearing approved spending that the
+treasury could not cover. The old logic made the person eligible to ask
+again with no new evidence. It also lacked the recipient of an unanswered
+appeal when selecting the next contact. In `47bd359`, two paired tests
+check the consequence of hearing an unfunded result, a second contact's
+availability, the time limit, and an unchanged friendship. A new request
+can still fail. Only a recent personal experience changes the choice.
+The tests cover access to food, with other needs left independent.
+
+A further defect appeared when petitions doubled. The excess was
+concentrated in complaints. A single suspicion survived every judgment,
+and a hearing could use knowledge held by a bystander. In `2791b61`
+a complaint vote binds the incident numbers submitted by supporters.
+The same evidence cannot support a second detention. The earlier
+allegation remains on record. The test
+`test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can`
+checks two witnesses, rejection, detention, release, another audit,
+a reload and a genuinely new withdrawal. The study now attributes
+petitions by matching their event number to the hearing subject.
+Where an earlier trial lacks this measurement, use the corresponding
+revision to reconstruct it. Do not classify by the speaker's motive.
+
+The cross-system review used separate readers for physical survival, continuity
+and play. Deterministic regression cases live in `test_adaptation.py` and
+`test_communities_{survival,authority,player,world,kin,power,economy,browser}.py`.
+The `community_reference`, `community_trials`, `community_crisis` and
+`community_exposure` scripts complement the focused cases.

@@ -7,6 +7,26 @@ with the consequences. A quiet season, a costly compromise and a preventable
 disaster can all be credible outcomes. Nothing schedules a crisis or requires
 anyone to save the town.
 
+### Implementation status
+
+The [audit and follow-up](docs/acceptance/community-engineering-audit.md)
+and [measured results](docs/acceptance/adaptation.md) cover phases 0–8.
+Checks below indicate implemented and exercised work. An open item may
+have working parts or a completed test with a failed threshold.
+
+The first open engineering question is distinguishing actual access failures
+from depleted physical capacity in the same household across time. The
+direct intake records work. Reconstructing every earlier feasible option
+still requires a researcher and controlled replay. The private inspector
+now links the last month of warnings, choices and orders from each death.
+The first local case exposed unanswered requests and two unfunded relief
+hearings in alternative histories. Reviewing the resulting petition count
+then exposed repeated judgments on the same evidence. Both repairs are
+covered by the [follow-up review](docs/acceptance/adaptation.md).
+
+**E4 stays open.** The local model failed changed-evidence choices.
+Century runs lost entire settlements. No kingdom work follows.
+
 **Start with the engineering audit.** Read the implementation and challenge
 its assumptions before running another long history. Fix the underlying
 mechanisms, then establish whether a person can act in time and make a
@@ -201,33 +221,33 @@ the longer studies in phase 7. If those studies overturn a claim, reopen it.
 
 ## 0. Establish a fair comparison
 
-- [ ] **Review and improve the trial tools.** Trace a seed from the command
+- [x] **Review and improve the trial tools.** Trace a seed from the command
   line through worker setup, world creation, sampling and the published
   table. Make the actual run mode and active rules visible. Check that a
   failed run remains in the table and a deliberately changed condition
   affects only its own worker. Reconcile a short case by hand.
-- [ ] Use `a447bdc` as the reference implementation. Record the simulator, rules,
+- [x] Use `a447bdc` as the reference implementation. Record the simulator, rules,
   fixtures, Python environment, seed, model and experiment configuration for
   each comparison. Keep historical reports and original saves untouched.
   Use a disposable checkout of that commit for historical replay.
-- [ ] Develop directly on the current Communities implementation under
+- [x] Develop directly on the current Communities implementation under
   `src/living_world/societies/communities/`. Replace obsolete logic and
   remove redundant experiment switches after testing. No old-save loader,
   migration project or permanent duplicate resolver is required. A fresh
   world should use the improved behavior by default.
-- [ ] Extend `scripts/community_trials.py`, `scripts/community_losses.py`
+- [x] Extend `scripts/community_trials.py`, `scripts/community_losses.py`
   and `scripts/community_panel.py`. Start one clean process per seed and
   condition. Pass explicit configuration to each worker. Repeat a subset
   in reverse launch order and under a second Python hash seed. Compare
   state digests, event totals and individual outcomes. Record crashes,
   empty towns and interrupted attempts.
-- [ ] Verify the existing day-33 freight cases. Use the published seed-44
+- [x] Verify the existing day-33 freight cases. Use the published seed-44
   and seed-48 water failures to design short controlled cases. Reserve the
   full baseline reproduction for phase 7. Read a copy of the historical
   crisis at its original revision using the reference code. Construct a
   small, independently checked crisis fixture for the new code. Label it a
   reconstruction. Separately test natural shortages in fresh worlds.
-- [ ] Define one-change comparisons for the short cases. Start with
+- [x] Define one-change comparisons for the short cases. Start with
   the original rules, routine trade alone, drinking priority alone, grain
   orders alone, and both orders. Document trigger, timing, consent assumptions
   and stopping rule for each imposed intervention. Use these as measures of
@@ -243,12 +263,12 @@ exact trigger description, qualify the nearest specified comparison.
 The main work belongs in `state.py`, `resources.py`, `economy.py`, `production.py`,
 `provision.py`, `clock.py`, `journal.py` and the inspector in `browser.py`.
 
-- [ ] **Review and improve attribution.** Follow `clock._day` through
+- [x] **Review and improve attribution.** Follow `clock._day` through
   `economy.daily` and `provision.nourish` to the injury and the published
   count. Check when travel, water withdrawal and work occur. Replace
   inference from warning text in `community_losses.py` with recorded
   exposures. Verify the report against a hand-counted mixed shortage.
-- [ ] Separate missed meals, missed drinks, accumulated hunger, thirst,
+- [x] Separate missed meals, missed drinks, accumulated hunger, thirst,
   illness and injury. Preserve the cause of each warning through recovery
   or death. Permit multiple contributors. Keep the final injury distinct
   from earlier causes and explicitly mark cases with insufficient evidence.
@@ -266,7 +286,7 @@ The main work belongs in `state.py`, `resources.py`, `economy.py`, `production.p
   Record the first limiting condition and any later limits. Mark who could
   observe each sign. A market delegate knows local books. A villager may
   see a queue or hear a dated quote. A researcher can inspect both towns.
-- [ ] Use the existing clock. Settle arrivals and current commitments,
+- [x] Use the existing clock. Settle arrivals and current commitments,
   observe and choose before competing withdrawals, reserve actual costs,
   recheck when work completes, then settle consumption, injury and memory.
   Carry information from one stage to the next. No purchase can reach
@@ -288,12 +308,12 @@ the next irreversible consequence when warning is possible.
 The main work belongs in `economy.py`, `freight.py`, `accounts.py`, `exchange.py`,
 `provision.py` and `plans.py`.
 
-- [ ] **Review and improve the whole purchase.** Trace `freight.authorized`,
+- [x] **Review and improve the whole purchase.** Trace `freight.authorized`,
   `orders`, `commission`, `draw_grain` and `dispatch`. Check differences in
   eligibility, who can spend the buyer's funds and how pending lots count
   against demand. Make the authority repair separately from pricing and
   quantity changes. Review both settlements' books after delivery.
-- [ ] Split the merchant's standing authority from household pooling,
+- [x] Split the merchant's standing authority from household pooling,
   donations, extra shifts and willingness to accept a new public commitment.
   Audit every use of `pledge`. Ordinary purchasing and selling follow the
   accepted job mandate. Independence can influence supplier choice, margin,
@@ -311,7 +331,7 @@ The main work belongs in `economy.py`, `freight.py`, `accounts.py`, `exchange.py
   hearing of grain, obtaining a quote, securing a lot, paying for it and
   receiving it. Let a resident or group of buyers use a carrier or make
   the trip themselves when the official channel fails.
-- [ ] Route private purchases, standing orders and public relief through
+- [x] Route private purchases, standing orders and public relief through
   the same accounts and freight logic. Respect household permission, road
   capacity shared by competing consignments, travel, load, tolls, custody,
   spoilage and the outside market's finite inventory and cash. Never pay
@@ -330,39 +350,39 @@ region. Show which actual meals an affordable delivery made possible.
 The main work belongs in `provision.py`, `production.py`, `resources.py`,
 `shelter.py`, `kin.py` and `social.py`.
 
-- [ ] **Review and improve allocation.** Trace the spring reserve through
+- [x] **Review and improve allocation.** Trace the spring reserve through
   work, release, household use and recovery. Check what a traveler can draw
   and whether position in the daily queue determines repeated deprivation.
   Correct custody and access before adjusting injury rates. Reconcile every
   measure in a small case with competing farm and household claims.
-- [ ] Keep food and water as separate physical constraints. Hungry people
+- [x] Keep food and water as separate physical constraints. Hungry people
   may be fed but still thirsty. A person need not lose both a drink and
   three meals because the spring was empty. Replace the single deprivation
   penalty with explicit exposure, impairment, recovery and incapacity.
   Treat these as game rules to calibrate against observed behavior.
-- [ ] Give people and households finite storage. Water must be collected,
+- [x] Give people and households finite storage. Water must be collected,
   carried, stored, consumed and possibly lost. Deduct withdrawals from the
   source. A full household jar, an able helper or an earlier delivery
   buys time. Travel consumes provisions. Account for people in transit
   once, and prevent access to the same store from both towns.
-- [ ] Let age, existing health, workload, shelter, caring responsibilities,
+- [x] Let age, existing health, workload, shelter, caring responsibilities,
   accessible reserves, friendship and actual help change exposure and
   ability to recover. Keep a distinction between inability and unwillingness
   to help. Track who carried water for whom and what work was sacrificed.
   Never stagger deaths by adding arbitrary random delays.
-- [ ] Allocate scarce water according to access, accepted rules and competing
+- [x] Allocate scarce water according to access, accepted rules and competing
   claims. A drinking priority protects households but can reduce milling,
   baking, livestock or crops where the process uses water. Record the
   displaced output. Rotate equally placed claims deterministically and
   test that names and container iteration order do not decide survival.
-- [ ] Offer conservation, rationing, hauling from a reachable source,
+- [x] Offer conservation, rationing, hauling from a reachable source,
   sharing stored water, repair and a new well. A well requires access to
   land, prospecting, labor, materials, maintenance and a finite groundwater
   source. Commit its cost over time. A poor site can yield little or fail.
   A cistern captures water only when conditions permit. No action creates
   an unbounded supply. A project too slow for this week can still matter
   next summer.
-- [ ] Treat the loss of work capacity as part of the crisis. Let a healthy
+- [x] Treat the loss of work capacity as part of the crisis. Let a healthy
   novice help grind grain, fuel an oven, cook a smaller batch or care for
   dependents when the usual worker cannot. The substitution consumes time
   and inputs and may yield less. Allow real failure when everyone is too ill.
@@ -381,7 +401,7 @@ The main work belongs in `plans.py`, `appeals.py`, `social.py`, `politics.py`,
 `kin.py` and `clock.py`. Use the same underlying actions for a player,
 a resident acting privately and a person exercising a public mandate.
 
-- [ ] **Review and improve access to action.** Start with a rejected request.
+- [x] **Review and improve access to action.** Start with a rejected request.
   Check whether the result reaches `appeals.request_help`,
   `plans.alternatives`, `plans.implement` and the relevant political or
   household actions. Give people a way to pursue a viable alternative on their
@@ -405,7 +425,7 @@ a resident acting privately and a person exercising a public mandate.
   employment, credit, a shared purchase, a negotiated release of stock or
   different officials. Recognize which obstacle changed. People may give
   up for good reasons. A refused request must not generate a daily duplicate.
-- [ ] Support trust, promises, fear of default and resentment on either
+- [x] Support trust, promises, fear of default and resentment on either
   side. Friends and estranged colleagues can still coordinate when their
   alternatives are worse. Someone who cannot deliver despite trying should
   be able to explain, provide evidence, renegotiate or lose trust. Rumors
@@ -413,12 +433,12 @@ a resident acting privately and a person exercising a public mandate.
 
 ### Make authority contestable
 
-- [ ] Let a resident ask the merchant directly, ask the chair for drinking
+- [x] Let a resident ask the merchant directly, ask the chair for drinking
   priority or public purchases, solicit support, demand accounts, propose
   another delegate or seek a new election. Co-sign an existing hearing
   instead of creating twenty petitions for one problem. Preserve evidence
   of an objection even if the vote fails.
-- [ ] Let the chair and merchant initiate action from their own observations
+- [x] Let the chair and merchant initiate action from their own observations
   before anyone petitions. Use the same drinking priority and grain orders
   available in play. Record who accepted the costs, who could revoke the
   order, when it expires and which later evidence could change it.
@@ -427,12 +447,12 @@ a resident acting privately and a person exercising a public mandate.
   duration, vote, witnesses and revocation of any emergency authority.
   Requisition requires an actual power or a contested attempt, with
   compensation, debt, resistance and reputational effects where applicable.
-- [ ] A resident holding two offices cannot veto review of their own conduct
+- [x] A resident holding two offices cannot veto review of their own conduct
   by controlling the hearing. Provide a petition route to eligible residents
   for an independently witnessed vote, including when the incumbent is
   absent. Nominees can decline. Protect a player's right to abstain.
   A double office is possible and creates exposure to scrutiny.
-- [ ] On resignation, incapacity, removal or death, transfer responsibility
+- [x] On resignation, incapacity, removal or death, transfer responsibility
   explicitly. Reconcile keys, books, debts, paid cargo and live authority
   exactly once. Keep earlier actions attributable to their authors.
   A rejected alternative candidate leaves a vacancy or the existing
@@ -476,7 +496,7 @@ The main work belongs in `decisions.py`, `plans.py`, `journal.py` and the
 existing decision, encounter, audit and grain study scripts. Start this
 stage once the physical and social alternatives work offline.
 
-- [ ] **Review and improve decision timing.** Trace an unavailable action,
+- [x] **Review and improve decision timing.** Trace an unavailable action,
   a deferred decision and a failed execution separately. Repair the
   merchant's reconsideration rule using changed danger, expected arrivals
   and time left to act. Verify with a recording stub that a new deadline
@@ -496,7 +516,7 @@ stage once the physical and social alternatives work offline.
   illness. An unrelated invitation, reordered menu or another birthday
   alone should not revive it. Test the same process with Giles's claim,
   a career change and a long-unresolved grievance.
-- [ ] Remove the example answer number from the choice prompt. Present
+- [x] Remove the example answer number from the choice prompt. Present
   parallel alternatives with engine-derived consequences, uncertainty and
   meaningful reasons to wait. Keep storage identifiers, hidden rankings
   and researcher judgments private. Distinguish a chosen intention from
@@ -516,7 +536,7 @@ stage once the physical and social alternatives work offline.
 
 ### Measure reliability separately from preference
 
-- [ ] Begin with isolated cases holding the actor, date, instructions,
+- [x] Begin with isolated cases holding the actor, date, instructions,
   evidence, model, decoding and sampler seed fixed. Permute only display
   order and compare semantic choices. Separately reverse one decisive fact
   with order held fixed. Cover urgent need, genuine surplus, competing
@@ -560,7 +580,7 @@ Implement the player side alongside each earlier stage in `play.py`,
 `clock.py`, `browser.py` and the existing browser driver. This stage
 checks that the pieces work together.
 
-- [ ] **Review and improve the path from warning to action.** Trace
+- [x] **Review and improve the path from warning to action.** Trace
   `clock._situation` through the displayed notice, a free-text attempt,
   the command handler and the resulting world change. Repair notices
   that arrive after the last useful decision or advertise unavailable
@@ -574,13 +594,13 @@ checks that the pieces work together.
   Keep the main experience in prose with compact mechanics and optional
   detail. Leave exact hidden balances and competing intentions to the
   research inspector.
-- [ ] Stop a wait on personally observable danger, a relevant deadline or
+- [x] Stop a wait on personally observable danger, a relevant deadline or
   a watched change. Suppress repeat notifications until something changes.
   An order, hearing, meeting or project continues to consume world time.
   Preserve a chance to intervene between the announcement and final effect
   whenever there really is time. Never freeze other residents while the
   player travels or spends a day working.
-- [ ] Support entry on a date within an old simulation interval by restoring
+- [x] Support entry on a date within an old simulation interval by restoring
   the preceding checkpoint and advancing on a child history to the desired
   instant with recorded decisions. Verify the state at entry. Never borrow
   the future of the parent after divergence. Keep the parent unchanged.
@@ -622,7 +642,7 @@ they believe changed. Keep automated and human evidence distinct.
 
 ## 7. Run the experiments in increasing order of cost
 
-- [ ] **Review and improve the comparisons.** Check the final trial scripts
+- [x] **Review and improve the comparisons.** Check the final trial scripts
   against phase 0, including how they count people in transit, handle
   interrupted runs and separate imposed interventions from voluntary ones.
   Recalculate a sample row from its underlying events. Correct any mismatch
@@ -725,7 +745,7 @@ switching to a policy. A replay must succeed with the server offline.
 
 ## 8. Decide whether the region is ready to grow
 
-- [ ] **Review and improve the final diagnosis.** Work backward from a
+- [x] **Review and improve the final diagnosis.** Work backward from a
   collapse or near loss and a successful recovery. Inspect the actual
   branches taken, including how the report classified skipped decisions.
   Challenge the explanation with a competing cause. If a missed code path

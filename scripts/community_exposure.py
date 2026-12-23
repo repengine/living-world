@@ -92,9 +92,10 @@ def main() -> None:
     p.add_argument("folder", type=Path)
     p.add_argument("arm", choices=["baseline", "repaired", "confirmation", "confirm-base", "compare"])
     p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--out", type=Path, default=Path("docs/acceptance"))
     args = p.parse_args()
     if args.arm == "compare":
-        compare(args.folder, Path("docs/acceptance/adaptation-common.csv"))
+        compare(args.folder, args.out / "adaptation-common.csv")
         return
     with ProcessPoolExecutor(max_workers=args.workers, max_tasks_per_child=1) as pool:
         jobs = [

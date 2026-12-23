@@ -1,5 +1,16 @@
 # Communities under pressure · experimental register
 
+**The region is still at E4.** A single permission check had stopped
+ordinary purchases. A separate calculation assumed the poorest residents
+could buy meals. Both changed who survived. The unresolved question is
+whether someone with a warning, a neighbor and enough time can actually
+obtain help across a series of bad days. The evidence includes long
+runs where the available options failed.
+
+The local history and player trials used different builds. Each study
+identifies its version below. The final section gives the commands for
+repeating both the offline and the local trials.
+
 ## Frozen comparison
 
 Before running either confirmation arm, a search of V4 Markdown and CSV records
@@ -31,7 +42,7 @@ holdout.
 ### Follow-up register
 
 All five revised confirmation alerts involved Alderwick, missed portions
-and ready meals still for sale. The current relief allowance estimates
+and ready meals still for sale. The pre-change relief allowance estimates
 spoilage after subtracting three purchases for everyone, including people
 without money. Test the spending rule first on copies taken 90 days before
 each alert. Keep the old panel intact. Distinguish the change to a merchant's
@@ -42,3 +53,667 @@ in the V4 experiment tables. Keep the same duration, rules, sampling, loss
 thresholds and reporting as above. Run the first candidate at `27cbcc7` and
 the follow-up in separate workers. Investigate harms to other residents
 and the neighboring market. Keep the original decision gate closed.
+
+### Reopened review of help after a refusal or silence
+
+The first local deprivation death exposed an unfunded petition and a
+repeated request to the same person. After adjusting those decisions,
+repeat 81201–81220 and centuries 41–45 with the same protocol. These are
+development checks on known seeds. Keep the original comparisons and
+reserve 81301–81320 for a future independent comparison. Do not tune to
+these outcomes.
+
+The development check then exposed repeat complaint hearings. Preserve
+`47bd359` and rerun the same fifty-year and century seeds on `2791b61`
+after binding a judgment to the evidence presented. The same limitations
+apply to this comparison.
+
+## Decision
+
+**Keep Communities at E4.** On the fresh follow-up seeds, letting eligible
+residents get meals before they spoil reduced deprivation deaths in 17
+of 20 histories. Three got worse. Nobody has demonstrated that every
+large loss was unavoidable or the consequence of an informed choice.
+The local model failed the changed-facts test, and open conversation still
+includes invented events. After further changes to requests and hearings,
+the latest build had 247 deprivation deaths across the same twenty
+development histories. Greyhaven still emptied in five of five centuries.
+No kingdom or subscription run follows.
+
+Read the [source review](community-engineering-audit.md) and
+[play comparisons](adapt-play.md) alongside these results. The
+[per-seed results](adaptation-panel.csv) include both builds of each pair.
+There are separate files for [severe intervals](adaptation-alerts.csv),
+[exposure by town, age, wealth and home](adaptation-exposure.csv),
+[matched founder days](adaptation-common.csv) and
+[participation counts](adaptation-participation.csv). Seasonal population
+plots compare [the frozen arms](adaptation-seasonal.svg),
+[meal offers](adaptation-meals.svg), [requests](adaptation-requests.svg)
+and [complaint hearings](adaptation-verdicts.svg).
+
+### What the panels show
+
+Each line combines twenty two-town policy histories of fifty years.
+The living column is the sum of the final populations. A fixed month is
+a 30-day block starting on day one. A severe history meets either rolling
+criterion in at least one town. Deaths count deprivation, including
+multiple contributors, once. Do not add overlapping panels together.
+
+| Input and arm | Living | Deaths | Missed portions | Misses per 1,000 resident-days | Severe histories | Histories with 20 deaths in a fixed month | Empty towns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 41–60 baseline · a447bdc | 2,552 | 921 | 138,503 | 3.701 | 10 | 10 | 1 |
+| Same, imposed orders | 2,904 | 640 | 222,240 | unmeasured | 5 | 4 | 0 |
+| Same, development · 5ce8f23 | 2,440 | 708 | 230,968 | 7.051 | 7 | 3 | 1 |
+| Same, repaired · 27cbcc7 | 2,535 | 617 | 156,936 | 4.787 | 5 | 1 | 1 |
+| 81101–81120 confirm-base · a447bdc | 3,097 | 576 | 157,789 | 4.088 | 7 | 5 | 0 |
+| Same, confirmation · 27cbcc7 | 2,244 | 528 | 157,465 | 5.324 | 5 | 0 | 0 |
+| 81201–81220 offer-base · 27cbcc7 | 2,312 | 541 | 147,975 | 4.855 | 8 | 0 | 0 |
+| Same, offer · 0b59506 | 3,019 | 299 | 71,160 | 1.979 | 3 | 1 | 0 |
+| Same, redirect · 47bd359 | 3,004 | 301 | 74,150 | 2.103 | 1 | 0 | 0 |
+| Same, verdict · 2791b61 | 3,084 | 247 | 60,313 | 1.670 | 3 | 0 | 0 |
+
+**Reference.** All twenty original policy endpoints matched. Of 921 deaths,
+571 fell on or within ten days after a spring ended the day empty. This
+includes days when everyone drank the last available water. It is a
+proximity count. At the start of each day in the imposed arm the available
+chair issued priority below twice the local headcount and the available
+merchant authorized grain below the target, unless already active. The
+simulation still had to deliver it. This reproduces the external totals.
+The trigger definitions were reconstructed independently.
+
+**What changed the denominator.** On the first confirmation panel the
+revised version saw 1,000 fewer births and 147 fewer deaths from all causes.
+That accounts for the 853-person shortfall. It had 29,576,347 resident-days
+against 38,593,566. Total misses looked nearly unchanged. On 11,453,720
+matched person-days of the founding residents, missed portions actually
+rose from 14,316 to 32,648. Other misses fell from 143,473 to 124,817.
+The latter group includes later births, different survival and absences.
+The observer recorded intake only where the same founder ate or was due
+to eat on that date in both worlds. It revalidated every endpoint digest.
+No equivalence was assumed for descendants. A day away from both towns
+is not counted as a measured meal. The revised two-town runs had zero
+days outside the region. This is a limitation of actual migration breadth.
+
+**Whose food was missing.** Of 157,465 missed portions in confirmation,
+151,875 were in Alderwick and 107,817 were missed by children under 12.
+Those categories overlap. The simulation assigns wealth daily by ability
+to afford today's meals and a week's meals. A market can have cash while
+a buyer has none. In all five severe towns, residents missed food with
+ready portions still on sale. The two delegates, Odo and Clare, were
+both willing to share. In the old calculation the market subtracted
+three paid purchases for every resident before estimating the volume at
+risk of spoilage. Those unable to buy consumed the estimated allowance
+on paper.
+
+### Testing the meal rule
+
+The new rule limits the delegate's offer to one eighth of ready meals before
+sales. It rechecks willingness, presence and remaining stock. This is a
+budget that can displace later sales. It does not guarantee all those meals
+would have spoiled. The delivery still costs stock and requires an eligible
+recipient. Players holding the office can issue `reserve share` or
+`reserve hold`. Changing the delegate ends the instruction.
+
+For each severe onset restore the state 90 days earlier and run 210 days.
+These are selected diagnostic cases after confirmation. The last two
+columns show the actual revised calculation, including the check at sale.
+
+| Seed | Start day | Earlier deaths | Revised deaths | Earlier regional misses | Revised regional misses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 81105 | 4200 | 17 | 0 | 954 | 9 |
+| 81108 | 4163 | 7 | 0 | 519 | 132 |
+| 81111 | 2437 | 10 | 5 | 876 | 528 |
+| 81112 | 2699 | 18 | 0 | 1,123 | 50 |
+| 81114 | 3778 | 25 | 0 | 1,459 | 115 |
+
+Removing discretionary market relief on these snapshots still produced
+73 deaths. Changing only the allowance before rechecking availability
+produced five. The full rule also produced five. None of these controls
+establishes optimal allocation.
+
+In the separate follow-up, 18 histories had fewer missed meals. Greyhaven
+fell from 5,437 to 90 missed portions and Alderwick from 142,538 to 71,070.
+Children still missed 44,154. Of 299 deprivation deaths the counters
+attribute 273 to food, five to water and 21 to both. These are recorded
+injury categories. Earlier illness, labor loss, inability to pay and late
+delivery can contribute to the same death. The meal-offer build included
+the teaching provenance correction as well as the offer change.
+
+
+## Working backward from losses
+
+### Greyhaven · development 53 and 44
+
+On day 17,960 of seed 53, 115 residents had 16,340 market grain and
+2,067 measures in the spring. Both public waterworks were worn out.
+By day 18,004 only 206 spring measures remained. Drinking priority did
+take effect. On day 18,024 the market had 11,873 grain, 132 flour,
+eight fuel and **zero ready meals**. There were 309 missed portions
+and 45 missed drinks. On day 18,032 some water was available again,
+but failing health had taken labor out of the kitchen and fetching
+queue. By day 18,036 Greyhaven was empty. A late inspection of the
+fuller spring would misidentify the start of the collapse.
+
+In the earlier build a resident could issue `conserve`, but a worker
+choosing an ordinary irrigation shift did not weigh that option. Nor
+could someone without a part choose to buy one and repair a well.
+From identical stored conditions, through day 18,110, the results were
+as follows. The collective arms explicitly instructed every available
+adult on the indicated date. No free materials or water were added.
+
+| Response | Start | Residents remaining |
+| --- | ---: | ---: |
+| Ordinary policy in 5ce8f23 | no instruction | 0 |
+| Repair well, cistern or both, or order drinking priority | 17,960 | 0 in each |
+| 58 people turn off discretionary watering | 17,960 | 115 |
+| 59 people do so | 17,998 | 91 |
+| 46 people do so | 18,015 | 0 |
+| No eligible worker for the repairs | 18,032 | 0 |
+| Individual field decisions and maintenance in 27cbcc7 | restore day 17,960 | 115 |
+
+The revised worker sees the spring and number of people. Their concern
+for others, diligence, own stake and crop progress affect how much water
+they are willing to use. Another worker may decide differently. There is
+no seed or outcome condition. Deferring work can lower growth. The
+autonomous replay ended with 28,051 market grain compared with 29,901
+under the early coordinated decision. In seed 44, from day 17,610 to
+17,725, the new decisions left 116 residents and 23,332 grain. The
+earlier run had 62 residents and 26,523 grain. Ending stocks also reflect
+different consumption. They cannot measure yield alone.
+
+### Greyhaven · repaired 51
+
+This town still failed. Linn signed orders on days 17,589 and 17,621.
+Greyhaven ran out of grain on 17,626, with water still in the spring.
+The outside seller had only 1,029 grain at day 17,535. Alderwick had
+28,584 at the same time but its dated offer was capped at 36. A four-day
+dispatch cycle and finite road loads make that very different from
+access to an entire barn. By day 17,652 there were 28 residents and
+97 deprivation deaths. Grain arrived too late. The town emptied two days
+later. This leaves a question about earlier bulk orders and transport
+coordination. The evidence cannot establish unavoidable loss or deliberate
+neglect. The prompt and freight rules still do not support every feasible
+negotiation.
+
+### Alderwick · follow-up
+
+All three severe windows deserve scrutiny. In 81205 and 81209 the towns
+still had 144 and 85 portions on the alert days. Their market balances
+were zero and eight. At 180 days after the alerts the populations were 21
+and 22. Investigate pay, child access and ration priority before attributing
+the losses to anyone refusing help.
+
+Seed 81220 almost escaped the cutoff. Alle prioritized drinking on day
+18,227. Marva finished the cistern eight days later. On day 18,239 the
+market had 13,243 grain, 37 flour and 11 fuel. It had no ready meals or
+water. Alle authorized grain that day. The shortfall was already in
+cooking and drinking. Of 132 residents, 101 remained on day 18,249,
+92 on day 18,250, 54 on day 18,262 and 58 on day 18,429. Deprivation
+deaths reached 78. The published 50-year total of 40 for that seed
+excludes the later 38. The extension stays separate.
+
+Ordering drinking priority on day 18,119 or 18,214 left 42 or 39 people
+by the end of the extension. Coordinated conservation on the same dates
+left 54 or 52. An order on day 18,238 was already active and made no
+difference. Conservation then left 51. A failed search for help does
+not establish that rescue was impossible.
+
+### Century checks
+
+The development, conservation and meal-offer builds used the same five
+seeds, 41–45. The middle build ended with 246 residents. The offer build
+ended with just 69. In that build Greyhaven emptied in all five histories.
+Alderwick emptied in 41, 42 and 45. In 42 the last person in Alderwick
+died out of a very small population with zero recorded deprivation deaths
+in the final window. Treating every empty town as a famine would be wrong.
+In 43 there were 64 living people in generations two through four in
+Alderwick. Four-generation continuity in one town does not establish
+regional resilience.
+
+A further code review found that vacant offices kept emitting weekly
+elections in empty towns. Election totals in the earlier rows include
+empty ballots. Weekly eligibility review continues, but nobody records
+a new ballot while there is neither incumbent nor electorate.
+Repeating all five centuries on `8ed6573` reduced recorded elections
+from 25,533 to 97. The seasonal series, births, deprivation counts,
+intake groups, alerts and first empty days matched in every pair. The
+five endpoints were 0, 0, 64, 5 and 0. Correcting the count did nothing
+to prevent the losses.
+
+The two later revisions changed behavior. After the final complaint
+repair the five regions ended with 54, 0, 37, 24 and 91 people. All five
+lost Greyhaven. Seed 42 lost both towns. Every century had at least one
+month with 20 or more deprivation deaths in a town. None of those results
+settles whether residents had viable alternatives. The next example
+describes the earlier `8ed6573` series.
+
+In seed 43 on day 20,080, Greyhaven had 127 people, 9,231 grain,
+1,458 measures of available water and 26,470 market coins. Bela
+authorized grain purchases on day 20,198. Delia reserved drinking water
+on 20,216. Bela renewed the grain order on 20,230. Ten days later
+the market still held 25,179 coins but no grain or meals. Water was
+gone. The residents missed 339 portions and 54 drinks that day. On
+20,254 there were 215 grain and 552 measures of water again. Thirteen
+people remained, none able to work, and there was no fuel in the market.
+Two days later the town was empty. The 128 deprivation deaths include
+one before this episode. Starting either collective conservation or
+drinking priority on 20,080, 20,212 or 20,240 still left no residents by
+20,300 in all six branches. The evidence leaves earlier trade, processing
+and evacuation options unresolved.
+
+## Private judgment and actual play
+
+### Reliability before volume
+
+All inference used local llama.cpp with Qwen3-4B-Instruct-2507 Q4_K_M.
+No Codex subscription, Claude or paid game provider was used. The first
+40 raw questions returned 40 valid answers. Only 25 were correct. Three
+of ten fixed pairs passed, 17 of 20 reordered states agreed and one pair
+passed all four presentations. The pilot consumed 4,340 input and 280
+output tokens. The full cohort used different quantities and added
+calculated consequences. It cannot isolate the effect of that wording.
+
+The projected manifest digest was
+`f10a3becac1ce6c62ff0b99b44df703d90412bf095ee854c8de33dd471215b4c`.
+All 800 first submissions were valid. 560 were correct. The two orderings
+agreed on all 400 states. Only 80 of 200 pairs passed both evidence states
+in fixed order. The same 80 passed all four presentations. This fails the
+90% changed-fact target despite perfect order agreement. A family includes
+20 variations of the same task. Correlated errors make the aggregate a
+poor prediction for new tasks.
+
+| Objective | Correct out of 80 | Both facts correct out of 20 |
+| --- | ---: | ---: |
+| Delivery before stores run out | 40 | 0 |
+| Purchase while protecting payroll | 40 | 0 |
+| Already delivered supply | 80 | 20 |
+| Safe sale above reserves | 40 | 0 |
+| Reopening of the pass | 40 | 0 |
+| Water for residents before milling | 40 | 0 |
+| Supplier performance | 80 | 20 |
+| Authorized spending | 80 | 20 |
+| No emergency purchase in a quiet interval | 40 | 0 |
+| Carrying capacity | 80 | 20 |
+
+The full test used 96,920 input and 5,600 output tokens. Summed request
+time was 1,484.215 seconds across concurrent workers. Exact receipt reuse
+is keyed by question. The two states share one seed and each presentation
+changes only order within a state. No resampling of an unfavorable answer.
+
+### The local history
+
+The measured autonomous line used seed 42. It began at the first development
+checkpoint. At revision 375, day 11,185, the conservation build reproduced
+the complete prefix including state, receipts and events. Six completed
+answers pending at the pause were reused on resume. All 611 revisions and
+473,468 events subsequently replayed on `27cbcc7` with the model server
+stopped. This is evidence for **that version**. The later meal-offer
+revision received a new one-year pilot and browser play, not a replacement
+50-year local history.
+
+| Day | Living | Submissions | Input tokens | Output tokens | Inference seconds | Run seconds | Journal bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 60 | 5 | 988 | 35 | 4.031 | 4.146 | 135,168 |
+| 30 | 60 | 7 | 1,404 | 49 | 5.632 | 5.896 | 188,416 |
+| 365 | 60 | 10 | 2,004 | 70 | 8.053 | 9.590 | 1,150,976 |
+| 1,825 | 76 | 18 | 3,639 | 126 | 14.502 | 22.197 | 7,741,440 |
+| 18,250 | 102 | 713 | 144,875 | 4,991 | 574.476 | 673.389 | 188,370,944 |
+
+The five-year projection was about 281 seconds after adjusting for
+population. That was optimistic. The final time still fell well under
+12 hours. Run seconds are the ledger's accumulated frame time, excluding
+the operator pause, separate replays and uncommitted partial-frame time.
+There were no unpriced, failed or pending submissions. The last process
+reported peak RSS of 98,756 KiB. GPU memory and utilization were not
+sampled consistently. The earlier history used 343,983 tokens and 1,405.953
+computation seconds. Trial costs and pilot calls are separate from the
+149,866 tokens for this history.
+
+The daily replay found 358 private decisions on 15,887 days without a
+missed portion or drink and 355 on 2,363 days with at least one miss.
+Those are 0.42 and 2.67 per thousand adult-days respectively, counting
+adults and elders. This is a broad shortage marker. A traveler missing a
+meal can qualify an otherwise ordinary day. Wills appeared in 81 calls
+and were selected five times. Earlier they appeared in 1,448 of 1,695
+calls. Even after deferring unchanged estate choices, repetitive decisions
+remain. The sample of 200 private choices included 37 people and 172
+decisions to keep a routine. The same person had made the same selection
+from the same options in 164 cases. Options alone cannot establish
+identical evidence. The other 200 sampled contested choices included 73
+people, 168 policy decisions and 32 deliberations. Eight records overlap
+the private sample. Direct effects by the same person were recorded in
+169 of those 200 cases. No independent blind preference score is claimed.
+
+### Cooperation and inheritance
+
+The local line ended with Greyhaven at 79 people, Alderwick at 23, 34
+deprivation deaths, 10,966 missed portions and 53 missed drinks.
+Among assistance events with one identified recipient, 184,675 involved
+the same household. Only 2,469 crossed households, involving nine home
+labels, 81 directed pairs and 66 repeat pairs. No reversed pair met the
+strict measure of a return after at least 91 days since the last opposite
+transfer. The local line recorded 1,158 appeals and 1,154 unmet events.
+Do not interpret all aid as a response to a request. These counts expose
+thin cooperation outside households, especially when help must arrive
+through a particular person.
+
+In a separate controlled repeat, Alys asked Ruan for water. Timely help
+increased trust by nine. A silent default cost 23 points. Explaining the
+delay and missing the extension cost one. After recovery, at the same
+means and thirst on day eight, only the timely branch chose Ruan over
+Mira. Removing only the directed bond restored Mira as the preferred
+contact. This tests memory under an authored initial experience.
+
+Three disjoint source trails survived a read-only, checksum-verified audit.
+
+- Wren taught Arsa hauling on day 5,173. Arsa later taught Edle on day
+  11,832. Each learner reached level one. The evidence links two lessons,
+  but does not establish that Wren alone made the second lesson possible.
+- Alys gave birth to Torle on day 541. Torle's family continued through
+  Evan, born on day 7,402. Effie taught Evan to bake on day 11,782. The
+  teaching record identifies Effie independently of ancestry.
+- Belin inherited a single coin from Corin on day 9,296 and taught Lioen
+  trade on day 13,818. There is no evidence the coin paid for the lesson.
+
+The audit excluded event 112878. A second event about a method appeared
+between Tamin's skill gain and its summary. The latter pointed only to
+the method. The updated engine records both, with a regression exercising
+one lesson that grants both benefits. Longer transmission of duties,
+corrected rumors and the effect of losing a particular family record are
+still unproven.
+
+### What a player could do
+
+See the [branch study](adapt-play.md) and [screened cases](adapt-play-register.csv).
+The same twelve cases and 48 policy branches repeated on `0b59506`,
+`47bd359` and `2791b61`. The difference counts at every horizon matched
+the earlier table, including 8 of 11 timely responses versus routine at
+one year. The updated local browser runs used `0b59506` on a fresh day 365. Kestrel
+and Bess each reached turn 100 and replayed revision 101 with the server
+off. Both saw scheduled work take two hours and yield two portions.
+There were 11 and 16 blocked attempts and 10 and nine distinct spoken
+answers. Two hundred browser turns required 20 new submissions, 3,157
+input and 374 output tokens. These were automated journeys. A human
+assessment and natural entries during migration, shortages and contested
+authority are outstanding.
+
+The first 40 work and request conversations matched both factual probes
+without disclosing the hidden request. A further 40 conversations across
+ten subjects paired open speech with a question tied to a record. 32 of
+40 second responses supplied the expected fact. Eight declined or sought
+clarification. No private test balance escaped. Open speech falsely claimed
+authority over prices, invented a teacher and suggested drinking from tide
+pools. The experiment did not validate those statements or change the
+ledger. Four initial first questions accidentally invoked recall. The
+corrected run reused the other 72 exact receipts. Total including those
+eight superseded submissions was 88 calls and 14,586 tokens. The final
+80 calls alone used 12,083 input and 1,109 output tokens.
+
+## Reviewing a loss
+
+In the private inspector, open **Timeline**, then select a death. Follow
+**Causes** for recorded links. **Before the death** separately groups the
+last 30 days of personal warnings and constraints, decisions and requests,
+and local supply orders. Each entry links to the original record, its
+witnesses and its effects. The display flags a partial window if 4,096
+earlier events are insufficient. A missing decision is never evidence of
+refusal. These summaries identify places to branch. They cannot establish
+which alternatives would have worked.
+
+The new view read all 34 deprivation deaths in the saved local run. Every
+window showed warnings and individual actions or requests, none reached
+the limit, and none included one of the listed town supply orders. This
+last observation covers the selected event kinds only. It cannot establish
+the absence of routine trade, aid or earlier orders.
+
+### Did Tove have a way out?
+
+The first recorded local deprivation death belongs to Tove in Alderwick.
+The first warning in the last month occurs on day 2,550. An appeal to
+Harri went unmet. Fenn declined lodging. Tove recovered on day 2,561,
+then ran short again four days later. Tove asked Harri for two portions.
+The request expired. Two private decisions passed over relief, then Tove
+supported Clare’s claim. The loss is event 34911 on day 2,571.
+
+The alternatives study restores the original local history just before
+a chosen deliberation. Check the prefix and the original receipt. Try
+each option once and run **all** continuations with the same offline
+policy for 90 days, including the recorded choice. The policy may change
+later actions. These are comparisons of the first move under one shared
+continuation, separate from the original local history.
+
+| Event | Day | Death day if routine | If taking a meal from Hal | If asking for relief |
+| --- | ---: | ---: | ---: | ---: |
+| 34284 | 2,552 | 2,597 | 2,600 | 2,597 |
+| 34734 | 2,566 | 2,572 | 2,572 | 2,572 |
+| 34801 | 2,568 | 2,572 | 2,572 | 2,572 |
+| 34847 | 2,569 | 2,571 | 2,572 | unavailable |
+
+Two of the alternate petitions produced a recorded hearing result.
+Hugh reported that the treasury could not cover either request. The
+third had no linked hearing result. One stolen meal could buy a day
+or three. None of these eleven continuations kept Tove alive for 90 days.
+This makes a poor choice an incomplete explanation. It leaves earlier
+access to care, outside help and the possibility of leaving open.
+
+The next engineering change addresses two paths found in that review.
+After an unanswered private request for food or water, a resident in
+danger can approach another trusted contact or the market the next day.
+An unanswered request alone does not lower trust. A petitioner who heard
+that cash relief was unfunded can seek food directly and reconsider
+cash after the next weekly levy boundary. Explicit player requests keep
+their named recipient. These choices use the person's recent memories.
+They do not reveal another person's inventory or a treasury balance.
+
+### The effect of changing who gets asked
+
+Across the same twenty histories, appeals resolved in full rose from
+129 of 13,097 to 182 of 14,108. These include requests for goods other
+than food. This is still very little direct help. Relative to the earlier
+meal offers, deprivation deaths fell in eight histories, rose in nine
+and stayed unchanged in three. Missed portions increased in twelve.
+The change made another avenue of help possible. It did not establish
+a general survival benefit. In the century repeat Greyhaven still emptied
+five times and Alderwick twice.
+
+There was another surprise. Petitions almost doubled from 19,709 to
+38,743. On seed 81215 there were 10,330 petitions, including 9,938
+complaints and just 210 for relief. On seed 81219 there were 4,342
+petitions, including 4,076 complaints and 61 for relief. The exact
+mixture of personal experiences diverged. It would be misleading to
+interpret a high petition count as widespread initiative.
+
+Reviewing `plans.alternatives` and `politics.hearing` showed that the
+same suspicion could cause repeated complaints, votes and detention.
+A hearing could even draw on an uninvolved resident's private knowledge.
+The final change requires evidence held by a supporter and a present
+respondent to impose detention. A decided incident stays in memory but
+cannot support another sentence. A separately witnessed incident can
+reopen the matter. Explicit detention by an authorized official also
+records the source. The focused tests exercise both successful and
+unsuccessful votes, duplicated evidence, reloading and a fresh offense.
+
+### Rerunning the complaint cases
+
+With the same inputs on `2791b61`, complaints fell to 25 in 81215 and
+seven in 81219. Separate reconstructions of both previous histories matched
+their saved digests. The trial observer now joins each petition to its
+active hearing by event number and classifies the actual subject. On
+the latest twenty histories, 6,261 petitions included 3,671 about roads,
+2,010 for relief, 258 for water, 175 complaints, 62 leases, 59 nominations
+of a delegate, 20 pasture claims and six grain petitions.
+
+Relative to `47bd359`, eleven histories had fewer deprivation deaths,
+five were even and four got worse. Compared to the earlier `27cbcc7`
+on those twenty seeds, eighteen improved and two got worse. The latter
+two were 81203 and 81205, both with four additional deaths. None of the
+forty towns emptied within fifty years. The histories diverge over time.
+These are development comparisons with multiple interacting changes.
+The original confirmation result stands.
+
+The latest build had 11,503 appeals and 174 recorded resolutions. Market
+relief and ordinary household transfers can happen outside that route.
+Of 60,313 missed portions, 60,155 were in Alderwick and 39,233 were missed
+by children under twelve. Of the 247 deprivation deaths, 238 were classified
+as food, five as water and four as mixed. Access to food for dependents is
+a higher priority than further model tuning.
+
+In the final three severe histories the first alert was in Alderwick.
+On that day, food was still available for sale. Each town recorded
+both unaffordability and inability to work among its residents missing
+meals. The next table uses closing market balances.
+Each replay started at founding and reported from 45 days before
+the first alert through 180 days after it.
+
+| Seed | Alert day | People | Meals still for sale | Portions missed | Missed drinks | Market coins | People 180 days later |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 81205 | 2,844 | 32 | 79 | 21 | 0 | 7 | 23 |
+| 81208 | 4,005 | 26 | 113 | 14 | 2 | 1 | 22 |
+| 81209 | 3,731 | 25 | 61 | 6 | 0 | 0 | 24 |
+
+All three towns already had missed meals at the start of the window.
+In 81208 two people also lacked a willing water carrier. A count of
+water in storage misses this constraint. The next useful comparison
+starts before the first loss of working capacity. Hold the food and
+water fixed, trace the household's claim to each portion and compare
+actual work, payment and distribution options. There is no evidence here
+that those who could have helped knowingly withheld food.
+
+### Current limits
+
+The tests expose useful differences between a skipped opportunity,
+a choice and a failed intervention. They do not reconstruct every feasible
+combination of transport, credit, care and household consent. Negotiated
+joint purchasing, broader emergency powers and life beyond the region
+remain limited. The model has no passing evidence for major judgments
+and open dialogue. No blind preference review or human play trial was
+performed. Neither of the last two policy changes received another
+50-year local inference run. Keep the original model measurements tied
+to their tested builds.
+
+## Repeat the experiments
+
+Use the scripts from this report in `v4/` with the corresponding engine
+and rules for each arm. Use the [audit instructions](community-engineering-audit.md)
+for the six historical crisis controls. The short commands below check
+fresh seed 42 on days 1, 33, 91, 365 and 1,825, eight freight conditions
+and eight grain scenarios. They run without a model. In the final short controls 60 people survived
+all eight 33-day freight cases with no missed meals. All eight grain cases
+also had zero misses, including the wait control. These cases test order
+paths and accounting. They provide no evidence that an emergency order
+was needed. Unforced seed 42 had four missed portions at both one year
+and five years. There were 77 residents and no deprivation deaths at
+five years.
+
+```sh
+set -eu
+out=$(mktemp -d)
+export PYTHONPATH=src
+py=.venv/bin/python
+"$py" scripts/community_trials.py quick
+"$py" scripts/community_trials.py freight
+"$py" scripts/community_grain.py
+for rev in a447bdc 5ce8f23 27cbcc7 0b59506 8ed6573 47bd359 2791b61
+do
+    mkdir "$out/$rev"
+    git archive "$rev" src rules | tar -x -C "$out/$rev"
+done
+```
+
+The following commands are long runs. Reduce the worker count to suit
+the machine. Each input has a separate process. Preserve failed rows.
+There are 200 fifty-year and 30 century rows, including repeat conditions.
+
+```sh
+while read -r rev mode arm
+do
+    PYTHONPATH="$out/$rev/src" "$py" scripts/community_trials.py "$mode" --workers 16 > "$out/$arm"
+done <<'ARMS'
+a447bdc development baseline
+a447bdc imposed imposed
+a447bdc confirmation confirm-base
+5ce8f23 development development
+5ce8f23 century century
+27cbcc7 development repaired
+27cbcc7 century continuity
+27cbcc7 confirmation confirmation
+27cbcc7 followup offer-base
+0b59506 followup offer
+0b59506 century offer-century
+8ed6573 century checked-century
+47bd359 followup redirect
+47bd359 century redirect-century
+2791b61 followup verdict
+2791b61 century verdict-century
+ARMS
+"$py" scripts/community_panel.py "$out" --out "$out"
+while read -r rev arm
+do
+    PYTHONPATH="$out/$rev/src" "$py" scripts/community_exposure.py "$out" "$arm"
+done <<'PAIRS'
+a447bdc baseline
+a447bdc confirm-base
+27cbcc7 repaired
+27cbcc7 confirmation
+PAIRS
+"$py" scripts/community_exposure.py "$out" compare --out "$out"
+```
+
+For a smaller diagnostic, follow a single town through a collapse. Save a
+private working copy on day 17,960. Compare the ordinary outcome to an
+intervention after another 38 days. For the century case use `8ed6573`,
+seed 43 and days 20,080 through 20,300 with a new cache. The day on a
+restored command is the intervention date.
+
+```sh
+PYTHONPATH="$out/5ce8f23/src" "$py" scripts/community_crisis.py 53 17960 18110 --cache "$out/day"
+PYTHONPATH="$out/5ce8f23/src" "$py" scripts/community_crisis.py 53 17998 18110 --restore "$out/day" --fix conserve
+"$py" scripts/community_reliability.py --projected --check --out "$out/records"
+```
+
+For the final Alderwick windows, run the same crisis script on `2791b61`
+with `--town Alderwick` and the seed, start and end values `81205 2799 3024`,
+`81208 3960 4185` and `81209 3686 3911`. The trial rows have a `petitions`
+map for counts by subject. The last command above only verifies the
+question manifest. With the
+[local server](../communities-play.md) running, use `--pilot` alone with
+`--out` for the raw pilot, then `--projected` without `--check` for the
+800 submissions. Use `scripts/community_encounters.py --observed` and
+`scripts/community_testimony.py` with separate private `--out` paths for
+dialogue. No subscription service is involved.
+
+For a new local history, set `PYTHONPATH="$out/27cbcc7/src"` for the
+measured engine. Start with the first command below. Repeat with absolute
+targets 30, 365 and 1825, reviewing usage between stages. Only increase
+to 18250 after the pilot, population and twelve-hour forecast checks.
+Stop the model server before the remaining read-only checks. The original
+receipts and database stay private. A new inference run can differ from
+the measured one. The [branch study](adapt-play.md) gives the play commands.
+
+```sh
+export PYTHONPATH="$out/27cbcc7/src"
+"$py" scripts/community_trials.py history --home "$out/world" --line adapt-42 --days 1
+# After completing the intended stages, with the server stopped
+"$py" scripts/community_observations.py --home "$out/world" --line adapt-42
+"$py" scripts/community_audit.py --home "$out/world" --line adapt-42 --count 200
+"$py" scripts/community_audit.py --home "$out/world" --line adapt-42 --count 200 --mode deliberation
+"$py" scripts/community_lineage.py --home "$out/world" --line adapt-42
+# Set event to a personal deliberation number inside a frame in this line.
+# The measured history used 34284, 34734, 34801 and 34847 in separate calls.
+if test -n "${event:-}"
+then
+    "$py" scripts/community_alternatives.py --home "$out/world" --line adapt-42 --event "$event"
+fi
+export PYTHONPATH=src
+```
+
+## Verification
+
+The final engine at `2791b61` passed `make ci` from `v4/` with 399 tests
+and 96.25% Python coverage, the browser trials and the soak and replay
+checks. The final reporting scripts passed Ruff and strict mypy. Rebuilding
+the five CSVs and four seasonal plots from the trial files matched the
+published outputs byte for byte. The panel contains all 230 rows. A separate
+empty-directory test returned a failure with all 230 inputs marked missing.
+Rebuilding the reports from retained measurements is separate from running
+the simulations again.

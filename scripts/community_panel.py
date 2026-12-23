@@ -9,16 +9,31 @@ from pathlib import Path
 from pydantic import BaseModel
 
 TOWNS = ("Greyhaven", "Alderwick")
-ARMS = (
-    "baseline",
-    "imposed",
-    "development",
-    "repaired",
-    "century",
-    "continuity",
-    "confirm-base",
-    "confirmation",
-)
+ARMS = {
+    "baseline": "development",
+    "imposed": "imposed",
+    "development": "development",
+    "repaired": "development",
+    "century": "century",
+    "continuity": "century",
+    "confirm-base": "confirmation",
+    "confirmation": "confirmation",
+    "offer-base": "followup",
+    "offer": "followup",
+    "offer-century": "century",
+    "checked-century": "century",
+    "redirect": "followup",
+    "redirect-century": "century",
+    "verdict": "followup",
+    "verdict-century": "century",
+}
+SEEDS = {
+    "development": range(41, 61),
+    "imposed": range(41, 61),
+    "century": range(41, 46),
+    "confirmation": range(81101, 81121),
+    "followup": range(81201, 81221),
+}
 
 
 class Intake(BaseModel):
@@ -33,7 +48,7 @@ class Intake(BaseModel):
 
 class Trial(BaseModel):
     seed: int
-    label: str
+    label: str = ""
     days: int = 0
     day: int = 0
     error: str = ""
@@ -61,13 +76,15 @@ class Trial(BaseModel):
     journeys: int = 0
     tenure: int = 0
     unions: int = 0
+    sources: dict[str, int] = {}
 
     def row(self, arm: str) -> list[str | int | None]:
         info: list[str | int | None] = [arm, self.seed, self.days or self.day, self.error]
         if self.error:
             return info
         assert self.mode == "policy" and self.towns == 2
-        assert self.days == (36500 if arm in {"continuity", "century"} else 18250)
+        assert self.label == ARMS[arm]
+        assert self.days == (36500 if self.label == "century" else 18250)
         assert len(self.seasonal) == 4 * self.days // 365
         if self.cohorts:
             assert sum(self.causes.values()) == self.hunger_deaths
@@ -109,13 +126,10 @@ class Trial(BaseModel):
 
 
 def read(folder: Path, arm: str) -> list[Trial]:
-    seeds = (
-        range(81101, 81121)
-        if arm.startswith("confirm")
-        else range(41, 46 if arm in {"century", "continuity"} else 61)
-    )
+    seeds = SEEDS[ARMS[arm]]
     result: dict[int, Trial] = {}
-    for line in (folder / arm).read_text().splitlines():
+    path = folder / arm
+    for line in path.read_text().splitlines() if path.exists() else ():
         trial = Trial.model_validate_json(line)
         if trial.seed not in seeds or trial.seed in result:
             raise ValueError(f"Unregistered or duplicate seed {trial.seed} in {arm}")
@@ -123,18 +137,17 @@ def read(folder: Path, arm: str) -> list[Trial]:
     return [result.get(seed, Trial(seed=seed, label=arm, error="missing")) for seed in seeds]
 
 
-def plot(panel: dict[str, list[Trial]]) -> str:
-    series = ("confirm-base", "confirmation")
+def plot(panel: dict[str, list[Trial]], series: tuple[str, str], caption: str) -> str:
     cap = max([30] + [max(r[1:3]) for arm in series for t in panel[arm] for r in t.seasonal])
     top = ((cap + 19) // 20) * 20
     out = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1190 1090" role="img" aria-labelledby="title desc">',
         '<title id="title">Fifty years in two settlements</title>',
-        '<desc id="desc">Twenty matched histories with four observations each year. Each panel pairs the original above the revised history.</desc>',
+        f'<desc id="desc">Twenty matched histories with four observations each year. {caption}.</desc>',
         '<rect width="1190" height="1090" fill="#fbf8f0"/>',
         '<g font-family="system-ui,sans-serif" fill="#203331">',
         '<text font-size="32" font-weight="650" x="32" y="49">Fifty years in two settlements</text>',
-        f'<text font-size="16" x="32" y="81">Seasonal population · 0 to {top} residents · Original above, revised below</text>',
+        f'<text font-size="16" x="32" y="81">Seasonal population · 0 to {top} residents · {caption}</text>',
         '<text x="896" y="81" font-size="17" fill="#006a72">Greyhaven</text><text x="1020" y="81" font-size="17" fill="#a84427">Alderwick</text>',
     ]
     for i, pair in enumerate(zip(*(panel[arm] for arm in series), strict=True)):
@@ -173,10 +186,24 @@ def main() -> None:
         (args.out / "adaptation-panel.csv").open("w") as f,
         (args.out / "adaptation-exposure.csv").open("w") as g,
         (args.out / "adaptation-alerts.csv").open("w") as h,
+        (args.out / "adaptation-participation.csv").open("w") as participation,
     ):
         out = csv.writer(f, lineterminator="\n")
         groups = csv.writer(g, lineterminator="\n")
         alerts = csv.writer(h, lineterminator="\n")
+        participation_rows = csv.writer(participation, lineterminator="\n")
+        kinds = (
+            "appeal",
+            "unmet",
+            "resolved",
+            "assistance",
+            "refusal",
+            "petition",
+            "hearing",
+            "ballot",
+            "justice",
+        )
+        participation_rows.writerow(["arm", "seed", *kinds])
         columns = "arm seed days error living greyhaven alderwick births deaths deprivation food water mixed unknown missed required missed_drinks resident_days away_days greyhaven_empty alderwick_empty peak_rolling peak_fixed severe_onsets apprenticeships relocations elections unions digest".split()
         out.writerow(columns)
         groups.writerow(
@@ -196,6 +223,10 @@ def main() -> None:
                 row = trial.row(arm)
                 assert trial.error or len(row) == len(columns)
                 out.writerow(row + [None] * (len(columns) - len(row)))
+                if not trial.error:
+                    participation_rows.writerow(
+                        [arm, trial.seed, *[trial.sources.get(k, 0) for k in kinds]]
+                    )
                 for a in trial.alerts:
                     alerts.writerow(
                         [
@@ -204,8 +235,6 @@ def main() -> None:
                             *[a.get(k) for k in ("town", "day", "kind", "start", "end", "deaths")],
                         ]
                     )
-                if arm not in {"confirmation", "repaired", "continuity"}:
-                    continue
                 for key, v in sorted(trial.cohorts.items()):
                     if not key.startswith("person:"):
                         groups.writerow(
@@ -219,7 +248,13 @@ def main() -> None:
                                 round(v.missed_drinks * 1000 / v.days, 3),
                             ]
                         )
-    (args.out / "adaptation-seasonal.svg").write_text(plot(panel))
+    for file, series, caption in (
+        ("seasonal", ("confirm-base", "confirmation"), "Original above, revised below"),
+        ("meals", ("offer-base", "offer"), "Earlier allowance above, perishable meal offers below"),
+        ("requests", ("offer", "redirect"), "Meal offers above, revised requests below"),
+        ("verdicts", ("redirect", "verdict"), "Before case review above, corrected hearings below"),
+    ):
+        (args.out / f"adaptation-{file}.svg").write_text(plot(panel, series, caption))
     if any(trial.error for rows in panel.values() for trial in rows):
         raise SystemExit("Incomplete rows retained")
 

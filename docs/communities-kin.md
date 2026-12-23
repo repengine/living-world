@@ -28,6 +28,13 @@ Private bonds track trust, affection, familiarity, respect, resentment, gratitud
 
 Alys can offer to cook together when she has grain and lacks a way to eat. Her decision uses her own supplies, public food availability, the price she faces, access to pooled provisions, her hunger and her remembered ties. She cannot inspect Ruan's purse to predict his response. He weighs his own need against his feelings about her. The project draws from both people only when they are present and both have contributed. The ordinary hearth recipe produces the meal. Two contributions point back to one agreement. Neither participant automatically forgives the other.
 
+If a named neighbor cannot supply food or water, the resident remembers
+whom they asked. When the need is urgent, they can try a second person or
+ask publicly the next day. Someone who has heard that their cash claim
+went unfunded can seek a meal directly. They will reconsider the cash
+claim after the next weekly levy. The treasury can still be empty.
+Silence alone does not damage trust. A broken commitment can.
+
 Reports preserve the speaker, original evidence, individual confidence and subsequent transmissions. A listener can act on a false claim. The claim has no authority over physical facts. A withdrawal travels through actual conversations. Private memory summaries retain ten recent experiences, twenty milestones and eight active reports. The journal keeps the underlying events and their causes.
 
 ## What passes between generations

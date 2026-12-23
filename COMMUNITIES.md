@@ -18,7 +18,15 @@ and reports below. Start a fresh history with the current code.
 The [adaptation and decision plan](ADAPTATION.md) continues phase 4.
 It prioritizes the actions people have available under pressure, then measures how
 they choose between them. Kingdom-scale work awaits that evidence.
-See the [preliminary engineering audit](docs/acceptance/community-engineering-audit.md) for the failure cases.
+See the [engineering audit](docs/acceptance/community-engineering-audit.md)
+and [adaptation results](docs/acceptance/adaptation.md). Residents now
+trade independently of private gifts, seek water or relief, limit irrigation,
+repair shared works and contest appointments. An unanswered request can
+change whom a person asks next. A settled incident cannot repeatedly
+justify detention. The latest 20 development histories had 247 deprivation
+deaths, compared with 541 before the meal, request and judgment changes.
+Two histories got worse. Greyhaven emptied in all five century trials.
+Model judgment and open conversation remain unreliable. Keep E4 active.
 
 - [Results and limits of the 50-year run](docs/acceptance/communities.md)
 - [Three generational traces](docs/acceptance/community-lineage.md)
