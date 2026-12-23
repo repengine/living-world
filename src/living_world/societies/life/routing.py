@@ -69,6 +69,16 @@ class Job(Task):
         )
         if checked != a.model_copy(update={"samples": []}):
             raise Invalid("Unexpected provider authority")
+        if a.samples:
+            if len(a.samples) > 2 or self.decide(a.samples[-1].text) != checked:
+                raise Invalid("Decision differs from its recorded reply")
+            if len(a.samples) == 2:
+                try:
+                    self.decide(a.samples[0].text)
+                except ValidationError:
+                    pass
+                else:
+                    raise Invalid("Cannot replace a valid first decision")
         return a
 
 

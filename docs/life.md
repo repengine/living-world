@@ -72,8 +72,19 @@ All player forms require same-origin submission and the current revision.
   a question or leave something unanswered. A specific invitation is available as
   an action such as `invite Bess to Yard in 3 hours` with Bess selected.
   Both parties need the same terms. A warm sentence alone cannot create an appointment.
-- **Inquiry** shows local circumstances, plans, remembered claims or possessions
-  without advancing the clock. **Wait** advances a relative number of hours.
+  A question at the end of your answer can reopen the conversation. You can also
+  select a listener and use **Action** to offer a meeting here. For example, enter
+  `offer 1 food for 2 coins in 3 hours: Shall I bring you supper?`,
+  `offer lesson repair in 2 hours: Come see how I fit the joint.` or
+  `offer loan 3 coins in 1 hour: Could you use a little help?` The price covers
+  the whole lot. Check your calendar and choose the meeting when it comes due.
+  Acceptance alone transfers nothing. Read or copy an accessible page with
+  `read TITLE` or `copy TITLE as NEW TITLE`. To send a letter, use
+  `write to NAME: your message` with a known correspondent.
+- **Inquiry** shows local circumstances, contacts, skills, destinations, plans,
+  remembered claims or possessions without advancing the clock.
+  **Wait** advances a relative number of hours. It stops on the first new danger
+  warning so you can respond. Waiting again can carry the danger through to death.
   `schedule study at 19` changes the daily calendar. `authorize routines` lets familiar
   behavior run while you are away. `revoke routines` restores manual control.
 - **Direction** records a present intention, mood or compatible withdrawal. Examples
@@ -103,6 +114,9 @@ binds the command, model inputs through their fingerprints, accepted answers,
 dated events, causal edges and resulting state digest. Every fourth frame and
 every command boundary include a compressed snapshot. Partial work is separate.
 The same resolver receives recorded replies during verification, without a model.
+For a recorded local sample, verification checks that the final response matches
+the decision and any discarded first response actually failed validation.
+Reports include inherited history in `usage` and just this branch in `branch_usage`.
 The D-series model identity includes the inference build, quantization digest and
 decoder revision. Sampling seeds use the actor, time, world seed and frozen view.
 Daily weather and contested claims have distinct seeded streams. The player and

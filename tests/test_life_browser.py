@@ -45,6 +45,7 @@ def test_spoilers_and_stale_forms(tmp_path: Path) -> None:
         "Decisions",
         "Usage",
         "Viewpoint",
+        "Choices",
         "Skills",
         "Objects",
         "Needs",
@@ -101,6 +102,7 @@ def test_visible_branch_and_succession(tmp_path: Path) -> None:
     a.start("start", opening())
     a.enter("start", "resident", actor="Ruan")
     a.run("resident", Command(kind="action", text="schedule study at 15"))
+    a.run("resident", Command(kind="wait", until=6 * 86400))
     rev, w = a.run("resident", Command(kind="wait", until=6 * 86400))
     assert not w.people["Ruan"].alive
     client = TestClient(player(a, "resident"))

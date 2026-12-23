@@ -104,6 +104,10 @@ def test_scope_provenance_and_provider_guard() -> None:
     answer = provider(local)(t)
     assert isinstance(answer, Answer) and len(answer.samples) == 2
     assert t.parse(answer.model_dump_json()) == answer
+    with pytest.raises(Invalid, match="differs"):
+        t.parse(answer.model_copy(update={"speech": "Something else."}).model_dump_json())
+    with pytest.raises(Invalid, match="replace"):
+        t.parse(answer.model_copy(update={"samples": answer.samples[1:] * 2}).model_dump_json())
     with pytest.raises(Invalid):
         t.parse(answer.model_copy(update={"give": 5}).model_dump_json())
     w.routes["Adjudicator"] = REMOTE
@@ -163,6 +167,12 @@ def test_player_absence_and_mortality(tmp_path: Path) -> None:
     _, w = db.run("visitor", Command(kind="wait", until=DAY))
     assert w.people["June"].alive and not w.lives["June"].household
     assert db.replay("visitor") == 6
+    warning, at_risk = db.run("native", Command(kind="wait", until=6 * DAY))
+    assert at_risk.people["Ruan"].alive and "risks death" in play.scene(at_risk)
+    db.fork("native", "protected", warning)
+    db.run("protected", Command(kind="action", text="authorize routines"))
+    _, protected = db.run("protected", Command(kind="wait", until=6 * DAY))
+    assert protected.people["Ruan"].alive and protected.at == 6 * DAY
     _, w = db.run("native", Command(kind="wait", until=6 * DAY))
     assert not w.people["Ruan"].alive and w.at < 6 * DAY
     assert "Ruan" in w.material.estates
@@ -254,3 +264,40 @@ def test_private_speaker_projection_and_player_contact() -> None:
     assert "ended" in play.scene(w)
     with pytest.raises(Invalid):
         c.step(Command(kind="inquiry", text="inventory"))
+
+
+def test_player_offers_and_access_to_contact_history() -> None:
+    w = routed()
+    c = Clock(w, private)
+    c.step(Command(kind="enter", actor="Kit"))
+    assert "Lark cottage" in play.inquiry(w, "places")
+    assert "Slip house" not in play.inquiry(w, "places")
+    assert "fish" in play.inquiry(w, "skills")
+    assert "Ewan" in play.inquiry(w, "contacts")
+    for text in (
+        "offer 1 food for 2 coins in 3 hours: Would supper help?",
+        "offer loan 2 coins in 3 hours: Could this see you through?",
+        "offer lesson fish in 3 hours: Shall I teach you to splice a line?",
+    ):
+        a, owner = play.direct(w, text, "Ewan")
+        assert owner == "social" and a.kind == "propose" and a.due == 3 * H
+        assert a.text.endswith("?") and a.target == "Ewan"
+    for terms in (
+        "1 loan for 0 coins",
+        "loan 99 coins",
+        "0 food for 2 coins",
+        "lesson moonlight",
+        "nothing",
+    ):
+        with pytest.raises(Invalid):
+            play.direct(w, f"offer {terms} in 2 hours: Would that work?", "Ewan")
+    with pytest.raises(Invalid):
+        play.direct(w, "offer food", "Ewan")
+    c.step(
+        Command(
+            kind="action", target="Ewan", text="offer 1 food for 2 coins in 3 hours: Would supper help?"
+        )
+    )
+    assert any(e.kind == "propose" and "trade food" in e.text for e in c.events)
+    assert w.people["Kit"].food == 5 and w.people["Kit"].coins == 17
+    assert "Kit" not in w.consulted

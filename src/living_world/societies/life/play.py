@@ -5,7 +5,7 @@ import re
 from ...domain import DAY, Invalid
 from ..model import Command
 from ..region.state import H
-from . import activities, knowledge, social
+from . import activities, assets, economy, knowledge, social
 from .contracts import Intention, Opportunity
 from .engine import Clock, choices, resolve
 from .routing import SPEAK, describe
@@ -21,10 +21,30 @@ def scene(w: World) -> str:
         return "This story has ended."
     if not p.alive:
         return "You have died. End this story, branch earlier or continue as a living resident."
+    hazard = next((m.text for m in reversed(p.recent) if m.event == w.minds[n].danger), "")
     if p.destination:
-        return f"You are on the way to {p.destination}."
+        return f"You are on the way to {p.destination}. {hazard}".strip()
     present = social.present(w, n)
-    people = "Here with you are " + ", ".join(present) + "." if present else "You are alone here."
+    company = []
+    for other in present:
+        person = w.people[other]
+        busy = person.current
+        what = {
+            "work": "working",
+            "study": "studying",
+            "eat": "eating",
+            "chores": "doing chores",
+            "repair": "making repairs",
+            "draw": "drawing",
+            "wash": "washing up",
+            "gather": "keeping company",
+            "rest": "resting",
+            "practice": "practising",
+            "perform": "performing",
+            "meet": "meeting someone",
+        }.get(busy, "")
+        company.append(other + (" is " + what if what else " is here"))
+    people = ". ".join(company) + "." if company else "You are alone here."
     facts = " ".join(
         f"{x.about} · {x.claim}."
         for x in w.beliefs[n]
@@ -36,6 +56,7 @@ def scene(w: World) -> str:
         for x in (
             f"You are at {p.place} in {w.sites[p.place]}. The weather is {w.weather[w.sites[p.place]]}.",
             people,
+            hazard,
             facts,
             occupation,
         )
@@ -47,6 +68,34 @@ def inquiry(w: World, text: str) -> str:
     n = w.player
     p = w.people[n]
     words = text.casefold()
+    if any(k in words for k in ("destination", "where can", "places", "route")):
+        known = (w.sites.keys() - w.homes.keys()) | {p.place, p.home}
+        return " · ".join(
+            f"{town} ({', '.join(sorted(k for k in known if w.sites[k] == town))})"
+            for town in sorted(set(w.sites.values()))
+        )
+    if any(k in words for k in ("skill", "teach", "technique")):
+        return (
+            " · ".join(
+                f"{domain} ({', '.join(sorted(s.techniques)) or 'no known techniques'})"
+                for domain, s in sorted(w.material.skills[n].items())
+            )
+            or "You have yet to learn a trade."
+        )
+    if any(k in words for k in ("friend", "acquaintance", "trust", "contact")):
+        contacts = set(p.ties) | w.social.bonds.get(n, {}).keys()
+        lines = []
+        for other in sorted(contacts):
+            b = social.impression(w, n, other)
+            parts = [p.ties.get(other, "acquaintance")]
+            if b.shared:
+                parts.append(f"{b.shared} activities together")
+            if b.resentment:
+                parts.append("you still feel let down")
+            elif b.trust > 0:
+                parts.append("you have reason to trust them")
+            lines.append(f"{other} ({', '.join(parts)})")
+        return " · ".join(lines) or "You have no established contacts here."
     if any(k in words for k in ("inventory", "carry", "own", "purse", "food")):
         items = ", ".join(f"{qty} {key}" for key, qty in sorted(w.inventories[n].items()) if qty)
         return f"You have {p.coins} coins and {p.food} meals." + (
@@ -58,6 +107,11 @@ def inquiry(w: World, text: str) -> str:
             plans.insert(0, p.plan)
         plans.extend(describe(a.terms) for a in social.appointments(w, n))
         return " · ".join(plans) or "There are no outstanding arrangements."
+    if any(k in words for k in ("papers", "documents", "records", "pages")):
+        return (
+            " · ".join(f"{page.title}, signed {page.attributed}" for page in knowledge.visible(w, n))
+            or "You see no accessible records."
+        )
     if any(k in words for k in ("remember", "heard", "know", "believe")):
         return knowledge.context(w, n) or "You have no recent evidence."
     return scene(w)
@@ -119,10 +173,51 @@ def menu(w: World) -> list[Opportunity]:
     return choices(w.model_copy(deep=True), w.player)
 
 
+def offer(w: World, text: str, target: str) -> Intention:
+    """The offer specifies terms. Only a later joint meeting can settle them."""
+    n = w.player
+    p = w.people[n]
+    match = re.fullmatch(r"offer (.+?) in (\d+) hours?:\s*(.+)", text, re.I | re.S)
+    if not match or target not in social.present(w, n):
+        raise Invalid("Select a listener and offer terms in a number of hours, then your words")
+    terms, delay, words = match.groups()
+    units, price = 1, 0
+    if lesson := re.fullmatch(r"lesson (.+)", terms.lower()):
+        domain = lesson[1]
+        if not assets.rank(w, n, domain):
+            raise Invalid("You lack the skill to teach that lesson")
+        item = "lesson " + domain
+    elif trade := re.fullmatch(r"(\d+) ([\w -]+) for (\d+) coins?", terms.lower()):
+        units, price = int(trade[1]), int(trade[3])
+        if trade[2] == "loan" or economy.available(w, n, trade[2]) < units:
+            raise Invalid("You lack those goods")
+        item = "trade " + trade[2]
+    elif loan := re.fullmatch(r"loan (\d+) coins?", terms.lower()):
+        units, item = int(loan[1]), "loan"
+        if units > p.coins:
+            raise Invalid("You lack those coins")
+    else:
+        raise Invalid("Offer a lesson, goods for a total price, or a loan")
+    if not 1 <= units <= 10000 or price > 10000 or not 1 <= int(delay) <= 24 * 365:
+        raise Invalid("Check the quantity, price and meeting time")
+    return Intention(
+        kind="propose",
+        target=target,
+        site=p.place,
+        item=item,
+        units=units,
+        price=price,
+        due=(w.at // H + int(delay)) * H,
+        text=words,
+    )
+
+
 def direct(w: World, text: str, target: str) -> tuple[Intention, str]:
     n = w.player
     p = w.people[n]
     lower = text.lower().removeprefix("i ").rstrip(".")
+    if text.casefold().startswith("offer "):
+        return offer(w, text, target), "social"
     if m := re.fullmatch(r"(?:go|walk|travel) to (.+)", lower):
         site = next((k for k in w.sites if k.casefold() == m[1]), "")
         if not site:
@@ -162,6 +257,20 @@ def direct(w: World, text: str, target: str) -> tuple[Intention, str]:
         return Intention(
             kind="write", item=subject.split(" ", 1)[1].strip(), text=claim.strip()
         ), "knowledge"
+    if match := re.fullmatch(r"copy (.+) as (.+)", text, re.I):
+        return Intention(kind="copy", item=match[1], text=match[2]), "knowledge"
+    if match := re.fullmatch(r"write to (\w+):\s*(.+)", text, re.I):
+        name = next(
+            (
+                k
+                for k in p.ties.keys() | w.social.bonds.get(n, {}).keys()
+                if k.casefold() == match[1].casefold()
+            ),
+            "",
+        )
+        if not name:
+            raise Invalid("Choose a known correspondent")
+        return Intention(kind="letter", target=name, text=match[2]), "social"
     if lower.startswith("read "):
         return Intention(kind="read", item=text.split(" ", 1)[1]), "knowledge"
     if m := re.fullmatch(r"invite (.+) to (.+) in (\d+) hours?", lower):
@@ -224,6 +333,8 @@ def command(clock: Clock, cmd: Command) -> None:
     if cmd.kind == "say":
         pending = social.inbox(w, n)
         reply = "reply" if pending and pending.actor == cmd.target else "ask"
+        if reply == "reply" and pending and pending.action.kind == "ask" and text.endswith("?"):
+            reply = "follow up"
         a = Intention(kind=reply, target=cmd.target, text=text)
         owner = "social"
     elif cmd.kind != "action":

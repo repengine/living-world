@@ -197,7 +197,7 @@ class Clock:
                         w.weather[town] = w.config.weather[
                             draw(w, "weather:" + town, len(w.config.weather)) - 1
                         ]
-                if w.player and not w.people[w.player].alive:
+                if self.interrupt or w.player and not w.people[w.player].alive:
                     self.interrupt = True
                     break
         w.check()
@@ -207,7 +207,10 @@ class Clock:
         for n, p in sorted(w.people.items()):
             if not p.alive:
                 continue
+            prior_danger = w.minds[n].danger
             people.hourly(w, n, p.current or "idle")
+            if n == w.player and w.minds[n].danger and not prior_danger:
+                self.interrupt = True
             if not p.alive:
                 if n in w.activities:
                     activities.interrupt(w, n, True)

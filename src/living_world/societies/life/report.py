@@ -104,6 +104,7 @@ def report(a: Ledger, line: str, revision: int | None = None) -> dict[str, objec
         revision=rev,
         mode="engine" if not w.routes else "hybrid" if "Adjudicator" in w.routes else "local",
         usage=usage(answers),
+        branch_usage=usage([row for row in answers if row["line"] == line]),
         **summary(w, events),
     )
 

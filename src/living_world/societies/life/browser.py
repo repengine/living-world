@@ -19,6 +19,7 @@ from ..region.report import inspector
 from ..region.state import H
 from ..reports import journal
 from . import knowledge, people, social
+from .engine import choices
 from .journal import Ledger
 from .play import inquiry, menu, scene, timestamp
 from .report import usage
@@ -41,6 +42,15 @@ def inspect(a: Ledger) -> FastAPI:
                 w.social.model_dump(include={"bonds": {n}})
                 | {"appointments": [x.model_dump() for x in social.appointments(w, n)]}
             ),
+            "Choices": lambda w, n: [
+                dict(
+                    action=describe(x),
+                    score=x.score,
+                    components=x.components,
+                    requires_personal_decision=not x.familiar,
+                )
+                for x in choices(w, n)
+            ],
             "Needs": lambda w, n: w.minds[n].model_dump(),
             "Skills": lambda w, n: {k: v.model_dump() for k, v in w.material.skills[n].items()},
             "Economy": lambda w, n: dict(
@@ -101,10 +111,11 @@ def render(a: Ledger, line: str, message: str = "") -> str:
         for c in checks[-1:]
     )
     mechanics = "".join(
-        f"<p>{escape(c.trigger)} · {escape(c.expression)} = {c.total} · {escape(c.delta)}</p>"
+        f"<p>{escape(c.trigger)} · {escape(c.expression)} = {c.total} · {escape(c.delta)}<br>Dice {escape(str(c.dice))} · seed {c.seed} · {escape(str(c.input))}</p>"
         for c in checks
     )
     personal = escape(inquiry(w, "inventory") + " " + inquiry(w, "schedule"))
+    papers = escape(inquiry(w, "papers"))
     schedule = " · ".join(f"{h:02}:00 {name}" for h, name in sorted(p.habits.items()))
     successor = (
         '<label>Continue as an established resident<input name="successor"></label>'
@@ -124,6 +135,11 @@ def render(a: Ledger, line: str, message: str = "") -> str:
     <button>Continue</button></form>
     <details><summary>Available actions</summary><p>Try “walk to Quay”, “rest for 2 hours”, “interrupt”, “resume”, “authorize routines” or “choose 1”. Add your own words after a numbered speech choice. Use Direction for “I intend to …”.</p><ol>{actions}</ol></details>
     <details><summary>Possessions and plans</summary><p>{personal} {status}</p></details>
+    <details><summary>People and skills</summary><p>{escape(inquiry(w, "contacts"))}</p><p>{escape(inquiry(w, "skills"))}</p>
+    <p>To arrange a meeting, select a listener and use Action. Try “offer 1 food for 2 coins in 3 hours: Shall I bring you supper?” You can also offer a lesson or a loan. Both people must agree and show up.</p></details>
+    <details><summary>Getting around</summary><p>{escape(inquiry(w, "destinations"))}</p>
+    <p>Use “walk to” and a place name. Wait for travel to finish.</p></details>
+    <details><summary>Local records</summary><p>{papers}</p><p>Use “read” and a title, “copy TITLE as TITLE” or “write to NAME: …”.</p></details>
     <details><summary>Daily routine</summary><p>{escape(schedule)}</p><p>Routine is {"authorized" if p.standing else "paused"}. Use “schedule work at 8”, “authorize routines” or “revoke routines”.</p></details>
     <details><summary>Branch this story</summary><form method="post"><input type="hidden" name="kind" value="fork"><input type="hidden" name="revision" value="{rev}">
     <label>New story name<input required name="text" maxlength="48"></label><label>Revision to keep<input type="number" name="base" min="1" max="{rev}" value="{rev}"></label>{successor}

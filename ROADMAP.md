@@ -190,3 +190,7 @@ The [first C-series day](docs/acceptance/living-day1.md) reached midnight. Prese
 The [autonomous life pass](AUTONOMOUS_LIFE.md) follows the C20 cost and interaction review.
 Use individual motives, material pressure and persistent evidence to sustain life away from the
 player. Reserve private inference for new contributions and consequential choices.
+The [player guide](docs/life.md) explains how individual offers become scheduled
+meetings and why a long absence stops at new lethal danger. To audit model cost and
+agency, verify local decisions against their recorded outputs and report each
+play branch's own usage separately from its inherited history.
