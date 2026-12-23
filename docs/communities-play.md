@@ -117,6 +117,7 @@ the wait. The world keeps its original deadlines.
 | A shortage at the spring | Ask about water. `petition water` requests priority for drinking. With authority, `reserve water` enacts it and `reserve abolish` restores open access. This can reduce grazing, cooking or crop yields where those tasks use water. |
 | Your neighbor cannot get water | `carry water` fills your jar. `carry water Mira` brings a drink to Mira if accessible. A journey or job may use the hours you need. |
 | The market has stopped buying | Ask about stocks. The delegate can `reserve trade` or `reserve suspend`. A neighbor can `petition supply Mira` when Mira is the delegate, `petition accounts` or `petition delegate Hugh`. A nominee can decline. |
+| Ready meals but no money | If you hold the market appointment, `reserve share` lets the market offer up to one portion in eight to residents who have exhausted other options. Use `reserve hold` to withdraw that offer. Check food stocks later to see how much remains. |
 | A public hearing | `support Giles` or `oppose Giles` before the announced time. Inspection of a local document such as `inspect pasture` may supply evidence. |
 | The boat needs a new skipper | `nominate Ruan` as the current commander or an experienced fisher. The incumbent and nominee both need to agree. |
 | A threat or muster | `defend`, `strike Hugh`, `parley`, `yield` or `withdraw` when in reach. Another person may strike while you wait. Guards can refuse to muster and hunger can end a march. |

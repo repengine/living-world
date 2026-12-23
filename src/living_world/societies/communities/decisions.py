@@ -163,11 +163,79 @@ SHAREABLE_MEMORIES = frozenset(
 )
 
 
+def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
+    """Only active public mandates or the speaker's own unanswered business."""
+    p = w.people[n]
+    town = p.town
+    if (
+        p.away
+        or n in w.travel
+        or w.people[speaker].town != town
+        or speaker in w.travel
+        or w.people[speaker].away
+    ):
+        return ""
+    if topic & {"debts", "debt", "balance", "purse"}:
+        return "I keep private accounts to myself."
+    if topic & {
+        "refuse",
+        "refused",
+        "decline",
+        "declined",
+        "promise",
+        "promised",
+        "volunteer",
+        "pledge",
+    }:
+        appeal = w.appeals.get(speaker)
+        if (
+            appeal
+            and appeal.town == town
+            and appeal.due > w.at
+            and {n, speaker}.issubset(appeal.witnesses)
+        ):
+            if n in appeal.refused:
+                return "I declined your request for " + appeal.item + "."
+            if n in appeal.pledged:
+                return (
+                    "I promised to help with "
+                    + appeal.item
+                    + ". You still need "
+                    + str(appeal.amount)
+                    + "."
+                )
+        return "I cannot confirm that from an open request."
+    if topic & {"delegate", "mandate"}:
+        serving = w.economy.markets[town].delegate
+        return (
+            f"{serving} holds the market appointment here." if serving else "The market post is vacant."
+        )
+    if "grain" in topic and topic & {"order", "cargo", "arrived", "delivered", "shipment"}:
+        if topic & {"cargo", "arrived", "delivered", "shipment"}:
+            return "I cannot confirm a delivery from a purchase order."
+        return (
+            "Our market has a standing grain order."
+            if w.civic.service.get("grain " + town)
+            else "There is no standing market order for grain here."
+        )
+    if "water" in topic and topic & {"order", "priority", "drinking"}:
+        from .water import priority
+
+        return (
+            "Drinking water comes first today."
+            if priority(w, town)
+            else "The spring is open for general use."
+        )
+    return ""
+
+
 def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
     """Only shared business and information this person can actually report."""
     p = w.people[n]
     topic = set(re.findall(r"[a-z]+", words.casefold()))
     notes = []
+    if record := shared_record(w, n, speaker, topic):
+        notes.append(record)
     if topic.intersection({"work", "job", "trade", "living", "occupation", "profession"}):
         notes.append(f"My actual occupation is {p.work}. If asked, give that job directly.")
         if p.apprentice:
@@ -219,7 +287,9 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
     p = w.people[n]
     topic = set(re.findall(r"[a-z]+", words.casefold()))
     lines: list[str] = []
-    if topic.intersection({"asked", "request", "requested", "asking", "ask", "bring", "material"}):
+    if record := shared_record(w, n, speaker, topic):
+        lines.append(record)
+    elif topic.intersection({"asked", "request", "requested", "asking", "ask", "bring", "material"}):
         for a in w.appeals.values():
             if a.town == p.town and {n, speaker}.issubset(a.witnesses) and a.due > w.at:
                 who = "You" if a.person == speaker else "I" if a.person == n else a.person
@@ -261,7 +331,9 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bo
         facts.append(
             f"I have met {speaker} before and feel " + ("wary." if b.trust < 0 else "at ease.")
         )
-    if n in w.replies and not (observed and "coins" in w.replies[n].lower()):
+    if w.replies.get(n, "").startswith(speaker + " said ") and not (
+        observed and "coins" in w.replies[n].lower()
+    ):
         facts.append("In this conversation " + w.replies[n])
     if observed:
         facts = [s for s in facts if not s.startswith("Personal recollection:")]

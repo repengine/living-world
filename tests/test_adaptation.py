@@ -249,3 +249,80 @@ def test_repair_is_possible_without_already_owning_parts() -> None:
     assert p.labor == 5 and job.condition > 0 and e.stock[S]["parts"] == parts - 1
     assert choice not in plans.relief_options(w, n)
     w.check()
+
+
+def test_surplus_promise_requires_an_available_and_willing_delegate() -> None:
+    from living_world.societies.communities import provision
+
+    w = opening()
+    e = w.economy
+    n = e.markets[T].delegate
+    assert n == "Mira"
+    accounts.consume(w, S, "food", e.stock[S]["food"] - 80)
+    assert provision.relief_limit(w, T) == 10
+    e.donate[n] = False
+    assert not provision.relief_limit(w, T)
+    e.donate[n] = True
+    w.player = n
+    assert not provision.relief_limit(w, T)
+    with pytest.raises(Invalid):
+        politics.perform(w, "Jon", "reserve", "share", "", 1)
+    politics.perform(w, n, "reserve", "share", "", 1)
+    assert provision.relief_limit(w, T) == 10
+    w.civic.imprisoned[n] = DAY
+    assert not provision.relief_limit(w, T)
+    w.civic.imprisoned.clear()
+    politics.perform(w, n, "reserve", "hold", "", 1)
+    assert not provision.relief_limit(w, T)
+    freight.handover(w, T, "Jon", w.serial)
+    assert "meal offer " + T not in w.signatures
+    w.check()
+
+
+def test_an_instructor_can_pass_on_a_method_and_a_level_in_one_lesson() -> None:
+    w = opening()
+    learner = w.people["Effie"]
+    learner.age = 14
+    learner.apprentice = "Jon"
+    learner.work = "farmer"
+    learner.skills["till"] = 2
+    w.people["Jon"].skills["till"] = 4
+    w.economy.methods["Jon"] = ["till"]
+    w.economy.experience["Effie"] = {"till": 17}
+    kin._apprentice(w, "Effie")
+    event = w.events[-1]
+    assert event.kind == "learned trade"
+    assert {"method", "learned"} <= {e.kind for e in w.events if e.number in event.causes}
+
+
+def test_spoken_answers_do_not_create_orders_or_reveal_another_conversation() -> None:
+    from living_world.societies.communities import appeals, decisions
+
+    w = opening()
+    w.local, w.model = True, decisions.MODEL
+    w.replies["Ruan"] = "Mira said 'sensitive words'."
+
+    def first(q: decisions.Question) -> decisions.Reply:
+        assert "sensitive words" not in q.prompt()
+        return decisions.Reply(choice=1)
+
+    def ask(text: str) -> str:
+        return decisions.speech(w, "Ruan", "Alys", text, first, observed=True)
+
+    assert "no standing" in ask("Is there a grain order?")
+    freight.commission(w, "Mira", True)
+    assert "standing grain" in ask("Is there a grain order?")
+    assert "cannot confirm" in ask("Has the grain shipment arrived?")
+    assert "Mira" in ask("Who is the delegate?")
+    assert "private" in ask("May I see your debt balance?")
+    assert "general" in ask("Is water given priority?")
+    politics.reserve(w, "Ada", True)
+    assert "first" in ask("Is water given priority?")
+    assert "cannot confirm" in ask("Did you promise to help?")
+    appeals.open_request(w, "Alys", "water", 1, "Ruan")
+    appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+    assert "promised" in ask("Did you promise to help?")
+    appeals.act(w, "Ruan", "refuse", "", "Alys", 1)
+    assert "declined" in ask("Did you decline?")
+    assert w.appeals["Alys"].amount == 1 and not w.economy.freight
+    w.check()

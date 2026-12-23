@@ -433,6 +433,7 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
             causes=[source, w.civic.service["grain " + town]],
         )
         _clear(w, "grain " + town)
+    w.signatures.pop("meal offer " + town, None)
     w.signatures.pop("trade " + town, None)
     m.delegate = delegate
     m.mandate_author = delegate

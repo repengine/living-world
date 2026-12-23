@@ -2,13 +2,31 @@
 
 from __future__ import annotations
 
-from . import production, survival, water
+from . import freight, production, survival, water
 from .accounts import cash, consume, increase, transfer
 from .exchange import claim, spot
 from .resources import Field, Home
 from .social import react
 from .state import Invalid, World
 from .water import depart as depart
+
+
+def relief_limit(w: World, town: str) -> int:
+    """At most one perishable portion in eight. This competes with paid sales."""
+    e = w.economy
+    donor = e.markets[town].delegate
+    if not freight.present(w, town, donor):
+        return 0
+    explicit = w.signatures.get("meal offer " + town)
+    if explicit is not None and explicit.lstrip("-") == donor:
+        willing = explicit == donor
+    else:
+        willing = (
+            donor != w.player
+            and e.donate.get(donor, False)
+            and w.people[donor].traits.get("empathy", 50) >= 40
+        )
+    return e.stock[town + " market"]["food"] // 8 if willing else 0
 
 
 def decay(stores: dict[str, int], capacity: int, losses: dict[str, int], day: int) -> int:
@@ -428,14 +446,7 @@ def household_recourse(w: World, n: str, needed: int, members: list[str]) -> Non
     # can go to applicants. This stock is finite and comes out of tomorrow's sale.
     merchant = e.markets[town]
     donor = merchant.delegate
-    if (
-        needed
-        and donor
-        and donor != w.player
-        and eligible(w, donor, town)
-        and e.donate.get(donor, False)
-        and w.people[donor].traits.get("empathy", 50) >= 40
-    ):
+    if needed and merchant.throughput and relief_limit(w, town):
         qty = min(needed, merchant.throughput, e.stock[shop]["food"])
         if qty:
             transfer(w, shop, n, "food", qty)

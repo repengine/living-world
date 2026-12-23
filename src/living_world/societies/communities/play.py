@@ -211,7 +211,7 @@ def _market(w: World, n: str) -> list[str]:
         )
         amount = w.economy.stock[town + " market"]["grain"]
         notes.append(
-            f"You manage {amount} grain against a reserve target of {freight.grain_target(w, town)}. {trade} {order}"
+            f"You manage {amount} grain against a reserve target of {freight.grain_target(w, town)}. {trade} {order} Use ‘reserve share’ to offer up to one meal in eight to people unable to pay, or ‘reserve hold’ to stop."
         )
     if n in politics.eligible(w, town):
         if n == w.civic.leaders[town]:

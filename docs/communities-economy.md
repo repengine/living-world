@@ -99,6 +99,16 @@ A stable deficit does not trigger another model call each day. A merchant
 controlled by the player keeps the decision. The [summer shortage experiment](acceptance/community-grain.md)
 documents the earlier experiment on revision `a447bdc`.
 
+## Who gets unsold food
+
+Ordinary trade and voluntary relief have separate permissions. After wages,
+household help, barter, extra work and treasury purchases, a resident may
+still be hungry. A willing market delegate can offer up to one in eight of
+the cooked portions available before sales. This competes with later
+purchases. A small remaining stock, absence, custody or refusal can stop
+relief. On taking over a delegate, use `reserve share` or `reserve hold`.
+The instruction ends at handover.
+
 ## When the spring runs low
 
 A trip takes one hour and can carry three drinks. A willing carrier can

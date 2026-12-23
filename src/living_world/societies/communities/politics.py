@@ -922,6 +922,16 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         if item != "grain":
             raise Invalid("Specify grain and the quantity.")
         freight.private_order(w, n, units)
+    elif verb == "reserve" and item in {"share", "hold"}:
+        if w.economy.markets[t].delegate != n or not freight.present(w, t, n):
+            raise Invalid("Only the serving delegate may offer market meals.")
+        w.signatures["meal offer " + t] = n if item == "share" else "-" + n
+        action = (
+            "offers up to one portion in eight to residents who cannot pay"
+            if item == "share"
+            else "withdraws the offer of market meals"
+        )
+        w.emit(n, "meal offer", f"{n} {action} in {t}.", public=True)
     elif verb == "reserve" and item in {"trade", "suspend"}:
         freight.mandate(w, n, item == "trade")
     elif verb == "reserve" and item in {"grain", "cancel"}:

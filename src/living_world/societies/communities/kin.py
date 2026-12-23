@@ -1027,6 +1027,7 @@ def _apprentice(w: World, n: str) -> None:
     if previous.get(f"{skill}/instruction from {k} at level {mastery}", 0) >= 2:
         return
     before = p.skills.get(skill, 0)
+    first = len(w.events)
     try:
         if not economy.perform(w, k, "teach", skill, n, 1):
             return
@@ -1039,7 +1040,16 @@ def _apprentice(w: World, n: str) -> None:
             "learned trade",
             f"{n} gained a level in {skill} from {k}.",
             k,
-            causes=[q.learned_from.get(skill, 0), q.formation, p.formation, w.serial],
+            causes=[
+                q.learned_from.get(skill, 0),
+                q.formation,
+                p.formation,
+                *(
+                    e.number
+                    for e in w.events[first:]
+                    if e.actor == n and e.kind in {"learned", "method"}
+                ),
+            ],
         )
         p.formation = p.learned_from[skill] = transfer
 

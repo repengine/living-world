@@ -256,7 +256,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
         if not water.priority(w, town):
             water.distribute(w, town, names, groups)
         e.after[town] = survival.stocktake(w, town, names)
-        m.throughput = max(0, stock["food"] - len(residents) * 3) // 8
+        m.throughput = provision.relief_limit(w, town)
         meals = names
         rationing = stock["food"] < len(residents) * 3
         if rationing:
