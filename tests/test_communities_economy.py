@@ -517,8 +517,21 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> 
     p.labor = 0
     economy.transfer(w, guardian, "outside", "coins", w.people[guardian].coins)
     assert not exchange.claim(w, SHOP, guardian, 8)
+    from living_world.simulation import dependents
+    from living_world.simulation.decisions import disabled
+
+    for n in (child, guardian):
+        if w.people[n].coins:
+            economy.transfer(w, n, "outside", "coins", w.people[n].coins)
+        if qty := w.people[n].inventory.get("food", 0):
+            accounts.consume(w, n, "food", qty)
     provision.household_recourse(w, child, 2, [child])
-    assert e.in_kind[guardian] == 2
+    assert guardian not in e.in_kind
+    w.people[guardian].traits["pride"] = 100
+    dependents.review(w, disabled)
+    assert w.care_plans[child].choice == "redeem earnings"
+    provision.household_recourse(w, child, 2, [child])
+    assert w.care_plans[child].delivered == e.in_kind[guardian] == 2
     assert w.people[guardian].arrears == 6
     w.player = guardian
     provision.household_recourse(w, child, 1, [child])

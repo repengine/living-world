@@ -227,15 +227,21 @@ def private_recourse(w: World, n: str, needed: int, members: list[str], book: Ac
         if needed and e.cash[pool] >= price:
             book.household = spot(w, n, "food", needed, True, payer=pool, routine=True)
             needed -= book.household
-    if needed and p.guardian and p.guardian != w.player and eligible(w, p.guardian, town):
-        book.guardian = spot(w, n, "food", needed, True, payer=p.guardian, routine=True)
-        needed -= book.guardian
     shop = town + " market"
     debt = e.arrears.get(shop, {})
     for creditor in (n, p.guardian):
         if not needed or debt.get(creditor, 0) < price:
             continue
-        if creditor != n and (creditor == w.player or not eligible(w, creditor, town)):
+        care = w.care_plans.get(n) if creditor != n else None
+        if creditor != n and (
+            creditor == w.player
+            or not eligible(w, creditor, town)
+            or n == w.player
+            or not care
+            or care.carer != creditor
+            or care.settled
+            or care.choice != "redeem earnings"
+        ):
             continue
         qty = min(needed, debt[creditor] // price, e.stock[shop]["food"])
         if qty:
@@ -250,7 +256,12 @@ def private_recourse(w: World, n: str, needed: int, members: list[str], book: Ac
                 f"{creditor} used part of the overdue pay for {n}'s meals.",
                 audience=[creditor, n],
                 changes={"food": qty, "debt": -qty * price},
+                causes=[care.decision] if care else [],
             )
+            if care:
+                care.delivery = event
+                care.delivered += qty
+                e.aid_source[n] = event
             book.requests.append(event)
             increase(e.in_kind, creditor, qty)
             book.earned += qty
@@ -259,7 +270,7 @@ def private_recourse(w: World, n: str, needed: int, members: list[str], book: Ac
         for donor in members:
             q = w.people[donor]
             if (
-                donor in {n, w.player}
+                donor in {n, w.player, p.guardian}
                 or not eligible(w, donor, town)
                 or q.traits.get("empathy", 50) + q.traits.get("loyalty", 50) < 80
             ):
@@ -446,6 +457,9 @@ def settle_meals(
             drank = 1
         if not drank and n not in w.travel and not water.available(w, town):
             e.water_limits[n] = "empty source"
+        from .dependents import settle
+
+        settle(w, n, consumed, max(0, base - consumed), book)
         survival.settle(w, n, base, aim, consumed, drank, book.funds, book)
 
 

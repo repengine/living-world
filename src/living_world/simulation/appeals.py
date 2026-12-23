@@ -45,7 +45,21 @@ def _unmet_contact(w: World, n: str, item: str) -> str:
     return ""
 
 
-def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> None:
+def open_request(
+    w: World,
+    n: str,
+    item: str,
+    amount: int,
+    peer: str = "",
+    *,
+    representative: str = "",
+    source: int = 0,
+) -> None:
+    if representative:
+        from .dependents import responsible
+
+        if not responsible(w, representative, n) or item not in {"water", "food"} or n == w.player:
+            raise Invalid("Only a present caregiver may ask on behalf of a dependent.")
     p = w.people[n]
     if n in w.appeals or n in w.travel or p.away or not p.alive or n in w.civic.imprisoned:
         raise Invalid("One local request at a time.")
@@ -70,30 +84,35 @@ def open_request(w: World, n: str, item: str, amount: int, peer: str = "") -> No
     if peer and (peer not in w.people or not kin.near(w, n, peer) or peer in w.civic.imprisoned):
         raise Invalid("You need a listener nearby.")
     if not peer and n != w.player:
-        peer = preferred(w, n, avoid=_unmet_contact(w, n, item))
+        peer = preferred(w, representative or n, avoid=_unmet_contact(w, n, item))
+        if peer == n:
+            peer = ""
     deadline = w.at + 18 * H
     evidence = {
         "food": w.economy.danger.get(n, p.danger_event),
         "water": w.economy.dehydrated.get(n, 0),
     }.get(item, p.formation)
-    causes = [evidence, p.last_appeal]
+    causes = [source, evidence, p.last_appeal]
     if item == "food":
         causes.append(politics.unfunded_relief(w, n))
     if peer:
         if peer in p.bonds:
             causes.append(p.bonds[peer].last)
         causes.extend(r.corrected or r.heard for r in p.gossip if r.subject == peer)
+    author = representative or n
+    beneficiary = f" for {n}" if representative else ""
     src = w.emit(
-        n,
+        author,
         "appeal",
-        f"{n} asks {peer or 'the market'} for {amount} {item} by {timestamp(deadline)}.",
-        audience=[n, peer] if peer else [n],
+        f"{author} asks {peer or 'the market'} for {amount} {item}{beneficiary} by {timestamp(deadline)}.",
+        audience=[author, n, peer] if peer else [author, n],
         public=not peer,
         urgent=bool(peer),
         until=deadline,
         causes=causes,
     )
     w.appeals[n] = Appeal(
+        representative=representative,
         person=n,
         item=item,
         amount=amount,
@@ -211,6 +230,10 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
             changes={a.item: quantity},
             causes=[a.source, *a.causes],
         )
+        if a.representative and a.item == "food":
+            from .dependents import credit
+
+            credit(w, target, quantity, src)
         a.attempts[n] = src
         a.causes.append(src)
         social.react(w, target, n, "aid", src)
@@ -333,7 +356,12 @@ def dispatch(w: World, a: Appeal) -> None:
     # Freeze offers before choosing a helper. Never use the player's labor or property.
     willing = []
     for k in a.witnesses:
-        if k == w.player or not present(w, a, k) or k in a.refused or w.people[k].age < 14:
+        if (
+            k in {a.representative, w.player}
+            or not present(w, a, k)
+            or k in a.refused
+            or w.people[k].age < 14
+        ):
             continue
         if _obstacle(w, k, a):
             if k in a.pledged and k not in a.blocked and k not in a.attempts:

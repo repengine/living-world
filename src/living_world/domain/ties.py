@@ -102,6 +102,9 @@ class Identity(Record):
     seeking_home: str = ""
     next_move: int = 0
     about_move: int = 0
+    lodging_retry: dict[str, int] = {}
+    lodging_evidence: dict[str, int] = {}
+    route_notice: int = 0
     return_day: int = 0
     will: str = ""
     bequest: int = 0
@@ -136,6 +139,7 @@ class Lodging(Record):
     expires: int
     consent: int = 0
     declined: bool = False
+    obstacle: str = ""
     due: int = 0
     guardian: str = ""
     moving: bool = False

@@ -142,6 +142,8 @@ def finish(w: World, t: Task) -> None:
         if n != who:
             transfer(w, n, who, "food", units)
     if n != who:
+        from .dependents import credit
+
         w.economy.aid_source[who] = w.emit(
             n,
             "food aid",
@@ -151,6 +153,7 @@ def finish(w: World, t: Task) -> None:
             audience=[n, who],
             changes={"food": units},
         )
+        credit(w, who, units, w.economy.aid_source[who])
 
 
 def evening(w: World) -> None:

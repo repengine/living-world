@@ -262,3 +262,28 @@ remaining work. Seeds 2 and 3 in `test_project_finishes_during_shift`
 separate a participant finishing it from another party doing so. Nine
 project cases and the full offline reference soak passed after correction
 (450 turns with replay, plus a separate ten-year advance).
+
+### Phase 4 — Dependent meals and alternative hosts
+
+Finding 07. The appeal age cutoff prevented Effie from asking. Her need
+now reaches a present guardian before harm. Iona can supply meals, use her
+own pay claim, work for them, approach a particular helper or defer. A
+second review distinguishes a lost opportunity from a decision to delay.
+The helper gets a separate choice and delivery window. The meal record
+links to the initial observation, decision, transfer and amount eaten.
+Taking Ruan into custody halfway through delivery stopped his contribution.
+Other available sources still fed Effie. A two-hour packing shift used
+Iona's entire remaining workday. A private local decision stub deferred.
+A player saw the shortage, chose two portions, and retained the third.
+An absent guardian made no recorded decision.
+
+Finding 15. The blocked route to Bo now leads Ruan to ask Fara. The
+tests distinguish a full inn, a personal refusal, a player considering
+a request and a reopened road. An unanswered request expires. A review
+of the changed paths also found unrequested use of a guardian's overdue
+pay. The named decision is now required before transferring that claim.
+
+255 offline tests passed across the community and focused suites including
+interruption and journal replay. Strict typing passed after two test
+assertions reread the mutated records. These tests use controlled scarcity
+and a stub for the local choice. They establish no model success rate.

@@ -6,6 +6,7 @@ from ..domain.state import DAY, H, Invalid, Task, World, draw
 from . import (
     activities,
     appeals,
+    dependents,
     economy,
     exchange,
     freight,
@@ -60,6 +61,12 @@ def deliver(w: World, t: Task) -> None:
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
     else:
+        if t.verb == "seek meals":
+            dependents.request(w, t)
+            return
+        if t.verb == "provide":
+            dependents.supply(w, t)
+            return
         if t.verb == "prepare":
             meals.finish(w, t)
             return
@@ -147,6 +154,8 @@ MINUTES = {
     "resign": 60,
     "carry": 60,
     "fetch": 60,
+    "provide": 60,
+    "seek meals": 60,
     "answer": 60,
     "lease": 60,
     "order": 60,
@@ -246,6 +255,12 @@ def _execute(w: World, t: Task) -> None:
         event = w.emit(t.actor, "blocked", f"{t.verb} could not go ahead. {exc}", urgent=True)
         if t.verb == "employment":
             exchange.lapse(w, t.actor, t.target, t.item, t.agreement, str(exc))
+        if (
+            t.verb in {"provide", "prepare", "seek meals"}
+            and (plan := w.care_plans.get(t.target))
+            and plan.carer == t.actor
+        ):
+            plan.obstacle = str(exc)
         if t.routine:
             w.people[t.actor].routine.blocked = str(exc)
         if t.agreement and t.verb == "contribute":
@@ -383,7 +398,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
         )
         collection = next(
-            (w.day * DAY + hour * H for hour in (5, 20) if w.at % DAY < hour * H), midnight
+            (w.day * DAY + hour * H for hour in (4, 5, 16, 20) if w.at % DAY < hour * H), midnight
         )
         c = w.civic
         at = min(
@@ -432,7 +447,10 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if at == midnight:
             _day(w, ask)
         elif at == collection:
-            water.rounds(w, at % DAY == 5 * H)
+            if at % DAY in {4 * H, 16 * H}:
+                dependents.review(w, ask)
+            else:
+                water.rounds(w, at % DAY == 5 * H)
         elif at == shift:
             if at % DAY == 6 * H:
                 exchange.contracts(w)

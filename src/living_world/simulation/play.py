@@ -25,6 +25,7 @@ LOCATIONS = (
 )
 MATERIAL = {
     "carry",
+    "provide",
     "drink",
     "conserve",
     "prospect",
@@ -261,6 +262,12 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Water": [economy.water_view(w, n)] if p.alive else [],
         "Market notices": _market(w, n),
         "Expected deliveries": _deliveries(w, n),
+        "Dependents": [
+            f"{c.ward} needed {c.need} portions. "
+            + (f"Ate {c.eaten}, missed {c.missed}." if c.settled else f"Received {c.delivered}.")
+            for c in w.care_plans.values()
+            if c.carer == n
+        ],
         "Open requests": [
             f"{a.person} needs {a.amount} {a.item} by {timestamp(a.due)}."
             for a in w.appeals.values()
@@ -337,6 +344,9 @@ def suggestions(w: World) -> list[str]:
     if n in w.suspended:
         out.append("resume")
     out.extend("contest " + k for k in claims(w, n))
+    for c in w.care_plans.values():
+        if c.carer == n and not c.settled and c.need > c.delivered and kin.near(w, n, c.ward):
+            out.append(f"provide {c.need - c.delivered} food {c.ward}")
     for request in w.appeals.values():
         if appeals.present(w, request, n) and n not in request.refused:
             out.extend(
@@ -653,6 +663,7 @@ def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
         tail = tail.removesuffix(" outside")
     if mapped in social.VERBS | {
         "carry",
+        "provide",
         "explain",
         "delay",
         "petition",

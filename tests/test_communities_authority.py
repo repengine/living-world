@@ -517,7 +517,9 @@ def test_posted_address_opens_a_route_without_promising_lodging() -> None:
     assert "Ruan" in w.travel
     assert w.destinations["Ruan"] == "Alderwick"
     assert "Ruan" not in blocked.travel
-    assert any(e.kind == "stay" and "route" in e.text for e in blocked.events)
+    assert blocked.counters["route unavailable"] == 1
+    assert blocked.people["Ruan"].home == blocked.people["Fara"].home
+    assert not any(e.kind == "lodging refused" and e.actor == "Bo" for e in blocked.events)
     assert "Ruan" not in dry.travel
     assert dry.counters["lodging refused"]
     assert not any(e.kind == "lodging refused" and "Ruan" in e.audience for e in dry.events)

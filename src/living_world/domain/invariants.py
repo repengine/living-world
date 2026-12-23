@@ -76,6 +76,20 @@ def check_kin(w: World) -> None:
             or any(k == n or k not in w.people for k in p.bonds)
         ):
             raise Invalid("Invalid family or acquaintance")
+    for ward, c in w.care_plans.items():
+        if (
+            c.ward != ward
+            or c.ward not in w.people
+            or c.carer not in w.people
+            or c.carer == ward
+            or not 0 < c.source <= w.serial
+            or c.day > w.day
+            or min(c.need, c.delivered, c.missed, c.eaten) < 0
+            or any(
+                ref and not c.source < ref <= w.serial for ref in (c.delivery, c.decision, c.settled)
+            )
+        ):
+            raise Invalid("Invalid dependent care history")
     pairs = set()
     for offer in w.society.offers:
         pair = frozenset((offer.actor, offer.target))

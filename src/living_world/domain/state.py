@@ -208,7 +208,26 @@ class Task(Record):
     interrupted: int = 0
 
 
+class CarePlan(Record):
+    carer: str
+    ward: str
+    day: int
+    need: int
+    source: int
+    options: list[str] = []
+    choice: str = ""
+    decision: int = 0
+    delivery: int = 0
+    delivered: int = 0
+    attempts: int = 0
+    obstacle: str = ""
+    eaten: int = 0
+    missed: int = 0
+    settled: int = 0
+
+
 class Appeal(Record):
+    representative: str = ""
     person: str
     item: str
     amount: int
@@ -272,6 +291,7 @@ class World(Record):
     waiting_watch: str = ""
     player_notices: dict[str, str] = {}
     appeals: dict[str, Appeal] = {}
+    care_plans: dict[str, CarePlan] = {}
     next_appeal: dict[str, int] = {}
     stop_reason: str = ""
     attendance: dict[str, int] = {}

@@ -1009,18 +1009,40 @@ def _decide_lodging(w: World, n: str, h: Lodging, grant: bool) -> None:
     k = h.host
     requester = h.guardian or n
     local = w.people[requester].town == h.town
-    allowed = grant and _has_room(w, h, 1 + len(h.companions)) and _adult(w, k)
+    reserved = {
+        guest
+        for guest, other in w.society.lodging.items()
+        if other is not h
+        and other.home == h.home
+        and other.consent
+        and not other.declined
+        and other.expires > w.day
+    }
+    for guest in list(reserved):
+        reserved.update(w.society.lodging[guest].companions)
+    size = 1 + len(h.companions) + len(reserved)
+    capacity = _has_room(w, h, size)
+    allowed = grant and capacity and _adult(w, k)
     if allowed:
         w.people[k].labor -= 1
     h.consent = w.emit(
         k,
-        "lodging offer" if allowed else "lodging refused",
-        f"{k} offers {n} a place at {h.home}." if allowed else f"{k} could not offer {n} lodging.",
+        "lodging offer" if allowed else "lodging refused" if capacity else "lodging unavailable",
+        f"{k} offers {n} a place at {h.home}."
+        if allowed
+        else (
+            f"{k} declined to host {n}."
+            if capacity
+            else f"{k} has no available place at {h.home} for {n}."
+        ),
         audience=[k, requester] if local else [k],
         causes=[h.source],
         urgent=True,
     )
     h.declined = not allowed
+    h.obstacle = (
+        "declined" if capacity and not allowed else "" if allowed else "could not offer a place"
+    )
     h.due = 0 if local else w.day + 1
     if local and h.declined:
         _close_lodging(w, n, h)
@@ -1029,8 +1051,11 @@ def _decide_lodging(w: World, n: str, h: Lodging, grant: bool) -> None:
 def _close_lodging(w: World, n: str, h: Lodging) -> None:
     w.society.lodging.pop(n, None)
     p = w.people[h.guardian or n]
-    p.next_move = w.day + 5
-    p.about_move = h.consent or h.source
+    p.next_move = w.day + (1 if h.declined or not h.moving else 5)
+    if not h.moving:
+        p.lodging_retry[h.host] = w.day + (7 if h.obstacle == "declined" else 2)
+        p.lodging_evidence[h.host] = h.consent if not h.due and h.consent else h.source
+    p.about_move = h.consent if not h.due and h.consent else h.source
     if p.focus:
         p.focus.next_review = w.day
 
@@ -1104,7 +1129,11 @@ def _deliver_lodging(w: World) -> None:
             )
             _close_lodging(w, n, h)
             continue
-        if not h.due or w.day < h.due or w.blocked.get("road", 0) > w.day:
+        if (
+            not h.due
+            or w.day < h.due
+            or (w.people[actor].town != h.town and w.blocked.get("road", 0) > w.day)
+        ):
             continue
         recipient = actor if h.consent else k
         if not h.consent and k != w.player and not _adult(w, k):
@@ -1113,7 +1142,7 @@ def _deliver_lodging(w: World) -> None:
             continue
         h.due = 0
         if h.consent:
-            reply = "declined" if h.declined else "offered a bed"
+            reply = h.obstacle if h.declined else "offered a bed"
             h.consent = w.emit(
                 actor,
                 "lodging reply",
@@ -1268,26 +1297,51 @@ def _seek(w: World, n: str) -> None:
     p = w.people[n]
     if p.next_move > w.day or not _adult(w, n) or n == w.player:
         return
-    options = hosts(w, n)
     h = w.society.lodging.get(n)
     p.next_move = w.day + 2
-    try:
-        if h and h.consent and not h.due and not h.guardian:
-            _depart(w, n, h)
-        elif not h and options:
-            _ask_bed(w, n, options[0])
-        elif not h:
+    if h:
+        if h.consent and not h.due and not h.guardian and not h.declined:
+            try:
+                _depart(w, n, h)
+            except Invalid as exc:
+                p.about_move = w.emit(
+                    n, "journey delayed", f"{n} could not set out. {exc}", causes=[h.consent]
+                )
+        return
+    candidates = hosts(w, n)
+    closed_until = w.blocked.get("road", 0)
+    if closed_until > w.day and any(w.people[k].town != p.town for k in candidates):
+        if p.route_notice != closed_until:
             p.about_move = w.emit(
                 n,
-                "stay",
-                f"{n} knows no host elsewhere and stays to protect the household.",
-                causes=[p.last_appeal, p.formation, w.economy.injury.get(n, 0)],
+                "route unavailable",
+                f"{n} cannot send a lodging request across the closed pass.",
+                causes=[p.about_move, p.last_appeal],
             )
-            p.next_move = w.day + 14
-    except Invalid as exc:
-        p.about_move = w.emit(
-            n, "stay", f"{n} stays. {exc}", causes=[p.last_appeal, p.formation, h.consent if h else 0]
-        )
+            p.route_notice = closed_until
+        candidates = [k for k in candidates if w.people[k].town == p.town]
+    else:
+        p.route_notice = 0
+    for k in candidates:
+        if p.lodging_retry.get(k, 0) > w.day:
+            continue
+        try:
+            _ask_bed(w, n, k, source=p.lodging_evidence.get(k, 0))
+            return
+        except Invalid as exc:
+            p.lodging_retry[k] = w.day + 2
+            p.lodging_evidence[k] = w.emit(
+                n, "contact unavailable", f"{n} could not reach {k}. {exc}", causes=[p.about_move]
+            )
+    p.about_move = w.emit(
+        n,
+        "no lodging",
+        f"{n} has no reachable invitation at present.",
+        causes=[p.last_appeal, p.formation, p.about_move, w.economy.injury.get(n, 0)],
+    )
+    p.next_move = min(
+        [w.day + 14, *[x for x in [closed_until, *p.lodging_retry.values()] if x > w.day]]
+    )
 
 
 def move(w: World, n: str, verb: str, item: str, days: int) -> None:
