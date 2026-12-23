@@ -292,3 +292,39 @@ def test_resume_and_schedule_independence(tmp_path: Path) -> None:
         db.execute("UPDATE frames SET hash='broken' WHERE line='retry' AND rev=3")
     with pytest.raises(Invalid):
         a.load("retry", 4)
+
+
+def test_property_sale_order_and_expiry() -> None:
+    w = opening()
+    s = Day(w)
+    advance(s, 9 * H)
+    act(s, "Mira", "offer", target="Nell", item="handcart", price=2)
+    act(s, "Nell", "reply", response="accept")
+    assert w.goods["handcart"].owner == "Nell" and w.titles["handcart"].users == ["Nell"]
+    act(s, "Maud", "order", office="Garrison", target="Piers", speech="Take stock.")
+    act(s, "Piers", "reply", response="accept")
+    assert w.people["Piers"].terms["Garrison"] == "Take stock."
+    act(s, "Ruan", "ask", target="Kit", speech="Fine day!", close=True, permit=3)
+    assert w.lives["Ruan"].budget == 3
+    act(s, "Kit", "ask", target="Ruan", speech="Help?", deal="help", item="nets")
+    w.policy = "contact"
+    advance(s, 10 * H)
+    assert w.tenders[-1].status == "expired"
+    assert not w.partners
+
+
+def test_pending_order_and_stale_knowledge() -> None:
+    w = opening()
+    s = Day(w)
+    before = view(w, "Alys")
+    other = w.model_copy(deep=True)
+    act(s, "Harri", "continue", standing_order="Harri")
+    assert before == view(w, "Alys")
+    for state in (w, other):
+        day = Day(state)
+        act(day, "Alys", "travel", travel="Arcade")
+        advance(day, 12 * H)
+        act(day, "Alys", "continue", standing_order="Harri")
+    assert other.people["Alys"].coins == w.people["Alys"].coins + 5
+    assert w.inventories["Alys"]["salted fish"] == 3 and other.inventories["Harri"]["salted fish"] == 3
+    assert "three lots" not in view(w, "Alys")

@@ -54,6 +54,12 @@ class Day(People):
                         if plan.obstacle == p.place + "/roof":
                             plan.stage = "done"
 
+    def needs(self, n: str, hour: int) -> None:
+        p = self.w.people[n]
+        if p.current == "rest":
+            p.fatigue = max(0, p.fatigue - 2)
+        super().needs(n, hour)
+
     def routine(self, n: str, hour: int) -> None:
         w = self.world
         p = w.people[n]
@@ -229,8 +235,10 @@ class Day(People):
             if w.people[w.player].task:
                 raise Invalid("Finish or interrupt the current activity first")
             self.resolve({w.player: c})
+            self.mail()
             return
         super().player(cmd)
+        self.mail()
 
 
 class Ledger(Journal[World]):

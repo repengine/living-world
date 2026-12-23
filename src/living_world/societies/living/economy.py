@@ -217,6 +217,9 @@ class Economy(Session):
                     return "maintained old boats with planks, new hull still needs seasoned oak", 0
                 return "", 0
             w.progress[account] = w.progress.get(account, 0) + 1
+            if w.progress[account] % 2 == 0:
+                transform(w, n, {}, {"hull": 1})
+                return "completed a hull at the yard", 0
             return f"fitted seasoned oak, hull progress {w.progress[account]}", 0
         if mode == "host":
             count = rooms(w, site)
@@ -278,6 +281,9 @@ class Economy(Session):
             self.difficulty(n, "Need serviceable " + job.equipment, source)
             return
         result, meals = self.craft(n, job.craft, account)
+        if result and job.craft == "guard" and life.difficulties:
+            p.fatigue += 1
+
         if not result:
             need = {
                 "build": "seasoned oak",
@@ -378,7 +384,7 @@ class Economy(Session):
                 self.wake(n, "Unpaid rent", self.emit(n, "default", group.landlord))
         if p.food >= 6:
             return
-        price = w.quotes[town] + w.offices["Council" if town == COAST else "Guild"].fee
+        price = w.meal_price(town)
         if price > life.budget:
             return
         if p.coins < 4:
@@ -403,6 +409,40 @@ class Economy(Session):
                 food=units,
                 coins=-units * price,
             )
+
+    def order(self, n: str, owner: str, source: int) -> None:
+        w = self.world
+        order = next((o for o in w.opportunities if o.owner == owner and n in o.known and o.item), None)
+        if order and order.available and order.expires > w.at and w.people[owner].standing:
+            if owner == n:
+                order.available = False
+                order.informed = [n]
+                self.emit(n, "withdrawn", order.detail, source)
+                return
+            inv = w.inventories[n]
+            if (
+                w.people[n].place == order.site
+                and inv.get(order.item, 0) >= order.units
+                and remit(w, owner, n, order.price)
+            ):
+                inv[order.item] -= order.units
+                stock = w.inventories[owner]
+                stock[order.item] = stock.get(order.item, 0) + order.units
+                order.available = False
+                order.informed = [n, owner]
+                self.emit(
+                    n,
+                    "filled",
+                    order.detail,
+                    source,
+                    seen=[owner, n],
+                    coins=order.price,
+                    units=-order.units,
+                )
+                return
+        if order and w.people[n].place == order.site and not order.available:
+            order.informed.append(n)
+        self.emit(n, "blocked", "Could not settle standing order here", source)
 
     def settle(self, t: Tender) -> bool:
         w = self.world

@@ -100,6 +100,10 @@ class Opportunity(Record):
     known: list[str]
     price: int
     available: bool = True
+    item: str = ""
+    units: int = 1
+    site: str = ""
+    informed: list[str] = []
 
 
 class Freight(Record):
@@ -150,6 +154,9 @@ class World(Region):
 
     def cash(self) -> int:
         return super().cash() + self.outside
+
+    def meal_price(self, town: str) -> int:
+        return self.quotes[town] + self.offices["Council" if town == COAST else "Guild"].fee
 
     def quantities(self) -> dict[str, int]:
         totals: Counter[str] = Counter()
@@ -364,7 +371,9 @@ def opening(seed: int = 42, both: bool = True, policy: str = "full") -> World:
     w.opportunities = [
         Opportunity(
             owner="Ewan",
-            detail="Commission for one hull, seasoned oak required",
+            detail="Commission for one hull, two shifts of seasoned oak required",
+            site="Yard",
+            item="hull",
             expires=21 * DAY,
             known=["Ewan", "Bess"],
             price=14,
@@ -372,16 +381,33 @@ def opening(seed: int = 42, both: bool = True, policy: str = "full") -> World:
     ]
     if both:
         w.inventories["Rosa"]["oak"] = 4
+        w.inventories["Alys"]["salted fish"] = 3
+        for a, b in [("Harri", "Alys"), ("Alys", "Harri")]:
+            w.people[a].ties[b] = "trading contact"
+            w.lives[a].ties[b] = Tie(relation="trading contact", prior="Inland fish offer")
         w.titles["Giles plot"].capacity = 1
         w.titles["Giles plot"].quality = "survey removed two of three strips"
         w.lives["Giles"].difficulties = ["Lost pasture under the last survey"]
         w.people["Harri"].debts["Odo"] = 15
+        w.lives["Levin"].difficulties = ["An old ankle injury makes long watches painful"]
+        w.lives["Levin"].plans = [
+            Project(
+                aim="Look into better boots",
+                reason="Ankle pain after a long watch",
+                since=0,
+                due=5 * DAY,
+                origin=0,
+            )
+        ]
         w.offices["Garrison"].funds = 70
         w.opportunities.extend(
             [
                 Opportunity(
                     owner="Harri",
-                    detail="Sell salted fish inland at the Arcade",
+                    detail="Sell three lots of salted fish inland at the Arcade",
+                    site="Arcade",
+                    item="salted fish",
+                    units=3,
                     price=5,
                     known=["Alys", "Harri"],
                     expires=5 * DAY,

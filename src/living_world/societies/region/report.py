@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from collections.abc import Callable
 from html import escape
 from urllib.parse import urlencode
 
@@ -10,15 +11,15 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse
 
 from ...domain import Invalid, digest
+from ..archive import Journal
 from ..inspector import STYLE, pretty
 from ..reports import journal
-from .engine import Regional
-from .state import H
+from .state import H, Region
 from .trial import LINE, Repeat
 from .views import perspective
 
 
-def report(a: Regional, name: str, revision: int | None = None) -> dict[str, object]:
+def report[W: Region](a: Journal[W], name: str, revision: int | None = None) -> dict[str, object]:
     rev, w = a.load(name, revision)
     w.check()
     events, replies = journal(a, name, rev)
@@ -72,7 +73,13 @@ def report(a: Regional, name: str, revision: int | None = None) -> dict[str, obj
 TABS = ("Settlements", "People", "Viewpoint", "Timeline", "Decisions", "Authority", "Facts", "Usage")
 
 
-def inspector(a: Regional) -> FastAPI:
+def inspector[W: Region](
+    a: Journal[W],
+    *,
+    tab_data: dict[str, Callable[[W, str], object]] | None = None,
+    usage: Callable[[], dict[str, object]] | None = None,
+    live_line: str = LINE,
+) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -105,11 +112,13 @@ def inspector(a: Regional) -> FastAPI:
             + "</nav>"
         )
         html += f"<p>Day {1 + w.at // 86400} · {w.at // H % 24:02d}:{w.at // 60 % 60:02d} · revision {rev} · seed {w.seed}</p>"
-        html += "<nav>" + "".join(link(k, k) for k in TABS) + "</nav>"
+        html += (
+            "<nav>" + "".join(link(k, k) for k in dict.fromkeys([*TABS, *(tab_data or {})])) + "</nav>"
+        )
         if rev:
             html += link("Earlier", tab, rev=rev - 1, person=person)
         html += " · " + f'<a href="?{urlencode(dict(line=line, tab=tab, person=person))}">Latest</a>'
-        if tab in ("People", "Viewpoint"):
+        if tab in ("People", "Viewpoint") or tab_data and tab in tab_data:
             html += "<nav>" + "".join(link(n, tab, person=n) for n in w.people) + "</nav>"
             n = person if person in w.people else next(iter(w.people))
             html += (
@@ -117,7 +126,9 @@ def inspector(a: Regional) -> FastAPI:
                 + escape(n)
                 + "</h2>"
                 + pretty(
-                    json.loads(perspective(w, n))
+                    tab_data[tab](w, n)
+                    if tab_data and tab in tab_data
+                    else json.loads(perspective(w, n))
                     if tab == "Viewpoint"
                     else w.people[n].model_dump(exclude_defaults=True)
                 )
@@ -132,8 +143,8 @@ def inspector(a: Regional) -> FastAPI:
             )
         elif tab == "Usage":
             html += pretty(
-                Repeat(a.path.parent.parent).usage()
-                if line == LINE
+                (usage() if usage else Repeat(a.path.parent.parent).usage())
+                if line == live_line
                 else {"attempts": 0, "mode": "offline"}
             )
         elif tab in ("Timeline", "Decisions"):
@@ -144,6 +155,15 @@ def inspector(a: Regional) -> FastAPI:
                 if (tab == "Timeline" or e.kind in {"choice", "wake", "reflection"})
                 and (not event or e.number == event or event in e.causes)
             ]
+            if tab_data:
+                html += (
+                    "<nav>"
+                    + link("Everyone", tab)
+                    + "".join(link(n, tab, person=n) for n in w.people)
+                    + "</nav>"
+                )
+                if person:
+                    rows = [e for e in rows if person in e.audience or person == e.actor]
             for e in rows[offset : offset + 50]:
                 html += f"<article>{link(str(e.number), 'Timeline', event=e.number)} · {e.at // H:02d}:{e.at // 60 % 60:02d} · {escape(e.actor)} · {escape(e.kind)}<p>{escape(e.text)}</p>"
                 html += "Causes " + " ".join(link(str(i), "Timeline", event=i) for i in e.causes)
@@ -152,7 +172,7 @@ def inspector(a: Regional) -> FastAPI:
                     html += pretty(e.check.model_dump())
                 html += "</article>"
             if offset + 50 < len(rows):
-                html += link("More", tab, offset=offset + 50, event=event)
+                html += link("More", tab, offset=offset + 50, event=event, person=person)
         else:
             html += '<div class="homes">'
             for town in w.stock:

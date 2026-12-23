@@ -50,6 +50,8 @@ class People(Economy):
             "coastal packet",
         ):
             self.emit(n, "blocked", "Cannot fund the requested delivery", source)
+        if c.standing_order:
+            self.order(n, c.standing_order, source)
         if c.permit:
             life.budget = c.permit
         if c.seek in life.ties:
@@ -120,6 +122,9 @@ class People(Economy):
         if not super().send(n, plain(c), source, motion):
             return False
         x = w.letters[-1]
+        if x.channel == "speech":
+            x.expires = w.at + H
+            self.encounter(n, c.target)
         if isinstance(c, Thought):
             if c.audible and x.channel == "speech":
                 witnesses = [k for k in nearby(w, w.people[n].place) if k not in (n, c.target)]
@@ -142,14 +147,12 @@ class People(Economy):
                 )
             elif c.close and c.act == "ask":
                 x.terms.act = "letter"
-        if x.channel == "speech":
-            x.expires = w.at + H
-            self.encounter(n, c.target)
         return True
 
     def mail(self) -> None:
         w = self.world
         new = [x for x in w.letters if x.status == "sent" and x.delivery <= w.at]
+        interrupted = {n: (p.signal, p.signal_source) for n, p in w.people.items() if p.signal}
         super().mail()
         for x in new:
             if not x.delivered:
@@ -165,8 +168,7 @@ class People(Economy):
                 and p.signal_source == x.delivered
                 and n != w.player
             ):
-                p.signal = ""
-                p.signal_source = 0
+                p.signal, p.signal_source = interrupted.get(n, ("", 0))
             elif x.channel == "speech":
                 w.intent_queue[n] = w.at + 120
             if x.terms.speech:
@@ -210,6 +212,7 @@ class People(Economy):
         if x.motion:
             return super().reply(n, c, source)
         if x.channel == "speech" and not present(w.people[x.sender], w.people[n].place):
+            x.status = "missed"
             return False
         status = {
             "accept": "accepted",

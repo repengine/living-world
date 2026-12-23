@@ -1,6 +1,7 @@
 # C-series · Living society
 
 One region, sixty independent lives. A quiet outcome is legitimate.
+See the [laboratory guide](docs/living.md) and [offline results](docs/acceptance/living-offline.md).
 
 ## Phase 0 — Preservation [Complete]
 
@@ -62,27 +63,27 @@ One region, sixty independent lives. A quiet outcome is legitimate.
 
 - [x] Start from authored circumstances and keep the first day as real history.
 
-## Phase 15 — Inspection [Active]
+## Phase 15 — Inspection [Complete]
 
-- [ ] Expose the regional CLI and private browser evidence.
+- [x] Expose the regional CLI and private browser evidence.
 
-## Phase 16 — Experiments [In progress]
+## Phase 16 — Experiments [Complete]
 
-- [ ] Exercise the twelve controlled scenarios.
+- [x] Exercise the twelve controlled scenarios.
 
-## Phase 17 — Endurance [In progress]
+## Phase 17 — Endurance [Complete]
 
-- [ ] Verify calendars, stress branches and long continuity.
+- [x] Verify calendars, stress branches and long continuity.
 
-## Phase 18 — Player [In progress]
+## Phase 18 — Player [Complete]
 
-- [ ] Verify two separate twenty-turn offline branches.
+- [x] Verify two separate twenty-turn offline branches.
 
-## Phase 19 — Readiness [In progress]
+## Phase 19 — Readiness [Complete]
 
-- [ ] Check all V4 gates, prior evidence and pre-dispatch forecast.
+- [x] Check all V4 gates, prior evidence and pre-dispatch forecast.
 
-## Phase 20 — First live day [In progress]
+## Phase 20 — First live day [Active]
 
 - [ ] Stop at 24 hours, 150 attempts or two additional weekly points.
 

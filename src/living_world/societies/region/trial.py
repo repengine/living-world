@@ -6,10 +6,11 @@ from pathlib import Path
 from ...domain import Invalid, digest
 from ...providers import Unavailable
 from .. import meter
+from ..archive import Journal
 from ..minds import Task
 from ..model import Command, Proposal, Ruling
 from .engine import Regional
-from .state import H, build
+from .state import H, Region, build
 
 LINE = "greyhaven-alderwick-b15"
 LIMIT = meter.Allocation(
@@ -24,8 +25,8 @@ HOURS = (4, 8, 12, 18, 24)
 
 
 class Repeat(meter.Trial):
-    def __init__(self, root: Path) -> None:
-        super().__init__(root, LIMIT)
+    def __init__(self, root: Path, allocation: meter.Allocation = LIMIT) -> None:
+        super().__init__(root, allocation)
         with self.connect() as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS audit(slot INTEGER PRIMARY KEY, actor TEXT,reason TEXT)"
@@ -68,19 +69,21 @@ class Repeat(meter.Trial):
 
 
 def repeat(root: Path) -> None:
-    a = Regional(root)
-    t = Repeat(root)
-    with t.writer(LINE):
-        start = build()
-        start.routes = dict(LIMIT.routes)
+    run_day(Regional(root), Repeat(root), build())
+
+
+def run_day[W: Region](a: Journal[W], t: Repeat, start: W) -> None:
+    line = t.allocation.name
+    with t.writer(line):
+        start.routes = dict(t.allocation.routes)
         with a.connect() as db:
-            if not db.execute("SELECT 1 FROM lines WHERE name=?", (LINE,)).fetchone():
-                a.start(LINE, start)
-            pending = db.execute("SELECT * FROM pending WHERE line=?", (LINE,)).fetchone()
-        if a.load(LINE, 0)[1] != start:
+            if not db.execute("SELECT 1 FROM lines WHERE name=?", (line,)).fetchone():
+                a.start(line, start)
+            pending = db.execute("SELECT * FROM pending WHERE line=?", (line,)).fetchone()
+        if a.load(line, 0)[1] != start:
             raise Invalid("Unexpected starting world")
-        a.replay(LINE)
-        rev, w = a.load(LINE)
+        a.replay(line)
+        rev, w = a.load(line)
         if w.at >= 24 * H:
             raise Invalid("Repeat already finished")
         if not rev:
@@ -92,9 +95,9 @@ def repeat(root: Path) -> None:
                 cmd = Command(kind="advance", until=hour * H)
                 if pending and Command.model_validate_json(pending["cmd"]) != cmd:
                     raise Invalid("Unexpected target")
-                rev, w = a.run(LINE, None if pending else cmd, workers=1, ask=t)
+                rev, w = a.run(line, None if pending else cmd, workers=1, ask=t)
                 pending = None
-                if a.replay(LINE) != rev or w.player:
+                if a.replay(line) != rev or w.player:
                     raise Invalid("Audit failure")
                 t.record(hour)
                 print(
@@ -104,6 +107,6 @@ def repeat(root: Path) -> None:
                     flush=True,
                 )
         except Exception:
-            a.pause(LINE)
+            a.pause(line)
             t.observe(meter.weekly)
             raise

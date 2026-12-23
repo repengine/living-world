@@ -8,10 +8,11 @@ import { chromium } from "playwright";
 
 const home = await mkdtemp(join(tmpdir(), "v4-society-"));
 const opts = { cwd: "..", env: { ...process.env, PYTHONPATH: "src" } };
-const regional = process.argv.includes("--region");
+const living = process.argv.includes("--living");
+const regional = living || process.argv.includes("--region");
 const cli = [
   "-m",
-  regional ? "living_world.societies.region" : "living_world.societies",
+  living ? "living_world.societies.living" : regional ? "living_world.societies.region" : "living_world.societies",
   "--home",
   home,
 ];
@@ -48,7 +49,7 @@ try {
         .waitFor();
       await click("Decisions");
       await page
-        .getByText("Keep today's routine", { exact: false })
+        .getByText(living ? "Keep my schedule" : "Keep today's routine", { exact: false })
         .first()
         .waitFor();
     }
@@ -57,6 +58,12 @@ try {
     assert.match(await page.locator("main").innerText(), /hands shake/);
     await click("Iona");
     assert.doesNotMatch(await page.locator("main").innerText(), /hands shake/);
+    if(living) {
+      await click("Economy");
+      assert.match(await page.locator("main").innerText(),/grain/);
+      await click("Relationships");
+      assert.match(await page.locator("main").innerText(),/contact/);
+    }
     await click("Usage");
     assert.match(await page.locator("main").innerText(), /attempts/);
     assert.equal(
