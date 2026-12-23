@@ -50,12 +50,12 @@ may have working code while earlier evidence remains outstanding.
 - [x] Separate exposure, harm and access to meals, drink, clothing, care and shelter. Track competing claims, processing, transport and alternative hosts.
 - [x] Follow one dependent through partial relief, a guardian's decision, actual intake, displaced labor and an inaccessible remedy.
 
-## Phase 5 — Knowledge and memory [Active]
+## Phase 5 — Knowledge and memory [Complete]
 
-- [ ] Record sourced observations, claims, conflicting beliefs and delayed communication per person.
-- [ ] Retain recent, episodic, personal and autobiographical memory. Recall a betrayal without a prompt and count one shift once over ten days away.
+- [x] Record sourced observations, claims, conflicting beliefs and delayed communication per person.
+- [x] Retain recent, episodic, personal and autobiographical memory. Recall a betrayal without a prompt and count one shift once over ten days away.
 
-## Phase 6 — Personal development [In progress]
+## Phase 6 — Personal development [Active]
 
 - [ ] Connect physical and emotional needs, values, learned dispositions, attachment and changing priorities to opportunities and concurrent intentions.
 - [ ] Trace a change, persistence, an abandoned aim and contentment across seasons. Require evidence of completion.

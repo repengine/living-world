@@ -341,3 +341,38 @@ test changes profession after one shift and checks that no second
 recollection appears. All 30 C-series and laboratory tests passed offline.
 This correction is to the comparison harness. The shared world must
 also retain each distinct shift, missed commitments and delayed reactions.
+
+### Phase 5 — Who could know and when
+
+Phase 4 at 5fd4da7 passed full offline CI with 514 tests, 96% coverage,
+the campaign library, both 100-turn player checks and reference journeys.
+
+Review followed audit 12 from sale and shipping through event emission,
+watches, books, private decisions, correspondence and the notebook. A
+remote official formerly received a sale immediately. A parent could
+lose a partner or learn of a birth without the news. The short recent
+reports list could make it impossible to retract an accusation. Knowledge
+now has a source, channel, recipient and time. Reading the sales book,
+intercepting mail and requesting an explanation take time. Reports can
+be contested or withdrawn. A retelling does not corroborate itself.
+History of a disputed accusation survives recent conversations. Unknown
+news does not change the absent parent's view of their family.
+
+In the two-branch food pledge, actual delivery at day 2 plus one minute
+forestalling a breach is compared with no action. In the latter case Ruan
+remembered the breach after a week, decided privately and spent an hour
+asking Alys about it. The player retains their reply. Both branches replayed
+offline from the same accepted offer. A separate case flushed the recent
+lists and measured the effect of caution on willingness to work together.
+A change of profession and ten days away leave the original shift intact.
+A reply, including a letter, cannot create an agreement on its own.
+
+280 integrated checks passed. The seed 42 daily control with quarterly
+round trips reached 58,200 events in a year, 414,137 in five years.
+The phase 4 provisioning totals and 713 blocked contributions recurred.
+There were also two attempts to forgive after resentment had dissipated.
+Review now allows a private decision to let that matter rest, without
+an encounter. The final 33 focused social and knowledge cases include
+that case and retraction through multiple listeners. These are controlled
+histories and stubbed judgments. They do not validate local model quality.
+Revisit financial notices when succession and debt obligations transfer.

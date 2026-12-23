@@ -22,11 +22,20 @@ def present(w: World, a: Appeal, n: str) -> bool:
 def preferred(w: World, n: str, *, avoid: str = "") -> str:
     """Return a known, credible supplier. Current stocks remain private."""
     p = w.people[n]
+    from .reflection import reserve
+
     options: dict[str, int] = {}
     for k, b in p.bonds.items():
         if k == avoid or not kin.near(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
             continue
-        score = b.trust + b.gratitude + b.affection // 4 - b.resentment + p.reputation.get(k, 0)
+        score = (
+            b.trust
+            + b.gratitude
+            + b.affection // 4
+            - b.resentment
+            + p.reputation.get(k, 0)
+            - reserve(w, n, k)
+        )
         if score > 5 and (p.traits.get("pride", 50) > 55 or b.gratitude or score >= 25):
             options[k] = score
     return max(options, key=options.__getitem__) if options else ""

@@ -133,6 +133,7 @@ def finish(w: World, t: Task) -> None:
             audience=[n, who],
             causes=[b.authority],
             changes={"food": units, "hours": -b.hours},
+            practice=b.skill,
         )
     else:
         if not production.produce(w, n, b.skill, n, batch=b, charged=t.charged, routine=True):

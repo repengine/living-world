@@ -799,7 +799,9 @@ def produce(
     if skill in {"till", "fish", "chop", "graze", "gather", "haul"}:
         experience += " in " + weather
     changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}
-    source = w.emit(n, "work", f"{n} spent {hours} hours on {experience}.", changes=changes)
+    source = w.emit(
+        n, "work", f"{n} spent {hours} hours on {experience}.", changes=changes, practice=skill
+    )
     p.routine.outcome = source
     p.routine.repetitions = p.routine.repetitions + 1 if p.routine.last_skill == skill else 1
     p.routine.last_skill = skill

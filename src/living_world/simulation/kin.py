@@ -10,7 +10,7 @@ from ..domain.ties import Deposit, Estate, Lodging, Notice, Offer, Pregnancy, bo
 from ..mechanics import attempt, draw
 
 if TYPE_CHECKING:
-    from ..domain.state import World
+    from ..domain.state import Person, World
 
 from ..domain.invariants import ADULT, _ancestry
 from ..domain.invariants import related as related
@@ -53,21 +53,35 @@ def _record(
         causes=[i for i in causes or [] if i],
         urgent=urgent,
     )
-    for k in dict.fromkeys(listeners):
+    for k in w.events[-1].audience:
         remember(w.people[k], w.at, event, kind, text, other if k == n else n, milestone=True)
     return event
 
 
-def _relate(w: World, child: str, parent: str) -> None:
+def _relate(w: World, child: str, parent: str, *, present: bool = True) -> None:
     c, p = w.people[child], w.people[parent]
     if parent not in c.parents:
         c.parents.append(parent)
         p.children.append(child)
+    if not present:
+        p.unannounced.append(child)
     for k, v in ((c, parent), (p, child)):
-        b = bond(k, v)
-        b.affection = max(35, b.affection)
-        b.trust = max(25, b.trust)
-        b.familiarity = max(10, b.familiarity)
+        if v not in k.unannounced:
+            _welcome(k, v)
+
+
+def _welcome(p: Person, child: str) -> None:
+    b = bond(p, child)
+    b.affection = max(35, b.affection)
+    b.trust = max(25, b.trust)
+    b.familiarity = max(10, b.familiarity)
+
+
+def birth_notice(w: World, n: str, child: str) -> None:
+    p = w.people[n]
+    if child in p.unannounced:
+        p.unannounced.remove(child)
+        _welcome(p, child)
 
 
 def enroll(w: World, n: str) -> None:
@@ -153,7 +167,7 @@ def eligible(w: World, n: str, other: str, kind: str, item: str = "") -> bool:
     if min(p.age, q.age) < ADULT:
         return False
     if kind == "partner":
-        return not (p.partner or q.partner or related(w, n, other))
+        return not (p.known_partner or q.known_partner or related(w, n, other))
     if kind == "family":
         k = _carrier(w, n, other)
         return bool(
@@ -337,7 +351,7 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
     )
     child = w.admit(child)
     _relate(w, name, n)
-    _relate(w, name, q.name)
+    _relate(w, name, q.name, present=near(w, n, q.name))
     p.pregnancy = None
     p.recover_until = w.day + 56
     p.labor = 0
@@ -356,7 +370,7 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
         urgent=True,
     )
     if q.alive and q.name not in audience:
-        _notify(w, n, [q.name], child.origin, "birth", f"{name} was born in {p.town}.")
+        _notify(w, name, [q.name], child.origin, "birth", f"{name} was born in {p.town}.")
     w.society.births += 1
 
 
@@ -386,10 +400,15 @@ def bequeath(w: World, n: str, k: str) -> None:
 
 
 def _reachable(w: World, n: str, names: list[str]) -> list[str]:
+    if w.people[n].away or n in w.travel:
+        return []
     return [
         k
         for k in names
-        if not w.people[k].away and k not in w.travel and w.people[k].town == w.people[n].town
+        if w.people[k].alive
+        and not w.people[k].away
+        and k not in w.travel
+        and w.people[k].town == w.people[n].town
     ]
 
 
@@ -398,35 +417,17 @@ def _notify(w: World, n: str, names: list[str], source: int, kind: str, text: st
     for k in names:
         if k not in local:
             w.society.notices.append(
-                Notice(recipient=k, subject=n, source=source, due=w.day + 1, kind=kind, text=text)
+                Notice(
+                    recipient=k,
+                    subject=n,
+                    source=source,
+                    due=(w.day + 1) * DAY,
+                    town=w.people[n].town,
+                    posted=w.at,
+                    kind=kind,
+                    text=text,
+                )
             )
-
-
-def _deliver(w: World) -> None:
-    for notice in list(w.society.notices):
-        k = notice.recipient
-        p = w.people[k]
-        if (
-            p.away
-            or w.day < notice.due
-            or k in w.travel
-            or (p.town != w.people[notice.subject].town and w.blocked.get("road", 0) > w.day)
-        ):
-            continue
-        w.society.notices.remove(notice)
-        if p.alive:
-            event = w.emit(
-                k,
-                "family notice",
-                f"News reached {k}. {notice.text}",
-                causes=[notice.source],
-                urgent=True,
-            )
-            remember(p, w.at, event, notice.kind, notice.text, notice.subject, milestone=True)
-            if notice.kind == "inheritance" and w.society.estates.get(notice.subject) == k:
-                p.formation = p.estate_source = notice.source
-            if notice.kind == "death":
-                p.grief = max(60, p.grief)
 
 
 def deposit(w: World, town: str, owner: str, source: int) -> str:
@@ -667,8 +668,6 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
 
             stop(w, worker)
             lapse(w, worker, n, t.item, t.agreement, "The employer died.")
-    for table in (w.travel, w.destinations, w.departed, w.suspended):
-        table.pop(n, None)
     w.orders = [o for o in w.orders if o.actor != n]
     kin = _kin(w, n)
     recipients = [n, *_reachable(w, n, kin)]
@@ -677,7 +676,7 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         "death",
         f"{n} died of {reason}.",
         audience=recipients,
-        public=not p.away,
+        public=not p.away and n not in w.travel,
         causes=[
             cause,
             p.danger_event,
@@ -704,6 +703,8 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         p.partner = ""
         p.union = 0
     _estate(w, n, event, kin)
+    for table in (w.travel, w.destinations, w.departed, w.suspended):
+        table.pop(n, None)
     if w.society.inn_register.get(p.town) == n:
         del w.society.inn_register[p.town]
     for k, r in w.people.items():
@@ -1519,7 +1520,7 @@ def _migrate(w: World, n: str) -> None:
         return
     if (
         n == w.player
-        or p.partner
+        or p.known_partner
         or p.pregnancy
         or p.age < ADULT
         or p.health < 45
@@ -1621,7 +1622,9 @@ def daily(w: World) -> None:
         return
     w.society.last_kin = w.day
     _deliver_lodging(w)
-    _deliver(w)
+    from .correspondence import deliver
+
+    deliver(w)
     _collect(w)
     for k, estate in w.society.probate.items():
         if estate.ruling == "held" and estate.review <= w.day:

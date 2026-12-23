@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import transfer
+from ..domain.knowledge import recall
 from ..domain.state import Invalid, Person, Pursuit, Task, World
 from . import freight, politics
 from .decisions import Ask, Question, comparison, decide
@@ -20,8 +21,8 @@ def motives(w: World, p: Person) -> dict[str, int]:
         "family": min(
             100,
             p.grief
-            + 10 * int(bool(p.partner))
-            + 15 * sum(w.people[x].age < 16 and w.people[x].alive for x in p.children),
+            + 10 * int(bool(p.known_partner))
+            + 15 * sum(w.people[x].age < 16 and x not in p.losses for x in p.known_children),
         ),
         "belonging": min(100, max(0, w.day - contact) * p.traits.get("sociability", 50) // 14),
         "security": min(100, max(0, 15 - p.coins) * 3 + obligations + p.arrears),
@@ -99,7 +100,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         and w.economy.fields["old pasture"].owner != n
     ):
         res["file the land claim" if "pasture" in p.known_docs else "inspect the survey"] = 70
-    if p.age >= 55 and any(w.people[k].alive for k in p.children) and not p.will:
+    if p.age >= 55 and any(k not in p.losses for k in p.known_children) and not p.will:
         res["arrange an inheritance"] = 40 + p.age // 2
     if (
         p.age < 30
@@ -171,7 +172,7 @@ def implement(w: World, n: str, choice: str) -> str:
             return "The creditor is out of reach."
         exchange.repayment(w, n, k, amount)
     elif choice == "arrange an inheritance":
-        heirs = [k for k in p.children if kin.near(w, n, k)]
+        heirs = [k for k in p.known_children if kin.near(w, n, k)]
         if not heirs:
             return "No child is close enough to hear my will."
         kin.bequeath(w, n, max(heirs, key=lambda k: p.reputation.get(k, 0)))
@@ -292,7 +293,7 @@ def review(w: World, n: str, ask: Ask) -> None:
             goal=f"My priority is {f.aim}. Choose what to do.",
             facts=[
                 f"I am {p.age}, working as {p.work}. I have {p.coins} coins. I am owed {p.arrears}.",
-                f"I have {len(p.children)} children. I owe {sum(p.debts.values())} coins.",
+                f"I have {len(p.known_children)} children. I owe {sum(p.debts.values())} coins.",
                 comparison("My purse", p.coins, "My total debts", sum(p.debts.values())),
                 comparison("Meals stored", p.inventory.get("food", 0), "One day's meals", 3),
                 f"My strongest present need is {max(p.needs, key=p.needs.__getitem__)}.",
@@ -308,7 +309,7 @@ def review(w: World, n: str, ask: Ask) -> None:
                         f"My hunger is {p.hunger}. My thirst is {p.thirst}. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
                         *[
                             m.text
-                            for m in p.memories[-2:]
+                            for m in recall(p, w.at, topic=f.aim, limit=4)
                             if m.kind in {"teaching", "care", "theft", "betrayal", "aid", "harm"}
                         ],
                     ]
@@ -435,8 +436,8 @@ def evidence(w: World, n: str, choice: str) -> str:
     if choice == "arrange an inheritance":
         return str(
             (
-                sorted(k for k in p.children if w.people[k].alive),
-                p.partner,
+                sorted(k for k in p.known_children if k not in p.losses),
+                p.known_partner,
                 p.health < 45,
                 p.home,
                 len(p.debts),

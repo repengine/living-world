@@ -133,6 +133,17 @@ def dispatch(
         public=bool(order) or payer == town,
         town=town,
     )
+    from ..domain.state import timestamp
+
+    for viewer in w.events[-1].audience:
+        if (
+            viewer in {agent, buyer, seller}
+            or viewer == e.markets[town].delegate
+            and buyer == town + " market"
+        ):
+            w.people[viewer].expecting[source] = (
+                f"{units} {item} expected {timestamp((w.day + duration) * DAY)} via {route}."
+            )
     e.freight.append(
         Cargo(
             destination=destination,
@@ -164,6 +175,8 @@ def receive(w: World) -> None:
                 lot.agent,
                 "cargo spoiled",
                 f"The {lot.item} consignment for {lot.buyer} spoiled en route.",
+                audience=[lot.agent] if present(w, lot.destination, lot.agent) else [],
+                town=lot.destination,
                 causes=[lot.source],
                 changes={lot.item: -lot.units},
             )
@@ -174,6 +187,8 @@ def receive(w: World) -> None:
                     lot.agent,
                     "cargo held",
                     f"The {lot.item} shipment cannot pass.",
+                    audience=[lot.agent] if present(w, lot.destination, lot.agent) else [],
+                    town=lot.destination,
                     causes=[lot.source],
                 )
         else:
@@ -203,6 +218,31 @@ def receive(w: World) -> None:
                 causes=[lot.source],
                 changes={lot.item: lot.units},
             )
+        if (
+            w.events
+            and w.events[-1].kind in {"cargo spoiled", "delivery"}
+            and lot.source in w.events[-1].causes
+        ):
+            from ..domain.ties import Notice
+
+            event = w.events[-1]
+            for viewer in event.audience:
+                w.people[viewer].expecting.pop(lot.source, None)
+            for viewer in dict.fromkeys((lot.agent, lot.buyer, lot.sender)):
+                if viewer in w.people and lot.source in w.people[viewer].expecting:
+                    w.society.notices.append(
+                        Notice(
+                            town=lot.destination,
+                            posted=w.at,
+                            recipient=viewer,
+                            subject=viewer,
+                            source=event.number,
+                            shipment=lot.source,
+                            kind="consignment",
+                            text=event.text,
+                            due=w.at + DAY,
+                        )
+                    )
     e.freight = pending
 
 

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from ..domain.accounts import available, cash, increase, transfer
-from ..domain.resources import Lease
-from ..domain.state import DAY, Invalid, Task, World
+from ..domain.resources import AccountLine, Lease
+from ..domain.state import DAY, Invalid, Task, World, timestamp
 from .production import TASKS, can_work, learn, plan, produce
 from .social import react
 
@@ -61,11 +61,15 @@ def spot(
         transfer(w, seller, buyer, item, qty)
         increase(m.traded, item, qty)
         if not routine:
-            w.emit(
+            from .freight import authorized
+
+            delegate = authorized(w, town)
+            line = f"{seller} sold {buyer} {qty} of {units} {item} at {price} each."
+            source = w.emit(
                 n,
                 "purchase" if buy else "sale",
-                f"{seller} sold {buyer} {qty} of {units} {item} at {price} each.",
-                audience=[n, m.delegate] if m.delegate else [n],
+                line,
+                audience=[n, delegate] if delegate else [n],
                 changes={
                     "coins": (-1 if buy else 1) * qty * price,
                     item: qty if buy else -qty,
@@ -73,11 +77,36 @@ def spot(
                     "unfilled": units - qty,
                 },
             )
+            m.receipts = [*m.receipts, AccountLine(event=source, at=w.at, text=line)][-32:]
     elif not routine:
         raise Invalid("No available stock or purchasing power")
     if buy and qty < affordable:
         increase(m.unfilled, item, affordable - qty)
     return qty
+
+
+def books(w: World, n: str) -> None:
+    from .freight import authorized
+
+    p = w.people[n]
+    key = p.town
+    market = w.economy.markets[key]
+    if n != authorized(w, key) or not can_work(w, n):
+        raise Invalid("Only the local market delegate can consult these books.")
+    rows = [r for r in market.receipts if r.event > p.last_book.get(key, 0)]
+    if not rows:
+        w.emit(
+            n, "accounts read", f"There are no new individual sales slips at {key}.", channel="account"
+        )
+        return
+    # Slips are a rolling business record. The reader learns of the transaction now.
+    for row in rows:
+        text = f"Recorded at {timestamp(row.at)} in the {key} books. {row.text}"
+        w.emit(n, "accounts read", text, causes=[row.event], channel="account")
+    p.last_book[key] = rows[-1].event
+    p.readings[key + " receipts"] = " ".join(
+        f"{timestamp(r.at)} · {r.text}" for r in market.receipts[-4:]
+    )
 
 
 def repayment(w: World, n: str, target: str, units: int) -> None:
@@ -141,7 +170,9 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
     ):
         raise Invalid("No available counterparty")
     b = q.bonds.get(n)
-    trust = (b.trust - b.resentment) if b else 0
+    from .reflection import reserve
+
+    trust = ((b.trust - b.resentment) if b else 0) - reserve(w, target, n)
     if verb not in {"give", "repay"} and (trust < -10 or q.age < 12 or target in w.civic.imprisoned):
         raise Invalid("The other party refuses those terms")
     if verb == "repay":

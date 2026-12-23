@@ -9,7 +9,8 @@ from typing import Literal
 
 from pydantic import Field
 
-from ..domain import Record, content_digest
+from ..domain import DAY, Record, content_digest
+from ..domain.knowledge import recall
 from ..domain.state import World, timestamp
 from ..infrastructure.inference import STANDARD, InferenceRecord, Local
 from ..providers import Unavailable
@@ -152,7 +153,7 @@ def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
         weather,
         *[
             f"I remember {m.text}"
-            for m in p.memories[-2:]
+            for m in recall(p, w.at, limit=4)
             if m.kind in {"work", "teaching", "aid", "repayment"}
         ],
     ]
@@ -279,7 +280,26 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             if memory.kind in SHAREABLE_MEMORIES:
                 notes.append("Personal recollection: " + memory.text)
                 break
-    return notes[:5]
+    shared = recall(p, w.at, person=speaker, mutual=True, topic=words, limit=6)
+    for m in shared:
+        if m.kind in {
+            "theft",
+            "harm",
+            "repayment",
+            "betrayal",
+            "care",
+            "aid",
+            "joint work",
+            "visit",
+            "teaching",
+            "request for explanation",
+            "kept",
+            "invitation",
+            "agreement",
+        }:
+            notes.append(f"I remember {m.kind} involving {speaker} on day {m.at // DAY + 1}.")
+            break
+    return notes[:6]
 
 
 def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
@@ -323,6 +343,7 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
 def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bool = False) -> str:
     """The reply is attributed testimony, never an order, transfer or established observation."""
     p = w.people[n]
+    observed = observed or speaker == w.player
     facts = personal(w, n, observed=observed)
     if w.edition == "E2" and w.local:
         facts.extend(conversation(w, n, speaker, words))

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid
 from ..domain.invariants import ADULT, FAMILY
+from ..domain.knowledge import Concern, Evidence, learn, observed, withdraw
 from ..domain.resources import Batch
 from ..domain.ties import Offer, Report, bond, bounded, remember
 from ..mechanics import draw
@@ -19,9 +20,11 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     """Only the named observer updates their own view. No shared opinion pool."""
     if not event or event > w.serial or other not in w.people or n == other or n not in w.people:
         raise Invalid("An interpretation needs two people and its evidence")
+    if not observed(w, n, event):
+        return
     p = w.people[n]
     b = bond(p, other)
-    if event == b.last:
+    if event <= b.last:
         return
     if b.first_day < 0:
         b.first_day = w.day
@@ -82,13 +85,34 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     if w.events and w.events[-1].number == event and n in w.events[-1].audience:
         text = w.events[-1].text
     remember(p, w.at, event, kind, text, other, milestone=kind in {"theft", "betrayal", "harm"})
+    if kind in {"theft", "harm", "betrayal", "lie"}:
+        p.concerns[other] = Concern(
+            event=event,
+            kind=kind,
+            day=w.day,
+            due=w.day + 7 + int(p.traits.get("pride", 50) < 50) * 7,
+            text=text,
+        )
     if kind in {"theft", "harm", "betrayal", "care", "aid", "repayment", "teaching", "kept"}:
-        p.gossip = [
-            *p.gossip,
+        learn(
+            p,
+            other,
+            kind,
+            Evidence(
+                event=event,
+                origin=event,
+                at=w.at,
+                author=n,
+                via="observation",
+                statement=text,
+                confidence=100,
+            ),
+        )
+        p.hear(
             Report(
                 subject=other, kind=kind, source=n, heard=event, origin=event, day=w.day, confidence=100
-            ),
-        ][-8:]
+            )
+        )
 
 
 def _check_pair(w: World, n: str, k: str) -> None:
@@ -100,7 +124,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
     if not subject or subject not in w.people or subject in {listener, n}:
         raise Invalid("Name a third person as the subject")
     p, q = w.people[n], w.people[listener]
-    claims = [a for a in reversed(p.gossip) if a.subject == subject]
+    claims = [a for a in reversed(p.reports.values()) if a.subject == subject]
     if verb == "accuse":
         # A deliberate unsupported allegation. It never creates a theft or eyewitness.
         event = w.emit(
@@ -116,16 +140,20 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
             confidence=65,
             invented=True,
         )
-        p.gossip = [*p.gossip, a][-8:]
+        p.hear(a)
     else:
         selected = next(
             (
                 r
                 for r in claims
                 if (
-                    listener in r.passed and not r.corrected
+                    listener in r.passed and not r.corrected and r.invented
                     if verb == "correct"
-                    else listener not in r.passed or r.corrected
+                    else (
+                        listener in r.passed and listener not in r.updated
+                        if r.corrected
+                        else listener not in r.passed
+                    )
                 )
             ),
             None,
@@ -134,9 +162,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
             raise Invalid("No such report available to pass on")
         a = selected
         if verb == "correct":
-            if not a.invented:
-                raise Invalid("Only an author can retract their accusation")
-            if not any(r.origin == a.origin and not r.corrected for r in q.gossip):
+            if not any(r.origin == a.origin and not r.corrected for r in q.reports.values()):
                 raise Invalid("That accusation is no longer known")
             a.corrected = w.emit(
                 n,
@@ -146,7 +172,9 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
                 causes=[a.origin],
             )
         if a.corrected:
-            prior = next((r for r in q.gossip if r.origin == a.origin and not r.corrected), None)
+            prior = next(
+                (r for r in q.reports.values() if r.origin == a.origin and not r.corrected), None
+            )
             if not prior:
                 raise Invalid("That person has no outstanding version of this claim")
             correction = w.emit(
@@ -156,13 +184,15 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
                 audience=[n, listener],
                 causes=[a.corrected, prior.heard],
             )
+            a.updated.append(listener)
             prior.corrected = correction
+            withdraw(q, a.origin, correction)
             q.reputation[subject] = bounded(q.reputation.get(subject, 0) - prior.weight)
             if a.invented:
                 react(w, listener, n, "lie", correction)
             remember(q, w.at, correction, "correction", f"{n} withdrew a claim about {subject}.", n)
             return
-        if any(r.origin == a.origin for r in q.gossip):
+        if any(r.origin == a.origin for r in q.reports.values()):
             raise Invalid("That report is already known")
         event = w.emit(
             n,
@@ -185,9 +215,65 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
         confidence=confidence,
         weight=weight,
     )
-    q.gossip = [*q.gossip, claim][-8:]
+    q.hear(claim)
     q.reputation[subject] = bounded(q.reputation.get(subject, 0) + weight)
-    remember(q, w.at, event, "report", f"{n} reported {a.kind} by {subject}.", n)
+    report = f"{n} reported {a.kind} by {subject}."
+    learn(
+        q,
+        subject,
+        a.kind,
+        Evidence(
+            event=event,
+            origin=a.origin,
+            at=w.at,
+            author=n,
+            via="report",
+            statement=report,
+            confidence=confidence,
+        ),
+    )
+    remember(q, w.at, event, "report", report, n, via="report", source=n)
+
+
+def dispute(w: World, n: str, listener: str, subject: str) -> None:
+    """A conflicting account can cause doubt without rewriting the incident."""
+    q = w.people[listener]
+    subject = subject or n
+    view = q.beliefs.get(subject + " / theft")
+    if subject not in w.people:
+        raise Invalid("Name a person whose conduct you mean to defend.")
+    text = f"{n} disputes the accusation against {subject}."
+    event = w.emit(n, "denial", text, audience=[n, listener], channel="report")
+    if view and any(e.author == n and not e.supports for e in view.evidence):
+        return
+    trust = q.bonds[n].trust if n in q.bonds else 0
+    if view and view.status != "contested":
+        for report in q.reports.values():
+            if (
+                report.subject == subject
+                and report.kind == "theft"
+                and report.source != listener
+                and not report.corrected
+            ):
+                pending = report.weight
+                report.weight = int(pending / 2)
+                q.reputation[subject] = bounded(q.reputation.get(subject, 0) - pending + report.weight)
+    learn(
+        q,
+        subject,
+        "theft",
+        Evidence(
+            event=event,
+            origin=event,
+            at=w.at,
+            author=n,
+            via="report",
+            statement=text,
+            supports=False,
+            confidence=max(10, min(90, 45 + trust // 2)),
+        ),
+    )
+    remember(q, w.at, event, "denial", text, n, via="report", source=n)
 
 
 def find(w: World, n: str, k: str) -> Offer | None:
@@ -448,6 +534,7 @@ VERBS = {
     "gather",
     "aid",
     "forgive",
+    "deny",
     "accuse",
     "correct",
     "gossip",
@@ -512,6 +599,8 @@ def perform(
             kin.care(w, n, target, charged=charged)
         elif verb in {"gossip", "accuse", "correct"}:
             _tell(w, n, target, item, verb)
+        elif verb == "deny":
+            dispute(w, n, target, item)
         elif verb == "forgive":
             if target not in p.bonds or not p.bonds[target].resentment:
                 raise Invalid("No outstanding resentment")
@@ -523,6 +612,8 @@ def perform(
                 audience=[n, target],
                 causes=[b.remembered_harm, b.last],
             )
+            if target in p.concerns:
+                p.concerns[target].settled = event
             b.resentment = 0
             b.hostility_since = -1
             b.trust = bounded(b.trust + 3)
@@ -542,7 +633,7 @@ def perform(
 
 def _family_interest(w: World, n: str) -> int:
     p = w.people[n]
-    dependents = sum(w.people[x].alive and w.people[x].age < ADULT for x in p.children)
+    dependents = sum(x not in p.losses and w.people[x].age < ADULT for x in p.known_children)
     concern = sum(p.debts.values()) - p.coins
     preference = (
         p.traits.get("loyalty", 50)
@@ -568,6 +659,9 @@ def _willing(w: World, a: Offer) -> bool:
     k = a.actor
     b = p.bonds.get(k)
     goodwill = (b.trust + b.affection - b.resentment if b else 0) + p.reputation.get(k, 0)
+    from .reflection import reserve
+
+    goodwill -= reserve(w, a.target, k)
     if p.danger_since >= 0 or p.town != a.town:
         return False
     if a.kind == "project" and a.item == "supper":
@@ -776,7 +870,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
     ]
     if not available:
         return
-    if p.age >= ADULT and not p.partner and p.court_after <= w.day:
+    if p.age >= ADULT and not p.known_partner and p.court_after <= w.day:
         partners = [
             k
             for k in available
@@ -813,7 +907,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             int(p.home == q.home) * 5
             + int(p.pastime == q.pastime) * 6
             + int(p.work == q.work) * 5
-            + int(p.gestates != q.gestates and not p.partner and not q.partner) * 9
+            + int(p.gestates != q.gestates and not p.known_partner and not q.known_partner) * 9
             + int(abs(p.age - q.age) <= 10) * 6
             + p.reputation.get(k, 0) // 4
             - int(bool(prior and w.day - prior.last_day < 30)) * 10
@@ -824,6 +918,8 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
         for r in reversed(p.gossip):
             if (
                 k == r.subject
+                or r.corrected
+                and (k not in r.passed or k in r.updated)
                 or not r.corrected
                 and (k in r.passed or r.confidence <= 25)
                 or w.day - r.day > 60

@@ -107,7 +107,14 @@ class Hiring(Record):
     revoked: bool = False
 
 
+class AccountLine(Record):
+    event: int
+    at: int
+    text: str
+
+
 class Market(Record):
+    receipts: list[AccountLine] = []
     delegate: str
     suspended: bool = False
     mandate_author: str = ""

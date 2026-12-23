@@ -323,10 +323,22 @@ def test_withdraw_offer_and_reject_changed_location() -> None:
     assert not w.society.offers[0].accepted
 
 
-def test_cannot_retract_after_the_chain_has_been_forgotten() -> None:
+def test_retraction_survives_other_recent_reports_and_reload() -> None:
     w = opening()
     social.perform(w, "Alys", "accuse", "Ruan", "Hale", 1)
-    w.people["Hale"].gossip.clear()
+    claim = w.people["Hale"].gossip[0].origin
+    for n in [
+        name
+        for name in w.living()
+        if name not in {"Ruan", "Alys", "Hale"} and w.people[name].town == w.people["Hale"].town
+    ][:10]:
+        source = w.emit(n, "aid", f"{n} helped Hale.", audience=[n, "Hale"])
+        social.react(w, "Hale", n, "aid", source)
+    w = World.model_validate_json(w.model_dump_json())
+    p = w.people["Hale"]
+    assert not any(r.origin == claim for r in p.gossip)
+    social.perform(w, "Alys", "correct", "Ruan", "Hale", 1)
+    assert p.reports[claim].corrected and p.reputation["Ruan"] == 0
     before = w.model_dump()
     with pytest.raises(Invalid):
         social.perform(w, "Alys", "correct", "Ruan", "Hale", 1)

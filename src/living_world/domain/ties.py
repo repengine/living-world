@@ -7,6 +7,9 @@ from typing import Literal
 from pydantic import Field
 
 from ..domain import Record
+from .knowledge import History as History
+from .knowledge import Memory
+from .knowledge import remember as remember
 
 
 class Clothing(Record):
@@ -39,14 +42,6 @@ class Bond(Record):
     remembered_harm: int = 0
 
 
-class History(Record):
-    at: int
-    event: int
-    kind: str
-    other: str = ""
-    text: str = ""
-
-
 class Pregnancy(Record):
     due: int
     other: str
@@ -67,10 +62,14 @@ class Report(Record):
     weight: int = 0
     corrected: int = 0
     passed: list[str] = []
+    updated: list[str] = []
     invented: bool = False
 
 
-class Identity(Record):
+class Identity(Memory):
+    mailbox: list[History] = []
+    awaiting: dict[str, int] = {}
+    addresses: dict[str, str] = {}
     last_appeal: int = 0
     appeal_item: str = ""
     appeal_pressure: int = 0
@@ -83,11 +82,19 @@ class Identity(Record):
     guardian: str = ""
     raised_by: list[str] = []
     children: list[str] = []
+    unannounced: list[str] = []
+
+    @property
+    def known_children(self) -> list[str]:
+        return [n for n in self.children if n not in self.unannounced]
+
+    @property
+    def known_partner(self) -> str:
+        return self.partner or (self.widowed if self.widowed not in self.losses else "")
+
     bonds: dict[str, Bond] = {}
-    memories: list[History] = []
-    milestones: list[History] = []
     reputation: dict[str, int] = {}
-    gossip: list[Report] = []
+    reports: dict[int, Report] = {}
     customs: dict[str, int] = {}
     grief: int = 0
     widowed: str = ""
@@ -129,6 +136,18 @@ class Identity(Record):
     last_exchange: int = -1
     refusal_until: dict[str, int] = {}
     retry_work: dict[str, int] = {}
+
+    @property
+    def gossip(self) -> list[Report]:
+        return list(self.reports.values())[-8:]
+
+    def hear(self, claim: Report) -> None:
+        self.reports[claim.origin] = claim
+        # A disputed accusation and its transmission chain must survive ordinary conversation.
+        if len(self.reports) > 8:
+            for key in list(self.reports)[:-8]:
+                if self.reports[key].kind != "theft":
+                    del self.reports[key]
 
 
 class Offer(Record):
@@ -181,6 +200,13 @@ class Estate(Record):
 
 
 class Notice(Record):
+    town: str
+    posted: int
+    address: str = ""
+    expires: int = 0
+    reply_to: int = 0
+    shipment: int = 0
+    attempted: list[str] = []
     recipient: str
     source: int
     subject: str
@@ -210,16 +236,6 @@ class Society(Record):
     projects: int = 0
     last_kin: int = -1
     last_social: int = -1
-
-
-def remember(
-    p: Identity, at: int, event: int, kind: str, text: str, other: str = "", *, milestone: bool = False
-) -> None:
-    """Long and short autobiographical summaries point into the immutable journal."""
-    item = History(at=at, event=event, kind=kind, text=text, other=other)
-    p.memories = (p.memories + [item])[-10:]
-    if milestone:
-        p.milestones = (p.milestones + [item])[-20:]
 
 
 def bond(p: Identity, other: str) -> Bond:

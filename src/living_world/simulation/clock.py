@@ -6,6 +6,7 @@ from ..domain.state import DAY, H, Invalid, Task, World, draw
 from . import (
     activities,
     appeals,
+    correspondence,
     dependents,
     economy,
     exchange,
@@ -16,6 +17,7 @@ from . import (
     plans,
     politics,
     provision,
+    reflection,
     shelter,
     social,
     survival,
@@ -63,6 +65,21 @@ def deliver(w: World, t: Task) -> None:
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
     else:
+        if t.verb == "ask about harm":
+            reflection.ask_about_harm(w, t)
+            return
+        if (
+            t.verb == "forgive"
+            and t.agreement
+            and (t.target not in p.concerns or p.concerns[t.target].event != t.agreement)
+        ):
+            raise Invalid("Circumstances have changed.")
+        if t.verb == "write":
+            correspondence.post(w, t)
+            return
+        if t.verb == "intercept":
+            correspondence.intercept(w, t)
+            return
         if t.verb == "supervise":
             kin.care(w, n, t.target, supervision=True, hours=t.units, charged=t.charged)
             return
@@ -144,6 +161,11 @@ def _arrival(w: World, n: str) -> None:
 
 
 MINUTES = {
+    "inspect": 15,
+    "ask about harm": 60,
+    "forgive": 60,
+    "write": 60,
+    "intercept": 60,
     "buy": 60,
     "sell": 60,
     "store": 60,
@@ -429,6 +451,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 shift,
                 collection,
                 *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
+                *(m.due for m in w.society.notices if m.due > w.at),
                 *w.travel.values(),
                 *c.imprisoned.values(),
                 *(a.due for a in w.tasks.values()),
@@ -452,6 +475,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for n in sorted(w.tasks.copy()):
             if n in w.tasks and w.tasks[n].due == at:
                 _execute(w, w.tasks.pop(n))
+        if w.society.notices and at != midnight:
+            correspondence.deliver(w)
         for o in list(w.orders):
             if o.due == at:
                 _start_order(w, o)
@@ -471,8 +496,11 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         elif at == collection:
             if at % DAY in {H, 14 * H}:
                 dependents.rounds(w)
+                if at % DAY == 14 * H:
+                    correspondence.respond(w, ask)
             elif at % DAY == 3 * H:
                 shelter.upkeep(w)
+                reflection.review(w, ask)
             elif at % DAY in {4 * H, 16 * H}:
                 dependents.review(w, ask)
             else:

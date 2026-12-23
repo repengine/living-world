@@ -10,6 +10,7 @@ from ..domain import Conflict as Conflict
 from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
+from . import knowledge
 from .resources import Batch, Economy
 from .ties import Identity, Society
 
@@ -55,6 +56,7 @@ class Event(Record):
     kind: str
     text: str
     audience: list[str]
+    channel: knowledge.Channel = "observation"
     causes: list[int] = []
     changes: dict[str, int] = {}
     check: Check | None = None
@@ -119,6 +121,8 @@ class Person(Identity):
     goal: str = ""
     known_docs: list[str] = []
     readings: dict[str, str] = {}
+    expecting: dict[int, str] = {}
+    last_book: dict[str, int] = {}
     voice: str = ""
     pastime: str = "walk"
     traits: dict[str, int] = {}
@@ -247,7 +251,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 8
+    version: int = 9
     edition: str = "E2"
     setting: str = "Greyhaven"
     roll: list[str] = []
@@ -364,17 +368,13 @@ class World(Record):
         check: Check | None = None,
         movement: Movement | None = None,
         choice: str = "",
+        channel: knowledge.Channel = "observation",
+        practice: str = "",
     ) -> int:
         place = town or (self.people[actor].town if actor in self.people else "")
-        seen = set(audience if audience is not None else ([actor] if actor in self.people else []))
-        if public and place:
-            seen.update(
-                n
-                for n, p in self.people.items()
-                if p.town == place and p.alive and not p.away and n not in self.travel
-            )
+        seen = knowledge.audience(self, actor, place, audience, public)
         sources = list(dict.fromkeys(i for i in [self.cause, *(causes or [])] if i))
-        if any(i > self.serial or i < 1 for i in sources) or any(n not in self.people for n in seen):
+        if any(i > self.serial or i < 1 for i in sources):
             raise Invalid("Missing source or witness")
         self.serial += 1
         event = Event(
@@ -385,7 +385,8 @@ class World(Record):
             kind=kind,
             text=text,
             town=place,
-            audience=sorted(seen),
+            audience=seen,
+            channel="notice" if public else channel,
             causes=sources,
             changes=changes or {},
             check=check,
@@ -395,6 +396,7 @@ class World(Record):
             until=until,
         )
         self.events.append(event)
+        knowledge.observe(self, event, practice)
         self.counters[kind] = self.counters.get(kind, 0) + 1
         if self.player in seen and kind not in {
             "instruction",

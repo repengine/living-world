@@ -999,6 +999,10 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         reserve(w, n, item == "water")
     elif verb == "nominate":
         nominate(w, n, target)
+    elif verb == "inspect" and item in {"market books", "sales", "sales slips"}:
+        from .exchange import books
+
+        books(w, n)
     elif verb == "inspect":
         if item not in c.records or c.custody.get(item, "") not in local(w, t):
             raise Invalid("That record is not available here.")

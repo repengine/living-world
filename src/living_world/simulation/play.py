@@ -217,6 +217,7 @@ def _market(w: World, n: str) -> list[str]:
             if until
             else "‘reserve grain’ authorizes up to 30 daily purchases from the market purse."
         )
+        notes.append("Use ‘read sales’ to review the last 32 individual sales slips here.")
         amount = w.economy.stock[town + " market"]["grain"]
         notes.append(
             f"You manage {amount} grain against a reserve target of {freight.grain_target(w, town)}. {trade} {order} Use ‘reserve share’ to offer up to one meal in eight to people unable to pay, or ‘reserve hold’ to stop."
@@ -239,12 +240,7 @@ def _market(w: World, n: str) -> list[str]:
 
 def _deliveries(w: World, n: str) -> list[str]:
     p = w.people[n]
-    steward = w.economy.markets[p.town].delegate == n and not p.away and n not in w.travel
-    return [
-        f"{lot.units} {lot.item} expected {timestamp(lot.due * DAY)} via {lot.route}."
-        for lot in w.economy.freight
-        if n in {lot.agent, lot.buyer, lot.sender} or steward and lot.buyer == p.town + " market"
-    ]
+    return list(p.expecting.values())
 
 
 def notebook(w: World) -> dict[str, list[str]]:
@@ -255,18 +251,23 @@ def notebook(w: World) -> dict[str, list[str]]:
         "My household": [
             p.home,
             *(f"Parent · {k}" for k in p.parents),
-            *(f"Child · {k}" for k in p.children),
-            *([f"Partner · {p.partner}"] if p.partner else []),
+            *(f"Child · {k}" for k in p.known_children),
+            *([f"Partner · {p.known_partner}"] if p.known_partner else []),
         ],
         "Local conditions": [f"{timestamp(w.at)} · {text}" for text in clock.outlook(w).values()],
         "Water": [economy.water_view(w, n)] if p.alive else [],
         "Market notices": _market(w, n),
         "Expected deliveries": _deliveries(w, n),
+        "Letters": [f"{timestamp(m.at)} · {m.text}" for m in p.mailbox],
+        "Work experience": [
+            f"{skill} · {a.count} shifts, {a.hours} hours. Last on {timestamp(a.last_at)}."
+            for skill, a in p.practice.items()
+        ],
         "Dependents": [
             f"{c.ward} needed {c.need} portions. "
             + (f"Ate {c.eaten}, missed {c.missed}." if c.settled else f"Received {c.delivered}.")
             for c in w.care_plans.values()
-            if c.carer == n
+            if c.carer == n and kin.near(w, n, c.ward)
         ],
         "Open requests": [
             f"{a.person} needs {a.amount} {a.item} by {timestamp(a.due)}."
@@ -277,6 +278,13 @@ def notebook(w: World) -> dict[str, list[str]]:
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."
             for o in w.civic.orders
             if o.town == p.town and not p.away and n not in w.travel
+        ],
+        "Accounts in dispute": [
+            f"{b.subject} · {b.issue}. Conflicting accounts from "
+            + ", ".join(dict.fromkeys(e.author for e in b.evidence if not e.withdrawn))
+            + "."
+            for b in p.beliefs.values()
+            if b.status == "contested"
         ],
         "What I have heard": [
             f"{r.source} reported {r.kind} by {r.subject}."
@@ -408,6 +416,11 @@ def inquiry(w: World, text: str) -> str:
         return " ".join(notebook(w)["Local conditions"]) or "No current warning has reached you."
     if "who" in lower and ("here" in lower or "near" in lower):
         return ", ".join(nearby(w)) or "You see nobody close enough to speak to."
+    if "letter" in lower or "post" in lower:
+        return (
+            " ".join(notebook(w)["Letters"][-3:])
+            or "No correspondence yet. Write to a contact with ‘write NAME, your message’. Allow one hour and a coin for postage."
+        )
     if "aim" in lower or "plan" in lower:
         return p.goal
     if any(term in lower for term in ("delivery", "deliveries", "shipment", "cargo")):
@@ -555,6 +568,10 @@ def _watch(text: str) -> str:
 def parse(w: World, text: str, listener: str, ask: Ask) -> Task:
     n = w.player
     p = w.people[n]
+    from .correspondence import parse_letter
+
+    if message := parse_letter(w, text, listener):
+        return message
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
@@ -874,7 +891,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         else:
             parts = (
                 re.split(r"\s+(?:and )?then\s+", text, flags=re.I)
-                if not low.startswith("record ")
+                if not low.startswith(("record ", "write ", "letter ", "send a letter", "send letter"))
                 else [text]
             )
             if len(parts) > 3:
