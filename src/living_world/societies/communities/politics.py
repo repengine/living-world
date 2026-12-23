@@ -158,6 +158,10 @@ def elect(w: World, town: str, source: int, post: str = "chair", volunteer: str 
     c = w.civic
     residents = eligible(w, town)
     incumbent = _office(w, town, post)
+    if not residents and not incumbent:
+        # A vacant office cannot call its own election. The weekly review
+        # will try again when someone becomes eligible or moves back.
+        return
     choices = [n for n in residents if n != incumbent and (n == volunteer or _willing(w, n, post))]
     counts = dict.fromkeys(choices, 0)
     if choices:

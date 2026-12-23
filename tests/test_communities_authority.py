@@ -541,3 +541,18 @@ def test_empty_mandate_does_not_spend_or_infer_a_player_vote() -> None:
     politics.hearing(w, w.civic.orders[0])
     assert freight.authorized(w, t) == "Cato" and not freight.active(w, t)
     w.check()
+
+
+def test_no_electorate_cannot_record_a_weekly_ballot() -> None:
+    w = opening()
+    t = w.towns[0]
+    w.civic.leaders[t] = ""
+    for k in politics.local(w, t):
+        w.civic.imprisoned[k] = 30 * DAY
+    start = w.serial
+    politics.elect(w, t, 0)
+    assert w.serial == start and w.civic.leaders[t] == ""
+    w.civic.imprisoned.clear()
+    politics.elect(w, t, 0)
+    assert w.serial > start and w.civic.leaders[t] in politics.eligible(w, t)
+    w.check()
