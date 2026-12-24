@@ -56,14 +56,22 @@ def audience(
     if not explicit <= w.people.keys():
         raise Invalid("Missing source or witness")
     if public:
+        # An entry may be public in the historical record without having a
+        # known place of publication. That is no evidence of anyone seeing it.
+        if not site:
+            return []
+        if site not in w.ways.get(town, {}):
+            raise Invalid("A public observation needs a physical location.")
         explicit.update(w.people)
     return sorted(
         n
         for n in explicit
-        if witness(w, n, town, site)
+        if town
+        and witness(w, n, town, site)
         or (
             n == actor
             and w.people[n].town == town
+            and (not site or w.people[n].site == site)
             and (not public or not w.people[n].alive and names is not None and n in names)
         )
     )

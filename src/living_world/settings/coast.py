@@ -119,6 +119,8 @@ def authorities(w: World) -> None:
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
         c.leaders[town] = chair
+        for post in ("chair", "delegate"):
+            c.archives[post + " " + town] = town
         # A pair of handcarts and a harvest wagon can be lent at the stalls.
         w.economy.markets[town].carts = {
             town + " barrow": 24,

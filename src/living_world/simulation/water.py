@@ -34,6 +34,7 @@ def renewable(w: World, town: str) -> None:
                 "water rights",
                 "Drinking priority expired. Work may use the spring first.",
                 town=town,
+                site=w.services[town]["water"],
                 public=True,
                 causes=[src],
             )
@@ -67,6 +68,7 @@ def renewable(w: World, town: str) -> None:
                     "waterworks",
                     f"The {kind} {text}.",
                     town=town,
+                    site=w.services[town]["water"],
                     public=True,
                     causes=[works.source],
                     changes={"condition": works.condition},
@@ -503,6 +505,7 @@ def settle_queue(w: World, trips: list[Task], delivered: dict[str, list[str]]) -
                 "drinking reserve",
                 f"People in {town} fetched {len(line)} measures before work.",
                 town=town,
+                site=w.services[town]["water"],
                 public=True,
                 causes=[policy],
                 changes={"set aside": len(line), "hours": -sum(t.town == town for t in trips)},

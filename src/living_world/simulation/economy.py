@@ -209,6 +209,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
                 "market report",
                 f"{town} has {stock['food']} portions and {stock['grain']} grain.",
                 town=town,
+                site=w.services[town]["market"],
                 public=True,
                 changes={"food": stock["food"], "grain": stock["grain"], "price": m.prices["food"]},
             )

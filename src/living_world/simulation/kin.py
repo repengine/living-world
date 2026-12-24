@@ -613,6 +613,7 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         f"{n} died of {reason}.",
         audience=recipients,
         public=not p.away and n not in w.travel,
+        site=p.site if not p.away and n not in w.travel else "",
         causes=[
             cause,
             p.danger_event,

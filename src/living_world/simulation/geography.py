@@ -60,6 +60,8 @@ def venue(w: World, t: Task) -> str:
     travel and the usual participation checks at the encounter.
     """
     verb = t.verb
+    if verb == "inspect" and t.item in w.civic.archives:
+        return "council"
     if verb == "travel":
         return "crossing"
     if verb == "leave" or verb in CONSIGNMENTS:

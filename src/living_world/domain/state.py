@@ -12,7 +12,7 @@ from ..domain import Conflict as Conflict
 from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
-from . import knowledge, perception
+from . import knowledge, perception, presence
 from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
 from .calendar import H as H
@@ -333,6 +333,7 @@ class Civic(Record):
     mandate: dict[str, int] = {}
     rate: dict[str, int] = {}
     records: dict[str, str] = {}
+    archives: dict[str, str] = {}
     custody: dict[str, str] = {}
     hearings: list[Hearing] = []
     army: Expedition | None = None
@@ -832,7 +833,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 108
+    version: int = 109
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -979,7 +980,12 @@ class World(Record):
         counterparty: str = "",
     ) -> int:
         place = town or (self.people[actor].town if actor in self.people else "")
-        if not site and actor in self.people and self.people[actor].town == place:
+        if (
+            not site
+            and actor in self.people
+            and self.people[actor].town == place
+            and (not public or presence.present(self, actor, place))
+        ):
             site = self.people[actor].site
         seen = perception.audience(self, actor, place, audience, public, site)
         sources = list(dict.fromkeys(i for i in [self.cause, *(causes or [])] if i))

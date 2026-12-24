@@ -6,7 +6,7 @@ from ..domain.accounts import consume, endow, transfer
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight, geography, mandates, relationships, tenders, timing
+from . import freight, geography, mandates, notices, relationships, tenders, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
@@ -92,7 +92,7 @@ def nominate(w: World, n: str, candidate: str, subject: str = "") -> None:
 
 def entitled(w: World, o: Hearing, n: str) -> bool:
     return (
-        n in o.informed
+        notices.hearing_known(w, n, o)
         and capable_adult(w, o.town, n)
         and at_service(w, n, "council")
         and n not in o.support + o.opposition
@@ -357,6 +357,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> Non
             "adjourned",
             f"The hearing on {subject} lacks an independent witness or a present sponsor.",
             town=t,
+            site=w.services[t]["council"],
             public=True,
             audience=[],
             causes=causes,
@@ -588,13 +589,7 @@ def document(w: World, n: str, item: str) -> str:
             raise Invalid("Only the serving delegate may consult the books.")
         return n
     owner = w.civic.custody.get(item, "")
-    if (
-        item not in w.civic.records
-        or not owner
-        or owner in w.civic.imprisoned
-        or owner != n
-        and not together(w, n, owner)
-    ):
+    if item not in w.civic.records or not notices.accessible(w, n, item):
         raise Invalid("That record is not available here.")
     return owner
 

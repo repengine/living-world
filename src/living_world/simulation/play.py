@@ -39,6 +39,7 @@ from . import (
     kin,
     lodging,
     mandates,
+    notices,
     occupation,
     offices,
     politics,
@@ -281,7 +282,7 @@ def _market(w: World, n: str) -> list[str]:
     if not p.alive or p.away or n in w.travel:
         return []
     town = p.town
-    if not at_service(w, n, "market") and not at_service(w, n, "landing"):
+    if not notices.market_board(w, n):
         return [directions.stalls(w, n, "for market notices")]
     m = w.economy.markets[town]
     delegate = m.delegate
@@ -448,7 +449,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Local hearings": [
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."
             for o in w.civic.hearings
-            if o.town == p.town and n in o.informed and not p.away and n not in w.travel
+            if o.town == p.town and notices.hearing_known(w, n, o) and not p.away and n not in w.travel
         ],
         "Accounts in dispute": [
             f"{b.subject} · {b.issue}. Conflicting accounts from "
@@ -599,6 +600,7 @@ def suggestions(w: World) -> list[str]:
                 out.append("contribute " + (a.target if n == a.actor else a.actor))
             elif n == a.actor:
                 out.append("fulfill " + a.target)
+    out.extend("inspect " + key for key in notices.archives(w, n) if key not in p.known_docs)
     for o in w.civic.hearings:
         if politics.entitled(w, o, n) and w.at <= politics.closing(o):
             out += ["support " + o.person, "oppose " + o.person]
@@ -1025,6 +1027,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         return Task(actor=n, verb="clarify")
     tail = re.sub(r"^(to |for |at |the )+", "", tail.strip())
     names = {k.lower(): k for k in [*w.people, *w.towns, *w.ways[p.town], *tools, *w.economy.homes]}
+    if mapped == "inspect":
+        names.update({key.lower(): key for key in notices.archives(w, n)})
     units = 10 if mapped == "order" and tail == "grain" else 1
     count = re.match(r"(\d+)\b", tail) if mapped == "barter" else re.search(r"\b(\d+)\b", tail)
     if count:

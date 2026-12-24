@@ -155,6 +155,7 @@ def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
         "grain order",
         f"{n} {text} in {town}.",
         changes={"signed" if enabled else "cancelled": 1},
+        site=w.services[town]["market"],
         public=True,
         causes=[previous, source],
         until=expiry * DAY if enabled else 0,
@@ -194,6 +195,7 @@ def standing(w: World, town: str) -> int:
             "grain order",
             f"The grain order in {town} has lapsed.",
             changes={"lapsed": 1},
+            site=w.services[town]["market"],
             public=True,
             audience=[],
             town=town,
@@ -217,6 +219,7 @@ def draw_grain(w: World, town: str, *, submit: Submit) -> None:
             "unfilled order",
             "The signatory is unavailable.",
             town=town,
+            site=w.services[town]["market"],
             public=True,
             causes=[source],
         )
@@ -233,7 +236,15 @@ def draw_grain(w: World, town: str, *, submit: Submit) -> None:
             Task(actor=n, verb="dispatch", item="grain", agreement=source, cause=source, routine=True),
         )
     except Invalid as exc:
-        w.emit(n, "unfilled order", str(exc), town=town, public=True, causes=[source])
+        w.emit(
+            n,
+            "unfilled order",
+            str(exc),
+            town=town,
+            site=w.services[town]["market"],
+            public=True,
+            causes=[source],
+        )
 
 
 def import_price(item: str, qty: int) -> int:
@@ -306,6 +317,7 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
             "grain order",
             f"The outgoing mandate in {town} ended. Paid cargo remains in transit.",
             changes={"cancelled": 1},
+            site=w.services[town]["market"],
             public=True,
             town=town,
             causes=[source, w.civic.service["grain " + town]],

@@ -13,7 +13,7 @@ from ..domain.accounts import unclaimed
 from ..domain.presence import present, witness
 from ..domain.state import DAY, Invalid, World
 from ..domain.ways import Directions, RoomReport, SupplyReport
-from . import accommodation, geography, prices, sources, ways
+from . import accommodation, geography, notices, prices, sources, ways
 
 
 class Unknown(Invalid):
@@ -257,6 +257,7 @@ def report(w: World, n: str, resource: str) -> SupplyReport | None:
 def observe(w: World, n: str, source: int) -> int:
     """Everyone present can see the same supplies, regardless of the purpose of the trip."""
     learn(w, n)
+    notices.visit(w, n, source)
     return inspect(w, n, source)
 
 

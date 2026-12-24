@@ -2,7 +2,7 @@
 
 from ..domain.presence import capable_adult
 from ..domain.state import World
-from . import freight
+from . import freight, notices
 
 
 def local(w: World, town: str) -> list[str]:
@@ -32,6 +32,7 @@ def handover(w: World, town: str, post: str, winner: str, source: int) -> None:
         f"{town} {post}. {holder or 'Vacant'} → {winner or 'vacant'}. "
         f"The books remain in {town}. {record}",
         town=town,
+        site=w.services[town]["council"],
         public=True,
         audience=[],
         causes=[source, last],
@@ -44,7 +45,7 @@ def handover(w: World, town: str, post: str, winner: str, source: int) -> None:
         freight.handover(w, town, winner, event)
     c.service[key] = event
     c.custody[key] = winner
-    if winner:
+    if winner and notices.at_office(w, winner, town):
         p = w.people[winner]
         p.readings[key] = record
         if key not in p.known_docs:
@@ -66,7 +67,13 @@ def succession(w: World, n: str, event: int) -> None:
             c.custody[key] = ""
             c.records[key] = f"The {title.name} has no commander. Its crew may nominate a successor."
             title.authority = w.emit(
-                n, "vacancy", c.records[key], town=title.town, public=True, causes=[event]
+                n,
+                "vacancy",
+                c.records[key],
+                town=title.town,
+                site=w.services[title.town]["council"],
+                public=True,
+                causes=[event],
             )
         else:
             c.custody[key] = w.society.estates.get(n, "")
@@ -134,6 +141,7 @@ def elect(w: World, town: str, source: int, post: str = "chair", volunteer: str 
         "election",
         result,
         town=town,
+        site=w.services[town]["council"],
         public=True,
         audience=[],
         causes=[source],

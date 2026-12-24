@@ -12,9 +12,9 @@ from ..domain import DAY, Record, content_digest
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
-from ..domain.presence import at_home, can_address, witness
+from ..domain.presence import at_home, at_service, can_address, witness
 from ..domain.state import Person, World, timestamp
-from . import prices
+from . import notices, prices
 
 
 def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
@@ -211,12 +211,15 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
                     + "."
                 )
         return "I cannot confirm that from an open request."
+    asks_order = "grain" in topic and topic & {"order", "cargo", "arrived", "delivered", "shipment"}
+    if (asks_order or topic & {"delegate", "mandate"}) and not notices.market_board(w, n):
+        return "I cannot check the market posting here."
     if topic & {"delegate", "mandate"}:
         serving = w.economy.markets[town].delegate
         return (
             f"{serving} holds the market appointment here." if serving else "The market post is vacant."
         )
-    if "grain" in topic and topic & {"order", "cargo", "arrived", "delivered", "shipment"}:
+    if asks_order:
         if topic & {"cargo", "arrived", "delivered", "shipment"}:
             return "I cannot confirm a delivery from a purchase order."
         return (
@@ -225,6 +228,8 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
             else "There is no standing market order for grain here."
         )
     if "water" in topic and topic & {"order", "priority", "drinking"}:
+        if not at_service(w, n, "water"):
+            return "I cannot check the current rule at the source from here."
         from .sources import priority
 
         return (
@@ -275,9 +280,13 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
                 )
             )
     for o in w.civic.hearings:
-        if o.town == p.town and (
-            o.person.lower() in topic
-            or topic.intersection({"hearing", "dispute", "claim", "petition", o.subject})
+        if (
+            o.town == p.town
+            and notices.hearing_known(w, n, o)
+            and (
+                o.person.lower() in topic
+                or topic.intersection({"hearing", "dispute", "claim", "petition", o.subject})
+            )
         ):
             notes.append(
                 f"A public hearing about {o.subject} was requested by {o.person}. No decision yet."

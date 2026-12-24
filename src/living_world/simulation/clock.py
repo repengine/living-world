@@ -626,6 +626,7 @@ def _day(w: World, ask: Ask) -> None:
                 "washout",
                 "Water has carried part of the road away at the ford.",
                 town=t,
+                site=w.services[t]["crossing"],
                 public=True,
                 until=(w.day + 2) * DAY,
             )
