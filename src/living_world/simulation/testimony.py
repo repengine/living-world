@@ -148,9 +148,7 @@ def receive(
         )
         learn(q, message.subject, message.kind, received)
     if not sent:
-        remember(
-            q, w.at, event, "correction" if message.amendment else "report", text, n, via=via, source=n
-        )
+        remember(w, listener, event, "correction" if message.amendment else "report", text, n, source=n)
 
 
 def _declare(w: World, t: Task) -> Evidence:

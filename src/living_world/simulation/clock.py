@@ -198,8 +198,10 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
     elif t.verb == "rest":
         recovery.complete(w, t)
     elif t.verb == "record":
-        p.record = (p.record + [t.item])[-40:]
-        w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
+        written = w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
+        p.record[written] = t.item
+        if len(p.record) > 40:
+            del p.record[min(p.record)]
     else:
         if t.verb == "ask about harm":
             reflection.ask_about_harm(w, t)

@@ -124,7 +124,7 @@ def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> N
     p.last_appeal = event
     if p.focus:
         p.focus.next_review = w.day
-    remember(p, w.at, event, kind, w.events[-1].text, helper)
+    remember(w, a.person, event, kind, w.events[-1].text, helper)
 
 
 def _obstacle(w: World, n: str, a: Appeal) -> str:

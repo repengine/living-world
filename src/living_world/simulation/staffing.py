@@ -146,7 +146,7 @@ def update(w: World, n: str, source: int, why: str) -> None:
     if why:
         from ..domain.ties import remember
 
-        remember(p, w.at, source, "employment response", why)
+        remember(w, n, source, "employment response", why)
 
 
 def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:

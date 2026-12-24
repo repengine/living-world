@@ -57,7 +57,7 @@ def fixture(case: str, actor: str) -> World:
     if case == "memory":
         detail = "I took a teacher at the mill."
         src = w.emit(actor, "apprenticeship", detail)
-        remember(w.people[actor], 0, src, "apprenticeship", detail, milestone=True)
+        remember(w, actor, src, "apprenticeship", detail, milestone=True)
         w.at = DAY * 90
     w.people[actor].debts["Jon"] = 937
     return w

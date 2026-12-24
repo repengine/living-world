@@ -190,8 +190,8 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
         if a.kind == "project" and not a.plot:
             a.store = f"joint store {a.event}"
             w.economy.stock[a.store] = {}
-        remember(w.people[k], w.at, event, "agreement", f"I owe {a.kind} {a.item} to {n}.", n)
-        remember(w.people[n], w.at, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
+        remember(w, k, event, "agreement", f"I owe {a.kind} {a.item} to {n}.", n)
+        remember(w, n, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
 
 
 def attendees(w: World, t: Task) -> int:

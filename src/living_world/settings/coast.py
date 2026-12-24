@@ -72,7 +72,7 @@ def founding(
                         ),
                     ),
                     protected=[concern],
-                    record=[f"My recollection · {background}"],
+                    background=background,
                 )
             )
     for town, capacity in zip(towns, (1, 8), strict=False):

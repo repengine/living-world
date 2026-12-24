@@ -380,14 +380,11 @@ def test_local_recall_stays_with_witnesses_and_replays(tmp_path: Path) -> None:
     w.model, w.local = MODEL, True
     appeals.open_request(w, "Jon", "cloth", 8, "Mira", submit=clock.begin)
     appeals.open_request(w, "Hale", "wood", 3, "Ewan", submit=clock.begin)
-    remember(
-        w.people["Ewan"],
-        0,
-        1,
-        "inheritance",
-        "Ada succeeded to Vera's estate with 25 coins.",
-        milestone=True,
-    )
+    with pytest.raises(Invalid, match="received"):
+        remember(w, "Ewan", w.appeals["Jon"].source, "inheritance", "Unseen.")
+    notice = "Ada succeeded to Vera's estate with 25 coins."
+    source = w.emit("Vera", "inheritance", notice, audience=["Ewan"])
+    remember(w, "Ewan", source, "inheritance", notice, milestone=True)
     roles = []
 
     def recorded(q: Question) -> Receipt:

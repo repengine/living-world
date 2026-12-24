@@ -6,7 +6,7 @@ import re
 
 from ..domain import Invalid, development
 from ..domain.claims import Evidence, learn
-from ..domain.knowledge import History, remember
+from ..domain.knowledge import remember
 from ..domain.perception import Signal
 from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
@@ -40,21 +40,17 @@ def parse_letter(w: World, text: str, listener: str) -> Task | None:
 
 def _file(w: World, n: str, other: str, event: int, kind: str, text: str) -> None:
     p = w.people[n]
-    remember(
-        p,
-        w.at,
+    entry = remember(
+        w,
+        n,
         event,
         kind,
         text,
         other,
-        via="letter",
         source=other if kind == "letter received" else n,
         weight=3,
     )
-    p.mailbox = [
-        *p.mailbox,
-        History(at=w.at, event=event, kind=kind, other=other, via="letter", text=text),
-    ][-24:]
+    p.mailbox = [*p.mailbox, entry][-24:]
 
 
 def desk(w: World, t: Task, *, starting: bool = False) -> None:
@@ -186,6 +182,7 @@ def intercept(w: World, t: Task) -> None:
         "letter intercepted",
         f"{n} read a letter from {m.subject} to {m.recipient}. “{m.text}”",
         causes=[*m.evidence(), witness],
+        channel="letter",
         check=None if identified else check,
         signal=None
         if identified
@@ -337,14 +334,13 @@ def deliver(w: World) -> None:
                 urgent=True,
             )
             remember(
-                p,
-                w.at,
+                w,
+                k,
                 event,
                 m.kind,
                 m.text,
                 m.subject,
                 milestone=True,
-                via="letter",
                 source=m.subject,
             )
             biography.learn_news(w, k, m.subject, m.kind, m.text, event)

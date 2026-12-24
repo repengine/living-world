@@ -47,6 +47,7 @@ def _infer(w: World, p: Person, case: Unknown) -> None:
         causes=[case.seen, *(x.source for x in case.leads), *(e.event for e in prior)],
         changes={"caution": caution, **leads},
         audience=[],
+        channel="inference",
         choice=choice or "unidentified",
     )
     if not choice:
@@ -70,14 +71,13 @@ def _infer(w: World, p: Person, case: Unknown) -> None:
         ),
     )
     remember(
-        p,
-        w.at,
+        w,
+        p.name,
         case.interpretation,
         "suspicion",
         text,
         choice,
         source=p.name,
-        via="inference",
         weight=4,
     )
 
@@ -111,6 +111,7 @@ def _reconsider(w: World, p: Person, case: Unknown) -> None:
         choice="withdraw" if change else "uncertain",
         changes={"prior and support": cost, "contradiction": contrary},
         audience=[],
+        channel="inference",
         causes=[
             case.seen,
             case.interpretation,
@@ -122,9 +123,7 @@ def _reconsider(w: World, p: Person, case: Unknown) -> None:
     if change:
         withdraw(p, prior, event, [])
         case.revised = event
-    remember(
-        p, w.at, event, "reconsideration", text, case.subject, via="inference", source=p.name, weight=5
-    )
+    remember(w, p.name, event, "reconsideration", text, case.subject, source=p.name, weight=5)
 
 
 def review(w: World) -> None:

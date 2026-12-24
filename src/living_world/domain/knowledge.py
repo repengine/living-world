@@ -9,13 +9,16 @@ from .claims import Channel, Evidence, Lead, Understanding, Unknown, learn
 from .ways import Directions
 
 if TYPE_CHECKING:
-    from .state import Event, World
+    from .state import Event, Person, World
 
 
 class History(Record):
     at: int
     event: int
     kind: str
+    occurrence: str
+    original: str = ""
+    skill: str = ""
     other: str = ""
     text: str = ""
     via: Channel = "observation"
@@ -24,6 +27,35 @@ class History(Record):
     site: str = ""
     weight: int = 1
     shared: bool = False
+
+    def check(self, w: World, n: str) -> None:
+        """Validate the observable occurrence while its frame is in hand."""
+        if not 0 < self.event <= w.serial or not 0 <= self.at <= w.at or not self.occurrence:
+            raise Invalid("An experience needs a dated source.")
+        if occurrence := w.current_event(self.event):
+            view = _perception(occurrence, n)
+            if (
+                not view
+                or (
+                    self.at,
+                    self.occurrence,
+                    self.original or self.text,
+                    self.place,
+                    self.site,
+                    self.via,
+                    self.skill,
+                )
+                != (view.at, view.kind, view.text, view.town, view.site, view.channel, view.skill)
+                or self.shared
+                != bool(self.other and self.other != n and n in view.met and self.other in view.met)
+            ):
+                raise Invalid("A memory cannot replace its observation.")
+
+
+def _perception(e: Event, n: str) -> Event | None:
+    if e.channel == "inference" and e.actor == n:
+        return e
+    return e.for_viewer(n)
 
 
 class Experience(Record):
@@ -59,25 +91,65 @@ class Memory(Understanding):
     losses: dict[str, int] = {}
     inheritances: dict[str, int] = {}
 
+    def check_history(self, w: World, n: str) -> None:
+        person = w.people[n]
+        if any(
+            not 0 < event <= w.serial
+            or (act := w.current_event(event)) is not None
+            and (act.kind != "written" or act.actor != n)
+            for event in person.record
+        ):
+            raise Invalid("A written note must refer to the act of writing.")
+        for group in (self.memories, self.milestones, person.mailbox, *self.episodes.values()):
+            if len({m.event for m in group}) != len(group):
+                raise Invalid("A repeated reference cannot create an experience.")
+            for m in group:
+                m.check(w, n)
+        if any(m.other != who for who, episodes in self.episodes.items() for m in episodes):
+            raise Invalid("Mismatched encounter.")
+
 
 def remember(
-    p: Memory,
-    at: int,
+    w: World,
+    n: str,
     event: int,
     kind: str,
     text: str,
     other: str = "",
     *,
     milestone: bool = False,
-    via: Channel = "observation",
     source: str = "",
-    place: str = "",
-    site: str = "",
     weight: int = 1,
-    shared: bool = False,
-) -> None:
-    if event <= 0:
-        raise Invalid("A memory needs an occurrence.")
+) -> History:
+    """Interpret a current perception. Only the original observer can give it meaning."""
+    occurrence = w.current_event(event)
+    if not occurrence or occurrence.at != w.at:
+        raise Invalid("A new memory needs a current occurrence.")
+    view = _perception(occurrence, n)
+    if (
+        not view
+        or n not in occurrence.audience
+        and not (view.channel == "inference" and view.actor == n)
+    ):
+        raise Invalid("Interpret only what this person received.")
+    return _retain(
+        w.people[n], view, kind, text, other, milestone=milestone, source=source, weight=weight
+    )
+
+
+def _retain(
+    p: Person,
+    view: Event,
+    kind: str,
+    text: str,
+    other: str = "",
+    *,
+    milestone: bool = False,
+    source: str = "",
+    weight: int = 1,
+) -> History:
+    """The event supplies the facts of perception. The interpretation may differ."""
+    event = view.number
     if kind == "death" and other:
         p.losses.setdefault(other, event)
     previous = next((m for m in reversed(p.memories) if m.event == event), None)
@@ -85,20 +157,23 @@ def remember(
         previous = next((m for m in p.episodes.get(other, ()) if m.event == event), previous)
     # Reinterpreting an observed encounter can change its significance, never its date.
     item = History(
-        at=previous.at if previous else at,
+        at=view.at,
+        occurrence=view.kind,
+        original=view.text if view.text != text else "",
+        skill=view.skill,
         event=event,
         kind=kind,
         other=other,
         text=text,
-        via=via,
-        source=source or (previous.source if previous else ""),
-        place=place or (previous.place if previous else ""),
-        site=site or (previous.site if previous else ""),
+        via=view.channel,
+        source=source or (previous.source if previous else view.actor),
+        place=view.town,
+        site=view.site,
         weight=max(weight, 5 if milestone else 1, previous.weight if previous else 1),
-        shared=shared or bool(previous and previous.shared and previous.other == other),
+        shared=bool(other and other != p.name and other in view.met and p.name in view.met),
     )
     p.memories = [*[x for x in p.memories if x.event != event], item][-10:]
-    if milestone:
+    if milestone or previous and previous.weight >= 5 and any(m.event == event for m in p.milestones):
         p.milestones = [*[x for x in p.milestones if x.event != event], item][-20:]
     if other:
         entries = [x for x in p.episodes.get(other, []) if x.event != event] + [item]
@@ -111,6 +186,7 @@ def remember(
             keep.update(x.event for x in top[:3])
             entries = [x for x in entries if x.event in keep]
         p.episodes[other] = entries
+    return item
 
 
 def recall(
@@ -242,6 +318,8 @@ def _unidentified(p: Memory, n: str, view: Event) -> None:
 
 
 def observe(w: World, e: Event, practice: str = "") -> None:
+    if w.current_event(e.number) is not e or w.at != e.at:
+        raise Invalid("Observe only a current occurrence.")
     for part in e.observations:
         for n in part.viewers:
             seen = e.for_viewer(n)
@@ -269,21 +347,10 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                         ),
                     )
                 p.last_observed = e.number
-                remember(
-                    p,
-                    seen.at,
-                    seen.number,
-                    seen.kind,
-                    seen.text,
-                    seen.actor,
-                    source=seen.actor,
-                    via=seen.channel,
-                    place=seen.town,
-                    site=seen.site,
-                )
+                _retain(p, seen, seen.kind, seen.text, seen.actor)
     if practice:
         worker = w.people[e.actor]
-        if e.actor not in e.audience or e.changes.get("hours", 0) >= 0:
+        if practice != e.skill or e.actor not in e.audience or e.changes.get("hours", 0) >= 0:
             raise Invalid("A shift needs a participant and elapsed labor.")
         example = worker.practice.setdefault(practice, Experience(first=e.number, trade=worker.work))
         if e.number <= example.latest:
@@ -296,7 +363,7 @@ def observe(w: World, e: Event, practice: str = "") -> None:
         # Preserve a representative memory every time the setting of the work changes.
         if example.count == 1 or worker.routine.last_skill != practice or worker.work != example.trade:
             example.trade = worker.work
-            remember(worker, e.at, e.number, "work", e.text, place=e.town, site=e.site, weight=2)
+            _retain(worker, e, "work", e.text, weight=2)
         return
     if not e.met and e.kind not in PERSONAL:
         return
@@ -322,17 +389,11 @@ def observe(w: World, e: Event, practice: str = "") -> None:
             chart.sources[place] = chart.seen = e.number
         speaker = e.actor if n != e.actor and e.actor in w.people else ""
         for other in company or [speaker]:
-            remember(
+            _retain(
                 p,
-                e.at,
-                e.number,
+                e,
                 e.kind,
                 e.text,
                 other,
-                source=e.actor,
-                via=e.channel,
-                place=e.town,
-                site=e.site,
-                shared=bool(company),
                 milestone=e.kind in SIGNIFICANT,
             )

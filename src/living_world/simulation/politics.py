@@ -534,7 +534,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> Non
             c.adjudicated[incident] = report
     if unfunded and o.person in w.events[-1].audience:
         p = w.people[o.person]
-        remember(p, w.at, report, "unfunded relief", w.events[-1].text, t)
+        remember(w, o.person, report, "unfunded relief", w.events[-1].text, t)
         if p.hunger and o.person != w.player:
             w.next_appeal[o.person] = w.day
     for k in support + opposition:

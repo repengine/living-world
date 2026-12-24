@@ -247,7 +247,8 @@ class Person(Identity):
     focus: Pursuit | None = None
     needs: dict[str, int] = {}
     known: list[int] = []
-    record: list[str] = []
+    background: str = ""
+    record: dict[int, str] = {}
     protected: list[str] = []
     contacts: dict[str, int] = {}
 
@@ -847,7 +848,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 125
+    version: int = 126
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

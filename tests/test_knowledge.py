@@ -223,7 +223,7 @@ def test_an_earlier_betrayal_is_recalled_without_a_topic_and_changes_an_offer() 
     original = p.concerns[k]
     for i in range(24):
         e = w.emit(n, "written", f"Unrelated observation {i}.")
-        remember(p, w.at, e, "notes", w.events[-1].text, milestone=True)
+        remember(w, n, e, "notes", w.events[-1].text, milestone=True)
     assert not any(m.event == src for m in p.memories + p.milestones)
     assert recall(p, w.at, person=k)[0].event == src
     w = World.model_validate_json(w.model_dump_json())

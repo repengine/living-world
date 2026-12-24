@@ -89,7 +89,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     text = f"I experienced {kind} from {other}."
     if w.events and w.events[-1].number == event and n in w.events[-1].audience:
         text = w.events[-1].text
-    remember(p, w.at, event, kind, text, other, milestone=kind in {"theft", "betrayal", "harm"})
+    remember(w, n, event, kind, text, other, milestone=kind in {"theft", "betrayal", "harm"})
     if kind in {"theft", "harm", "betrayal", "lie"}:
         p.concerns[other] = Concern(
             event=event,

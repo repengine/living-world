@@ -30,14 +30,13 @@ def milestone(
     for k in w.events[-1].audience:
         partner = other if k == n else n
         remember(
-            w.people[k],
-            w.at,
+            w,
+            k,
             event,
             kind,
             text,
             partner,
             milestone=True,
-            shared=k in w.events[-1].met and partner in w.events[-1].met,
         )
     return event
 

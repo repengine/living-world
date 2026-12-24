@@ -147,6 +147,7 @@ def check_kin(w: World) -> None:
         ):
             raise Invalid("Invalid family or acquaintance")
         p.check_sources(n, w.serial, w.at)
+        p.check_history(w, n)
         if any(
             not 0 < ex.first <= ex.latest <= w.serial
             or ex.last_at > w.at

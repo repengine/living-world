@@ -36,7 +36,7 @@ def acknowledge(
         b.obligation = max(0, b.obligation - 1)
         relationships.react(w, k, n, "kept" if promised else "aid", event)
     text = next(e.text for e in reversed(w.events) if e.number == event)
-    remember(w.people[n], w.at, event, "gift", text, k)
+    remember(w, n, event, "gift", text, k)
 
 
 def give(

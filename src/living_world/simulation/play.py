@@ -475,7 +475,9 @@ def notebook(w: World) -> dict[str, list[str]]:
         + [f"I owe {v} coins to {k}" for k, v in p.debts.items()]
         + households.lease_terms(w, n),
         "Skills": [f"{k} · {v}" for k, v in p.skills.items()],
-        "Memories": p.record + [m.text for m in p.milestones[-8:]],
+        "Memories": ([f"My recollection · {p.background}"] if p.background else [])
+        + [p.record[src] for src in sorted(p.record)]
+        + [m.text for m in p.milestones[-8:]],
         "Records": list(p.readings.values()),
         "Personal aims": [p.goal],
         "Staffing": [
@@ -841,11 +843,14 @@ def _watch(text: str) -> str:
 TRAVEL_FOR = re.compile(r"(?:i (?:try to |want to )?)?travel for (.+)", re.I | re.S)
 
 
+PERSONAL_NOTE = re.compile(r"(?:i (?:try to |want to )?)?record\s+(.+)", re.I | re.S)
+
+
 def _action_parts(w: World, text: str, listener: str) -> list[str]:
     """Delimit successive activities only outside a person's own written words."""
     trip = TRAVEL_FOR.fullmatch(text)
     body = trip[1].strip() if trip else text
-    if body.casefold().startswith("record ") or correspondence.parse_letter(w, body, listener):
+    if PERSONAL_NOTE.fullmatch(body) or correspondence.parse_letter(w, body, listener):
         return [text]
     parts = re.split(r"\s+(?:and )?then\s+", text, flags=re.I)
     if len(parts) > 3:
@@ -867,6 +872,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         return job
     if message := correspondence.parse_letter(w, text, listener):
         return message
+    if note := PERSONAL_NOTE.fullmatch(text.strip()):
+        return Task(actor=n, verb="record", item=note[1])
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
@@ -897,8 +904,6 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         return Task(actor=n, verb="reserve", item="relief", target=agent, units=int(authorization[1]))
     if journey := ways.parse(w, low):
         return journey
-    if low.startswith("record "):
-        return Task(actor=n, verb="record", item=text[7:])
     tools = [k for k, a in w.economy.assets.items() if tool_here(w, n, a)]
     if re.match(r"^(?:strip|dismantle|salvage|break apart|take apart|take .* apart)\b", low):
         own = w.economy.tools.get(n, "")

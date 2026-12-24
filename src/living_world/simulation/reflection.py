@@ -130,19 +130,19 @@ def ask_about_harm(w: World, t: Task) -> None:
         "request for explanation",
         statement,
         audience=[k, t.actor],
+        counterparty=k,
         urgent=k == w.player,
         causes=[c.event, c.last_review],
         changes={"hours": -1},
     )
     for name, other in ((t.actor, k), (k, t.actor)):
         remember(
-            w.people[name],
-            w.at,
+            w,
+            name,
             src,
             "request for explanation",
             statement,
             other,
             weight=4,
-            shared=True,
         )
     p.contacts[k] = w.people[k].contacts[t.actor] = w.day
