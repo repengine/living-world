@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import Invalid, Record
+from .accounts import owned_coins
 
 if TYPE_CHECKING:
     from .intentions import Ambition
@@ -53,7 +54,7 @@ class Performance(Record):
             raise Invalid("Independent work needs a completed shift.")
         if a.interest == "mastery" and p.skills.get(self.subject) != self.amount:
             raise Invalid("Mastery needs a new skill level.")
-        if a.interest == "savings" and p.coins < self.total(a):
+        if a.interest == "savings" and owned_coins(w, n) < self.total(a):
             raise Invalid("Savings require received income.")
 
     def _match(self, n: str, a: Ambition, e: Event) -> None:

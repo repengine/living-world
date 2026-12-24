@@ -4,9 +4,9 @@ import pytest
 from operations import complete_activity
 
 from living_world.domain import DAY, Invalid, accounts
-from living_world.domain.state import H, World
+from living_world.domain.state import H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import ambitions, clock, decisions, exchange
+from living_world.simulation import activities, ambitions, clock, decisions, exchange
 
 
 def saving() -> World:
@@ -121,3 +121,35 @@ def test_the_same_reserve_accepts_sales_and_never_exceeds_what_is_kept() -> None
     a.kept += 1
     with pytest.raises(Invalid, match="retained earnings"):
         w.check()
+
+
+def test_pledged_coins_still_belong_to_the_saver_until_the_transfer() -> None:
+    w = saving()
+    n = "Ruan"
+    p = w.people[n]
+    gift = Task(actor=n, verb="give", target="Alys", item="coins", units=7)
+    clock.begin(w, gift)
+    clock.advance(w, gift.due - 1)
+    a = p.development.aims["savings"]
+    assert p.coins == 3 and gift.holds[n] == {"coins": 7}
+    assert a.progress == accounts.owned_coins(w, n) == 10
+    w.check()
+    interrupted = World.model_validate_json(w.model_dump_json())
+    activities.stop(interrupted, n, suspend=True)
+    person = interrupted.people[n]
+    goal = person.development.aims["savings"]
+    assert person.coins == goal.progress == 10
+    interrupted.check()
+    activities.resume(interrupted, n)
+    assert interrupted.tasks[n].due == gift.due
+    # Spending elsewhere can use only the free balance. The pledge survives.
+    accounts.transfer(interrupted, n, p.town + " market", "coins", 2)
+    assert person.coins == 1 and goal.progress == 8
+    interrupted.check()
+    for state, remaining in ((w, 3), (interrupted, 1)):
+        paid = state.people["Alys"].coins
+        clock.advance(state, gift.due)
+        assert state.people["Alys"].coins == paid + 7
+        assert state.people[n].coins == remaining
+        assert state.people[n].development.aims["savings"].progress == remaining
+        state.check()

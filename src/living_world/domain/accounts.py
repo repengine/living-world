@@ -124,15 +124,23 @@ def cash(w: World, owner: str) -> int:
 
 def _change(w: World, owner: str, delta: int) -> None:
     if owner in w.people:
-        p = w.people[owner]
-        p.coins += delta
-        if delta < 0 and (reserve := p.development.aims.get("savings")):
-            # A personal savings goal earmarks no coins and confers no lien.
-            reserve.kept = min(reserve.kept, p.coins)
+        w.people[owner].coins += delta
     elif owner in w.treasury:
         w.treasury[owner] += delta
     else:
         w.economy.cash[owner] += delta
+
+
+def owned_coins(w: World, owner: str) -> int:
+    """A hold blocks a second use without changing title to the money."""
+    return cash(w, owner) + sum(claims(task).get(owner, {}).get("coins", 0) for task in reservations(w))
+
+
+def _spend(w: World, owner: str, amount: int) -> None:
+    _change(w, owner, -amount)
+    if owner in w.people and (reserve := w.people[owner].development.aims.get("savings")):
+        # Spending can deplete the reserve. Releasing a hold cannot.
+        reserve.kept = min(reserve.kept, owned_coins(w, owner))
 
 
 def available(w: World, owner: str, item: str) -> int:
@@ -204,7 +212,7 @@ def transfer(
     if item == "coins":
         if cash(w, source) < units or cash(w, destination) < 0:
             raise Invalid("Insufficient funds")
-        _change(w, source, -units)
+        _spend(w, source, units)
         _change(w, destination, units)
     else:
         inventory(w, destination)
@@ -239,7 +247,7 @@ def consume(w: World, n: str, item: str, units: int) -> lots.Flow | None:
         raise Invalid("Invalid consumption")
     issued = None
     if item == "coins":
-        _change(w, n, -units)
+        _spend(w, n, units)
     else:
         if dates := lots.take(w, n, item, units):
             lots.retire(w, item, dates)

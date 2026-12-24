@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..domain import DAY, Invalid
+from ..domain.accounts import owned_coins
 from ..domain.deliberation import Alternative, reasons_for_review
 from ..domain.development import end
 from ..domain.expectations import satisfying_work
@@ -53,11 +54,12 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
                 priority=42 + t.get("honesty", 50) // 3 + min(30, debts[k]),
             )
         )
+    savings = owned_coins(w, p.name)
     reserve = 12 + min(12, 3 * len(p.known_children)) + int(w.season in {"winter", "autumn"}) * 6
     if (
         p.age >= 16
-        and p.coins < reserve
-        and (p.arrears or p.coins < 6 or p.traits.get("risk", 50) < 40)
+        and savings < reserve
+        and (p.arrears or savings < 6 or p.traits.get("risk", 50) < 40)
     ):
         result.append(
             Ambition(
@@ -65,8 +67,8 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
                 subject="purse",
                 target=reserve,
                 wish=f"build a reserve of {reserve} coins from my earnings",
-                motive=f"I have {p.coins} coins. My work may be interrupted.",
-                priority=53 + min(25, p.arrears + reserve - p.coins) + (100 - t.get("risk", 50)) // 8,
+                motive=f"I have {savings} coins. My work may be interrupted.",
+                priority=53 + min(25, p.arrears + reserve - savings) + (100 - t.get("risk", 50)) // 8,
             )
         )
     interest = t.get("curiosity", 50) + t.get("ambition", 50)
@@ -437,7 +439,7 @@ def _adopt(w: World, p: Person, stages: dict[str, Stage]) -> None:
             a.origin = d.source
             a.started = w.day
             if a.interest == "savings":
-                a.kept = a.baseline = p.coins
+                a.kept = a.baseline = owned_coins(w, p.name)
             if a.interest == "mastery" and a.subject in p.practice:
                 a.baseline = p.practice[a.subject].count
             a.next_step = w.day

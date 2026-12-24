@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from . import DAY, Invalid, Record
+from .accounts import owned_coins
 from .attainment import Performance
 
 if TYPE_CHECKING:
@@ -126,7 +127,7 @@ class Ambition(Record):
             ):
                 raise Invalid("Progress must follow the previous performance.")
             earlier = receipt.total(self)
-        if saving and (not 0 <= self.kept <= earlier or not self.end and self.kept > w.people[n].coins):
+        if saving and (not 0 <= self.kept <= earlier or not self.end and self.kept > owned_coins(w, n)):
             raise Invalid("The reserve cannot exceed retained earnings and initial savings.")
         prior = 0
         day = 0
