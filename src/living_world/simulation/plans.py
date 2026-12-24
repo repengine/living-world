@@ -22,7 +22,7 @@ from . import (
 from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
 from .proposals import Opportunity, Submit
-from .workshop import TRIALS
+from .workshop import TRIALS, trial_batch
 
 
 def motives(w: World, p: Person) -> dict[str, int]:
@@ -75,12 +75,8 @@ def alternatives(
     craft = trade(p.work)
     goal = p.development.active("mastery")
     if (
-        p.labor >= 3
-        and craft in TRIALS
+        trial_batch(w, n, craft, reserve=1)
         and (not goal or goal.subject != craft or goal.next_step <= w.day)
-        and p.skills.get(craft, 0)
-        and p.inventory.get(TRIALS[craft], 0) > 1
-        and craft not in w.economy.methods.get(n, [])
         and p.traits.get("curiosity", 0) > 60
         and p.hunger == 0
     ):
@@ -95,10 +91,11 @@ def alternatives(
     ):
         material = TRIALS[goal.subject]
         price = prices.estimate(w, n, material)
-        if p.labor >= 3 and p.inventory.get(material, 0) >= 1:
+        if trial_batch(w, n, goal.subject):
             res["try improving " + goal.subject] = goal.priority
         elif (
-            p.labor >= 1
+            not p.inventory.get(material, 0)
+            and p.labor >= 1
             and price
             and p.coins >= price + max(9, sum(p.debts.values()))
             and not p.development.active("savings")

@@ -14,7 +14,6 @@ from ..domain.presence import (
     asleep,
     at_home,
     at_service,
-    can_work,
     capable_adult,
     free_listener,
     together,
@@ -646,11 +645,7 @@ def suggestions(w: World) -> list[str]:
     if p.hunger:
         out.append("eat" if p.inventory.get("food", 0) else "buy 1 food")
     for skill in p.skills:
-        try:
-            material = workshop.sample(w, n, skill)
-        except Invalid:
-            continue
-        if p.inventory.get(material, 0) and can_work(w, n):
+        if workshop.trial_batch(w, n, skill):
             out.append("experiment " + skill)
             break
     if nearby(w):

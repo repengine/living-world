@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 
 from living_world.application.journal import Ledger
-from living_world.domain import DAY, accounts
+from living_world.domain import DAY, Invalid, accounts
 from living_world.domain.state import Command, H
 from living_world.settings.coast import opening
-from living_world.simulation import ambitions
+from living_world.simulation import ambitions, clock
 
 
 @pytest.mark.parametrize("risk,aptitude", [(16, 81), (82, 81), (16, 50)])
@@ -58,6 +58,8 @@ def test_satisfaction_can_support_a_choice_to_keep_time_for_regular_work(
                 skill in alternative and p.practice[skill].latest in review.options[alternative].basis
             )
             assert (d.choice == alternative) == experiment
+            assert review.options[alternative].action == "experiment"
+            assert review.options[alternative].method == skill
         events = [e for e in after.events if e.actor == n]
         trials = [e for e in events if e.kind == "trial"]
         [next_choice] = [e for e in events if e.kind == "work decision"]
@@ -86,3 +88,35 @@ def test_satisfaction_can_support_a_choice_to_keep_time_for_regular_work(
         assert pay.changes["coins"] == (3 if n == "Luz" and experiment else 5)
         assert not next_choice.for_viewer("Jon")
     assert db.replay("steady") == rev
+
+
+def test_a_wish_and_two_good_shifts_without_a_ready_experiment_are_not_enough() -> None:
+    w = opening(42, False)
+    p = w.people["Luz"]
+    p.traits.update(risk=16, curiosity=74, ambition=32)
+    p.aptitude["grind"] = 81
+    clock.advance(w, 2 * DAY)
+    r = p.development.review
+    assert r and r.outcome == "preferred routine" and len(r.satisfactions) == 2
+    [other] = r.scores.keys() - {r.routine}
+    assert r.options[other].method == "grind" and not p.inventory.get("grain")
+    assert not r.options[other].action and not r.content
+    # A quote was seen too. It still cannot be substituted for pay at a new review.
+    quotes = [e.number for e in w.events if e.actor == p.name and e.kind == "shift quote"]
+    assert len(quotes) == 2
+    revised = r.model_copy(deep=True)
+    revised.satisfactions = quotes
+    revised.options[r.routine].basis = quotes
+    with pytest.raises(Invalid, match="recent outcomes"):
+        w.emit(
+            p.name,
+            "personal review",
+            "I got what I wanted.",
+            comparison=revised,
+            changes=r.scores,
+            audience=[],
+            channel="inference",
+            choice=r.choice,
+        )
+    assert p.development.review == r
+    w.check()

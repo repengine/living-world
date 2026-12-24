@@ -63,6 +63,8 @@ class Proposals:
                 )
             else:
                 b, steps, trip = _consider(w, n, option, calendar, sufficient, evidence, self.quotes)
+                possible.action = "work"
+                possible.method = b.skill
                 self.shifts[option] = (b, steps)
         except Invalid as exc:
             possible.excluded = str(exc)

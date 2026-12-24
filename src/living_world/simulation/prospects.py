@@ -3,7 +3,7 @@
 from ..domain import development
 from ..domain.expectations import Expectation, compare
 from ..domain.resources import Batch
-from ..domain.state import Person, Task, World
+from ..domain.state import Task, World
 
 
 def anticipate(w: World, b: Batch | None) -> Expectation | None:
@@ -36,25 +36,3 @@ def personal_output(w: World, t: Task, source: int) -> None:
         expected=result.satisfied and not result.surprise,
         lasting=not result.satisfied,
     )
-
-
-def satisfying_work(p: Person, method: str, day: int) -> list[int]:
-    """Voluntary, recently rewarding repetitions can make stability attractive."""
-    if p.arrears or p.hunger or p.thirst or p.grief or p.health < 65:
-        return []
-    results: dict[int, int] = {}
-    for feeling in p.development.outlook.values():
-        if day >= feeling.until or feeling.direction < 0:
-            continue
-        for appraisal in reversed(feeling.evidence):
-            result = appraisal.result
-            if day - appraisal.day >= feeling.until - feeling.day:
-                break
-            if not result or result.anticipated.method != method:
-                continue
-            if not result.satisfied:
-                break
-            if result.anticipated.alternative:
-                results.setdefault(appraisal.day, appraisal.experience.event)
-    # An isolated happy outcome cannot yet establish a satisfying routine.
-    return sorted(results.values())[-3:] if len(results) > 1 else []

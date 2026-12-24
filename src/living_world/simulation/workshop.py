@@ -2,7 +2,7 @@
 
 from ..domain import development
 from ..domain.accounts import consume, make
-from ..domain.presence import tool_here
+from ..domain.presence import can_work, tool_here
 from ..domain.resources import Asset, Batch
 from ..domain.state import Invalid, Task, World
 from ..mechanics import attempt
@@ -30,6 +30,21 @@ def sample(w: World, n: str, skill: str, charged: int = 0) -> str:
     if skill not in TRIALS or skill in known or level < 1 or p.labor + charged < 3:
         raise Invalid("Choose a familiar operation, a new trial and three available hours")
     return TRIALS[skill]
+
+
+def trial_batch(w: World, n: str, skill: str, *, reserve: int = 0) -> Batch | None:
+    """A familiar method, a sample and enough available labor for one attempt."""
+    if not can_work(w, n):
+        return None
+    try:
+        b = plan(w, Task(actor=n, verb="experiment", item=skill))
+    except Invalid:
+        return None
+    return (
+        b
+        if all(w.people[n].inventory.get(k, 0) >= units + reserve for k, units in b.inputs.items())
+        else None
+    )
 
 
 def _experiment(w: World, n: str, skill: str, *, charged: int = 0) -> None:

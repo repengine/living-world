@@ -866,7 +866,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 181
+    version: int = 182
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1053,8 +1053,7 @@ class World(Record):
                 or changes != comparison.scores
             ):
                 raise Invalid("A private comparison must match the decision made.")
-            if hope := comparison.expectation:
-                hope.verify(self, actor)
+            comparison.verify(self, actor)
             prior.extend(comparison.grounds(self, actor))
         if influences:
             if (

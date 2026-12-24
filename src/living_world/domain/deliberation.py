@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from .expectations import Expectation
+from .expectations import Expectation, satisfying_work
 
 if TYPE_CHECKING:
     from .state import World
@@ -19,6 +19,8 @@ class Alternative(Record):
     reason: str
     contact: str = ""
     method: str = ""
+    # A practicable first action, separate from the attraction of a longer-term wish.
+    action: str = ""
     basis: list[int] = []
     excluded: str = ""
     score: int | None = None
@@ -37,7 +39,11 @@ class Comparison(Record):
     @property
     def content(self) -> bool:
         """Reasons for staying after a genuine comparison, not a personality label."""
-        return self.outcome == "preferred routine" and bool(self.satisfactions)
+        return (
+            self.outcome == "preferred routine"
+            and len(self.satisfactions) >= 2
+            and any(self.options[k].action for k in (self.presented or self.scores) if k != self.choice)
+        )
 
     @property
     def scores(self) -> dict[str, int]:
@@ -59,6 +65,15 @@ class Comparison(Record):
         if self.choice == self.routine:
             return "preferred routine"
         return "chose an alternative"
+
+    def verify(self, w: World, n: str) -> None:
+        """Validate a new judgment now. Future experience must not rewrite it."""
+        if self.expectation:
+            self.expectation.verify(w, n)
+        if self.satisfactions:
+            method = self.options[self.routine].method
+            if self.satisfactions != satisfying_work(w.people[n], method, w.day):
+                raise Invalid("Satisfaction needs this person's own recent outcomes.")
 
     def grounds(self, w: World, n: str) -> list[int]:
         """Distinguish an observed reason from an administrative cause of the outcome."""
@@ -84,6 +99,8 @@ class Comparison(Record):
                     self.outcome != "preferred routine"
                     or self.expectation.alternative == self.choice
                     or self.expectation.alternative not in (self.presented or scores)
+                    or self.expectation.alternative not in self.options
+                    or self.options[self.expectation.alternative].action != "work"
                 )
             )
             or self.choice not in scores
@@ -99,6 +116,8 @@ class Comparison(Record):
             and (
                 not self.routine
                 or self.urgent
+                or len(self.satisfactions) < 2
+                or not self.options[self.routine].method
                 or self.satisfactions != sorted(set(self.satisfactions))
                 or not set(self.satisfactions) <= set(self.options[self.routine].basis)
             )

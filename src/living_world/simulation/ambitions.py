@@ -7,12 +7,14 @@ from typing import Literal
 from ..domain import DAY, Invalid
 from ..domain.deliberation import Alternative, Comparison, reasons_for_review
 from ..domain.development import end
+from ..domain.expectations import satisfying_work
 from ..domain.impressions import Influence
 from ..domain.intentions import Ambition, Stage
 from ..domain.perception import demand
 from ..domain.presence import can_work, free_listener, together
-from ..domain.state import Person, Task, World
-from . import letterwriting, mandates, methods, production, prospects
+from ..domain.state import H, Person, Task, World
+from . import letterwriting, mandates, methods, production, workshop
+from .attendance import free_until
 from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
 
@@ -254,7 +256,25 @@ def obstacle(w: World, p: Person, a: Ambition) -> str:
     return ""
 
 
+def available_step(w: World, p: Person, a: Ambition) -> str:
+    """Conservative evidence. Interest alone grants neither time nor a willing partner."""
+    n = p.name
+    if a.next_step > w.day or not can_work(w, n) or n in w.journeys:
+        return ""
+    until = free_until(w, n, (w.day + 1) * DAY)
+    if a.interest == "mastery":
+        b = workshop.trial_batch(w, n, a.subject)
+        if b and w.at + b.hours * H <= until:
+            return "experiment"
+    elif a.interest == "independence":
+        b = production.plan(w, n, a.subject, n, anticipate=True)
+        if b and b.outputs and w.at + b.hours * H <= until and methods.here(w, b):
+            return "work"
+    return ""
+
+
 def comparison(
+    w: World,
     p: Person,
     goals: list[Ambition],
     considered: dict[str, Alternative],
@@ -275,12 +295,16 @@ def comparison(
             evidence.append(b.last)
         options[a.wish] = Alternative(
             reason=a.motive,
-            method=a.subject if a.interest == "independence" else "",
+            action=available_step(w, p, a) if a.interest in scores else "",
+            method=a.subject
+            if a.interest == "independence" or a.interest == "mastery" and a.interest in scores
+            else "",
             basis=sorted(set(i for i in evidence if i)),
             score=None if urgent else scores.get(a.interest),
             excluded="urgent needs" if urgent else a.obstacle if a.interest not in scores else "",
         )
     options[routine] = Alternative(
+        method=production.intention(p) if satisfactory else "",
         basis=satisfactory,
         reason="I need relief."
         if urgent
@@ -361,7 +385,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
     new = opportunities(w, p, considered) if not urgent and n not in w.civic.imprisoned else []
     proposed = sorted(new, key=lambda a: -a.priority)
     eligible = [*d.aims.values(), *proposed]
-    satisfactory = prospects.satisfying_work(p, production.intention(p), w.day) if not urgent else []
+    satisfactory = satisfying_work(p, production.intention(p), w.day) if not urgent else []
     scores = priorities(w, p, eligible, satisfactory)
     quiet = scores[""]
     ranked = sorted(scores, key=lambda key: -scores[key])
@@ -432,6 +456,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
         else:
             stages[a.interest] = "active" if a.interest in active[:3] else "deferred"
     review = comparison(
+        w,
         p,
         eligible,
         considered,
@@ -624,8 +649,9 @@ def preferences(
         p.grief
         or d.review
         and d.review.content
+        and d.review.options[d.review.routine].method == role
         and p.coins >= 24
-        and prospects.satisfying_work(p, role, w.day)
+        and satisfying_work(p, role, w.day)
     ):
         value, reason = options["rest"]
         options["rest"] = (value + max(p.grief // 3, 8), reason)

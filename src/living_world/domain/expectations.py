@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from . import Invalid, Record
 
 if TYPE_CHECKING:
-    from .state import Event, World
+    from .state import Event, Person, World
 
 
 class Expectation(Record):
@@ -125,3 +125,25 @@ def compare(w: World, expectation: Expectation, performance: int, source: int) -
     )
     result.check(w, record.actor, source)
     return result
+
+
+def satisfying_work(p: Person, method: str, day: int) -> list[int]:
+    """Voluntary, recently rewarding repetitions can make stability attractive."""
+    if p.arrears or p.hunger or p.thirst or p.grief or p.health < 65:
+        return []
+    results: dict[int, int] = {}
+    for feeling in p.development.outlook.values():
+        if day >= feeling.until or feeling.direction < 0:
+            continue
+        for appraisal in reversed(feeling.evidence):
+            result = appraisal.result
+            if day - appraisal.day >= feeling.until - feeling.day:
+                break
+            if not result or result.anticipated.method != method:
+                continue
+            if not result.satisfied:
+                break
+            if result.anticipated.alternative:
+                results.setdefault(appraisal.day, appraisal.experience.event)
+    # An isolated happy outcome cannot yet establish a satisfying routine.
+    return sorted(results.values())[-3:] if len(results) > 1 else []
