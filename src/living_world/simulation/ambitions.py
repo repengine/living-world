@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain import DAY, Invalid
 from ..domain.development import Ambition, end
-from ..domain.presence import together
+from ..domain.presence import free_listener, together
 from ..domain.state import Person, Task, World
 from . import production
 from .decisions import Ask, Question, decide, reasons
@@ -360,7 +360,7 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
     if find(w, n, k) or p.refusal_until.get(k, 0) > w.day or k in p.losses or k in p.awaiting:
         return
     if together(w, n, k):
-        if k in w.civic.imprisoned or k in w.tasks:
+        if not free_listener(w, n, k):
             return
         task = Task(actor=n, verb="visit", target=k, cause=a.origin)
     elif k in p.addresses and p.coins >= 4 and w.blocked.get("road", 0) <= w.day:

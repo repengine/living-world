@@ -6,7 +6,16 @@ import re
 
 from ..domain.accounts import endow
 from ..domain.participation import Delivery, Tender
-from ..domain.presence import asleep, at_home, at_service, capable_adult, together, tool_here, walking
+from ..domain.presence import (
+    asleep,
+    at_home,
+    at_service,
+    capable_adult,
+    free_listener,
+    together,
+    tool_here,
+    walking,
+)
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     activities,
@@ -152,7 +161,7 @@ def listeners(w: World) -> list[str]:
     """A person can be visible but too busy to stop and talk."""
     if w.player in w.tasks or w.player in w.civic.imprisoned:
         return []
-    return [k for k in nearby(w) if k not in w.tasks and k not in w.civic.imprisoned]
+    return [k for k in w.living() if free_listener(w, w.player, k)]
 
 
 def _deprivation(p: Person) -> str:

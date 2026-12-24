@@ -11,12 +11,14 @@ from living_world.domain.knowledge import Evidence, learn, recall, remember
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
+    activities,
     clock,
     correspondence,
     decisions,
     exchange,
     freight,
     kin,
+    plans,
     play,
     politics,
     reflection,
@@ -385,3 +387,48 @@ def test_searching_for_post_holds_the_desk_and_costs_the_elapsed_effort() -> Non
     assert w.people["Bess"].labor == 7 and not w.economy.occupied
     clock.begin(w, Task(actor="Jon", verb="intercept", target="Alys"))
     w.check()
+
+
+def test_a_private_review_while_the_other_person_is_asleep_cannot_use_up_their_encounters() -> None:
+    w = opening()
+    n, k = "Ruan", "Alys"
+    p = w.people[n]
+    p.traits.update(sociability=100, pride=0)
+    p.customs["fairness"] = 100
+    event = w.emit(k, "quarrel", "Alys damaged a net.", audience=[n, k])
+    relationships.react(w, n, k, "harm", event)
+    c = p.concerns[k]
+    for _ in range(2):
+        w.at = c.due * DAY
+        clock.begin(w, Task(actor=k, verb="rest", units=2))
+        reflection.review(w, disabled, submit=clock.begin)
+        thought = next(e for e in w.events if e.number == c.last_review)
+        assert not thought.audience and "seek an explanation" not in thought.changes
+        assert n not in w.tasks and not c.questions and not c.settled
+        activities.stop(w, k)
+    w.at = c.due * DAY
+    reflection.review(w, disabled, submit=clock.begin)
+    assert w.tasks[n].verb == "ask about harm" and c.revisits == 3 and not c.questions
+    changed = w.model_copy(deep=True)
+    clock.begin(changed, Task(actor=k, verb="rest", units=2))
+    for branch in (changed, w):
+        clock.advance(branch, branch.tasks[n].due)
+        heard = int(branch is w)
+        assert branch.people[n].concerns[k].questions == heard
+        assert branch.counters.get("request for explanation", 0) == heard
+        branch.check()
+
+
+def test_a_will_also_requires_someone_who_can_hear_it() -> None:
+    w = opening()
+    n, k = "Jon", "Pip"
+    assert w.people[n].known_children == [k]
+    w.people[n].needs = plans.motives(w, w.people[n])
+    assert "arrange an inheritance" in plans.alternatives(w, n)
+    clock.begin(w, Task(actor=k, verb="rest", units=2))
+    assert "arrange an inheritance" not in plans.alternatives(w, n)
+    assert (
+        plans.implement(w, n, "arrange an inheritance", submit=clock.begin)
+        == "No child is close enough to hear my will."
+    )
+    assert not w.people[n].will and n not in w.tasks

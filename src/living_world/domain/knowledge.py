@@ -91,6 +91,7 @@ class Concern(Record):
     last_review: int = 0
     response: str = ""
     revisits: int = 0
+    questions: int = 0
     settled: int = 0
 
 

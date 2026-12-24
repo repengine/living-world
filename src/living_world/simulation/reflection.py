@@ -2,7 +2,7 @@
 
 from ..domain import Invalid
 from ..domain.knowledge import recall, remember
-from ..domain.presence import together
+from ..domain.presence import can_address
 from ..domain.state import Task, World
 from . import production
 from .decisions import Ask, Question, decide
@@ -49,7 +49,8 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
                 100, b.resentment + p.traits.get("pride", 50) // 3 + max(0, -b.trust) // 3
             ),
         }
-        if together(w, n, k) and k not in w.civic.imprisoned and c.revisits < 2:
+        audible = can_address(w, n, k)
+        if audible and c.questions < 2:
             options["seek an explanation"] = (
                 p.traits.get("sociability", 50) // 2
                 + p.customs.get("fairness", 50) // 3
@@ -57,7 +58,7 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
             )
         if not b.resentment:
             options["let it rest"] = 45 + max(0, b.trust) + len(reconciliations) * 10
-        elif reconciliations and together(w, n, k) and k not in w.civic.imprisoned:
+        elif reconciliations and audible:
             options["forgive"] = max(
                 0,
                 p.traits.get("empathy", 50) // 2
@@ -112,11 +113,11 @@ def ask_about_harm(w: World, t: Task) -> None:
         not c
         or c.settled
         or c.event != t.agreement
-        or not together(w, t.actor, k)
-        or k in w.civic.imprisoned
+        or not can_address(w, t.actor, k)
         or not production.can_work(w, t.actor)
     ):
         raise Invalid("The conversation could not take place.")
+    c.questions += 1
     p.labor -= 1
     topic = {
         "betrayal": "the promise you broke",

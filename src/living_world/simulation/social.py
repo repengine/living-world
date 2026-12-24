@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Evidence, learn, withdraw
-from ..domain.presence import at_service, can_address, together
+from ..domain.presence import at_service, can_address, free_listener, together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
 from ..domain.ties import Offer, Report, bounded, remember
@@ -722,9 +722,7 @@ def _start(w: World, n: str, verb: str, item: str, target: str, units: int, *, s
 def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
     """A periodic opportunity. Hunger, duty, unresolved injury and taste can all displace it."""
     p = w.people[n]
-    neighbors = [
-        k for k in circle if together(w, n, k) and k not in w.civic.imprisoned and k not in w.tasks
-    ]
+    neighbors = [k for k in circle if free_listener(w, n, k)]
     if not neighbors:
         return
     contact = p.traits.get("sociability", 50)

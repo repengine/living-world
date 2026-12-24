@@ -217,12 +217,17 @@ def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
         clock.begin(w, Task(actor="Ruan", verb="answer", target="Alys", item="food", units=2))
     assert w.people["Ruan"].inventory["food"] == 2
     clock.advance(w, DAY)
+    assert w.at == 19 * H and "eat 2" in w.stop_reason
+    # Ruan keeps both portions for the revised promise.
+    play.step(w, Command(kind="wait", until=DAY), disabled)
     assert w.at == DAY and "Alys" not in w.tasks
     complete_activity(w, "Ruan", "answer", "food", "Alys", 2)
     clock.advance(broken, 18 * H)
     # Follow the actual extension through the shortage warning and its deadline.
     deadline = blocked.appeals["Alys"].due
     clock.advance(blocked, deadline)
+    assert blocked.stopping and blocked.at == 19 * H and "Before midnight" in blocked.stop_reason
+    play.step(blocked, Command(kind="wait", until=deadline), disabled)
     assert blocked.stopping and blocked.at == DAY
     while blocked.at < deadline:
         before = blocked.at

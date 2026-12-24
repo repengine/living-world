@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.knowledge import recall
-from ..domain.presence import at_service, capable_adult, together
+from ..domain.presence import at_service, can_address, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import freight, mandates, offices, politics, prices, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
@@ -139,7 +139,11 @@ def alternatives(w: World, n: str) -> dict[str, int]:
                 res["file a claim on " + key] = 70
         else:
             res["inspect the survey of " + key] = 70
-    if p.age >= 55 and any(k not in p.losses for k in p.known_children) and not p.will:
+    if (
+        p.age >= 55
+        and any(k not in p.losses and can_address(w, n, k) for k in p.known_children)
+        and not p.will
+    ):
         res["arrange an inheritance"] = 40 + p.age // 2
     if p.age >= 18 and not p.arrears:
         for post in staffing.board(w, n):
@@ -262,7 +266,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
             return "The creditor is out of reach."
         schedule("repay", target=k, units=amount)
     elif choice == "arrange an inheritance":
-        heirs = [k for k in p.known_children if together(w, n, k)]
+        heirs = [k for k in p.known_children if k not in p.losses and can_address(w, n, k)]
         if not heirs:
             return "No child is close enough to hear my will."
         schedule("will", target=max(heirs, key=lambda k: p.reputation.get(k, 0)))

@@ -27,7 +27,12 @@ def walking(w: World, n: str) -> bool:
 
 def can_address(w: World, n: str, k: str) -> bool:
     """A nearby listener can hear an approach without promising to engage."""
-    return together(w, n, k) and not asleep(w, k) and k not in w.civic.imprisoned
+    return together(w, n, k) and not asleep(w, n) and not asleep(w, k) and k not in w.civic.imprisoned
+
+
+def free_listener(w: World, n: str, k: str) -> bool:
+    """Beginning an exchange also needs the listener's time."""
+    return can_address(w, n, k) and k not in w.tasks
 
 
 def in_town(w: World, n: str, town: str) -> bool:
