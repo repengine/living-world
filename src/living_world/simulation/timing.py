@@ -5,6 +5,7 @@ from ..domain.state import DAY, H, Invalid, Stop, Task
 
 # Recurring opportunities to join a queue. The clock and anyone making
 # plans for the day use the same timetable. Neither grants advance claims.
+MENDING_HOURS = 2
 DRINKS = (5, 20)
 MEALS = (19, 21, 22, 23)
 HOURS = {1, 3, 4, 14, 16, 18, *DRINKS, *MEALS}

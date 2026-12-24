@@ -86,6 +86,17 @@ def venue(w: World, t: Task) -> str:
         return "home:" + w.people[t.actor].home
     if verb in {"lodge", "list rooms"}:
         return "home:" + t.item
+    if verb in {"prospect", "build", "repair"} and t.item in {"well", "cistern"}:
+        return "water"
+    if verb == "repair":
+        if t.item == "roof":
+            return "home:" + w.people[t.actor].home
+        if t.item.endswith(" roof"):
+            return "home:" + t.item.removesuffix(" roof")
+        if t.item == "clothes":
+            if t.target and t.actor != t.target:
+                return "person:" + t.target
+            return "site:" + w.people[t.actor].site
     if verb == "migrate":
         return "home:" + t.item if t.item else "rooms"
     if verb in {"carry", "fetch"} and not t.target and t.proof != "jar":

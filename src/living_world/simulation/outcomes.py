@@ -55,6 +55,10 @@ def finish_journey(
 ) -> None:
     if j.result:
         return
+    if (focus := w.people[n].focus) and j.decision and focus.source == j.decision:
+        focus.status = "acted" if status == "completed" else "blocked"
+        focus.obstacle = reason
+        focus.next_review = w.day + 1
     j.result = JourneyResult(
         journey=j.source, decision=j.decision, elapsed=w.at - j.started, status=status, last=last
     )
@@ -88,10 +92,6 @@ def conclude(
         return
     p = w.people[n]
     if not cancelled:
-        if p.focus and p.focus.source == j.decision:
-            p.focus.status = "blocked"
-            p.focus.obstacle = reason
-            p.focus.next_review = w.day + 1
         for stop in j.intended():
             if not stop.task:
                 continue

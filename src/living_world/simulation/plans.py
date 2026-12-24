@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, can_address, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import directions, freight, mandates, offices, politics, prices, production, staffing
+from . import directions, freight, journeys, mandates, offices, politics, prices, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
 from .production import TRIALS, trade
 from .proposals import Submit
@@ -187,29 +187,8 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
 
     source = w.cause
 
-    def schedule(
-        verb: str,
-        item: str = "",
-        target: str = "",
-        units: int = 1,
-        *,
-        follow: str = "",
-        following: str = "",
-    ) -> None:
-        submit(
-            w,
-            Task(
-                actor=n,
-                verb=verb,
-                item=item,
-                target=target,
-                units=units,
-                decision=source,
-                follow=follow,
-                follow_item=following,
-                follow_target=target,
-            ),
-        )
+    def schedule(verb: str, item: str = "", target: str = "", units: int = 1) -> None:
+        submit(w, Task(actor=n, verb=verb, item=item, target=target, units=units, decision=source))
 
     if choice.startswith(("build ", "prospect ", "repair ")) or choice in {"carry water", "drink"}:
         verb, _, item = choice.partition(" ")
@@ -219,17 +198,20 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         item = "parts" if repair else "boards"
         if not w.economy.stock[p.town + " market"].get(item):
             return "The market has no " + item + " available."
-        submit(
-            w,
-            Task(
-                actor=n,
-                verb="buy",
-                item=item,
-                follow="repair" if repair else "",
-                follow_item=choice.split()[-1] if repair else "",
-                decision=source,
-            ),
+        purchase = Task(
+            actor=n, verb="buy", item=item, decision=source, limit=prices.estimate(w, n, item)
         )
+        if repair:
+            journeys.sequence(
+                w,
+                n,
+                choice,
+                [purchase, Task(actor=n, verb="repair", item=choice.split()[-1])],
+                decision=source,
+                submit=submit,
+            )
+        else:
+            submit(w, purchase)
     elif choice == "order six grain":
         schedule("order", "grain", units=6)
     elif choice.startswith("propose delegate "):
@@ -238,7 +220,17 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         schedule("steal", "food", choice.removeprefix("try stealing a meal from "))
     elif choice.startswith("report "):
         other = choice[7:].removesuffix(" to the chair")
-        schedule("denounce", target=other, follow="petition", following="complaint")
+        journeys.sequence(
+            w,
+            n,
+            choice,
+            [
+                Task(actor=n, verb="denounce", target=other),
+                Task(actor=n, verb="petition", target=other, item="complaint"),
+            ],
+            decision=source,
+            submit=submit,
+        )
     elif choice.startswith("buy a sample of "):
         trial = p.development.active("mastery")
         sample = choice.split()[-1]

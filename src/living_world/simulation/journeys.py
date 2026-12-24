@@ -34,6 +34,10 @@ def destination(w: World, t: Task) -> Stop:
         "supervise",
     }:
         return timing.labor(key, t.units if t.verb == "supervise" else 1, intent)
+    elif t.verb in {"prospect", "build", "repair"}:
+        from .water import PROJECT_HOURS
+
+        return timing.labor(key, PROJECT_HOURS if key == "water" else timing.MENDING_HOURS, intent)
     elif t.verb in {"give", "aid", "repay", "fulfill", "claim", "lodge"}:
         seconds = attendance.HANDOFF
     elif t.verb in geography.CONSIGNMENTS or t.verb in {
@@ -46,6 +50,25 @@ def destination(w: World, t: Task) -> Stop:
     }:
         return timing.labor(key, 1, intent)
     return Stop(destination=key, task=intent, seconds=seconds)
+
+
+def sequence(
+    w: World, n: str, purpose: str, tasks: list[Task], *, decision: int, submit: Submit
+) -> Journey:
+    """A decision to undertake several steps confers no rights on the next one."""
+    stops = [destination(w, t) for t in tasks]
+    for stop in stops:
+        if stop.destination.startswith("person:"):
+            directions.learn(w, n, encounter=stop.destination.removeprefix("person:"))
+    return embark(
+        w,
+        n,
+        purpose,
+        stops,
+        decision=decision,
+        antecedents=[t.cause for t in tasks if t.cause],
+        submit=submit,
+    )
 
 
 def approach(w: World, t: Task, ask: Ask, *, submit: Submit) -> bool:
@@ -244,6 +267,7 @@ def embark(
     inquiry: Inquiry | None = None,
     party: Party | None = None,
     onward: Stop | None = None,
+    antecedents: list[int] | None = None,
     submit: Submit,
 ) -> Journey:
     """Register the intended sequence, never future consent, tools or yields."""
@@ -322,7 +346,13 @@ def embark(
         n,
         "travel decision",
         f"{n} intends to {purpose}." + (" Via " + ", ".join(quote.path) + "." if quote.path else ""),
-        causes=[decision, party.source if party else 0, *quote.sources, *intent.decisions],
+        causes=[
+            decision,
+            party.source if party else 0,
+            *quote.sources,
+            *intent.decisions,
+            *(antecedents or []),
+        ],
         journey_intent=intent,
         changes={
             "walk": quote.walking,

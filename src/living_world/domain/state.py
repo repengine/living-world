@@ -387,7 +387,6 @@ class Task(Record):
     batch: Batch | None = None
     obstacle: str = ""
     decision: int = 0
-    follow: str = ""
     limit: int = 0
     clients: dict[str, int] = {}
     interrupted: int = 0
@@ -588,8 +587,6 @@ class Task(Record):
     locks: list[str] = []
     effort: int = 0
     proof: str = ""
-    follow_item: str = ""
-    follow_target: str = ""
 
 
 class Crossing(Task):
@@ -614,7 +611,6 @@ class Crossing(Task):
             or task.locks
             or task.target
             or task.units != 1
-            or task.follow
             or task.routine
             or task.effort
             or task.water
@@ -790,7 +786,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 97
+    version: int = 98
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

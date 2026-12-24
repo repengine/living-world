@@ -366,3 +366,52 @@ def test_spoken_answers_do_not_create_orders_or_reveal_another_conversation() ->
     assert "declined" in ask("Did you decline?")
     assert w.appeals["Alys"].amount == 1 and not w.economy.freight
     w.check()
+
+
+@pytest.mark.parametrize("access", ["unchanged", "road closed", "already mended"])
+def test_a_decided_purchase_is_only_one_step_toward_the_distant_repair(access: str) -> None:
+    from living_world.domain.resources import Waterworks
+    from living_world.simulation import plans
+
+    w = opening()
+    n = "Mira"
+    p = w.people[n]
+    w.services[T]["water"] = "Yard"
+    work = w.economy.projects[T + " well"] = Waterworks(
+        site="quay", owner=n, town=T, flow=10, remaining=0, source=0
+    )
+    before = p.coins
+    stocked = w.economy.stock[S]["parts"]
+    plans.implement(w, n, "buy parts and repair well", submit=clock.begin)
+    buy = w.tasks[n]
+    assert buy.verb == "buy" and buy.journey == w.journeys[n].source
+    if access == "road closed":
+        w.ways[T]["Yard"].closed_until = DAY
+    clock.advance(w, H)
+    assert before - p.coins == w.economy.markets[T].prices["parts"]
+    assert w.economy.stock[S]["parts"] == stocked - 1 and p.inventory["parts"] == 1
+    if access == "road closed":
+        assert n not in w.journeys and n not in w.tasks
+        assert not work.condition and p.site == "Square" and p.labor == 7
+    else:
+        walk = w.tasks[n]
+        assert walk.verb == "move" and not work.condition
+        if access == "already mended":
+            work.condition = 25
+        clock.advance(w, walk.due)
+        assert p.site == "Yard"
+        if access == "unchanged":
+            repair = w.tasks[n]
+            assert repair.verb == "repair" and repair.due == walk.due + 2 * H and not work.condition
+            assert repair.batch and repair.batch.inputs == {"parts": 1}
+            clock.advance(w, repair.due)
+            assert work.condition > 0 and p.labor == 5 and not p.inventory["parts"]
+        else:
+            assert work.condition == 25 and p.inventory["parts"] == 1 and n not in w.tasks
+    [result] = [
+        e.journey_result
+        for e in w.events
+        if e.journey_result and e.journey_result.journey == buy.journey
+    ]
+    assert result and result.status == ("completed" if access == "unchanged" else "blocked")
+    w.check()

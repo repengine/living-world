@@ -4,9 +4,10 @@ from ..domain.accounts import consume, free_cistern, increase
 from ..domain.presence import at_home, at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, Invalid, Task, World
-from . import accommodation, preservation
+from . import accommodation, journeys, preservation
 from .production import learn
 from .proposals import Submit
+from .timing import MENDING_HOURS
 from .ways import roof_access
 
 
@@ -23,12 +24,12 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
         or roof.town != p.town
         or roof.condition >= roof.original
         or not can_work(w, n)
-        or p.labor < 2 - charged
+        or p.labor < MENDING_HOURS - charged
     ):
         raise Invalid("Choose a damaged roof where you live and leave two hours free")
     item, qty = next(iter(batch.inputs.items())) if batch else roofing(w, n)
     consume(w, n, item, qty)
-    p.labor -= 2 - charged
+    p.labor -= MENDING_HOURS - charged
     skill = max(p.skills.get("build", 0), p.skills.get("repair", 0))
     previous = roof.condition
 
@@ -44,7 +45,7 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
     roof.quality = skill + (2 if item == "boards" else 0)
     roof.maker = n
     roof.condition = roof.original = max(previous + 1, 20 + 5 * roof.quality)
-    increase(e.work, "roof", 2)
+    increase(e.work, "roof", MENDING_HOURS)
     members = [k for k in w.living() if at_home(w, k) == home]
     roof.source = w.emit(
         n,
@@ -53,9 +54,9 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
         audience=[n, *members],
         causes=[roof.source],
         skill="repair",
-        changes={item: -qty, "hours": -2, "condition": roof.condition - previous},
+        changes={item: -qty, "hours": -MENDING_HOURS, "condition": roof.condition - previous},
     )
-    learn(w, n, "repair", "roof with " + item, 2, cause=roof.source)
+    learn(w, n, "repair", "roof with " + item, MENDING_HOURS, cause=roof.source)
 
 
 def weather(w: World, groups: dict[str, list[str]]) -> None:
@@ -145,7 +146,7 @@ def _can_clothe(w: World, n: str, who: str) -> bool:
 def repair_plan(w: World, t: Task) -> Batch:
     n = t.actor
     p = w.people[n]
-    if not can_work(w, n) or p.labor < 2 - t.charged:
+    if not can_work(w, n) or p.labor < MENDING_HOURS - t.charged:
         raise Invalid("Set aside two hours for repairs.")
     if t.item == "clothes":
         who = t.target or n
@@ -176,7 +177,7 @@ def repair_plan(w: World, t: Task) -> Batch:
         skill="repair",
         account=n,
         town=p.town,
-        hours=2,
+        hours=MENDING_HOURS,
         rank=rank,
         improvised=False,
         detail=t.item,
@@ -192,29 +193,29 @@ def clothe(w: World, n: str, who: str, batch: Batch | None, charged: int) -> Non
         not batch
         or batch.station != "clothing:" + who
         or not _can_clothe(w, n, who)
-        or p.labor < 2 - charged
+        or p.labor < MENDING_HOURS - charged
     ):
         raise Invalid("Clothing, time or recipient is unavailable.")
     garment = w.people[who].clothing
     if garment.condition >= garment.original:
         raise Invalid("The garment has already been renewed.")
     consume(w, n, "cloth", 1)
-    p.labor -= 2 - charged
+    p.labor -= MENDING_HOURS - charged
     previous = garment.condition
     garment.maker = n
     garment.condition = garment.original = max(previous + 1, 180 + 30 * batch.rank)
     garment.obstacle = ""
-    increase(w.economy.work, "sew", 2)
+    increase(w.economy.work, "sew", MENDING_HOURS)
     garment.source = w.emit(
         n,
         "clothing repair",
         f"{n} lined and patched clothing for {who}.",
         audience=[n, who],
-        changes={"cloth": -1, "hours": -2, "condition": garment.condition - previous},
+        changes={"cloth": -1, "hours": -MENDING_HOURS, "condition": garment.condition - previous},
         causes=[garment.source, garment.warning],
         skill="sew",
     )
-    learn(w, n, "sew", "patch and line clothing", 2, cause=garment.source)
+    learn(w, n, "sew", "patch and line clothing", MENDING_HOURS, cause=garment.source)
 
 
 def arrange(w: World, n: str, item: str, who: str, *, submit: Submit) -> bool:
@@ -228,6 +229,7 @@ def arrange(w: World, n: str, item: str, who: str, *, submit: Submit) -> bool:
         return False
     material, amount = next(iter(b.inputs.items()))
     short = max(0, amount - p.inventory.get(material, 0))
+    repair = t
     if short:
         price = w.economy.markets[p.town].prices[material]
         if (
@@ -244,9 +246,6 @@ def arrange(w: World, n: str, item: str, who: str, *, submit: Submit) -> bool:
             item=material,
             units=short,
             limit=price,
-            follow="repair",
-            follow_item=item,
-            follow_target=t.target,
         )
     evidence = (
         w.people[who].clothing.warning if item == "clothes" else w.economy.assets[b.station].source
@@ -260,7 +259,12 @@ def arrange(w: World, n: str, item: str, who: str, *, submit: Submit) -> bool:
         causes=[evidence],
         changes={"hours": 2 + int(bool(short)), "cost": t.limit * short},
     )
-    submit(w, t)
+    if short:
+        journeys.sequence(
+            w, n, "obtain materials and repair " + item, [t, repair], decision=t.cause, submit=submit
+        )
+    else:
+        submit(w, t)
     return True
 
 

@@ -308,9 +308,11 @@ def _arrival(w: World, n: str) -> None:
             journeys.advance(w, leg, True, w.serial, disabled, submit=begin)
 
 
-def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
+def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task, ...] = ()) -> None:
     """Submit work or request a new choice at the end of an approach."""
     if isinstance(t, Arrival):
+        if then:
+            raise Invalid("An arrival requires a fresh decision.")
         appointments.arrive(w, t, ask, submit=begin)
         return
     n = t.actor
@@ -319,6 +321,12 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
     on_road = w.during_crossing(t)
     if (n in w.tasks and not activities.responding(w, t)) or (n in w.travel and not on_road):
         raise Invalid("Finish the current activity first.")
+    if then:
+        methods = [t, *then]
+        purpose = " then ".join(f"{step.verb} {step.item}".strip() for step in methods)
+        undertaking = journeys.sequence(w, n, purpose, methods, decision=t.decision, submit=begin)
+        t.cause = undertaking.source
+        return
     if t.travel_to:
         replies.identify(w, t, delayed=True)
     if (
@@ -490,46 +498,27 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         group = deliver(w, t, ask)
         completed = True
         outcomes.receipt(w, t, first, True)
-        if t.follow:
-            begin(
-                w,
-                Task(
-                    actor=t.actor,
-                    verb=t.follow,
-                    item=t.follow_item,
-                    target=t.follow_target,
-                    decision=t.decision,
-                    cause=w.serial,
-                ),
-            )
-        elif t.decision and (focus := w.people[t.actor].focus) and focus.source == t.decision:
+        if (
+            t.decision
+            and not t.journey
+            and (focus := w.people[t.actor].focus)
+            and focus.source == t.decision
+        ):
             focus.status = "acted"
             if t.verb in {"build", "prospect", "buy"}:
                 focus.next_review = w.day + 1
     except Invalid as exc:
-        if (
-            completed
-            and t.decision
-            and (focus := w.people[t.actor].focus)
-            and focus.source == t.decision
-        ):
-            focus.obstacle = str(exc)
-            focus.status = "blocked"
-            focus.next_review = w.day + 1
-        if not completed:
-            occupation.account_time(w, t, final=True)
+        occupation.account_time(w, t, final=True)
         event = w.emit(
             t.actor,
             "blocked",
-            f"{t.follow if completed else t.verb} could not go ahead. {exc}",
+            f"{t.verb} could not go ahead. {exc}",
             audience=[t.actor, *t.participants],
             urgent=True,
             causes=[t.decision],
         )
-        if not completed:
-            outcomes.receipt(w, t, first, False)
-        if not completed:
-            outcomes.abandon(w, t, str(exc))
+        outcomes.receipt(w, t, first, False)
+        outcomes.abandon(w, t, str(exc))
         if t.agreement and t.verb == "contribute":
             offer = relationships.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:

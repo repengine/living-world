@@ -282,11 +282,15 @@ def test_cloth_has_to_arrive_and_be_sewn_before_it_protects_a_child() -> None:
     accounts.endow(w, G, price + 10, {})
     funds = w.people[G].coins
     clock.advance(w, 3 * H)
-    assert (
-        w.tasks[G].verb == "buy"
-        and w.tasks[G].follow == "repair"
-        and w.tasks[G].follow_item == "clothes"
+    assert w.tasks[G].verb == "buy" and w.tasks[G].journey == w.journeys[G].source
+    purchase, mending = w.journeys[G].stops
+    assert purchase.task and purchase.task.item == "cloth" and purchase.destination == "market"
+    assert mending.task and (mending.task.verb, mending.task.item, mending.task.target) == (
+        "repair",
+        "clothes",
+        CHILD,
     )
+    assert mending.destination == "person:" + CHILD and mending.seconds == 2 * H
     dear = w.model_copy(deep=True)
     dear.economy.markets[p.town].prices["cloth"] += 1
     clock.advance(dear, 4 * H)

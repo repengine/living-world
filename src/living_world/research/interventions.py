@@ -7,7 +7,7 @@ from ..simulation import clock, decisions, play
 from .evidence import execution
 
 
-def submit(w: World, task: Task) -> str:
+def submit(w: World, task: Task, *continuation: Task) -> str:
     """Log the assignment separately from what it is possible to do at this instant."""
     if w.player or w.local:
         raise Invalid("Use a fresh, unentered offline control.")
@@ -22,7 +22,7 @@ def submit(w: World, task: Task) -> str:
         return "vacant"
     task.cause = source
     try:
-        clock.begin(w, task)
+        clock.begin(w, task, then=continuation)
     except Invalid as exc:
         w.emit(n, "failed control", str(exc), audience=[], causes=[source])
         return "blocked"

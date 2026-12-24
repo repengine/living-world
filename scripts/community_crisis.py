@@ -56,8 +56,8 @@ def intervene(w: World, town: str, remedy: str) -> list[dict[str, object]]:
     """A feasibility control deliberately selects the person and task. Costs and failures stand."""
     actions = []
 
-    def assign(task: Task) -> None:
-        status = submit(w, task)
+    def assign(task: Task, *continuation: Task) -> None:
+        status = submit(w, task, *continuation)
         actions.append(
             dict(control=remedy, actor=task.actor, operation=task.verb, at=w.at, status=status)
         )
@@ -90,7 +90,7 @@ def intervene(w: World, town: str, remedy: str) -> list[dict[str, object]]:
                 actions.append(dict(control=kind, at=w.at, status="no candidate"))
                 continue
             n = max(names, key=lambda k: w.people[k].skills.get("build", 0))
-            assign(Task(actor=n, verb="buy", item="parts", follow="repair", follow_item=kind))
+            assign(Task(actor=n, verb="buy", item="parts"), Task(actor=n, verb="repair", item=kind))
     return actions
 
 
