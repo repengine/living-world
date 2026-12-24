@@ -10,6 +10,12 @@ class Recovery(Record):
     """Amounts are seconds across all actual intervals since the daily accounting."""
 
     observed: int = Field(default=0, ge=0)
+    outdoors: int = Field(default=0, ge=0)
+    freezing: int = Field(default=0, ge=0)
+    rough: int = Field(default=0, ge=0)
+    dry: bool | None = None
+    roof: int = Field(default=0, ge=0)
+    garment: int = Field(default=0, ge=0)
     asleep: int = Field(default=0, ge=0)
     disturbed: int = Field(default=0, ge=0)
     sick: int = Field(default=0, ge=0)
@@ -17,6 +23,10 @@ class Recovery(Record):
     debt: int = Field(default=0, ge=0)
     loss: int = Field(default=0, ge=0)
     source: int = Field(default=0, ge=0)
+
+    def chill(self) -> int:
+        """Sustained exposure for a normal sleep interval costs one hour per hazard."""
+        return int(self.outdoors >= DAY // 4) + int(self.freezing >= DAY // 4)
 
     def effective(self) -> int:
         return self.asleep - self.disturbed // 2
@@ -32,9 +42,11 @@ class Recovery(Record):
     def valid(self, serial: int) -> bool:
         return (
             0 <= self.disturbed + self.sick <= self.asleep <= self.observed <= DAY
+            and max(self.outdoors, self.freezing, self.rough) <= self.observed
+            and self.disturbed <= self.outdoors + self.freezing
             and 0 <= self.restored <= self.earned()
             and self.loss <= 8
-            and self.source <= serial
+            and max(self.source, self.roof, self.garment) <= serial
         )
 
 

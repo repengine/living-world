@@ -204,3 +204,25 @@ def test_a_corrupt_interval_cannot_cross_the_checkpoint() -> None:
     t.due += 60
     with pytest.raises(Invalid):
         w.check()
+
+
+@pytest.mark.parametrize("outdoors", [6 * H - 1, 6 * H])
+def test_going_home_before_midnight_preserves_earlier_exposure(outdoors: int) -> None:
+    w = opening(42)
+    n = "Jon"
+    p = w.people[n]
+    p.site = "Mill"
+    w.at = DAY - 7 * H
+    w.weather[p.town] = "frost"
+    play.enter(w, n, "")
+    until(w, w.at + outdoors - 15 * 60)
+    play.step(w, Command(kind="action", text="walk to Square"), disabled)
+    assert p.site == w.economy.homes[p.home].site and w.at == DAY - 7 * H + outdoors
+    assert p.recovery.outdoors == outdoors
+    until(w, DAY)
+    history = w.economy.exposures[n]
+    assert history.rest and history.rest.outdoors == outdoors and history.sheltered
+    assert history.cold_hours == int(outdoors == 6 * H)
+    assert history.sleep_loss == 0 and p.labor == 8 - history.cold_hours
+    assert w.weather[p.town] != "frost"
+    w.check()

@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 from ..domain.accounts import increase
+from ..domain.presence import at_home
 from ..domain.recovery import Recovery
 from ..domain.state import DAY, H, Invalid, Task, World
 from . import attendance, needs, shelter, sources, timing
 from .proposals import Submit
 
 
-def disturbed(w: World, n: str) -> bool:
+def hazards(w: World, n: str) -> tuple[bool, bool]:
     p = w.people[n]
     sky = w.weather[p.town]
-    return (sky == "frost" and not p.clothing.condition) or (
-        sky in {"rain", "storm", "frost"} and not shelter.protected(w, n)
-    )
+    exposed = sky in {"storm", "rain", "frost"} and not shelter.protected(w, n)
+    cold = sky == "frost" and not p.clothing.condition
+    return exposed, cold
 
 
 def elapse(w: World, seconds: int) -> None:
@@ -24,12 +25,29 @@ def elapse(w: World, seconds: int) -> None:
             continue
         r = p.recovery
         r.observed += seconds
+        sky = w.weather[p.town]
+        if n in w.travel or sky == "storm" or p.age < 3:
+            r.rough += seconds
+        exposed, cold = hazards(w, n)
+        if exposed:
+            r.outdoors += seconds
+            if (home := at_home(w, n)) and (roof := w.economy.assets.get(home + " roof")):
+                r.roof = roof.source
+        if cold:
+            r.freezing += seconds
+            r.garment = p.clothing.warning
+        if sky in {"rain", "storm", "frost"}:
+            r.dry = not exposed
+        elif (w.at + seconds) % DAY == 0:
+            r.dry = shelter.protected(w, n)
+        else:
+            r.dry = None
         task = w.tasks.get(n)
         if not task or not task.rest:
             continue
         before = r.earned()
         r.asleep += seconds
-        if disturbed(w, n):
+        if exposed or cold:
             r.disturbed += seconds
         elif p.sick_until > w.day or p.danger_since >= 0:
             r.sick += seconds
@@ -102,7 +120,7 @@ def describe(w: World, n: str) -> str:
     if hours:
         unit = "hour" if hours == 1 else "hours"
         lines.append(f"You need about {hours} {unit} of sound sleep. Try ‘rest {min(24, hours)}’.")
-        if disturbed(w, n):
+        if any(hazards(w, n)):
             lines.append("Exposure here will disturb your sleep.")
     lines.extend(attendance.announced(w, n))
     return " ".join(lines)

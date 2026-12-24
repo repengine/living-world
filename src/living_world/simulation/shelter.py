@@ -116,19 +116,14 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
             if storage:
                 e.cisterns[label] -= storage
                 e.spilled += storage
-            hours = 0
-            for k in present:
-                if w.people[k].labor:
-                    w.people[k].labor -= 1
-                    hours += 1
             roof.source = w.emit(
                 witness,
                 "rain damage",
-                f"Rain came through at {label}. The household lost rest and {waste} portions.",
+                f"Rain came through at {label}. The household lost {waste} portions. The broken roof offers no shelter.",
                 town=home.town,
                 audience=present,
                 causes=[roof.source],
-                changes={"food": -waste, "water": -storage, "hours": -hours},
+                changes={"food": -waste, "water": -storage},
             )
 
 
@@ -331,11 +326,10 @@ def exposure(w: World) -> None:
         if p.born_today(w.day):
             continue
         garment = p.clothing
-        roof = e.assets.get(p.home + " roof")
-        sheltered = protected(w, n)
-        sky = w.weather[p.town]
+        history = p.recovery
+        sheltered = history.dry if history.dry is not None else protected(w, n)
         before = garment.condition
-        wear = 1 + int(n in w.travel or sky == "storm" or p.age < 3)
+        wear = 1 + int(history.rough >= DAY // 4)
         garment.condition = max(0, before - wear)
         garment.sheltered = sheltered
         audience = [n]
@@ -355,27 +349,27 @@ def exposure(w: World) -> None:
                 urgent=not garment.condition,
                 until=w.at + DAY,
             )
-        chill = int(sky == "frost") * (int(not sheltered) + int(not garment.condition))
-        if not sheltered and sky in {"rain", "storm"} and not garment.condition:
-            chill += 1
+        chill = history.chill()
         garment.fatigue = min(p.labor, chill)
         if chill:
             p.labor -= garment.fatigue
             increase(e.work_lost, n, garment.fatigue)
             garment.nights += 1
-            reason = "without a dry roof" if not sheltered else "in worn clothing"
+            reason = "without a dry roof" if history.outdoors >= DAY // 4 else "in worn clothing"
             garment.exposed = w.emit(
                 n,
                 "cold night",
-                f"{n} lost sleep {reason}.",
+                f"{n} was exposed to the weather {reason}.",
                 audience=audience,
                 causes=[
-                    garment.warning,
-                    roof.source if roof and not sheltered and n not in w.travel else 0,
+                    history.garment,
+                    history.roof,
                     garment.exposed,
                 ],
                 changes={
                     "hours": -garment.fatigue,
+                    "uncovered": history.outdoors,
+                    "unclothed in frost": history.freezing,
                     "sheltered": int(sheltered),
                     "clothing": garment.condition,
                 },

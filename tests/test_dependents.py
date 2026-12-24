@@ -229,9 +229,23 @@ def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, ho
     w = opening()
     n = "Jon"
     p = w.people[n]
-    w.weather[p.town] = "frost"
     p.clothing.condition = 10 if clothed else 1
+    w.at = DAY - H - 1
+    complete_activity(w, n, "carry", "water", units=2)
+    assert w.economy.jar[n] == 2 and w.at == DAY - 1
+    play.enter(w, n, "")
+    w.provisions = True
+    clock.advance(w, DAY)
+    assert bool(p.clothing.condition) == clothed and p.labor == 8
+    if not clothed:
+        assert p.clothing.warning
+    w.weather[p.town] = "frost"
     w.economy.assets[p.home + " roof"].condition = 12 if dry else 0
+    w.stopping = 0
+    clock.begin(w, Task(actor=n, verb="rest", units=6))
+    clock.advance(w, DAY + 6 * H)
+    assert w.at == DAY + 6 * H
+    assert p.recovery.disturbed == int(hours > 0) * 6 * H
     shelter.exposure(w)
     assert p.clothing.sheltered == dry and p.labor == 8 - hours and p.clothing.nights == int(hours > 0)
     if hours:
@@ -544,8 +558,16 @@ def test_a_home_can_lose_its_roof_in_the_absence_of_every_member() -> None:
     shelter.upkeep(w, submit=clock.begin)
     assert n not in w.tasks
     w.weather[p.town] = "frost"
+    play.enter(w, n, "")
+    for k in members:
+        if k != n:
+            clock.begin(w, Task(actor=k, verb="rest", units=9))
+    clock.advance(w, 6 * H)
+    assert p.site == "Mill" and p.recovery.outdoors == 6 * H
     shelter.exposure(w)
     assert not p.clothing.sheltered and p.labor == 7
+    assert w.stopping == p.clothing.exposed
+    w.stopping = 0
     p.site = house.site
     t = Task(actor=n, verb="repair", item="roof")
     clock.begin(w, t)

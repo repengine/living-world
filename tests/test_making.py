@@ -124,6 +124,12 @@ def test_a_custom_cover_protects_food_then_wears_out() -> None:
     assert item.installed == home and item.condition == 1
     for branch in (control, w):
         branch.weather["Greyhaven"] = "rain"
+        end = branch.at + 6 * H
+        clock.begin(branch, Task(actor="Ewan", verb="rest", units=6))
+        while branch.at < end:
+            branch.stopping = 0
+            clock.advance(branch, end)
+        assert branch.people["Ewan"].recovery.disturbed == (6 * H if branch is control else 0)
         shelter.weather(branch, {home: ["Ewan"]})
         shelter.exposure(branch)
         branch.check()

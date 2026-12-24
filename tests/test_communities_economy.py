@@ -621,7 +621,8 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
         w.at += DAY
         shelter.weather(w, group)
     assert w.events[-1].kind == "roof leak" and not roof.condition
-    w.at += DAY
+    # Rain begins after this morning's household repair review.
+    w.at += DAY + 6 * H
     w.weather[COAST] = "rain"
     timely = World.model_validate_json(w.model_dump_json())
     economy.endow(timely, "Jon", 0, {"boards": 1})
@@ -632,8 +633,17 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
     shelter.weather(w, group)
     shelter.weather(timely, group)
     assert w.events[-1].kind == "rain damage" and w.events[-1].changes["food"] == -1
-    assert w.people["Jon"].labor == 7 and timely.people["Jon"].labor == 6
+    assert w.people["Jon"].labor == 8 and timely.people["Jon"].labor == 6
     assert timely.economy.stock[label + " pantry"]["food"] == before
+    end = w.at + 6 * H
+    for branch in w, timely:
+        while branch.at < end:
+            branch.stopping = 0
+            clock.advance(branch, end)
+        shelter.exposure(branch)
+    assert w.people["Jon"].labor == 7 and timely.people["Jon"].labor == 6
+    assert w.people["Jon"].recovery.outdoors == 6 * H
+    assert timely.people["Jon"].recovery.outdoors == 2 * H
     w.player = ""
     economy.transfer(w, "Jon", "outside", "coins", w.people["Jon"].coins)
     assert not shelter.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
