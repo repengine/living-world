@@ -1,7 +1,7 @@
 """Seeking an opportunity and choosing among the offers actually seen are different decisions."""
 
 from ..domain.presence import at_service
-from ..domain.state import DAY, H, Invalid, Need, Revisit, Stop, Task, World
+from ..domain.state import DAY, H, Invalid, ReviewTopic, Revisit, Stop, Task, World
 from . import attendance, itineraries, journeys, needs, production, timing
 from .carriage import RETURN, work_stops
 from .decisions import Ask
@@ -66,7 +66,7 @@ def supplies(w: World, n: str, need: int, *, submit: Submit) -> bool:
     return not why
 
 
-def defer(w: World, person: str, topic: Need) -> None:
+def defer(w: World, person: str, topic: ReviewTopic) -> None:
     """A missed opportunity wakes a review when the conflicting activity is due."""
     p = w.people[person]
     actor = person if person in w.tasks or p.age >= 12 else p.guardian

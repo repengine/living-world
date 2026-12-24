@@ -477,7 +477,8 @@ def check_journeys(w: World) -> None:
         or q.due <= w.at
         or q.appointment is not None
         and (
-            q.appointment.town not in w.towns
+            q.topic not in {"food", "drink"}
+            or q.appointment.town not in w.towns
             or not q.appointment.destination
             or q.due >= q.appointment.by
         )

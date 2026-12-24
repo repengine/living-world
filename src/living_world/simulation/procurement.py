@@ -360,37 +360,3 @@ def rounds(w: World, *, submit: Submit) -> None:
                 if candidate := _neighbor(w, k, n, short):
                     submit(w, candidate)
                     break
-
-
-def weekly(w: World, *, submit: Submit) -> None:
-    """Membership may authorize a contribution. Moving goods still needs a free person."""
-
-    e = w.economy
-    for n in w.living():
-        p = w.people[n]
-        if n == w.player or n in w.suspended or not can_work(w, n):
-            continue
-        home = at_home(w, n)
-        if p.inventory.get("grain", 0) > 40 and at_service(w, n, "market"):
-            t = Task(
-                actor=n,
-                verb="sell",
-                item="grain",
-                units=min(14, p.inventory["grain"] - 40),
-                routine=True,
-            )
-        elif (
-            home
-            and households.table(w, n)
-            and e.pledge.get(n)
-            and p.age >= 18
-            and p.inventory.get("food", 0) > 6
-            and households.free_space(w, home) > 0
-        ):
-            t = Task(actor=n, verb="store", item="food", routine=True)
-        else:
-            continue
-        t.cause = w.emit(
-            n, "household plan", f"{n} chose to {t.verb} {t.item}.", choice=t.verb, audience=[]
-        )
-        submit(w, t)

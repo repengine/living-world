@@ -13,6 +13,7 @@ from . import (
     attendance,
     carriage,
     conflict,
+    contributions,
     correspondence,
     dependents,
     directions,
@@ -759,7 +760,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 dependents.review(w, ask, submit=begin)
             elif at % DAY == 18 * H:
                 if (w.day + 1) % 7 == 0:
-                    procurement.weekly(w, submit=begin)
+                    contributions.weekly(w, submit=begin)
             elif at % DAY // H in timing.MEALS:
                 procurement.rounds(w, submit=begin)
             elif at % DAY // H in timing.DRINKS:

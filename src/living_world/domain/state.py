@@ -472,7 +472,7 @@ class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
     destination: str
-    review: Literal["", "work", "provisions"] = ""
+    review: Literal["", "work", "provisions", "household"] = ""
     seeks: Need | None = None
     task: Task | None = None
     seconds: int = Field(default=0, ge=0)
@@ -492,8 +492,11 @@ class Appointment(Record):
 Need = Literal["drink", "food"]
 
 
+ReviewTopic = Need | Literal["household"]
+
+
 class Revisit(Record):
-    topic: Need
+    topic: ReviewTopic
     appointment: Appointment | None = None
     person: str
     actor: str
@@ -586,7 +589,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 63
+    version: int = 64
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

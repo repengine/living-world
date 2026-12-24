@@ -8,7 +8,7 @@ from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
-from ..domain.presence import can_work
+from ..domain.presence import asleep, can_work
 from ..domain.resources import Field, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
 from . import freight, households, housing, payroll, production, provision, shelter, survival, water
@@ -227,6 +227,14 @@ def perform(w: World, t: Task) -> None:
             n,
             "household store",
             f"{n} chose to {verb} {units} {item}.",
+            audience=[
+                n,
+                *[
+                    k
+                    for k in households.members(w, p.home)
+                    if households.account(w, k) == pantry and k != n and not asleep(w, k)
+                ],
+            ],
             changes={item: units if verb == "retrieve" else -units},
         )
         p.labor -= 1

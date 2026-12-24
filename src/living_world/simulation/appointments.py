@@ -2,7 +2,17 @@
 
 from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
-from . import directions, journeys, livelihoods, needs, procurement, timing, visits, water
+from . import (
+    contributions,
+    directions,
+    journeys,
+    livelihoods,
+    needs,
+    procurement,
+    timing,
+    visits,
+    water,
+)
 from .decisions import Ask
 from .proposals import Arrival, Submit
 
@@ -11,6 +21,9 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if stop.review == "household":
+        contributions.consider(w, n, arrival=visit.event, submit=submit)
+        return
     p = w.people[n]
     town = p.town
     care = stop.review == "provisions"
@@ -106,7 +119,7 @@ def plan_ahead(w: World) -> None:
 def approach(w: World, q: Revisit, *, submit: Submit) -> None:
     n = q.actor
     meeting = q.appointment
-    assert meeting
+    assert meeting and q.topic != "household"
     if not present(w, n, meeting.town) or not w.manages_needs(n):
         why = "no longer available"
     elif at_service(w, n, meeting.destination):
@@ -174,7 +187,9 @@ def reconsider(w: World, *, submit: Submit) -> None:
             audience=[k],
         )
         try:
-            if q.topic == "drink":
+            if q.topic == "household":
+                contributions.consider(w, n, arrival=w.cause, submit=submit)
+            elif q.topic == "drink":
                 queues.setdefault(town, {})[n] = w.cause
             elif n == k and can_work(w, n) and (w.day + 1) * DAY - w.at >= H:
                 if at_service(w, n, "market"):

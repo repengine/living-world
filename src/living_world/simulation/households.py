@@ -68,13 +68,17 @@ def prospect(w: World, n: str, item: str = "food") -> int:
     return base + int(n in queue[:extra])
 
 
-def free_space(w: World, home: str) -> int:
-    pantry = home + " pantry"
-    deposits = sum(
+def pending(w: World, pool: str, item: str = "") -> int:
+    return sum(
         t.units
         for t in w.tasks.values()
-        if t.proof == pantry and t.verb == "store" and t.item != "coins"
+        if t.proof == pool and t.verb == "store" and (t.item == item if item else t.item != "coins")
     )
+
+
+def free_space(w: World, home: str) -> int:
+    pantry = home + " pantry"
+    deposits = pending(w, pantry)
     return w.economy.homes[home].capacity - sum(possessed(w, pantry).values()) - deposits
 
 
@@ -89,11 +93,19 @@ def pantry_food(w: World, n: str) -> int | None:
 
 
 def rent_fund(w: World, n: str) -> str:
-    label = at_home(w, n)
-    if label and n not in w.civic.imprisoned:
-        home = w.economy.homes[label]
-        if n == home.tenant and home.rent_fund == label + " rent":
-            return home.rent_fund
+    if at_home(w, n) and n not in w.civic.imprisoned and not table(w, n):
+        return destination(w, n, "coins")
+    return ""
+
+
+def destination(w: World, n: str, item: str) -> str:
+    """A delayed order names this residence and purpose. It conveys no rights."""
+    label = w.people[n].home
+    h = w.economy.homes.get(label)
+    if h and h.pooled:
+        return label + " pantry"
+    if h and item == "coins" and n == h.tenant and h.rent_fund == label + " rent":
+        return h.rent_fund
     return ""
 
 

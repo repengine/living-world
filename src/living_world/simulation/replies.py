@@ -6,7 +6,7 @@ event. Remembering it grants neither access nor an advance reservation.
 """
 
 from ..domain.state import Invalid, Task, World
-from . import relationships, social, staffing
+from . import households, relationships, social, staffing
 
 
 def identify(w: World, t: Task, *, delayed: bool = False) -> None:
@@ -17,6 +17,12 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
     """
     n, k, verb = t.actor, t.target, t.verb
     p = w.people[n]
+    if verb in {"store", "retrieve"} and delayed:
+        pool = households.destination(w, n, t.item)
+        if not pool or t.proof and t.proof != pool:
+            raise Invalid("There is no matching household agreement.")
+        t.proof = pool
+        return
     source: int | None
     if verb in {"accept", "decline", "contribute", "fulfill"}:
         offer = relationships.find(w, n, k)
