@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water, transfer
-from ..domain.presence import at_service
+from ..domain.presence import at_service, tool_here
 from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
 from . import (
@@ -252,7 +252,7 @@ def arrange_repair(w: World, n: str, *, submit: Submit) -> bool:
     p = w.people[n]
     key = w.economy.tools.get(n, "")
     tool = w.economy.assets.get(key)
-    if not tool or tool.condition or not tool.original:
+    if not tool or not tool_here(w, n, tool) or tool.condition:
         return False
     t = Task(actor=n, verb="repair", item=key, routine=True)
     try:

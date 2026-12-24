@@ -6,7 +6,7 @@ from typing import Final
 
 from ..domain import development
 from ..domain.accounts import consume, increase, inventory, make, spring_water, transfer, unclaimed
-from ..domain.presence import at_service
+from ..domain.presence import at_service, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
@@ -344,8 +344,7 @@ def repair_plan(
     if (
         not tool
         or name in e.occupied
-        or tool.tool == "roof"
-        or tool.town != p.town
+        or not tool_here(w, n, tool)
         or tool.condition >= tool.original
         or tool.owner != n
     ):
@@ -423,8 +422,7 @@ def salvage_pair(
     old = e.assets.get(name)
     if (
         old is None
-        or old.tool == "roof"
-        or old.town != p.town
+        or not tool_here(w, n, old)
         or old.owner != n
         or old.original == 0
         or name in e.occupied
@@ -436,8 +434,7 @@ def salvage_pair(
         not patch
         or target in e.occupied
         or patch is old
-        or patch.tool == "roof"
-        or patch.town != p.town
+        or not tool_here(w, n, patch)
         or patch.owner == w.player
         and n != w.player
         or patch.condition >= patch.original
@@ -526,7 +523,11 @@ def workshop_plan(w: World, t: Task, *, starting: bool = False) -> Batch:
             if starting:
                 t.locks = [t.target]
                 t.agreement = patch.source
-            elif t.agreement != patch.source:
+                if patch.carried:
+                    t.receive(patch.owner, "offer")
+            elif t.agreement != patch.source or set(t.roles) != (
+                {patch.owner} if patch.carried and patch.owner != t.actor else set()
+            ):
                 raise Invalid("The intended patch has changed.")
     return b
 
@@ -761,6 +762,7 @@ def plan(
     equipped = bool(
         tool
         and tool.condition
+        and not tool.depot
         and tool.owner == n
         and tool.town == town
         and tool.tool == MATERIALS.get(skill, "tools")
@@ -961,6 +963,7 @@ def workplace(w: World, b: Batch) -> bool:
     return bool(
         asset
         and asset.condition > 0
+        and not asset.depot
         and asset.town == town
         and asset.source == b.equipment_source
         and asset.owner == (town if shared else n)

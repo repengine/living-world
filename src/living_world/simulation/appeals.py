@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import available, transfer
-from ..domain.presence import together
+from ..domain.presence import at_service, together, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
 from . import attendance, politics, relationships, water
@@ -371,10 +371,12 @@ def request_help(w: World, *, submit: Submit) -> None:
             gear = w.economy.assets[w.economy.tools[n]]
             if (
                 gear.owner == n
+                and tool_here(w, n, gear)
                 and gear.condition <= 1
-                and gear.original
                 and not p.inventory.get("parts", 0)
-                and not w.economy.stock[p.town + " market"].get("parts", 0)
+                and not (
+                    at_service(w, n, "market") and w.economy.stock[p.town + " market"].get("parts", 0)
+                )
             ):
                 item = "parts"
         if not item:

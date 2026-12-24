@@ -74,16 +74,22 @@ def test_owner_dies_while_collecting_an_object_and_coins() -> None:
     coins = w.people["Bess"].coins
     kin.death(w, "Bess", "illness")
     key = piece.holder
+    tools = w.economy.assets["Bess tools"]
+    assert tools.owner == n and tools.depot == key and not tools.carried
     assert coins and w.economy.cash[key] == coins and piece.owner == n
     p.site = "Square"
     custody.rounds(w, submit=clock.begin)
     assert w.tasks[n].pieces == [origin] and not w.economy.cash[key]
+    assert w.tasks[n].equipment == ["Bess tools"]
     kin.death(w, n, "illness")
+    assert tools.owner == "Kit" and tools.depot == key
     assert w.economy.cash[key] == coins and w.society.deposits[key].owner == "Kit"
     assert piece.holder == key and piece.owner == "Kit" and key not in w.economy.occupied
     clock.begin(w, Task(actor="Kit", verb="collect"))
     clock.advance(w, w.at + 60)
     assert piece.holder == "Kit" and key not in w.society.deposits
+    assert tools.carried and tools.owner == "Kit" and not tools.depot
+    assert w.economy.tools["Kit"] == "Kit nets"
     w.check()
 
 

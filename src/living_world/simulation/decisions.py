@@ -12,6 +12,7 @@ from ..domain import DAY, Record, content_digest
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
+from ..domain.presence import at_home
 from ..domain.state import Person, World, timestamp
 from . import prices
 
@@ -252,7 +253,7 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             notes.append("I have not seen any posted prices here.")
     if topic.intersection({"repair", "roof", "house", "damage", "storm"}):
         asset = w.economy.assets.get(p.home + " roof")
-        if asset and asset.town == p.town:
+        if asset and at_home(w, n):
             notes.append(
                 "My roof "
                 + (

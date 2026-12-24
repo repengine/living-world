@@ -30,6 +30,26 @@ def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
     return account
 
 
+def bequeath(w: World, n: str, heir: str, destination: str, site: str, source: int) -> None:
+    """Transfer title without moving equipment from another place or depot."""
+    e = w.economy
+    e.tools.pop(n, None)
+    for name, asset in e.assets.items():
+        if asset.owner != n:
+            continue
+        asset.owner = heir or asset.town
+        if asset.tool == "roof":
+            continue
+        asset.source = source
+        if asset.carried:
+            if destination in w.society.deposits:
+                asset.depot = destination
+            elif not heir:
+                asset.site = site
+            else:
+                e.tools.setdefault(heir, name)
+
+
 def accessible(w: World, n: str, d: Deposit) -> bool:
     return (
         n not in w.civic.imprisoned
@@ -69,9 +89,11 @@ def bind(w: World, t: Task) -> int:
             load[item] = min(units, left)
             left -= load[item]
     t.pieces = [k for k, piece in w.workshop.pieces.items() if piece.holder == key][:left]
+    left -= len(t.pieces)
+    t.equipment = [name for name, a in w.economy.assets.items() if a.depot == key][:left]
     if load:
         t.holds = {key: load}
-    if not load and not t.pieces:
+    if not load and not t.pieces and not t.equipment:
         raise Invalid("There is nothing left to take.")
     return attendance.HANDOFF
 
@@ -86,6 +108,10 @@ def check(w: World, t: Task) -> None:
         or d.owner == d.town
         and t.actor in w.economy.loads
         or t.locks != [key]
+        or len(t.equipment) != len(set(t.equipment))
+        or any(
+            name not in w.economy.assets or w.economy.assets[name].depot != key for name in t.equipment
+        )
         or any(k not in w.workshop.pieces or w.workshop.pieces[k].holder != key for k in t.pieces)
         or any(available(w, key, item) < units for item, units in t.holds.get(key, {}).items())
     ):
@@ -105,8 +131,16 @@ def deliver(w: World, t: Task) -> None:
             transfer(w, key, d.owner if item == "coins" else receiver, item, count)
     for k in t.pieces:
         w.workshop.pieces[k].holder = receiver
+    for name in t.equipment:
+        part = w.economy.assets[name]
+        part.depot = ""
+        if d.owner in w.people:
+            w.economy.tools.setdefault(d.owner, name)
+        else:
+            part.site = d.site
     if (
         not any(w.economy.stock[key].values())
+        and not any(a.depot == key for a in w.economy.assets.values())
         and not w.economy.cash[key]
         and not any(p.holder == key for p in w.workshop.pieces.values())
     ):
@@ -116,12 +150,16 @@ def deliver(w: World, t: Task) -> None:
         t.actor,
         "estate collection",
         f"{t.actor} collected property held at {d.site} in {d.town} for {d.owner}.",
-        changes=goods | ({"objects": len(t.pieces)} if t.pieces else {}),
+        changes=goods
+        | ({"objects": len(t.pieces)} if t.pieces else {})
+        | ({"equipment": len(t.equipment)} if t.equipment else {}),
         beneficiary=d.owner,
         causes=[d.source],
     )
     for k in t.pieces:
         w.workshop.pieces[k].source = receipt
+    for name in t.equipment:
+        w.economy.assets[name].source = receipt
 
 
 def rounds(w: World, *, submit: Submit) -> None:

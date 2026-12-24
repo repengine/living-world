@@ -9,6 +9,7 @@ from .calendar import H
 ADULT = 18
 
 if TYPE_CHECKING:
+    from .resources import Asset
     from .state import Person, World
 
 
@@ -40,6 +41,15 @@ def capable_adult(w: World, town: str, n: str) -> bool:
 def together(w: World, n: str, k: str) -> bool:
     p = w.people.get(n)
     return bool(p and n != k and present(w, n, p.town) and present(w, k, p.town, p.site))
+
+
+def tool_here(w: World, n: str, asset: Asset) -> bool:
+    """A right to equipment is independent of being able to handle it."""
+    if not asset.original or asset.tool == "roof" or asset.depot:
+        return False
+    if asset.site:
+        return present(w, n, asset.town, asset.site)
+    return present(w, n, asset.town) and (asset.owner == n or together(w, n, asset.owner))
 
 
 def at_service(w: World, n: str, service: str) -> bool:

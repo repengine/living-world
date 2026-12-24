@@ -2,6 +2,7 @@
 
 from ..domain import development
 from ..domain.accounts import increase
+from ..domain.presence import tool_here
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
 from . import mandates, needs, production, shifts, sources, water
@@ -87,7 +88,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
         usable = bool(
             tool
             and tool.owner == person.name
-            and tool.town == town
+            and tool_here(w, person.name, tool)
             and tool.condition
             and e.tools[person.name] not in occupied
         )

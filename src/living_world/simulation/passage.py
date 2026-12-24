@@ -63,6 +63,9 @@ def close(w: World, n: str, *, loss: int = 0) -> Task:
         w.emit(n, "returned", f"{n} reaches {p.town} again.", causes=[t.cause, t.interrupted])
     else:
         p.town = dest
+        for asset in w.economy.assets.values():
+            if asset.carried and asset.owner == n:
+                asset.town = dest
         p.site = w.services[dest]["crossing"]
         w.emit(n, "arrived", f"{n} reaches {dest}.", public=True, causes=[t.cause])
     interrupted = bool(loss or t.interrupted)

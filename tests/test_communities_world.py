@@ -219,8 +219,13 @@ def test_actions_observation_and_reversible_interrupts() -> None:
             turn(w, text)
     with pytest.raises(Invalid):
         turn(w, "give 1 food Mira", "action", "Ewan")
+    with pytest.raises(Invalid, match="Whose tools"):
+        turn(w, "I strip my plough to patch Bess's tools")
+    assert w.economy.assets["Jon plough"].original > 0
+    turn(w, "walk to Square")
     turn(w, "I strip my plough to patch Bess's tools")
     assert w.economy.assets["Jon plough"].original == 0
+    turn(w, "walk to Mill")
     assert play.parse(w, "make a simple meal", "", disabled).item == "hearth"
     turn(w, "in 1h, buy 1 food", "order")
     turn(w, "watch for purchase", "watch")

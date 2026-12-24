@@ -6,7 +6,7 @@ import re
 
 from ..domain.accounts import endow
 from ..domain.participation import Delivery, Tender
-from ..domain.presence import at_home, at_service, capable_adult, together, walking
+from ..domain.presence import at_home, at_service, capable_adult, together, tool_here, walking
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     activities,
@@ -364,7 +364,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Local hearings": [
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."
             for o in w.civic.hearings
-            if o.town == p.town and not p.away and n not in w.travel
+            if o.town == p.town and n in o.informed and not p.away and n not in w.travel
         ],
         "Accounts in dispute": [
             f"{b.subject} · {b.issue}. Conflicting accounts from "
@@ -626,7 +626,7 @@ def inquiry(w: World, text: str) -> str:
             ", ".join(
                 f"{k} ({a.condition}/{a.original})"
                 for k, a in w.economy.assets.items()
-                if a.owner == w.player and a.town == p.town and not p.away and p.name not in w.travel
+                if a.owner == w.player and tool_here(w, p.name, a)
             )
             or "You see no tools of your own here."
         )
@@ -791,7 +791,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         return journey
     if low.startswith("record "):
         return Task(actor=n, verb="record", item=text[7:])
-    tools = [k for k, a in w.economy.assets.items() if a.town == p.town and a.original]
+    tools = [k for k, a in w.economy.assets.items() if tool_here(w, n, a)]
     if re.match(r"^(?:strip|dismantle|salvage|break apart|take apart|take .* apart)\b", low):
         own = w.economy.tools.get(n, "")
         named = sorted([k for k in tools if k.casefold() in low], key=lambda k: low.index(k.casefold()))

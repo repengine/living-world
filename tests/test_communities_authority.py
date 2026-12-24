@@ -267,7 +267,9 @@ def test_cross_town_estate_awaits_collection_and_successor() -> None:
     w = opening()
     p = w.people["Kit"]
     kin.bequeath(w, "Ewan", "Kit")
-    p.town = w.towns[1]
+    clock.begin(w, Task(actor=p.name, verb="travel", item=w.towns[1]))
+    clock.advance(w, w.travel[p.name].due)
+    assert w.economy.assets["Kit nets"].town == p.town == w.towns[1]
     w.blocked["road"] = 10
     before = p.inventory.copy()
     kin.death(w, "Ewan", "illness")
@@ -278,10 +280,11 @@ def test_cross_town_estate_awaits_collection_and_successor() -> None:
     heir = w.society.deposits[depot].owner
     assert heir != "Kit"
     assert w.people[heir].town == w.towns[0]
+    clock.advance(w, DAY)
     n = w.people[heir].inventory["food"]
-    w.at = DAY
-    kin.daily(w, submit=clock.begin)
-    assert w.people[heir].inventory["food"] == n and w.tasks[heir].verb == "collect"
+    assert w.economy.assets["Ewan nets"].depot == depot
+    assert not w.economy.stock[depot]["food"] and w.tasks[heir].verb == "collect"
+    assert w.tasks[heir].holds[depot]["food"] == 7
     clock.advance(w, w.tasks[heir].due)
     assert w.people[heir].inventory["food"] == n + 7
     assert depot not in w.society.deposits

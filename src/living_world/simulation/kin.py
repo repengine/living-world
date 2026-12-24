@@ -377,9 +377,6 @@ def inherit(w: World, n: str, heir: str) -> None:
     for pad in e.fields.values():
         if pad.owner == n:
             pad.owner = heir or pad.town
-    for asset in e.assets.values():
-        if asset.owner == n:
-            asset.owner = heir or asset.town
     for home in e.homes.values():
         if home.owner == n:
             home.owner = heir or home.town
@@ -394,7 +391,7 @@ def inherit(w: World, n: str, heir: str) -> None:
 
 
 def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
-    from .custody import deposit
+    from .custody import bequeath, deposit
 
     p = w.people[n]
     site = w.services[p.town]["crossing"] if n in w.travel else p.site
@@ -438,6 +435,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
         coin
         or any(p.inventory.values())
         or any(piece.holder == n for piece in w.workshop.pieces.values())
+        or any(a.owner == n and a.carried for a in w.economy.assets.values())
     )
     destination = deposit(w, p.town, heir, source, site) if heir and possessed else heir
     if coin:
@@ -459,6 +457,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
         causes=[source, p.bequest, p.estate_source, p.formation],
         urgent=bool(heir and heir == w.player),
     )
+    bequeath(w, n, heir, destination, site, event)
     for piece in w.workshop.pieces.values():
         if piece.owner == n:
             piece.owner = heir or p.town

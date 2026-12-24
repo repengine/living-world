@@ -435,6 +435,16 @@ def check_economy(w: World) -> None:
         raise Invalid("Invalid holding")
     if any(
         not 0 <= x.condition <= x.original
+        or x.town not in w.towns
+        or x.site
+        and x.site not in w.ways[x.town]
+        or x.depot
+        and (
+            x.site
+            or x.depot not in w.society.deposits
+            or x.owner != w.society.deposits[x.depot].owner
+            or x.town != w.society.deposits[x.depot].town
+        )
         or x.maker not in w.people
         or x.source > w.serial
         or x.owner not in w.people

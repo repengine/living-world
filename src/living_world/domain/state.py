@@ -371,6 +371,7 @@ class Task(Record):
     design: Design | None = None
     artifact: int = 0
     pieces: list[int] = []
+    equipment: list[str] = []
     roles: dict[str, Attendance] = {}
     handoff: int = Field(default=0, ge=0)
 
@@ -567,7 +568,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 53
+    version: int = 54
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

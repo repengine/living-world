@@ -359,6 +359,7 @@ def read(flag):
         ("carriage", "leave"),
         ("cargo", "finish"),
         ("custody", "recover"),
+        ("custody", "bequeath"),
         ("handoffs", "give"),
         ("handoffs", "acknowledge"),
         ("access", "credit"),

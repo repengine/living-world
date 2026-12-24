@@ -112,7 +112,8 @@ class Field(Record):
 
 
 class Asset(Record):
-    site: str = ""  # A carried tool has its holder's location.
+    site: str = ""  # Fixed equipment
+    depot: str = ""  # Portable equipment awaiting collection
     town: str
     owner: str
     tool: str
@@ -121,6 +122,10 @@ class Asset(Record):
     condition: int
     original: int
     source: int = 0
+
+    @property
+    def carried(self) -> bool:
+        return self.tool != "roof" and not self.site and not self.depot and bool(self.original)
 
 
 class Home(Record):

@@ -261,6 +261,7 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "simulation.cargo.finish": "simulation.livelihoods.perform_shift",
     "simulation.carriage.deliver": DELIVERY,
     "simulation.carriage.leave": "simulation.kin.death",
+    "simulation.custody.bequeath": "simulation.kin._estate",
     "simulation.custody.recover": "simulation.custody.deliver",
     "simulation.mandates.founding_terms": "simulation.economy.initialize settings.coast.authorities",
     "simulation.mandates.renew": "simulation.politics.perform",
