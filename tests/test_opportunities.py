@@ -145,7 +145,8 @@ def test_a_person_can_identify_a_new_trade_without_an_assigned_interest(
     assert craft not in p.goal and not p.preferred_trade and not p.development.aims
     db = Ledger(tmp_path)
     db.start("jobs", w)
-    _, filed = db.run("jobs", Command(kind="advance", until=DAY + 15 * 60))
+    # They can read the post on waking and file after eating, before the next day.
+    _, filed = db.run("jobs", Command(kind="advance", until=21 * H + 20 * 60))
     actor = filed.people[person]
     known = actor.development.discoveries[staffing.vacancy(w, role).key()]
     assert actor.focus and actor.focus.chosen == "apply for assistant"
@@ -154,6 +155,7 @@ def test_a_person_can_identify_a_new_trade_without_an_assigned_interest(
     papers = filed.civic.applications[person]
     application = filed.current_event(papers.event)
     assert application and application.resolution and application.resolution.decision == decision.number
+    assert application.at == filed.at and known.at < decision.at < application.at
     assert p.work == actor.work and not actor.preferred_trade
     _, shift = db.run("jobs", Command(kind="advance", until=DAY + 6 * H))
     appointed = shift.people[person]
@@ -164,7 +166,7 @@ def test_a_person_can_identify_a_new_trade_without_an_assigned_interest(
         and appointment.actor == papers.recipient != person
     )
     assert papers.event in appointment.causes and appointment.resolution
-    review = shift.current_event(appointment.resolution.decision)
+    review = filed.current_event(appointment.resolution.decision)
     assert review and review.choice == "appoint" and "reject" in review.changes
     job = shift.tasks[person]
     assert job.batch and job.batch.skill == craft and job.batch.employer == papers.recipient

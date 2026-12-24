@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from ..domain import Invalid, content_digest
 from ..domain.accounts import cash
 from ..domain.deliberation import Prospect
@@ -49,8 +51,15 @@ def vacancy(w: World, r: Post) -> Prospect:
     )
 
 
+def incumbent(w: World, n: str, post: Prospect) -> bool:
+    return any(
+        n in role.members and role.name == post.subject and role.town == post.town
+        for role in w.civic.posts
+    )
+
+
 def qualifications(w: World, n: str, post: Prospect) -> str:
-    if n in name(w, post.town, post.subject).members:
+    if incumbent(w, n, post):
         return "I already hold that position."
     if not capable_adult(w, post.town, n) or w.people[n].skills.get(post.skill, 0) < post.minimum:
         return "The posted requirements are not met."
@@ -77,8 +86,11 @@ def vacancies(w: World, town: str) -> list[Prospect]:
     return result
 
 
-def notices(w: World, n: str) -> list[Prospect]:
-    return [post for post in vacancies(w, w.people[n].town) if at_service(w, n, post.service)]
+def notices(w: World, n: str, offers: Iterable[Prospect] | None = None) -> list[Prospect]:
+    town = w.people[n].town
+    if offers is None:
+        offers = vacancies(w, town)
+    return [post for post in offers if post.town == town and at_service(w, n, post.service)]
 
 
 def board(w: World, n: str) -> list[Post]:

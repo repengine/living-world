@@ -441,7 +441,10 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task,
         audience=[n, *t.participants],
     )
     if not seconds:
+        posted = discovery.advertised(w)
+        first = len(w.events)
         _execute(w, t, ask)
+        discovery.publish(w, posted, w.events[first:])
         return
     if not on_road:
         w.tasks[n] = t
@@ -705,6 +708,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         raise Invalid("Choose how this story continues.")
     if not w.economy.morning:
         survival.marker(w)
+    reconsideration.ready(w, ask, submit=begin)
+    posted = discovery.advertised(w)
     opportunities = timing.rounds(attendance.HANDOFF)
     while w.at < until and not w.stopping:
         midnight = (w.day + 1) * DAY
@@ -882,6 +887,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             if at % DAY == 14 * H:
                 journal.consider(w, ask, submit=begin)
         if len(w.events) > first:
+            posted = discovery.publish(w, posted, w.events[first:])
             reconsideration.after(w, first, ask, submit=begin)
         if w.player and not w.people[w.player].alive:
             break

@@ -64,6 +64,11 @@ def after(w: World, first: int, ask: Ask, *, submit: Submit) -> None:
     """A busy person keeps the reason. Review once free, never by polling future opportunities."""
     for e in w.events[first:]:
         _changed(w, e)
+    ready(w, ask, submit=submit)
+
+
+def ready(w: World, ask: Ask, *, submit: Submit) -> None:
+    """Include observations made between clock advances, such as a newly posted opening."""
     for n in sorted(w.reconsider, key=lambda k: w.people[k].claim_order):
         p = w.people[n]
         if n == w.player or not p.alive or p.away or p.age < 18:

@@ -101,7 +101,18 @@ def test_the_resident_discovers_a_teacher_learns_and_reassesses_a_post(
 
 def test_notice_during_occupied_time_waits_for_the_actual_break_and_survives_restore() -> None:
     w = opening_for("till", "Jon")
+    # An earlier applicant can take the vacancy before this observation.
+    filled = w.model_copy(deep=True)
+    w.civic.posts[-1].capacity += 1
+    clock.advance(filled, DAY + 10 * H)
+    assert "Tarn" in filled.civic.posts[-1].members
+    missed = next(
+        d for d in filled.people["Sela"].development.discoveries.values() if d.offer.skill == "till"
+    )
+    assert missed.interested and missed.withdrawn and "Sela" not in filled.reconsider
+    assert not any(e.actor == "Sela" and e.choice == "ask Jon to teach me till" for e in filled.events)
     clock.advance(w, DAY + 9 * H)
+    assert "Tarn" in w.civic.posts[-1].members
     n = "Sela"
     seen = w.reconsider[n]
     work = w.tasks[n]
