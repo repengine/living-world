@@ -6,42 +6,32 @@ import json
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from unittest.mock import patch
 
 from community_trials import control
 
-from living_world.domain.state import World
 from living_world.settings.coast import opening
-from living_world.simulation import provision
 
 DAYS = 18250
 
 
 def measure(folder: Path, arm: str, seed: int, expected: str) -> None:
-    original = provision.settle_meals
     founder = {n: bytearray(DAYS + 1) for n in opening(seed).people}
     required = days = missed = 0
 
-    def observe(w: World, town: str, names: list[str]) -> None:
+    def observe(day: int, n: str, portions: int, shortfall: int) -> None:
         nonlocal required, days, missed
-        original(w, town, names)
-        for n in names:
-            if w.people[n].born_today(w.day):
-                continue
-            meal = w.economy.exposures[n]
-            if meal.day != w.day or not 0 <= meal.missed <= meal.required <= 3:
-                raise ValueError("Missing or inconsistent daily intake")
-            days += 1
-            required += meal.required
-            missed += meal.missed
-            if n in founder:
-                if founder[n][w.day]:
-                    raise ValueError("Intake counted twice")
-                founder[n][w.day] = meal.required * 4 + meal.missed
+        if not 1 <= day <= DAYS or not 0 <= shortfall <= portions <= 3:
+            raise ValueError("Missing or inconsistent daily intake")
+        days += 1
+        required += portions
+        missed += shortfall
+        if n in founder:
+            if founder[n][day]:
+                raise ValueError("Intake counted twice")
+            founder[n][day] = portions * 4 + shortfall
 
-    with patch.object(provision, "settle_meals", observe):
-        row = control((seed, DAYS, True, "development"))
-    if row.get("digest") != expected or missed != row["missed"]:
+    row = control((seed, DAYS, True, "development"), intake=observe)
+    if row.get("digest") != expected or missed != row["missed"] or required != row["required"]:
         raise ValueError(f"{arm} {seed} failed endpoint check")
     result = dict(
         required=required, days=days, missed=missed, founders={k: v.hex() for k, v in founder.items()}

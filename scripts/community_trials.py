@@ -7,6 +7,7 @@ import platform
 import resource
 import time
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -41,6 +42,7 @@ def metrics(w: World) -> dict[str, object]:
         deaths=w.counters.get("death", 0),
         hunger_deaths=e.hunger_deaths,
         missed=e.missed_meals,
+        required=e.required_meals,
         arrears=sum(p.arrears for p in w.people.values()),
         in_kind=sum(e.in_kind.values()),
         routes=e.routes,
@@ -100,7 +102,9 @@ def impose(w: World, condition: str) -> Counter[str]:
     return results
 
 
-def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
+def control(
+    spec: tuple[int, int, bool, str], *, intake: Callable[[int, str, int, int], None] | None = None
+) -> dict[str, object]:
     seed, days, both, label = spec
     start = time.monotonic()
     w = opening(seed, both)
@@ -123,6 +127,10 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
             if label in {"priority", "grain", "imposed"}:
                 imposed.update(impose(w, label))
             clock.advance(w, (w.day + 1) * DAY)
+            if intake:
+                for name, row in w.economy.exposures.items():
+                    if row.day == w.day:
+                        intake(row.day, name, row.required, row.missed)
             losses.observe(w)
             if not w.day % 90 or w.day == days:
                 w.check()

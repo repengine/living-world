@@ -543,6 +543,7 @@ def test_intake_study_sees_every_diner_even_when_no_portions_are_missed(tmp_path
     result = json.loads(zlib.decompress((tmp_path / "development-42.intake").read_bytes()))
     assert result["days"] == 2 * len(opening().people)
     assert result["missed"] == reference["missed"]
+    assert result["required"] == reference["required"]
     for history in result["founders"].values():
         assert all(v // 4 in {2, 3} for v in bytes.fromhex(history)[1:])
 
