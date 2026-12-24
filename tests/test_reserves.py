@@ -15,6 +15,7 @@ from living_world.simulation import (
     clock,
     directions,
     production,
+    surveys,
     water,
 )
 
@@ -95,9 +96,9 @@ def test_a_kitchen_and_a_field_compete_for_water_but_only_one_can_use_the_cister
     # promised to the field, without a fictitious negative spring balance.
     assert accounts.unclaimed(w, T, "water") == 0
     directions.learn(w, "Dain")
-    directions.inspect(w, "Dain", 0)
+    surveys.inspect(w, "Dain", 0)
     assert w.people["Dain"].directions[T].surveyed["water"].available == 0
-    assert directions.expected(w, "Dain", "water") == 0
+    assert surveys.expected(w, "Dain", "water") == 0
     w.check()
     clock.advance(w, 2 * H)
     assert works.drawn == 1 and not works.stored and w.economy.land[T].resources["water"].stock == 2

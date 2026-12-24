@@ -15,9 +15,9 @@ from living_world.simulation import (
     clock,
     decisions,
     dependents,
-    directions,
     play,
     production,
+    surveys,
 )
 
 
@@ -47,9 +47,9 @@ def test_an_unseen_shortage_does_not_cancel_a_trip_before_departure() -> None:
     assert w.journeys[G] == empty.journeys[G]
     assert w.care_plans[CHILD].choice == "gather for food"
     for branch in w, empty:
-        assert branch.tasks[G].item == "Wood" and not directions.report(branch, G, "wild")
+        assert branch.tasks[G].item == "Wood" and not surveys.report(branch, G, "wild")
         clock.advance(branch, branch.tasks[G].due)
-        report = directions.report(branch, G, "wild")
+        report = surveys.report(branch, G, "wild")
         assert report and report.site == "Wood" and bool(report.available) == (branch is w)
         assert not branch.care_plans[CHILD].delivered
         branch.check()

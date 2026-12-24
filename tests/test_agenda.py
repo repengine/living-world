@@ -14,6 +14,7 @@ from living_world.simulation import (
     itineraries,
     production,
     sources,
+    surveys,
     timing,
 )
 
@@ -92,7 +93,7 @@ def test_carrier_fills_spare_room_on_a_real_round_but_cannot_jump_a_scarce_queue
         p.site = instance.services[town]["water"]
         directions.learn(instance, carrier)
         if instance is not unseen:
-            source = directions.inspect(instance, carrier, 0)
+            source = surveys.inspect(instance, carrier, 0)
             if instance is scarce:
                 observed = source
         complete_activity(instance, carrier, "move", home)
@@ -105,9 +106,9 @@ def test_carrier_fills_spare_room_on_a_real_round_but_cannot_jump_a_scarce_queue
         for e in scarce.events
     )
     assert carrier in unseen.journeys and unseen.tasks[carrier].verb == "move"
-    assert not directions.report(unseen, carrier, "water")
+    assert not surveys.report(unseen, carrier, "water")
     clock.advance(unseen, 6 * H)
-    report = directions.report(unseen, carrier, "water")
+    report = surveys.report(unseen, carrier, "water")
     assert report and report.rationed and report.service == 1
     assert not unseen.economy.drink_credit and sources.available(unseen, town) == 1
     assert not unseen.economy.trips.get(carrier) and unseen.people[carrier].site != home
@@ -157,7 +158,7 @@ def test_an_observed_queue_belongs_to_one_place_and_day(change: str) -> None:
     pool = w.economy.land[town].resources["water"]
     production.withdraw(pool, pool.stock - 1)
     directions.learn(w, n)
-    observed = directions.inspect(w, n, 0)
+    observed = surveys.inspect(w, n, 0)
     complete_activity(w, n, "move", home)
     if change == "tomorrow":
         # Replenishment and the old queue are both observed on the ordinary clock.
@@ -181,7 +182,7 @@ def test_an_observed_queue_belongs_to_one_place_and_day(change: str) -> None:
         assert w.tasks[n].verb == "move"
         assert w.tasks[n].item == w.services[town]["water"]
         clock.advance(w, morning + 2 * H)
-        new = directions.current_service(w, n, "water")
+        new = surveys.current_service(w, n, "water")
         assert new and new.source > observed and new.service and not new.rationed
         assert w.economy.drink_credit[n] == 1 and not w.people[n].inventory.get("water")
     w.check()

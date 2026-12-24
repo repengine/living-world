@@ -5,7 +5,7 @@ import pytest
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, decisions, directions, plans, production, survival
+from living_world.simulation import clock, decisions, plans, production, surveys, survival
 
 T = "Greyhaven"
 SHOP = T + " market"
@@ -95,7 +95,7 @@ def test_the_chair_needs_evidence_from_the_spring_before_limiting_competing_clai
     for site in ["Ford", "Square"]:
         clock.begin(w, Task(actor=n, verb="move", item=site))
         clock.advance(w, w.tasks[n].due)
-    seen = directions.report(w, n, "water")
+    seen = surveys.report(w, n, "water")
     assert seen and seen.site == "Ford" and (seen.available == 1) == early
     if not early:
         production.withdraw(spring, spring.stock - 1)

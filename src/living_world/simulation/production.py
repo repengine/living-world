@@ -19,7 +19,7 @@ from ..domain.perception import Signal
 from ..domain.presence import can_work
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, World
-from . import custody, equipment, recipes
+from . import custody, equipment, recipes, surveys
 from .mandates import authorization, holds
 from .sources import withdraw as withdraw
 
@@ -497,9 +497,7 @@ def quote(
 
     def supply(key: str) -> int:
         if anticipate:
-            from .directions import expected
-
-            return expected(w, n, key, evidence)
+            return surveys.expected(w, n, key, evidence)
         return unclaimed(w, town, key)
 
     inv = projected if projected is not None else inventory(w, account)

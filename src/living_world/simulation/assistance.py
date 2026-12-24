@@ -7,7 +7,7 @@ from ..domain.presence import at_service, can_address, can_answer
 from ..domain.requests import Terms
 from ..domain.resources import JAR
 from ..domain.state import Appeal, H, Invalid, Meeting, Task, World
-from . import attendance, directions, errands, journeys, outreach, request_news, water
+from . import attendance, errands, journeys, outreach, request_news, surveys, water
 from .proposals import Submit
 
 KEEP_TIME = 50
@@ -67,7 +67,7 @@ def offer(w: World, a: Appeal, n: str) -> errands.Offer | None:
     evidence = []
     if a.item == "water":
         desired = min(desired, room(w, a.person), JAR)
-        if not at_service(w, n, "water") and (report := directions.current_service(w, n, "water")):
+        if not at_service(w, n, "water") and (report := surveys.current_service(w, n, "water")):
             evidence.append(report.source)
             desired = min(desired, free_jar(w, n) + (report.service or 0))
     if not desired:

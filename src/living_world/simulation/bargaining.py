@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..domain.accounts import cash, inventory
 from ..domain.resources import Circular, Posting, TradeReview
 from ..domain.state import DAY, Task, World
-from . import bargains, directions, equipment, freight, recipes, tenders
+from . import bargains, equipment, freight, recipes, surveys, tenders
 from .proposals import Submit
 
 
@@ -30,7 +30,7 @@ def possible(w: World, n: str, stock: dict[str, int], evidence: set[int]) -> lis
             for item, qty in equipment.required(w, method).items()
         ):
             continue
-        if any(directions.expected(w, n, item, evidence) < qty for item, qty in raw.items()):
+        if any(surveys.expected(w, n, item, evidence) < qty for item, qty in raw.items()):
             continue
         options.extend(Use(detail, k, amount, inputs) for k, amount in products.items())
     return options

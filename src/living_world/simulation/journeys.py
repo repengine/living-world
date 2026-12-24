@@ -5,7 +5,18 @@ from __future__ import annotations
 from ..domain.presence import enough_effort
 from ..domain.state import DAY, H, Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
 from ..domain.ways import Party
-from . import agenda, attendance, directions, errands, geography, housing, parties, passage, timing
+from . import (
+    agenda,
+    attendance,
+    directions,
+    errands,
+    geography,
+    housing,
+    parties,
+    passage,
+    surveys,
+    timing,
+)
 from .decisions import Ask, disabled
 from .itineraries import estimate, home
 from .needs import home_value
@@ -189,13 +200,13 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                     )
                     return False
                 if task.verb in {"work", "fetch", "carry"}:
-                    source = directions.inspect(w, n, source)
+                    source = surveys.inspect(w, n, source)
                 if (
                     task.verb == "fetch"
                     and task.routine
                     and task.proof != "jar"
                     and w.at % DAY < timing.DRINKS[-1] * H
-                    and (observation := directions.current_service(w, n, "water"))
+                    and (observation := surveys.current_service(w, n, "water"))
                     and observation.rationed
                 ):
                     raise Invalid("The supply is short. Wait for the ordinary drinking round.")

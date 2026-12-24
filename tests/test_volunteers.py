@@ -11,7 +11,16 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, directions, play, production, water
+from living_world.simulation import (
+    activities,
+    appeals,
+    clock,
+    directions,
+    play,
+    production,
+    surveys,
+    water,
+)
 from living_world.simulation.decisions import disabled
 
 
@@ -93,9 +102,9 @@ def test_the_helper_cannot_inspect_the_spring_from_a_farm() -> None:
     witnessed.at = H
     witnessed.people[k].site = "Ford"
     directions.learn(witnessed, k)
-    source = directions.inspect(witnessed, k, 0)
+    source = surveys.inspect(witnessed, k, 0)
     complete_activity(witnessed, k, "move", "Fields")
-    report = directions.current_service(witnessed, k, "water")
+    report = surveys.current_service(witnessed, k, "water")
     assert report and report.source == source and report.service == 0
     for w in full, empty, witnessed:
         clock.advance(w, 3 * H + 300)
@@ -106,8 +115,8 @@ def test_the_helper_cannot_inspect_the_spring_from_a_farm() -> None:
     clock.advance(empty, a.dispatch_at)
     assert empty.tasks[k].item == "Ford"
     clock.advance(empty, empty.tasks[k].due)
-    seen = directions.current_service(empty, k, "water")
-    assert seen and seen.service == 0 and not directions.current_service(empty, n, "water")
+    seen = surveys.current_service(empty, k, "water")
+    assert seen and seen.service == 0 and not surveys.current_service(empty, n, "water")
     [failure] = [e for e in empty.events if e.actor == k and e.kind == "journey impeded"]
     assert failure.journey_result and failure.journey_result.status == "blocked"
     assert failure.journey_result.journey != empty.journeys[k].source

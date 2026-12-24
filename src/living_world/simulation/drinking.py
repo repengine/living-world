@@ -8,7 +8,7 @@ from ..domain.presence import at_home as inside
 from ..domain.presence import at_service, can_address, can_work, together
 from ..domain.resources import JAR
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
-from . import attendance, directions, itineraries, journeys, support, timing, visits
+from . import attendance, directions, itineraries, journeys, support, surveys, timing, visits
 from .needs import drink_value
 from .proposals import Submit
 from .sources import priority, rotating, stored
@@ -59,7 +59,7 @@ class Trip:
         evidence = []
         if ahead and not self.held and not at_service(w, k, "water"):
             directions.learn(w, k)
-            observation = directions.current_service(w, k, "water")
+            observation = surveys.current_service(w, k, "water")
             if observation:
                 evidence.append(observation.source)
                 if observation.rationed:

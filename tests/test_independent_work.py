@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import DAY
 from living_world.domain.state import Command, H, World
 from living_world.settings.coast import opening
-from living_world.simulation import ambitions, directions, production
+from living_world.simulation import ambitions, directions, production, surveys
 from living_world.simulation.decisions import disabled
 
 
@@ -49,10 +49,10 @@ def test_an_unseen_shortage_cannot_decide_the_workers_aim(
         option = "own " + skill
         assert choice and choice.choice == option and choice.comparison
         assert n in away.journeys and person.site != site
-        assert not directions.report(away, n, raw)
+        assert not surveys.report(away, n, raw)
         assert not person.development.aims["independence"].receipts
         _, later = db.run(line, Command(kind="advance", until=start.at + 14 * H))
-        report = directions.report(later, n, raw)
+        report = surveys.report(later, n, raw)
         assert report and report.site == site and report.source > choice.number
         proof = later.people[n].development.aims["independence"].receipts
         rev, next_day = db.run(line, Command(kind="advance", until=start.at + DAY + 7 * H))
@@ -74,7 +74,7 @@ def test_an_unseen_shortage_cannot_decide_the_workers_aim(
     # An actual earlier inspection can affect the initial ambition too.
     for depleted in (False, True):
         prior = at_inn(n, raw, empty=depleted, seen=True)
-        report = directions.report(prior, n, raw)
+        report = surveys.report(prior, n, raw)
         d = prior.people[n].development
         assert report and d.review
         proposal = d.review.options[aim.wish]
