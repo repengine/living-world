@@ -637,7 +637,7 @@ def suggestions(w: World) -> list[str]:
     if nearby(w):
         out.append("visit " + nearby(w)[0])
     out.extend(["work gather", *(f"travel {t}" for t in w.towns if t != p.town), "rest 1"])
-    return out[:5]
+    return list(dict.fromkeys(out))
 
 
 def inquiry(w: World, text: str) -> str:

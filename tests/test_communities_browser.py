@@ -10,7 +10,7 @@ from living_world import browser
 from living_world.application.journal import Ledger
 from living_world.domain import Check
 from living_world.domain.inference import Unavailable
-from living_world.domain.state import DAY, Command, Conflict, Event, Invalid, World
+from living_world.domain.state import DAY, Command, Conflict, Event, H, Invalid, Task, World
 from living_world.research.browser import inspector
 from living_world.settings.coast import opening
 from living_world.simulation import clock, play
@@ -366,3 +366,33 @@ def test_private_loss_view_separates_recent_evidence_and_direct_causes() -> None
     assert "Partial window" not in window
     play_page = TestClient(browser.player(ledger, "opening")).get(url).text
     assert "Private purchase option" not in play_page and "Before the death" not in play_page
+
+
+def test_immediate_next_steps_do_not_hide_the_result_or_disclose_other_peoples_work() -> None:
+    db, w = sample_ledger()
+    w.stopping = 0  # Acknowledge the fixture's opening alert.
+    for n in ["Bess", "Ari"]:
+        clock.begin(w, Task(actor=n, verb="work", item="gather", work_for="private"))
+    clock.advance(w, 2 * H)
+    w.emit("Bess", "thought", "I am ready to do something else.")
+    w.emit("Bess", "thought", "I am still here.")
+    w.emit("Ari", "thought", "My confidential notes.")
+    visible = browser._scene(db, "opening", w, 0, 3, {})
+    assert "Bess spent 2 hours" in visible and "I am still here." in visible
+    assert "Ari spent" not in visible and "confidential notes" not in visible
+    clock.advance(w, w.at + 1)
+    assert "Bess spent" not in browser._scene(db, "opening", w, 0, 3, {})
+
+
+def test_a_crowded_noticeboard_does_not_displace_later_choices() -> None:
+    _, w = sample_ledger()
+    w.stopping = 0
+    w.people["Bess"].hunger = 2
+    w.people["Bess"].thirst = 1
+    choices = play.suggestions(w)
+    assert len(choices) > 5
+    body = browser._aside(w, 0)
+    first, remaining = body.split('<details class="more-actions">')
+    assert first.count('class="choice"') == 5 and "<summary>More things to try</summary>" in remaining
+    for command in choices[5:]:
+        assert f'data-act="{command}"' in remaining

@@ -148,10 +148,12 @@ async function journey(page, mode, name, line) {
   const town = async () => (await caption()).split(" · ")[1];
   const home = await town();
   const destination = home === "Greyhaven" ? "Alderwick" : "Greyhaven";
-  const options = () =>
-    page
-      .locator("[data-act]")
+  const options = async () => {
+    const more = page.locator("details.more-actions:not([open]) > summary");
+    if (await more.count()) await more.click();
+    return page.locator("[data-act]:visible")
       .evaluateAll((items) => items.map((x) => x.dataset.act));
+  };
   const neighbors = async () =>
     (await page.locator("#recipient option").allTextContents()).slice(1);
   const neighborsAtHome = await neighbors();
@@ -235,6 +237,7 @@ async function journey(page, mode, name, line) {
     return write("action", text);
   };
   const seekWork = async (skill, attempt = "work " + skill) => {
+    await finishCurrent();
     await write("action", attempt, "", 409);
     assert.match(await readScene(), /local access/);
     await act("travel for work private " + skill);
@@ -253,6 +256,62 @@ async function journey(page, mode, name, line) {
   const speak = (listener, text) => write("say", text, listener);
   const offered = async (pattern, fallback) =>
     act((await options()).find((x) => pattern.test(x)) ?? fallback);
+  const rejoin = async (person) => {
+    await finishCurrent();
+    // A shift, a meal or a night's sleep can postpone the same meeting.
+    for (let tries = 0; tries < 16 && !(await neighbors()).includes(person); tries++) {
+      await wait("30 minutes");
+      extraWaits++;
+      await finishCurrent();
+    }
+    assert.ok((await neighbors()).includes(person), "Could not rejoin " + person);
+  };
+  const stock = async () => {
+    await ask("What do I carry?");
+    supplies++;
+    const goods = await page.locator(".moment.own .prose").last().textContent();
+    assert.match(goods, /coins/);
+    return goods;
+  };
+  const makeTime = async (hours) => {
+    await finishCurrent();
+    const day = async () => (await page.locator(".caption p").last().textContent()).split(" · ")[0];
+    for (let nights = 0; nights <= 3; nights++) {
+      await ask("How is my health and how many hours of work are left?");
+      supplies++;
+      const health = await page.locator(".moment.own .prose").last().textContent();
+      const remaining = health.match(/You have (\d+) hours of work left/);
+      assert.ok(remaining);
+      if (Number(remaining[1]) >= hours) return;
+      assert.ok(nights < 3, "Still too tired after three nights of sleep");
+      const today = await day();
+      await act("sleep 8");
+      extraWaits++;
+      await finishCurrent();
+      // Standing instructions or an interruption can stop a wait before midnight.
+      for (let stops = 0; (await day()) === today; stops++) {
+        assert.ok(stops < 8, "The day has not ended");
+        await wait("until midnight");
+        extraWaits++;
+        await finishCurrent();
+      }
+    }
+  };
+  const cook = async (action) => {
+    await makeTime(1);
+    await act("buy 1 grain");
+    const goods = await stock();
+    assert.match(goods, /\b[1-9]\d* grain\b/);
+    if (!/\b[1-9]\d* fuel\b/.test(goods)) {
+      await makeTime(1);
+      await act("buy 1 fuel");
+      supplies++;
+      assert.match(await stock(), /\b[1-9]\d* fuel\b/);
+    }
+    await makeTime(2);
+    await act(action);
+    assert.match(await readScene(), /spent 2 hours on hearth/);
+  };
   const available = async (preferred, index = 0) => {
     await finishCurrent();
     const people = await neighbors();
@@ -331,11 +390,13 @@ async function journey(page, mode, name, line) {
         await act("order 2 grain");
       }
     } else {
+      await rejoin(friend);
       await act("pledge 1 food " + friend);
     }
     await wait("until morning");
 
     await ask(visitor ? "Any deliveries due?" : "What did I promise?");
+    await rejoin(friend);
     await offered(/^fulfill /, "visit " + friend);
     await speak(await available(friend), "How are you managing for meals?");
     await act("buy 2 food");
@@ -365,6 +426,7 @@ async function journey(page, mode, name, line) {
         ? "Would you rather work together or do you prefer to work alone?"
         : "What would make gathering food easier for you?",
     );
+    await rejoin(second);
     await act("project gather " + second);
     await watch("shortage");
     await act("sleep 6");
@@ -377,6 +439,7 @@ async function journey(page, mode, name, line) {
     await returnToSquare();
     await act(home === "Greyhaven" ? "inspect lease" : "inspect pasture");
     await ask("What do I know from the records?");
+    await rejoin(friend);
     await offered(visitor ? /^support / : /^oppose /, "visit " + friend);
     if (awaitingFreight) {
       await ask("How much grain can I order?");
@@ -390,6 +453,15 @@ async function journey(page, mode, name, line) {
     );
     await watch("clear");
     await direct("I intend to compare the cost of food in " + destination);
+    if (!/\b[1-9]\d* pan\b/.test(await stock())) {
+      await act("buy 1 pan");
+      supplies++;
+      assert.match(await stock(), /\b1 pan\b/);
+    }
+    // Sleeping is a separate activity. A wait alone can leave too little
+    // labor to test the private shift on the far side of the pass.
+    await act("sleep 6");
+    supplies++;
     await wait("until morning");
     await act("travel " + destination);
     assert.equal(await town(), destination);
@@ -416,9 +488,9 @@ async function journey(page, mode, name, line) {
     await act(destination === "Greyhaven" ? "walk to Harbor" : "walk to Forge");
     if (destination === "Greyhaven") await seekWork("fish", "go fishing");
     else await seekWork("chop");
+    await rejoin(away);
     await act("visit " + away);
-    await act("buy 1 grain");
-    await act("prepare a meal");
+    await cook("prepare a meal");
     await act("record I crossed the pass and spoke with " + away + ".");
     await wait("until morning");
 
@@ -429,8 +501,11 @@ async function journey(page, mode, name, line) {
       destination === "Greyhaven" ? "inspect lease" : "inspect pasture",
     );
     await ask("What records do I know now?");
+    await rejoin(away);
     await offered(/^support /, "visit " + away);
-    await speak(await available(away), "Is there anyone here you rely on?");
+    await rejoin(away);
+    await speak(away, "Is there anyone here you rely on?");
+    await rejoin(away);
     await act("aid 1 food " + away);
     await act("walk to Inn");
     await act("rest 4");
@@ -439,6 +514,7 @@ async function journey(page, mode, name, line) {
 
     await watch("clear");
     await ask("What do I carry for the journey home?");
+    await finishCurrent();
     // An authorized trip for provisions can already have brought us back.
     if ((await readScene()).includes("at the Square")) {
       await write("action", "walk to Square", "", 409);
@@ -448,10 +524,12 @@ async function journey(page, mode, name, line) {
     }
     await act("buy 1 food");
     await ask("How many coins are left?");
+    await rejoin(away);
     await speak(
-      await available(away),
+      away,
       "I plan to head back today. Do you have any news to share?",
     );
+    await rejoin(away);
     await offered(/^(accept|answer) /, "visit " + away);
     await act(
       "record I want to compare what I heard with what I see on my return.",
@@ -461,7 +539,8 @@ async function journey(page, mode, name, line) {
     await act("travel " + home);
     assert.equal(await town(), home);
 
-    const familiar = await available(friend);
+    await rejoin(friend);
+    const familiar = friend;
     await speak(
       familiar,
       visitor
@@ -491,20 +570,22 @@ async function journey(page, mode, name, line) {
         await act("retrieve 1 food");
       }
     }
+    await rejoin(familiar);
     await offered(/^fulfill |^contribute /, "visit " + familiar);
-    await act("buy 1 grain");
-    await act("work hearth");
+    await cook("work hearth");
     await ask("What can I do about grain?");
     await wait("until morning");
 
     // Change instructions, take back direct control and test practical choices.
     await order("revoke meals and water");
     await ask("What tools are mine?");
+    await makeTime(2);
     await act("work gather");
     if (!(await options()).some((s) => s.startsWith("experiment "))) {
       await act("buy 1 wood");
       supplies++;
     }
+    await makeTime(3);
     const trial = (await options()).find((s) => s.startsWith("experiment "));
     assert.ok(trial, "No familiar and supplied trial in the current situation");
     await act(trial);
@@ -518,8 +599,7 @@ async function journey(page, mode, name, line) {
       assert.ok(remaining);
       // Without an axe we need five hours plus the walk back to the source.
       if (Number(remaining[1]) < 6) {
-        await wait("until midnight");
-        extraWaits++;
+        await makeTime(6);
       }
       await seekWork("chop");
     } else await returnToSquare();
@@ -545,6 +625,7 @@ async function journey(page, mode, name, line) {
     await wait("until noon");
     await finishCurrent();
     await ask("What commitments are left?");
+    await rejoin(familiar);
     await offered(/^(decline|refuse) /, "visit " + familiar);
     await speak(
       await available(familiar),
@@ -552,6 +633,7 @@ async function journey(page, mode, name, line) {
         ? "What do you expect from the coming season?"
         : "What would you like to do when the chores are done?",
     );
+    await rejoin(familiar);
     await act("gather " + familiar);
     await act(
       "record I came home to " + home + " after visiting " + destination + ".",
@@ -698,6 +780,27 @@ try {
       assert.equal(trial?.changes.hours, -3);
       assert.ok(Object.entries(trial.changes).some(([key, v]) => key !== "hours" && v === -1));
       assert.ok(witnessed("journey") >= 2);
+      const [outbound, homeward] = events.filter(
+        (event) => event.kind === "journey" && event.actor === name,
+      );
+      assert.ok(outbound && homeward);
+      const awayShift = events.find(
+        (event) =>
+          event.actor === name && event.kind === "work" &&
+          event.at > outbound.at && event.at < homeward.at &&
+          (event.changes.wood > 0 || event.changes.fish > 0),
+      );
+      assert.ok(awayShift && awayShift.changes.hours < 0, "No productive shift across the pass");
+      const cooking = events.filter(
+        (event) =>
+          event.actor === name && event.kind === "work" &&
+          event.changes.hours === -2 && event.changes.food > 0 &&
+          event.changes.fuel === -1 && event.text.includes("hearth"),
+      );
+      assert.ok(cooking.some((event) => event.at > outbound.at && event.at < homeward.at),
+        "No meal produced on the visit");
+      assert.ok(cooking.some((event) => event.at > homeward.at),
+        "No meal produced on return");
       assert.ok(
         events.some(
           (e) => e.kind === "written" && e.text.includes("crossed the pass"),

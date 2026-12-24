@@ -142,10 +142,13 @@ def _aside(w: World, story: int) -> str:
         f'<button class="person" type="button" data-person="{escape(n)}"><span class="initial" aria-hidden="true">{escape(n[:1])}</span>{escape(n)}<span class="arrow" aria-hidden="true">↗</span></button>'
         for n in here
     ]
-    actions = "".join(
+    choices = [
         f'<button type="button" class="choice" data-act="{escape(s)}">{escape(s)}<span aria-hidden="true">↗</span></button>'
         for s in play.suggestions(w)
-    )
+    ]
+    actions = "".join(choices[:5])
+    if len(choices) > 5:
+        actions += f'<details class="more-actions"><summary>More things to try</summary>{"".join(choices[5:])}</details>'
     speaking = "".join(people[:4]) or "<p>No one is close enough to talk.</p>"
     if len(here) > 4:
         speaking += (
@@ -194,12 +197,20 @@ def _scene(a: Ledger, line: str, w: World, story: int, rev: int, draft: dict[str
     n = w.player
     pending = a.pending(line)
     prose = play.scene(w)
-    latest = [e for e in a.history(line, viewer=n, limit=5) if e.text and e.text != prose]
+    latest = [
+        e
+        for e in a.history(line, viewer=n, before=w.serial + 1, limit=PAGE_SIZE)
+        if e.text and e.text != prose
+    ]
     if latest and prose.endswith(" " + latest[-1].text):
         prose = prose.removesuffix(" " + latest[-1].text)
     body = f'<p class="prose lead">{escape(prose)}</p>'
     if latest:
-        body += '<div class="recent">' + "".join(_event(e, n) for e in latest[-2:]) + "</div>"
+        # An immediate follow-up can otherwise push the result of the player's
+        # action off the page before they have a chance to see it.
+        show = [e for e in latest[:-2] if e.at == w.at and e.actor == n and e.resolution]
+        show.extend(latest[-2:])
+        body += '<div class="recent">' + "".join(_event(e, n) for e in show) + "</div>"
     if pending:
         if a.running(line):
             return (
