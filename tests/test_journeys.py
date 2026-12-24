@@ -172,8 +172,9 @@ def test_discovery_requires_a_real_source_and_interruption_preserves_progress() 
     with pytest.raises(Invalid, match="directions"):
         broken.check()
     play.enter(w, n, "")
-    activities.resume(w, n)
-    clock.advance(w, 20 * H + 15 * 60)
+    assert w.warned_intake == w.day and w.stopping and "water" in w.stop_reason
+    play.step(w, Command(kind="action", text="resume"), disabled)
+    assert w.at == 20 * H + 15 * 60 and not w.suspended
     assert n not in w.tasks and n not in w.journeys and w.people[n].site == "Market"
     assert not w.economy.drink_credit.get(n)
     w.check()
