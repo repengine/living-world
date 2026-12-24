@@ -5,14 +5,14 @@ from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Task, World
 from . import cargo, mandates, production
-from .mandates import authority, authorized
+from .mandates import authority, holds
 
 
 def offer(w: World, b: Batch) -> bool:
     """A quote carries the actual payer and signer until this shift ends."""
     paused = w.suspended.get(b.worker)
     if (
-        not authorized(w, b.worker, b.skill)
+        not holds(w, b)
         or not (at_service(w, b.worker, "market") or cargo.attached(w, b))
         or (paused and paused.verb == "work" and paused.batch and paused.batch.payer)
         or w.economy.days_worked.get(b.worker) == w.day
@@ -128,7 +128,7 @@ def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
 
 def recheck(w: World, t: Task) -> None:
     b = t.batch
-    if not b or not authorized(w, t.actor, t.item):
+    if not b or (b.worker, b.skill) != (t.actor, t.item) or not holds(w, b):
         raise Invalid("This post is no longer held.")
     if b.account == t.actor:
         return

@@ -80,6 +80,7 @@ def founding(
             Post(
                 town=town,
                 name="watch",
+                scope="office",
                 skill="guard",
                 public=True,
                 wage=4,

@@ -20,7 +20,7 @@ from ..domain.presence import can_work
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, World
 from . import custody, equipment, recipes
-from .mandates import authorized
+from .mandates import authorization, holds
 from .sources import withdraw as withdraw
 
 # Work names are cultural labels. Economic operations and skill names are independent.
@@ -476,7 +476,8 @@ def quote(
         raise Unavailable("There is no working method for that activity.")
     if not can_work(w, n):
         raise Unavailable("I am not free to work.")
-    if not authorized(w, n, skill):
+    credential = authorization(w, n, skill, account)
+    if credential is None:
         raise Unavailable("This work requires an appointment.")
     level = p.skills.get(skill, 0)
     rank = min(5, level + int(skill in e.methods.get(n, [])))
@@ -565,6 +566,7 @@ def quote(
         account=account,
         skill=skill,
         implements=equipment.required(w, skill),
+        appointment=credential,
         rank=rank,
         hours=hours,
         station=station,
@@ -617,7 +619,7 @@ def workplace(w: World, b: Batch) -> bool:
         not at_workplace(w, b)
         or not can_work(w, n)
         or w.people[n].town != town
-        or not authorized(w, n, b.skill)
+        or not holds(w, b)
         or b.skill == "fish"
         and w.weather[town] == "storm"
         or b.plot

@@ -8,10 +8,10 @@ from ..domain.perception import handoff
 from ..domain.presence import at_service, can_work, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
-from . import freight, payroll, prices, timing
+from . import freight, payroll, prices, production, timing
 from .handoffs import give
 from .outcomes import lapse
-from .production import TASKS, plan, produce
+from .production import TASKS, produce
 from .proposals import Submit
 from .relationships import react
 
@@ -507,9 +507,7 @@ def hire_shift(w: World, t: Task) -> Batch | None:
         raise Invalid("No current appointment for that shift.")
     if c.town != t.town or c.site != t.origin:
         raise Invalid("The appointment is elsewhere.")
-    b = plan(w, t.actor, c.task, c.employer)
-    if not b:
-        raise Invalid("The worker, time or supplies were unavailable.")
+    b = production.quote(w, t.actor, c.task, c.employer)
     b.employer = b.payer = c.employer
     b.wage, b.authority = c.wage, c.source
     if t.batch and t.batch != b:

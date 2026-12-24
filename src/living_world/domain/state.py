@@ -326,6 +326,7 @@ class Post(Record):
     wage: int = Field(gt=0)
     capacity: int = Field(ge=0)
     minimum: int = Field(default=0, ge=0)
+    scope: Literal["payroll", "office"] = "payroll"
     members: dict[str, int] = {}
 
 
@@ -867,7 +868,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 147
+    version: int = 148
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

@@ -41,6 +41,7 @@ class Batch(Record):
     wage: int = 0
     employer: str = ""
     authority: int = 0
+    appointment: str = ""
     privilege: str = ""
     premium: int = 0
     period: int = -1

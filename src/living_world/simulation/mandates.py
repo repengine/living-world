@@ -1,9 +1,9 @@
 """Who may act for an employer, under what post, term and spending limit."""
 
-from ..domain import Invalid
+from ..domain import Invalid, content_digest
 from ..domain.accounts import cash
 from ..domain.presence import at_service, capable_adult, free_listener
-from ..domain.resources import Allowance
+from ..domain.resources import Allowance, Batch
 from ..domain.state import Post, World
 
 
@@ -92,9 +92,26 @@ def member(w: World, n: str, skill: str) -> bool:
     return bool(r and n in r.members)
 
 
+def authorization(w: World, n: str, skill: str, account: str = "") -> str | None:
+    """A restricted duty applies to every sponsor. A post on one payroll binds only its work."""
+    town = w.people[n].town
+    post = position(w, town, skill)
+    if post is None or (post.scope == "payroll" and account and account != town + " market"):
+        return ""
+    if n not in post.members:
+        return None
+    # Preserve the agreed wage if terms for new applicants change, but never
+    # transfer a shift to a replacement appointment or issuing institution.
+    return content_digest([town, post.name, post.skill, post.scope, post.public, n, post.members[n]])
+
+
 def authorized(w: World, n: str, skill: str) -> bool:
-    post = position(w, w.people[n].town, skill)
-    return post is None or n in post.members
+    """Screening a local payroll offer before a particular batch is quoted."""
+    return authorization(w, n, skill) is not None
+
+
+def holds(w: World, b: Batch) -> bool:
+    return b.appointment == authorization(w, b.worker, b.skill, b.account)
 
 
 def wage(w: World, n: str, skill: str) -> tuple[str, int]:
