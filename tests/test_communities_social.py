@@ -24,7 +24,7 @@ def _days(w: World, days: int) -> None:
         # Reach ordinary family care and settle pending visits before skipping days.
         advance(w, w.at + 3600)
         while w.tasks or w.travel:
-            advance(w, min([*w.travel.values(), *(t.due for t in w.tasks.values())]))
+            advance(w, min([*(t.due for t in w.travel.values()), *(t.due for t in w.tasks.values())]))
         w.check()
 
 

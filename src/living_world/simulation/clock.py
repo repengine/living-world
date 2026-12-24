@@ -47,7 +47,15 @@ def packed(w: World, n: str) -> bool:
     return bool(n not in w.economy.loads and items.get("food") and load <= PACK)
 
 
-def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
+def travel(
+    w: World,
+    n: str,
+    town: str,
+    *,
+    company: int = 0,
+    cause: int = 0,
+    decision: int = 0,
+) -> Task:
     p = w.people[n]
     if (
         n in w.travel
@@ -62,13 +70,27 @@ def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
     if not packed(w, n):
         raise Invalid("Pack a meal and no more than twelve units before leaving.")
     hours = 6 + int(w.weather[p.town] in {"rain", "storm", "frost"}) * 2
+    t = Task(
+        actor=n,
+        verb="travel",
+        town=p.town,
+        origin=p.site,
+        item=town,
+        started=w.at,
+        due=w.at + hours * H,
+        agreement=company,
+        decision=decision,
+    )
+    t.cause = w.emit(
+        n,
+        "journey",
+        f"{n} leaves for {town}. The road will take {hours} hours.",
+        until=t.due,
+        causes=[company, cause, decision],
+    )
     provision.depart(w, n)
-    if company:
-        w.company[n] = company
-    w.departed[n] = w.at
-    w.travel[n] = w.at + hours * H
-    w.destinations[n] = town
-    w.emit(n, "journey", f"{n} leaves for {town}. The road will take {hours} hours.", until=w.travel[n])
+    w.travel[n] = t
+    return t
 
 
 def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
@@ -208,42 +230,59 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         raise Invalid("That method needs clarification.")
 
 
-def turn_back(w: World, n: str) -> None:
-    if n not in w.travel or w.destinations[n] == w.people[n].town:
+def turn_back(w: World, n: str, *, cause: int = 0) -> None:
+    trip = w.travel.get(n)
+    if not trip or trip.interrupted:
         raise Invalid("You are not on the outward journey.")
-    party = [k for k, source in w.company.items() if source == w.company.get(n)] or [n]
+    party = [
+        k for k, t in w.travel.items() if k == n or trip.agreement and t.agreement == trip.agreement
+    ]
     for k in party:
-        elapsed = w.at - w.departed[k]
-        w.destinations[k] = w.people[k].town
-        w.travel[k] = w.at + elapsed
-        w.emit(
+        leg = w.travel[k]
+        elapsed = w.at - leg.started
+        leg.due = w.at + elapsed
+        leg.interrupted = w.emit(
             k,
             "return journey",
             f"{k} turns back. Retracing the road will take {elapsed // 60} minutes.",
-            until=w.travel[k],
-            causes=[w.company.get(k, 0)],
+            until=leg.due,
+            causes=[leg.cause, leg.agreement, cause],
         )
         if not elapsed:
             _arrival(w, k)
 
 
-def _arrival(w: World, n: str) -> None:
+def _arrival(w: World, n: str, *, loss: int = 0) -> None:
+    """Arrival, reversal and death each close exactly one accepted crossing."""
     p = w.people[n]
-    dest = w.destinations[n]
-    if dest != p.town and w.blocked.get("road", 0) > w.day:
-        w.emit(n, "delay", f"The road to {dest} is blocked. {n} must turn back.", urgent=True)
-        turn_back(w, n)
+    t = w.travel[n]
+    dest = t.destination
+    if not loss and not t.interrupted and w.blocked.get("road", 0) > w.day:
+        src = w.emit(
+            n,
+            "delay",
+            f"The road to {dest} is blocked. {n} must turn back.",
+            urgent=True,
+            causes=[t.cause],
+        )
+        turn_back(w, n, cause=src)
         return
-    w.company.pop(n, None)
-    del w.travel[n], w.destinations[n], w.departed[n]
-    if dest == p.town:
-        w.emit(n, "returned", f"{n} reaches {p.town} again.")
+    del w.travel[n]
+    first = len(w.events)
+    if loss:
+        w.emit(
+            n, "interrupted journey", f"{n} never reached {dest}.", audience=[], causes=[t.cause, loss]
+        )
+    elif t.interrupted:
+        w.emit(n, "returned", f"{n} reaches {p.town} again.", causes=[t.cause, t.interrupted])
+    else:
+        p.town = dest
+        p.site = w.services[dest]["crossing"]
+        w.emit(n, "arrived", f"{n} reaches {dest}.", public=True, causes=[t.cause])
+    interrupted = bool(loss or t.interrupted)
+    activities.receipt(w, t, first, not interrupted, interrupted=interrupted)
+    if not loss:
         kin.arrive(w, n)
-        return
-    p.town = dest
-    p.site = w.services[dest]["landing"]
-    w.emit(n, "arrived", f"{n} reaches {dest}.", public=True)
-    kin.arrive(w, n)
 
 
 def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
@@ -253,6 +292,12 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
         raise Invalid("Choose a resident.")
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
+    if t.verb == "travel":
+        if t.units != 1:
+            raise Invalid("Choose one crossing at a time.")
+        trip = travel(w, n, t.item, cause=t.cause, decision=t.decision)
+        t.cause, t.due = trip.cause, trip.due
+        return
     if t.verb == "work" and t.travel_for_work:
         carriage.start(w, t, ask)
         return
@@ -272,7 +317,14 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     try:
         seconds = activities.bind(w, t)
     except attendance.Declined as exc:
-        w.emit(exc.person, "declined", str(exc), audience=[n, exc.person], causes=[t.cause, t.decision])
+        t.cause = w.emit(
+            exc.person,
+            "declined",
+            str(exc),
+            counterparty=n,
+            audience=[n, exc.person],
+            causes=[t.cause, t.decision],
+        )
         return
     if t.verb == "move":
         directions.learn(w, n)
@@ -546,7 +598,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 collection,
                 *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
                 *(m.due for m in w.society.notices if m.due > w.at),
-                *w.travel.values(),
+                *(t.due for t in w.travel.values()),
                 *(p.return_at for p in w.people.values() if p.return_at > w.at),
                 *c.imprisoned.values(),
                 *debt_times,
@@ -567,7 +619,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         # Expiration precedes arrivals, work, hearings and the new day's roster.
         politics.release(w)
         for n in sorted(w.travel.copy()):
-            if w.travel[n] == at:
+            if w.travel[n].due == at:
                 _arrival(w, n)
         if at == midnight or any(lot.due == at for lot in w.economy.freight):
             freight.receive(w)

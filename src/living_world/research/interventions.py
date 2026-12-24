@@ -60,6 +60,7 @@ def readiness(w: World, n: str, action: str) -> tuple[str, str]:
         return "unavailable", str(exc)
     if task.obstacle:
         return "blocked", task.obstacle
-    if task.due == w.at and execution(scratch.events, task.cause) == "blocked":
-        return "blocked", scratch.events[-1].text
+    disposition = execution(scratch.events, task.cause)
+    if disposition in {"declined", "blocked"}:
+        return disposition, scratch.events[-1].text
     return "ready", ""

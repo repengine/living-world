@@ -1325,3 +1325,22 @@ Offline, default seed 42 and the individual fixture seeds, no inference.
 All 48 ownership tests passed. These are mechanical and integration
 controls. Tests imposing an activity only demonstrate its execution.
 Automatic supply and institutional routines still need review.
+
+### Pass travel and refusal on 1c7b955 and this change · rules 35
+
+A pass command could arrive after six hours while screening the same
+departure as unavailable. A refused transfer had no attempt to measure.
+Now play, orders and offline controls enter the same clock operation. One
+task also replaces four independent indices of people in transit. An
+outward trip, a turn back at 100 seconds and death at that point produce
+three distinct records. The family comparison initially assumed everyone
+was idle on return. Residents could start fresh activities. It now checks
+each member's interrupted crossing and both hours of displacement.
+
+Offline default 42 and fixture seeds, no inference. All 203 selected
+checks passed, six deselected. All 37 compliance comparisons passed with
+the last seven expected failures removed. Strict compliance still reports
+ten dependency edges. Ruff and strict mypy passed. Research must still
+distinguish an approach from a final performance for composite journeys,
+and departures need testing with a separate road entrance. Phase 3 stays
+open. No claims about E4 follow from these tests.

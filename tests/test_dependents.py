@@ -387,7 +387,7 @@ def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_fo
         branch.check()
     e = w.economy
     assert not e.exposures[n].traveler and e.exposures[n].eaten == 3
-    assert w.departed[n] == 3 * DAY + H and e.eaten[n] == 1
+    assert w.travel[n].started == 3 * DAY + H and e.eaten[n] == 1
     assert p.hunger == 0 and p.inventory["food"] == 0
     prior = road.economy.exposures[n]
     assert prior.traveler and prior.missed == 2 and prior.eaten == 1

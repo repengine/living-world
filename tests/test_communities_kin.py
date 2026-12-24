@@ -239,7 +239,7 @@ def test_departure_blockade_and_a_move() -> None:
         kin.move(w, p.name, "migrate", "Reed farm", 1)
     w.player = p.name
     travel(w, p.name, w.towns[1])
-    advance(w, w.travel[p.name])
+    advance(w, w.travel[p.name].due)
     assert p.town == w.towns[1]
     assert complete_activity(w, p.name, "migrate", "", "", 1)
     assert p.former_home == "Salt steps" and p.former_town == w.towns[0]
@@ -265,7 +265,7 @@ def test_automatic_move_and_apprenticeship() -> None:
     assert not p.seeking_home and p.name not in w.travel
     advance(w, w.tasks[p.name].due)
     assert p.seeking_home and p.name in w.travel
-    advance(w, w.travel[p.name])
+    advance(w, w.travel[p.name].due)
     assert p.former_home == "Yard loft" and p.town == w.towns[1]
     assert p.home == w.people["Willa"].home
     w = opening()

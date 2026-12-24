@@ -13,7 +13,7 @@ from living_world.domain.state import DAY, Command, Conflict, Event, Invalid, Wo
 from living_world.providers import Unavailable
 from living_world.research.browser import inspector
 from living_world.settings.coast import opening
-from living_world.simulation import play
+from living_world.simulation import clock, play
 
 ORIGIN = {"Origin": "http://testserver"}
 
@@ -269,9 +269,7 @@ def test_absence_stops_observation_and_unfinished_world_stops_entry() -> None:
     body = c.get("/").text
     assert "Beyond the region" in body and "unseen weather" not in body
     w.people[name].away = False
-    w.departed[name] = w.at
-    w.travel[name] = 3600
-    w.destinations[name] = "Alderwick"
+    clock.travel(w, name, "Alderwick")
     travel = c.get("/").text
     assert "On the road" in travel and "unseen weather" not in travel
     w.serial = 100

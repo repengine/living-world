@@ -468,14 +468,14 @@ def test_road_closed_during_a_march_costs_the_whole_return_journey() -> None:
     clock.advance(w, 6 * H)
     assert a.phase == "march" and not a.defenders
     arrival = a.due
-    assert all(w.travel[n] == arrival and n not in w.tasks for n in a.party)
+    assert all(w.travel[n].due == arrival and n not in w.tasks for n in a.party)
     with pytest.raises(Invalid):
         conflict.incident(w, "Hugh", "parley", "")
     clock.block(w, "road", 2)
     clock.advance(w, arrival)
     assert not w.civic.army and not w.counters.get("alarm")
     home = 2 * arrival - 6 * H
-    assert all(w.travel[n] == home and w.destinations[n] == a.town for n in a.party)
+    assert all(w.travel[n].due == home and w.travel[n].destination == a.town for n in a.party)
     for z in (w, World.model_validate_json(w.model_dump_json())):
         clock.advance(z, home)
         assert all(z.people[n].town == a.town and n not in z.travel for n in a.party)

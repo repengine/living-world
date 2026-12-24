@@ -262,9 +262,14 @@ def test_turn_back_retraces_only_the_road_already_travelled(tmp_path: Path) -> N
     db.enter("root", "road", visitor="Kestrel")
     db.run("road", Command(kind="order", text="in 30 minutes, work gather"))
     _, road = db.run("road", Command(kind="action", text="travel Alderwick"))
-    assert road.at == H // 2 and road.departed["Kestrel"] == 0
+    assert road.at == H // 2 and road.travel["Kestrel"].started == 0
     rev, back = Ledger(tmp_path).run("road", Command(kind="action", text="turn back"))
-    assert back.at == H and not back.travel and not back.departed
+    assert back.at == H and not back.travel
+    returned = next(e for e in back.events if e.actor == "Kestrel" and e.kind == "returned")
+    assert returned.resolution and returned.resolution.interrupted
+    assert (
+        returned.resolution.attempt == road.travel["Kestrel"].cause and returned.resolution.elapsed == H
+    )
     assert back.people["Kestrel"].town == "Greyhaven" and db.replay("road") == rev
 
 

@@ -367,3 +367,19 @@ asking a question, making a proposal or inspecting accounts may displace
 another appointment. Only a distinct decision such as consenting to an
 offer is immediate. A speaker intending to retract a report has to know
 the same outstanding claim throughout the exchange.
+
+## Pass travel and refusal
+
+A crossing holds one task per traveler. Its start, origin, intended
+destination, company and attempt travel together. Reversal binds the
+return time to elapsed outward travel and preserves the intended
+destination. Only an actual arrival at the destination records performance.
+Losing a traveler and retracing a closed road both interrupt the crossing.
+People walking between local sites remain in the settlement population.
+Travelers crossing the pass are in neither settlement.
+
+A declined request before work starts has two parties and a cause. It
+spends no participant time and creates no performance record. Research
+records it separately from an unavailable option and from interruption
+after an attempt starts. A study screening a proposed trip can establish
+permission to begin. It cannot infer success or continued access.

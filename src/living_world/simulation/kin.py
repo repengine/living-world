@@ -691,8 +691,11 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
 
     leave_load(w, n, event)
     _estate(w, n, event, kin)
-    for table in (w.travel, w.destinations, w.departed, w.company, w.suspended):
-        table.pop(n, None)
+    if n in w.travel:
+        from .clock import _arrival
+
+        _arrival(w, n, loss=event)
+    w.suspended.pop(n, None)
     if w.society.inn_register.get(p.town) == n:
         del w.society.inn_register[p.town]
     for k, r in w.people.items():

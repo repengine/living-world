@@ -59,13 +59,12 @@ Run `make compliance` for the outstanding source locations and failing
 comparisons. Use `make focus` for governance and the nearby controls. Normal
 CI permits one occurrence of each recorded dependency or caller in
 [`DEBT`](../scripts/ownership.py). A second occurrence, changed caller or
-obsolete entry fails. The [route tests](../tests/test_convergence.py) mark
-only a particular observed mismatch as expected. A different assertion,
-exception or unexpected pass fails normal CI.
+obsolete entry fails. All [route tests](../tests/test_convergence.py) now
+assert ordinary success or refusal without expected failures. Keep them
+unconditional. The compliance run also ignores expected failure markers.
 
-Fix the shared operation and its callers. Remove the matching exception or
-expected-failure marker and its `KnownGap` branch, preserving the assertions
-for correct behavior. Recheck siblings, legitimate refusals, elapsed time,
+Resolve a dependency at its owner and remove the matching exception in
+the same change. Recheck siblings, legitimate refusals, elapsed time,
 balances and replay. Keep the [inventory](ownership.md) current. Finish with
 both commands green before accepting this part of Phase 3.
 

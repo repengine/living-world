@@ -216,7 +216,7 @@ def _exchange(w: World, a: Expedition) -> None:
         for k in a.party:
             clock.travel(w, k, a.opponent, company=a.origin)
         a.phase = "march"
-        a.due = w.travel[a.commander]
+        a.due = w.travel[a.commander].due
         a.cause = w.emit(
             a.commander,
             "march",

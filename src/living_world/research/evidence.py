@@ -13,6 +13,8 @@ def execution(events: list[Event], number: int) -> str:
         (e.resolution for e in events if e.resolution and e.resolution.attempt == number), None
     )
     if not receipt:
+        if any(e.number == number and e.kind == "declined" and e.counterparty for e in events):
+            return "declined"
         return "pending"
     if receipt.interrupted:
         return "interrupted"

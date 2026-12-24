@@ -374,6 +374,12 @@ class Task(Record):
         """Only work or practice costs the contributor an effort budget."""
         return self.effort if n == self.actor or self.roles[n].role == "worker" else 0
 
+    @property
+    def destination(self) -> str:
+        if self.verb != "travel":
+            raise Invalid("Only a crossing has a destination.")
+        return self.town if self.interrupted else self.item
+
     def next_attendance(self) -> int:
         if not self.roles:
             return self.due
@@ -464,7 +470,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 34
+    version: int = 35
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -485,10 +491,9 @@ class World(Record):
     civic: Civic = Civic()
     treasury: dict[str, int] = {}
     blocked: dict[str, int] = {}
-    travel: dict[str, int] = {}
-    destinations: dict[str, str] = {}
-    departed: dict[str, int] = {}
-    company: dict[str, int] = {}
+    # A crossing occupies the traveler until arrival. Its origin, party,
+    # evidence and timeline stay together even when reversed.
+    travel: dict[str, Task] = {}
     tasks: dict[str, Task] = {}
     journeys: dict[str, Journey] = {}
     revisit: list[Revisit] = []
@@ -556,9 +561,11 @@ class World(Record):
 
     def population(self) -> dict[str, int]:
         """Use one residence convention for losses, endpoint and annual counts."""
+        from .presence import in_town
+
         result = dict.fromkeys(self.towns, 0)
         for n, p in self.people.items():
-            if p.alive and not p.away and n not in self.travel:
+            if in_town(self, n, p.town):
                 result[p.town] += 1
         return result
 
@@ -723,16 +730,25 @@ class World(Record):
                 p.return_at and (not p.alive or not p.away or p.return_at < 0)
                 for p in self.people.values()
             )
-            or self.travel.keys() != self.destinations.keys()
-            or self.travel.keys() != self.departed.keys()
-            or any(
-                n not in self.travel or not 0 < source <= self.serial
-                for n, source in self.company.items()
-            )
-            or any(n not in self.people or self.destinations[n] not in self.towns for n in self.travel)
-            or any(n not in self.travel or start > self.at for n, start in self.departed.items())
             or bool(self.tasks.keys() & self.travel.keys())
-            or any(t <= self.at for t in self.travel.values())
+            or any(
+                t.verb != "travel"
+                or t.actor != n
+                or n not in self.people
+                or not self.people[n].alive
+                or self.people[n].away
+                or self.people[n].town != t.town
+                or self.people[n].site != t.origin
+                or t.item not in self.towns
+                or t.item == t.town
+                or not 0 <= t.started <= self.at < t.due
+                or not 0 < t.cause <= self.serial
+                or not 0 <= t.agreement < t.cause
+                or not 0 <= t.interrupted <= self.serial
+                or t.interrupted
+                and t.interrupted <= t.cause
+                for n, t in self.travel.items()
+            )
             or any(
                 t.actor != n
                 or n not in self.people

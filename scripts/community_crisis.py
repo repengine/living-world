@@ -5,6 +5,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from living_world.domain.presence import in_town
 from living_world.domain.state import DAY, Task, World
 from living_world.research.interventions import submit
 from living_world.settings.coast import opening
@@ -14,7 +15,7 @@ from living_world.simulation import clock, economy, water
 def trace(w: World, t: str) -> dict[str, object]:
     e = w.economy
     shop = t + " market"
-    active = [p for p in w.people.values() if p.alive and p.town == t and not p.away]
+    active = [p for n, p in w.people.items() if in_town(w, n, t)]
     rows = [x for x in e.exposures.values() if x.town == t and x.day == w.day]
     return dict(
         day=w.day,

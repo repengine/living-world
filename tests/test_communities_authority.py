@@ -347,11 +347,11 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     delayed.blocked["road"] = 3
     w.player = p.name
     for z in (w, delayed):
-        outward = max(z.travel.values()) - z.at
+        outward = max(t.due for t in z.travel.values()) - z.at
         clock.advance(z, z.at + outward)
         if z is delayed:
             assert set(z.travel) == {"Ruan", "Alys"}
-            assert all(due == z.at + outward for due in z.travel.values())
+            assert all(t.due == z.at + outward for t in z.travel.values())
             clock.advance(z, z.at + outward)
         for k in ("Ruan", "Alys"):
             assert z.people[k].home == ("Salt steps" if z is delayed else "Reed farm")
@@ -359,7 +359,7 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
         z.check()
     p.labor = 8
     complete_activity(w, p.name, "return", "", "", 1)
-    clock.advance(w, w.travel[p.name])
+    clock.advance(w, w.travel[p.name].due)
     assert p.home == "Salt steps" and p.debts["Mira"] == 2
     w.check()
 
@@ -384,12 +384,21 @@ def test_guardian_can_bring_dependents_but_cannot_abandon_them() -> None:
     turned = w.model_copy(deep=True)
     clock.advance(turned, turned.at + H)
     clock.turn_back(turned, "Iona")
-    assert all(turned.travel[n] == turned.at + H for n in party)
+    assert all(turned.travel[n].due == turned.at + H for n in party)
     clock.advance(turned, turned.at + H)
-    assert not turned.travel and not turned.company
+    assert not turned.travel
+    assert {
+        e.actor
+        for e in turned.events
+        if e.resolution
+        and e.resolution.operation == "travel"
+        and e.resolution.attempt in {w.travel[k].cause for k in party}
+        and e.resolution.interrupted
+        and e.resolution.elapsed == 2 * H
+    } == party
     assert all(turned.people[n].home != "Orchard house" for n in party)
     turned.check()
-    clock.advance(w, max(w.travel.values()))
+    clock.advance(w, max(t.due for t in w.travel.values()))
     assert all(w.people[k].home == "Orchard house" for k in ("Iona", "Kit", "Effie"))
     assert w.people["Ewan"].home == "Lark cottage"
     assert p.partner == "Ewan" and w.people["Effie"].guardian == "Iona"
@@ -587,7 +596,7 @@ def test_posted_address_opens_a_route_without_promising_lodging() -> None:
                 clock.advance(z, z.tasks["Ruan"].due + H)
         z.check()
     assert "Ruan" in w.travel
-    assert w.destinations["Ruan"] == "Alderwick"
+    assert w.travel["Ruan"].destination == "Alderwick"
     assert "Ruan" not in blocked.travel
     assert blocked.counters["route unavailable"] == 1
     assert blocked.people["Ruan"].home == blocked.people["Fara"].home

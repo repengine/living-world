@@ -157,7 +157,7 @@ def scene(w: World) -> str:
         due = f" Your expected return is {timestamp(p.return_at)}." if p.return_at else ""
         return "You are beyond the region." + due + " You can return early."
     if n in w.travel:
-        return f"You're on the road to {w.destinations[n]}. You expect to arrive at {timestamp(w.travel[n])}."
+        return f"You're on the road to {w.travel[n].destination}. You expect to arrive at {timestamp(w.travel[n].due)}."
     if walking(w, n):
         trip = w.tasks[n]
         return f"You are on the way from {trip.origin} to {trip.item}. You expect to arrive at {timestamp(trip.due)}."
@@ -423,7 +423,7 @@ def suggestions(w: World) -> list[str]:
             ["return"] if w.blocked.get("outside", 0) <= w.day else []
         )
     if n in w.travel:
-        return ["turn back"] if w.destinations[n] != p.town else []
+        return ["turn back"] if w.travel[n].destination != p.town else []
     if n in w.tasks and w.tasks[n].verb != "confrontation":
         return ["cancel"] if w.tasks[n].verb == "attend" else ["interrupt", "cancel"]
     if w.civic.army and politics.in_reach(w, n, w.civic.army):
@@ -977,10 +977,6 @@ def start(w: World, t: Task, ask: Ask) -> None:
         return
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Interrupt your current activity first.")
-    if t.verb == "travel":
-        clock.travel(w, n, t.item)
-        clock.advance(w, w.travel[n], ask)
-        return
     clock.begin(w, t, ask=ask)
     if n in w.journeys and (t.verb == "move" or t.travel_for_work):
         follow_route(w, n, ask)
@@ -1044,6 +1040,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             order = parse(w, body.strip(), cmd.target, ask)
             if order.verb not in {
                 "move",
+                "travel",
                 "deliver load",
                 "work",
                 "contribute",
@@ -1095,7 +1092,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         if low == "turn back" and n in w.travel:
             clock.turn_back(w, n)
             if n in w.travel:
-                clock.advance(w, w.travel[n], ask)
+                clock.advance(w, w.travel[n].due, ask)
         elif low in {"interrupt", "cancel"}:
             if n in w.tasks and w.tasks[n].verb == "confrontation":
                 raise Invalid("Withdraw, yield or flee to leave the confrontation.")

@@ -1,4 +1,4 @@
-"""Small matched controls for the remaining Phase 3 execution and measurement gaps."""
+"""Small matched controls for Phase 3 execution and measurement."""
 
 from pathlib import Path
 
@@ -11,11 +11,7 @@ from living_world.domain import Invalid, digest
 from living_world.domain.state import Command, Task, World
 from living_world.research.interventions import readiness, submit
 from living_world.settings.coast import opening
-from living_world.simulation import attendance, clock, economy, exchange, social
-
-
-class KnownGap(AssertionError):
-    """Only the observed discrepancy is expected. Other failures must stop CI."""
+from living_world.simulation import attendance, clock, economy, exchange, kin, social
 
 
 def entered(path: Path, w: World, n: str) -> Ledger:
@@ -53,9 +49,6 @@ def test_occupied_gift_cannot_bypass_execution(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("actor", ["Jon", "Ewan", "Ada"])
-@pytest.mark.xfail(
-    strict=True, raises=KnownGap, reason="The study dispatches travel as an ordinary task"
-)
 def test_readiness_predicts_permission_to_travel(tmp_path: Path, actor: str) -> None:
     db = entered(tmp_path, opening(), actor)
     _, start = db.run("line", Command(kind="order", text="authorize routines"))
@@ -66,8 +59,12 @@ def test_readiness_predicts_permission_to_travel(tmp_path: Path, actor: str) -> 
     rev, after = db.run("line", Command(kind="action", text=action))
     assert after.people[actor].town == "Alderwick" and after.at == 21600
     assert db.replay("line") == rev
-    if screen == ("unavailable", "No physical method has been agreed for this action."):
-        raise KnownGap(f"{actor} was screened out but reached Alderwick")
+    attempt, classification = intervention(after.events, actor, 0)
+    assert classification == "executed"
+    assert any(
+        e.resolution and e.resolution.attempt == attempt and e.resolution.elapsed == 21600
+        for e in after.events
+    )
     assert screen == ("ready", "")
 
 
@@ -99,12 +96,12 @@ def test_pending_offer_has_real_work_and_a_hold(method: str) -> None:
 
 
 @pytest.mark.parametrize("method", ["give", "aid", "provide"])
-@pytest.mark.xfail(strict=True, raises=KnownGap, reason="Research loses pre-attempt refusals")
 def test_refusal_is_terminal_without_inventing_an_attempt(tmp_path: Path, method: str) -> None:
     w = opening()
     w.people["Effie"].reputation["Iona"] = -40
     db = entered(tmp_path, w, "Iona")
     before = food(w)
+    assert readiness(w, "Iona", f"{method} 1 food Effie")[0] == "declined"
     rev, player = db.run("line", Command(kind="action", text=f"{method} 1 food Effie"))
     assert db.replay("line") == rev
     status = submit(w, offer(method))
@@ -113,21 +110,13 @@ def test_refusal_is_terminal_without_inventing_an_attempt(tmp_path: Path, method
         assert [e.kind for e in result.events if e.kind != "control"] == ["declined"]
         assert not any(e.resolution for e in result.events)
         result.check()
-    try:
-        _, classification = intervention(player.events, "Iona", 0)
-    except Invalid as exc:
-        if (
-            status == "pending"
-            and str(exc) == "Expected exactly one intervention attempt at the registered time."
-        ):
-            raise KnownGap(
-                "No task exists, yet submit reports pending and the study requires an attempt"
-            ) from exc
-        raise
+    attempt, classification = intervention(player.events, "Iona", 0)
+    assert not attempt
+    with pytest.raises(Invalid):
+        intervention(player.events, "Jon", 0)
     assert classification == status == "declined"
 
 
-@pytest.mark.xfail(strict=True, raises=KnownGap, reason="The crisis trace counts travellers at home")
 def test_crisis_trace_uses_the_same_population_in_transit() -> None:
     w = opening()
 
@@ -140,10 +129,8 @@ def test_crisis_trace_uses_the_same_population_in_transit() -> None:
     clock.travel(w, "Jon", "Alderwick")
     measured, current = counts(), w.population()
     assert current == before | {home: before[home] - 1}
-    clock.advance(w, w.travel["Jon"])
+    clock.advance(w, w.travel["Jon"].due)
     assert counts() == w.population() == current | {"Alderwick": before["Alderwick"] + 1}
-    if measured == before:
-        raise KnownGap(f"Crisis reports {measured} in transit, world reports {current}")
     assert measured == current
 
 
@@ -175,3 +162,41 @@ def test_no_unbound_completion_even_with_a_free_actor(method: str) -> None:
         with pytest.raises(Invalid, match="Only the clock"):
             fn(w, task)
     assert digest(w) == before
+
+
+def test_legal_order_crosses_only_while_authorized_and_preserves_actual_cost(tmp_path: Path) -> None:
+    w = opening()
+    db = entered(tmp_path, w, "Ada")
+    _, booked = db.run("line", Command(kind="order", text="in 5 minutes, travel Alderwick"))
+    assert not booked.travel
+    _, departing = db.run("line", Command(kind="wait", until=301))
+    trip = departing.travel["Ada"]
+    assert trip.started == 300 and trip.due == 21900
+    assert not departing.orders and departing.economy.eaten["Ada"] == 1
+    assert readiness(departing, "Ada", "travel Alderwick")[0] == "unavailable"
+    rev, after = db.run("line", Command(kind="wait", until=trip.due))
+    assert db.replay("line") == rev and after.people["Ada"].town == "Alderwick"
+    assert intervention(db.history("line", limit=500), "Ada", 300) == (trip.cause, "executed")
+    closed = opening()
+    closed.blocked["road"] = 1
+    assert readiness(closed, "Ada", "travel Alderwick")[0] == "unavailable"
+    assert submit(closed, Task(actor="Ada", verb="travel", item="Alderwick")) == "blocked"
+    assert not closed.travel and not closed.economy.eaten.get("Ada")
+
+
+def test_interrupted_pass_never_counts_as_arrival() -> None:
+    for death in (True, False):
+        w = opening()
+        task = Task(actor="Jon", verb="travel", item="Alderwick")
+        assert submit(w, task) == "pending"
+        clock.advance(w, 100)
+        if death:
+            kin.death(w, "Jon", "illness")
+        else:
+            clock.turn_back(w, "Jon")
+            clock.advance(w, 200)
+        assert not w.travel and w.people["Jon"].town == "Greyhaven"
+        assert intervention(w.events, "Jon", 0) == (task.cause, "interrupted")
+        r = next(e.resolution for e in w.events if e.resolution and e.resolution.attempt == task.cause)
+        assert not r.completed and r.elapsed == (100 if death else 200)
+        w.check()

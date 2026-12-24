@@ -239,9 +239,9 @@ def test_actions_observation_and_reversible_interrupts() -> None:
     clock.travel(w, "Jon", "Greyhaven")
     clock.block(w, "road", 2)
     turn(w, "1d", "wait")
-    assert w.destinations["Jon"] == "Alderwick" and w.travel["Jon"] - w.at == 6 * H
+    assert w.travel["Jon"].destination == "Alderwick" and w.travel["Jon"].due - w.at == 6 * H
     while w.travel:
-        play.step(w, Command(kind="wait", until=w.travel["Jon"]), disabled)
+        play.step(w, Command(kind="wait", until=w.travel["Jon"].due), disabled)
     assert w.people["Jon"].town == "Alderwick" and not w.travel
     with pytest.raises(Invalid):
         clock.travel(w, "Jon", "Greyhaven")

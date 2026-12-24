@@ -120,11 +120,12 @@ history and run the clock. The production browser cannot depend on research.
 The domain initializer, mechanics adapter and provider transports still mix
 earlier and shared code. The decisions module constructs local transport.
 
-The ordinary clock handles exchanges before its generic delivery fallback.
-Direct calls to the fallback can still move goods without occupying participants.
-The research screen also starts a different operation for pass travel, and
-refusal before an attempt has no receipt for the study to classify. See the
-[matched cases](../tests/test_convergence.py) before relying on those paths.
+Only the clock can invoke an exchange against its due activity. A refusal
+before work begins records the requester separately from the respondent.
+Pass travel enters through the same start check for play, orders and research.
+[Comparisons](../tests/test_convergence.py) exercise reversals, death in
+transit and counting residents. A completed leg does not establish the
+outcome of a larger journey. Review compound study attribution separately.
 
 Use one authoritative operation for equivalent attempts. A proposal can come
 from a person, a policy, a model or a valid standing instruction. Preserve

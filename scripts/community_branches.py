@@ -406,8 +406,13 @@ def horizons(at: int, days: int) -> dict[str, int]:
 
 
 def intervention(events: list[Event], resident: str, at: int) -> tuple[int, str]:
-    attempts = [e for e in events if e.kind == "attempt" and e.actor == resident and e.at == at]
-    if len(attempts) != 1 or attempts[0].at != at:
+    attempts = [
+        e for e in events if e.kind in {"attempt", "journey"} and e.actor == resident and e.at == at
+    ]
+    refusals = [e for e in events if e.kind == "declined" and e.counterparty == resident and e.at == at]
+    if not attempts and len(refusals) == 1:
+        return 0, execution(events, refusals[0].number)
+    if len(attempts) != 1 or refusals:
         raise Invalid("Expected exactly one intervention attempt at the registered time.")
     number = attempts[0].number
     return number, execution(events, number)

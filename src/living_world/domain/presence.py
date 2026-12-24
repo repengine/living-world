@@ -15,18 +15,15 @@ def walking(w: World, n: str) -> bool:
     return bool(task and task.verb == "move")
 
 
+def in_town(w: World, n: str, town: str) -> bool:
+    """A local walk stays within the town. Crossing the pass leaves it."""
+    p = w.people.get(n)
+    return bool(p and p.alive and not p.away and n not in w.travel and p.town == town)
+
+
 def present(w: World, n: str, town: str, site: str = "") -> bool:
     """An absent resident cannot be reached through their nominal address."""
-    p = w.people.get(n)
-    return bool(
-        p
-        and p.alive
-        and not p.away
-        and n not in w.travel
-        and not walking(w, n)
-        and p.town == town
-        and (not site or site == p.site)
-    )
+    return in_town(w, n, town) and not walking(w, n) and (not site or w.people[n].site == site)
 
 
 def together(w: World, n: str, k: str) -> bool:
