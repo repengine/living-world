@@ -23,6 +23,7 @@ Choose an adult with time, supplies and a suitable local partner where needed. A
 | `buy 1 boards`, `repair roof` | Use a board and two hours of effort to protect a damaged home. A patch with two wood is less durable. |
 | `salvage Jon plough for Dain tools` | As Jon, sacrifice a plough to patch Dain's damaged equipment if authorized. A new shared replacement costs local materials. |
 | `repair Vera plough` | As Vera, restore damaged equipment. Parts, scrap and timber give different results. |
+| `study repair Iona` | Ask a more skilled neighbor to teach. An agreement occupies both people for an hour. You can cancel before completion. |
 | `teach build Bran`, `experiment build` | As an experienced builder, offer instruction or spend time and wood testing an improvement. |
 | `give 1 food Vera`, `barter 4 grain:wool Vera` | Give up actual goods or offer an exchange at the local relative price, subject to the other person's reserve and willingness. |
 | `lend 4 Vera`, `repay 4 Jon` | An adult short of cash may accept credit due in seven days. A missed payment can damage trust. |

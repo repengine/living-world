@@ -55,6 +55,7 @@ MATERIAL = {
     "ration",
     "eat",
     "teach",
+    "study",
 }
 WORDS = {
     "bake": "work bake",
@@ -876,6 +877,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         "repay",
         "lend",
         "teach",
+        "study",
     }:
         # Bind the longest full recipient name, including people born generations later.
         recipients = sorted([*w.people, *w.towns], key=len, reverse=True)
@@ -951,8 +953,10 @@ def start(w: World, t: Task, ask: Ask) -> None:
         clock.travel(w, n, t.item)
         clock.advance(w, w.travel[n], ask)
         return
-    clock.begin(w, t)
-    if t.verb == "strike" and w.civic.army:
+    clock.begin(w, t, ask=ask)
+    if t.verb == "study" and n in w.tasks and w.tasks[n].verb == "attend":
+        clock.advance(w, w.tasks[n].due, ask)
+    elif t.verb == "strike" and w.civic.army:
         clock.advance(w, w.civic.army.due, ask)
     elif t.due > w.at:
         clock.advance(w, t.due, ask)
@@ -1028,6 +1032,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
                 "repay",
                 "inspect",
                 "teach",
+                "study",
                 "experiment",
                 "show method",
                 "write",

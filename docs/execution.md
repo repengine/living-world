@@ -236,3 +236,9 @@ the need to irrigate. Drier weather cannot silently increase the draw.
 A field job binds its stage as well as its plot. A wholly unavailable
 shift or nonexistent agreement has no duration, inputs or displacement.
 The failed attempt still appears in the journal.
+
+A request to study is an immediate declaration. A willing teacher starts
+the same joint hour as a teaching offer. The pupil's approval applies to
+that request at that time. It cannot authorize another teacher or skill.
+An order passes through the same reply and scheduling rules. Taking control
+during practice preserves the appointment and permits either party to leave.

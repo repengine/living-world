@@ -309,6 +309,7 @@ POSTURES = {
     "pursue",
 }
 DECLARATIONS = POSTURES | {
+    "study",
     "withdrawal",
     "quit",
     "host",

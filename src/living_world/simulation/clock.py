@@ -76,6 +76,11 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     if t.verb in staffing.VERBS:
         staffing.deliver(w, t, ask)
         return
+    if t.verb == "study":
+        from .instruction import request_lesson
+
+        request_lesson(w, t, ask)
+        return
     if t.verb == "collect":
         from .custody import deliver as collect
 
@@ -228,7 +233,7 @@ def _arrival(w: World, n: str) -> None:
     kin.arrive(w, n)
 
 
-def begin(w: World, t: Task) -> None:
+def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     """A standing instruction occupies exactly the same span as direct action."""
     n = t.actor
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
@@ -253,13 +258,13 @@ def begin(w: World, t: Task) -> None:
         audience=[n, *t.participants],
     )
     if not seconds:
-        _execute(w, t)
+        _execute(w, t, ask)
         return
     w.tasks[n] = t
     activities.join(w, t)
 
 
-def _start_order(w: World, t: Task) -> None:
+def _start_order(w: World, t: Task, ask: Ask) -> None:
     n = t.actor
     p = w.people[n]
     w.orders.remove(t)
@@ -281,7 +286,7 @@ def _start_order(w: World, t: Task) -> None:
         return
     t.scheduled = True
     try:
-        begin(w, t)
+        begin(w, t, ask=ask)
     except Invalid as exc:
         w.emit(n, "missed order", f"You could not begin {t.verb}. {exc}", causes=[t.cause], urgent=True)
 
@@ -563,7 +568,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             correspondence.deliver(w)
         for o in list(w.orders):
             if o.due == at:
-                _start_order(w, o)
+                _start_order(w, o, ask)
         for a in list(w.appeals.values()):
             if a.due == at:
                 appeals.settle(w, a)

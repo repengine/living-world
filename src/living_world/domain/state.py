@@ -375,7 +375,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 24
+    version: int = 25
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -562,7 +562,7 @@ class World(Record):
             or set(self.ways) != set(self.towns)
             or set(self.services) != set(self.towns)
             or any(
-                not {"water", "market", "landing", "council", "crossing"} <= places.keys()
+                not {"water", "market", "landing", "council", "crossing", "post"} <= places.keys()
                 or not set(places.values()) <= self.ways[town].keys()
                 for town, places in self.services.items()
             )

@@ -1079,3 +1079,14 @@ no harvesting wage was issued. 195 focused tests passed, four longer
 histories excluded. A missing agreement or unavailable shift now records
 zero elapsed work. This establishes allocation and execution. The reach
 of workplaces and personal selection of work remain separate questions.
+
+### Requesting instruction from either role
+
+Against cec6e34, rules 25, opening seed 42. Across three pairs and
+repair, fieldwork and building, a direct request and a delayed order
+produced the same earned practice, time and effort as a teaching offer.
+Entering as a pupil one second before completion permitted finishing or
+leaving. Both costs stood, only completion yielded experience. A supplied
+local refusal authorized neither a fee nor skill. Six focused cases, 86
+related checks and strict typing passed. These are offline controls and
+a stub. A single lesson cannot establish the terms of an apprenticeship.

@@ -36,11 +36,31 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
     n, k = t.actor, t.target
     skill = t.item
     teacher = w.people[n]
+    # An inherited appointment can finish unless the resident withdraws.
+    # New lessons with a player as pupil require that player's own request
+    # in this very exchange. Never infer permission from earlier tuition.
+    if w.player and k == w.player:
+        consent = not starting or bool(
+            w.cause
+            and w.events
+            and any(
+                e.number == t.cause
+                and e.kind == "instruction request"
+                and w.cause in e.causes
+                and e.at == w.at
+                and e.actor == k
+                and e.counterparty == n
+                and e.skill == skill
+                for e in reversed(w.events)
+            )
+        )
+    else:
+        consent = willing(w, n, k, skill)
     if (
         skill not in production.TASKS
         or t.units != 1
         or not production.can_work(w, n)
-        or not willing(w, n, k, skill)
+        or not consent
         or not production.can_work(w, k)
         or teacher.skills.get(skill, 0) <= w.people[k].skills.get(skill, 0)
     ):
@@ -110,7 +130,6 @@ def lesson(w: World, t: Task) -> None:
 def consider(w: World, n: str, ask: Ask = disabled) -> None:
     """A novice can discover what someone practices without knowing their actual ability."""
     from .clock import begin
-    from .kin import _record
 
     p = w.people[n]
     if n == w.player or not production.can_work(w, n):
@@ -161,13 +180,33 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
     if choice == pause:
         return
     k, skill = choices[choice]
+    begin(w, Task(actor=n, verb="study", target=k, item=skill, cause=src), ask=ask)
+
+
+def request_lesson(w: World, t: Task, ask: Ask) -> None:
+    """The pupil asks directly. A free qualified instructor still chooses a response."""
+    from .clock import begin
+    from .kin import _record
+
+    n, k, skill = t.actor, t.target, t.item
+    if (
+        not together(w, n, k)
+        or t.units != 1
+        or skill not in production.TASKS
+        or k in w.civic.imprisoned
+        or not production.can_work(w, n)
+    ):
+        raise Invalid("Find a teacher here and leave time to practise a specific skill.")
+    p = w.people[n]
     q = w.people[k]
     request = w.emit(
         n,
         "instruction request",
         f"{n} asked {k} for help learning {skill}.",
         audience=[n, k],
-        causes=[src],
+        causes=[t.cause],
+        skill=skill,
+        counterparty=k,
         urgent=k == w.player,
     )
     if k == w.player:
@@ -186,6 +225,7 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
             causes=[request],
         )
         return
+    pause = "keep my time free"
     accept = f"teach {n} {skill}"
     judgment, teacher = weigh(
         w,
@@ -204,7 +244,9 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
     if judgment != accept:
         w.emit(k, "declined", f"{k} declined the request.", audience=[n, k], causes=[request, teacher])
         return
-    if not p.apprentice:
+    # An explicit request for a single lesson cannot silently bind the pupil
+    # to a career or a continuing relationship.
+    if n != w.player and not p.apprentice:
         p.apprentice, p.apprentice_since, p.study = k, w.day, skill
         p.tutor_event = _record(
             w,
@@ -222,7 +264,7 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
             verb="teach",
             item=skill,
             target=n,
-            agreement=p.tutor_event,
+            agreement=p.tutor_event if p.apprentice == k and p.study == skill else 0,
             cause=request,
             decision=teacher,
         ),
