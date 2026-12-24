@@ -975,3 +975,34 @@ and item, the amount dispatched equals the amounts received, lost in
 transit and still aboard. Goods reserved for a pending dispatch are
 still in the seller’s possession. Total deliveries across the region
 include deliveries to outside buyers and cannot measure imports.
+
+### Acting on earlier observations
+
+A market board, a sighting of a public work and a receipt at the trading
+desk have specific readers and dates. Leaving with the information
+cannot undo it. A successor can read a docket on site. That gives no
+updates to an absent predecessor. A public carrying limit can inform a
+trip. Private reservations reduce the actual load at the landing.
+The same distinction applies to estimating a shortage and authorizing
+payment. Dated reports inform options and personal inquiries.
+
+A possible remedy can involve several stops. Before ranking, compare
+the known route, expected work and current commitments. Keep the
+observation and the decision with the journey. Recheck each leg and
+each service separately. A completed purchase still costs time and
+money if the repair is unnecessary on arrival.
+
+A pursuit records what counted, when and for whom. Held coins still
+belong to the saver. A transfer out can reduce retained earnings.
+An unrelated gift cannot restore them. A debtor can feel relieved
+before an older charge is known. Keep that assessment private and
+distinct from proof. Later advice can correct an earlier conclusion
+or describe a new obligation. Retain formative and recent outcomes,
+unresolved assessments and the outcomes still affecting eligibility.
+
+Someone can interpret rejection without accusing the other person of
+harm. New contact or help can prompt reflection on a prior experience.
+Reflection cannot restore permission to approach. A person describing
+work to a visitor can draw on their own review and results. Preserve
+the distinction between what the speaker remembers, what they share
+and what the listener can do.

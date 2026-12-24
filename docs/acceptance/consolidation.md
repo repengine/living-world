@@ -3591,3 +3591,82 @@ meals reached revision 6. Mira's two player branches showed matching
 market information and no known delivery during loading. All six
 replayed without model calls. The active checkout also passed
 `make check-agents`, `make lint`, `make typecheck` and `make compliance`.
+
+### Provisioning and personal decisions · worlds 190–202
+
+Offline, Greyhaven seed 42 unless indicated. The checkout run begun
+at d45b8bc overlapped the intervening meal and freight corrections.
+It passed 1,791 and failed three in 2,969.79 seconds with 93.99%
+overall coverage. Do not attribute that mixed run to either revision.
+The two harvest failures and Giles's interrupted routine are separated
+by the isolated comparison above. All counts below are focused checks
+during implementation. Phase 4 awaits a fresh integrated review.
+
+**What a resident can know.** c016236 removes a second discrepancy.
+After 18 grain arrived, Mira could see zero pending at the desk but
+expected 18 again when she left. Her book still expected 18 at the
+desk. Now both preserve the receipt after departure. An absent former
+delegate keeps the earlier estimate until advised. Both branches replay.
+b0d0059 separates a rating of 72 units from the actual free berths. With
+or without Jon's unseen ten units Mira takes two boards to the harbor.
+At loading she can send 63 flour, seven parts and two boards or just
+62 flour. In the latter case she brings her boards back. A chair at
+the hall can try the same public instruction before discovering that
+the order is unnecessary or that 16 grain cost six coins at the landing.
+The counter and booking selections passed 138 and 116 checks.
+
+3ebf477 checks the merchant's own posting or receipt of terms in the
+harvest and blockade comparisons. Follow Odo's offer of 36 flour
+through delivery of the proposal, Mira's ability to use the flour,
+the return of terms and actual release. Reverse buyer and seller
+for fuel. Four short comparisons through day six varied outside
+access to parts and flour independently. A local request, a refused
+offer and an export do not put stock on the recipient's shelves.
+The 33-day comparison must reconcile each stream through the end.
+
+**Actionable relief.** ea52cba, 4071134 and 6d2dd27 use a dated price board
+and observations of supply and repairs. Emptying the shop and
+drying the source out of sight change neither judgment. In districts
+at hour four Alys discovers a shortage. She walks to the harbor,
+spends an hour ordering six grain and pays two coins. With the known
+closure she walks to the hall and files a petition in five minutes.
+Nothing guarantees a grant. Bess uses two observations to buy parts
+and return to the ford. An intervening repair leaves her there with
+a paid part and no work credit. Ruan's nomination needs a real filing
+and cannot confer custody. The latter selections passed 137 and 51
+checks. These are autonomous choices from controlled circumstances.
+
+**What happened and what mattered.** 87b331f follows a returning
+visitor's conversation with Luz and Corin. A missing sample, a ruined
+three-hour trial and choosing to continue are distinct accounts.
+The listener cannot gain the speaker's ability or see their review.
+d029dfb uses a controlled breach. Alys can seek an explanation if Ruan
+comes close, miss the chance with a sleeping listener or reconsider
+when helped. New agreement or forgiveness requires her own decision.
+73f762e follows independent outreach to a refusal in seed 36. Varying
+empathy changes whether Alys abandons companionship or keeps it
+suspended. She respects the refusal in both histories. A controlled
+separation can matter differently to its participants. The review
+and disappointment selections passed 66 and 34 checks.
+
+a9f404c, a6ae428 and 09d69ce check actual performance, beneficiary and
+remaining proceeds. Ruan can finish with 15 coins in either history.
+Withdrawing and replacing seven leaves only eight toward the goal.
+A reservation of seven, interrupted one second before handoff, has
+no such effect. Five focused checks passed at 09d69ce. 7a00d13 separates
+a payment from a justified belief of settlement. Compare three
+replayed histories with three known coins owed and no other bill,
+or a charge of four dated before or after payment. Only earlier
+unseen rent corrects the original assessment. The tenant can address
+a new balance at the next opportunity. The credit selection passed
+54 checks. The combined transfer onto e7457de passed 152.
+
+**What lasts.** A diagnostic through day 273 at world 197 with reloads
+showed Giles taking up hearth practice on days 63 and 185 and
+achieving both aims. Corin, Bo and Hugh retained their earlier
+routines. Jori's early outcome had fallen out of the last sixteen.
+e3a4bfc preserves formative evidence and tests all initially settled
+residents against their actual choices, including continued practice
+and a later change supported by learning. The original mastery
+cohort is still checked. The shorter selection passed 54 checks.
+A quiet period alone does not establish contentment.

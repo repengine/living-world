@@ -376,3 +376,15 @@ and the deposit can occur separately.
 `domain.shipments` separates incoming, outgoing and internal freight.
 `simulation.shipping` records dispatch. `simulation.arrivals`
 records receipt and spoilage. Aggregate traffic is derived.
+
+`simulation.approaches` compares known trips and work before selection.
+`simulation.remedies` builds proposals from personal price and supply
+reports. `simulation.freight` reconciles the reports a merchant has
+read. `simulation.shipping` checks capacity at the landing.
+
+`domain.attainment` evaluates evidence for a personal aim.
+`domain.accounts` tracks retained earnings when funds leave the
+person's possession. `domain.development` keeps assessments and
+completed pursuits. `simulation.reflection` handles reconsideration
+of an interpersonal concern. `simulation.self_report` supplies
+permitted accounts of work to `simulation.conversation`.

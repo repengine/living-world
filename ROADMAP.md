@@ -198,6 +198,8 @@ and generation of new regions in Phase 18.
 - [x] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
 - [x] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 - [x] Keep private freight reservations out of another merchant's judgment. Recheck the actual shortfall, bid and capacity when loading.
+- [x] Carry observed receipts away from the counter. Check an unseen booking, a successor without the report and a council order before and after the walk to the landing.
+- [x] Compare the cost of fetching a remedy with seeking relief. Let a visit reveal a change since the last observation and keep the real cost of the failed attempt.
 - [ ] Review provisioning acceptance again after the freight correction. Trace the earlier harvest and blockade comparisons against what each merchant could know.
 
 [Acceptance 4 at 8b29361](docs/acceptance/consolidation.md) records the
@@ -302,7 +304,7 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 
 ### Integration
 
-- [ ] `6C.4` Require evidence appropriate to the particular aim before granting objective progress. Allow a mistaken personal assessment to coexist.
+- [x] `6C.4` Require evidence appropriate to the particular aim before granting objective progress. Allow a mistaken personal assessment to coexist.
 - [x] `6E.2` Carry intention into negotiation, commitments, use of time and material consequences. A decision alone cannot change a person's occupation.
 - [ ] `6E.3` Feed missed work, treatment, relationships, leisure and learning back into subsequent priorities.
 - [x] `6B.4` Record what was discoverable, perceived, filtered out and considered before selection. Keep private reasons out of other viewpoints.
@@ -310,6 +312,8 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 ### Behavioral acceptance
 
 - [x] `6D.3` Compare no opportunity, an unseen one, an overlooked option, inability to act and an informed refusal. Hold the offered terms fixed where possible.
+- [x] Compare what a visitor learns about unwanted work, an untried idea and a genuine setback. Preserve the other person's right to decline.
+- [x] Keep the history of a setback, later help, separation and a refusal distinct. Compare the effects on a pursuit and on renewed contact.
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
 - [x] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
 - [x] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
