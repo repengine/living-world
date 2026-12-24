@@ -11,6 +11,7 @@ from . import (
     directions,
     discovery,
     freight,
+    instruction,
     journeys,
     mandates,
     offices,
@@ -19,9 +20,9 @@ from . import (
     production,
     staffing,
 )
-from .decisions import Ask, Question, comparison, decide, reasons
+from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
-from .proposals import Submit
+from .proposals import Opportunity, Submit
 from .workshop import TRIALS
 
 
@@ -62,7 +63,13 @@ def motives(w: World, p: Person) -> dict[str, int]:
     }
 
 
-def alternatives(w: World, n: str, *, observed: dict[str, Alternative] | None = None) -> dict[str, int]:
+def alternatives(
+    w: World,
+    n: str,
+    *,
+    observed: dict[str, Alternative] | None = None,
+    opportunities: dict[str, Opportunity] | None = None,
+) -> dict[str, int]:
     p = w.people[n]
     needs = p.needs
     res = {"keep my present routine": 25}
@@ -160,6 +167,10 @@ def alternatives(w: World, n: str, *, observed: dict[str, Alternative] | None = 
     ):
         res["arrange an inheritance"] = 40 + p.age // 2
     seen = discovery.applications(w, n)
+    learning = instruction.possibilities(w, n)
+    if opportunities is not None:
+        opportunities.update(learning)
+    seen.update((choice, offer.assessment) for choice, offer in learning.items())
     if observed is not None:
         observed.update(seen)
     for option, a in seen.items():
@@ -339,7 +350,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         return
     p.needs = motives(w, p)
     observed: dict[str, Alternative] = {}
-    options = alternatives(w, n, observed=observed)
+    opportunities: dict[str, Opportunity] = {}
+    options = alternatives(w, n, observed=observed, opportunities=opportunities)
     d = p.development
     if (a := d.active("mastery")) and (trial := "try improving " + a.subject) in options:
         options[trial] += 12 + d.inclination("skill in " + a.subject, w.day)
@@ -401,7 +413,9 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             and not f.obstacle
         )
     )
+    presented: list[str] = []
     if difficult and w.local:
+        presented = shortlist({k: options[k] for k in ranked}, "keep my present routine")
         q = Question(
             actor=n,
             role="judgment",
@@ -419,7 +433,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
                     else []
                 ),
                 *p.readings.values(),
-                *(a.reason for a in observed.values() if a.score is not None),
+                *(a.reason for k, a in observed.items() if k in presented),
                 *reasons(p, w.day),
                 *(
                     [
@@ -451,14 +465,16 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
                     else []
                 ),
             ],
-            options=ranked,
+            options=presented,
             seed=w.seed,
         )
-        choice = ranked[decide(w, ask, q).choice - 1]
+        choice = presented[decide(w, ask, q).choice - 1]
         question = q.key()
     if choice == "keep my present routine":
-        for option in ranked:
-            if reason := evidence(w, n, option):
+        for option in presented or ranked:
+            if option in opportunities:
+                p.considered[option] = opportunities[option].grounds
+            elif reason := evidence(w, n, option):
                 p.considered[option] = reason
     f.chosen = choice
     for action, value in options.items():
@@ -468,6 +484,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         choice=choice,
         routine="keep my present routine",
         judgment="local" if question else "policy",
+        presented=presented,
     )
     src = w.emit(
         n,
@@ -484,7 +501,13 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     saved = w.cause
     w.cause = src
     try:
-        f.obstacle = implement(w, n, choice, submit=submit)
+        if selected := opportunities.get(choice):
+            selected.action.decision = src
+            submit(w, selected.action, ask=ask)
+            p.considered[choice] = selected.grounds
+            f.obstacle = ""
+        else:
+            f.obstacle = implement(w, n, choice, submit=submit)
         if not f.obstacle and choice.startswith("apply for "):
             p.considered[choice] = evidence(w, n, choice)
     except Invalid as exc:

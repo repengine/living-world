@@ -8,9 +8,10 @@ from ..domain.presence import can_address, can_work, together
 from ..domain.state import Event, H, Person, Task, World
 from ..domain.ties import Mentorship
 from . import production
+from .attendance import free_until
 from .biography import milestone
 from .decisions import Ask, disabled, weigh
-from .proposals import Submit
+from .proposals import Opportunity, Submit
 
 
 def willing(w: World, n: str, k: str, skill: str) -> bool:
@@ -151,45 +152,78 @@ def examples(p: Person) -> dict[tuple[str, str], tuple[str, int]]:
     return seen
 
 
+def possibilities(w: World, n: str, *, explore: bool = False) -> dict[str, Opportunity]:
+    """An example may serve an existing intention or suggest a way into unfamiliar work."""
+    p = w.people[n]
+    d = p.development
+    mastery = d.active("mastery")
+    offers = {}
+    for (k, skill), (reason, event) in examples(p).items():
+        if k in p.losses or skill not in production.TASKS:
+            continue
+        level = p.skills.get(skill, 0)
+        leads = d.openings_to_learn(skill, level, w.at)
+        aim = mastery if mastery and mastery.subject == skill and (event or mastery.obstacle) else None
+        if not (leads or aim or explore):
+            continue
+        grounds = {event, *(lead.source for lead in leads)}
+        if aim:
+            grounds.add(aim.origin)
+            reason += " I want to " + aim.wish + "."
+        if leads:
+            reason += " " + max(leads, key=lambda lead: lead.offer.reward).offer.terms
+        option = Alternative(reason=reason, basis=sorted(grounds - {0}))
+        label = f"ask {k} to teach me {skill}"
+        key = repr((option.basis, level, p.learned_from.get(skill, 0)))
+        offers[label] = Opportunity(Task(actor=n, verb="study", target=k, item=skill), option, key)
+        if not (can_address(w, n, k) and can_work(w, n)) or k in w.tasks:
+            option.excluded = "unavailable"
+        elif not willing(w, k, n, skill):
+            option.excluded = "unwilling"
+        elif level >= production.potential(p.aptitude.get(skill, 50)):
+            option.excluded = "no further practice"
+        elif free_until(w, n, w.at + H) < w.at + H:
+            option.excluded = "prior commitment"
+        elif not explore and p.considered.get(label) == key:
+            option.excluded = "already reviewed"
+        else:
+            option.score = (
+                p.aptitude.get(skill, 50) // 2
+                + p.traits.get("curiosity", 50) // 3
+                + 20 * int(k == p.guardian)
+                + 10 * int(p.household_trades.get(k) == skill)
+                + 20 * int(bool(p.mentorship and p.mentorship.covers(k, skill)))
+                + p.reputation.get(k, 0) // 3
+                + (
+                    0
+                    if explore
+                    else max([lead.offer.reward for lead in leads], default=0)
+                    + (10 if aim else 0)
+                    - free_time(p)
+                    + 25
+                )
+            )
+    return offers
+
+
 def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
-    """Look for an opportunity, leaving teaching ability and consent to the actual exchange."""
+    """An occasion to explore a trade, even without an immediate use in mind."""
     p = w.people[n]
     if n == w.player or not can_work(w, n):
         return
     if (link := p.mentorship) and w.day > link.last + 180 and not together(w, n, link.teacher):
         p.mentorship = None
+    choices = possibilities(w, n, explore=True)
+    if not choices:
+        return
     pause = "keep my time free"
     reasons = {
         pause: Alternative(
             reason="An hour of practice would take my time.",
             score=40 + min(50, 10 * p.hunger + 20 * p.thirst),
-        )
+        ),
+        **{label: item.assessment for label, item in choices.items()},
     }
-    choices: dict[str, tuple[str, str]] = {}
-    for (k, skill), (reason, event) in examples(p).items():
-        if k in p.losses:
-            continue
-        option = Alternative(reason=reason, basis=[event] if event else [])
-        label = f"ask {k} to teach me {skill}"
-        reasons[label] = option
-        if not can_address(w, n, k) or k in w.tasks:
-            option.excluded = "unavailable"
-        elif not willing(w, k, n, skill):
-            option.excluded = "unwilling"
-        elif p.skills.get(skill, 0) >= production.potential(p.aptitude.get(skill, 50)):
-            option.excluded = "no further practice"
-        else:
-            choices[label] = k, skill
-            option.score = (
-                p.aptitude.get(skill, 50) // 2
-                + p.traits.get("curiosity", 50) // 3
-                + int(k == p.guardian) * 20
-                + int(p.household_trades.get(k) == skill) * 10
-                + int(bool(p.mentorship and p.mentorship.covers(k, skill))) * 20
-                + p.reputation.get(k, 0) // 3
-            )
-    if len(reasons) == 1:
-        return
     choice, src = weigh(
         w,
         n,
@@ -201,8 +235,9 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
         routine=pause,
     )
     if choice != pause:
-        k, skill = choices[choice]
-        submit(w, Task(actor=n, verb="study", target=k, item=skill, decision=src), ask=ask)
+        action = choices[choice].action
+        action.decision = src
+        submit(w, action, ask=ask)
 
 
 def free_time(p: Person) -> int:
@@ -222,7 +257,7 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
 
     n, k, skill = t.actor, t.target, t.item
     if (
-        not together(w, n, k)
+        not can_address(w, n, k)
         or t.units != 1
         or skill not in production.TASKS
         or k in w.civic.imprisoned

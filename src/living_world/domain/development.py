@@ -64,6 +64,16 @@ class Development(Record):
     choice: str = ""
     local: str = ""
 
+    def openings_to_learn(self, skill: str, level: int, at: int) -> list[Discovery]:
+        return [
+            lead
+            for lead in self.discoveries.values()
+            if lead.interested
+            and lead.offer.skill == skill
+            and level < lead.offer.minimum
+            and lead.current(at)
+        ]
+
     def active(self, kind: str) -> Ambition | None:
         a = self.aims.get(kind)
         return a if a and a.stage == "active" else None

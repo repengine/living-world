@@ -174,13 +174,7 @@ def _attending(w: World, n: str, worker: str, signal: Signal) -> bool:
     d = p.development
     if (aim := d.active("mastery")) and aim.subject == skill:
         return True
-    return any(
-        item.interested
-        and item.offer.skill == skill
-        and p.skills.get(skill, 0) < item.offer.minimum
-        and item.current(w.at)
-        for item in d.discoveries.values()
-    )
+    return bool(d.openings_to_learn(skill, p.skills.get(skill, 0), w.at))
 
 
 def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:

@@ -512,6 +512,15 @@ def speech(
     return line
 
 
+def shortlist(options: dict[str, int], routine: str) -> list[str]:
+    presented = list(options)
+    if len(presented) > MAX_OPTIONS:
+        presented = sorted(presented, key=options.__getitem__, reverse=True)[:MAX_OPTIONS]
+        if routine and routine in options and routine not in presented:
+            presented[-1] = routine
+    return presented
+
+
 def weigh(
     w: World,
     n: str,
@@ -527,11 +536,7 @@ def weigh(
     choice = max(options, key=options.__getitem__)
     presented: list[str] = []
     if w.local and len(options) > 1:
-        presented = list(options)
-        if len(presented) > MAX_OPTIONS:
-            presented = sorted(presented, key=options.__getitem__, reverse=True)[:MAX_OPTIONS]
-            if routine and routine in options and routine not in presented:
-                presented[-1] = routine
+        presented = shortlist(options, routine)
         q = Question(
             actor=n,
             role="judgment",

@@ -8,8 +8,18 @@ to binding, dispatch, elapsed time or delivery through this interface.
 from dataclasses import dataclass
 from typing import Protocol
 
+from ..domain.deliberation import Alternative
 from ..domain.state import Stop, Task, World
 from .decisions import Ask
+
+
+@dataclass(frozen=True)
+class Opportunity:
+    """Keep the proposed attempt beside its private assessment, outside the historical event."""
+
+    action: Task
+    assessment: Alternative
+    grounds: str
 
 
 @dataclass(frozen=True)
