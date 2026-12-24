@@ -303,3 +303,13 @@ passes a reason to ordinary planning after simultaneous work settles.
 the result of asking production and scheduling what a shift requires.
 These are separate from [mandates](../src/living_world/simulation/mandates.py),
 which checks the authority under which the work can proceed.
+
+
+[The hiring desk](../src/living_world/simulation/hiring_desk.py) owns
+the place, recipient and current reach of a filing. [Employment](../src/living_world/domain/employment.py)
+retains the terms and receipt. [Intentions](../src/living_world/domain/intentions.py)
+owns dated changes of purpose. [Development](../src/living_world/domain/development.py)
+applies experience and verifies performance. [Ambitions](../src/living_world/simulation/ambitions.py)
+compares possible aims and schedules review. [Correspondence](../src/living_world/simulation/correspondence.py)
+binds answers and deliveries to the envelope held in the personal
+[record](../src/living_world/domain/experience.py).

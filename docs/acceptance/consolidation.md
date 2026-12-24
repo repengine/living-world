@@ -3123,3 +3123,75 @@ development of a relationship or the later playable-season gate.
 These are offline histories. Reading a vacancy, seeing someone work
 and having a chance to apply are separate. Changes between visits and
 opportunities unrelated to employment still require examination.
+
+
+### What can reach a person between reviews
+
+Coast, offline policy, seed 42 unless specified. Changes to the incumbent,
+initial qualifications, personal obligations and geography are starting
+conditions or player actions. They do not supply an application, a choice
+of teacher, agreement to teach or the appointment.
+
+- 74c87e4 and 4f63400, worlds 153–154. When an incumbent resigned,
+  Nell or Alys could act on the new opening before the next day.
+  A working witness read it before stopping. An absent or sleeping
+  reader waited. In the [return trips](../../tests/test_job_visits.py)
+  the desk was at the inn, work in the square. Sol or Sela observed a
+  worker, sought instruction and spent an hour with a willing teacher.
+  Qualification prompted a fifteen-minute walk, followed by a fresh
+  choice to file for five minutes. A hidden withdrawal changed what
+  the visitor found on arrival, with no change to the earlier decision.
+  The separate election check at 9c9e442 follows the particular challenge
+  through adjournment while another petition is pending.
+- The Phase 5 review found a disclosure when an absent official
+  encountered an applicant away from the office. 47831e1, world 155,
+  requires receipt at the desk. Both payrolls, a sleeping officeholder,
+  an absent reader, a withdrawal, an applicant falling asleep during
+  the answer and an uninvolved resident were checked. An officer can
+  still be too busy or too far away to return before expiry.
+- 60d8ead, world 156. A missed chance to approach an occupied person
+  survived reload. Two learners secured separate hours from one teacher.
+  In another comparison a creditor remained nearby or left. Only the
+  first history produced a payment. With more candidates than places
+  a previous learner can take the last position before a busy witness
+  gets a turn. The four-place history now also checks the later choice
+  between three observed examples.
+- Full CI on bb1e374 stopped with four failures and 1,623 passes in
+  2,039.43 seconds. A visitor found Mira donating at day 30. An
+  uninteresting guard notice from day three had triggered a financial
+  decision on expiry. 35f0f99, world 157, removes that trigger. A day-30
+  comparison again allowed the conversation without changing the
+  annual replay check. The separate occupied case confirms refusal,
+  one minute of waiting, one payment, reply and recovery.
+- Three freight expectations also failed. In the prior history Ari
+  began a trial the following day. Now the trial began after receiving
+  the sample. On day 274 Ari tilled and Nara baked. The supplier had
+  used 132 flour, 98 within the four recent days. The nine-day forecast
+  at departure was 221 instead of 282. In ce3fb75 the original 540, 600
+  and 612 all permit a complete dispatch. Stocks of 492 and 537 give
+  zero and 34 under the same agreement for 36. All eleven harvest
+  checks passed including a delayed replacement of two and a separate
+  request for 72. No change to the trading rule.
+- 7607657, opening at day seven. With two active aims Ruan applied at
+  18 coins. With a third aim to settle a debt he considered the same
+  offer and paid Mira three coins instead. At 22 he applied even with
+  the debt. Without a resignation the two alternatives actually pursued
+  were a petition and repayment. No claim that the number of aims
+  alone caused the difference. Twenty discovery and review checks passed.
+- dd62363, world 158, seed 36. Alys wrote to Ruan of her own accord.
+  A player at the inn had to reach the square, spend an hour and pay
+  for the letter. Identical words sent independently or as an answer
+  arrived at the same time. Only the answer completed the exchange.
+  A second question arriving during writing kept its own identity.
+  Fifty-nine related cases and fourteen final correspondence checks
+  passed, including two replayed branches.
+- e5b50f5, world 159. The first comparison of the failed journeys showed
+  Alys making the same trip each day. After two unsuccessful inquiries
+  she now waits a day even if the road opens out of sight. She went
+  back and posted on day 43, versus day 41 after one interruption.
+  When the addressee was nearby, a refusal instead suspended the
+  visit and a new review favored study. In the receptive history,
+  only half an hour in company fulfilled the aim. Forty-seven focused
+  checks and a final group of 23 passed. This is a bounded personal
+  policy for renewed approaches. Other motives and longer continuity
+  remain under review. A pause gives no evidence of contentment.

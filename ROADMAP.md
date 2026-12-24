@@ -276,7 +276,7 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 ### Implementation
 
 - [ ] `6C.2` Allow short-term wishes and long-term ambitions to coexist, compete for resources and change priority across different horizons.
-- [ ] `6C.3` Create, pursue, defer, suspend, resume, abandon and finish intentions. Preserve the reason for each change.
+- [x] `6C.3` Create, pursue, defer, suspend, resume, abandon and finish intentions. Preserve the reason for each change.
 - [ ] `6B.2` Recognize unfamiliar opportunities through observation, conversation, demand, teaching and another person's changing circumstances.
 - [ ] `6B.3` Let a skilled employee notice independent demand, a failing employer or a possible change of trade. Allow interests unrelated to work.
 - [ ] `6A.3` Let success, rejection, loss and repeated experience change confidence, attachment, expectations and willingness to take a risk.
@@ -296,7 +296,7 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
 - [ ] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
 - [x] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
-- [ ] `6B.6` Compare a full set of current intentions with a free slot. Give the person evidence of a new opportunity in each and trace the choice to investigate, displace, defer or decline. Repeat with no credible lead.
+- [x] `6B.6` Compare a full set of current intentions with a free slot. Give the person evidence of a new opportunity in each and trace the choice to investigate, displace, defer or decline. Repeat with no credible lead.
 - [ ] `6E.4` Show through ordinary interaction how a changed intention affects another person's plans and a later encounter.
 
 ### Insufficient evidence

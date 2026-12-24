@@ -807,3 +807,38 @@ service to an office requires separate authority. A paid shift binds
 the appointment under which it began. Private work has its own terms.
 An appointment can inform a preference. The occupation changes only
 after the corresponding work is actually done.
+
+
+### Reviewing a changing opportunity
+
+A change of terms, waking or arriving can prompt an inspection at
+the relevant desk. Compare with the observer’s dated copy. Only a
+personally significant change justifies reconsidering a choice. An
+occupied person can retain the reason until free. A trip to inspect an
+old offer binds only that trip. Arrival requires a new assessment.
+Waiting for someone has a comparable limit. Notice their availability
+in person, with no access to their future schedule.
+
+A filing stays at the office where it was submitted. The person with
+authority has to receive it while present and awake. Meeting the
+applicant elsewhere cannot reveal their papers. An earlier reader
+can remember what was filed without knowing of a later withdrawal.
+Answers and withdrawals use the same office as the filing.
+
+### Continuing a purpose
+
+The private history of an intention preserves its original motive,
+stage changes, dates, source events and reasons. Keep the first and
+twelve most recent changes in the working record. A deferred purpose
+has lost priority. A suspended one has met an obstacle. A later review
+can resume either. Repeated failed inquiries lengthen the wait between
+visits, with a one-week limit on that delay. A chance to approach
+the person directly can cut the wait short. A refusal still stands.
+
+A letter can answer a specific delivery. The sender’s original posting,
+the first delivery, the reply and its receipt stay distinct through
+forwarding and recovery. An independently written letter remains a
+new overture even if the words match an expected reply. To answer,
+use `reply to NAME, your words` at the sorting desk. An exchange
+of letters can satisfy a wish for contact. No claim about goodwill
+or the truth of the words follows from delivery.
