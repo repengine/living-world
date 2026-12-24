@@ -11,7 +11,14 @@ from . import access, attendance, housing, needs
 def household(w: World, n: str, h: Lodging, companion: str = "") -> Party:
     leader = h.guardian or n
     guests = [n, *([companion] if companion else []), *h.companions]
-    if w.society.lodging.get(n) is not h or not h.consent or h.moving or not housing.adult(w, leader):
+    if (
+        w.society.lodging.get(n) is not h
+        or not h.consent
+        or h.due
+        or h.declined
+        or h.moving
+        or not housing.adult(w, leader)
+    ):
         raise Invalid("First obtain a current invitation.")
     consents = {n: h.consent}
     if companion:
@@ -107,7 +114,9 @@ def current(w: World, t: Task) -> Party | None:
     return active.party
 
 
-def check(w: World, group: Party, *, initial: bool = False, admitting: bool = False) -> None:
+def check(
+    w: World, group: Party, *, initial: bool = False, admitting: bool = False, reaching: str = ""
+) -> None:
     n = group.leader
     if n not in w.people or len(set(group.members)) != len(group.members):
         raise Invalid("Check the membership of the traveling party.")
@@ -177,7 +186,12 @@ def check(w: World, group: Party, *, initial: bool = False, admitting: bool = Fa
     for k in bed.companions:
         if k in w.society.lodging or w.people[k].guardian != h.guest or w.people[k].age >= ADULT:
             raise Invalid("Resolve the changed arrangements for dependents first.")
-    if not housing.room(w, bed, group.guests, returning=bed.host == h.guest):
+    # The invitation travels with the party. A host still beside them can
+    # report a change. Otherwise they have to reach the agreed entrance.
+    entrance = p.town == group.destination and h.site in {p.site, reaching}
+    if (admitting or entrance or together(w, n, h.host)) and not housing.room(
+        w, bed, group.guests, returning=bed.host == h.guest
+    ):
         raise Invalid("The host cannot accommodate the party.")
     if any(
         q.alive

@@ -4,34 +4,37 @@ from ..domain.invariants import ADULT, related
 from ..domain.presence import together as near
 from ..domain.state import DAY, Invalid, World, timestamp
 from ..domain.ties import Lodging
-from . import accommodation, housing
+from ..domain.ways import Move
+from . import housing, postage
 
 
 def hosts(w: World, n: str) -> list[str]:
-    """Contacts, kin and the posted innkeepers are possible correspondents."""
+    """Possible contacts from this person's experience, never a remote vacancy search."""
     p = w.people[n]
+    book = {
+        *p.parents,
+        p.former_host,
+        p.known_partner,
+        *p.known_children,
+        *p.bonds,
+        *p.contacts,
+        *p.host_directory,
+    }
+    book.difference_update({"", n, *p.losses})
+
+    def eligible(k: str) -> bool:
+        if p.reputation.get(k, 0) < -10:
+            return False
+        if near(w, n, k):
+            q = w.people[k]
+            return q.age >= ADULT and q.home != p.home
+        # The sender knows who is in their own care.
+        return k not in p.known_children or w.people[k].guardian != n
+
     return sorted(
-        (
-            k
-            for k in dict.fromkeys(
-                [
-                    *p.parents,
-                    p.former_host,
-                    p.partner,
-                    *p.children,
-                    *p.bonds,
-                    *p.contacts,
-                    *accommodation.directory(w),
-                ]
-            )
-            if k
-            and k != n
-            and w.people[k].home != p.home
-            and w.people[k].age >= ADULT
-            and p.reputation.get(k, 0) >= -10
-        ),
+        filter(eligible, book),
         key=lambda k: (
-            w.people[k].town == p.town,
+            postage.address(w, n, k) == p.town,
             k not in p.contacts and k not in p.bonds,
             -p.reputation.get(k, 0),
             k,
@@ -43,6 +46,8 @@ def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
     k = h.host
     requester = h.guardian or n
     local = near(w, requester, k)
+    if not local and (not h.return_town or w.people[k].town != h.town):
+        raise Invalid("The requester is no longer here to hear your response.")
     capacity = housing.room(w, h, [n, *h.companions])
     allowed = grant and capacity and housing.adult(w, k)
     if allowed:
@@ -70,8 +75,8 @@ def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
         housing.close(w, n, h)
 
 
-def request(w: World, n: str, k: str, guardian: str = "") -> bool:
-    asker = guardian or n
+def request(w: World, asker: str, n: str, k: str) -> Move:
+    guardian = asker if n != asker else ""
     if (
         not housing.adult(w, asker)
         or not k
@@ -80,19 +85,28 @@ def request(w: World, n: str, k: str, guardian: str = "") -> bool:
         or n in w.society.lodging
     ):
         raise Invalid("Ask one host at a time.")
-    q = w.people[k]
     p = w.people[asker]
-    resident = guardian and p.home == q.home and n in w.people and w.people[n].home != p.home
-    if resident:
-        if p.home not in w.economy.homes or k not in {
-            w.economy.homes[p.home].owner,
-            w.economy.homes[p.home].delegate,
-        }:
+    local = near(w, asker, k)
+    house = w.economy.homes.get(p.home)
+    resident = bool(
+        guardian
+        and n in w.people
+        and w.people[n].home != p.home
+        and house
+        and k in {house.owner, house.delegate}
+    )
+    if local:
+        q = w.people[k]
+        if q.age < ADULT or q.home not in w.economy.homes:
+            raise Invalid("A resident adult must consider the request.")
+        if k in w.tasks:
+            raise Invalid("The intended host is occupied.")
+        if resident and p.home != q.home:
             raise Invalid("Ask the person responsible for that home.")
-    elif q.home == p.home or (not near(w, asker, k) and k not in hosts(w, asker)):
+        if not resident and q.home == p.home:
+            raise Invalid("Ask a host outside your household.")
+    elif not resident and k not in hosts(w, asker):
         raise Invalid("Ask a nearby adult or write to a known correspondent.")
-    if q.home not in w.economy.homes or not q.alive or q.away or q.age < ADULT or k in w.travel:
-        raise Invalid("A living adult must be available to consider the request.")
     if guardian and (
         n not in w.people
         or w.people[n].guardian != guardian
@@ -101,21 +115,34 @@ def request(w: World, n: str, k: str, guardian: str = "") -> bool:
         or not (resident or related(w, k, n) or related(w, k, guardian))
     ):
         raise Invalid("Only a guardian can arrange care with kin for a dependent here.")
-    if p.town != q.town and w.blocked.get("road", 0) > w.day:
+    if local:
+        home = w.people[k].home
+        venue = w.economy.homes[home]
+        return Move(
+            kind="request",
+            guest=n,
+            host=k,
+            home=home,
+            town=venue.town,
+            site=venue.site,
+            continuing=resident,
+        )
+    town = house.town if resident and house else postage.address(w, asker, k)
+    if p.town != town and w.blocked.get("road", 0) > w.day:
         raise Invalid("No open route to send the request.")
-    return not near(w, asker, k)
+    return Move(kind="request", guest=n, host=k, home="", town=town, site="", continuing=resident)
 
 
-def ask(w: World, n: str, k: str, guardian: str = "", source: int = 0) -> None:
-    remote = request(w, n, k, guardian)
-    asker = guardian or n
-    q = w.people[k]
+def ask(w: World, asker: str, move: Move, source: int) -> None:
+    n, k = move.guest, move.host
+    guardian = asker if asker != n else ""
+    remote = not move.home
     p = w.people[asker]
     src = w.emit(
         asker,
         "lodging request",
         f"{asker} asks {k} about shelter for {n}."
-        + (" The lodging notice lists the host." if k in accommodation.directory(w) else ""),
+        + (" The lodging notice lists the host." if k in p.host_directory else ""),
         audience=[asker] if remote else [asker, k],
         causes=[source, p.about_move, p.formation, w.economy.injury.get(asker, 0)],
         urgent=True,
@@ -128,21 +155,20 @@ def ask(w: World, n: str, k: str, guardian: str = "", source: int = 0) -> None:
     )
     h = Lodging(
         host=k,
-        home=q.home,
-        town=w.economy.homes[q.home].town,
+        home=move.home,
+        town=move.town,
+        request=src,
+        return_town=p.town if remote else "",
         source=src,
         guardian=guardian,
-        continuing=bool(guardian and p.home == q.home),
+        continuing=move.continuing,
         companions=children,
         expires=w.day + 7,
         due=w.day + 1 if remote else 0,
     )
     w.society.lodging[n] = h
     if not remote and k != w.player:
-        if not housing.adult(w, k):
-            h.due = w.day + 1
-        else:
-            decide(w, n, h, housing.accepts(w, k, asker))
+        decide(w, n, h, housing.accepts(w, k, asker))
 
 
 def deliver(w: World) -> None:
@@ -152,25 +178,27 @@ def deliver(w: World) -> None:
         if h.moving:
             continue
         if w.day >= h.expires or not w.people[actor].alive or not w.people[n].alive:
-            w.emit(
+            evidence = w.emit(
                 actor,
                 "lodging lapsed",
                 f"The request for {n}'s accommodation has lapsed.",
-                causes=[h.source, h.consent],
+                audience=[actor],
+                causes=[h.request or h.source, h.consent if not h.due else 0],
             )
-            housing.close(w, n, h)
+            housing.close(w, n, h, failure=evidence)
             continue
-        if (
-            not h.due
-            or w.day < h.due
-            or (w.people[actor].town != h.town and w.blocked.get("road", 0) > w.day)
-        ):
+        if not h.due or w.day < h.due:
             continue
-        recipient = actor if h.consent else k
-        if not h.consent and k != w.player and not housing.adult(w, k):
-            continue
-        if not w.people[recipient].alive or w.people[recipient].away or recipient in w.travel:
-            continue
+        if h.consent:
+            if not postage.reachable(w, actor, h.town, h.return_town):
+                continue
+        else:
+            if not postage.reachable(w, k, h.return_town, h.town):
+                continue
+            if k != w.player and not housing.adult(w, k):
+                continue
+            if not h.home:
+                h.home = w.people[k].home
         h.due = 0
         if h.consent:
             reply = h.obstacle if h.declined else "offered a bed"

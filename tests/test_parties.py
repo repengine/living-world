@@ -20,6 +20,7 @@ def moving_household() -> World:
     # A reason to look for accommodation, a correspondent and sufficient food.
     p.thirst = 2
     p.contacts["May"] = 0
+    p.addresses["May"] = "Alderwick"
     for k in FAMILY:
         accounts.transfer(w, "outside", k, "food", 10 - w.people[k].inventory["food"])
     w.at = DAY - 1
@@ -103,6 +104,7 @@ def approach() -> World:
     p = w.people["Iona"]
     p.thirst = 2
     p.contacts["May"] = 0
+    p.addresses["May"] = "Alderwick"
     kin.daily(w, submit=clock.begin)
     clock.advance(w, 2 * H)
     for day in (1, 2):

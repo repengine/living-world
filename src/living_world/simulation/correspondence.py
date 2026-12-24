@@ -7,11 +7,11 @@ import re
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
-from ..domain.presence import asleep, at_service, can_work, together, walking
+from ..domain.presence import asleep, at_service, can_work, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import accommodation, biography
+from . import biography, postage
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -37,21 +37,6 @@ def parse_letter(w: World, text: str, listener: str) -> Task | None:
     if len(body) > 500 or verb == "write" and not body:
         raise Invalid("Use one message of at most 500 characters.")
     return Task(actor=w.player, verb=verb, item=body, target=who)
-
-
-def address(w: World, n: str, k: str) -> str:
-    p = w.people[n]
-    if not k or k == n or k not in w.people:
-        raise Invalid("Choose one recipient.")
-    if together(w, n, k):
-        return p.town
-    if k in p.addresses:
-        return p.addresses[k]
-    if town := accommodation.directory(w).get(k):
-        return town
-    if k in p.bonds or k in p.contacts or k in p.parents or k in p.known_children:
-        return p.town
-    raise Invalid("You need an address or a prior contact to send a letter.")
 
 
 def _file(w: World, n: str, other: str, event: int, kind: str, text: str) -> None:
@@ -86,7 +71,7 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
             t.locks = ["sorting desk:" + p.town]
         return
     if starting:
-        t.proof = address(w, n, k)
+        t.proof = postage.address(w, n, k)
         t.holds = {n: {"coins": 1}}
     destination = t.proof
     if not destination or p.coins < 1 or not t.item.strip() or len(t.item) > 500:
@@ -223,12 +208,7 @@ def deliver(w: World) -> None:
             free = w.tasks[k].due
             m.due = min(free, m.expires) if m.expires else free
             continue
-        if (
-            p.away
-            or k in w.travel
-            or (m.address and m.address != p.town)
-            or (p.town != m.town and w.blocked.get("road", 0) > w.day)
-        ):
+        if not postage.reachable(w, k, m.town, m.address):
             m.due = min(w.at + DAY, m.expires) if m.expires else w.at + DAY
             continue
         w.society.notices.remove(m)

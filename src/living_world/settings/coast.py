@@ -113,6 +113,8 @@ def authorities(w: World) -> None:
         home.sign = spec.sign
         if spec.nightly:
             home.offer = RoomOffer(host=home.delegate, fee=spec.nightly, source=0)
+            for person in w.people.values():
+                person.host_directory[home.delegate] = home.town
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
         c.leaders[town] = chair

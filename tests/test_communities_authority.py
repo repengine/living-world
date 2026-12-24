@@ -349,6 +349,7 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     w = opening()
     for k in ("Ruan", "Alys"):
         w.people[k].contacts["Willa"] = 0
+        w.people[k].addresses["Willa"] = "Alderwick"
         complete_activity(w, k, "shelter", "", "Willa", 1)
     w.at = DAY
     kin.daily(w, submit=clock.begin)
@@ -409,6 +410,7 @@ def test_guardian_can_bring_dependents_but_cannot_abandon_them() -> None:
     p = w.people["Iona"]
     p.thirst = 2
     p.contacts["May"] = 0
+    p.addresses["May"] = "Alderwick"
     kin.daily(w, submit=clock.begin)
     clock.advance(w, 2 * H)
     assert w.society.lodging["Iona"].host == "May"

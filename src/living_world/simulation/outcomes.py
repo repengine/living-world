@@ -86,8 +86,6 @@ def conclude(
     w: World, n: str, reason: str, source: int, *, cancelled: bool = False, declined: bool = False
 ) -> None:
     j = w.journeys.pop(n)
-    if j.party:
-        housing.release(w, j.party)
     if j.result:
         return
     p = w.people[n]
@@ -107,6 +105,8 @@ def conclude(
     finish_journey(
         w, n, j, "interrupted" if cancelled else "declined" if declined else "blocked", source, reason
     )
+    if j.party:
+        housing.release(w, j.party, failure=w.serial if not cancelled else 0)
 
 
 def abandon(w: World, t: Task, why: str) -> None:

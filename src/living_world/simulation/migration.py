@@ -5,7 +5,7 @@ from ..domain.presence import together as near
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Lodging
 from ..mechanics import draw
-from . import accommodation, housing, lodging, preparations
+from . import accommodation, housing, lodging, postage, preparations
 from .biography import milestone
 from .proposals import Submit
 
@@ -34,7 +34,7 @@ def seek(w: World, n: str, *, submit: Submit) -> None:
         return
     candidates = lodging.hosts(w, n)
     closed_until = w.blocked.get("road", 0)
-    if closed_until > w.day and any(w.people[k].town != p.town for k in candidates):
+    if closed_until > w.day and any(postage.address(w, n, k) != p.town for k in candidates):
         if p.route_notice != closed_until:
             p.about_move = w.emit(
                 n,
@@ -43,7 +43,7 @@ def seek(w: World, n: str, *, submit: Submit) -> None:
                 causes=[p.about_move, p.last_appeal],
             )
             p.route_notice = closed_until
-        candidates = [k for k in candidates if w.people[k].town == p.town]
+        candidates = [k for k in candidates if postage.address(w, n, k) == p.town]
     else:
         p.route_notice = 0
     for k in candidates:

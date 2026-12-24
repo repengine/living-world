@@ -84,24 +84,16 @@ def check_departure(w: World, t: Task) -> None:
             raise Invalid("No right or room to join that household")
 
 
-def _request(w: World, n: str, guest: str, host: str) -> Move:
-    lodging.request(w, guest, host, n if guest != n else "")
-    home = w.people[host].home
-    address = w.economy.homes[home]
-    return Move(
-        kind="request",
-        guest=guest,
-        host=host,
-        home=home,
-        town=address.town,
-        site=address.site,
-        continuing=guest != n and w.people[n].home == home,
-    )
-
-
 def _invited(w: World, n: str, guest: str, host: str, escort: str = "") -> Move:
     bed = w.society.lodging.get(guest)
-    if not bed or bed.host != host or (bed.guardian or guest) != n:
+    if (
+        not bed
+        or bed.host != host
+        or (bed.guardian or guest) != n
+        or bed.due
+        or not bed.consent
+        or bed.declined
+    ):
         raise Invalid("Check the host's acceptance and the travel party.")
     party = parties.household(w, guest, bed, escort)
     return Move(
@@ -123,7 +115,7 @@ def _return(w: World, n: str) -> Move:
     if not former or home == p.home or not housing.adult(w, n):
         raise Invalid("There is no earlier home you can return to.")
     if n in w.society.lodging:
-        if w.society.lodging[n].home != home:
+        if w.society.lodging[n].due or w.society.lodging[n].home != home:
             raise Invalid("Name the host who offered you a bed.")
         return _invited(w, n, n, w.society.lodging[n].host)
     if n in {former.owner, former.delegate}:
@@ -132,9 +124,9 @@ def _return(w: World, n: str) -> Move:
         if any(q.alive and q.guardian == n for q in w.people.values()):
             raise Invalid("Arrange accommodation for remaining dependents first.")
         return Move(kind="return", guest=n, home=home, host=n, town=former.town, site=former.site)
-    if not p.former_host or former.delegate != p.former_host or w.people[p.former_host].home != home:
+    if not p.former_host:
         raise Invalid("The last known host can no longer offer that place.")
-    return _request(w, n, n, p.former_host)
+    return lodging.request(w, n, n, p.former_host)
 
 
 def _terms(w: World, t: Task) -> Move:
@@ -170,7 +162,7 @@ def _terms(w: World, t: Task) -> Move:
     if verb == "send" and not bed and n == t.target:
         return housing.admission(w, n, guest)
     if verb == "shelter" or not bed and verb != "evacuate":
-        return _request(w, n, guest, t.target)
+        return lodging.request(w, n, guest, t.target)
     if verb == "evacuate":
         return _invited(w, n, n, bed.host if bed else "", t.target)
     return _invited(w, n, guest, t.target)
@@ -261,7 +253,7 @@ def complete(w: World, t: Task) -> Party | None:
     if verb not in MOVES or not move:
         raise Invalid("Choose a change of residence.")
     if move.kind == "request":
-        lodging.ask(w, move.guest, move.host, n if n != move.guest else "")
+        lodging.ask(w, n, move, t.cause)
         return None
     if move.kind == "invited":
         return _departure(

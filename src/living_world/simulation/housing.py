@@ -30,6 +30,7 @@ def room(w: World, h: Lodging, guests: list[str], *, returning: bool = False) ->
         and h.host not in w.civic.imprisoned
         and (p.town == h.town or returning and p.former_home == h.home)
         and h.town == home.town
+        and (not h.continuing or h.guardian in w.people and w.people[h.guardian].home == h.home)
         and (not h.site or h.site == home.site)
         and h.host in {home.owner, home.delegate}
         and (p.home == h.home or p.former_home == h.home)
@@ -54,19 +55,20 @@ def accepts(w: World, k: str, n: str, *, continuing: bool = False) -> bool:
     )
 
 
-def close(w: World, n: str, h: Lodging) -> None:
+def close(w: World, n: str, h: Lodging, *, failure: int = 0) -> None:
     w.society.lodging.pop(n, None)
     p = w.people[h.guardian or n]
-    p.next_move = w.day + (1 if h.declined or not h.moving else 5)
-    if not h.moving:
-        p.lodging_retry[h.host] = w.day + (7 if h.obstacle == "declined" else 2)
-        p.lodging_evidence[h.host] = h.consent if not h.due and h.consent else h.source
-    p.about_move = h.consent if not h.due and h.consent else h.source
+    interrupted = bool(failure or h.declined or not h.moving)
+    p.next_move = w.day + (1 if interrupted else 5)
+    p.about_move = failure or (h.consent if not h.due and h.consent else h.request or h.source)
+    if interrupted:
+        p.lodging_retry[h.host] = w.day + (7 if h.obstacle == "declined" and not h.due else 2)
+        p.lodging_evidence[h.host] = p.about_move
     if p.focus:
         p.focus.next_review = w.day
 
 
-def release(w: World, party: Party) -> None:
+def release(w: World, party: Party, *, failure: int = 0) -> None:
     """End only the agreement that underwrote this attempt."""
     terms = party.invitation
     if not terms:
@@ -75,7 +77,7 @@ def release(w: World, party: Party) -> None:
         w.people[n].seeking_home = ""
         h = w.society.lodging.get(n)
         if h and h.moving and h.consent == terms.consent.get(n):
-            close(w, n, h)
+            close(w, n, h, failure=failure)
 
 
 def build(w: World, label: str, n: str) -> None:

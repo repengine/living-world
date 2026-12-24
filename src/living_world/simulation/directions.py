@@ -174,6 +174,8 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
         if room:
             room.source = src
             chart.rooms[label] = room
+            if remember:
+                p.host_directory[room.offer.host] = p.town
         else:
             chart.rooms.pop(label, None)
     chart.paths.update(paths)

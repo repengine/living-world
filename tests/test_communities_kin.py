@@ -265,6 +265,7 @@ def test_autonomous_movement_and_mentoring_after_completed_instruction() -> None
     p.hunger = 2
     p.born = -(25 * 360)
     p.contacts["Willa"] = 200
+    p.addresses["Willa"] = "Alderwick"
     _day(w, 240)
     assert p.name not in w.travel and p.name not in w.society.lodging
     advance(w, w.tasks[p.name].due + H)

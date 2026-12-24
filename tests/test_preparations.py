@@ -22,6 +22,7 @@ def beginning() -> World:
     accounts.transfer(w, p.name, "outside", "food", p.inventory["food"] - 6)
     p.thirst = 2
     p.contacts["May"] = 0
+    p.addresses["May"] = "Alderwick"
     w.at = DAY - 1
     return w
 

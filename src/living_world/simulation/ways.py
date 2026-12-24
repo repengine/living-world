@@ -229,7 +229,7 @@ def route(w: World, t: Task, *, starting: bool = False) -> Way:
         raise Invalid("The time needed for that walk has changed.")
     party = parties.current(w, t)
     if party:
-        parties.check(w, party)
+        parties.check(w, party, reaching=t.item if not starting and w.at >= t.due else "")
         if starting:
             for k in party.others:
                 t.involve(k, working=False)

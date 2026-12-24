@@ -64,6 +64,7 @@ def check_kin(w: World) -> None:
         if (
             p.guardian
             and (p.guardian not in w.people or n == p.guardian)
+            or any(k not in w.people or town not in w.towns for k, town in p.host_directory.items())
             or not set(p.unannounced) <= set(p.children)
             or any(k in p.bonds for k in p.unannounced)
             or any(
@@ -237,7 +238,19 @@ def check_kin(w: World) -> None:
         if (
             n not in w.people
             or seat.host not in w.people
-            or seat.home not in w.economy.homes
+            or (
+                seat.home not in w.economy.homes
+                and not (
+                    not seat.home
+                    and not seat.site
+                    and seat.due > 0
+                    and not seat.consent
+                    and seat.return_town in w.towns
+                    and seat.request == seat.source
+                )
+            )
+            or (seat.return_town and seat.return_town not in w.towns)
+            or not 0 <= seat.request <= seat.source
             or seat.town not in w.towns
             or any(k not in w.people for k in seat.companions)
             or (seat.guardian and seat.guardian not in w.people)

@@ -418,8 +418,7 @@ def relocate(w: World, group: Party, decision: int, *, submit: Submit) -> None:
             submit=submit,
         )
     except Invalid as exc:
-        housing.release(w, group)
-        w.emit(
+        refusal = w.emit(
             leader,
             "lodging unavailable",
             f"The travelers cannot set out. {exc}",
@@ -427,6 +426,7 @@ def relocate(w: World, group: Party, decision: int, *, submit: Submit) -> None:
             causes=[decision],
             urgent=True,
         )
+        housing.release(w, group, failure=refusal)
 
 
 def advance(

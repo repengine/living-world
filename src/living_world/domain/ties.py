@@ -85,6 +85,7 @@ class Identity(Memory):
     mailbox: list[History] = []
     awaiting: dict[str, int] = {}
     addresses: dict[str, str] = {}
+    host_directory: dict[str, str] = {}
     last_appeal: int = 0
     appeal_item: str = ""
     appeal_pressure: int = 0
@@ -200,6 +201,8 @@ class Stay(Record):
 
 
 class Lodging(Record):
+    return_town: str = ""
+    request: int = 0
     continuing: bool = False
     site: str = ""
     host: str
