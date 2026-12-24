@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, Event, H, World
 from living_world.settings.coast import opening
-from living_world.simulation import bargains, clock, production, tenders
+from living_world.simulation import bargains, clock, freight, production, tenders
 
 T = "Greyhaven"
 SHOP = T + " market"
@@ -186,12 +186,29 @@ def test_purchase_does_not_compel_a_smith_to_ignore_the_food_shortage() -> None:
     assert not any(e.kind == "work" and e.changes.get("parts") for e in choices)
 
 
-@pytest.mark.parametrize("initial, released", [(540, 0), (600, 34), (612, 36)])
+@pytest.mark.parametrize("initial, released", [(492, 0), (537, 34), (540, 36), (600, 36), (612, 36)])
 def test_a_late_statement_can_prompt_a_separate_order_only_for_the_missing_amount(
     initial: int, released: int
 ) -> None:
     w = autumn(flour=initial, closure=10)
     clock.block(w, "grain", 12)
+    clock.advance(w, 279 * DAY)
+    # On day 274 the two bakers have already used some of the opening stock.
+    # Those withdrawals stay in the nine-day books, outside the four-day surge.
+    used = [
+        (e.at // DAY, -e.changes["flour"])
+        for e in w.events
+        if e.town == "Alderwick" and e.kind == "work" and e.changes.get("flour", 0) < 0
+    ]
+    total = sum(qty for _, qty in used)
+    recent = sum(qty for day, qty in used if day >= 275)
+    assert (total, recent) == (132, 98)
+    forecast = (9 * recent + 3) // 4
+    assert freight.forecast_use(w, "Alderwick", "flour") == forecast
+    assert released == min(36, max(0, initial - total - 150 - forecast))
+    assert accounts.available(w, OTHER, "flour") == initial - total - released
+    if released:
+        assert w.tasks["Odo"].holds[OTHER] == {"flour": released}
     clock.advance(w, 280 * DAY + 3 * H)
     accepted = find(w, "trade acceptance", "flour")
     statement = find(w, "trade statement", "flour")
@@ -239,7 +256,7 @@ def test_a_late_statement_can_prompt_a_separate_order_only_for_the_missing_amoun
 
 
 def test_a_smaller_replacement_does_not_suppress_an_ordinary_restocking_request() -> None:
-    w = autumn(flour=600, closure=9)
+    w = autumn(flour=537, closure=9)
     clock.block(w, "grain", 12)
     clock.advance(w, 281 * DAY + 6 * H)
     assert find(w, "trade statement", "flour").changes["dispatched"] == 34
