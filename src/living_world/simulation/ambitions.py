@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from ..domain import DAY, Invalid
+from ..domain.deliberation import Alternative, Comparison
 from ..domain.development import Ambition, end
 from ..domain.impressions import Influence
 from ..domain.presence import can_work, free_listener, together
@@ -13,6 +16,7 @@ from .proposals import Submit
 
 QUIET = "keep the life I have"
 URGENT = "attend to immediate needs"
+NO_PROPOSAL = "continue without another plan"
 
 
 def opportunities(w: World, p: Person) -> list[Ambition]:
@@ -195,6 +199,40 @@ def obstacle(w: World, p: Person, a: Ambition) -> str:
     return ""
 
 
+def comparison(
+    p: Person,
+    goals: list[Ambition],
+    scores: dict[str, int],
+    routine: str,
+    urgent: bool,
+    judgment: Literal["local", "retained", "policy"],
+) -> Comparison:
+    options = {}
+    for a in goals:
+        evidence = [a.origin, a.latest, a.review_event]
+        if a.interest in {"mastery", "independence"} and (work := p.practice.get(a.subject)):
+            evidence.append(work.latest)
+        if b := p.bonds.get(a.subject):
+            evidence.append(b.last)
+        options[a.wish] = Alternative(
+            reason=a.motive,
+            basis=sorted(set(i for i in evidence if i)),
+            score=None if urgent else scores[a.interest],
+            excluded="urgent needs" if urgent else "",
+        )
+    options[routine] = Alternative(
+        reason="I need relief."
+        if urgent
+        else "Preserve time for my existing routine."
+        if goals
+        else "No other aim reached consideration.",
+        score=scores[""],
+    )
+    return Comparison(
+        options=options, choice=p.development.choice, routine=routine, urgent=urgent, judgment=judgment
+    )
+
+
 def assess(w: World, n: str, ask: Ask) -> None:
     p = w.people[n]
     d = p.development
@@ -220,8 +258,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
         if reason:
             end(w, p, a, reason)
     new = opportunities(w, p) if not urgent and n not in w.civic.imprisoned else []
-    free = max(0, 3 - len(d.aims))
-    proposed = sorted(new, key=lambda a: -a.priority)[:free]
+    proposed = sorted(new, key=lambda a: -a.priority)
     eligible = [*d.aims.values(), *proposed]
     scores: dict[str, int] = {}
     for a in eligible:
@@ -242,7 +279,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
     ranked = sorted(scores, key=lambda key: -scores[key])
     winner = ranked[0] if not urgent else ""
     titles: dict[str, str] = {a.interest: a.wish for a in eligible}
-    labels: dict[str, str] = {**titles, "": QUIET}
+    routine = URGENT if urgent else QUIET if eligible else NO_PROPOSAL
+    labels: dict[str, str] = {**titles, "": routine}
     local = False
     # Prioritize voluntary, consequential changes. No repeated call about unchanged options.
     key = repr(
@@ -281,9 +319,9 @@ def assess(w: World, n: str, ask: Ask) -> None:
         winner = next(k for k in labels if labels[k] == was)
     if winner:
         for a in proposed:
-            if a.interest == winner or scores[a.interest] >= quiet + 10:
+            if a.interest == winner or (len(d.aims) < 3 and scores[a.interest] >= quiet + 10):
                 d.aims[a.interest] = a
-    d.choice = URGENT if urgent else labels[winner]
+    d.choice = labels[winner]
     d.priority = winner
     d.reviewed = w.day
     d.due = w.day + (5 if urgent else 28 if d.aims else 56)
@@ -292,15 +330,31 @@ def assess(w: World, n: str, ask: Ask) -> None:
             d.settled_since = w.day
     else:
         d.settled_since = -1
-    for a in d.aims.values():
-        limited = (
-            urgent or not winner or (a.interest != winner and scores[a.interest] + 20 < scores[winner])
+    # Attention limits simultaneous pursuit, never awareness of a new possibility.
+    active = [winner] if winner else []
+    if winner:
+        active.extend(
+            k for k in ranked if k in d.aims and k != winner and scores[k] + 20 >= scores[winner]
         )
-        a.stage = "deferred" if limited else "active"
+    for a in d.aims.values():
+        a.stage = "active" if a.interest in active[:3] else "deferred"
+    review = comparison(
+        p,
+        eligible,
+        scores,
+        routine,
+        urgent,
+        "local"
+        if local
+        else "retained"
+        if w.local and key == d.local and was == d.choice
+        else "policy",
+    )
     if (
         not local
-        and d.choice == was
+        and d.review == review
         and before == {k: a.stage for k, a in d.aims.items()}
+        and d.trigger <= d.source
         and all(a.origin for a in d.aims.values())
     ):
         return
@@ -312,22 +366,19 @@ def assess(w: World, n: str, ask: Ask) -> None:
         p.danger_event,
         *[x.event for x in d.feeling(w.day)[:2]],
     ]
-    for a in d.aims.values():
-        if a.interest in {"mastery", "independence"} and (example := p.practice.get(a.subject)):
-            evidence.append(example.latest)
-        if a.subject in p.bonds:
-            evidence.append(p.bonds[a.subject].last)
     src = w.emit(
         n,
         "personal review",
         f"{n} decided to {d.choice}. " + " ".join(a.motive for a in proposed if a.interest in d.aims),
         causes=evidence,
-        changes={labels[k]: v for k, v in scores.items()},
+        changes=review.scores,
+        comparison=review,
         audience=[],
         channel="inference",
         choice=d.choice,
     )
     d.source = src
+    d.review = review
     for a in d.aims.values():
         if not a.origin:
             a.origin = src
@@ -337,7 +388,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
             a.next_step = w.day
         elif before.get(a.interest) != a.stage or a.interest == winner:
             a.reconsidered = src
-    if p.focus:
+    if p.focus and (was != d.choice or before != {k: a.stage for k, a in d.aims.items()}):
         p.focus.next_review = w.day
 
 
@@ -429,6 +480,8 @@ def preferences(
         if skill == role:
             value += weigh(job, "skill in " + role)
         options[job] = (value, reason)
-    if "rest" in options and (p.grief or d.settled_since >= 0 and p.coins >= 24):
+    if "rest" in options and (
+        p.grief or d.review and d.review.outcome == "preferred routine" and p.coins >= 24
+    ):
         value, reason = options["rest"]
         options["rest"] = (value + max(p.grief // 3, 8), reason)

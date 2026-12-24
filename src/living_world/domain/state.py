@@ -18,6 +18,7 @@ from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
+from .deliberation import Comparison
 from .development import Development
 from .experience import Note
 from .impressions import Influence
@@ -137,6 +138,7 @@ class Event(Record):
     journey_intent: JourneyIntent | None = None
     journey_result: JourneyResult | None = None
     choice: str = ""
+    comparison: Comparison | None = None
     influences: dict[str, list[Influence]] = {}
     skill: str = ""
     beneficiary: str = ""
@@ -864,7 +866,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 141
+    version: int = 142
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1012,6 +1014,7 @@ class World(Record):
         journey_intent: JourneyIntent | None = None,
         settlements: list[Settlement] | None = None,
         choice: str = "",
+        comparison: Comparison | None = None,
         influences: dict[str, list[Influence]] | None = None,
         channel: Channel = "observation",
         practice: str = "",
@@ -1028,7 +1031,20 @@ class World(Record):
         ):
             site = self.people[actor].site
         seen = perception.audience(self, actor, place, audience, public, site)
-        prior = []
+        prior: list[int] = []
+        if comparison:
+            comparison.check(self.serial + 1)
+            if (
+                actor not in self.people
+                or seen
+                or signal
+                or public
+                or channel != "inference"
+                or choice != comparison.choice
+                or changes != comparison.scores
+            ):
+                raise Invalid("A private comparison must match the decision made.")
+            prior.extend(comparison.basis)
         if influences:
             if (
                 actor not in self.people
@@ -1068,6 +1084,7 @@ class World(Record):
             journey_intent=journey_intent,
             settlements=settlements or [],
             choice=choice,
+            comparison=comparison,
             influences=influences or {},
             skill=skill or practice,
             beneficiary=beneficiary,

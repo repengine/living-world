@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from . import Invalid, Record
+from .deliberation import Comparison
 from .experience import History, current
 from .impressions import Appraisal, Impression
 from .traits import Aptitude
@@ -55,7 +56,9 @@ class Development(Record):
     reviewed: int = -1
     source: int = 0
     trigger: int = 0
+    # Duration of continuity alone never tells us whether the person preferred it.
     settled_since: int = -1
+    review: Comparison | None = None
     last_leisure: int = -1
     choice: str = ""
     local: str = ""
@@ -84,6 +87,18 @@ class Development(Record):
 
     def check(self, w: World, n: str) -> None:
         serial, day = w.serial, w.day
+        if self.review:
+            self.review.check(self.source)
+            record = w.current_event(self.source)
+            if (
+                not 0 < self.source <= serial
+                or self.choice != self.review.choice
+                or record
+                and (record.actor != n or record.comparison != self.review or record.audience)
+            ):
+                raise Invalid("A personal review must preserve the choice actually made.")
+        if sum(a.stage == "active" for a in self.aims.values()) > 3:
+            raise Invalid("Too many aims in active pursuit at once.")
         if self.priority and not self.active(self.priority):
             raise Invalid("An intention must be active to take precedence.")
         for key, a in self.aims.items():
