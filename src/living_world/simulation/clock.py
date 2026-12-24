@@ -69,6 +69,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
+    if t.verb == "fetch":
+        water.fetch(w, t)
+        return
     if t.verb == "speak":
         social.speak(w, t, ask)
         return
@@ -218,7 +221,7 @@ def _arrival(w: World, n: str) -> None:
         kin.arrive(w, n)
         return
     p.town = dest
-    p.site = "Square"
+    p.site = w.services[dest]["landing"]
     w.emit(n, "arrived", f"{n} reaches {dest}.", public=True)
     kin.arrive(w, n)
 
@@ -236,11 +239,6 @@ def begin(w: World, t: Task) -> None:
         first = len(w.events)
         deliver(w, t)
         activities.receipt(w, t, first, True)
-        return
-    if t.verb == "fetch" and n != w.player:
-        if not t.cause or not 1 <= len(t.clients) <= water.JAR:
-            raise Invalid("No authorized water trip.")
-        w.tasks[n] = t
         return
     t.cause = w.emit(
         n,
@@ -519,9 +517,21 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for n in sorted(w.travel.copy()):
             if w.travel[n] == at:
                 _arrival(w, n)
-        rounds = [w.tasks.pop(k) for k, t in list(w.tasks.items()) if t.due == at and t.verb == "fetch"]
+        rounds = sorted(
+            (t for t in w.tasks.values() if t.due == at and t.verb == "fetch"),
+            key=lambda trip: (trip.town, min(trip.clients.values()), w.people[trip.actor].claim_order),
+        )
         if rounds:
-            water.arrivals(w, rounds)
+            delivered: dict[str, list[str]] = {}
+            for t in rounds:
+                outstanding = [k for k in t.clients if not w.economy.drink_credit.get(k)]
+                _execute(w, w.tasks.pop(t.actor), ask)
+                delivered[t.actor] = [
+                    k
+                    for k in outstanding
+                    if w.economy.drink_credit.get(k) and w.economy.delivered_by.get(k) == t.actor
+                ]
+            water.settle_queue(w, rounds, delivered)
         for n in sorted(w.tasks.copy()):
             if (
                 n in w.tasks

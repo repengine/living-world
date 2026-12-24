@@ -23,7 +23,7 @@ def settle(w: World, n: str, town: str, home: str) -> None:
     p = w.people[n]
     e = w.economy
     if home and home not in e.homes:
-        e.homes[home] = Home(town=town, delegate=n, owner=n)
+        e.homes[home] = Home(town=town, site=p.site, delegate=n, owner=n)
         e.cash[home + " pantry"] = 0
         e.stock[home + " pantry"] = {}
         shelter.build(w, home, n)
@@ -301,7 +301,7 @@ def perform(
     e = w.economy
     if not p.alive or p.away or n in w.travel:
         raise Invalid("The person is not here")
-    if verb == "drink":
+    if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
         water.perform(w, n, verb, item, target, units, charged=charged)
         return True
     if verb == "eat":
@@ -312,9 +312,7 @@ def perform(
         return True
     if not can_work(w, n):
         raise Invalid("No available working time")
-    if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
-        water.perform(w, n, verb, item, target, units, charged=charged)
-    elif verb == "work":
+    if verb == "work":
         skill = item or trade(p.work)
         if skill not in production.TASKS or units != 1:
             raise Invalid("Choose a single familiar kind of work")

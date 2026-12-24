@@ -115,9 +115,12 @@ The instruction ends at handover.
 
 ## When the spring runs low
 
-A trip takes one hour and can carry three drinks. A willing carrier can
-help someone who cannot work. A drink in your jar or a shared household
-store can spare you a trip. People on the road need provisions. Shortages
+A trip from the local source takes one hour and can carry three drinks.
+A carrier reserves water while filling the jar. Other people can use the
+source up to the remaining supply. If you already carry the requested water
+you can pass it to a neighbor at your site in one minute, even with no
+hours of work left. A collection for several people can miss a recipient
+who has left. You must be home to use the shared household supply. People on the road need provisions. Shortages
 of meals and drinks accumulate separately and leave different injuries.
 
 The chair can put drinking ahead of production for 30 days. The market

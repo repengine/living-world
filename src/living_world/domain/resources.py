@@ -91,6 +91,7 @@ class Asset(Record):
 
 class Home(Record):
     town: str
+    site: str
     delegate: str
     pooled: bool = True
     rent: int = 0
@@ -299,6 +300,15 @@ class Stores(Record):
     processable: int
     ready: int
     limits: list[str]
+
+
+class WaterClaim(Record):
+    """Water is measured separately from dry goods. Pending trips are still at the source."""
+
+    draw: int
+    shared: int = 0
+    recipient: str = ""
+    household: bool = False
 
 
 class Waterworks(Record):

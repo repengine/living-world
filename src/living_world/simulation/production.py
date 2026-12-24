@@ -960,7 +960,9 @@ def process_water(w: World, town: str, method: str, amount: int) -> bool:
     e = w.economy
     pool = e.land[town].resources["water"]
     need = claims(w, town) if priority(w, town) else 0
-    supply = available(w, town) if method in {"hearth", "bake"} else pool.stock
+    supply = available(w, town)
+    if method not in {"hearth", "bake"}:
+        supply = min(supply, pool.stock)
     if supply - need < amount:
         increase(e.denied_work, town + " limited " + method, 1)
         return False

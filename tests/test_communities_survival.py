@@ -2,9 +2,11 @@
 
 import pytest
 
-from living_world.domain.state import DAY, H, Invalid, World
+from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
+    activities,
+    appeals,
     clock,
     economy,
     livelihoods,
@@ -586,3 +588,84 @@ def test_one_free_hour_fills_one_jar_for_a_carer_and_two_dependents() -> None:
     assert w.economy.work["water"] == w.economy.trips[n] == 1
     assert not w.people[n].labor and water.available(w, T) == 1
     assert len(w.economy.water_limits) == 1
+
+
+def test_a_claim_in_the_queue_excludes_competing_draw_until_interruption() -> None:
+    w = opening(42, False)
+    spring(w, 1)
+    source = w.economy.land[T].resources["water"]
+    initial = source.drawn
+    water.distribute(w, T, ["Mira"], {})
+    assert w.tasks["Mira"].water and w.tasks["Mira"].water.draw == 1
+    assert not water.available(w, T) and source.stock == 1
+    assert not production.process_water(w, T, "hearth", 1)
+    other = Task(actor="Vera", verb="carry", item="water")
+    with pytest.raises(Invalid):
+        clock.begin(w, other)
+    w.check()
+    broken = w.model_copy(deep=True)
+    broken.tasks["Mira"].water = None
+    with pytest.raises(Invalid, match="load"):
+        broken.check()
+    clock.advance(w, H - 1)
+    activities.stop(w, "Mira", suspend=True)
+    assert water.available(w, T) == 1 and not w.economy.drink_credit
+    clock.begin(w, other)
+    with pytest.raises(Invalid):
+        activities.resume(w, "Mira")
+    clock.advance(w, other.due)
+    assert source.drawn - initial == w.economy.jar["Vera"] == 1 and not water.available(w, T)
+    assert w.people["Vera"].labor == 7 and not w.economy.drink_credit.get("Mira")
+    w.check()
+
+
+@pytest.mark.parametrize("requested", [True, False])
+def test_delivering_a_filled_jar_is_a_handoff_not_a_second_trip(requested: bool) -> None:
+    w = opening(42, False)
+    spring(w, 1)
+    n, k = "Mira", "Jon"
+    clock.begin(w, Task(actor=n, verb="carry", item="water"))
+    clock.advance(w, H)
+    assert not water.available(w, T) and w.economy.jar[n] == 1
+    if requested:
+        appeals.open_request(w, k, "water", 1, n)
+    w.people[n].labor = 0
+    t = Task(actor=n, verb="answer" if requested else "carry", item="water", target=k)
+    clock.begin(w, t)
+    assert t.due == H + 60 and t.water and t.water.shared == 1 and not t.water.draw
+    assert not water.from_store(w, n)
+    clock.advance(w, t.due - 1)
+    assert not w.economy.jar.get(k)
+    remote = w.model_copy(deep=True)
+    remote.people[k].site = "Harbor"
+    for z in w, remote:
+        clock.advance(z, t.due)
+        assert z.economy.trips[n] == 1 and z.economy.work["water"] == 1
+        assert z.economy.jar.get(k, 0) == int(z is w)
+        assert z.economy.jar[n] == int(z is remote)
+        assert not z.people[n].labor
+        assert (k in z.appeals) == (requested and z is remote)
+        z.check()
+
+
+def test_a_shared_round_keeps_other_deliveries_when_one_recipient_leaves() -> None:
+    w = opening(42, False)
+    spring(w, 2)
+    n, k = "Vera", "Pip"
+    ward = w.people[k]
+    assert ward.guardian == n
+    ward.labor = 0
+    water.distribute(w, T, [n, k], {})
+    task = w.tasks[n]
+    assert task.verb == "fetch" and set(task.clients) == {n, k}
+    clock.advance(w, H // 2)
+    clock.begin(w, Task(actor=k, verb="move", item="Harbor"))
+    clock.advance(w, H)
+    assert w.economy.drink_credit.get(n) == 1
+    assert not w.economy.drink_credit.get(k) and ward.site == "Harbor"
+    assert water.available(w, T) == 1 and w.economy.delivered_by == {n: n}
+    ev = next(e for e in w.events if e.kind == "collection" and e.actor == n)
+    assert ev.resolution and ev.resolution.elapsed == H and ev.resolution.attempt == task.cause
+    assert ev.changes == {"hours": -1, "water": 1, "missed": 1}
+    assert not w.counters.get("water aid")
+    w.check()

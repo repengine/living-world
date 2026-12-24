@@ -77,3 +77,12 @@ formerly charged after the reply. The scheduler publishes the words and asks
 for a reply only if both are still there. Hearing words is evidence of
 contact. A separate, understood act is needed to establish a promise,
 reliability or aid. Storing the words does not establish their truth.
+
+The community water queue decides order of access. Each carrier has a timed
+claim. Water that has been promised stays at its source until completion.
+The unreserved supply limits other draws, including production. An outgoing
+drink stays in its jar and cannot also be consumed. Room for deliveries is
+limited. Every actual trip costs one hour whether it serves one drinker or
+three. The order rotates after the last actual share. A handoff of held
+supplies, including answering a request for a filled jar, takes one minute
+and no labor hour. The deadline for a request can be later than delivery.

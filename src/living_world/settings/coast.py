@@ -18,6 +18,12 @@ def founding(seed: int = 42, both: bool = True) -> World:
         weather=dict.fromkeys(towns, "fair"),
     )
     for town in towns:
+        w.services[town] = {
+            "water": "Square",
+            "landing": "Square",
+            "market": "Square",
+            "council": "Square",
+        }
         w.ways[town] = {
             name: Way()
             for name in (

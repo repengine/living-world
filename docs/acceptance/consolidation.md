@@ -759,3 +759,26 @@ and work duration. Quick journeys and both full Playwright paths passed
 isolation). Additional walks, procurement and waits are counted. Automated
 evidence does not establish human assessment, self-directed development
 or season-long return. Repeat full CI after integrating the next routes.
+
+### Phase 3 — Water trips, requests and held supplies
+
+Coast from `65fcb23`, world 15, offline focused controls including seed 42.
+Group collections bypassed ordinary task validation and receipts. An answer
+to an appeal for a drink and an ordinary trip could both draw the same
+available measure. A food request charged an hour to pass over held food.
+Four tests initially equated exhausted labor with an inability to give, or
+counted coins reserved at dispatch as having already changed hands.
+
+Check before the last second of collection, interrupt, start a competing
+trip and try to resume. The source cannot be double spent. Work using water
+recognizes the hold. One ward walked away before delivery. The carrier
+still worked an hour, served the other claimant and left the unused share
+at the source. An exhausted donor can deliver stored water or coins in a
+minute. A second labor check in general economic dispatch initially blocked
+this. Empty stores, custody, lost contact and a real trip still constrain aid.
+Rechecked all four old controls with receipt, timing and material assertions.
+
+172 focused tests passed including competition, measurement, personal requests,
+survival and dependent controls. Three longer tests were outside this run.
+No inference trials or E4 histories. This result does not cover purchasing a
+ward's food, collective relief, meal intake, freight or assignment of carriers.

@@ -12,6 +12,36 @@ if TYPE_CHECKING:
     from .state import World
 
 
+def free_water(w: World, town: str) -> int:
+    e = w.economy
+    total = e.land[town].resources["water"].stock
+    if e.projects:
+        for kind in ("well", "cistern"):
+            works = e.projects.get(town + " " + kind)
+            if works:
+                total += works.stored
+    claimed = sum(t.water.draw for t in w.tasks.values() if t.water and t.town == town)
+    return total - claimed
+
+
+def free_jar(w: World, n: str) -> int:
+    # The donor cannot consume the same water while a handoff is pending.
+    trip = w.tasks.get(n)
+    return w.economy.jar.get(n, 0) - (trip.water.shared if trip and trip.water else 0)
+
+
+def room(w: World, name: str, household: bool = False) -> int:
+    from .invariants import JAR, PANTRY
+
+    container = w.economy.cisterns if household else w.economy.jar
+    incoming = sum(
+        t.water.draw + t.water.shared
+        for t in w.tasks.values()
+        if t.water and t.water.recipient == name and t.water.household == household
+    )
+    return (PANTRY if household else JAR) - container.get(name, 0) - incoming
+
+
 def inventory(w: World, owner: str) -> dict[str, int]:
     if owner in w.people:
         return w.people[owner].inventory

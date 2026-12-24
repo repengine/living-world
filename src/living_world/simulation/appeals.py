@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain.accounts import available, transfer
 from ..domain.presence import together
-from ..domain.state import DAY, Appeal, H, Invalid, World, timestamp
+from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
 from . import economy, politics, social, water
 
@@ -150,12 +150,13 @@ def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> N
 
 def _obstacle(w: World, n: str, a: Appeal) -> str:
     p = w.people[n]
-    if p.labor < 1 or p.health <= 15 or n in w.tasks:
+    hauling = a.item == "water" and not water.free_jar(w, n)
+    if n in w.tasks or hauling and (p.labor < 1 or p.health <= 15):
         return "no available working time"
     if a.item == "water":
-        if w.economy.jar.get(a.person, 0) >= water.JAR:
+        if not water.room(w, a.person):
             return "no free space in the recipient's jar"
-        if not w.economy.jar.get(n, 0) and not water.available(w, a.town):
+        if hauling and not water.available(w, a.town):
             return "no water left to carry"
     elif not available(w, n, a.item):
         return "nothing left to bring"
@@ -198,6 +199,34 @@ def _delay(w: World, a: Appeal, n: str) -> None:
     _response(w, a, src, "extension", n)
 
 
+def delivery(w: World, t: Task, *, starting: bool = False) -> int:
+    a = w.appeals.get(t.target)
+    if (
+        not a
+        or not present(w, a, t.actor)
+        or t.actor in a.refused
+        or a.due < w.at
+        or t.agreement
+        and t.agreement != a.source
+    ):
+        raise Invalid("That request has ended.")
+    if t.item and t.item != a.item:
+        raise Invalid("That is not what was requested.")
+    if starting:
+        t.item = a.item
+        t.units = min(a.amount, t.units)
+        t.agreement = a.source
+    if t.units > a.amount:
+        raise Invalid("Some of that request has already been met.")
+    if t.item == "water":
+        if starting:
+            t.units = min(t.units, water.room(w, t.target))
+        return water.trip(w, t, starting=starting)
+    if starting:
+        t.holds = {t.actor: {t.item: t.units}}
+    return 60
+
+
 def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
     if verb in {"request", "answer"} and units < 1:
         raise Invalid("State a positive quantity.")
@@ -228,7 +257,6 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
             a.causes.append(w.serial)
         else:
             transfer(w, n, target, a.item, quantity)
-            w.people[n].labor -= 1
         a.amount -= quantity
         src = w.emit(
             n,
@@ -331,7 +359,11 @@ def _offer(w: World, a: Appeal, k: str) -> tuple[int, int]:
     p = w.people[k]
     reserve = {"food": 3, "coins": 8}.get(a.item, 0)
     spare = (
-        min(w.economy.jar.get(k, 0) + water.available(w, p.town), water.JAR)
+        min(
+            water.free_jar(w, k) + (water.available(w, p.town) if p.labor and p.health > 15 else 0),
+            water.JAR,
+            water.room(w, a.person),
+        )
         if a.item == "water"
         else available(w, k, a.item) - reserve
     )
@@ -357,7 +389,6 @@ def _consider(w: World, a: Appeal, k: str) -> None:
 
 
 def dispatch(w: World, a: Appeal) -> None:
-    from ..domain.state import Task
     from .clock import begin
 
     if a.dispatched or w.at != a.due - H:
@@ -383,11 +414,17 @@ def dispatch(w: World, a: Appeal) -> None:
     remaining = a.amount
     for _, k, spare in sorted(willing, reverse=True):
         quantity = min(remaining, spare)
-        begin(
-            w,
-            Task(actor=k, verb="answer", target=a.person, item=a.item, units=quantity, cause=a.source),
+        offer = Task(
+            actor=k, verb="answer", target=a.person, item=a.item, units=quantity, cause=a.source
         )
-        remaining -= quantity
+        try:
+            begin(w, offer)
+        except Invalid as exc:
+            a.blocked[k] = w.emit(
+                k, "blocked", f"{k} could not set out. {exc}", audience=[k], causes=[a.source]
+            )
+            continue
+        remaining -= offer.units
         if remaining <= 0:
             break
 

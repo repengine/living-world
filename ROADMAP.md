@@ -54,6 +54,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Occupy combatants, move the column across the actual road, allow withdrawal and verify interrupted paid work and a closure after departure.
 - [x] Delay conversation until both people spend the time and separate contact from earned trust.
 - [x] Recheck physical reach, the availability of a listener, inherited work and a supplied trial through the browser on both entry routes.
+- [x] Bind collection rounds, jar and source capacity, assistance and local handoffs. Follow a departing recipient and competition for the last drink.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

@@ -236,6 +236,8 @@ def check_kin(w: World) -> None:
 
 
 def verify_water(w: World) -> None:
+    from .state import H
+
     e = w.economy
     if (
         e.collected != sum(e.jar.values()) + sum(e.cisterns.values()) + e.spilled + e.consumed_water
@@ -243,6 +245,36 @@ def verify_water(w: World) -> None:
         or any(h not in e.homes or not 0 <= v <= PANTRY for h, v in e.cisterns.items())
     ):
         raise Invalid("Unbalanced drinking stores")
+    seen: set[str] = set()
+    for t in w.tasks.values():
+        if t.obstacle:
+            continue
+        hauling = t.verb in {"fetch", "carry"} or t.verb == "answer" and t.item == "water"
+        if hauling != bool(t.water):
+            raise Invalid("A water trip needs exactly one load.")
+        if not (c := t.water):
+            continue
+        if (
+            min(c.draw, c.shared) < 0
+            or c.draw + c.shared > JAR
+            or not c.draw + c.shared
+            or t.effort != int(bool(c.draw))
+            or t.due - t.started + t.elapsed != (H if c.draw else 60)
+            or accounts.free_jar(w, t.actor) < 0
+        ):
+            raise Invalid("Invalid water reservation.")
+        if t.verb == "fetch":
+            if c.draw != len(t.clients) or c.shared or c.recipient or seen.intersection(t.clients):
+                raise Invalid("Invalid or duplicated drinking claim.")
+            seen.update(t.clients)
+        elif (
+            c.recipient not in (e.homes if c.household else w.people)
+            or c.draw + c.shared != t.units
+            or accounts.room(w, c.recipient, c.household) < 0
+        ):
+            raise Invalid("Invalid jar capacity.")
+    if any(accounts.free_water(w, t) < 0 for t in w.towns):
+        raise Invalid("Water promises exceed available supply.")
     if e.collected != sum(e.water_used.get(t + " drink", 0) for t in w.towns):
         raise Invalid("Missing water collection record")
     for town in w.towns:

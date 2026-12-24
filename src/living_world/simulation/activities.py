@@ -137,6 +137,9 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
 
 def abandon(w: World, t: Task, why: str) -> None:
     """Release promised capacity without erasing earned wages or recording a second failure."""
+    if t.verb == "fetch":
+        for k in t.clients:
+            w.economy.water_limits[k] = "carrier unavailable"
     if t.verb == "employment":
         from .exchange import lapse
 
@@ -245,11 +248,8 @@ MINUTES = {
     "explain": 15,
     "delay": 15,
     "resign": 60,
-    "carry": 60,
-    "fetch": 60,
     "provide": 60,
     "seek meals": 60,
-    "answer": 60,
     "order": 60,
     "support": 2,
     "oppose": 2,
@@ -361,6 +361,10 @@ def _terms(w: World, t: Task) -> int:
 
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
+    if t.verb in {"fetch", "carry"}:
+        from .water import trip
+
+        return trip(w, t, starting=True)
     if t.verb == "speak":
         if not t.words.strip():
             raise Invalid("Choose what to say.")
@@ -490,11 +494,9 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "petition" and t.item == "delegate":
         return H
     if t.verb == "answer":
-        appeal = w.appeals.get(t.target)
-        if appeal:
-            t.agreement = appeal.source
-            if appeal.item == "water":
-                return H
+        from .appeals import delivery
+
+        return delivery(w, t, starting=True)
     if t.verb == "fulfill":
         pledge = social.find(w, n, t.target)
         if not pledge or not pledge.accepted or pledge.kind != "pledge" or pledge.actor != n:
@@ -649,7 +651,11 @@ def validate(w: World, t: Task) -> None:
         offer = social.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:
             raise Invalid("The project terms no longer apply.")
-    if t.agreement and t.verb == "answer":
-        appeal = w.appeals.get(t.target)
-        if not appeal or appeal.source != t.agreement:
-            raise Invalid("That request has ended.")
+    if t.verb == "answer":
+        from .appeals import delivery
+
+        delivery(w, t)
+    if t.verb in {"carry", "fetch"}:
+        from .water import trip
+
+        trip(w, t)

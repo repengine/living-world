@@ -167,12 +167,20 @@ def test_direct_help_requires_capacity_at_delivery() -> None:
     jailed = w.model_copy(deep=True)
     jailed.civic.imprisoned["Ruan"] = 2 * DAY
     for z in (w, idle, jailed):
+        clock.advance(z, 17 * H - 1)
+        donor = z.people["Ruan"]
+        coins, hours = donor.coins, donor.labor
+        before = z.people["Alys"].coins
         clock.advance(z, 17 * H)
-        assert ("Ruan" in z.tasks) == (z is w)
-        coins = z.people["Ruan"].coins
+        assert ("Ruan" in z.tasks) == (z is not jailed)
+        if z is not jailed:
+            task = z.tasks["Ruan"]
+            assert task.holds == {"Ruan": {"coins": 1}} and task.due == 17 * H + 60
+        assert z.people["Alys"].coins == before
+        assert donor.coins == coins - int(z is not jailed)
         clock.advance(z, 18 * H)
-        assert coins - z.people["Ruan"].coins == int(z is w)
-        assert z.events[-1].kind == ("resolved" if z is w else "unmet")
+        assert donor.labor == hours and z.people["Alys"].coins - before == int(z is not jailed)
+        assert z.events[-1].kind == ("unmet" if z is jailed else "resolved")
 
 
 def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
@@ -180,13 +188,13 @@ def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
     appeals.open_request(w, "Alys", "food", 2, "Ruan")
     w.player = "Ruan"
     appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
-    w.people["Ruan"].labor = 0
+    accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
     broken = w.model_copy(deep=True)
     appeals.act(w, "Ruan", "explain", "", "Alys", 1)
     clock.advance(w, 18 * H)
     assert w.appeals["Alys"].revised
     blocked = w.model_copy(deep=True)
-    w.people["Ruan"].labor = 1
+    accounts.transfer(w, "Greyhaven market", "Ruan", "food", 2)
     appeals.act(w, "Ruan", "answer", "food", "Alys", 2)
     clock.advance(broken, 18 * H)
     # Deliberately miss the extension, without running an intervening new day.
@@ -513,14 +521,14 @@ def test_private_offers_recheck_cost_and_refusals_are_witnessed() -> None:
     assert estranged.appeals["Ruan"].refused == ["Mira"]
     appeals.open_request(w, "Ruan", "food", 1, "Mira")
     assert w.appeals["Ruan"].pledged == ["Mira"]
-    w.people["Mira"].labor = 0
+    accounts.consume(w, "Mira", "food", w.people["Mira"].inventory["food"])
     clock.advance(w, 18 * H)
     case = w.appeals["Ruan"]
     assert case.revised and case.blocked["Mira"]
-    w.people["Mira"].labor = 1
+    accounts.transfer(w, "Greyhaven market", "Mira", "food", 5)
     w.at = case.due - H
     appeals.dispatch(w, case)
-    assert w.tasks["Mira"].due == case.due and not w.counters.get("resolved")
+    assert w.tasks["Mira"].due == w.at + 60 and not w.counters.get("resolved")
     clock.advance(w, case.due)
     assert w.counters["resolved"]
     assert not w.counters.get("unkept word")
@@ -630,7 +638,7 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
     accounts.consume(w, p.name, "food", p.inventory["food"])
     bond(p, "Mira").trust = 60
     bond(p, "Ruan").trust = 35
-    w.people["Mira"].labor = 0
+    accounts.consume(w, "Mira", "food", w.people["Mira"].inventory["food"])
     appeals.request_help(w)
     first = w.appeals[p.name]
     assert first.peer == "Mira" and not first.refused
@@ -642,7 +650,7 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
     assert p.name not in w.appeals
     w.at = DAY
     answered = w.model_copy(deep=True)
-    w.people["Ruan"].labor = 0
+    accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
     for history in [answered, w]:
         appeals.request_help(history)
         retry = history.appeals[p.name]

@@ -69,8 +69,9 @@ def test_private_appeal_is_for_the_named_person_and_can_fail_at_delivery(blocked
     a = w.appeals[CHILD]
     assert a.person == CHILD and a.representative == G and a.amount == 3
     assert set(a.witnesses) == {"Ruan", G, CHILD} and a.due == 23 * H
-    clock.advance(w, a.due - H // 2)
+    clock.advance(w, a.due - H + 59)
     assert w.tasks["Ruan"].verb == "answer" and not c.delivered
+    assert w.tasks["Ruan"].due == w.at + 1 and w.tasks["Ruan"].holds == {"Ruan": {"food": 3}}
     if blocked:
         politics.hold(w, "Ruan", w.emit("Mira", "arrest", "Held for questioning."))
     clock.advance(w, a.due)

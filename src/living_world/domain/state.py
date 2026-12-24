@@ -13,7 +13,7 @@ from ..mechanics import draw as draw
 from . import knowledge
 from .development import Development
 from .making import Design, Workshop
-from .resources import Batch, Economy, Quote
+from .resources import Batch, Economy, Quote, WaterClaim
 from .ties import Identity, Society
 from .ways import Permission, Way
 
@@ -235,6 +235,7 @@ class WorkOrder(Record):
 
 
 class Task(Record):
+    water: WaterClaim | None = None
     quote: Quote | None = None
     commission: WorkOrder | None = None
     actor: str
@@ -316,9 +317,10 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 14
+    version: int = 15
     workshop: Workshop = Workshop()
     suggestion: str = ""
+    services: dict[str, dict[str, str]] = {}
     ways: dict[str, dict[str, Way]] = {}
     permits: list[Permission] = []
     edition: str = "E2"
@@ -500,6 +502,15 @@ class World(Record):
             self.version != type(self).model_fields["version"].default
             or self.edition not in {"E1", "E2"}
             or set(self.ways) != set(self.towns)
+            or set(self.services) != set(self.towns)
+            or any(
+                not {"water", "market", "landing", "council"} <= places.keys()
+                or not set(places.values()) <= self.ways[town].keys()
+                for town, places in self.services.items()
+            )
+            or any(
+                home.site not in self.ways.get(home.town, {}) for home in self.economy.homes.values()
+            )
             or any(
                 not set(way.origins) <= self.ways[town].keys()
                 for town, places in self.ways.items()

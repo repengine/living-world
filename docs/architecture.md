@@ -52,7 +52,13 @@ site contact from town residence. Tasks can reserve multiple participants,
 materials, coins, tools and records. The scheduler records duration and event
 references on the first result in each completed or failed task. These receipts
 are for replay and measurement. Do not expose their internal identities in
-play. Group collections still have a separate resolution path under review.
+play. [Water](../src/living_world/simulation/water.py) ranks claimants and
+quotes each load. A timed trip reserves source water and receiving space via
+[accounts](../src/living_world/domain/accounts.py). The clock resolves it
+with ordinary validation, interruption, effort and receipts, then rotates
+the communal queue by the last claimant actually served. Homes and services
+have sites in the fresh coast setting. Remaining accounts and projections
+still need the same reach checks.
 
 This is a starting map for phase 3. Include direct mutations, early exits,
 failures, cancellations and autonomous work outside the command path in the
