@@ -182,7 +182,9 @@ and generation of new regions in Phase 18.
 - [x] `4D.4` Retain the demonstrated dependent case linking partial relief, a guardian's decision, actual intake, lost work and an inaccessible remedy.
 - [x] `4D.5` Reconstruct the first missed meal from before the warning. Distinguish success, reasonable refusal, failed delivery and no feasible help with the new schedule.
 - [x] Check inheritance and changes of work against actual equipment. Follow a borrowed implement through competing claims, an interrupted shift and a return to its lender.
-- [ ] Keep research estimates out of commercial judgment. Trace local records, reports and the choices and rights of prospective trading partners separately.
+- [x] Use dated receipts and personal source observations in provisioning decisions. Keep research estimates out of those decisions.
+- [x] Deliver dated market circulars. Separate what a merchant has heard from authority to release goods and charge the buyer at departure.
+- [ ] Trace why prospective partners request, accept or refuse particular terms. Follow a change of circumstances back to the requester.
 - [ ] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
 - [ ] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 

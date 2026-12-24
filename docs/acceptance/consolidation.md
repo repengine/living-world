@@ -2425,3 +2425,32 @@ before leaving the shop.
   basket mechanics were directed. The kitchen comparison is a physical
   estimate. It does not demonstrate voluntary staffing, autonomous
   procurement of missing equipment or sustained supply.
+
+### Phase 4 · The local record and news from the road
+
+- Offline, seed 42. The completed b25385f CI run had 1,274 passes and
+  one failure, the balance error order corrected at 99f3ad9. Its
+  replacement run on 47420bb is pending.
+- 47420bb, world 89. A day-240 opening dates lives, stocks and mandates
+  before the first action. A gross harvest of 1,680 led to 1,584 grain
+  on the counter, 84 in rent and 12 for seed. A dispersed worker's
+  reusable pan never appeared as new output. Changing the research
+  labor pool left the merchant's question unchanged. Depleting the spring
+  after the chair left did not grant knowledge at the council. Observing
+  scarcity before leaving led to a restriction. One earlier test mistook
+  a different official's observation for a private business decision. It
+  now checks the actor, both private audiences, choice, stock and cause.
+  164 focused checks passed.
+- fb2d07c, world 90. An initial comparison on the last day of autumn
+  found no flour shipment despite matching notices. Local use in the
+  supplying town had increased before dispatch. The published 36 could
+  no longer be spared. The shipment was blocked. That alone cannot
+  show whether the other merchant learned the cause. Keep the replacement reserve.
+  The separate comparison of 11 parts preserved exactly the same
+  proposal after an unseen withdrawal. Only the valid terms settled.
+  Changed payment, a new signer and a second posting each prevented
+  payment. A closure delayed a circular until day two, visible on a
+  resident branch at the market. The longer closure outlasted the offer.
+  The clock and replay comparison and 78 other checks passed. Opening
+  terms are starting circumstances. These checks do not demonstrate
+  voluntary bargaining or a family eating a substitute.

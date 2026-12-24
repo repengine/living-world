@@ -480,3 +480,19 @@ brings the implement. Equipment is held with supplies and occupies
 space in both directions. Returning it neither creates output nor
 counts as consuming a material. Interruption releases a direct hold.
 Property already entrusted to a carrier still has to come back.
+
+A market's daily receipts record the net amount delivered into stock after
+rent, seed and returned equipment. Contributions in the field are still
+in transit until handed back. A merchant uses these receipts and sales
+at the counter. The research kitchen schedule confers no knowledge about
+the availability of other workers. A council chair who has seen the spring
+today can use the last observation, which may have become stale.
+
+The market charter supports four-day terms. A public circular carries a
+dated copy to another market with a day of travel and a further day's
+delay at each closed crossing. Reading the desk requires presence. The
+buyer can supersede an offer without updating copies already on the road.
+An agent bringing a shipment to the landing must still have both current
+signatures, the stock, capacity and authority to charge the particular
+buyer. A private shipment is an attempted sale against the purchasing
+mandate at the landing. Ordinary notice delivery entails no shipment.

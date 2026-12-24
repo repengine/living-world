@@ -177,3 +177,10 @@ tools and identifies reusable implements. The batch accounts for
 their title in addition to the supplies consumed. The physical
 [link](../src/living_world/simulation/ways.py) constrains both
 walks and the audit of a proposed itinerary.
+
+[Directions](../src/living_world/simulation/directions.py) records local
+observations on arrival and during a visit. [Accounts](../src/living_world/domain/accounts.py)
+records net production at the point of receipt. [Tenders](../src/living_world/simulation/tenders.py)
+owns the signed register, delivery of dated copies and the active term.
+[Shipping](../src/living_world/simulation/shipping.py) binds accepted
+consignments to the signatures and consumes the remaining offer on dispatch.
