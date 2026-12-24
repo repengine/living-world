@@ -35,6 +35,7 @@ from . import (
     procurement,
     provision,
     reflection,
+    relationships,
     residence,
     shelter,
     social,
@@ -465,7 +466,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         if not completed:
             outcomes.abandon(w, t, str(exc))
         if t.agreement and t.verb == "contribute":
-            offer = social.find(w, t.actor, t.target)
+            offer = relationships.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:
                 offer.impediments[t.actor] = event
     finally:

@@ -7,7 +7,7 @@ from living_world.domain.accounts import totals, transfer
 from living_world.domain.state import DAY, Invalid, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin, social
+from living_world.simulation import clock, kin, relationships, social
 from living_world.simulation.production import withdraw
 
 
@@ -41,7 +41,7 @@ def test_aid_and_reciprocity_change_real_balances() -> None:
     assert b.obligation == 1 and b.gratitude and b.trust > 0
     assert not p.bonds[q.name].gratitude
     old = b.model_dump_json()
-    social.react(w, q.name, p.name, "aid", b.last)
+    relationships.react(w, q.name, p.name, "aid", b.last)
     assert old == b.model_dump_json()
     assert complete_activity(w, q.name, "aid", "", p.name, 1)
     assert b.obligation == 0
@@ -52,7 +52,7 @@ def test_aid_and_reciprocity_change_real_balances() -> None:
     with pytest.raises(Invalid):
         complete_activity(w, p.name, "aid", "food", "Odo", 1)
     with pytest.raises(Invalid):
-        social.react(w, p.name, q.name, "aid", w.serial + 1)
+        relationships.react(w, p.name, q.name, "aid", w.serial + 1)
     w.check()
 
 
@@ -64,7 +64,7 @@ def test_two_different_witnesses_and_no_automatic_forgiveness() -> None:
     q.traits["pride"] = 90
     source = w.emit("Bran", "damage", "Bran damaged the net.", audience=[p.name, q.name])
     for witness in [p.name, q.name]:
-        social.react(w, witness, "Bran", "harm", source)
+        relationships.react(w, witness, "Bran", "harm", source)
     assert p.bonds["Bran"].resentment < q.bonds["Bran"].resentment
     assert "Bran" not in w.people["Hale"].reputation
     complete_activity(w, p.name, "forgive", "", "Bran", 1)
@@ -291,7 +291,7 @@ def _grudge() -> World:
         event = w.emit(
             other, "quarrel", f"{other} damaged {name}'s belongings.", audience=[name, other]
         )
-        social.react(w, name, other, "harm", event)
+        relationships.react(w, name, other, "harm", event)
     wild = w.economy.land[w.towns[0]].resources["wild"]
     withdraw(wild, wild.stock)
     w.check()
@@ -368,7 +368,7 @@ def test_retraction_survives_other_recent_reports_and_reload() -> None:
         if name not in {"Ruan", "Alys", "Hale"} and w.people[name].town == w.people["Hale"].town
     ][:10]:
         source = w.emit(n, "aid", f"{n} helped Hale.", audience=[n, "Hale"])
-        social.react(w, "Hale", n, "aid", source)
+        relationships.react(w, "Hale", n, "aid", source)
     w = World.model_validate_json(w.model_dump_json())
     p = w.people["Hale"]
     assert not any(r.origin == claim for r in p.gossip)

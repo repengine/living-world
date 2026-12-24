@@ -14,6 +14,7 @@ from living_world.simulation import (
     livelihoods,
     meals,
     needs,
+    offices,
     politics,
     procurement,
     provision,
@@ -336,7 +337,7 @@ def test_funded_repairs_need_parts_a_worker_and_actual_service(kind: str) -> Non
     e.projects[key] = Waterworks(site="Square", owner="Jon", town=T, flow=8, remaining=0, source=0)
     # Nobody can be assumed to be on duty merely because there is a defect.
     quiet = w.model_copy(deep=True)
-    for n in politics.eligible(quiet, T):
+    for n in offices.eligible(quiet, T):
         if n != quiet.civic.leaders[T]:
             quiet.people[n].traits["diligence"] = 0
             quiet.people[n].hunger = 6

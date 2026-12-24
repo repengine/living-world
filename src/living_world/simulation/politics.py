@@ -6,11 +6,12 @@ from ..domain.accounts import consume, endow, transfer
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight, geography, mandates, timing
+from . import freight, geography, mandates, relationships, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
 from .decisions import Ask, disabled, weigh
+from .offices import elect, eligible, handover, local, officeholder, willing_candidate
 from .proposals import Submit
 
 VERBS = {
@@ -49,143 +50,10 @@ VERBS = {
 }
 
 
-def local(w: World, town: str) -> list[str]:
-    return [n for n in w.living() if w.people[n].town == town and n not in w.travel]
-
-
-def eligible(w: World, town: str) -> list[str]:
-    return [n for n in w.living() if capable_adult(w, town, n)]
-
-
 def fresh_evidence(w: World, witness: str, suspect: str) -> int:
     """The same incident cannot support consecutive sentences, even via a second witness."""
     incident = w.civic.suspicion.get(witness, {}).get(suspect, 0)
     return 0 if incident in w.civic.adjudicated else incident
-
-
-def _office(w: World, town: str, post: str) -> str:
-    return w.civic.leaders[town] if post == "chair" else w.economy.markets[town].delegate
-
-
-def _handover(w: World, town: str, post: str, winner: str, source: int) -> None:
-    """The public ledger stays in town. No transfer of private cash, cargo or a personal pledge."""
-    c = w.civic
-    holder = _office(w, town, post)
-    if holder == winner:
-        return
-    key = post + " " + town
-    last = c.service.get(key, 0)
-    record = c.records.get(key, "No recent report.")
-    event = w.emit(
-        winner or holder,
-        "handover",
-        f"{town} {post}. {holder or 'Vacant'} → {winner or 'vacant'}. "
-        f"The books remain in {town}. {record}",
-        town=town,
-        public=True,
-        audience=[],
-        causes=[source, last],
-    )
-    if post == "chair":
-        c.leaders[town] = winner
-    else:
-        freight.handover(w, town, winner, event)
-    c.service[key] = event
-    c.custody[key] = winner
-    if winner:
-        p = w.people[winner]
-        p.readings[key] = record
-        if key not in p.known_docs:
-            p.known_docs.append(key)
-        if p.focus:
-            p.focus.next_review = w.day
-
-
-def succession(w: World, n: str, event: int) -> None:
-    c = w.civic
-    for town in w.towns:
-        for post in ("chair", "delegate"):
-            if _office(w, town, post) == n:
-                elect(w, town, event, post)
-    for key, k in c.custody.items():
-        if k != n:
-            continue
-        if title := c.concessions.get(key):
-            c.custody[key] = ""
-            c.records[key] = f"The {title.name} has no commander. Its crew may nominate a successor."
-            title.authority = w.emit(
-                n, "vacancy", c.records[key], town=title.town, public=True, causes=[event]
-            )
-        else:
-            c.custody[key] = w.society.estates.get(n, "")
-    c.imprisoned.pop(n, None)
-    c.sentences.pop(n, None)
-    w.appeals.pop(n, None)
-
-
-def _willing(w: World, n: str, post: str) -> bool:
-    """The burden of a second office raises the threshold for accepting it."""
-    p = w.people[n]
-    other = _office(w, p.town, "chair" if post == "delegate" else "delegate")
-    burden = 25 * int(other == n) + 10 * int(p.hunger >= 3)
-    return (
-        n != w.player
-        and p.health >= 30
-        and p.traits.get("ambition", 50) + p.traits.get("diligence", 50) >= 90 + burden
-    )
-
-
-def elect(w: World, town: str, source: int, post: str = "chair", volunteer: str = "") -> None:
-    """Vacancy or successful recall. Only a self-nomination can place the player on a slate."""
-    c = w.civic
-    residents = eligible(w, town)
-    incumbent = _office(w, town, post)
-    if not residents and not incumbent:
-        # A vacant office cannot call its own election. The weekly review
-        # will try again when someone becomes eligible or moves back.
-        return
-    choices = [n for n in residents if n != incumbent and (n == volunteer or _willing(w, n, post))]
-    counts = dict.fromkeys(choices, 0)
-    if choices:
-        for n in residents:
-            if n == w.player:
-                if n == volunteer and n in choices:
-                    counts[n] += 1
-                continue
-
-            def score(k: str, n: str = n) -> int:
-                p = w.people[k]
-                b = w.people[n].bonds.get(k)
-                regard = b.trust + b.respect - b.resentment if b else 0
-                return (
-                    regard
-                    + w.people[n].reputation.get(k, 0)
-                    + 8 * p.skills.get("trade" if post == "delegate" else "service", 0)
-                    + p.traits.get("diligence", 50) // 4
-                    + min(25, p.age // 2)
-                    + int(p.home == w.people[n].home) * 6
-                )
-
-            counts[max(choices, key=score)] += 1
-    winner = max(counts, key=counts.__getitem__) if counts and max(counts.values()) else ""
-    if post == "chair":
-        c.mandate[town] = min(95, 40 + 50 * counts.get(winner, 0) // max(1, len(residents)))
-    result = (
-        f"{winner} accepts the {post} post with {counts[winner]} votes in {town}."
-        if winner
-        else f"No one takes the vacant {post} post in {town}."
-    )
-    vote = w.emit(
-        winner or incumbent,
-        "election",
-        result,
-        town=town,
-        public=True,
-        audience=[],
-        causes=[source],
-        changes=counts,
-    )
-    _handover(w, town, post, winner, vote)
 
 
 def successor(w: World, n: str) -> str:
@@ -287,7 +155,7 @@ def statements(w: World, o: Hearing, ask: Ask, *, submit: Submit) -> None:
 
     principals = {o.respondent, w.player, w.civic.custody.get(o.subject, "")}
     if o.subject == "grain":
-        principals.add(_office(w, o.town, "delegate"))
+        principals.add(officeholder(w, o.town, "delegate"))
     for n in o.informed:
         if n in principals or n in w.tasks or n in w.suspended or not entitled(w, o, n):
             continue
@@ -340,7 +208,7 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
     c = w.civic
     if not capable_adult(w, town, n):
         raise Invalid("A local adult in a position to attend must bring the claim.")
-    merchant = _office(w, town, "delegate")
+    merchant = officeholder(w, town, "delegate")
     # A direct approach can secure a voluntary order before the hearing. Public
     # motions remain available when consent was denied, missing, or withdrawn.
     if subject == "supply":
@@ -482,7 +350,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> Non
     attending = [k for k in residents if at_service(w, k, "council") and k not in w.tasks]
     review = subject in {"election", "accounts", "delegate", "complaint"}
     speaker = chair
-    conflicted = {o.person, o.respondent, o.incumbent, chair, _office(w, t, "delegate")}
+    conflicted = {o.person, o.respondent, o.incumbent, chair, officeholder(w, t, "delegate")}
     if review or speaker not in attending or speaker == w.player:
         speaker = next((k for k in attending if k != w.player and k not in conflicted), "")
     causes = [o.source, *o.evidence]
@@ -575,7 +443,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> Non
         else:
             effect = "The nomination lacks consent or support."
     elif granted and subject == "grain":
-        merchant = _office(w, t, "delegate")
+        merchant = officeholder(w, t, "delegate")
         if c.service.get("grain " + t):
             effect = "A grain order is already open."
         elif (
@@ -603,14 +471,14 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> Non
                     c.suspicion.setdefault(k, {})[suspect] = src
     elif granted and subject == "delegate":
         candidate = o.respondent
-        if o.incumbent != _office(w, t, "delegate"):
+        if o.incumbent != officeholder(w, t, "delegate"):
             effect = "The office has already changed hands. A fresh motion is needed."
         elif (
             candidate in residents
             and candidate not in opposition
-            and (candidate in support or _willing(w, candidate, "delegate"))
+            and (candidate in support or willing_candidate(w, candidate, "delegate"))
         ):
-            _handover(w, t, "delegate", candidate, vote)
+            handover(w, t, "delegate", candidate, vote)
             effect = f"{candidate} accepted the market books."
         else:
             effect = f"{candidate} has not accepted. The appointment stands."
@@ -675,7 +543,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> Non
             focus.next_review = w.day
     if subject in {"grain", "water", "accounts", "road", "purchase"}:
         key = ("delegate" if subject == "grain" else "chair") + " " + t
-        c.custody[key] = _office(w, t, "delegate" if subject == "grain" else "chair")
+        c.custody[key] = officeholder(w, t, "delegate" if subject == "grain" else "chair")
         c.records[key] = f"Day {w.day}, {subject}. {effect}"
         c.service[key] = report
 
@@ -743,7 +611,6 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
     n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
     if verb not in VERBS:
         raise Invalid("Unknown civic activity.")
-    from . import social
 
     p = w.people[n]
     t = p.town
@@ -763,7 +630,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
     } and n not in eligible(w, t):
         raise Invalid("The official is unable to act.")
     if verb == "resign":
-        if item not in {"chair", "delegate"} or _office(w, t, item) != n:
+        if item not in {"chair", "delegate"} or officeholder(w, t, item) != n:
             raise Invalid("You can resign only from an office you hold.")
         source = w.emit(n, "resignation", f"{n} resigns as {item}.", public=True)
         elect(w, t, source, item)
@@ -887,7 +754,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
             )
             if observed:
                 c.suspicion.setdefault(target, {})[n] = e
-                social.react(w, target, n, "theft", e)
+                relationships.react(w, target, n, "theft", e)
             return
         evidence = 0
         if verb == "free":
@@ -945,7 +812,7 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
     for t in w.towns:
         locals_ = local(w, t)
         for post in ("chair", "delegate"):
-            if _office(w, t, post) not in eligible(w, t):
+            if officeholder(w, t, post) not in eligible(w, t):
                 elect(w, t, c.service.get(post + " " + t, 0), post)
         chair = c.leaders[t]
         if chair not in locals_ or chair in c.imprisoned:

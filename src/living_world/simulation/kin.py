@@ -5,18 +5,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
+from ..domain.accounts import transfer
 from ..domain.presence import together as near
 from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Estate, Notice, Offer, Pregnancy, bond, remember
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
-from . import housing, lodging, migration, residence
-from .biography import milestone
+from . import housing, lodging, migration, payroll, residence
+from .biography import milestone, welcome
 from .decisions import Ask, disabled
 from .proposals import Submit
 
 if TYPE_CHECKING:
-    from ..domain.state import Person, World
+    from ..domain.state import World
 
 from ..domain.invariants import ADULT, _ancestry
 from ..domain.invariants import related as related
@@ -48,21 +49,7 @@ def _relate(w: World, child: str, parent: str, *, present: bool = True) -> None:
         p.unannounced.append(child)
     for k, v in ((c, parent), (p, child)):
         if v not in k.unannounced:
-            _welcome(k, v)
-
-
-def _welcome(p: Person, child: str) -> None:
-    b = bond(p, child)
-    b.affection = max(35, b.affection)
-    b.trust = max(25, b.trust)
-    b.familiarity = max(10, b.familiarity)
-
-
-def birth_notice(w: World, n: str, child: str) -> None:
-    p = w.people[n]
-    if child in p.unannounced:
-        p.unannounced.remove(child)
-        _welcome(p, child)
+            welcome(k, v)
 
 
 def enroll(w: World, n: str) -> None:
@@ -384,8 +371,29 @@ def _notify(w: World, n: str, names: list[str], source: int, kind: str, text: st
             )
 
 
+def inherit(w: World, n: str, heir: str) -> None:
+    e = w.economy
+    payroll.inherit(w, n, heir)
+    for pad in e.fields.values():
+        if pad.owner == n:
+            pad.owner = heir or pad.town
+    for asset in e.assets.values():
+        if asset.owner == n:
+            asset.owner = heir or asset.town
+    for home in e.homes.values():
+        if home.owner == n:
+            home.owner = heir or home.town
+        if home.delegate == n:
+            home.delegate = heir
+    for works in e.projects.values():
+        if works.owner == n:
+            works.owner = heir or works.town
+    e.spilled += e.jar.pop(n, 0)
+    e.danger.pop(n, None)
+    e.dehydrated.pop(n, None)
+
+
 def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
-    from . import economy
     from .custody import deposit
 
     p = w.people[n]
@@ -403,7 +411,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
     for creditor, due in sorted(p.debts.items()):
         repaid = min(p.coins, due)
         if repaid:
-            economy.transfer(w, n, deposit(w, p.town, creditor, source, site), "coins", repaid)
+            transfer(w, n, deposit(w, p.town, creditor, source, site), "coins", repaid)
             paid += repaid
         if due > repaid and heir and creditor != heir:
             debts = w.people[heir].debts
@@ -433,11 +441,11 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
     )
     destination = deposit(w, p.town, heir, source, site) if heir and possessed else heir
     if coin:
-        economy.transfer(w, n, destination or p.town, "coins", coin)
+        transfer(w, n, destination or p.town, "coins", coin)
     for item, units in sorted(p.inventory.items()):
         if units:
-            economy.transfer(w, n, destination or p.town + " market", item, units)
-    economy.inherit(w, n, heir)
+            transfer(w, n, destination or p.town + " market", item, units)
+    inherit(w, n, heir)
     w.society.estates[n] = heir
     result = f"{heir or p.town} succeeded to {n}'s estate with {coin} coins and {debt} unpaid debt after paying {paid}."
     if heir != destination:
@@ -501,7 +509,6 @@ def contest(w: World, n: str, k: str) -> None:
 
 
 def _probate(w: World, k: str, e: Estate) -> None:
-    from . import economy
 
     n = e.contested_by
     p, q = w.people[n], w.people[e.heir]
@@ -513,7 +520,7 @@ def _probate(w: World, k: str, e: Estate) -> None:
         else 0
     )
     if adjustment:
-        economy.transfer(w, e.heir, n, "coins", adjustment)
+        transfer(w, e.heir, n, "coins", adjustment)
     e.ruling = "adjusted" if adjustment else "upheld"
     e.resolved = milestone(
         w,
@@ -568,7 +575,7 @@ def _guardian(w: World, n: str) -> None:
 
 
 def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
-    from .politics import succession
+    from .offices import succession
 
     p = w.people[n]
     if p.died >= 0:
@@ -714,7 +721,7 @@ def patient(w: World, t: Task, *, starting: bool = False) -> None:
 
 def care(w: World, t: Task) -> None:
     """Apply a completed, jointly attended appointment."""
-    from .social import react
+    from .relationships import react
 
     patient(w, t)
     n, k, hours, charged = t.actor, t.target, t.units, t.charged

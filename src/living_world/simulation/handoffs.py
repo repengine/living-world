@@ -2,6 +2,7 @@
 
 from ..domain.state import World
 from ..domain.ties import bond, remember
+from . import relationships
 
 
 def acknowledge(
@@ -16,7 +17,7 @@ def acknowledge(
     partial: bool = False,
     earned: bool = False,
 ) -> None:
-    from . import dependents, procurement, social
+    from . import dependents, procurement
 
     if item == "food":
         book = procurement.book(w, k)
@@ -36,6 +37,6 @@ def acknowledge(
     if not partial:
         b = bond(w.people[n], k)
         b.obligation = max(0, b.obligation - 1)
-        social.react(w, k, n, "kept" if promised else "aid", event)
+        relationships.react(w, k, n, "kept" if promised else "aid", event)
     text = next(e.text for e in reversed(w.events) if e.number == event)
     remember(w.people[n], w.at, event, "gift", text, k)

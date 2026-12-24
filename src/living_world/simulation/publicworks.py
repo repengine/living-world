@@ -77,7 +77,7 @@ def commission(
     w: World, issuer: str, mandate: int, operation: str, ask: Ask, *, item: str = "", submit: Submit
 ) -> str:
 
-    from .politics import eligible
+    from .offices import eligible
 
     chair = w.people[issuer]
     town = chair.town

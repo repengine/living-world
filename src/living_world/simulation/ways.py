@@ -6,7 +6,7 @@ import re
 from typing import Literal
 
 from ..domain import Check
-from ..domain.presence import capable_adult, enough_effort, present, together
+from ..domain.presence import at_home, capable_adult, enough_effort, present, together
 from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
@@ -294,3 +294,13 @@ def arrive(w: World, t: Task) -> None:
             check=check,
             causes=[t.passes.get(k, 0)],
         )
+
+
+def roof_access(w: World, n: str, place: str) -> int:
+    home = place.removesuffix(" roof")
+    p = w.people[n]
+    if home == at_home(w, n):
+        return 0
+    if not home or home != inn(w, p.town) or p.site != w.economy.homes[home].site:
+        raise Invalid("Visit the inn to work on its roof.")
+    return authorized(w, n, "mend", home)

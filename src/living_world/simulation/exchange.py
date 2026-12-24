@@ -11,7 +11,7 @@ from . import payroll
 from .outcomes import lapse
 from .production import TASKS, can_work, plan, produce
 from .proposals import Submit
-from .social import react
+from .relationships import react
 
 
 def quote(

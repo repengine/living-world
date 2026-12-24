@@ -10,7 +10,15 @@ from living_world.domain import Invalid, accounts, development
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import ambitions, clock, exchange, livelihoods, payroll, play, social
+from living_world.simulation import (
+    ambitions,
+    clock,
+    exchange,
+    livelihoods,
+    payroll,
+    play,
+    relationships,
+)
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled, personal
 
 
@@ -169,7 +177,7 @@ def test_personal_interpretation_respects_temperament_spaced_experience_and_reco
     for _ in range(3):
         e = w.emit(k, "harm", "Hale hurt both of them.", audience=[k, p.name, q.name])
         for person in (p, q):
-            social.react(w, person.name, k, "harm", e)
+            relationships.react(w, person.name, k, "harm", e)
     assert (
         p.development.outlook[issue].feeling == "angry"
         and q.development.outlook[issue].feeling == "wary"
@@ -178,7 +186,7 @@ def test_personal_interpretation_respects_temperament_spaced_experience_and_reco
     for day in (1, 2):
         w.at = day * DAY
         e = w.emit(k, "harm", "More harm", audience=[p.name, k])
-        social.react(w, p.name, k, "harm", e)
+        relationships.react(w, p.name, k, "harm", e)
     w.at = 45 * DAY
     assert not p.development.feeling(w.day)
     assert p.development.inclination(issue, w.day) < 0 and not q.development.inclination(issue, w.day)

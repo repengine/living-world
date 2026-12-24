@@ -19,7 +19,7 @@ from living_world.domain.presence import at_home, at_service, capable_adult, tog
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
 from living_world.research.evidence import execution as execution
 from living_world.research.interventions import readiness
-from living_world.simulation import appeals, decisions, freight, kin, play, politics, water
+from living_world.simulation import appeals, decisions, freight, kin, offices, play, politics, water
 
 FAMILIES = ("shortage", "access", "project", "authority", "household", "migration")
 ARMS = ("unentered", "routine", "timely", "different", "delayed")
@@ -74,7 +74,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
         shop = town + " market"
         m = w.economy.markets[town]
 
-        for n in politics.eligible(w, town):
+        for n in offices.eligible(w, town):
             p = w.people[n]
             if at_service(w, n, "market") and w.economy.stock[shop]["grain"] < freight.grain_target(
                 w, town

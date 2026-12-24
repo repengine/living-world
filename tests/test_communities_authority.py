@@ -7,7 +7,7 @@ from living_world.domain import accounts
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, freight, kin, politics
+from living_world.simulation import appeals, clock, freight, kin, offices, politics
 
 
 def request_round(w: World) -> None:
@@ -627,7 +627,7 @@ def test_office_claim_and_objection_require_current_authority() -> None:
 def test_empty_mandate_does_not_spend_or_infer_a_player_vote() -> None:
     w = opening()
     t = w.towns[0]
-    for n in politics.local(w, t):
+    for n in offices.local(w, t):
         w.people[n].traits.update(ambition=0, diligence=0)
     w.player = "Cato"
     complete_activity(w, "Mira", "resign", "delegate", "", 1)
@@ -646,14 +646,14 @@ def test_no_electorate_cannot_record_a_weekly_ballot() -> None:
     w = opening()
     t = w.towns[0]
     w.civic.leaders[t] = ""
-    for k in politics.local(w, t):
+    for k in offices.local(w, t):
         w.civic.imprisoned[k] = 30 * DAY
     start = w.serial
-    politics.elect(w, t, 0)
+    offices.elect(w, t, 0)
     assert w.serial == start and w.civic.leaders[t] == ""
     w.civic.imprisoned.clear()
-    politics.elect(w, t, 0)
-    assert w.serial > start and w.civic.leaders[t] in politics.eligible(w, t)
+    offices.elect(w, t, 0)
+    assert w.serial > start and w.civic.leaders[t] in offices.eligible(w, t)
     w.check()
 
 

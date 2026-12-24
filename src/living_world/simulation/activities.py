@@ -16,6 +16,7 @@ from . import (
     parties,
     production,
     provision,
+    relationships,
     residence,
     social,
 )
@@ -316,7 +317,7 @@ def _terms(w: World, t: Task) -> int:
 
         return delivery(w, t, starting=True)
     if t.verb == "fulfill":
-        pledge = social.find(w, n, t.target)
+        pledge = relationships.find(w, n, t.target)
         if not pledge or not pledge.accepted or pledge.kind != "pledge" or pledge.actor != n:
             t.obstacle = "There is no accepted pledge to settle."
             return 0
@@ -335,7 +336,7 @@ def _terms(w: World, t: Task) -> int:
         t.receive(t.target, "obligation")
         return attendance.HANDOFF
     if t.verb == "contribute":
-        offer = social.find(w, n, t.target)
+        offer = relationships.find(w, n, t.target)
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
             t.obstacle = "No outstanding joint work."
             return 0
@@ -479,7 +480,7 @@ def validate(w: World, t: Task) -> None:
         social.check_pair(w, t.actor, t.target)
         social.bind_report(w, t)
     if t.agreement and t.verb in {"contribute", "fulfill"}:
-        offer = social.find(w, t.actor, t.target)
+        offer = relationships.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:
             raise Invalid("The project terms no longer apply.")
         if t.verb == "contribute":

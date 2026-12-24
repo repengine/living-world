@@ -6,7 +6,7 @@ from ..domain.accounts import available, transfer
 from ..domain.presence import together
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import attendance, politics, social, water
+from . import attendance, politics, relationships, water
 from .proposals import Submit
 
 VERBS = {"request", "answer", "delay", "explain", "refuse", "volunteer"}
@@ -333,7 +333,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
         )
         a.causes.append(src)
         _response(w, a, src, "refusal", n)
-        social.react(w, target, n, "betrayal" if n in a.pledged else "refusal", src)
+        relationships.react(w, target, n, "betrayal" if n in a.pledged else "refusal", src)
     else:
         if n in a.pledged:
             raise Invalid("Already promised.")
@@ -524,7 +524,7 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
             audience=[a.person, k] if present(w, a, k) else [a.person],
             causes=[a.source, *a.causes],
         )
-        social.react(w, a.person, k, "impeded" if explained else "betrayal", src)
+        relationships.react(w, a.person, k, "impeded" if explained else "betrayal", src)
         a.causes.append(src)
     src = w.emit(
         a.person,

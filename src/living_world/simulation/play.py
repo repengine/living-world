@@ -21,9 +21,11 @@ from . import (
     kin,
     lodging,
     occupation,
+    offices,
     politics,
     production,
     provision,
+    relationships,
     residence,
     social,
     staffing,
@@ -275,7 +277,7 @@ def _market(w: World, n: str) -> list[str]:
         notes.append(
             f"You manage {amount} grain against a reserve target of {freight.grain_target(w, town)}. {trade} {order} Use ‘reserve share’ to offer up to one meal in eight to people unable to pay, or ‘reserve hold’ to stop."
         )
-    if n in politics.eligible(w, town):
+    if n in offices.eligible(w, town):
         if n == w.civic.leaders[town]:
             notes.append("As chair you can try ‘purchase grain’ from public funds.")
         if not any(o.person == n for o in w.civic.orders):
@@ -493,7 +495,7 @@ def suggestions(w: World) -> list[str]:
             out += ["support " + o.person, "oppose " + o.person]
     town = p.town
     merchant = w.economy.markets[town].delegate == n and capable_adult(w, town, n)
-    can_ask = n in politics.eligible(w, town) and not any(o.person == n for o in w.civic.orders)
+    can_ask = n in offices.eligible(w, town) and not any(o.person == n for o in w.civic.orders)
     if "grain" in clock.outlook(w):
         if not w.civic.service.get("grain " + town):
             if merchant:
@@ -515,7 +517,7 @@ def suggestions(w: World) -> list[str]:
     spring = w.economy.land[town].resources["water"]
     low_water = at_service(w, n, "water") and spring.stock < spring.limit // 4
     if low_water and not water.priority(w, town):
-        if w.civic.leaders[town] == n and n in politics.eligible(w, town):
+        if w.civic.leaders[town] == n and n in offices.eligible(w, town):
             out.append("reserve water")
         elif can_ask:
             out.append("petition water")
@@ -586,7 +588,7 @@ def inquiry(w: World, text: str) -> str:
             return info + (f" Check supplies at {site}." if site else "")
         spring = w.economy.land[p.town].resources["water"]
         rule = "Drinking water takes priority." if water.priority(w, p.town) else "Work draws first."
-        if not water.priority(w, p.town) and p.name in politics.eligible(w, p.town):
+        if not water.priority(w, p.town) and p.name in offices.eligible(w, p.town):
             if w.civic.leaders[p.town] == p.name:
                 rule += " As chair you can try ‘reserve water’."
             elif not any(o.person == p.name for o in w.civic.orders):
@@ -1012,7 +1014,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         else:
             task.work_for = "voluntary"
         task.item = tail.partition(" ")[2].strip()
-    if mapped in {"fulfill", "contribute"} and (bid := social.find(w, n, target)):
+    if mapped in {"fulfill", "contribute"} and (bid := relationships.find(w, n, target)):
         task.agreement = bid.accepted
         if mapped == "fulfill" and count and not item:
             task.item = bid.item

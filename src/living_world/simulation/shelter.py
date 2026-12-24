@@ -6,18 +6,7 @@ from ..domain.resources import Batch
 from ..domain.state import DAY, Invalid, Task, World
 from .production import can_work, learn
 from .proposals import Submit
-
-
-def roof_access(w: World, n: str, place: str) -> int:
-    from .ways import authorized, inn
-
-    home = place.removesuffix(" roof")
-    p = w.people[n]
-    if home == at_home(w, n):
-        return 0
-    if not home or home != inn(w, p.town) or p.site != w.economy.homes[home].site:
-        raise Invalid("Visit the inn to work on its roof.")
-    return authorized(w, n, "mend", home)
+from .ways import roof_access
 
 
 def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> None:

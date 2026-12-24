@@ -8,7 +8,7 @@ from ..domain.resources import Access, Batch, Home, MarketVisit
 from ..domain.state import DAY, Invalid, World
 from . import needs, payroll, production, survival, water
 from .exchange import spot
-from .social import react
+from .relationships import react
 from .sources import depart as depart
 
 

@@ -20,6 +20,7 @@ from living_world.simulation import (
     play,
     politics,
     reflection,
+    relationships,
     social,
 )
 from living_world.simulation.decisions import disabled
@@ -215,7 +216,7 @@ def test_an_earlier_betrayal_is_recalled_without_a_topic_and_changes_an_offer() 
     p = w.people[n]
     p.traits.update(pride=95, sociability=5)
     src = w.emit(k, "unkept word", "Ruan did not bring the promised food.", audience=[n, k])
-    social.react(w, n, k, "betrayal", src)
+    relationships.react(w, n, k, "betrayal", src)
     original = p.concerns[k]
     for i in range(24):
         e = w.emit(n, "written", f"Unrelated observation {i}.")
@@ -230,7 +231,7 @@ def test_an_earlier_betrayal_is_recalled_without_a_topic_and_changes_an_offer() 
     assert src in r.causes and not r.audience and r.at >= 7 * DAY
     assert reflection.reserve(w, n, k) == 30
     complete_activity(w, k, "project", "gather", n, 1)
-    offer = social.find(w, k, n)
+    offer = relationships.find(w, k, n)
     assert offer
     b = w.people[n].bonds[k]
     b.trust = b.resentment
@@ -333,10 +334,10 @@ def test_reconciliation_at_a_distance_does_not_invent_an_encounter() -> None:
         w.at = i * DAY
         reason = "harm" if not i else "aid"
         src = w.emit(k, reason, "An encounter", audience=[k, p.name])
-        social.react(w, p.name, k, reason, src)
+        relationships.react(w, p.name, k, reason, src)
         if i:
             src = w.emit(k, "care", "Food shared", audience=[k, p.name])
-            social.react(w, p.name, k, "care", src)
+            relationships.react(w, p.name, k, "care", src)
     c = p.concerns[k]
     assert not p.bonds[k].resentment
     w.people[k].town = w.towns[1]

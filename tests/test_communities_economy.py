@@ -542,11 +542,11 @@ def test_estate_transfers_unpaid_work_and_cancels_self_claims() -> None:
     payroll.claim(w, "Jon", "Vera", 1)
     payroll.claim(w, "Jon", "Ruan", 2)
     payroll.claim(w, "Vera", "Jon", 3)
-    economy.inherit(w, "Jon", "Vera")
+    kin.inherit(w, "Jon", "Vera")
     assert e.arrears[SHOP] == {"Vera": 4}
     assert e.arrears["Vera"] == {"Ruan": 2}
     assert e.lapsed == {"Jon": 3, "Vera": 1}
-    economy.inherit(w, "Vera", "")
+    kin.inherit(w, "Vera", "")
     assert not w.people["Vera"].arrears and not w.people["Ruan"].arrears
     check_economy(w)
 

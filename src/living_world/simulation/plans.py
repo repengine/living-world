@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import freight, mandates, politics, production, staffing
+from . import freight, mandates, offices, politics, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
 from .production import TRIALS, trade
 from .proposals import Submit
@@ -103,7 +103,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
             candidates = [
                 k
                 for k in p.contacts
-                if k in politics.local(w, p.town) and k != n and w.people[k].age >= 18
+                if k in offices.local(w, p.town) and k != n and w.people[k].age >= 18
             ]
             if candidates:
                 k = min(candidates, key=lambda k: p.reputation.get(k, 0))
@@ -113,7 +113,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         for k in w.civic.suspicion.get(n, {}):
             if (
                 k != n
-                and k in politics.local(w, p.town)
+                and k in offices.local(w, p.town)
                 and k not in w.civic.imprisoned
                 and politics.fresh_evidence(w, n, k)
                 and not any(

@@ -1,7 +1,7 @@
 """Record shared life events for the people who experienced them."""
 
-from ..domain.state import World
-from ..domain.ties import remember
+from ..domain.state import Person, World
+from ..domain.ties import bond, remember
 
 
 def milestone(
@@ -27,3 +27,17 @@ def milestone(
     for k in w.events[-1].audience:
         remember(w.people[k], w.at, event, kind, text, other if k == n else n, milestone=True)
     return event
+
+
+def welcome(p: Person, child: str) -> None:
+    b = bond(p, child)
+    b.affection = max(35, b.affection)
+    b.trust = max(25, b.trust)
+    b.familiarity = max(10, b.familiarity)
+
+
+def birth_notice(w: World, n: str, child: str) -> None:
+    p = w.people[n]
+    if child in p.unannounced:
+        p.unannounced.remove(child)
+        welcome(p, child)

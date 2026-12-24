@@ -11,7 +11,7 @@ from ..domain.presence import at_service, together
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import kin, production
+from . import biography, production
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -294,7 +294,7 @@ def deliver(w: World) -> None:
             if m.kind == "inheritance" and w.society.estates.get(m.subject) == k:
                 p.formation = p.estate_source = m.source
             if m.kind == "birth":
-                kin.birth_notice(w, k, m.subject)
+                biography.birth_notice(w, k, m.subject)
             if m.kind == "death":
                 if k != w.player:
                     development.interpret(

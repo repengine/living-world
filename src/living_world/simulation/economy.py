@@ -19,28 +19,6 @@ from .water import water_options as water_options
 from .water import water_view as water_view
 
 
-def inherit(w: World, n: str, heir: str) -> None:
-    e = w.economy
-    payroll.inherit(w, n, heir)
-    for pad in e.fields.values():
-        if pad.owner == n:
-            pad.owner = heir or pad.town
-    for asset in e.assets.values():
-        if asset.owner == n:
-            asset.owner = heir or asset.town
-    for home in e.homes.values():
-        if home.owner == n:
-            home.owner = heir or home.town
-        if home.delegate == n:
-            home.delegate = heir
-    for works in e.projects.values():
-        if works.owner == n:
-            works.owner = heir or works.town
-    e.spilled += e.jar.pop(n, 0)
-    e.danger.pop(n, None)
-    e.dehydrated.pop(n, None)
-
-
 def initialize(w: World) -> None:
     e = w.economy
     if e.opening:

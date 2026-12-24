@@ -6,7 +6,7 @@ from ..domain.accounts import transfer
 from ..domain.presence import present, together
 from ..domain.state import Expedition, H, Invalid, Stop, Task, World, draw
 from ..mechanics import attempt
-from . import journeys, parties, passage
+from . import journeys, parties, passage, relationships
 from .mandates import member
 from .proposals import Submit
 
@@ -187,7 +187,7 @@ def _road(w: World, a: Expedition, *, submit: Submit) -> None:
 
 
 def _exchange(w: World, a: Expedition, *, submit: Submit) -> None:
-    from . import kin, social
+    from . import kin
 
     raid = a.objective == "raid"
     place = a.opponent if a.phase in {"march", "engaged"} else a.town
@@ -325,7 +325,7 @@ def _exchange(w: World, a: Expedition, *, submit: Submit) -> None:
     if danger:
         a.warned[k] = a.cause
     if hurt:
-        social.react(w, k, n, "harm", a.cause)
+        relationships.react(w, k, n, "harm", a.cause)
     if not y.health:
         kin.death(w, k, "wounds", cause=a.cause)
         a.withdrawn.append(k)

@@ -81,7 +81,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
 
 def lesson(w: World, t: Task) -> None:
     """Resolve a particular hour of practice together. Progress needs genuine novelty."""
-    from .social import react
+    from .relationships import react
 
     check(w, t)
     if t.elapsed + w.at - t.started != H or t.due != w.at:

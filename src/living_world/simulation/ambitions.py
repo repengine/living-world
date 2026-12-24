@@ -343,7 +343,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
 def contact(w: World, n: str, *, submit: Submit) -> None:
     """Renew a particular attachment. A sent message alone does not satisfy the wish."""
 
-    from .social import find
+    from .relationships import find
 
     p = w.people[n]
     a = p.development.active("companionship")
