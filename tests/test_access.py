@@ -6,7 +6,7 @@ import pytest
 from operations import serve
 
 from living_world.application.journal import Ledger
-from living_world.domain import accounts
+from living_world.domain import accounts, rations
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
@@ -16,7 +16,6 @@ from living_world.simulation import (
     households,
     livelihoods,
     meals,
-    needs,
     offices,
     politics,
     procurement,
@@ -451,8 +450,9 @@ def test_shortage_uses_the_recorded_requirement_and_prior_intake(
     def daily_requirement(world: World, person: str) -> int:
         return 4
 
-    monkeypatch.setattr(needs, "requirement", daily_requirement)
-    assert needs.need(w, "Luz") == 4 - prior
+    monkeypatch.setattr(rations, "requirement", daily_requirement)
+    assert rations.remaining(w, "Luz") == 4 - prior
+    assert rations.need(w, "Luz") == 4 - prior
     procurement.rounds(w, submit=clock.begin)
     provision.nourish(w, "Luz")
     report = w.economy.exposures["Luz"]

@@ -1,11 +1,11 @@
 """Daily evidence at the person and town scale. Research records are not public facts."""
 
-from ..domain import development
+from ..domain import development, rations
 from ..domain.accounts import increase
 from ..domain.presence import can_work
 from ..domain.resources import Access, Exposure, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import kitchen, mandates, needs, sources, timing, water
+from . import kitchen, mandates, sources, timing, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -112,7 +112,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
             for step in planned
             if step.finish + H + 60 * timing.MINUTES["eat"] <= deadline
         ),
-        intended=sum(e.rations.get(n, needs.requirement(w, n)) for n in names),
+        intended=sum(e.rations.get(n, rations.requirement(w, n)) for n in names),
         carried=sum(p.inventory.get("food", 0) for p in people),
         day=w.day,
         population=len(people),

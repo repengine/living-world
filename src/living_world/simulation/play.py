@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..domain import rations
 from ..domain.accounts import endow
 from ..domain.agreements import open_business
 from ..domain.judgments import accounts_heard
@@ -583,9 +584,9 @@ def suggestions(w: World) -> list[str]:
     from . import meals, needs
 
     for k in nearby(w):
-        if needs.assisted(w, k) and (qty := needs.remaining(w, k)):
+        if needs.assisted(w, k) and (qty := rations.remaining(w, k)):
             out.append(f"feed {qty} food {k}")
-    if p.labor and (short := needs.need(w, n)):
+    if p.labor and (short := rations.need(w, n)):
         if (
             at_service(w, n, "market")
             and w.economy.owed(p.town + " market", n) >= w.economy.markets[p.town].prices["food"]

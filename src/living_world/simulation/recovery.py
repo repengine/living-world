@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from ..domain import rations
 from ..domain.accounts import increase
 from ..domain.recovery import Recovery, SleepSearch
 from ..domain.state import DAY, H, Invalid, Task, World
-from . import accommodation, attendance, needs, refuge, shelter, sources, timing
+from . import accommodation, attendance, refuge, shelter, sources, timing
 from .proposals import Submit
 
 
@@ -144,10 +145,12 @@ def deadline(w: World, n: str) -> int:
     if hours < timing.DRINKS[0]:
         before = w.day * DAY + timing.DRINKS[0] * H
     before = attendance.free_until(w, n, before)
-    if needs.remaining(w, n):
+    if rations.remaining(w, n):
         # A packed meal leaves a choice of sittings. A missing one may still need
         # several attempts to acquire. Keep the next opportunity for that case.
-        for serving in timing.sittings(attendance.HANDOFF) if needs.need(w, n) else [timing.LAST_MEAL]:
+        for serving in (
+            timing.sittings(attendance.HANDOFF) if rations.need(w, n) else [timing.LAST_MEAL]
+        ):
             if serving > w.at % DAY:
                 before = min(before, w.day * DAY + serving)
                 break
@@ -188,7 +191,7 @@ def consider(w: World, *, submit: Submit) -> None:
         # Count time to collect water and seek a meal from personal stocks,
         # never infer a successful purchase or an open shop.
         fetching = not w.economy.drink_credit.get(n) and not sources.stored(w, n)
-        busy = int(fetching) + int(bool(needs.need(w, n)))
+        busy = int(fetching) + int(bool(rations.need(w, n)))
         if not morning:
             # The next chance to stop may come too late after a long shift.
             pressure = int(weary) + int(recovering)
@@ -239,7 +242,7 @@ def choose(w: World, n: str, search: SleepSearch, source: int, *, submit: Submit
     p = w.people[n]
     unit = "hour" if hours == 1 else "hours"
     fetching = not w.economy.drink_credit.get(n) and not sources.stored(w, n)
-    busy = int(fetching) + int(bool(needs.need(w, n)))
+    busy = int(fetching) + int(bool(rations.need(w, n)))
     choice = w.emit(
         n,
         "rest decision",

@@ -1,5 +1,6 @@
 """A traveler's proposal to obtain supplies before an agreed departure."""
 
+from ..domain import rations
 from ..domain.presence import at_service, present
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..domain.ties import Lodging
@@ -67,8 +68,8 @@ def depart(w: World, proposal: Task, invitation: Lodging | None = None, *, submi
         "prepare for departure",
         stops,
         value=value,
-        alternatives=needs.need(w, n)
-        * int(required > 0 and p.coins < required + needs.requirement(w, n)),
+        alternatives=rations.need(w, n)
+        * int(required > 0 and p.coins < required + rations.requirement(w, n)),
         decision=proposal.cause,
         due=invitation.expires * DAY if invitation else 0,
         reason=(

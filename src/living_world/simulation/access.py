@@ -1,9 +1,9 @@
 """Observed access to food and the outcomes of care, independent of purchasing policy."""
 
+from ..domain import rations
 from ..domain.presence import ADULT, at_service, can_address, can_work, together
 from ..domain.resources import Access, MarketVisit
 from ..domain.state import DAY, CarePlan, Invalid, MealReport, World
-from . import needs
 
 
 def observe_stall(w: World, n: str, record: Access) -> None:
@@ -91,7 +91,7 @@ def report(w: World, c: CarePlan, source: int) -> None:
         source=source,
         at=w.at,
         hunger=w.people[c.ward].hunger,
-        missing=c.missed if c.settled else needs.need(w, c.ward),
+        missing=c.missed if c.settled else rations.need(w, c.ward),
         received=c.delivered,
         consumed=c.eaten if c.settled else w.economy.eaten.get(c.ward, 0),
     )
@@ -102,7 +102,7 @@ def check_in(w: World, c: CarePlan, *, cause: int = 0) -> int:
     if active(w, c.ward) is not c or not contact(w, c):
         return 0
     n = c.ward
-    short = needs.need(w, n)
+    short = rations.need(w, n)
     consumed = w.economy.eaten.get(n, 0)
     old = c.report
     if old and (old.missing, old.received, old.consumed) == (short, c.delivered, consumed):

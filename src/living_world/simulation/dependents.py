@@ -1,6 +1,6 @@
 """Caregivers observe a ward's circumstances, choose a remedy and see what actually arrived."""
 
-from ..domain import Invalid
+from ..domain import Invalid, rations
 from ..domain.accounts import available
 from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_work
@@ -15,7 +15,6 @@ from . import (
     kin,
     meals,
     migration,
-    needs,
     support,
     visits,
 )
@@ -32,7 +31,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, errands.Offer]
 
 
 def surplus(w: World, n: str) -> int:
-    return max(0, available(w, n, "food") - (needs.remaining(w, n) if w.people[n].hunger else 0))
+    return max(0, available(w, n, "food") - (rations.remaining(w, n) if w.people[n].hunger else 0))
 
 
 def concern_for(w: World, guardian: str, shortage: int) -> int:
@@ -172,7 +171,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, after: int = 0, submit: Subm
                 routine=True,
                 verb="provide" if choice == "provide" else "redeem",
                 item="food",
-                units=min(c.short, needs.need(w, n)),
+                units=min(c.short, rations.need(w, n)),
                 target=n,
                 cause=c.decision,
                 agreement=c.decision,
@@ -189,7 +188,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, after: int = 0, submit: Subm
                 verb="seek meals",
                 item="food",
                 target=n,
-                units=needs.need(w, n),
+                units=rations.need(w, n),
                 cause=c.decision,
                 agreement=c.decision,
             ),
@@ -208,7 +207,7 @@ def check_request(w: World, t: Task) -> CarePlan:
         or t.target == w.player
         or t.target in w.appeals
         or t.item != "food"
-        or t.units > needs.need(w, t.target)
+        or t.units > rations.need(w, t.target)
     ):
         raise Invalid("The earlier care arrangement is unavailable.")
     return c

@@ -1,12 +1,13 @@
 """A witness can promise help, then reconsider how to supply it when the time comes."""
 
+from ..domain import rations
 from ..domain.accounts import available, free_jar, room
 from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_address, can_answer
 from ..domain.requests import Terms
 from ..domain.resources import JAR
 from ..domain.state import Appeal, H, Invalid, Meeting, Task, World
-from . import attendance, directions, errands, journeys, needs, outreach, request_news, water
+from . import attendance, directions, errands, journeys, outreach, request_news, water
 from .proposals import Submit
 
 KEEP_TIME = 50
@@ -23,7 +24,7 @@ def interest(w: World, a: Terms, n: str) -> int:
 
 
 def reserve(w: World, n: str, item: str) -> int:
-    return {"food": needs.remaining(w, n), "coins": 8}.get(item, 0)
+    return {"food": rations.remaining(w, n), "coins": 8}.get(item, 0)
 
 
 def direct_supply(w: World, a: Terms, n: str, *, keep: int = 0) -> tuple[int, int]:

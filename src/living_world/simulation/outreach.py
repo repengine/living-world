@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ..domain import rations
 from ..domain.judgments import grounds
 from ..domain.presence import can_address, present
 from ..domain.state import Appeal, Invalid, Task, World, timestamp
@@ -142,7 +143,7 @@ def _shortfall(w: World, a: Appeal) -> int:
             return min(a.amount, c.report.missing)
         return a.amount
     if a.contingent and a.item == "food":
-        return min(a.amount, needs.need(w, a.person))
+        return min(a.amount, rations.need(w, a.person))
     return needs.shortage(w, a.author, a.item, a.amount)
 
 

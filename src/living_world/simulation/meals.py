@@ -1,11 +1,11 @@
 """Material alternatives before settlement, when the worker still has time to act."""
 
-from ..domain import Invalid
+from ..domain import Invalid, rations
 from ..domain.accounts import increase, transfer
 from ..domain.presence import at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
-from . import access, mandates, methods, needs, production
+from . import access, mandates, methods, production
 from .handoffs import acknowledge
 from .proposals import Submit
 
@@ -15,7 +15,7 @@ def forecast(w: World, n: str) -> int:
     person = w.people[n]
     town = person.town
     market = w.economy.markets[town]
-    short = needs.need(w, n)
+    short = rations.need(w, n)
     if not at_service(w, n, "market") or not can_work(w, n):
         return short
     affordable = min(w.economy.stock[town + " market"]["food"], person.coins // market.prices["food"])
@@ -200,5 +200,5 @@ def finish(w: World, t: Task) -> None:
 
 def evening(w: World, *, submit: Submit) -> None:
     for n in w.living():
-        if n != w.player and n not in w.travel and needs.need(w, n):
+        if n != w.player and n not in w.travel and rations.need(w, n):
             prepare(w, n, submit=submit)

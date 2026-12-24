@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ..domain import rations
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Release
@@ -136,7 +137,7 @@ def bind(w: World, t: Task) -> int:
         and not w.manages_needs(n)
     ):
         raise Invalid("Request food for yourself at the market.")
-    missing = needs.need(w, n) - dining.entitlement(w, n)
+    missing = rations.need(w, n) - dining.entitlement(w, n)
     if missing <= 0:
         raise Invalid("You already have your meals for today.")
     town = t.town
@@ -199,7 +200,7 @@ def validate(w: World, t: Task) -> None:
         or not t.valid_release(w.serial)
         or r.day != w.day
         or not at_service(w, n, "market")
-        or needs.need(w, n) < t.units
+        or rations.need(w, n) < t.units
         or t.routine
         and not w.manages_needs(n)
         or available(w, town + " market", "food") < t.units
@@ -288,13 +289,13 @@ def pickup(w: World, t: Task) -> None:
 def _short(w: World, n: str) -> int:
     if (
         at_service(w, n, "market")
-        or not needs.need(w, n)
+        or not rations.need(w, n)
         or not dining.ready(w, n, before=attendance.HANDOFF)
         or needs.assisted(w, n)
         or any(s.item == "food" for s in attendance.expected(w, n).values())
     ):
         return 0
-    return max(0, needs.need(w, n) - dining.entitlement(w, n))
+    return max(0, rations.need(w, n) - dining.entitlement(w, n))
 
 
 def _company(w: World) -> dict[str, dict[str, int]]:
@@ -376,7 +377,7 @@ def rounds(w: World, names: list[str], *, submit: Submit) -> None:
     for n in names:
         if not dining.ready(w, n, before=attendance.HANDOFF):
             continue
-        missing = needs.need(w, n) - shares.get(n, 0)
+        missing = rations.need(w, n) - shares.get(n, 0)
         if missing <= 0:
             continue
         if not at_service(w, n, "market"):

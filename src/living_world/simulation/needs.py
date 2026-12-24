@@ -1,9 +1,7 @@
 """Personal intake, shortfalls and the value of seeking supplies."""
 
+from ..domain import rations
 from ..domain.accounts import available, free_jar
-from ..domain.rations import need as need
-from ..domain.rations import remaining as remaining
-from ..domain.rations import requirement as requirement
 from ..domain.requests import witnessed_intake
 from ..domain.state import Need, World
 from . import households, prices, sources
@@ -44,7 +42,7 @@ def need_to_travel(w: World, n: str, topic: Need) -> int:
         if e.drink_credit.get(n) or sources.stored(w, n):
             return 0
         return drink_value(w, n)
-    short = need(w, n)
+    short = rations.need(w, n)
     if short:
         short -= households.prospect(w, n)
     return provision_value(w, n, short)
@@ -62,7 +60,7 @@ def home_value(w: World, n: str) -> int:
 def satisfied(w: World, n: str, item: str) -> bool:
     if item == "water":
         return bool(w.economy.drink_credit.get(n))
-    return item == "food" and w.economy.eaten.get(n, 0) >= requirement(w, n)
+    return item == "food" and w.economy.eaten.get(n, 0) >= rations.requirement(w, n)
 
 
 def intake(w: World, n: str, item: str, provider: str, event: int) -> None:

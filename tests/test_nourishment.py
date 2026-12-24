@@ -6,10 +6,10 @@ import pytest
 from settlements import household
 
 from living_world.application.journal import Ledger
-from living_world.domain import Invalid, accounts
+from living_world.domain import Invalid, accounts, rations
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, needs, play, timing
+from living_world.simulation import activities, clock, play, timing
 
 
 def missed_breakfast() -> World:
@@ -57,7 +57,7 @@ def test_independent_second_carer_changes_only_the_still_open_work(tmp_path: Pat
         assert any(e.kind == "declined" and e.actor == n for e in db.history("morning"))
     if helping:
         assert start.tasks[n].attending == "feed" and start.tasks[k].holds == {k: {"food": 2}}
-        assert not needs.need(start, n) and needs.remaining(start, n) == 2
+        assert not rations.need(start, n) and rations.remaining(start, n) == 2
         assert not step(4 * H + 899).economy.eaten.get(n)
     else:
         assert n not in start.tasks

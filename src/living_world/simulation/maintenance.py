@@ -1,5 +1,6 @@
 """A household member observes damage, looks for supplies and judges the actual offers."""
 
+from ..domain import rations
 from ..domain.presence import at_home, at_service, can_work
 from ..domain.state import DAY, Invalid, Task, World
 from ..domain.ways import RepairNeed
@@ -45,7 +46,7 @@ def _notice(w: World, n: str, item: str, who: str) -> RepairNeed:
 
 def _spare(w: World, n: str) -> int:
     """Retain the means of buying the meals still missing from personal stores."""
-    return w.people[n].coins - needs.need(w, n) * prices.estimate(w, n, "food")
+    return w.people[n].coins - rations.need(w, n) * prices.estimate(w, n, "food")
 
 
 def _offer(w: World, n: str, damage: RepairNeed) -> Task | None:

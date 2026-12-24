@@ -1,8 +1,9 @@
 """Who can offer personal care, and what giving it would cost that person."""
 
+from ..domain import rations
 from ..domain.presence import ADULT, can_address, enough_effort
 from ..domain.state import DAY, World
-from . import access, attendance, needs
+from . import access, attendance
 
 
 def supervisor(w: World, n: str, ward: str) -> bool:
@@ -48,7 +49,7 @@ def judgment(
         concern += 50
     if urgent:
         concern += 20
-    spare = max(0, p.inventory.get("food", 0) - needs.remaining(w, n))
+    spare = max(0, p.inventory.get("food", 0) - rations.remaining(w, n))
     burden = 80 + 10 * p.hunger + 8 * p.thirst + max(0, 50 - p.health)
     burden += 15 * max(0, food - spare) + opportunity
     if effort and effort >= p.labor:

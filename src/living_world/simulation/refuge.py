@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ..domain import rations
 from ..domain.presence import capable_adult
 from ..domain.recovery import SleepSearch
 from ..domain.state import H, Invalid, Stop, Task, World
@@ -49,7 +50,7 @@ def _weigh(
             return None
         k = notice.offer.host
         price = notice.offer.fee
-        spare = p.coins - needs.need(w, n) * max(1, prices.estimate(w, n, "food"))
+        spare = p.coins - rations.need(w, n) * max(1, prices.estimate(w, n, "food"))
         if k == n or price > spare or not attendance.welcomes(w, n, k):
             return None
         # Compare the fraction of discretionary money spent with an hour of sound sleep.

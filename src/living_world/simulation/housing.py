@@ -1,12 +1,13 @@
 """Invitation authority, actual capacity and the end of a lodging agreement."""
 
+from ..domain import rations
 from ..domain.invariants import related
 from ..domain.presence import ADULT, capable_adult, present, together
 from ..domain.resources import Asset, Home
 from ..domain.state import Invalid, World
 from ..domain.ties import Lodging
 from ..domain.ways import Move, Party
-from . import accommodation, needs, postage
+from . import accommodation, postage
 from .biography import milestone
 
 
@@ -46,7 +47,9 @@ def accepts(w: World, k: str, n: str, *, continuing: bool = False) -> bool:
     kinship = 20 if related(w, k, n) or q.partner == n else 0
 
     pressure = (
-        q.thirst * 12 + q.hunger * 6 + max(0, needs.requirement(w, k) - q.inventory.get("food", 0)) * 4
+        q.thirst * 12
+        + q.hunger * 6
+        + max(0, rations.requirement(w, k) - q.inventory.get("food", 0)) * 4
     )
     return bool(
         adult(w, k, continuing=continuing)

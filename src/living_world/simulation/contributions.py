@@ -1,9 +1,10 @@
 """A member decides what to set aside after inspecting the actual household stores."""
 
+from ..domain import rations
 from ..domain.accounts import available
 from ..domain.presence import ADULT, at_home, at_service, can_work
 from ..domain.state import DAY, Invalid, Revisit, Stop, Task, World
-from . import agenda, households, itineraries, journeys, needs, timing, visits
+from . import agenda, households, itineraries, journeys, timing, visits
 from .proposals import Submit
 
 
@@ -33,7 +34,7 @@ def _offers(w: World, n: str) -> dict[str, tuple[Task, int]]:
         supplies = available(w, purse, "food") + households.pending(w, purse, "food")
         # One meal per member in addition to the protected pantry reserve.
         gap = max(0, h.reserve + count - supplies)
-        surplus = available(w, n, "food") - needs.requirement(w, n) * 2
+        surplus = available(w, n, "food") - rations.requirement(w, n) * 2
         qty = min(surplus, gap, households.free_space(w, label))
         if qty > 0:
             choices["share food"] = (
@@ -44,7 +45,7 @@ def _offers(w: World, n: str) -> dict[str, tuple[Task, int]]:
             short = max(0, due + count - balance - promised)
     # Current hunger, outstanding debts and keeping a personal reserve matter
     # even if another resident would like this member to pay.
-    qty = min(short, max(0, p.coins - needs.need(w, n) - sum(p.debts.values())))
+    qty = min(short, max(0, p.coins - rations.need(w, n) - sum(p.debts.values())))
     if qty:
         rent = due > balance + promised and n == h.tenant
         value = p.traits.get("honesty", 50) + due if rent else willing
@@ -114,7 +115,7 @@ def consider(w: World, n: str, *, arrival: int = 0, submit: Submit) -> None:
         loss = calendar.displaced(future)
         sources.update(loss.sources)
         if t.item == "coins":
-            value -= max(0, needs.requirement(w, n) * 2 + t.units - p.coins) * 8
+            value -= max(0, rations.requirement(w, n) * 2 + t.units - p.coins) * 8
         scores[key] = value - loss.value
         if loss.forgone:
             reasons.append(f"To {key} might mean missing {' and '.join(loss.forgone)}.")

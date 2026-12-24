@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from ..domain import rations
 from ..domain.accounts import increase
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Batch
 from ..domain.state import World
-from . import needs, payroll, production, survival, water
+from . import payroll, production, survival, water
 from .access import ledger, settle
 
 
@@ -84,7 +85,7 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
     for n in names:
         book = e.access.pop(n) if n in e.access else ledger(w, n)
         book.willing = w.manages_needs(n)
-        base = needs.requirement(w, n)
+        base = rations.requirement(w, n)
         aim = e.rations.get(n, base)
         consumed = e.eaten.pop(n, 0)
         drank = e.drink_credit.pop(n, 0)

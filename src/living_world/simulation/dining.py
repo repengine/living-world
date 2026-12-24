@@ -1,5 +1,6 @@
 """An available meal needs the diner's time and particular, reachable portions."""
 
+from ..domain import rations
 from ..domain.accounts import available, consume, increase
 from ..domain.presence import can_address, present
 from ..domain.state import DAY, Invalid, Task, World
@@ -19,7 +20,7 @@ def ready(w: World, n: str, *, before: int = 0) -> bool:
         and n not in w.journeys
         and n not in w.civic.imprisoned
         and present(w, n, w.people[n].town)
-        and needs.remaining(w, n) > 0
+        and rations.remaining(w, n) > 0
     )
 
 
@@ -28,7 +29,7 @@ def shares(w: World, names: list[str]) -> dict[str, int]:
     labels = {households.table(w, n) for n in names}
     labels.discard("")
     offered = households.meal_shares(
-        w, {n: needs.need(w, n) for n, p in w.people.items() if p.home in labels and ready(w, n)}
+        w, {n: rations.need(w, n) for n, p in w.people.items() if p.home in labels and ready(w, n)}
     )
     selected = set(names)
     return {k: qty for k, qty in offered.items() if k in selected}
@@ -39,7 +40,7 @@ def entitlement(w: World, n: str) -> int:
     label = households.table(w, n)
     if not label:
         return 0
-    requests = {k: needs.need(w, k) for k in households.members(w, label) if k == n or ready(w, k)}
+    requests = {k: rations.need(w, k) for k in households.members(w, label) if k == n or ready(w, k)}
     return households.meal_shares(w, requests).get(n, 0)
 
 
@@ -98,7 +99,9 @@ def validate(w: World, t: Task) -> None:
         verify_help(w, t)
     elif needs.assisted(w, n):
         raise Invalid("You need someone to help you eat.")
-    if (t.routine or t.verb == "feed") and (not w.manages_needs(n) or needs.remaining(w, n) < t.units):
+    if (t.routine or t.verb == "feed") and (
+        not w.manages_needs(n) or rations.remaining(w, n) < t.units
+    ):
         raise Invalid("That meal is no longer requested.")
     if not t.valid_serving():
         raise Invalid("That serving does not match the requested meal.")
@@ -158,7 +161,7 @@ def assist(w: World, n: str, meal: int, *, submit: Submit) -> None:
     urgent = bool(p.hunger or p.danger_since >= 0)
     if not urgent and any(x.item == "food" for x in attendance.expected(w, n).values()):
         return
-    needed = needs.remaining(w, n)
+    needed = rations.remaining(w, n)
     for k in support.household(w, n):
         if not support.available(w, k, n, DURATION):
             continue
@@ -215,7 +218,7 @@ def seat(w: World, names: list[str], *, submit: Submit) -> None:
     for n in sorted(queue, key=lambda k: not needs.assisted(w, k)):
         if not ready(w, n):
             continue
-        qty = min(needs.remaining(w, n), available(w, n, "food") + offered.get(n, 0))
+        qty = min(rations.remaining(w, n), available(w, n, "food") + offered.get(n, 0))
         if needs.assisted(w, n):
             assist(w, n, qty, submit=submit)
             continue

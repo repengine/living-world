@@ -1,5 +1,6 @@
 """Personal reviews triggered by arrival, a missed round or an appointment."""
 
+from ..domain import rations
 from ..domain.presence import at_service, can_work, present, witness
 from ..domain.state import DAY, Appointment, H, Meeting, Need, Revisit, Stop, World
 from . import (
@@ -106,7 +107,7 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     try:
         if at_service(w, n, "market") and can_work(w, n):
             if care:
-                missing = needs.need(w, n)
+                missing = rations.need(w, n)
                 if missing and (task := procurement.personal(w, n, missing, False)):
                     task.decision = source
                     journeys.with_return(w, task, "collect provisions", household=True, submit=submit)
@@ -330,7 +331,7 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             continue
         if q.waiting_for:
             missed[n] = q.waiting_for
-        short = needs.need(w, n)
+        short = rations.need(w, n)
         if q.topic == "food" and not short:
             continue
         prior = w.cause

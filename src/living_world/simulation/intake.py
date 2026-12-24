@@ -1,5 +1,6 @@
 """Personal intake and time left to act. A known route is no promise of stock."""
 
+from ..domain import rations
 from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, H, Invalid, Stop, World, timestamp
 from . import attendance, dining, directions, exchange, itineraries, needs, parties, sources, timing
@@ -8,7 +9,7 @@ from . import attendance, dining, directions, exchange, itineraries, needs, part
 def remaining(w: World, n: str) -> tuple[int, int]:
     """Intended rations may differ from what a person needs for the day."""
     return (
-        max(0, needs.requirement(w, n) - w.economy.eaten.get(n, 0)),
+        max(0, rations.requirement(w, n) - w.economy.eaten.get(n, 0)),
         int(not w.economy.drink_credit.get(n)),
     )
 
@@ -27,7 +28,7 @@ def report(w: World, n: str) -> str:
     ate = e.eaten.get(n, 0)
     drank = e.drink_credit.get(n, 0)
     lines = [
-        f"You have eaten {ate} of today's {needs.requirement(w, n)} portions.",
+        f"You have eaten {ate} of today's {rations.requirement(w, n)} portions.",
         "You have had water today." if drank else "You have yet to drink today.",
     ]
     last = e.exposures.get(n)
@@ -103,7 +104,7 @@ def remedies(w: World, n: str) -> list[str]:
                 advice.append(
                     f"Try ‘{request}’ and eat what you receive. Allow {(duration + 59) // 60} minutes if you can buy it."
                 )
-        if missing := needs.need(w, n) - dining.entitlement(w, n):
+        if missing := rations.need(w, n) - dining.entitlement(w, n):
             advice.extend(table(w, n, missing))
     return advice
 
@@ -171,7 +172,7 @@ def warn(w: World, n: str) -> None:
     earliest = timing.MEALS[0] if not w.manages_needs(n) else timing.MEALS[-2]
     if w.at % DAY < earliest * H or not any(remaining(w, n)):
         return
-    if w.manages_needs(n) and not needs.need(w, n) and w.economy.drink_credit.get(n):
+    if w.manages_needs(n) and not rations.need(w, n) and w.economy.drink_credit.get(n):
         return
     if t := w.tasks.get(n):
         if t.verb in {"fetch", "drink", "eat", "claim", "buy", "provision", "redeem", "swap", "carry"}:

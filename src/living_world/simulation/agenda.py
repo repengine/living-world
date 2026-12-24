@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ..domain import rations
 from ..domain.resources import PACK
 from ..domain.state import DAY, H, Invalid, Need, Stop, World
 from . import directions, itineraries, needs, prices, timing
@@ -62,7 +63,7 @@ def meetings(w: World, n: str) -> list[Commitment]:
             continue
         wanted = 0
         if due.item == "food":
-            wanted = needs.meal_value(w, n, needs.need(w, n))
+            wanted = needs.meal_value(w, n, rations.need(w, n))
         if due.item == "water":
             wanted = needs.need_to_travel(w, n, "drink")
         own = p.requests.get(n)

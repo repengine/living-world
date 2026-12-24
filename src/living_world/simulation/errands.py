@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from ..domain import rations
 from ..domain.accounts import available, room
 from ..domain.participation import Delivery, Product
 from ..domain.presence import at_service, can_answer, can_work, together
@@ -16,7 +17,6 @@ from . import (
     directions,
     itineraries,
     methods,
-    needs,
     prices,
     production,
     request_news,
@@ -42,7 +42,7 @@ def means(w: World, n: str, item: str, protected: int) -> dict[str, int]:
         return {"carry": room(w, n)}
     # A known price can rule a purchase out. A missing quote leaves only
     # a spending limit until the buyer actually reaches a seller.
-    funds = available(w, n, "coins") - max(protected, needs.need(w, n))
+    funds = available(w, n, "coins") - max(protected, rations.need(w, n))
     if item != "food":
         return {"buy": funds} if item != "coins" else {}
     return {

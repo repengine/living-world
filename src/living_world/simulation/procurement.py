@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from ..domain import Invalid
+from ..domain import Invalid, rations
 from ..domain.accounts import available, increase, transfer
 from ..domain.presence import at_home, at_service, can_work, together
 from ..domain.resources import Parcel
 from ..domain.state import DAY, H, Task, World
-from . import access, attendance, exchange, households, needs, payroll, timing
+from . import access, attendance, exchange, households, payroll, timing
 from .access import book
 from .handoffs import acknowledge
 from .proposals import Submit
@@ -57,7 +57,7 @@ def bind(w: World, t: Task) -> int:
     parcel = t.parcel = Parcel(beneficiary=who)
     market = t.town + " market"
     e = w.economy
-    desired = min(t.units, needs.need(w, who)) if t.agreement else t.units
+    desired = min(t.units, rations.need(w, who)) if t.agreement else t.units
     if not desired:
         raise Invalid("The dependent already has today's meals.")
     can_collect = not t.collected and can_work(w, n) and at_service(w, n, "market")
@@ -79,14 +79,14 @@ def bind(w: World, t: Task) -> int:
         if who != n:
             keep = 0
             if t.routine and not t.collected:
-                keep = needs.remaining(w, n) if t.verb == "provision" or p.hunger else 0
+                keep = rations.remaining(w, n) if t.verb == "provision" or p.hunger else 0
             parcel.held = min(left, max(0, available(w, n, t.item) - keep))
             left -= parcel.held
         if left and can_collect:
             payer = n
             if t.verb == "provision" and t.proof:
                 payer = _meal_fund(w, t, who)
-                left = min(left, needs.need(w, n))
+                left = min(left, rations.need(w, n))
             q = exchange.quote(w, who, t.item, left, True, payer=payer)
             if q.amount:
                 t.quote = q
@@ -109,7 +109,7 @@ def validate(w: World, t: Task) -> None:
         raise Invalid("The parcel is missing or addressed elsewhere.")
     who = parcel.beneficiary
     _authority(w, t, who)
-    if t.agreement and parcel.amount() > needs.need(w, who):
+    if t.agreement and parcel.amount() > rations.need(w, who):
         raise Invalid("Some of that need has already been met.")
     if t.effort and (not can_work(w, n) or not at_service(w, n, "market")):
         raise Invalid("Leave time to collect at the stall.")
@@ -117,7 +117,7 @@ def validate(w: World, t: Task) -> None:
         q = t.quote
         if q.buyer != who or q.item != t.item or q.amount != parcel.purchased:
             raise Invalid("The purchase covers a different parcel.")
-        if q.payer != n and (q.payer != _meal_fund(w, t, who) or q.amount > needs.need(w, n)):
+        if q.payer != n and (q.payer != _meal_fund(w, t, who) or q.amount > rations.need(w, n)):
             raise Invalid("Permission to use the household fund has changed.")
         exchange.check_quote(w, q, n)
     if parcel.barter and w.economy.markets[t.town].delegate != parcel.issuer:
@@ -250,7 +250,7 @@ def _neighbor(w: World, n: str, who: str, needed: int) -> Task | None:
     p = w.people[n]
     if p.age < 18 or p.health <= 15 or not together(w, n, who):
         return None
-    held = max(0, available(w, n, "food") - needs.remaining(w, n))
+    held = max(0, available(w, n, "food") - rations.remaining(w, n))
     buy = 0
     if can_work(w, n) and at_service(w, n, "market"):
         price = w.economy.markets[p.town].prices["food"]
@@ -305,7 +305,7 @@ def rounds(w: World, *, submit: Submit) -> None:
         shop = town + " market"
         queue = _queue(w, town, names)
         shares = households.meal_shares(
-            w, {n: needs.need(w, n) for n in queue if w.manages_needs(n) and n not in expected}
+            w, {n: rations.need(w, n) for n in queue if w.manages_needs(n) and n not in expected}
         )
         surplus = available(w, shop, "food") > 4 * len(names)
         neighbors: dict[str, int] = {}
@@ -313,13 +313,13 @@ def rounds(w: World, *, submit: Submit) -> None:
             if not w.manages_needs(n) or n in expected:
                 continue
             p = w.people[n]
-            short = needs.need(w, n)
+            short = rations.need(w, n)
             if not short:
                 if (
                     not at_service(w, n, "market")
                     or not surplus
                     or w.at % DAY != timing.MEALS[0] * H
-                    or p.inventory.get("food", 0) + e.eaten.get(n, 0) != needs.requirement(w, n)
+                    or p.inventory.get("food", 0) + e.eaten.get(n, 0) != rations.requirement(w, n)
                 ):
                     continue
             home = at_home(w, n)
