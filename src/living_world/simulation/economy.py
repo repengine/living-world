@@ -237,8 +237,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
         names = residents[start:] + residents[:start]
         if w.day % 4 == 1:
             freight.orders(w, town)
-        if not w.day % 7:
-            provision.public_stores(w, town)
         for n in names:
             p = w.people[n]
             if p.age >= 65:

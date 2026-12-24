@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain.accounts import available, consume, transfer
-from ..domain.presence import present
+from ..domain.presence import at_service, present
 from ..domain.state import DAY, H, Invalid, Task, WorkOrder, World
-from . import freight
+from . import freight, water
 from .decisions import Ask, weigh
 
 
@@ -18,18 +18,74 @@ class Specification:
     hours: int
     skill: str
     station: str
+    service: str
 
 
-WORKS = {"repair road": Specification("wood", 1, 2, "build", "crossing")}
+def specification(town: str, operation: str, item: str) -> Specification:
+    if operation == "repair road" and not item:
+        return Specification("wood", 1, 2, "build", "crossing", "crossing")
+    if operation == "repair" and item in {"well", "cistern"}:
+        material, qty = next(iter(water.materials(operation).items()))
+        return Specification(material, qty, water.PROJECT_HOURS, "build", town + " " + item, "water")
+    raise Invalid("That work has no public specification.")
 
 
-def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask) -> str:
+def upkeep(w: World, town: str, ask: Ask) -> None:
+    """Discretionary spending requires a known defect and a present officeholder."""
+    issuer = w.civic.leaders.get(town, "")
+    if (
+        not freight.present(w, town, issuer)
+        or issuer == w.player
+        or issuer in w.tasks
+        or not at_service(w, issuer, "council")
+        or w.treasury[town] <= 360
+    ):
+        return
+    needs: list[tuple[str, str, int, int]] = []
+    for item in ("well", "cistern"):
+        works = w.economy.projects.get(town + " " + item)
+        if works and not works.remaining and works.condition <= 5 and at_service(w, issuer, "water"):
+            needs.append(("repair", item, 5 - works.condition, works.source))
+    if (days := w.blocked.get("road", 0) - w.day) > 0 and at_service(w, issuer, "crossing"):
+        needs.append(("repair road", "", min(days, 5), 0))
+    for operation, item, severity, cause in needs:
+        spec = specification(town, operation, item)
+        if spec.station in w.economy.occupied:
+            continue
+        price = w.economy.markets[town].prices[spec.material] * spec.quantity + 4 * spec.hours
+        if price > w.treasury[town] - 360:
+            continue
+        decision, source = weigh(
+            w,
+            issuer,
+            f"The {spec.station} needs work. Supplies and labor would cost {price} public coins.",
+            {
+                "keep the money in reserve": 50,
+                "seek a worker": w.people[issuer].traits.get("diligence", 50) + severity * 10,
+            },
+            ask,
+            kind="upkeep decision",
+            causes=(cause,),
+        )
+        if decision == "seek a worker":
+            response = commission(w, issuer, source, operation, ask, item=item)
+            w.emit(issuer, "upkeep", response, causes=[source], public=True)
+
+
+def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask, *, item: str = "") -> str:
     from .clock import begin
     from .politics import eligible
 
-    spec = WORKS[operation]
     chair = w.people[issuer]
     town = chair.town
+    spec = specification(town, operation, item)
+    if (
+        not 0 < mandate <= w.serial
+        or w.civic.leaders.get(town) != issuer
+        or not freight.present(w, town, issuer)
+        or not at_service(w, issuer, "council")
+    ):
+        return "A serving chair must authorize the work."
     supplier = town + " market"
     market = w.economy.markets[town]
     if not freight.active(w, town):
@@ -55,7 +111,9 @@ def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask) ->
     for n in eligible(w, town):
         p = w.people[n]
         if (
-            n == w.player
+            n in {w.player, issuer}
+            or not at_service(w, n, spec.service)
+            or not at_service(w, n, "market")
             or n in w.tasks
             or n in w.suspended
             or p.site != chair.site
@@ -86,6 +144,7 @@ def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask) ->
             payer=town,
             worker=n,
             operation=operation,
+            station=spec.station,
             supplier=supplier,
             delegate=market.delegate,
             material=spec.material,
@@ -94,12 +153,16 @@ def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask) ->
             wage=wage,
             expires=w.at + DAY,
         )
+        key = "contract " + spec.station
+        previous = w.civic.service.get(key)
+        w.civic.service[key] = mandate
         try:
             begin(
                 w,
                 Task(
                     actor=n,
                     verb=operation,
+                    item=item,
                     commission=order,
                     agreement=mandate,
                     cause=source,
@@ -107,6 +170,10 @@ def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask) ->
                 ),
             )
         except Invalid as exc:
+            if previous is not None:
+                w.civic.service[key] = previous
+            else:
+                del w.civic.service[key]
             w.emit(n, "obstacle", str(exc), causes=[decision])
             continue
         return f"{n} agreed to the work for {wage} coins. Supplies will cost {price}."
@@ -114,14 +181,23 @@ def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask) ->
 
 
 def validate(w: World, t: Task) -> None:
-    spec = WORKS[t.verb]
-    if t.units != 1 or t.effort != spec.hours or t.locks != [spec.station]:
-        raise Invalid("The work requirements changed.")
+    spec = specification(t.town, t.verb, t.item)
+    station = t.batch.places() if t.batch else t.locks
+    if (
+        t.units != 1
+        or t.effort != spec.hours
+        or station != [spec.station]
+        or not at_service(w, t.actor, spec.service)
+    ):
+        raise Invalid("The work requirements or site changed.")
     if order := t.commission:
         if (
             not 0 < order.mandate == t.agreement <= w.serial
             or t.actor != order.worker
             or order.operation != t.verb
+            or order.station != spec.station
+            or w.civic.service.get("contract " + order.station) != order.mandate
+            or not at_service(w, t.actor, "market")
             or w.at > order.expires
             or order.payer != t.town
             or order.supplier != t.town + " market"
@@ -136,39 +212,53 @@ def validate(w: World, t: Task) -> None:
 
 
 def quote(w: World, t: Task) -> int:
-    spec = WORKS[t.verb]
-    t.locks = [spec.station]
+    spec = specification(t.town, t.verb, t.item)
     t.effort = spec.hours
-    validate(w, t)
-    if order := t.commission:
-        t.holds = {
-            order.payer: {"coins": order.wage + order.price},
-            order.supplier: {order.material: order.quantity},
-        }
+    order = t.commission
+    if order:
+        t.holds = {order.payer: {"coins": order.wage + order.price}}
+    if t.verb == "repair":
+        if not order or order.supplier != t.town + " market":
+            raise Invalid("Missing supply authority.")
+        t.batch = water.project_plan(w, t)
     else:
-        t.holds = {t.actor: {spec.material: spec.quantity}}
+        t.locks = [spec.station]
+        t.holds[order.supplier if order else t.actor] = {spec.material: spec.quantity}
+    validate(w, t)
     return H * t.effort
 
 
 def complete(w: World, t: Task) -> None:
-    spec = WORKS[t.verb]
+    spec = specification(t.town, t.verb, t.item)
     if t.due != w.at or t.elapsed + w.at - t.started != spec.hours * H:
         raise Invalid("Work is incomplete.")
     validate(w, t)
-    changes = {spec.material: -spec.quantity, "hours": spec.hours}
-    if order := t.commission:
-        consume(w, order.supplier, order.material, order.quantity)
+    order = t.commission
+    if t.verb == "repair":
+        water.project(w, t)
+    else:
+        consume(w, order.supplier if order else t.actor, spec.material, spec.quantity)
+        w.people[t.actor].labor -= spec.hours - t.charged
+    w.civic.construction[t.town] += 1
+    if order:
         if order.price:
             transfer(w, order.payer, order.supplier, "coins", order.price)
         transfer(w, order.payer, t.actor, "coins", order.wage)
-        changes.update(wage=order.wage, supplies=order.price)
-    else:
-        consume(w, t.actor, spec.material, spec.quantity)
-    w.people[t.actor].labor -= spec.hours - t.charged
+        del w.civic.service["contract " + order.station]
+        w.emit(
+            t.actor,
+            "public payment",
+            f"{order.payer} paid {order.wage} coins to {t.actor} and {order.price} for supplies.",
+            causes=[order.mandate, t.decision],
+            public=True,
+            changes={"wage": order.wage, "supplies": order.price},
+        )
+    if t.verb == "repair":
+        return
+    changes = {spec.material: -spec.quantity, "hours": -spec.hours}
     before = w.blocked.get("road", 0)
     w.blocked["road"] = max(w.day, before - 2)
     changes["days saved"] = max(0, before - w.blocked["road"])
-    w.civic.construction[t.town] += 1
     w.emit(
         t.actor,
         "road",

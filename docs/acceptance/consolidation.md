@@ -824,3 +824,21 @@ hook had covered only travelers since group meals were introduced.
 It now observes all settled person-days and checks the endpoint. No trial
 panel or previous study was regenerated. Public spending and freight
 remain open.
+
+### Phase 3 — A grant and a public repair
+
+Base `b62ccce`, rules 16, development seed 42, offline. The former weekly
+purchase removed boards, parts and cloth and increased the construction
+counter without a worker or an object. The weekly review now requires a
+defect. An available chair may commission work at a damaged crossing or
+water source. Ordinary voted work names the authorizing officeholder even
+when someone else announces the result. The issuer cannot self-contract.
+
+Fourteen focused checks passed across authority, water and timing. Two
+additional checks compare wells and cisterns. Unwilling workers leave
+the damage in place. Cancellation a second before completion restores
+the unspent funds and parts. Completed repairs allow eight measures to
+be collected in the same rain where the cancelled job leaves none.
+Another person's concurrent care reservation survives cancellation. The
+present service layout allows collection and repair at the same site.
+Remote fulfillment, freight and broader offers remain open.

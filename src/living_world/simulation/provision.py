@@ -179,33 +179,6 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
             )
 
 
-def public_stores(w: World, town: str) -> None:
-    """Only the existing treasury surplus can finance public maintenance."""
-    leader = w.civic.leaders.get(town, "")
-    if w.treasury[town] <= 360 or leader == w.player or not eligible(w, leader, town):
-        return
-    e = w.economy
-    shop = town + " market"
-    goods = e.stock[shop]
-    expenditure = 0
-    for item in ("boards", "cloth", "parts"):
-        price = e.markets[town].prices[item]
-        amount = min(max(0, goods[item] - 8), 8, (w.treasury[town] - 360) // price)
-        if amount:
-            transfer(w, town, shop, "coins", amount * price)
-            consume(w, shop, item, amount)
-            expenditure += amount * price
-    if expenditure:
-        increase(w.civic.construction, town, 1)
-        w.emit(
-            leader,
-            "public work",
-            f"Materials for public upkeep cost {expenditure} coins.",
-            changes={"coins": -expenditure},
-            town=town,
-        )
-
-
 def ledger(w: World, n: str) -> Access:
     p = w.people[n]
     e = w.economy

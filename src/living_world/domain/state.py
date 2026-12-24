@@ -225,6 +225,7 @@ class WorkOrder(Record):
     payer: str
     worker: str
     operation: str
+    station: str
     supplier: str
     delegate: str
     material: str
@@ -318,7 +319,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 15
+    version: int = 16
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -505,7 +506,7 @@ class World(Record):
             or set(self.ways) != set(self.towns)
             or set(self.services) != set(self.towns)
             or any(
-                not {"water", "market", "landing", "council"} <= places.keys()
+                not {"water", "market", "landing", "council", "crossing"} <= places.keys()
                 or not set(places.values()) <= self.ways[town].keys()
                 for town, places in self.services.items()
             )

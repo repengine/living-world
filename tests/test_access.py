@@ -16,9 +16,11 @@ from living_world.simulation import (
     politics,
     procurement,
     provision,
+    publicworks,
     survival,
     water,
 )
+from living_world.simulation.decisions import disabled
 
 T = "Greyhaven"
 S = T + " market"
@@ -89,7 +91,14 @@ def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> N
     elif chair == "player":
         w.player = "Ada"
     before = w.treasury[T]
-    provision.public_stores(w, T)
+    publicworks.upkeep(w, T, disabled)
+    assert not w.tasks and w.treasury[T] == before
+    clock.block(w, "road", 5)
+    publicworks.upkeep(w, T, disabled)
+    assert bool(w.tasks) == (chair == "present")
+    assert not w.civic.construction[T]
+    clock.advance(w, 2 * H)
+    assert w.blocked["road"] == (3 if chair == "present" else 5)
     provision.nourish(w, "Luz")
     assert (w.treasury[T] < before) == (chair == "present")
     assert w.economy.exposures["Luz"].eaten == 3 * int(chair == "present")
@@ -313,3 +322,51 @@ def test_pantry_space_is_reserved_and_access_is_rechecked_when_goods_arrive() ->
     with pytest.raises(Invalid, match="No shared household"):
         activities.resume(w, "Vera")
     w.check()
+
+
+@pytest.mark.parametrize("kind", ["well", "cistern"])
+def test_funded_repairs_need_parts_a_worker_and_actual_service(kind: str) -> None:
+    from living_world.domain.resources import Waterworks
+
+    w = opening()
+    key = T + " " + kind
+    e = w.economy
+    e.projects[key] = Waterworks(site="Square", owner="Jon", town=T, flow=8, remaining=0, source=0)
+    # Nobody can be assumed to be on duty merely because there is a defect.
+    quiet = w.model_copy(deep=True)
+    for n in politics.eligible(quiet, T):
+        if n != quiet.civic.leaders[T]:
+            quiet.people[n].traits["diligence"] = 0
+            quiet.people[n].hunger = 6
+    publicworks.upkeep(quiet, T, disabled)
+    assert not quiet.tasks and not quiet.economy.projects[key].condition
+    assert any(
+        row.kind == "work decision" and row.choice == "keep my time free" for row in quiet.events
+    )
+    treasury, parts = w.treasury[T], e.stock[S]["parts"]
+    publicworks.upkeep(w, T, disabled)
+    (job,) = w.tasks.values()
+    worker = job.actor
+    order = job.commission
+    assert order and order.station == key and job.due == 2 * H
+    assert e.occupied[key] == worker and e.stock[S]["parts"] == parts - 1
+    assert not e.projects[key].condition
+    funds = w.people[worker].coins
+    cancelled = w.model_copy(deep=True)
+    clock.advance(cancelled, job.due - 1)
+    activities.stop(cancelled, worker)
+    assert cancelled.treasury[T] == treasury and cancelled.economy.stock[S]["parts"] == parts
+    assert key not in cancelled.economy.occupied and cancelled.people[worker].coins == funds
+    assert not cancelled.economy.projects[key].condition and not cancelled.civic.construction[T]
+    clock.advance(w, job.due)
+    assert e.projects[key].maintainers == [worker] and e.projects[key].condition > 0
+    assert (
+        w.treasury[T] == treasury - order.wage - order.price
+        and w.people[worker].coins == funds + order.wage
+    )
+    assert w.people[worker].labor == 6 and w.civic.construction[T] == 1
+    for z in [cancelled, w]:
+        z.weather[T] = "rain"
+        water.renewable(z, T)
+        assert z.economy.projects[key].stored == (8 if z is w else 0)
+        z.check()

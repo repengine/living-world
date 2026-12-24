@@ -57,6 +57,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Bind collection rounds, jar and source capacity, assistance and local handoffs. Follow a departing recipient and competition for the last drink.
 - [x] Reserve exact parcels for dependent support, including partial purchase, redemption of wages and authorized work paid in food. Verify both player and policy routes.
 - [x] Move household shopping, grain exchange and contributions to actual appointments. Reserve shelf space and test competing claims, displaced time and intake.
+- [x] Replace automatic weekly consumption of building materials with a public offer tied to actual damage. Verify voluntary acceptance, competition and water collected after completion.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

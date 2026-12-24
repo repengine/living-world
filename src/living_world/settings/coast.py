@@ -21,6 +21,7 @@ def founding(seed: int = 42, both: bool = True) -> World:
         w.services[town] = {
             "water": "Square",
             "landing": "Square",
+            "crossing": "Square",
             "market": "Square",
             "council": "Square",
         }

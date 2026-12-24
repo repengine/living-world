@@ -76,7 +76,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     if t.verb == "speak":
         social.speak(w, t, ask)
         return
-    if t.verb == "repair road":
+    if t.verb == "repair road" or t.commission:
         from .publicworks import complete
 
         complete(w, t)
@@ -576,7 +576,12 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                         if "companionship" in w.people[person].development.aims:
                             ambitions.contact(w, person)
             elif at % DAY == 3 * H:
+                from . import publicworks
+
                 shelter.upkeep(w)
+                if w.day and w.day % 7 == 0:
+                    for town in w.towns:
+                        publicworks.upkeep(w, town, ask)
                 reflection.review(w, ask)
             elif at % DAY in {4 * H, 16 * H}:
                 dependents.review(w, ask)

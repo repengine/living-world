@@ -543,7 +543,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     elif granted and subject == "road":
         from .publicworks import commission
 
-        effect = commission(w, speaker, vote, "repair road", ask)
+        effect = commission(w, chair, vote, "repair road", ask)
     elif granted and subject == "relief":
         if w.treasury[t] < 12:
             unfunded = subject == "relief"

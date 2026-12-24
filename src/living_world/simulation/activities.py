@@ -137,6 +137,10 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
 
 def abandon(w: World, t: Task, why: str) -> None:
     """Release promised capacity without erasing earned wages or recording a second failure."""
+    if t.commission:
+        key = "contract " + t.commission.station
+        if w.civic.service.get(key) == t.commission.mandate:
+            del w.civic.service[key]
     if t.verb == "fetch":
         for k in t.clients:
             w.economy.water_limits[k] = "carrier unavailable"
@@ -388,7 +392,7 @@ def _terms(w: World, t: Task) -> int:
 
     if t.verb == "rest":
         return t.units * H
-    if t.verb == "repair road":
+    if t.verb == "repair road" or t.commission:
         from .publicworks import quote
 
         return quote(w, t)
@@ -642,7 +646,7 @@ def validate(w: World, t: Task) -> None:
 
         if document(w, t.actor, t.item) != t.proof:
             raise Invalid("The record changed hands.")
-    if t.verb == "repair road":
+    if t.verb == "repair road" or t.commission:
         from .publicworks import validate as authorize
 
         authorize(w, t)

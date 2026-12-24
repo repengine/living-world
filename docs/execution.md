@@ -108,3 +108,10 @@ household table can be eaten at home. Public relief allocates ready food
 to people attending the stall. Neither operation creates a portable
 supply for the following day. The intake study observes each actual
 settlement, including the traveler path.
+
+A public office can authorize work on a damaged common asset. The weekly
+review can retain its funds. An offer does not force anybody to take the
+job. The worker must be free and have local access both to supplies and
+to the job. The public contract binds the station, supplier, authorization,
+wages, material cost and expiry. Repairing waterworks uses the ordinary
+project plan and updates its condition and maintainers.
