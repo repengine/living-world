@@ -7,6 +7,7 @@ from ..domain.state import DAY, Expedition, H, Hearing, Invalid, World, draw
 from ..domain.ties import remember
 from ..mechanics import attempt
 from . import freight
+from .decisions import Ask, disabled
 
 VERBS = {
     "inspect",
@@ -363,50 +364,6 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
     )
 
 
-def _road(w: World, town: str, source: int) -> str:
-    workers = [
-        k
-        for k in eligible(w, town)
-        if k != w.player
-        and k not in w.tasks
-        and w.people[k].labor >= 2
-        and w.people[k].health >= 35
-        and w.people[k].traits.get("diligence", 50) >= 45
-    ]
-    if not workers:
-        return "No willing worker has two hours free."
-    market = town + " market"
-    if not freight.active(w, town):
-        return "No merchant has authorized the timber sale."
-    if not w.economy.stock[market].get("wood", 0):
-        return "No wood is available for the road."
-    worker = max(workers, key=lambda k: w.people[k].skills.get("build", 0))
-    transfer(w, town, market, "coins", 4)
-    transfer(w, town, worker, "coins", 8)
-    transfer(w, market, worker, "wood", 1)
-    _repair(w, worker, source)
-    return f"{worker} accepted eight coins for the work. Wood cost four."
-
-
-def _repair(w: World, n: str, source: int = 0) -> None:
-    p = w.people[n]
-    if p.labor < 2:
-        raise Invalid("This needs two free hours.")
-    consume(w, n, "wood", 1)
-    p.labor -= 2
-    before = w.blocked.get("road", 0)
-    w.blocked["road"] = max(w.day, before - 2)
-    w.civic.construction[p.town] += 1
-    w.emit(
-        n,
-        "road",
-        f"{n} reinforces the bank by the crossing.",
-        public=True,
-        causes=[source],
-        changes={"wood": -1, "hours": 2, "days saved": max(0, before - w.blocked["road"])},
-    )
-
-
 def unfunded_relief(w: World, n: str) -> int:
     """A petitioner can reconsider after the next weekly collection."""
     p = w.people[n]
@@ -418,7 +375,7 @@ def unfunded_relief(w: World, n: str) -> int:
     return 0
 
 
-def hearing(w: World, o: Hearing) -> None:
+def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     c = w.civic
     t = o.town
     c.orders.remove(o)
@@ -580,12 +537,14 @@ def hearing(w: World, o: Hearing) -> None:
     elif granted and subject == "levy":
         c.rate[t] = max(0, c.rate[t] - 1)
         effect = f"The weekly levy falls to {c.rate[t]} coins."
-    elif granted and subject in {"relief", "road"}:
+    elif granted and subject == "road":
+        from .publicworks import commission
+
+        effect = commission(w, speaker, vote, "repair road", ask)
+    elif granted and subject == "relief":
         if w.treasury[t] < 12:
             unfunded = subject == "relief"
             effect = "The treasury cannot cover the proposal."
-        elif subject == "road":
-            effect = _road(w, t, vote)
         elif o.person in residents:
             transfer(w, t, o.person, "coins", 12)
             effect = f"{o.person} receives twelve coins."
@@ -1066,7 +1025,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             c.issued -= units
         w.emit(n, "currency", f"{n} orders the treasury to {verb} {units} coins.", public=True)
     elif verb == "repair road":
-        _repair(w, n)
+        raise Invalid("Schedule the work at the crossing before claiming its result.")
     elif verb == "audit":
         found = False
         for suspect, src in c.claims.items():

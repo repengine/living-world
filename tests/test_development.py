@@ -236,13 +236,10 @@ def test_reply_or_actual_visit_needed_for_social_aim() -> None:
     ambitions.contact(w, p.name)
     clock.advance(w, w.tasks[p.name].due)
     social.perform(w, k, "accept", "", p.name, 1)
-    assert a.stage == "active" and not a.proof
+    assert p.development.aims["companionship"].stage == "active" and not a.proof
     assert w.tasks[k].due == w.tasks[p.name].due == w.at + H // 2
     clock.advance(w, w.tasks[k].due)
-    assert (
-        p.development.aims["companionship"].stage == "fulfilled"
-        and w.events[a.proof - 1].kind == "visit"
-    )
+    assert a.stage == "fulfilled" and w.events[a.proof - 1].kind == "visit"
     w.check()
 
 

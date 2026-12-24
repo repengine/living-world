@@ -6,7 +6,7 @@ from ..domain import Invalid
 from ..domain.presence import together
 from ..domain.state import H, Task, World
 from . import production
-from .decisions import Ask, Question, decide, disabled
+from .decisions import Ask, disabled, weigh
 
 
 def willing(w: World, n: str, k: str, skill: str) -> bool:
@@ -105,29 +105,6 @@ def lesson(w: World, t: Task) -> None:
         )
 
 
-def _choose(w: World, n: str, reason: str, options: dict[str, int], ask: Ask) -> tuple[str, int]:
-    choice = max(options, key=options.__getitem__)
-    if w.local and len(options) > 1:
-        q = Question(
-            actor=n,
-            role="judgment",
-            seed=w.seed,
-            options=list(options),
-            goal=reason,
-            facts=[w.people[n].goal, f"I have {w.people[n].labor} hours left."],
-        )
-        choice = q.options[decide(w, ask, q).choice - 1]
-    src = w.emit(
-        n,
-        "study decision",
-        reason + " I chose to " + choice + ".",
-        audience=[],
-        changes=options,
-        choice=choice,
-    )
-    return choice, src
-
-
 def consider(w: World, n: str, ask: Ask = disabled) -> None:
     """A novice can discover what someone practices without knowing their actual ability."""
     from .clock import begin
@@ -171,7 +148,14 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
         )
     if not choices:
         return
-    choice, src = _choose(w, n, "I can ask someone I know for an hour of instruction.", ratings, ask)
+    choice, src = weigh(
+        w,
+        n,
+        "I can ask someone I know for an hour of instruction.",
+        ratings,
+        ask,
+        kind="study decision",
+    )
     if choice == pause:
         return
     k, skill = choices[choice]
@@ -201,7 +185,7 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
         )
         return
     accept = f"teach {n} {skill}"
-    judgment, teacher = _choose(
+    judgment, teacher = weigh(
         w,
         k,
         f"{n} asked me to help with {skill}.",
@@ -212,6 +196,8 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
             + q.reputation.get(n, 0),
         },
         ask,
+        kind="study decision",
+        causes=(request,),
     )
     if judgment != accept:
         w.emit(k, "declined", f"{k} declined the request.", audience=[n, k], causes=[request, teacher])

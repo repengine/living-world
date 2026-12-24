@@ -148,10 +148,127 @@ def resume(w: World, n: str) -> Task:
     return t
 
 
-def bind(w: World, t: Task, seconds: int) -> int:
+# Time for the operation, independent of the caller. Batches, routes and
+# projects quote their own durations below. Unrecognized operations fail closed.
+MINUTES = {
+    "inspect": 15,
+    "repay": 1,
+    "give": 1,
+    "donate": 1,
+    "lend": 5,
+    "barter": 5,
+    "hire": 10,
+    "will": 10,
+    "steal": 2,
+    "denounce": 2,
+    "nominate": 5,
+    "ask about harm": 60,
+    "forgive": 5,
+    "write": 60,
+    "intercept": 60,
+    "buy": 60,
+    "sell": 60,
+    "store": 60,
+    "retrieve": 60,
+    "ship": 60,
+    "explain": 15,
+    "delay": 15,
+    "host": 60,
+    "shelter": 60,
+    "evacuate": 60,
+    "relocate": 60,
+    "send": 60,
+    "resign": 60,
+    "carry": 60,
+    "fetch": 60,
+    "provide": 60,
+    "seek meals": 60,
+    "answer": 60,
+    "lease": 60,
+    "order": 60,
+    "prospect": 120,
+    "build": 120,
+    "support": 2,
+    "oppose": 2,
+    "petition": 5,
+    "visit": 2,
+    "gather": 2,
+    "project": 10,
+    "pledge": 5,
+    "family": 15,
+    "partner": 15,
+    "separate": 15,
+    "aid": 1,
+    "contest": 60,
+    "correct": 5,
+    "deny": 5,
+    "accuse": 5,
+    "gossip": 5,
+    "adopt": 30,
+    "repair": 120,
+    "salvage": 180,
+    "work": 120,
+    "teach": 60,
+    "care": 60,
+    "move": 15,
+    "experiment": 180,
+    "request": 5,
+    "record": 1,
+    "drink": 1,
+    "eat": 15,
+    "divert": 1,
+    "mint": 60,
+    "retire": 5,
+    "audit": 15,
+    "arrest": 1,
+    "free": 1,
+    "threaten": 1,
+    "raid": 1,
+    "challenge": 5,
+    "leave": 1,
+    "migrate": 1,
+    "return": 1,
+    "purchase": 60,
+    "fulfill": 1,
+}
+POSTURES = {
+    "strike",
+    "defend",
+    "yield",
+    "desert",
+    "flee",
+    "withdraw",
+    "parley",
+    "enlist",
+    "stand",
+    "resist",
+    "pursue",
+}
+DECLARATIONS = POSTURES | {
+    "accept",
+    "decline",
+    "refuse",
+    "volunteer",
+    "conserve",
+    "ration",
+    "tax",
+    "toll",
+    "reserve",
+}
+
+
+def bind(w: World, t: Task) -> int:
     t.town, t.origin = w.people[t.actor].town, w.people[t.actor].site
     _available(w, t)
-    duration = _terms(w, t, seconds)
+    if t.commission and t.commission.operation != t.verb:
+        raise Invalid("This authorization covers a different undertaking.")
+    if t.units <= 0:
+        raise Invalid("Choose a positive amount.")
+    if t.verb in DECLARATIONS:
+        if t.batch or t.holds or t.locks or t.participants or t.effort:
+            raise Invalid("A decision alone cannot claim resources or perform work.")
+        return 0
+    duration = _terms(w, t)
     if not t.obstacle:
         if t.batch:
             t.effort = t.batch.hours
@@ -166,13 +283,19 @@ def bind(w: World, t: Task, seconds: int) -> int:
     return duration
 
 
-def _terms(w: World, t: Task, seconds: int) -> int:
+def _terms(w: World, t: Task) -> int:
     """Bind the physical operation and its exact terms once, before time passes."""
     n = t.actor
     p = w.people[n]
     t.town = p.town
     from . import exchange, instruction, making, ways
 
+    if t.verb == "rest":
+        return t.units * H
+    if t.verb == "repair road":
+        from .publicworks import quote
+
+        return quote(w, t)
     if t.verb == "meet":
         return social.attendees(w, t)
     if t.verb == "teach":
@@ -284,7 +407,7 @@ def _terms(w: World, t: Task, seconds: int) -> int:
         offer = social.find(w, n, t.target)
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
             t.obstacle = "No outstanding joint work."
-            return seconds
+            return 60
         if t.agreement and t.agreement != offer.accepted:
             t.obstacle = "That project expired."
             return 60
@@ -335,7 +458,9 @@ def _terms(w: World, t: Task, seconds: int) -> int:
             if t.batch.payer:
                 livelihoods.accept(w, t.batch)
         return t.batch.hours * H
-    return seconds
+    if t.verb not in MINUTES:
+        raise Invalid("No physical method has been agreed for this action.")
+    return MINUTES[t.verb] * 60
 
 
 def validate(w: World, t: Task) -> None:
@@ -351,6 +476,10 @@ def validate(w: World, t: Task) -> None:
 
         if document(w, t.actor, t.item) != t.proof:
             raise Invalid("The record changed hands.")
+    if t.verb == "repair road":
+        from .publicworks import validate as authorize
+
+        authorize(w, t)
     if t.verb == "teach":
         instruction.check(w, t)
     elif t.verb in exchange.PARTIES:

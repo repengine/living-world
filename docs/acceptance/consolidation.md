@@ -627,3 +627,21 @@ Focused offline checks of timing, work, relationships, kin, personal development
 access, dependents and the drought comparison passed (100 checks, opening
 defaults unless set in the tests). Directly established agreements test their
 execution only. The implementation remains under review.
+
+### Phase 3, operation time and voted work after 9143bb4
+
+At the review revision the treasury paid, material passed to a selected
+resident and a crossing improved in the hearing itself. The decision and
+the work now have separate recipients, dates and consequences. A new test
+revokes the supply mandate just before completion. Another pauses a private
+repair after an hour, then verifies the total cost and single improvement.
+The vote's fixed four-coin material allowance was replaced with the actual
+posted price. This is a correction to the transaction, with no inference
+about the desirability of the wage.
+
+The initial broader run caught a test reading a fulfilled aim from the
+active list and an obsolete wording check. After correction the timing,
+hearing and relevant relationship checks passed (39 focused offline cases).
+Postures and refusals are immediate. Unregistered operations no longer gain
+an arbitrary minute of activity. Staffing, physical reach and materials
+in other paths remain under review.

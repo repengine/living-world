@@ -56,7 +56,11 @@ def deliver(w: World, t: Task) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
-    if t.verb == "meet":
+    if t.verb == "repair road":
+        from .publicworks import complete
+
+        complete(w, t)
+    elif t.verb == "meet":
         social.meet(w, t)
     elif t.verb == "teach":
         from .instruction import lesson
@@ -196,81 +200,20 @@ def _arrival(w: World, n: str) -> None:
     kin.arrive(w, n)
 
 
-MINUTES = {
-    "inspect": 15,
-    "repay": 1,
-    "give": 1,
-    "donate": 1,
-    "lend": 5,
-    "barter": 5,
-    "hire": 10,
-    "will": 10,
-    "steal": 2,
-    "denounce": 2,
-    "nominate": 5,
-    "ask about harm": 60,
-    "forgive": 5,
-    "write": 60,
-    "intercept": 60,
-    "buy": 60,
-    "sell": 60,
-    "store": 60,
-    "retrieve": 60,
-    "ship": 60,
-    "explain": 15,
-    "delay": 15,
-    "host": 60,
-    "shelter": 60,
-    "evacuate": 60,
-    "relocate": 60,
-    "send": 60,
-    "resign": 60,
-    "carry": 60,
-    "fetch": 60,
-    "provide": 60,
-    "seek meals": 60,
-    "answer": 60,
-    "lease": 60,
-    "order": 60,
-    "prospect": 120,
-    "build": 120,
-    "support": 2,
-    "oppose": 2,
-    "petition": 5,
-    "visit": 2,
-    "gather": 2,
-    "project": 10,
-    "pledge": 5,
-    "family": 15,
-    "partner": 15,
-    "separate": 15,
-    "aid": 1,
-    "contest": 60,
-    "correct": 5,
-    "deny": 5,
-    "accuse": 5,
-    "gossip": 5,
-    "adopt": 30,
-    "repair": 120,
-    "repair road": 120,
-    "salvage": 180,
-    "work": 120,
-    "teach": 60,
-    "care": 60,
-    "move": 15,
-    "experiment": 180,
-}
-
-
 def begin(w: World, t: Task) -> None:
     """A standing instruction occupies exactly the same span as direct action."""
     n = t.actor
-    seconds = t.units * H if t.verb == "rest" else MINUTES.get(t.verb, 1) * 60
     if n in w.tasks or n in w.travel:
         raise Invalid("Finish the current activity first.")
-    seconds = activities.bind(w, t, seconds)
+    seconds = activities.bind(w, t)
     t.started = w.at
     t.due = w.at + seconds
+    if not seconds:
+        # Answers and authorizations do not perform the activity they permit.
+        first = len(w.events)
+        deliver(w, t)
+        _receipt(w, t, first, True)
+        return
     if t.verb == "fetch" and n != w.player:
         if not t.cause or not 1 <= len(t.clients) <= water.JAR:
             raise Invalid("No authorized water trip.")
@@ -583,7 +526,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 appeals.dispatch(w, a)
         for case in list(c.orders):
             if case.due == at:
-                politics.hearing(w, case)
+                politics.hearing(w, case, ask)
         if c.army and c.army.due == at:
             politics.combat(w, c.army)
         if at == midnight:

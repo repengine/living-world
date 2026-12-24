@@ -436,3 +436,36 @@ def usage(records: list[Receipt]) -> dict[str, int]:
 
 def parse(body: str) -> dict[str, Receipt]:
     return {k: Receipt.model_validate(v) for k, v in json.loads(body).items()}
+
+
+def weigh(
+    w: World,
+    n: str,
+    reason: str,
+    options: dict[str, int],
+    ask: Ask,
+    *,
+    kind: str,
+    causes: tuple[int, ...] = (),
+) -> tuple[str, int]:
+    choice = max(options, key=options.__getitem__)
+    if w.local and len(options) > 1:
+        q = Question(
+            actor=n,
+            role="judgment",
+            seed=w.seed,
+            options=list(options),
+            goal=reason,
+            facts=[w.people[n].goal, f"I have {w.people[n].labor} hours left."],
+        )
+        choice = q.options[decide(w, ask, q).choice - 1]
+    src = w.emit(
+        n,
+        kind,
+        reason + " I chose to " + choice + ".",
+        causes=list(causes),
+        audience=[],
+        changes=options,
+        choice=choice,
+    )
+    return choice, src

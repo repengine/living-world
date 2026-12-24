@@ -114,8 +114,25 @@ def test_road_petition_rechecks_work_and_funds() -> None:
     for z in (w, idle, poor):
         before = z.treasury[town]
         politics.hearing(z, z.civic.orders[0])
-        assert z.blocked["road"] == (98 if z is w else 100)
-        assert before - z.treasury[town] == (12 if z is w else 0)
+        assert z.blocked["road"] == 100
+        assert bool(z.tasks) == (z is w)
+        if z is w:
+            (t,) = z.tasks.values()
+            order = t.commission
+            assert order and t.due == z.at + 2 * H and t.actor == order.worker
+            assert t.holds[town]["coins"] == order.price + order.wage == before - z.treasury[town]
+            coins = z.people[t.actor].coins
+            cancelled = z.model_copy(deep=True)
+            cancelled.economy.markets[town].suspended = True
+            clock.advance(cancelled, t.due)
+            assert cancelled.blocked["road"] == 100 and cancelled.treasury[town] == before
+            assert cancelled.people[t.actor].coins == coins and not cancelled.economy.occupied
+            cancelled.check()
+            clock.advance(z, t.due)
+            assert z.blocked["road"] == 98 and z.people[t.actor].coins == coins + order.wage
+            assert before - z.treasury[town] == order.price + order.wage
+        else:
+            assert z.treasury[town] == before
         z.check()
 
 

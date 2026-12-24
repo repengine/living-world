@@ -839,26 +839,11 @@ def start(w: World, t: Task, ask: Ask) -> None:
         clock.travel(w, n, t.item)
         clock.advance(w, w.travel[n], ask)
         return
-    if t.verb in {
-        "strike",
-        "defend",
-        "yield",
-        "desert",
-        "flee",
-        "withdraw",
-        "parley",
-        "enlist",
-        "stand",
-        "resist",
-    }:
-        clock.deliver(w, t)
-        due = w.at + 1
-        if t.verb == "strike" and w.civic.army:
-            due = w.civic.army.due
-        clock.advance(w, due, ask)
-        return
     clock.begin(w, t)
-    clock.advance(w, t.due, ask)
+    if t.verb == "strike" and w.civic.army:
+        clock.advance(w, w.civic.army.due, ask)
+    elif t.due > w.at:
+        clock.advance(w, t.due, ask)
 
 
 def command(w: World, cmd: Command, ask: Ask) -> None:
@@ -885,7 +870,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         if low.startswith("i intend to "):
             p.goal = text[12:]
         elif low == "i concede":
-            clock.deliver(w, Task(actor=n, verb="yield"))
+            clock.begin(w, Task(actor=n, verb="yield"))
         elif not low.startswith("i feel "):
             raise Invalid(
                 "Direct a present intention, feeling or concession. Change earlier events by branching."

@@ -1,7 +1,7 @@
 import pytest
 
 from living_world.domain import accounts
-from living_world.domain.state import DAY, Command, H, Invalid, World
+from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import appeals, clock, plans, play, politics
 from living_world.simulation.decisions import disabled
@@ -70,6 +70,9 @@ def test_power_finance_and_effects_of_ballots() -> None:
         act(w, "Jon", "petition", subject, "Ada")
         act(w, "Mira", "support", target="Jon")
         politics.hearing(w, w.civic.orders[0])
+        if subject == "road":
+            assert not w.civic.construction["Greyhaven"]
+            clock.advance(w, w.at + 2 * H)
         if subject == "complaint":
             assert "Ada" in w.civic.imprisoned
             w.at += DAY
@@ -77,7 +80,8 @@ def test_power_finance_and_effects_of_ballots() -> None:
             assert "Ada" not in w.civic.imprisoned
     assert w.counters["election"] and w.civic.construction["Greyhaven"]
     clock.block(w, "road", 5)
-    act(w, "Ada", "repair road")
+    clock.begin(w, Task(actor="Ada", verb="repair road"))
+    clock.advance(w, w.at + 2 * H)
     assert w.blocked["road"] == w.day + 3
     act(w, "Mira", "challenge")
     w.people["Mira"].away = True

@@ -49,3 +49,17 @@ Study each new caller by the operation it actually performs. A new initiating
 route needs the same neighboring case as the existing ones. A test that calls
 a resolver directly can check its arithmetic but cannot establish elapsed
 execution or independent action.
+
+## Operation time
+
+The generic minute default is gone. The [activity owner](../src/living_world/simulation/activities.py)
+classifies declarations, individually timed operations and variable quotes.
+A reply, posture or change to a standing rule is immediate. The next combat
+exchange, invitation, joint visit, delivery or construction has its own due
+time. Permission requires the right actor even when it requires no time.
+
+The crossing provides a comparison of supplied and voluntary work. A vote
+authorizes a quote at the posted timber price plus the offered pay. The
+worker separately considers the offer. Reserved funds remain accounted for
+until released or spent. A withdrawn trade mandate prevents completion.
+Self-supplied work needs the same site, timber, time and effort.

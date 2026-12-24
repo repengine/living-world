@@ -214,7 +214,25 @@ class Civic(Record):
     votes: dict[str, int] = {}
 
 
+class WorkOrder(Record):
+    """Authority and an exact quote accepted before any public work begins."""
+
+    mandate: int
+    issuer: str
+    payer: str
+    worker: str
+    operation: str
+    supplier: str
+    delegate: str
+    material: str
+    quantity: int = Field(gt=0)
+    price: int = Field(ge=0)
+    wage: int = Field(gt=0)
+    expires: int
+
+
 class Task(Record):
+    commission: WorkOrder | None = None
     actor: str
     verb: str
     target: str = ""

@@ -201,3 +201,43 @@ def test_communication_and_handoffs_require_reunion() -> None:
     assert receipt and execution(w.events, receipt.attempt) == "executed"
     assert execution(w.events[:1], receipt.attempt) == "pending"
     w.check()
+
+
+def test_refusing_an_offer_is_immediate_but_an_unbound_action_never_gets_a_token_minute() -> None:
+    from living_world.simulation import social
+
+    w = opening()
+    social.perform(w, "Ruan", "visit", "", "Alys", 1)
+    play.enter(w, "Alys", "")
+    from living_world.simulation.decisions import disabled
+
+    play.start(w, Task(actor="Alys", verb="decline", target="Ruan"), disabled)
+    assert w.at == 0 and not w.tasks and not w.society.offers
+    assert w.events[-1].kind == "declined"
+    receipt = w.events[-1].resolution
+    assert receipt and receipt.elapsed == 0
+    with pytest.raises(Invalid, match="physical method"):
+        clock.begin(w, Task(actor="Alys", verb="unspecified"))
+    assert not w.tasks
+    w.check()
+
+
+def test_paused_voluntary_work_pays_only_elapsed_labor_and_improves_the_road_once() -> None:
+    w = opening()
+    p = w.people["Ada"]
+    initial = p.labor
+    accounts.transfer(w, p.town + " market", p.name, "wood", 1)
+    count = p.inventory["wood"]
+    clock.block(w, "road", 5)
+    task = Task(actor=p.name, verb="repair road")
+    clock.begin(w, task)
+    assert task.due == 2 * H and p.inventory["wood"] == count - 1
+    clock.advance(w, H)
+    activities.stop(w, p.name, suspend=True)
+    assert p.labor == initial - 1 and p.inventory["wood"] == count and w.blocked["road"] == 5
+    clock.advance(w, w.at + 1)
+    activities.resume(w, p.name)
+    clock.advance(w, task.due)
+    assert p.labor == initial - 2 and p.inventory["wood"] == count - 1 and w.blocked["road"] == 3
+    assert w.civic.construction[p.town] == 1 and not w.economy.occupied
+    w.check()

@@ -769,7 +769,17 @@ def _outstanding(w: World) -> None:
                 )
             elif k != w.player and _ready(w, k) and together(w, n, k) and n not in w.civic.imprisoned:
                 if n not in w.tasks and w.people[k].site == a.site and w.people[k].town == a.town:
-                    _response(w, k, n, _willing(w, a))
+                    from .clock import begin
+
+                    begin(
+                        w,
+                        Task(
+                            actor=k,
+                            verb="accept" if _willing(w, a) else "decline",
+                            target=n,
+                            cause=a.event,
+                        ),
+                    )
             continue
         if a.plot and not projects.eligibility(w, a):
             field = w.economy.fields.get(a.plot)
