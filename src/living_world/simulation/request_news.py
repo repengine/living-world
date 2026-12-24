@@ -4,8 +4,21 @@ from ..domain import Invalid
 from ..domain.knowledge import remember
 from ..domain.presence import can_address, free_listener, present, witness
 from ..domain.requests import RequestMemory, Terms
-from ..domain.state import Appeal, Task, World, timestamp
+from ..domain.state import Appeal, Revisit, Task, World, timestamp
 from .access import responsible
+
+
+def release(w: World, helper: str, person: str) -> None:
+    """Release this particular review without cancelling anyone else's intention."""
+    w.revisit[:] = [q for q in w.revisit if q.key() != ("promise", person, helper)]
+
+
+def arrange_review(w: World, n: str, view: RequestMemory) -> None:
+    release(w, n, view.person)
+    if view.promised and (due := view.appointment(w.at)):
+        w.revisit.append(
+            Revisit(topic="promise", person=view.person, actor=n, due=due, source=view.promised)
+        )
 
 
 def receive(w: World, a: Appeal, source: int, helper: str = "") -> None:
@@ -22,7 +35,18 @@ def receive(w: World, a: Appeal, source: int, helper: str = "") -> None:
         view = notes.get(a.person)
         if view and view.source == a.source:
             view.update(event, listener)
+            if view.promised and event.kind in {
+                "volunteer",
+                "extension",
+                "delivery plan",
+                "resolved",
+                "request lapsed",
+                "refusal",
+            }:
+                arrange_review(w, listener, view)
         elif event.kind in {"appeal", "further request"}:
+            if view and view.promised:
+                release(w, listener, a.person)
             notes[a.person] = RequestMemory.heard(a, event, listener)
 
     for n in dict.fromkeys([a.author, a.person]):
@@ -162,4 +186,5 @@ def check_in(w: World, t: Task, source: int) -> int:
         causes=[view.source, source],
     )
     view.update(w.events[-1], n)
+    release(w, n, k)
     return event

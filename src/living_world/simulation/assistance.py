@@ -5,17 +5,19 @@ from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_address, can_answer
 from ..domain.requests import Terms
 from ..domain.resources import JAR
-from ..domain.state import Appeal, H, Invalid, Task, World
+from ..domain.state import Appeal, H, Invalid, Meeting, Stop, Task, World
 from . import attendance, directions, errands, journeys, needs, outreach, request_news, water
 from .proposals import Submit
 
+KEEP_TIME = 50
 
-def interest(w: World, a: Appeal, n: str) -> int:
+
+def interest(w: World, a: Terms, n: str) -> int:
     p = w.people[n]
     score = p.traits.get("empathy", 50) + p.reputation.get(a.person, 0)
     if b := p.bonds.get(a.person):
         score += b.obligation * 8 + b.trust - b.resentment
-    if n in a.pledged:
+    if (note := p.requests.get(a.person)) and note.source == a.source and note.promised:
         score += 25
     return score
 
@@ -162,13 +164,25 @@ def _respond(w: World, a: Appeal, listeners: list[str], *, submit: Submit) -> No
             or n in w.suspended
         ):
             continue
+        view = w.people[n].requests.get(a.person)
+        if not view or not view.may_answer(w.at) or view.source != a.source:
+            continue
+        if view.promised:
+            request_news.release(w, n, a.person)
         if a.intake:
             attendance.Declined(a.person, intake=a.intake).record(
                 w, Task(actor=n, verb="answer", cause=a.source)
             )
             continue
+        if (view.amount, view.due) != (a.amount, a.due):
+            try:
+                request_news.check_in(
+                    w, Task(actor=n, verb="answer", target=a.person, agreement=a.source), view.latest
+                )
+            except Invalid:
+                continue
         plan = offer(w, a, n)
-        if plan and plan.score >= 50:
+        if plan and plan.score >= KEEP_TIME:
             # The requester can prefer an existing promise and a familiar supplier.
             # A volunteer's private reasons for helping cannot rank other witnesses.
             listener = a.author if can_address(w, n, a.author) else a.person
@@ -189,3 +203,58 @@ def _respond(w: World, a: Appeal, listeners: list[str], *, submit: Submit) -> No
             w.emit(n, "blocked", f"{n} could not set out. {exc}", audience=[n], causes=[a.source])
         if not remaining:
             break
+
+
+def follow(
+    w: World, n: str, meeting: Meeting, source: int, *, submit: Submit, arrived: bool = False
+) -> None:
+    """Review a promise even when the request has changed or closed out of sight."""
+    p = w.people[n]
+    k = meeting.person
+    view = p.requests.get(k)
+    if (
+        n == w.player
+        or n in w.tasks
+        or n in w.travel
+        or n in w.suspended
+        or n in w.civic.imprisoned
+        or p.away
+        or not p.alive
+        or not view
+        or not view.may_answer(w.at)
+        or view.promised != meeting.promise
+    ):
+        return
+    statement = view.statements[-1]
+    if view.town == p.town and can_address(w, n, k):
+        proposed = Task(actor=n, verb="answer", target=k, agreement=view.source)
+        try:
+            if not request_news.check_in(w, proposed, source):
+                _respond(w, w.appeals[k], [n], submit=submit)
+            return
+        except Invalid as exc:
+            why = str(exc)
+    elif not arrived and view.town == p.town and p.site != statement.site:
+        # The person's last address comes from the encounter, not a live locator.
+        stop = Stop(
+            destination="site:" + statement.site,
+            review="meeting",
+            meeting=meeting,
+            seconds=attendance.HANDOFF,
+        )
+        journeys.consider(
+            w,
+            n,
+            f"meet {k} about the promised {view.item}",
+            [stop],
+            value=interest(w, view, n),
+            alternatives=KEEP_TIME,
+            decision=meeting.promise,
+            due=view.due,
+            reason=f"I heard the request at {statement.site}.",
+            submit=submit,
+        )
+        return
+    else:
+        why = f"I could not reach {k} about the {view.item}."
+    w.emit(n, "missed meeting", why, audience=[n], causes=[meeting.promise, source, statement.event])

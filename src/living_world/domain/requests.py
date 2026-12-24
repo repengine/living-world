@@ -79,6 +79,7 @@ class Statement(Record):
     """Only the words shared in this encounter may be quoted to a fellow witness."""
 
     event: int
+    site: str
     amount: int = Field(gt=0)
     listeners: list[str]
 
@@ -105,7 +106,11 @@ class RequestMemory(Terms):
             contingent=a.contingent,
             amount=a.amount,
             due=a.due,
-            statements=[Statement(event=event.number, amount=a.amount, listeners=event.audience)],
+            statements=[
+                Statement(
+                    event=event.number, site=event.site, amount=a.amount, listeners=event.audience
+                )
+            ],
             latest=event.number,
             learned_at=event.at,
             expected=n in {a.author, a.person} or (event.number == a.source and n == a.peer),
@@ -149,7 +154,7 @@ class RequestMemory(Terms):
         if event.kind == "further request":
             amount = event.changes[self.item]
             self.statements.append(
-                Statement(event=event.number, amount=amount, listeners=event.audience)
+                Statement(event=event.number, site=event.site, amount=amount, listeners=event.audience)
             )
             self.due = event.until
         elif event.kind == "assistance":
@@ -203,6 +208,7 @@ class RequestMemory(Terms):
             event = w.current_event(hearing.event)
             if (
                 not previous < hearing.event <= self.latest
+                or hearing.site not in w.ways[self.town]
                 or n not in hearing.listeners
                 or self.author not in hearing.listeners
                 or not set(hearing.listeners) <= w.people.keys()
@@ -210,6 +216,7 @@ class RequestMemory(Terms):
                 and (
                     event.kind not in {"appeal", "further request"}
                     or event.actor != self.author
+                    or event.site != hearing.site
                     or event.audience != hearing.listeners
                     or event.changes.get(self.item) != hearing.amount
                     or event.number != self.source

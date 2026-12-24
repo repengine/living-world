@@ -758,8 +758,15 @@ def check_journeys(w: World) -> None:
         )
         or not 0 < q.source <= w.serial
         for q in w.revisit
-    ) or len({(q.topic, q.person) for q in w.revisit}) != len(w.revisit):
+    ) or len({q.key() for q in w.revisit}) != len(w.revisit):
         raise Invalid("Lost the reason or time for reconsideration.")
+    for q in w.revisit:
+        if q.topic == "promise" and (
+            q.actor == q.person
+            or not (view := w.people[q.actor].requests.get(q.person))
+            or q.source != view.promised
+        ):
+            raise Invalid("The appointment needs this helper's reply to the request.")
     for n, j in w.journeys.items():
         if j.party:
             members = j.party.members
@@ -802,7 +809,15 @@ def check_journeys(w: World) -> None:
             and (j.result.journey != j.source or any(not step.optional for step in j.stops))
             or not 0 < j.source <= w.serial
             or any(
-                (a.review == "shelter") != (a.sleep is not None)
+                (a.review == "meeting") != (a.meeting is not None)
+                or a.meeting
+                and (
+                    a.meeting.person not in w.people
+                    or a.meeting.person == n
+                    or not 0 < a.meeting.promise <= w.serial
+                    or not a.destination.startswith("site:")
+                )
+                or (a.review == "shelter") != (a.sleep is not None)
                 or a.sleep
                 and not (a.sleep.started <= w.at and a.sleep.before > a.sleep.started)
                 or (a.review == "materials") != (a.mending is not None)

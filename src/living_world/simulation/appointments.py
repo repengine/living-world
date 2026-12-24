@@ -1,9 +1,10 @@
 """Personal reviews triggered by arrival, a missed round or an appointment."""
 
 from ..domain.presence import at_service, can_work, present, witness
-from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
+from ..domain.state import DAY, Appointment, H, Meeting, Need, Revisit, Stop, World
 from . import (
     access,
+    assistance,
     commerce,
     contributions,
     dependents,
@@ -24,6 +25,9 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if meeting := stop.meeting:
+        assistance.follow(w, n, meeting, visit.event, submit=submit, arrived=True)
+        return
     if stop.review == "personal":
         # A review after the other arrivals can still lead to declining or looking elsewhere.
         w.reconsider[n] = w.emit(
@@ -236,7 +240,7 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
     queues: dict[str, dict[str, int]] = {}
     missed: dict[str, str] = {}
     for q in sorted(w.revisit, key=lambda q: q.topic):
-        if q.due > w.at:
+        if q.due > w.at or q not in w.revisit:
             continue
         if q.appointment:
             w.revisit.remove(q)
@@ -251,6 +255,9 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
         w.revisit.remove(q)
         if q.topic == "departures":
             _rounds(w, q)
+            continue
+        if q.topic == "promise":
+            assistance.follow(w, k, Meeting(person=n, promise=q.source), q.source, submit=submit)
             continue
         if q.topic == "appeal":
             from . import outreach

@@ -199,7 +199,7 @@ def expected(w: World, n: str) -> dict[str, ExpectedDelivery]:
 def free_until(w: World, n: str, before: int) -> int:
     """What the person already has reason to expect, including a promised handover."""
     for appointment in w.revisit:
-        if appointment.actor == n:
+        if appointment.actor == n and appointment.topic != "promise":
             before = min(before, appointment.due)
     for order in w.orders:
         if order.actor == n:

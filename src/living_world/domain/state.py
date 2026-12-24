@@ -682,13 +682,30 @@ class Crossing(Task):
         )
 
 
+class Meeting(Record):
+    """A reason for seeking someone at a remembered site. No right to their time."""
+
+    person: str
+    promise: int = Field(gt=0)
+
+
 class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
     destination: str
     review: Literal[
-        "", "work", "provisions", "household", "relief", "trade", "materials", "shelter", "personal"
+        "",
+        "work",
+        "provisions",
+        "household",
+        "relief",
+        "trade",
+        "materials",
+        "shelter",
+        "personal",
+        "meeting",
     ] = ""
+    meeting: Meeting | None = None
     sleep: SleepSearch | None = None
     mending: RepairNeed | None = None
     seeks: Need | None = None
@@ -710,7 +727,7 @@ class Appointment(Record):
 Need = Literal["drink", "food"]
 
 
-ReviewTopic = Need | Literal["household", "care", "trade", "appeal", "departures"]
+ReviewTopic = Need | Literal["household", "care", "trade", "appeal", "departures", "promise"]
 
 
 class Revisit(Record):
@@ -721,6 +738,10 @@ class Revisit(Record):
     actor: str
     due: int
     source: int
+
+    def key(self) -> tuple[str, str, str]:
+        """Several people can promise the same recipient help independently."""
+        return self.topic, self.person, self.actor if self.topic == "promise" else ""
 
 
 class Inquiry(Record):
@@ -806,7 +827,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 162
+    version: int = 163
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
