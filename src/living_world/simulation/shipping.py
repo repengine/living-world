@@ -454,8 +454,13 @@ def propose(w: World, t: Task) -> None:
         for note in tenders.known(w, town):
             for item in note.demand:
                 if agreement := bargains.limit(w, terms, note, item):
+                    if t.receipts and agreement.receipt not in t.receipts:
+                        continue
                     propose_lot(shop, note.town + " market", item, agreement.units, note, agreement)
 
+    if t.receipts:
+        t.tenders = chosen
+        return
     for item, reserve in STAPLES.items():
         supply = stocks[item] + expected(w, town, item)
         if supply < reserve * 2 // 3 and (cash(w, shop) > 180 or not stocks[item]):

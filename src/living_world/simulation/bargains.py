@@ -62,6 +62,7 @@ def limit(w: World, sale: Posting, request: Posting, item: str) -> Limit | None:
         and answer.destination == sale.town
         and reply.answers == proposed.source
         and reply.price == proposed.price
+        and reply.tariff == proposed.tariff == w.civic.toll.get(sale.town, 0)
         and reply.units <= proposed.units
     ):
         return None
@@ -143,6 +144,7 @@ def _counter(
             sent=w.at,
             expires=expires,
             source=source,
+            tariff=w.civic.toll.get(sale.town, 0),
         ),
     )
 
@@ -207,6 +209,7 @@ def _respond(w: World, request: Posting, letter: Circular, units: int, decision:
             expires=letter.expires,
             source=source,
             answers=original.source,
+            tariff=original.tariff,
         ),
     )
 

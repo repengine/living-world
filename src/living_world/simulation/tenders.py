@@ -81,6 +81,11 @@ def receive(w: World) -> None:
     e = w.economy
     for market in e.markets.values():
         market.correspondence = [letter for letter in market.correspondence if letter.expires > w.at]
+        market.considered = {
+            note.receipt: market.considered[note.receipt]
+            for note in market.correspondence
+            if note.receipt in market.considered
+        }
         market.filled = {
             letter.source: market.filled[letter.source]
             for letter in market.correspondence

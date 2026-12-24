@@ -19,7 +19,7 @@ from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
-from . import custody, equipment
+from . import custody, equipment, recipes
 from .mandates import authorized
 from .sources import withdraw as withdraw
 
@@ -42,7 +42,7 @@ _GROUPS: Final = {
 }
 JOBS = {job: skill for skill, group in _GROUPS.items() for job in group.split(",")}
 EMPLOYED = frozenset({"guard", "service", "trade", "haul"})
-TASKS = frozenset(_GROUPS) | {"mine", "hearth", "gather", "service", "roast"}
+TASKS = frozenset(_GROUPS) | recipes.METHODS | {"mine", "gather", "service"}
 # Trial feedstocks are consumed even if the sample proves useless.
 TRIALS = {
     "till": "grain",
@@ -772,38 +772,18 @@ def plan(
         outputs = {"wood": amount // 2, "fuel": amount - amount // 2}
     elif skill == "mine":
         raw["ore"] = outputs["ore"] = 2 + rank
-    elif skill == "forge":
-        material = "scrap" if inv.get("scrap", 0) >= 2 else "ore"
-        inputs = {material: 2, "fuel": 1}
-        outputs = {"parts": 2 + rank if equipped else 1}
-        detail = "forge from " + material
-    elif skill == "weave":
-        inputs = {"wool": 2}
-        outputs = {"cloth": 1 + int(equipped and rank >= 2)}
-    elif skill in {"grind", "bake", "hearth", "roast"}:
-        food_batch = recipe(skill, rank, equipped, inv)
-        if not food_batch:
+    elif skill in recipes.METHODS:
+        conversion = recipes.convert(skill, rank, equipped, inv)
+        if not conversion:
             return None
-        inputs, outputs, raw, detail = food_batch
+        inputs, outputs, raw, detail = conversion
     elif skill == "gather":
         found = min(2 + int(rank >= 2), max(0, supply("wild") - 40) // 4)
         if not found:
             return None
         raw["wild"] = found
         outputs = {"food": found}
-    elif skill == "build":
-        inputs = {"wood": 2}
-        outputs = {"boards": 2 + int(equipped and rank >= 2)}
-    elif skill == "repair":
-        if inv.get("scrap", 0) >= 2:
-            inputs = {"scrap": 2}
-            outputs = {"parts": 1}
-        else:
-            inputs = {"wood": 1}
-            outputs = {"scrap": 1}
-    if any(inv.get(k, 0) < v for k, v in inputs.items()) or any(
-        supply(k) < v for k, v in raw.items() if k != "water"
-    ):
+    if any(supply(k) < v for k, v in raw.items() if k != "water"):
         return None
     batch = Batch(
         worker=n,
@@ -1012,63 +992,6 @@ def process_water(w: World, town: str, method: str, amount: int) -> bool:
         increase(e.denied_work, town + " limited " + method, 1)
         return False
     return True
-
-
-def recipe(
-    skill: str, rank: int, equipped: bool, inv: dict[str, int]
-) -> tuple[dict[str, int], dict[str, int], dict[str, int], str] | None:
-    """The market coverage estimate and actual work must use identical batches."""
-    detail = skill
-    inputs: dict[str, int] = {}
-    outputs: dict[str, int] = {}
-    raw: dict[str, int] = {}
-    if skill == "grind":
-        amount = min(inv.get("grain", 0), 18 + rank * 3 if equipped else 5 + rank)
-        if amount <= 0:
-            return None
-        inputs = {"grain": amount}
-        outputs = {"flour": amount if equipped else max(1, amount * 3 // 4)}
-    elif skill == "bake":
-        # Fish is perishable. Protect seed grain and prefer the fresh catch.
-        portions = 22 + rank * 2 if equipped else 6 + rank
-        fish = min(portions, inv.get("fish", 0))
-        flour = min(portions - fish, inv.get("flour", 0))
-        if not fish + flour:
-            return None
-        if fish:
-            inputs["fish"] = fish
-        if flour:
-            inputs["flour"] = flour
-        inputs["fuel"] = 2 if equipped else 1
-        raw["water"] = (fish + flour + 4) // 5
-        outputs = {"food": (fish + flour) * (3 + int(equipped and rank >= 2))}
-        detail = "bake " + ("mixed" if flour and fish else "fish" if fish else "flour")
-    elif skill == "roast":
-        # Direct heat cooks fresh fish without drawing on a household's drinking claim.
-        qty = min(4 + rank, inv.get("fish", 0))
-        if qty <= 0:
-            return None
-        inputs = {"fish": qty, "fuel": 1}
-        outputs = {"food": qty * (2 + int(rank >= 2))}
-        detail = "roast fish"
-    elif skill == "hearth":
-        ingredient = next((k for k in ("fish", "flour", "grain") if inv.get(k, 0)), "")
-        if not ingredient:
-            return None
-        qty = min(3 + rank // 2, inv[ingredient])
-        inputs = {ingredient: qty, "fuel": 1}
-        raw["water"] = 1
-        outputs = {"food": qty * (2 + int(rank > 1 or ingredient == "flour"))}
-        detail = "hearth " + ingredient
-    if (
-        "fuel" in inputs
-        and inv.get("fuel", 0) < inputs["fuel"]
-        and skill in {"hearth", "bake", "roast"}
-        and inv.get("straw", 0) >= 2 * inputs["fuel"]
-    ):
-        inputs["straw"] = inputs.pop("fuel") * 2
-        detail += " burning straw"
-    return inputs, outputs, raw, detail
 
 
 def work_account(w: World, n: str, skill: str) -> str:

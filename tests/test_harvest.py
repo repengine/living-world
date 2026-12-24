@@ -1,0 +1,184 @@
+"""Autonomous winter provision. No fixture supplies a choice, sale, cook or diner."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import Invalid, accounts
+from living_world.domain.state import DAY, Command, Event, H, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, production
+
+T = "Greyhaven"
+SHOP = T + " market"
+OTHER = "Alderwick market"
+
+
+def autumn(*, interrupted: bool = True, cookware: bool = True, flour: int = 612) -> World:
+    w = opening(day=272)
+    e = w.economy
+    clock.block(w, "outside", 12)
+    if interrupted:
+        clock.block(w, "harvest", 1)
+    plot = e.fields["Jon plot"]
+    plot.sown, plot.growth = plot.strips, 140
+    for item in ("grain", "flour", "fish", "pan"):
+        if (item != "pan" or not cookware) and (amount := accounts.available(w, SHOP, item)):
+            accounts.consume(w, SHOP, item, amount)
+    for name in ("wild", "fish"):
+        pool = e.land[T].resources[name]
+        production.withdraw(pool, pool.stock)
+    accounts.endow(w, OTHER, 0, {"flour": flour - accounts.available(w, OTHER, "flour")})
+    w.check()
+    return w
+
+
+def find(w: World, kind: str, material: str = "") -> Event:
+    [event] = [e for e in w.events if e.kind == kind and material in e.text]
+    return event
+
+
+def examine(w: World) -> tuple[int, int]:
+    meal = w.economy.exposures["Ruan"]
+    return sum(r.missed for r in w.economy.exposures.values() if r.town == T), meal.eaten
+
+
+def competitor(tmp_path: Path, w: World, *, space: bool) -> None:
+    # A separate player attempt tests availability of the scarce road.
+    start = w.model_copy(deep=True)
+    n = "Harri"
+    accounts.endow(start, n, 0, {"parts": 2})
+    db = Ledger(tmp_path)
+    db.start("market", start)
+    db.enter("market", "seller", actor=n)
+    request = Command(kind="action", text="ship 2 parts Greyhaven")
+    if not space:
+        with pytest.raises(Invalid, match="Space for 0 units"):
+            db.run("seller", request)
+        assert db.load("seller")[1].people[n].inventory["parts"] == 2
+    else:
+        version, end = db.run("seller", request)
+        [lot] = [x for x in end.economy.freight if x.agent == n]
+        assert lot.sent == w.at + H and lot.units == 2 and lot.item == "parts"
+        assert end.people[n].coins == start.people[n].coins + lot.paid
+        assert db.replay("seller") == version
+
+
+def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another_shipment(
+    tmp_path: Path,
+) -> None:
+    w = autumn()
+    clock.advance(w, 279 * DAY)
+    loss = find(w, "crop lost")
+    offer = find(w, "counteroffer", "flour")
+    answer = find(w, "trade acceptance", "flour")
+    assert loss.actor == "Jon" and loss.changes["strips"] == -4 and not w.economy.last_harvest
+    assert (offer.actor, answer.actor) == ("Odo", "Mira")
+    assert offer.at + DAY == answer.at == w.at - DAY and answer.changes == {"price": 2, "units": 36}
+    reasoning = next(e for e in w.events if e.kind == "trade decision" and e.number in answer.causes)
+    assert "food" in reasoning.text and not reasoning.audience
+    task = w.tasks["Odo"]
+    assert task.verb == "dispatch" and task.due == w.at + H
+    assert task.holds[SHOP] == {"coins": 72} and task.holds[OTHER] == {"flour": 36}
+    competitor(tmp_path, w, space=False)
+    clock.advance(w, 280 * DAY)
+    sent = find(w, "dispatch", "flour")
+    assert sent.at == 279 * DAY + H and answer.number in sent.causes
+    assert not accounts.available(w, SHOP, "flour") and not accounts.available(w, SHOP, "food")
+    assert examine(w)[1] == 0
+    clock.advance(w, 281 * DAY)
+    received = find(w, "delivery", "flour")
+    assert received.causes == [sent.number] and received.at == sent.at + DAY
+    shifts = [e for e in w.events if e.town == T and e.kind == "work" and e.changes.get("flour", 0) < 0]
+    assert all(e.at > received.at and e.changes["fuel"] < 0 for e in shifts)
+    assert sum(-e.changes["flour"] for e in shifts) == received.changes["flour"] == 36
+    assert sum(e.changes["food"] for e in shifts) == 108
+    assert examine(w) == (0, 3)
+    meal = w.economy.exposures["Ruan"]
+    assert meal.access and meal.access.purchased == 3 and meal.hunger > 0 and meal.health < 100
+    assert (
+        sum(
+            -e.changes["food"]
+            for e in w.events
+            if e.kind == "meal" and e.beneficiary == "Ruan" and e.at > shifts[0].at
+        )
+        == 3
+    )
+    w.check()
+
+
+@pytest.mark.parametrize("interrupted,cookware", [(False, True), (True, False)])
+def test_a_working_harvest_or_an_unusable_kitchen_changes_the_buyers_answer(
+    tmp_path: Path, interrupted: bool, cookware: bool
+) -> None:
+    w = autumn(interrupted=interrupted, cookware=cookware)
+    clock.advance(w, 279 * DAY)
+    offer = find(w, "counteroffer", "flour")
+    refusal = find(w, "trade refusal", "flour")
+    assert offer.changes == {"price": 2, "units": 36} and refusal.actor == "Mira"
+    assert not any(x.item == "flour" for x in w.economy.freight)
+    if not interrupted:
+        assert find(w, "harvest").changes["grain"] == 1680
+        assert not w.economy.lost_crops and accounts.available(w, SHOP, "grain")
+    else:
+        competitor(tmp_path, w, space=True)
+    clock.advance(w, 281 * DAY)
+    assert not any(e.kind == "delivery" and "flour" in e.text for e in w.events)
+    assert examine(w) == ((82, 0) if interrupted else (0, 3))
+    w.check()
+
+
+def foundry(*, ore: bool = True, meals: int = 0) -> World:
+    """Reverse trading partners. The local timber cannot sustain a charcoal fire."""
+    w = opening(day=3)
+    clock.block(w, "outside", 8)
+    for item in ("wood", "scrap", "pan", "fuel"):
+        accounts.consume(w, OTHER, item, accounts.available(w, OTHER, item))
+    timber = w.economy.land["Alderwick"].resources["wood"]
+    production.withdraw(timber, timber.stock)
+    if not ore:
+        accounts.consume(w, OTHER, "ore", accounts.available(w, OTHER, "ore"))
+        pool = w.economy.land["Alderwick"].resources["ore"]
+        production.withdraw(pool, pool.stock)
+    accounts.endow(w, SHOP, 0, {"fuel": 83 - accounts.available(w, SHOP, "fuel")})
+    accounts.endow(w, OTHER, 0, {"food": meals})
+    w.check()
+    clock.advance(w, 9 * DAY)
+    w.check()
+    return w
+
+
+def test_fuel_opens_an_unrelated_trade_only_if_there_is_something_to_smelt() -> None:
+    w = foundry(meals=500)
+    offer = find(w, "counteroffer", "fuel")
+    approved = find(w, "trade acceptance", "fuel")
+    arrived = find(w, "delivery", "fuel")
+    assert (offer.actor, approved.actor) == ("Mira", "Odo")
+    assert arrived.changes["fuel"] == approved.changes["units"] == 36
+    basis = next(e for e in w.events if e.kind == "trade decision" and e.number in approved.causes)
+    assert "forge from ore" in basis.text
+    forge = next(
+        e for e in w.events if e.kind == "work" and e.actor == "Hal" and e.changes.get("parts")
+    )
+    assert forge.at > arrived.at and forge.changes["hours"] == -4
+    assert {k: forge.changes[k] for k in ("fuel", "ore", "parts")} == {
+        "fuel": -1,
+        "ore": -2,
+        "parts": 6,
+    }
+
+    absent = foundry(ore=False, meals=500)
+    assert find(absent, "counteroffer", "fuel").changes == offer.changes
+    assert find(absent, "trade refusal", "fuel").actor == "Odo"
+    assert not any(e.kind == "dispatch" and "fuel" in e.text for e in absent.events)
+
+
+def test_purchase_does_not_compel_a_smith_to_ignore_the_food_shortage() -> None:
+    w = foundry()
+    arrived = find(w, "delivery", "fuel")
+    assert arrived.changes["fuel"] == 36 and accounts.available(w, OTHER, "ore") >= 2
+    choices = [e for e in w.events if e.actor == "Hal" and e.at > arrived.at]
+    assert any(e.kind == "work decision" and "gather" in e.text for e in choices)
+    assert any(e.kind == "work" and e.changes.get("food", 0) > 0 for e in choices)
+    assert not any(e.kind == "work" and e.changes.get("parts") for e in choices)

@@ -346,6 +346,7 @@ class Task(Record):
     move: Move | None = None
     reserved_dates: StockDates = {}
     quotation: Quotation | None = None
+    receipts: list[int] = []
     tenders: list[Consignment] = []
     loads: list[Consignment] = []
     parcel: Parcel | None = None
@@ -787,7 +788,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 91
+    version: int = 92
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

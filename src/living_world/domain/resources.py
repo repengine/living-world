@@ -244,6 +244,7 @@ class Revision(Record):
     expires: PositiveInt
     source: PositiveInt
     answers: NonNegativeInt = 0
+    tariff: NonNegativeInt = 0
 
 
 class Circular(Record):
@@ -270,6 +271,7 @@ class Market(Record):
     posting: Posting | None = None
     news: dict[str, Circular] = {}
     correspondence: list[Circular] = []
+    considered: dict[int, int] = {}
     filled: dict[int, int] = {}
     production: list[ProductionEntry] = []
     issues: dict[int, dict[str, int]] = {}

@@ -232,7 +232,9 @@ def import_price(item: str, qty: int) -> int:
     return max(1, (qty * BASE[item] + 2) // 3)
 
 
-def orders(w: World, town: str, *, submit: Submit) -> None:
+def orders(
+    w: World, town: str, *, submit: Submit, receipts: tuple[int, ...] = (), decision: int = 0
+) -> None:
 
     n = authorized(w, town)
     if not n or not active(w, town) or n in w.tasks or n in w.suspended:
@@ -240,7 +242,14 @@ def orders(w: World, town: str, *, submit: Submit) -> None:
     try:
         submit(
             w,
-            Task(actor=n, verb="dispatch", routine=True, cause=w.economy.markets[town].mandate_source),
+            Task(
+                actor=n,
+                verb="dispatch",
+                routine=True,
+                cause=w.economy.markets[town].mandate_source,
+                receipts=list(receipts),
+                decision=decision,
+            ),
         )
     except Invalid as exc:
         w.emit(n, "unfilled order", str(exc), audience=[n])

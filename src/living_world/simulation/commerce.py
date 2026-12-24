@@ -2,7 +2,18 @@
 
 from ..domain.presence import at_service, capable_adult
 from ..domain.state import DAY, Invalid, Stop, Task, World
-from . import attendance, carriage, freight, journeys, plans, shipping, tenders, timing, visits
+from . import (
+    attendance,
+    bargaining,
+    carriage,
+    freight,
+    journeys,
+    plans,
+    shipping,
+    tenders,
+    timing,
+    visits,
+)
 from .decisions import Ask, disabled
 from .proposals import Submit
 
@@ -75,7 +86,8 @@ def review(
         and w.day % freight.TRADE_PERIOD in {0, 1}
         and freight.trading_routes(w, town)
     )
-    if not regular and not grain:
+    mail = n != w.player and freight.mandated(w, town) and bool(bargaining.pending(w, town))
+    if not regular and not grain and not mail:
         return
     if n in w.suspended or n in w.travel:
         return
@@ -106,11 +118,23 @@ def review(
     if regular and w.day % freight.TRADE_PERIOD == 0:
         tenders.publish(w, town)
     freight.draw_grain(w, town, submit=submit)
-    if regular and w.day % freight.TRADE_PERIOD == 1:
-        if n in w.tasks:
-            visits.defer(w, n, "trade")
-        else:
-            freight.orders(w, town, submit=submit)
+    trading = regular and w.day % freight.TRADE_PERIOD == 1
+    if not trading and not mail:
+        return
+    if n in w.tasks:
+        visits.defer(w, n, "trade")
+        return
+    new: tuple[int, ...] = ()
+    decision = 0
+    if posting := tenders.current(w, town):
+        if mail:
+            new = bargaining.letters(w, posting, submit=submit)
+        if trading:
+            decision = bargaining.sales(w, posting, submit=submit)
+        elif new:
+            decision = m.considered[new[0]]
+    if trading or new:
+        freight.orders(w, town, submit=submit, receipts=() if trading else new, decision=decision)
 
 
 def _visit(w: World, n: str, source: int, ask: Ask, *, submit: Submit) -> None:
