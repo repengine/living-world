@@ -10,6 +10,7 @@ from . import (
     ambitions,
     appeals,
     appointments,
+    assistance,
     attendance,
     carriage,
     conflict,
@@ -494,6 +495,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
+    if completed and t.verb in {"answer", "carry"}:
+        drinking.received(w, t, submit=begin)
     if completed and t.verb == "teach":
         from .instruction import reconsider
 
@@ -663,7 +666,11 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 midnight,
                 shift,
                 collection,
-                *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
+                *(
+                    a.dispatch_at
+                    for a in w.appeals.values()
+                    if not a.dispatched and w.at < a.dispatch_at
+                ),
                 *(m.due for m in w.society.notices if m.due > w.at),
                 *(t.stopover.due if t.stopover else t.due for t in w.travel.values()),
                 *(p.return_at for p in w.people.values() if p.return_at > w.at),
@@ -739,8 +746,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for a in list(w.appeals.values()):
             if a.due == at:
                 appeals.settle(w, a, submit=begin)
-            elif a.due - H == at and not a.dispatched:
-                appeals.dispatch(w, a, submit=begin)
+            elif a.dispatch_at == at and not a.dispatched:
+                assistance.dispatch(w, a, submit=begin)
         for case in list(c.hearings):
             if case.due == at:
                 politics.hearing(w, case, ask, submit=begin)

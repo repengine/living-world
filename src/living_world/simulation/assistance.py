@@ -1,0 +1,168 @@
+"""A witness can promise help, then reconsider how to supply it when the time comes."""
+
+from ..domain.accounts import available, free_jar, room
+from ..domain.participation import Delivery
+from ..domain.presence import at_service, can_answer
+from ..domain.resources import JAR
+from ..domain.state import Appeal, H, Invalid, Task, World
+from . import attendance, directions, errands, journeys, needs, water
+from .proposals import Submit
+
+
+def interest(w: World, a: Appeal, n: str) -> int:
+    p = w.people[n]
+    score = p.traits.get("empathy", 50) + p.reputation.get(a.person, 0)
+    if b := p.bonds.get(a.person):
+        score += b.obligation * 8 + b.trust - b.resentment
+    if n in a.pledged:
+        score += 25
+    return score
+
+
+def reserve(w: World, n: str, item: str) -> int:
+    return {"food": needs.remaining(w, n), "coins": 8}.get(item, 0)
+
+
+def direct_supply(w: World, a: Appeal, n: str, *, keep: int = 0) -> tuple[int, int]:
+    """How much can change hands here and by when? Consent is still checked at handoff."""
+    if n in w.tasks or not can_answer(w, a, n) or n in a.informed or n in a.refused:
+        return 0, 0
+    if a.item != "water":
+        if w.at + attendance.HANDOFF > a.due:
+            return 0, 0
+        return max(0, min(a.amount, available(w, n, a.item) - keep)), attendance.HANDOFF
+    for qty in range(min(a.amount, JAR, room(w, a.person)), 0, -1):
+        try:
+            quote = water.carrying(w, n, a.item, a.person, qty)
+        except Invalid:
+            continue
+        duration = H if quote.draw else attendance.HANDOFF
+        if w.at + duration <= a.due:
+            return qty, duration
+    return 0, 0
+
+
+def order(a: Appeal, *, deadline: int, budget: int = 0, partial: bool = False) -> Delivery:
+    return Delivery(
+        recipient=a.person,
+        method="answer",
+        agreement=a.source,
+        partial=partial,
+        deadline=deadline,
+        budget=budget,
+    )
+
+
+def offer(w: World, a: Appeal, n: str) -> errands.Offer | None:
+    """Look at the helper's own means and known sources. Only a visit can secure the load."""
+    if n in w.tasks or n in w.suspended or not can_answer(w, a, n) or w.people[n].age < 14:
+        return None
+    value = interest(w, a, n)
+    desired = a.amount
+    direct, duration = direct_supply(w, a, n, keep=reserve(w, n, a.item))
+    evidence = []
+    if a.item == "water":
+        desired = min(desired, room(w, a.person), JAR)
+        if not at_service(w, n, "water") and (report := directions.current_service(w, n, "water")):
+            evidence.append(report.source)
+            desired = min(desired, free_jar(w, n) + (report.service or 0))
+    if not desired:
+        return None
+    options = []
+    if direct:
+        qty = min(desired, direct)
+        t = Task(actor=n, verb="answer", target=a.person, item=a.item, units=qty, cause=a.source)
+        options.append(errands.Offer(t, value, 0, duration, tuple(evidence)))
+    if direct < desired and (a.item != "water" or not at_service(w, n, "water")):
+        deadline = attendance.free_until(w, n, a.due)
+        delivery = order(a, deadline=deadline, partial=True)
+        offers = errands.options(
+            w, n, a.item, desired, delivery, value=value - 5 * desired, protected=reserve(w, n, "coins")
+        )
+        options.extend(offers.values())
+    return max(options, key=lambda o: (o.task.units, o.score), default=None)
+
+
+def consider(w: World, a: Appeal, n: str, *, submit: Submit) -> int:
+    """A voluntary promise sets an earlier review if collection and return will take time."""
+    if a.person not in w.people[n].bonds or not (plan := offer(w, a, n)):
+        return H
+    if plan.score >= 75 and plan.task.units >= a.amount:
+        submit(w, Task(actor=n, verb="volunteer", target=a.person, decision=a.source))
+        if plan.task.delivery and n in a.pledged:
+            return H + plan.duration - attendance.HANDOFF
+    elif plan.score < 25:
+        submit(w, Task(actor=n, verb="refuse", target=a.person, decision=a.source))
+    return H
+
+
+def begin(w: World, a: Appeal, plan: errands.Offer, amount: int, *, submit: Submit) -> int:
+    t = plan.task
+    t.units = min(t.units, amount)
+    if not t.delivery:
+        submit(w, t)
+        return t.units if t.actor in w.tasks else 0
+    t.decision = w.emit(
+        t.actor,
+        "supply decision",
+        f"{t.actor} chose to {t.verb} {t.item} for {a.person}.",
+        choice=t.verb,
+        audience=[t.actor],
+        causes=[a.source, *plan.evidence],
+        changes={"amount": t.units, "time": plan.duration, "burden": plan.cost},
+    )
+    why = journeys.consider(
+        w,
+        t.actor,
+        f"bring {t.item} to {a.person}",
+        errands.stops(w, t),
+        value=plan.value,
+        decision=t.decision,
+        due=t.delivery.deadline,
+        reason=f"{a.person} asked for {t.item}.",
+        submit=submit,
+    )
+    return 0 if why else t.units
+
+
+def dispatch(w: World, a: Appeal, *, submit: Submit) -> None:
+    if a.dispatched or w.at != a.dispatch_at:
+        raise Invalid("The delivery window is not open.")
+    a.dispatched = True
+    willing = []
+    for n in a.witnesses:
+        if (
+            n in {a.representative, w.player}
+            or n in a.informed
+            or n in a.refused
+            or not can_answer(w, a, n)
+            or n in w.tasks
+            or n in w.suspended
+        ):
+            continue
+        if a.intake:
+            attendance.Declined(a.person, intake=a.intake).record(
+                w, Task(actor=n, verb="answer", cause=a.source)
+            )
+            continue
+        plan = offer(w, a, n)
+        if plan and plan.score >= 50:
+            # The requester can prefer an existing promise and a familiar supplier.
+            # A volunteer's private reasons for helping cannot rank other witnesses.
+            judge = w.people[a.representative or a.person]
+            tie = judge.bonds.get(n)
+            trust = tie.trust - tie.resentment if tie else 0
+            willing.append(((n in a.pledged, trust, -plan.duration), n, plan))
+        elif n in a.pledged and n not in a.blocked and n not in a.attempts and not plan:
+            try:
+                submit(w, Task(actor=n, verb="explain", target=a.person, cause=a.source))
+            except Invalid as exc:
+                w.emit(n, "blocked", f"{n} could not explain. {exc}", audience=[n], causes=[a.source])
+    remaining = a.amount
+    for _, n, candidate in sorted(willing, key=lambda case: case[0], reverse=True):
+        try:
+            remaining -= begin(w, a, candidate, remaining, submit=submit)
+        except Invalid as exc:
+            w.emit(n, "blocked", f"{n} could not set out. {exc}", audience=[n], causes=[a.source])
+        if not remaining:
+            break

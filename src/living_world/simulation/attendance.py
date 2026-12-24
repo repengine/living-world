@@ -3,6 +3,7 @@
 from ..domain.participation import Attendance, ExpectedDelivery
 from ..domain.presence import asleep, together
 from ..domain.state import DAY, H, Invalid, Revisit, Stop, Task, World, timestamp
+from . import timing
 
 # A hand-to-hand exchange takes this interval, including when it is the
 # final part of a longer collection. The recipient does no production.
@@ -117,6 +118,16 @@ def handoff(site: str, offer: Task, *recipients: str) -> Stop:
     )
 
 
+def timely_drink(w: World, n: str, at: int) -> bool:
+    """A requested drink or a late supply can warrant a separate intake review."""
+    elapsed = at % DAY
+    return bool(
+        elapsed
+        and elapsed + timing.MINUTES["drink"] * 60 <= DAY
+        and (w.people[n].thirst or elapsed >= timing.DRINKS[-1] * H)
+    )
+
+
 def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int, *, verb: str) -> None:
     """Only an intended recipient present for the arrangements can plan around them."""
     if at <= w.at or not together(w, n, k) or w.people[k].site != site:
@@ -135,7 +146,12 @@ def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int,
     )
     p.deliveries[n] = ExpectedDelivery(town=p.town, site=site, item=item, at=at, source=heard)
     if (
-        verb == "fetch"
+        (
+            verb == "fetch"
+            or item == "water"
+            and verb in {"answer", "carry"}
+            and timely_drink(w, k, at + HANDOFF)
+        )
         and w.manages_needs(k)
         and at + HANDOFF < (w.day + 1) * DAY
         and not any(q.person == k and q.topic == "drink" for q in w.revisit)
@@ -169,7 +185,7 @@ def free_until(w: World, n: str, before: int) -> int:
             continue
         if n in request.pledged or n in {request.person, request.peer, request.representative}:
             if not request.dispatched:
-                before = min(before, request.due - H)
+                before = min(before, request.dispatch_at)
     return before
 
 

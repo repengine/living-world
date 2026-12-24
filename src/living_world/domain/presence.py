@@ -10,7 +10,7 @@ ADULT = 18
 
 if TYPE_CHECKING:
     from .resources import Asset
-    from .state import Person, World
+    from .state import Appeal, Person, World
 
 
 def asleep(w: World, n: str) -> bool:
@@ -28,6 +28,15 @@ def walking(w: World, n: str) -> bool:
 def can_address(w: World, n: str, k: str) -> bool:
     """A nearby listener can hear an approach without promising to engage."""
     return together(w, n, k) and not asleep(w, n) and not asleep(w, k) and k not in w.civic.imprisoned
+
+
+def can_answer(w: World, a: Appeal, n: str) -> bool:
+    return (
+        n in a.witnesses
+        and w.people[n].town == a.town
+        and n not in w.civic.imprisoned
+        and can_address(w, n, a.person)
+    )
 
 
 def free_listener(w: World, n: str, k: str) -> bool:

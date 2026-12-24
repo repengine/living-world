@@ -1,10 +1,68 @@
 """An errand acquires goods first and offers them only after reaching the recipient."""
 
-from ..domain.accounts import room
-from ..domain.presence import together
+from dataclasses import dataclass
+
+from ..domain.accounts import available, room
+from ..domain.participation import Delivery
+from ..domain.presence import can_answer, can_work, together
 from ..domain.resources import PACK
 from ..domain.state import Invalid, Journey, Stop, Task, World
-from . import access, attendance, directions, timing
+from . import access, agenda, attendance, directions, itineraries, needs, prices, timing
+
+
+@dataclass(frozen=True)
+class Offer:
+    task: Task
+    value: int
+    cost: int
+    duration: int
+    evidence: tuple[int, ...]
+
+    @property
+    def score(self) -> int:
+        return self.value - self.cost
+
+
+def means(w: World, n: str, item: str, protected: int) -> dict[str, int]:
+    if item == "water":
+        return {"carry": room(w, n)}
+    # A known price can rule a purchase out. A missing quote leaves only
+    # a spending limit until the buyer actually reaches a seller.
+    funds = available(w, n, "coins") - max(protected, needs.need(w, n))
+    if item != "food":
+        return {"buy": funds} if item != "coins" else {}
+    return {
+        "redeem": w.economy.owed(w.people[n].town + " market", n),
+        "swap": available(w, n, "grain"),
+        "buy": funds,
+    }
+
+
+def options(
+    w: World, n: str, item: str, amount: int, delivery: Delivery, *, value: int, protected: int = 0
+) -> dict[str, Offer]:
+    """Compare what the carrier could obtain, without reserving another person's stock."""
+    if not can_work(w, n):
+        return {}
+    opportunities: dict[str, Offer] = {}
+    calendar = agenda.Agenda(w, n)
+    for verb, budget in means(w, n, item, protected).items():
+        price = max(1, prices.estimate(w, n, item)) if verb in {"buy", "redeem"} else 1
+        qty = min(amount, 4 if verb in {"redeem", "swap"} else PACK, budget // price)
+        if qty <= 0:
+            continue
+        request = delivery.model_copy(update={"budget": budget if verb == "buy" else 0})
+        task = Task(actor=n, verb=verb, item=item, units=qty, routine=True, delivery=request)
+        try:
+            plan = itineraries.prospect(w, n, stops(w, task), due=request.deadline)
+        except Invalid:
+            continue
+        merit = value + qty * 5 - (5 if verb == "buy" else 0)
+        label = "draw water" if verb == "carry" else f"{verb} at the stalls"
+        opportunities[label] = Offer(
+            task, merit - calendar.displaced(plan).value, plan.cost, plan.duration, plan.sources
+        )
+    return opportunities
 
 
 def stops(w: World, t: Task) -> list[Stop]:
@@ -19,7 +77,14 @@ def stops(w: World, t: Task) -> list[Stop]:
     if request.method == "provide" and (t.item != "food" or not access.duty(w, n, k)):
         raise Invalid("Choose a dependent in your care.")
     if request.method == "answer" and (
-        k not in w.appeals or w.appeals[k].source != request.agreement or w.appeals[k].item != t.item
+        not (a := w.appeals.get(k))
+        or a.source != request.agreement
+        or a.item != t.item
+        or t.units > a.amount
+        or not can_answer(w, a, n)
+        or n in a.refused
+        or n in a.informed
+        or not w.at < request.deadline <= a.due
     ):
         raise Invalid("There is no outstanding request.")
     if t.verb == "carry":

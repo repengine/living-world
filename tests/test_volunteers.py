@@ -1,0 +1,180 @@
+"""Witnesses choose whether to bring what they have or set out to obtain it."""
+
+from pathlib import Path
+
+import pytest
+from community_branches import openings
+from operations import complete_activity
+
+from living_world.application.journal import Ledger
+from living_world.domain import Invalid, accounts
+from living_world.domain.state import DAY, Command, H, World
+from living_world.domain.ties import bond
+from living_world.settings.coast import opening
+from living_world.simulation import activities, appeals, clock, directions, play, production
+from living_world.simulation.decisions import disabled
+
+
+def visit(n: str, k: str, item: str) -> World:
+    w = opening(42, False, layout="districts")
+    p, q = w.people[n], w.people[k]
+    p.site = q.site
+    p.labor = 0
+    if item == "water":
+        p.thirst = 2
+    elif item == "food":
+        p.hunger = 3
+        for who in (n, k):
+            accounts.consume(w, who, "food", w.people[who].inventory["food"])
+        accounts.transfer(w, n, "outside", "coins", p.coins)
+    else:
+        w.economy.assets[w.economy.tools[n]].condition = 1
+    q.traits["empathy"] = 100
+    bond(p, k).trust = 100
+    bond(q, n).trust = 0
+    bond(q, n).affection = 0
+    w.at = 3 * H - 1
+    return w
+
+
+def test_a_volunteer_charges_the_walk_but_the_recipient_still_needs_to_drink(tmp_path: Path) -> None:
+    n, k = "Alys", "Jon"
+    db = Ledger(tmp_path)
+    db.start("visit", visit(n, k, "water"))
+
+    def at(until: int) -> World:
+        _, w = db.run("visit", Command(kind="advance", until=until))
+        return w
+
+    start = at(3 * H + 300)
+    a = start.appeals[n]
+    assert a.peer == k and a.pledged == [k] and not a.dispatched
+    assert a.lead == H + (18 + 60 + 22) * 60
+    depart = at(a.dispatch_at)
+    assert depart.tasks[k].verb == "move" and depart.tasks[k].item == "Ford"
+    assert n not in depart.tasks and not depart.economy.drink_credit.get(n)
+    assert any(q.waiting_for == k and q.person == n for q in depart.revisit)
+    draw = at(depart.tasks[k].due)
+    assert draw.tasks[k].verb == "carry" and draw.tasks[k].due == draw.at + H
+    assert not draw.economy.jar.get(k) and not draw.economy.drink_credit.get(n)
+    before = at(a.due - H - 1)
+    assert before.people[k].site == "Ford" and before.economy.jar[k] == 1
+    assert not before.economy.jar.get(n) and n not in before.tasks
+    arrived = at(a.due - H)
+    assert arrived.people[k].site == "Fields" and arrived.tasks[k].verb == "answer"
+    assert arrived.tasks[n].attending == "answer" and not arrived.appeals[n].attempts
+    hand = at(a.due - H + 60)
+    assert n not in hand.appeals and not hand.economy.jar[k]
+    assert hand.economy.jar[n] == 1 and not hand.economy.drink_credit.get(n)
+    assert hand.tasks[n].verb == "drink" and hand.tasks[n].due == hand.at + 60
+    cancelled = hand.model_copy(deep=True)
+    activities.stop(cancelled, n)
+    clock.advance(cancelled, cancelled.at + 60)
+    assert cancelled.economy.jar[n] == 1 and not cancelled.economy.drink_credit.get(n)
+    used = at(hand.at + 60)
+    assert used.economy.drink_credit[n] == 1 and not used.economy.jar[n]
+    assert used.economy.trips[k] == 1 and used.people[k].labor == depart.people[k].labor - 2
+    rev, night = db.run("visit", Command(kind="advance", until=DAY))
+    assert night.economy.exposures[n].drank and night.people[n].thirst == 1
+    assert not any(
+        e.kind == "reconsidered" and "went without" in e.text and e.actor == n
+        for e in db.history("visit")
+    )
+    assert Ledger(tmp_path).replay("visit") == rev
+
+
+def test_the_helper_cannot_inspect_the_spring_from_a_farm() -> None:
+    n, k = "Alys", "Jon"
+    full = visit(n, k, "water")
+    empty = full.model_copy(deep=True)
+    pool = empty.economy.land[empty.people[k].town].resources["water"]
+    production.withdraw(pool, pool.stock)
+    witnessed = empty.model_copy(deep=True)
+    witnessed.at = H
+    witnessed.people[k].site = "Ford"
+    directions.learn(witnessed, k)
+    source = directions.inspect(witnessed, k, 0)
+    complete_activity(witnessed, k, "move", "Fields")
+    report = directions.current_service(witnessed, k, "water")
+    assert report and report.source == source and report.service == 0
+    for w in full, empty, witnessed:
+        clock.advance(w, 3 * H + 300)
+        assert w.appeals[n].peer == k
+        assert (k in w.appeals[n].pledged) == (w is not witnessed)
+    a = empty.appeals[n]
+    assert a.dispatch_at == full.appeals[n].dispatch_at
+    clock.advance(empty, a.dispatch_at)
+    assert empty.tasks[k].item == "Ford"
+    clock.advance(empty, empty.tasks[k].due)
+    seen = directions.current_service(empty, k, "water")
+    assert seen and seen.service == 0 and not directions.current_service(empty, n, "water")
+    assert k not in empty.journeys and not a.attempts
+    clock.advance(empty, a.due)
+    assert not empty.economy.drink_credit.get(n) and not empty.economy.jar.get(n)
+    assert any(e.actor == n and e.kind == "reconsidered" and k in e.text for e in empty.events)
+    empty.check()
+
+
+@pytest.mark.parametrize("n,k,item", [("Bran", "Fara", "food"), ("Jon", "Vera", "parts")])
+def test_the_same_undertaking_can_require_a_purchase(n: str, k: str, item: str) -> None:
+    w = visit(n, k, item)
+    clock.advance(w, 3 * H + 300)
+    a = w.appeals[n]
+    assert a.pledged == [k] and a.item == item and a.lead > 2 * H
+    clock.advance(w, a.dispatch_at - 1)
+    before = w.people[k].coins
+    clock.advance(w, a.dispatch_at)
+    assert w.tasks[k].verb == "move" and not w.tasks[k].holds
+    assert w.people[k].coins == before
+    while w.tasks[k].verb == "move":
+        clock.advance(w, w.tasks[k].due)
+    t = w.tasks[k]
+    assert t.verb == "buy" and t.delivery and t.delivery.method == "answer"
+    assert t.delivery.agreement == a.source and t.delivery.recipient == n and t.quote
+    assert w.people[k].site == "Market"
+    assert not w.people[n].inventory.get(item)
+    price = t.quote.amount * t.quote.price
+    assert w.people[k].coins == before - price and t.due == w.at + H
+    lost = w.model_copy(deep=True)
+    activities.stop(lost, k)
+    assert lost.people[k].coins == before
+    clock.advance(lost, a.due)
+    assert not lost.people[n].inventory.get(item) and not lost.counters.get("resolved")
+    assert not any(e.kind == "assistance" and e.actor == k for e in lost.events)
+    if item == "food":
+        [ordinary] = [
+            e for e in lost.events if e.kind == "food collection" and e.actor == k and e.at >= t.started
+        ]
+        assert ordinary.changes["purchased"] == 3 and ordinary.changes["coins"] == -3
+        assert lost.people[k].coins == before - 3
+    clock.advance(w, a.due - H)
+    assert w.tasks[k].verb == "answer" and w.tasks[n].attending == "answer"
+    assert not w.people[n].inventory.get(item)
+    qty = a.amount
+    clock.advance(w, w.at + 60)
+    assert w.people[n].inventory[item] == qty and not w.people[k].inventory.get(item)
+    assert n not in w.appeals and a.attempts[k]
+    clock.advance(w, DAY)
+    if item == "food":
+        assert w.economy.exposures[n].eaten == 2 and w.economy.exposures[n].missed == 1
+    w.check()
+
+
+@pytest.mark.parametrize("item", ["water", "food"])
+def test_answering_by_errand_is_explicit_and_preserves_the_identity_of_the_request(item: str) -> None:
+    w = visit("Alys", "Jon", item)
+    n, k = "Alys", "Jon"
+    w.at = 0
+    play.enter(w, k, "")
+    appeals.open_request(w, n, item, 1, k, submit=clock.begin)
+    commands = play.suggestions(w)
+    order = next(s for s in commands if s.startswith("answer by"))
+    t = play.parse(w, order, "", disabled)
+    assert t.delivery and t.delivery.agreement == w.appeals[n].source
+    assert not any(o.kind == "appeal " + item and o.resident == k for o in openings(w, 0))
+    with pytest.raises(Invalid):
+        play.parse(w, order.replace(" 1 ", " 2 ", 1), "", disabled)
+    play.step(w, Command(kind="action", text=order), disabled)
+    assert n not in w.appeals and w.counters["resolved"]
+    assert w.at > H and w.people[k].site == w.people[n].site
+    w.check()

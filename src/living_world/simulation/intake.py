@@ -69,7 +69,7 @@ def remedies(w: World, n: str) -> list[str]:
                     f"Try ‘{serve}’ to drink there. Allow {(visit + 59) // 60} minutes if water is available."
                 )
             duration = visit + drinking
-            if left >= duration and (not local or sources.permitted(w, n, n, False, 1, 0)):
+            if left >= duration and (not local or not sources.restriction(w, n, n, False, 1, 0)):
                 request = "carry water" if local else "travel for carry water"
                 advice.append(
                     f"Try ‘{request}’ and then ‘drink’. Allow {(duration + 59) // 60} minutes if water is available."

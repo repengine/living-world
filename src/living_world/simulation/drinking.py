@@ -226,11 +226,22 @@ def pending(w: World) -> set[str]:
     return committed
 
 
-def personal(w: World, n: str, *, submit: Submit) -> None:
+def received(w: World, t: Task, *, submit: Submit) -> None:
+    """New access after a missed round is a chance to drink, not evidence of intake."""
+    if not t.water or t.water.household or t.actor == t.water.recipient:
+        return
+    k = t.water.recipient
+    if not attendance.timely_drink(w, k, w.at):
+        return
+    personal(w, k, cause=w.economy.aid_source.get(k, 0), submit=submit)
+
+
+def personal(w: World, n: str, *, cause: int = 0, submit: Submit) -> None:
     p = w.people[n]
     if (
         not w.manages_needs(n)
         or not stored(w, n)
+        or w.economy.drink_credit.get(n)
         or n in w.tasks
         or n in w.travel
         or n in w.suspended
@@ -240,7 +251,7 @@ def personal(w: World, n: str, *, submit: Submit) -> None:
     ):
         return
 
-    submit(w, Task(actor=n, verb="drink", item="water", routine=True))
+    submit(w, Task(actor=n, verb="drink", item="water", routine=True, cause=cause))
 
 
 def line(w: World, town: str, names: list[str], *, submit: Submit) -> list[str]:

@@ -3,26 +3,15 @@
 from __future__ import annotations
 
 from ..domain.accounts import available, transfer
-from ..domain.presence import at_service, can_address, together, tool_here
+from ..domain.presence import at_service, can_address, can_answer, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import attendance, needs, politics, relationships, water
+from . import assistance, attendance, needs, politics, relationships, water
 from .access import responsible
 from .handoffs import acknowledge
 from .proposals import Submit
 
 VERBS = {"request", "answer", "delay", "explain", "refuse", "volunteer"}
-
-
-def present(w: World, a: Appeal, n: str) -> bool:
-    return (
-        n in a.witnesses
-        and n != a.person
-        and together(w, n, a.person)
-        and w.people[n].town == a.town
-        and n not in w.civic.imprisoned
-        and a.person not in w.civic.imprisoned
-    )
 
 
 def preferred(w: World, n: str, *, avoid: str = "") -> str:
@@ -127,7 +116,7 @@ def open_request(
         f"{author} asks {peer or 'the market'} for {terms}{beneficiary} by {timestamp(deadline)}.",
         audience=[author, n, peer]
         if peer
-        else [author, *(k for k in w.living() if together(w, author, k))],
+        else [author, *(k for k in w.living() if can_address(w, author, k))],
         channel="observation" if peer else "notice",
         urgent=bool(peer),
         until=deadline,
@@ -150,7 +139,8 @@ def open_request(
     p.appeal_item = item
     p.appeal_pressure = max(p.hunger, p.thirst)
     if peer and peer != w.player:
-        _consider(w, w.appeals[n], peer, submit=submit)
+        request = w.appeals[n]
+        request.lead = assistance.consider(w, request, peer, submit=submit)
 
 
 def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> None:
@@ -169,6 +159,8 @@ def _obstacle(w: World, n: str, a: Appeal) -> str:
     if a.item == "water":
         if not water.room(w, a.person):
             return "no free space in the recipient's jar"
+        if hauling and not at_service(w, n, "water"):
+            return "no local supply to draw from"
         if hauling and not water.available(w, a.town):
             return "no water left to carry"
     elif not available(w, n, a.item):
@@ -195,7 +187,7 @@ def _explain(w: World, n: str, a: Appeal) -> None:
 
 
 def _delay(w: World, a: Appeal, n: str) -> None:
-    if n not in a.blocked or a.revised or not present(w, a, n) or n in a.refused:
+    if n not in a.blocked or a.revised or not can_answer(w, a, n) or n in a.refused:
         raise Invalid("A single extension is available after an explanation.")
     a.revised = True
     a.dispatched = False
@@ -204,7 +196,7 @@ def _delay(w: World, a: Appeal, n: str) -> None:
         a.person,
         "extension",
         f"{a.person} gives {n} until {timestamp(a.due)} to help.",
-        audience=[k for k in a.witnesses if k == a.person or present(w, a, k)],
+        audience=[k for k in a.witnesses if k == a.person or can_answer(w, a, k)],
         causes=[a.source, a.blocked[n]],
         until=a.due,
     )
@@ -214,14 +206,9 @@ def _delay(w: World, a: Appeal, n: str) -> None:
 
 def delivery(w: World, t: Task, *, starting: bool = False) -> int:
     a = w.appeals.get(t.target)
-    if (
-        not a
-        or not present(w, a, t.actor)
-        or t.actor in a.refused
-        or a.due < w.at
-        or t.agreement
-        and t.agreement != a.source
-    ):
+    if a and not can_answer(w, a, t.actor):
+        raise Invalid("The requested meeting is unavailable.")
+    if not a or t.actor in a.refused or a.due < w.at or t.agreement and t.agreement != a.source:
         raise Invalid("That request has ended.")
     if t.item and t.item != a.item:
         raise Invalid("That is not what was requested.")
@@ -253,7 +240,7 @@ def explanation(w: World, t: Task, *, starting: bool = False) -> None:
     remaining = MINUTES[t.verb] * 60 if starting else t.due if w.suspended.get(t.actor) is t else 0
     if (
         not a
-        or not present(w, a, t.actor)
+        or not can_answer(w, a, t.actor)
         or w.at + remaining > a.due
         or t.actor not in a.pledged
         or t.actor in a.blocked
@@ -285,7 +272,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
         _delay(w, w.appeals[n], target)
         return
     a = w.appeals.get(target)
-    if not a or not present(w, a, n) or n in a.refused:
+    if not a or not can_answer(w, a, n) or n in a.refused:
         raise Invalid("There is no current request you can answer.")
     if item and item != a.item:
         raise Invalid("That is not what was requested.")
@@ -322,7 +309,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
                 target,
                 "resolved",
                 f"{target}'s request for {a.item} has been met.",
-                audience=[k for k in a.witnesses if k == target or present(w, a, k)],
+                audience=[k for k in a.witnesses if k == target or can_answer(w, a, k)],
                 causes=a.causes,
             )
             _response(w, a, outcome, "resolved", n)
@@ -426,85 +413,6 @@ def request_help(w: World, *, submit: Submit) -> None:
         )
 
 
-def _offer(w: World, a: Appeal, k: str) -> tuple[int, int]:
-    p = w.people[k]
-    reserve = {"food": needs.remaining(w, k), "coins": 8}.get(a.item, 0)
-    spare = (
-        min(
-            water.free_jar(w, k) + (water.available(w, p.town) if p.labor and p.health > 15 else 0),
-            water.JAR,
-            water.room(w, a.person),
-        )
-        if a.item == "water"
-        else available(w, k, a.item) - reserve
-    )
-    b = p.bonds.get(a.person)
-    score = p.traits.get("empathy", 50) + p.reputation.get(a.person, 0)
-    if b:
-        score += b.obligation * 8 + b.trust - b.resentment
-    if k in a.pledged:
-        score += 25
-    return score, spare
-
-
-def _consider(w: World, a: Appeal, k: str, *, submit: Submit) -> None:
-    """A known neighbor can answer in advance. Being unable to act is not a refusal."""
-    p = w.people[k]
-    if p.age < 14 or not present(w, a, k) or a.person not in p.bonds or _obstacle(w, k, a):
-        return
-
-    score, spare = _offer(w, a, k)
-    if score >= 75 and spare >= a.amount:
-        submit(w, Task(actor=k, verb="volunteer", target=a.person, decision=a.source))
-    elif score < 25 and spare > 0:
-        submit(w, Task(actor=k, verb="refuse", target=a.person, decision=a.source))
-
-
-def dispatch(w: World, a: Appeal, *, submit: Submit) -> None:
-
-    if a.dispatched or w.at != a.due - H:
-        raise Invalid("The delivery window is not open.")
-    a.dispatched = True
-    # Freeze offers before choosing a helper. Never use the player's labor or property.
-    willing = []
-    for k in a.witnesses:
-        if (
-            k in {a.representative, w.player}
-            or k in a.informed
-            or not present(w, a, k)
-            or k in a.refused
-            or w.people[k].age < 14
-        ):
-            continue
-        if _obstacle(w, k, a):
-            if (
-                k in a.pledged
-                and k not in a.blocked
-                and k not in a.attempts
-                and k not in w.tasks
-                and k not in w.suspended
-            ):
-                submit(w, Task(actor=k, verb="explain", target=a.person, cause=a.source))
-            continue
-        score, spare = _offer(w, a, k)
-        if spare > 0 and score >= 50:
-            willing.append((score, k, spare))
-    remaining = a.amount
-    for _, k, spare in sorted(willing, reverse=True):
-        quantity = min(remaining, spare)
-        offer = Task(
-            actor=k, verb="answer", target=a.person, item=a.item, units=quantity, cause=a.source
-        )
-        try:
-            submit(w, offer)
-        except Invalid as exc:
-            w.emit(k, "blocked", f"{k} could not set out. {exc}", audience=[k], causes=[a.source])
-            continue
-        remaining -= offer.units
-        if remaining <= 0:
-            break
-
-
 def settle(w: World, a: Appeal, *, submit: Submit) -> None:
     if w.at != a.due or w.appeals.get(a.person) is not a:
         raise Invalid("Only the outstanding request can expire at its deadline.")
@@ -528,7 +436,7 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
         and max(requester.hunger, requester.thirst) < 3
     ):
         for k in a.blocked:
-            if present(w, a, k) and k not in a.refused and requester.reputation.get(k, 0) >= 0:
+            if can_answer(w, a, k) and k not in a.refused and requester.reputation.get(k, 0) >= 0:
                 submit(w, Task(actor=a.person, verb="delay", target=k, cause=a.blocked[k]))
                 return
     del w.appeals[a.person]
@@ -540,7 +448,7 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
             a.person,
             "missed delivery" if explained else "unkept word",
             f"{k} failed to bring the promised {a.item}.",
-            audience=[a.person, k] if present(w, a, k) else [a.person],
+            audience=[a.person, k] if can_answer(w, a, k) else [a.person],
             causes=[a.source, *a.causes],
         )
         relationships.react(w, a.person, k, "impeded" if explained else "betrayal", src)
@@ -549,7 +457,7 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
         a.person,
         "unmet",
         f"{a.person} still lacks {a.amount} {a.item}.",
-        audience=[k for k in a.witnesses if k == a.person or present(w, a, k)],
+        audience=[k for k in a.witnesses if k == a.person or can_answer(w, a, k)],
         causes=[a.source, *a.causes],
     )
     _response(w, a, src, "unmet", a.peer)

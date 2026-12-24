@@ -7,7 +7,17 @@ from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, freight, kin, offices, play, politics
+from living_world.simulation import (
+    activities,
+    appeals,
+    assistance,
+    clock,
+    freight,
+    kin,
+    offices,
+    play,
+    politics,
+)
 from living_world.simulation.decisions import disabled
 
 
@@ -719,7 +729,7 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
         retry = history.appeals[p.name]
         assert retry.peer == "Ruan" and loss in history.events[-1].causes
         history.at = retry.due - H
-        appeals.dispatch(history, retry, submit=clock.begin)
+        assistance.dispatch(history, retry, submit=clock.begin)
         clock.advance(history, retry.due)
     assert answered.people[p.name].inventory["food"] == 2
     assert not p.inventory.get("food")

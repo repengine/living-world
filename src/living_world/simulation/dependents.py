@@ -1,7 +1,5 @@
 """Caregivers observe a ward's circumstances, choose a remedy and see what actually arrived."""
 
-from dataclasses import dataclass
-
 from ..domain import Invalid
 from ..domain.accounts import available
 from ..domain.participation import Delivery
@@ -9,11 +7,9 @@ from ..domain.presence import at_service, can_work
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import (
     access,
-    agenda,
     appeals,
     errands,
     households,
-    itineraries,
     journeys,
     kin,
     meals,
@@ -28,63 +24,18 @@ from .decisions import Ask, Question, decide
 from .proposals import Submit
 
 
-@dataclass(frozen=True)
-class Errand:
-    task: Task
-    value: int
-    cost: int
-
-
-def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
-    n = c.carer
-    p = w.people[n]
-    if at_service(w, n, "market") or not can_work(w, n) or surplus(w, n) >= c.short:
+def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, errands.Offer]:
+    if at_service(w, c.carer, "market") or surplus(w, c.carer) >= c.short:
         return {}
-    wallet = available(w, n, "coins")
-    # Preserve enough to look after myself. Only the price on arrival can
-    # show what this budget will actually buy.
-    margin = max(0, wallet - needs.need(w, n))
-    means = {
-        "redeem": w.economy.owed(p.town + " market", n),
-        "swap": available(w, n, "grain"),
-        "buy": margin,
-    }
-    calendar = agenda.Agenda(w, n)
-    opportunities: dict[str, Errand] = {}
-    for verb, qty in means.items():
-        if qty <= 0:
-            continue
-        task = Task(
-            actor=n,
-            verb=verb,
-            item="food",
-            units=min(c.short, qty),
-            routine=True,
-            delivery=Delivery(
-                method="provide",
-                recipient=c.ward,
-                partial=True,
-                budget=qty if verb == "buy" else 0,
-                deadline=(w.day + 1) * DAY,
-            ),
-        )
-        try:
-            steps = errands.stops(w, task)
-            plan = itineraries.prospect(w, n, steps, due=(w.day + 1) * DAY)
-        except Invalid:
-            continue
-        value = 40 + concern + task.units * 5 - (5 if verb == "buy" else 0)
-        opportunities[f"{verb} at the stalls"] = Errand(
-            task, value - calendar.displaced(plan).value, plan.cost
-        )
-    return opportunities
+    intent = Delivery(method="provide", recipient=c.ward, partial=True, deadline=(w.day + 1) * DAY)
+    return errands.options(w, c.carer, "food", c.short, intent, value=40 + concern)
 
 
 def surplus(w: World, n: str) -> int:
     return max(0, available(w, n, "food") - (needs.remaining(w, n) if w.people[n].hunger else 0))
 
 
-def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
+def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, errands.Offer]]:
     guardian, n = c.carer, c.ward
     p = w.people[guardian]
     child = w.people[n]
@@ -118,7 +69,7 @@ def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
         scores["work for food"] = 30 + concern + int(p.coins < unit) * 6
     offers = errands_for(w, c, concern)
     for label, offer in offers.items():
-        scores[label] = offer.value - offer.cost
+        scores[label] = offer.score
     if n not in w.appeals and w.at % DAY < 6 * H:
         scores["ask for help"] = (
             32

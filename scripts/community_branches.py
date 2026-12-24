@@ -13,14 +13,14 @@ from pathlib import Path
 from living_world.application import answers
 from living_world.application.journal import Ledger
 from living_world.application.library import home as campaign_home
-from living_world.domain import DAY, accounts, digest
+from living_world.domain import DAY, digest
 from living_world.domain.invariants import FAMILY
 from living_world.domain.presence import at_home, at_service, capable_adult, together
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
 from living_world.research.evidence import attempts_at
 from living_world.research.evidence import execution as execution
 from living_world.research.interventions import readiness
-from living_world.simulation import appeals, decisions, freight, kin, offices, play, politics, water
+from living_world.simulation import assistance, decisions, freight, kin, offices, play, politics, water
 
 FAMILIES = ("shortage", "access", "project", "authority", "household", "migration")
 ARMS = ("unentered", "routine", "timely", "different", "delayed")
@@ -166,16 +166,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
             add(n, k, a.kind, category, a.event, "accept " + k, "decline " + k)
     for r in w.appeals.values():
         for n in r.witnesses:
-            if (
-                appeals.present(w, r, n)
-                and n not in r.refused
-                and w.people[n].labor
-                and (
-                    water.available(w, r.town)
-                    if r.item == "water"
-                    else accounts.available(w, n, r.item) >= r.amount
-                )
-            ):
+            if assistance.direct_supply(w, r, n)[0] >= r.amount:
                 group = "household" if w.people[n].home == w.people[r.person].home else "shortage"
                 add(
                     n,

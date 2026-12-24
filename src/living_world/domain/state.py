@@ -741,6 +741,11 @@ class Appeal(Record):
     blocked: dict[str, int] = {}
     revised: bool = False
     dispatched: bool = False
+    lead: int = Field(default=H, ge=H, lt=18 * H)
+
+    @property
+    def dispatch_at(self) -> int:
+        return self.due - self.lead
 
     @staticmethod
     def terms(amount: int, item: str, contingent: bool) -> str:
@@ -754,7 +759,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 74
+    version: int = 75
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

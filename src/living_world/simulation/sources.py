@@ -131,7 +131,7 @@ def rotating(w: World, town: str) -> bool:
     return not priority(w, town) and available(w, town) < claims(w, town)
 
 
-def permitted(w: World, n: str, name: str, household: bool, units: int, shared: int) -> bool:
+def restriction(w: World, n: str, name: str, household: bool, units: int, shared: int) -> str:
     """Under priority, actually cover a claim or draw only from surplus.
 
     Count uncovered drinks after the transfer, including a donor who empties
@@ -141,9 +141,9 @@ def permitted(w: World, n: str, name: str, household: bool, units: int, shared: 
     source = available(w, town)
     left = source - (units - shared)
     if left < 0:
-        return False
+        return "Not enough unclaimed drinking water remains at this source."
     if not priority(w, town):
-        return True
+        return ""
     e = w.economy
 
     pending = {k for t in w.tasks.values() if t.verb == "fetch" for k in t.clients}
@@ -178,4 +178,6 @@ def permitted(w: World, n: str, name: str, household: bool, units: int, shared: 
                 missing += 1
         return missing
 
-    return uncovered(True) - left <= max(0, uncovered(False) - source)
+    if uncovered(True) - left > max(0, uncovered(False) - source):
+        return "Leave each resident a drink before filling spare jars"
+    return ""

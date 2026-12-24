@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
-from ..domain.participation import Delivery, Tender
+from ..domain.participation import Tender
 from ..domain.presence import (
     asleep,
     at_home,
     at_service,
+    can_answer,
     can_work,
     capable_adult,
     free_listener,
@@ -21,11 +22,11 @@ from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timest
 from . import (
     access,
     activities,
-    appeals,
     attendance,
     clock,
     correspondence,
     custody,
+    delivery_orders,
     directions,
     economy,
     freight,
@@ -409,7 +410,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Open requests": [
             f"{a.person} needs {a.description()} by {timestamp(a.due)}."
             for a in w.appeals.values()
-            if n in a.witnesses and n not in a.informed and (n == a.person or appeals.present(w, a, n))
+            if n in a.witnesses and n not in a.informed and (n == a.person or can_answer(w, a, n))
         ],
         "Local hearings": [
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."
@@ -543,10 +544,7 @@ def suggestions(w: World) -> list[str]:
         if meals.offer(w, n, n, short):
             out.append(f"pack {short} food")
     for request in w.appeals.values():
-        if appeals.present(w, request, n) and n not in request.refused and n not in request.informed:
-            out.extend(
-                [f"answer {request.amount} {request.item} {request.person}", "refuse " + request.person]
-            )
+        out.extend(delivery_orders.suggestions(w, n, request))
     for a in w.society.offers:
         if n == a.target and not a.accepted and together(w, n, a.actor):
             out.extend(["accept " + a.actor, "decline " + a.actor])
@@ -842,34 +840,13 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         from .carriage import RETURN
 
         return Task(actor=n, verb=RETURN)
-    if water_order := re.fullmatch(r"bring (\d+) water (?:to|for) ([\w -]+)", low):
-        k = next((other for other in nearby(w) if other.casefold() == water_order[2]), "")
-        if not k or not int(water_order[1]):
-            raise Invalid("Choose a recipient here and an amount to bring.")
-        return Task(
-            actor=n,
-            verb="carry",
-            item="water",
-            units=int(water_order[1]),
-            delivery=Delivery(recipient=k, method="carry"),
-        )
+    if delivery := delivery_orders.parse(w, n, low):
+        return delivery
     if authorization := re.fullmatch(r"reserve (\d+) relief for (.+)", low):
         agent = next((k for k in nearby(w) if k.casefold() == authorization[2]), "")
         if not agent or not 1 <= int(authorization[1]) <= 10000:
             raise Invalid("Name a present person and a positive relief budget.")
         return Task(actor=n, verb="reserve", item="relief", target=agent, units=int(authorization[1]))
-    if purchase := re.fullmatch(r"buy (\d+) ([\w -]+?) for ([\w -]+?) up to (\d+) coins?", low):
-        units, good, name, max_cost = purchase.groups()
-        k = next((other for other in nearby(w) if other.casefold() == name), "")
-        if not k or not int(max_cost) or not int(units):
-            raise Invalid("Choose a recipient here, a quantity and a spending limit.")
-        return Task(
-            actor=n,
-            verb="buy",
-            item=good,
-            units=int(units),
-            delivery=Delivery(recipient=k, method="give", budget=int(max_cost)),
-        )
     if journey := ways.parse(w, low):
         return journey
     if low.startswith("record "):

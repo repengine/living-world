@@ -12,8 +12,8 @@ from ..mechanics import attempt
 from . import attendance, households, needs, sources
 from .production import learn
 from .sources import collect as collect
-from .sources import permitted, withdraw
 from .sources import priority as priority
+from .sources import restriction, withdraw
 from .sources import stored as stored
 
 available = free_water
@@ -95,7 +95,7 @@ def water_options(w: World, n: str, charged: int = 0, *, supplier: str = "") -> 
         options.append("drink")
     if not can_work(w, n):
         return options
-    if room(w, n) and at_service(w, n, "water") and permitted(w, n, n, False, 1, 0):
+    if room(w, n) and at_service(w, n, "water") and not restriction(w, n, n, False, 1, 0):
         options.append("carry water")
     options.append("conserve")
     if p.labor + charged >= PROJECT_HOURS and at_service(w, n, "water"):
@@ -319,8 +319,8 @@ def carrying(w: World, n: str, item: str, target: str, units: int) -> WaterClaim
     if units > shared:
         if not at_service(w, n, "water") or not can_work(w, n):
             raise Invalid("No local access or working time")
-        if not permitted(w, n, name, household, units, shared):
-            raise Invalid("Leave each resident a drink before filling spare jars")
+        if why := restriction(w, n, name, household, units, shared):
+            raise Invalid(why)
     return WaterClaim(draw=units - shared, shared=shared, recipient=name, household=household)
 
 
