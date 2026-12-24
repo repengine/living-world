@@ -256,3 +256,19 @@ preference can inform a later search. It grants no position or claim on
 future labor. The [crossing](../src/living_world/simulation/passage.py)
 checks portable equipment against the same pack as provisions. A fixed
 implement stays at its site.
+
+### Rest and foreseeable demands on time
+
+The [clock](../src/living_world/simulation/clock.py) accounts for actual
+intervals in the conditions that held before the next event. The
+[recovery record](../src/living_world/domain/recovery.py) combines naps,
+separates interrupted intervals and carries unmet sleep forward. The
+[sleep policy](../src/living_world/simulation/recovery.py) considers illness,
+exertion, personal shortages, known engagements and orders.
+
+[Attendance](../src/living_world/simulation/attendance.py) records a
+private estimate for a co-present awake recipient. It can come from the
+planned arrival of a carrier or a later handoff within a local task. Only
+actual attendance occupies the recipient. An estimate seen in the notebook
+is no guarantee the carrier will arrive. It cannot grant consent. People
+asleep do not witness other people's local exchanges.

@@ -1904,3 +1904,41 @@ apprenticeship contract or enduring initiative. Continue the geography
 comparisons under the need being tested, starting with provision and
 admission in Phase 4. Knowledge, motivation, agreements, production, trade
 and new regions remain with their respective phases. E4 remains open.
+
+### Phase 4 review and actual rest · 71a2378 and b356efa · world 56
+
+The source review followed rest, illness, daily capacity, stock holds,
+scheduled errands, private appeals, pantry management, drinking and final
+intake. Found treatment per command, undisturbed nights for people who
+never slept, different claims on the same cupboard during a withdrawal
+and at dinner, remote weekly contributions and a midnight weather change
+before exposure accounting. Separate correction from calibration.
+
+In an offline seed 42 opening with meals and water authorized, Jon began
+at 70 health. At c74a341 one six-hour rest gave 73, two three-hour rests
+gave 76, and no rest still allowed eight working hours the next day. At
+71a2378 all six-hour splits give 73. The awake control ends at 70 with
+five hours available. One hour of sound sleep offsets three awake. Two
+hours of deficit cost one hour of capacity, capped at four lost hours.
+These are working assumptions. The [checks](../../tests/test_recovery.py)
+compare illness, clothing, rain, a leak, impairment, pause, replay,
+cancellation and rest across midnight. A repeated morning review initially
+counted the same deficit more than once. It now subtracts time already slept.
+
+The first pass interrupted several real deliveries. In one comparison
+Effie can see Ruan set out and stay awake, or choose to sleep under
+player control and miss the water. The absence of a carrier leaves no such
+notice. The [departure history](../../tests/test_preparations.py) separates
+two expected arrivals from actual time spent receiving food. The wider
+development run passed 316 checks. The full CI run of 71a2378 exposed
+assumptions about the last event in a town, sleeping participants and
+jumping directly over dinner. At b356efa all 57 focused authority and
+power checks passed. Five portions received before dinner can leave only
+two at dispatch. Receiving them then leaves enough to share.
+
+Do not infer better survival. A three-day comparison in the redistributed
+setting showed one missed drink and three missed portions on day three at
+c74a341, eight and eleven respectively in the development run. May's
+first missed drink occurred in both. She fetched for Sil, then used too
+much effort to make the trip again. Investigate access, timing and helpers
+before changing yields or thresholds. No model, human or E4 evidence.

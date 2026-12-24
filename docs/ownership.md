@@ -84,3 +84,9 @@ considers a new mentoring preference after the clock records attendance.
 The [attribution checks](../tests/test_attribution.py) challenge premature
 credit and double counting. The ownership scan has zero known exceptions at
 `c74a341`. A clean import graph cannot establish willingness or performance.
+
+Only the advancing clock can account for [sleep](../src/living_world/simulation/recovery.py).
+Only the daily boundary can charge a shortfall to the next day's labor.
+The rule for finishing a rest has the same delivery boundary as other
+activities. The [controls](../tests/test_recovery.py) check the additional
+interruption receipt and reject inconsistent active and paused intervals.

@@ -135,6 +135,8 @@ and generation of new regions in Phase 18.
 ### Architecture
 
 - [x] `4A.1` Distinguish hunger, thirst, accumulated exposure and injury in the existing food, water, clothing, care and shelter controls.
+- [x] Reconcile partial rests, time already slept, illness, weather and testimony about an expected delivery. Carry any shortfall to the next workday.
+- [ ] Reconcile exposure during the day with the weather used at the next daily boundary. Investigate shortfalls when an earlier errand and a shift compete with a later trip for drinking water.
 - [ ] `4A.2` Connect sleep, fatigue, health and illness to capacity, recovery and the risks of leaving shelter.
 - [ ] `4B.1` Derive access from possession, residence, pooling rules, protected shares, delegation and individual permission at the time of use.
 - [ ] `4C.1` Account for food and water from source through storage, processing, transport and consumption, including waste.
