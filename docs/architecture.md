@@ -58,7 +58,7 @@ materials, coins, tools and records. The [control adapter](../src/living_world/r
 references on the first result in each completed or failed task. These receipts
 are for replay and measurement. Do not expose their internal identities in
 play. [Water](../src/living_world/simulation/water.py) ranks claimants and
-quotes each load. A timed trip reserves source water and receiving space via
+quotes each load. Production reserves raw stock in place. Field stages and water uses are explicit. A timed trip reserves source water and receiving space via
 [accounts](../src/living_world/domain/accounts.py). The clock resolves it
 with ordinary validation, interruption, effort and receipts, then rotates
 the communal queue by the last claimant actually served. Homes and services

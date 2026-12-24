@@ -19,6 +19,7 @@ class Batch(Record):
     station: str = ""
     equipment_source: int = 0
     plot: str = ""
+    stage: str = ""
     price: dict[str, int] = {}
     inputs: dict[str, int] = {}
     raw: dict[str, int] = {}

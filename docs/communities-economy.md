@@ -148,3 +148,10 @@ A cistern needs rain. Worn works need a part and two hours to repair.
 A concession holder earns the share on the first matching paid shift
 in a period. The Sea Lark pays two extra coins on qualifying fishing
 work once per week. Look for the earned share and wage receipt.
+
+
+The available spring, pasture, wild food, fish, timber and ore exclude
+amounts claimed by work in progress. Discontinued work releases its
+claim. Animal care and field irrigation need the spring. Cooking and
+drinking can also draw on stored water. A person resuming a field task
+must still find the same kind of work there.

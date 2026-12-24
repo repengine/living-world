@@ -1,6 +1,6 @@
 """Finite drinking supplies and field work compete at a shared source."""
 
-from ..domain.accounts import consume, free_water, increase
+from ..domain.accounts import consume, free_water, increase, spring_water
 from ..domain.accounts import free_jar as free_jar
 from ..domain.accounts import room as room
 from ..domain.invariants import JAR as JAR
@@ -51,7 +51,7 @@ def renewable(w: World, town: str) -> None:
                 withdraw(ground, amount)
         else:
             amount = min(works.flow, 120 - works.stored) if rain else 0
-            if not rain and works.stored and w.weather[town] == "dry":
+            if not rain and works.stored and available(w, town) > 0 and w.weather[town] == "dry":
                 works.stored -= 1
                 works.lost += 1
         if amount:
@@ -84,7 +84,7 @@ def collect(w: World, town: str, units: int, purpose: str = "drink") -> None:
         e.collected += units
     increase(e.water_used, town + " " + purpose, units)
     spring = e.land[town].resources["water"]
-    draw = min(spring.stock, units)
+    draw = min(spring_water(w, town) if purpose in {"drink", "bake", "hearth"} else spring.stock, units)
     if draw:
         withdraw(spring, draw)
         units -= draw

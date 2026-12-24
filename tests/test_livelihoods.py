@@ -71,7 +71,7 @@ def test_early_and_late_withdrawal_retain_exact_terms() -> None:
     with pytest.raises(Invalid):
         economy.perform(before, "Bess", "work", "build", "", 1)
     clock.begin(before, Task(actor="Bess", verb="work", item="build"))
-    clock.advance(before, before.tasks["Bess"].due)
+    assert "Bess" not in before.tasks and before.at == w.at
     assert before.events[-1].kind == "blocked" and not before.economy.wages
     task = w.tasks["Bess"]
     assert task.batch and task.batch.authority == h.signed
@@ -297,7 +297,7 @@ def test_suspended_payroll_and_revoked_voluntary_supply() -> None:
     assert hired.batch
     committed = w.economy.hiring[SHOP].committed
     clock.begin(w, Task(actor=n, verb="work", item="gather", work_for="paid"))
-    clock.advance(w, w.tasks[n].due)
+    assert n not in w.tasks and w.at == H
     assert w.events[-1].kind == "blocked" and not w.economy.wages
     assert w.economy.hiring[SHOP].committed == committed
     activities.resume(w, n)

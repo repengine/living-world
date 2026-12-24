@@ -12,9 +12,27 @@ if TYPE_CHECKING:
     from .state import World
 
 
+def unclaimed(w: World, town: str, resource: str) -> int:
+    """Material left at its source. A reservation is a claim, never early extraction."""
+    resource_pool = w.economy.land[town].resources[resource]
+    return resource_pool.stock - sum(
+        t.batch.raw.get(resource, 0) for t in w.tasks.values() if t.town == town and t.batch
+    )
+
+
+def spring_water(w: World, town: str) -> int:
+    """Field and pasture work require spring water. Kitchens and drinkers can use stores."""
+    spring = w.economy.land[town].resources["water"].stock
+    return spring - sum(
+        t.batch.raw.get("water", 0)
+        for t in w.tasks.values()
+        if t.town == town and t.batch and t.batch.skill not in {"bake", "hearth"}
+    )
+
+
 def free_water(w: World, town: str) -> int:
     e = w.economy
-    total = e.land[town].resources["water"].stock
+    total = unclaimed(w, town, "water")
     if e.projects:
         for kind in ("well", "cistern"):
             works = e.projects.get(town + " " + kind)
@@ -264,6 +282,17 @@ def verify(w: World) -> None:
             or any(amount <= 0 for receipt in order.supplies().values() for amount in receipt.values())
         ):
             raise Invalid("Invalid work order")
+        if any(
+            qty < 1
+            or item not in e.land[order.town].resources
+            or (
+                spring_water(w, order.town) < 0
+                if item == "water"
+                else unclaimed(w, order.town, item) < 0
+            )
+            for item, qty in order.raw.items()
+        ):
+            raise Invalid("Work claims exceed the available natural reserve.")
         for site in order.places():
             if site in occupied:
                 raise Invalid("Workspace already in use")

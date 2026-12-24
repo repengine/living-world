@@ -84,6 +84,7 @@ def bind(w: World, t: Task, a: Offer) -> Batch:
             improvised=False,
             detail="supper",
             inputs={"grain" if donor else "fuel": 1},
+            raw={} if donor else {"water": 1},
         )
         if p.labor < b.hours or not production.supplied(w, b):
             raise Invalid("The promised ingredient or preparation time is missing.")

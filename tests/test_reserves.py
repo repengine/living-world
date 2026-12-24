@@ -1,0 +1,140 @@
+"""Unextracted stock backs current commitments, including interruptions and weather."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import Invalid, accounts
+from living_world.domain.resources import Waterworks
+from living_world.domain.state import DAY, Command, H, Task, World
+from living_world.settings.coast import opening
+from living_world.simulation import activities, clock, livelihoods, production, water
+
+T = "Greyhaven"
+
+
+def leave(w: World, resource: str, units: int) -> None:
+    source = w.economy.land[T].resources[resource]
+    source.growth = 0
+    production.withdraw(source, source.stock - units)
+
+
+def test_the_second_person_cannot_commit_the_same_unmined_ore(tmp_path: Path) -> None:
+    w = opening()
+    leave(w, "ore", 2)
+    first, second = "Bess", "Ruan"
+    clock.begin(w, Task(actor=first, verb="work", item="mine", work_for="private"))
+    assert accounts.unclaimed(w, T, "ore") == 0
+    assert w.economy.land[T].resources["ore"].stock == 2
+    db = Ledger(tmp_path)
+    db.start("work", w)
+    db.enter("work", "rival", actor=second)
+    _, rival = db.run("rival", Command(kind="action", text="work private mine"))
+    assert rival.at == 0 and rival.events[-1].kind == "blocked" and second not in rival.tasks
+    assert rival.people[second].labor == 8
+    db.enter("work", "pause", actor=first)
+    _, paused = db.run("pause", Command(kind="action", text="interrupt"))
+    assert accounts.unclaimed(paused, T, "ore") == 2
+    clock.begin(paused, Task(actor=second, verb="work", item="mine", work_for="private"))
+    with pytest.raises(Invalid, match="natural supplies"):
+        activities.resume(paused, first)
+    clock.advance(paused, paused.tasks[second].due)
+    assert paused.people[second].inventory["ore"] == 2 and not paused.people[first].inventory.get("ore")
+    assert not paused.economy.land[T].resources["ore"].stock
+    paused.check()
+    assert db.replay("pause") == 2 and db.replay("rival") == 2
+    invalid = w.model_copy(deep=True)
+    batch = invalid.tasks[first].batch
+    assert batch
+    batch.raw["ore"] += 1
+    with pytest.raises(Invalid, match="natural reserve"):
+        invalid.check()
+
+
+def fieldwork(w: World) -> Task:
+    plot = w.economy.fields["Jon plot"]
+    plot.sown = plot.strips
+    clock.begin(w, Task(actor="Jon", verb="work", item="till", target="Jon plot"))
+    t = w.tasks["Jon"]
+    assert t.batch and t.batch.stage == "tend"
+    return t
+
+
+def test_a_kitchen_and_a_field_compete_for_water_but_only_one_can_use_the_cistern() -> None:
+    w = opening()
+    leave(w, "water", 2)
+    farm = fieldwork(w)
+    assert not water.available(w, T)
+    assert not accounts.spring_water(w, T)
+    with pytest.raises(Invalid, match="drink"):
+        clock.begin(w, Task(actor="Bess", verb="carry", item="water"))
+    works = Waterworks(
+        site="Square",
+        town=T,
+        owner="Jon",
+        flow=1,
+        remaining=0,
+        condition=2,
+        source=0,
+        stored=1,
+        captured=1,
+    )
+    w.economy.projects[T + " cistern"] = works
+    accounts.endow(w, "Ruan", 0, {"grain": 1, "fuel": 1})
+    clock.begin(w, Task(actor="Ruan", verb="work", item="hearth"))
+    assert not water.available(w, T)
+    clock.advance(w, 2 * H)
+    assert works.drawn == 1 and not works.stored and w.economy.land[T].resources["water"].stock == 2
+    assert w.economy.water_used[T + " hearth"] == 1
+    clock.advance(w, farm.due)
+    assert w.economy.fields["Jon plot"].growth and w.economy.water_used[T + " irrigation"] == 2
+    assert not w.economy.land[T].resources["water"].stock
+    w.check()
+
+
+def test_fieldwork_cannot_silently_change_materials_or_become_another_job() -> None:
+    w = opening()
+    leave(w, "water", 5)
+    task = fieldwork(w)
+    assert water.available(w, T) == 3
+    dry = w.model_copy(deep=True)
+    dry.weather[T] = "dry"
+    clock.advance(dry, task.due)
+    assert not dry.economy.fields["Jon plot"].growth and water.available(dry, T) == 5
+    assert not dry.economy.wages.get("Jon") and dry.people["Jon"].labor == 5
+
+    rain = w.model_copy(deep=True)
+    activities.stop(rain, "Jon", suspend=True)
+    rain.weather[T] = "rain"
+    activities.resume(rain, "Jon")
+    assert water.available(rain, T) == 5
+    clock.advance(rain, task.due)
+    assert rain.economy.fields["Jon plot"].growth and water.available(rain, T) == 5
+    assert rain.economy.wages["Jon"]
+
+    harvest = opening()
+    harvest.at = 182 * DAY - 2 * H
+    livelihoods.renew(harvest, T, "Mira")
+    late = fieldwork(harvest)
+    assert late.due > 182 * DAY
+    clock.advance(harvest, 182 * DAY)
+    assert late.charged == 2 and harvest.season == "autumn"
+    before = harvest.people["Jon"].labor
+    clock.advance(harvest, late.due)
+    assert harvest.people["Jon"].labor == before - 1
+    assert harvest.economy.fields["Jon plot"].sown == 4 and not harvest.economy.last_harvest
+    assert not harvest.economy.wages.get("Jon")
+    assert any(e.kind == "blocked" and e.actor == "Jon" for e in harvest.events)
+    for branch in (rain, dry, harvest):
+        branch.check()
+
+
+@pytest.mark.parametrize("verb", ["contribute", "fulfill"])
+def test_an_absent_agreement_costs_no_invented_wait(verb: str) -> None:
+    w = opening()
+    clock.begin(w, Task(actor="Ruan", verb=verb, target="Alys"))
+    receipt = w.events[-1].resolution
+    assert not w.at and not w.tasks and receipt and not receipt.elapsed and not receipt.completed
+    assert w.people["Ruan"].labor == 8
+    w.check()

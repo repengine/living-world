@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
-from ..domain.accounts import consume, increase, transfer
+from ..domain.accounts import consume, increase, spring_water, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Task, World
@@ -274,7 +274,8 @@ class Outlook:
             for item, qty in b.supplies()[b.account].items():
                 self.stock[item] = self.stock.get(item, 0) - qty
         self.water -= b.raw.get("water", 0)
-        self.spring -= b.raw.get("water", 0)
+        if b.skill not in {"hearth", "bake"}:
+            self.spring -= b.raw.get("water", 0)
 
 
 def forecast(w: World, town: str) -> Outlook:
@@ -282,15 +283,13 @@ def forecast(w: World, town: str) -> Outlook:
     view = Outlook(
         w.economy.stock[town + " market"].copy(),
         water.available(w, town) - need,
-        w.economy.land[town].resources["water"].stock - need,
+        spring_water(w, town),
     )
     for t in w.tasks.values():
         if t.town == town and t.batch and t.batch.account == town + " market":
             # Reserved inputs have already left the trading floor.
             for k, v in t.batch.outputs.items():
                 view.stock[k] = view.stock.get(k, 0) + v
-            view.water -= t.batch.raw.get("water", 0)
-            view.spring -= t.batch.raw.get("water", 0)
     return view
 
 
@@ -553,7 +552,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
         if not shift:
             continue
         needed = shift.raw.get("water", 0)
-        if needed and needed > (view.water if skill in {"bake", "hearth"} else view.spring):
+        if needed and (needed > view.water or skill not in {"bake", "hearth"} and needed > view.spring):
             shift = None
             continue
         if private and skill in production.EMPLOYED:
@@ -632,7 +631,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
                 # from someone who has declined or cannot reach the ingredients.
                 kind = "hearth" if view.water > 0 else "roast"
                 batch = production.plan(w, n, kind, town + " market")
-                if batch:
+                if batch and batch.raw.get("water", 0) <= view.water:
                     view.accept(batch)
                     source = w.emit(
                         n,

@@ -1061,3 +1061,21 @@ Stopping the repair then left the part with the buyer and the well broken.
 Finishing two hours later restored the well. The branch screen establishes
 that an investigator can start both proposed actions. It cannot establish
 that a resident considered either of them or that either would succeed.
+
+
+### Natural stock review after c1307ef · rules 24
+
+Seed 42, severe depletion. Two workers each received a quote for the same
+two remaining units of ore. Reserving natural stock in place now excludes
+the second quotation until the first releases it. Once another miner starts,
+the first cannot resume against the same ore. Checked both entry histories
+and rejected a corrupt excess claim. A separate household drink could not
+take a field's last two measures. Cooking instead used a cistern. Rain on
+resumption freed the draw. Dry weather requiring more water prevented
+growth. The first overnight field test began with an expired payroll.
+Renewing it through the signer isolated the season boundary. Work across
+day 182 used two hours before midnight and one after. No field changed and
+no harvesting wage was issued. 195 focused tests passed, four longer
+histories excluded. A missing agreement or unavailable shift now records
+zero elapsed work. This establishes allocation and execution. The reach
+of workplaces and personal selection of work remain separate questions.

@@ -30,11 +30,15 @@ def reserve(w: World, t: Task) -> None:
         raise Invalid("Someone is using the required workspace.")
     if t.batch and not production.supplied(w, t.batch):
         raise Invalid("The agreed materials are unavailable.")
+    if t.batch and not production.sources(w, t.batch):
+        raise Invalid("The natural supplies or the required stage of work changed.")
     holds = _claims(t)
     for owner, items in holds.items():
         for item, qty in items.items():
             if qty < 1 or qty > available(w, owner, item):
                 raise Invalid(f"Insufficient {item} to set aside.")
+    if t.batch and t.batch.skill == "till" and t.batch.raw.get("water") and w.weather[t.town] == "rain":
+        t.batch.raw.pop("water")
     for owner, items in holds.items():
         for item, qty in items.items():
             set_aside(w, owner, item, qty)
@@ -276,10 +280,6 @@ MINUTES = {
     "accuse": 5,
     "gossip": 5,
     "adopt": 30,
-    "work": 120,
-    "teach": 60,
-    "care": 60,
-    "move": 15,
     "request": 5,
     "record": 1,
     "drink": 1,
@@ -545,29 +545,29 @@ def _terms(w: World, t: Task) -> int:
         pledge = social.find(w, n, t.target)
         if not pledge or not pledge.accepted or pledge.kind != "pledge" or pledge.actor != n:
             t.obstacle = "There is no accepted pledge to settle."
-            return 60
+            return 0
         if t.agreement and t.agreement != pledge.accepted:
             t.obstacle = "That pledge no longer applies."
-            return 60
+            return 0
         t.agreement = pledge.accepted
         if not t.item:
             t.units = pledge.units - pledge.delivered
             t.item = pledge.item
         if pledge.item != t.item or t.units > pledge.units - pledge.delivered:
             t.obstacle = "Deliver only what remains of the agreed item."
-            return 60
+            return 0
         if not together(w, n, t.target):
             raise Invalid("Find the recipient first.")
         t.holds = {n: {t.item: t.units}}
-        return 60
+        return MINUTES[t.verb] * 60
     if t.verb == "contribute":
         offer = social.find(w, n, t.target)
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
             t.obstacle = "No outstanding joint work."
-            return 60
+            return 0
         if t.agreement and t.agreement != offer.accepted:
             t.obstacle = "That project expired."
-            return 60
+            return 0
         t.agreement = offer.accepted
         from . import projects
 
@@ -576,7 +576,7 @@ def _terms(w: World, t: Task) -> int:
         except Invalid as exc:
             t.batch = None
             t.obstacle = str(exc)
-            return 60
+            return 0
         return t.batch.hours * H
     if t.verb == "employment" or (t.verb == "work" and not t.work_for and not t.batch):
         if hired := exchange.hire_shift(w, t):
@@ -591,7 +591,7 @@ def _terms(w: World, t: Task) -> int:
         from .livelihoods import quote_shift
 
         t.batch = quote_shift(w, t)
-        return t.batch.hours * H if t.batch else 60
+        return t.batch.hours * H if t.batch else 0
     if t.verb not in MINUTES:
         raise Invalid("No physical method has been agreed for this action.")
     return MINUTES[t.verb] * 60

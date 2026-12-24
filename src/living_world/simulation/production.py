@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 from ..domain import development
-from ..domain.accounts import consume, increase, inventory, make, transfer
+from ..domain.accounts import consume, increase, inventory, make, spring_water, transfer, unclaimed
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
@@ -599,6 +599,21 @@ def seed_cost(w: World, account: str, field: Field, rank: int) -> tuple[int, int
     return min(saved, amount), max(0, amount - saved)
 
 
+def field_stage(w: World, field: Field) -> str:
+    if w.season == "spring" and field.sown < field.strips:
+        return "sow"
+    if w.season in {"spring", "summer"} and field.sown:
+        return "tend"
+    if w.season == "autumn" and field.sown:
+        return "harvest"
+    return "restore"
+
+
+def irrigation(w: World, field: Field) -> int:
+    weather = w.weather[field.town]
+    return 0 if weather == "rain" or field_stage(w, field) != "tend" else 2 + int(weather == "dry")
+
+
 def tend(
     w: World,
     n: str,
@@ -617,10 +632,10 @@ def tend(
     e = w.economy
     water = e.land[town].resources["water"]
     market = town + " market"
-    season = w.season
+    stage = field_stage(w, field)
     weather = w.weather[town]
     handled = 0
-    if season == "spring" and field.sown < field.strips:
+    if stage == "sow":
         seed = town + " seed"
         from_store, from_sack = seed_budget or seed_cost(w, account, field, rank)
         strips = (from_store + from_sack) // 3
@@ -638,8 +653,8 @@ def tend(
             f"{n} sowed {strips} strips of {name}.",
             changes={"grain": -strips * 3, "strips": strips},
         )
-    elif season in {"spring", "summer"} and field.sown:
-        draw = 0 if weather == "rain" else 2 + int(weather == "dry")
+    elif stage == "tend":
+        draw = irrigation(w, field)
         if draw and (
             e.conserved.get(n, False)
             or (routine and defer_watering(w, n, field, draw))
@@ -654,7 +669,7 @@ def tend(
         field.growth += max(
             0, 1 + int(rank >= 1) + int(weather == "rain") - int(weather in {"storm", "dry", "frost"})
         )
-    elif season == "autumn" and field.sown:
+    elif stage == "harvest":
         if w.blocked.get("harvest", 0) > w.day:
             return -1
         handled = field.sown * (120 + min(360, field.growth) + field.soil * 2) * (80 + rank * 5) // 100
@@ -684,7 +699,7 @@ def tend(
             audience=[n, receiver] if receiver in w.people else [n],
             changes={"grain": handled, "soil": field.soil},
         )
-    elif season in {"autumn", "winter"} and field.soil < 90:
+    elif w.season in {"autumn", "winter"} and field.soil < 90:
         field.soil += 1
     else:
         return -1
@@ -770,14 +785,17 @@ def plan(
     raw: dict[str, int] = {}
     outputs: dict[str, int] = {}
     detail = skill
-    plot = ""
+    plot = stage = ""
     seed = grain = 0
     if skill == "till":
         chosen = plot_for(w, n, requested, account)
         if not chosen:
             return None
         plot, field = chosen
-        if w.season == "spring" and field.sown < field.strips:
+        stage = field_stage(w, field)
+        if draw := irrigation(w, field):
+            raw["water"] = draw
+        if stage == "sow":
             seed, grain = seed_cost(w, account, field, rank // 2 if improvised else rank)
             if not seed + grain:
                 return None
@@ -785,7 +803,7 @@ def plan(
         if weather == "storm":
             return None
         fish = min(
-            max(0, res["fish"].stock - res["fish"].limit // 5) // 6,
+            max(0, unclaimed(w, town, "fish") - res["fish"].limit // 5) // 6,
             (7 + 2 * rank) if equipped else (2 + rank),
         )
         if not fish:
@@ -799,7 +817,10 @@ def plan(
         outputs = {"food": min(herd, 4 + 2 * rank) if equipped else 3, "wool": 1}
     elif skill == "chop":
         wood = res["wood"]
-        amount = min((8 + rank) if equipped else 3 + rank, max(0, wood.stock - wood.limit // 6) // 3)
+        amount = min(
+            (8 + rank) if equipped else 3 + rank,
+            max(0, unclaimed(w, town, "wood") - wood.limit // 6) // 3,
+        )
         if amount < 2:
             return None
         raw["wood"] = amount
@@ -820,7 +841,7 @@ def plan(
             return None
         inputs, outputs, raw, detail = food_batch
     elif skill == "gather":
-        found = min(2 + int(rank >= 2), max(0, res["wild"].stock - 40) // 4)
+        found = min(2 + int(rank >= 2), max(0, unclaimed(w, town, "wild") - 40) // 4)
         if not found:
             return None
         raw["wild"] = found
@@ -836,7 +857,7 @@ def plan(
             inputs = {"wood": 1}
             outputs = {"scrap": 1}
     if any(inv.get(k, 0) < v for k, v in inputs.items()) or any(
-        res[k].stock < v for k, v in raw.items() if k != "water"
+        unclaimed(w, town, k) < v for k, v in raw.items() if k != "water"
     ):
         return None
     return Batch(
@@ -849,6 +870,7 @@ def plan(
         station=station,
         equipment_source=tool.source if station and tool else 0,
         plot=plot,
+        stage=stage,
         seed=seed,
         grain=grain,
         price=price,
@@ -858,6 +880,18 @@ def plan(
         outputs=outputs,
         detail=detail,
     )
+
+
+def sources(w: World, b: Batch) -> bool:
+    if any(unclaimed(w, b.town, k) < v for k, v in b.raw.items() if k != "water"):
+        return False
+    draw = b.raw.get("water", 0)
+    if b.skill == "till":
+        field = w.economy.fields.get(b.plot)
+        if not field or b.stage != field_stage(w, field) or irrigation(w, field) > draw:
+            return False
+        draw = irrigation(w, field)
+    return not draw or process_water(w, b.town, b.skill, draw)
 
 
 def produce(
@@ -911,7 +945,7 @@ def produce(
     rank, improvised = b.rank, b.improvised
     raw, inputs, outputs, detail = b.raw, b.inputs, b.outputs, b.detail
     res = e.land[town].resources
-    if any(res[k].stock < v for k, v in raw.items() if k != "water"):
+    if not sources(w, b):
         return 0
     if (
         skill == "till"
@@ -926,8 +960,6 @@ def produce(
         )
         < 0
     ):
-        return 0
-    if "water" in raw and not process_water(w, town, skill, raw["water"]):
         return 0
     if price:
         for k, v in price.items():
@@ -950,6 +982,8 @@ def produce(
             source=src,
         )
     for k, v in raw.items():
+        if skill == "till":
+            continue  # irrigation is settled against the actual weather by tend
         if k == "water":
             from .water import collect
 
@@ -1007,12 +1041,9 @@ def process_water(w: World, town: str, method: str, amount: int) -> bool:
     from .water import available, claims, priority
 
     e = w.economy
-    pool = e.land[town].resources["water"]
     need = claims(w, town) if priority(w, town) else 0
     supply = available(w, town)
-    if method not in {"hearth", "bake"}:
-        supply = min(supply, pool.stock)
-    if supply - need < amount:
+    if supply - need < amount or method not in {"hearth", "bake"} and spring_water(w, town) < amount:
         increase(e.denied_work, town + " limited " + method, 1)
         return False
     return True

@@ -226,3 +226,13 @@ both arms of a registered choice on discarded entry states without running
 time forward. No answer or receipt on a discarded copy goes into history.
 A screened action can still become impossible before the proposed attempt
 or fail after starting. Keep each case in the comparison with that status.
+
+
+Production quotes hold natural supplies at their source until extraction.
+The remaining spring is distinct from water available in all sources.
+A batch cannot take the water reserved by a collection or an irrigation
+job. A claim on the spring cannot be met by a cistern. Rain can remove
+the need to irrigate. Drier weather cannot silently increase the draw.
+A field job binds its stage as well as its plot. A wholly unavailable
+shift or nonexistent agreement has no duration, inputs or displacement.
+The failed attempt still appears in the journal.
