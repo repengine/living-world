@@ -1,6 +1,6 @@
 """Personal correspondence. A reason to write and an affordable journey are separate decisions."""
 
-from ..domain.knowledge import History
+from ..domain.experience import History
 from ..domain.presence import can_work
 from ..domain.state import Person, Task, World
 from . import itineraries, journeys, postage

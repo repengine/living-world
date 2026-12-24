@@ -5,67 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..domain import DAY, Invalid, Record
-from .claims import Channel, Evidence, Lead, Understanding, Unknown, learn
+from .claims import Evidence, Lead, Understanding, Unknown, learn
+from .experience import Experience, History, perception
 from .ways import Directions
 
 if TYPE_CHECKING:
     from .state import Event, Person, World
-
-
-class History(Record):
-    at: int
-    event: int
-    kind: str
-    occurrence: str
-    original: str = ""
-    skill: str = ""
-    other: str = ""
-    text: str = ""
-    via: Channel = "observation"
-    source: str = ""
-    place: str = ""
-    site: str = ""
-    weight: int = 1
-    shared: bool = False
-
-    def check(self, w: World, n: str) -> None:
-        """Validate the observable occurrence while its frame is in hand."""
-        if not 0 < self.event <= w.serial or not 0 <= self.at <= w.at or not self.occurrence:
-            raise Invalid("An experience needs a dated source.")
-        if occurrence := w.current_event(self.event):
-            view = _perception(occurrence, n)
-            if (
-                not view
-                or (
-                    self.at,
-                    self.occurrence,
-                    self.original or self.text,
-                    self.place,
-                    self.site,
-                    self.via,
-                    self.skill,
-                )
-                != (view.at, view.kind, view.text, view.town, view.site, view.channel, view.skill)
-                or self.shared
-                != bool(self.other and self.other != n and n in view.met and self.other in view.met)
-            ):
-                raise Invalid("A memory cannot replace its observation.")
-
-
-def _perception(e: Event, n: str) -> Event | None:
-    if e.channel == "inference" and e.actor == n:
-        return e
-    return e.for_viewer(n)
-
-
-class Experience(Record):
-    first: int
-    latest: int = 0
-    last_at: int = 0
-    trade: str
-    count: int = 0
-    hours: int = 0
-    example: str = ""
 
 
 class Concern(Record):
@@ -125,7 +70,7 @@ def remember(
     occurrence = w.current_event(event)
     if not occurrence or occurrence.at != w.at:
         raise Invalid("A new memory needs a current occurrence.")
-    view = _perception(occurrence, n)
+    view = perception(occurrence, n)
     if (
         not view
         or n not in occurrence.audience
@@ -352,18 +297,11 @@ def observe(w: World, e: Event, practice: str = "") -> None:
         worker = w.people[e.actor]
         if practice != e.skill or e.actor not in e.audience or e.changes.get("hours", 0) >= 0:
             raise Invalid("A shift needs a participant and elapsed labor.")
-        example = worker.practice.setdefault(practice, Experience(first=e.number, trade=worker.work))
-        if e.number <= example.latest:
+        example = worker.practice.setdefault(practice, Experience())
+        if example.settings and e.number <= example.latest:
             return
-        example.latest = e.number
-        example.last_at = e.at
-        example.count += 1
-        example.hours -= e.changes["hours"]
-        example.example = e.text
-        # Preserve a representative memory every time the setting of the work changes.
-        if example.count == 1 or worker.routine.last_skill != practice or worker.work != example.trade:
-            example.trade = worker.work
-            _retain(worker, e, "work", e.text, weight=2)
+        item = _retain(worker, e, "work", e.text, weight=2)
+        example.add(item, worker.work, -e.changes["hours"])
         return
     if not e.met and e.kind not in PERSONAL:
         return

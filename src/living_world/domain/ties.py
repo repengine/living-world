@@ -9,7 +9,7 @@ from pydantic import Field
 from ..domain import Record
 from .claims import Dispatch
 from .claims import bounded as bounded
-from .knowledge import History as History
+from .experience import History
 from .knowledge import Memory
 from .knowledge import remember as remember
 from .resources import RoomOffer

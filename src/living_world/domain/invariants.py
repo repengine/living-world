@@ -148,14 +148,8 @@ def check_kin(w: World) -> None:
             raise Invalid("Invalid family or acquaintance")
         p.check_sources(n, w.serial, w.at)
         p.check_history(w, n)
-        if any(
-            not 0 < ex.first <= ex.latest <= w.serial
-            or ex.last_at > w.at
-            or ex.count <= 0
-            or ex.hours < ex.count
-            for ex in p.practice.values()
-        ):
-            raise Invalid("Invalid occupational experience")
+        for skill, ex in p.practice.items():
+            ex.check(w, n, skill)
         if any(
             not 0 < c.event <= w.serial
             or key not in p.bonds
