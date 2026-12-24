@@ -578,3 +578,11 @@ to qualify separately. A host still present can confirm a change.
 Otherwise the party carries the invitation until expiry or the actual
 entrance. Failure releases only the affected arrangements. The
 applicant can try another host if the need persists.
+
+
+A private appeal can reach another trusted listener through a second
+conversation. Recognition of a refusal, an explanation, an unfilled
+dispatch or a missed return can prompt review. The requester cannot
+observe the remote failure of an errand. An expected delivery is a
+dated expectation held by a witness. Only a performed handoff reduces
+the original amount. A later meal is a separate event.

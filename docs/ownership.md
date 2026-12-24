@@ -218,3 +218,10 @@ and invitations. [Relocation](../src/living_world/simulation/relocation.py)
 compares potential hosts. Migration owns the review of continuing need.
 Housing owns capacity and release. Parties validates the travelers
 and the final approach to the offered building.
+
+
+[Outreach](../src/living_world/simulation/outreach.py) owns selection
+of another listener and the conditions for extending an existing
+appeal. Replies resolve the reference. Attendance records a heard
+return time. Appointments schedules reconsideration and assistance
+asks each new listener for their own response.

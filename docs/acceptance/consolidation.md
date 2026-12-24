@@ -2628,3 +2628,26 @@ Offline seed 42 unless specified. No inference or confirmation studies.
   scheduled circuit and no interception. Review the channels in
   Phase 5. No claim about the wisdom of moving or the interpretation
   of a particular refusal follows from an arrival.
+
+
+### Phase 4 — Asking again before the opportunity passes
+
+72cb648, world 103. Offline policy, seed 42. In three district
+histories Bran asked Fara for food. Receipt at 20:06 closed the
+request. An empty stall interrupted her trip in the other two histories at 18:44. Bran
+could first act on that absence at 20:06. When Sela was awake he
+spent five minutes asking her, received two portions at 20:12 and
+ate at 21:15. With one hour less prior rest she was asleep. The
+request expired at 21:05 and he had not eaten at 22:00. All three
+replayed. Separately Jon heard Vera refuse, asked Fara and got
+one part. Neither private conversation told the other listener.
+
+The first comparisons confused a later journey with the original
+one and tried to advance past player stops. Identify the errand by
+source and use ordinary waits. The authority check now identifies
+the actual refusal, since a help review can immediately follow.
+Eleven volunteer checks, six ordinary handoff and retry checks
+and the combined 234 tests passed. The cases include prior partial
+delivery, departure of a listener, suspension and revoked care.
+This is a private request under the same deadline. It establishes
+neither general rumor transmission nor a duty to answer.
