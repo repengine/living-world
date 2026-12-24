@@ -86,6 +86,8 @@ def assess(w: World, n: str, offer: Prospect) -> Alternative:
     skill = p.practice.get(offer.skill)
     if skill:
         basis.append(skill.latest)
+    if learned := p.learned_from.get(offer.skill):
+        basis.append(learned)
     score = (
         offer.reward * 4
         + t.get("risk", 50) // 2

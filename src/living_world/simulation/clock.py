@@ -50,6 +50,7 @@ from . import (
     preservation,
     procurement,
     provision,
+    reconsideration,
     recovery,
     reflection,
     relationships,
@@ -748,6 +749,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         )
         if at <= w.at:
             raise Invalid("Event did not advance the clock.")
+        first = len(w.events)
         recovery.elapse(w, at - w.at)
         w.at = at
         # Expiration precedes arrivals, work, hearings and the new day's roster.
@@ -879,6 +881,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             recovery.consider(w, submit=begin)
             if at % DAY == 14 * H:
                 journal.consider(w, ask, submit=begin)
+        if len(w.events) > first:
+            reconsideration.after(w, first, ask, submit=begin)
         if w.player and not w.people[w.player].alive:
             break
         _situation(w)

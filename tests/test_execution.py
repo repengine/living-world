@@ -575,8 +575,19 @@ def test_one_owner_for_each_settlement_operation_and_one_validation_of_quantity(
 
 def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
-    db.start("trading", inn_layout(False))
-    _, interim = db.run("trading", Command(kind="advance", until=9 * DAY))
+    db.start("supplied", inn_layout(False))
+    _, start = db.run("supplied", Command(kind="advance", until=5 * DAY))
+    _, stocked = db.run("supplied", Command(kind="advance", until=6 * DAY))
+    ordinary = next(e for e in stocked.events if e.actor == "Tove" and e.kind == "work decision")
+    assert ordinary.choice == "bake" and "grind" in ordinary.changes
+    assert db.replay("supplied") == 2
+    # Isolate a shortage of flour. The worker remains free to mill, to
+    # take other work or to decline. No starting proficiency or aim.
+    shop = start.people["Tove"].town + " market"
+    assert not start.people["Tove"].skills.get("grind")
+    accounts.transfer(start, shop, "outside", "flour", start.economy.stock[shop]["flour"])
+    db.start("trading", start)
+    _, interim = db.run("trading", Command(kind="advance", until=7 * DAY))
     assert interim.people["Tove"].skills["grind"] == 1
     [trial_row] = [
         r
@@ -585,8 +596,11 @@ def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tm
     ]
     assert trial_row["performance"] == "completed" and not trial_row["learned"]
     # Inspect both sides of the subsequent milling shift.
-    _, end = db.run("trading", Command(kind="advance", until=10 * DAY))
+    _, after = db.run("trading", Command(kind="advance", until=8 * DAY))
+    assert after.people["Tove"].skills["grind"] == 2
+    rev, end = db.run("trading", Command(kind="advance", until=10 * DAY))
     assert end.people["Tove"].skills["grind"] == 2
+    assert db.replay("trading") == rev
     events = db.history("trading", limit=end.serial)
     # The learner did not start out a miller. Trace practice, purchase and the test itself.
     early_skill = next(

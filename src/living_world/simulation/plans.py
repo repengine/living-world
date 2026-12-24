@@ -266,7 +266,6 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         if not price:
             return "I have not seen the cost of the sample."
         submit(w, Task(actor=n, verb="buy", item=sample, limit=price, decision=source))
-        trial.next_step = w.day + 1
     elif choice.startswith("try improving "):
         skill = choice.split()[-1]
         submit(w, Task(actor=n, verb="experiment", item=skill, decision=source))
@@ -319,7 +318,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     return ""
 
 
-def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
+def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> None:
     p = w.people[n]
     if (
         p.age < 18
@@ -343,7 +342,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         f.aim = aim
         f.next_review = w.day
     if (
-        f.next_review > w.day
+        not because
+        and f.next_review > w.day
         and p.arrears < 15
         and not (w.edition == "E2" and (p.hunger >= 5 or p.thirst > 0))
     ):
@@ -490,7 +490,12 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         n,
         "deliberation" if question else "decision",
         f"{n} weighed {', '.join(ranked)} and chose to {choice}. Priority was {f.aim}.",
-        causes=[f.source, p.development.source, politics.unfunded_relief(w, n) if p.hunger else 0],
+        causes=[
+            because,
+            f.source,
+            p.development.source,
+            politics.unfunded_relief(w, n) if p.hunger else 0,
+        ],
         changes=options,
         choice=choice,
         audience=[],

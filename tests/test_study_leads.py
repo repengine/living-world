@@ -29,10 +29,13 @@ def test_an_example_and_a_reason_can_together_support_a_request(
     # Isolate the subsequent decision. This first shift is a controlled demonstration.
     shift = Task(actor=worker, verb="work", item=skill, work_for="paid")
     clock.begin(w, shift)
-    clock.advance(w, shift.due)
+    clock.advance(w, shift.due - 1)
     if barrier == "closed":
         role.capacity = 1
-    plans.review(w, n, decisions.disabled, submit=clock.begin)
+    clock.advance(w, shift.due)
+    if barrier == "uninterested":
+        assert not p.focus
+        plans.review(w, n, decisions.disabled, submit=clock.begin)
     assert p.focus
     choice = w.current_event(p.focus.source)
     assert choice and choice.comparison

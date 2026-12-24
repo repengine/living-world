@@ -868,7 +868,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 149
+    version: int = 150
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -897,6 +897,7 @@ class World(Record):
     tasks: dict[str, Task] = {}
     journeys: dict[str, Journey] = {}
     revisit: list[Revisit] = []
+    reconsider: dict[str, int] = {}
     suspended: dict[str, Task] = {}
     watches: list[str] = []
     orders: list[Task] = []
@@ -1126,6 +1127,13 @@ class World(Record):
         return self.serial
 
     def check(self) -> None:
+        for person, occurrence in self.reconsider.items():
+            if (
+                person not in self.people
+                or not 0 < occurrence <= self.serial
+                or ((event := self.current_event(occurrence)) and not event.for_viewer(person))
+            ):
+                raise Invalid("A review needs the person's own evidence.")
 
         if (
             self.version != type(self).model_fields["version"].default

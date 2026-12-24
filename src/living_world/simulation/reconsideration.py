@@ -1,0 +1,80 @@
+"""Revisit options made relevant by personal evidence after simultaneous work settles."""
+
+from ..domain.state import Event, World
+from . import plans
+from .decisions import Ask
+from .proposals import Submit
+from .workshop import TRIALS
+
+
+def _example(w: World, person: str, example: Event) -> None:
+    p = w.people[person]
+    d = p.development
+    if person == w.player or not p.alive or p.age < 18:
+        return
+    skill = example.skill
+    seen = p.examples.get(example.actor, {}).get(skill)
+    if not seen or seen.event != example.number:
+        return
+    target = d.active("mastery")
+    if (target and target.subject == skill) or d.openings_to_learn(skill, p.skills.get(skill, 0), w.at):
+        w.reconsider[person] = example.number
+
+
+def _material(w: World, e: Event) -> None:
+    if e.movement:
+        recipient = e.movement.recipient
+    elif e.kind == "purchase":
+        recipient = e.actor
+    elif e.kind == "work":
+        recipient = e.beneficiary
+    else:
+        return
+    if recipient == w.player or recipient not in w.people or recipient not in e.audience:
+        return
+    p = w.people[recipient]
+    purpose = p.development.active("mastery")
+    if not purpose or not (needed := TRIALS.get(purpose.subject)):
+        return
+    gain = e.movement.amount if e.movement and e.movement.item == needed else e.changes.get(needed, 0)
+    if gain > 0 and p.inventory.get(needed, 0) == gain:
+        w.reconsider[recipient] = e.number
+
+
+def _changed(w: World, event: Event) -> None:
+    _material(w, event)
+    if event.kind == "work":
+        for part in event.observations:
+            for n in part.viewers:
+                _example(w, n, event)
+    elif event.kind == "reply" and event.skill and event.counterparty:
+        _example(w, event.counterparty, event)
+    elif event.kind == "learned" and event.actor != w.player:
+        p = w.people[event.actor]
+        if any(
+            lead.current(w.at)
+            and lead.offer.skill == event.skill
+            and lead.offer.minimum == p.skills.get(event.skill, 0)
+            for lead in p.development.discoveries.values()
+        ):
+            w.reconsider[event.actor] = event.number
+
+
+def after(w: World, first: int, ask: Ask, *, submit: Submit) -> None:
+    """A busy person keeps the reason. Review once free, never by polling future opportunities."""
+    for e in w.events[first:]:
+        _changed(w, e)
+    for n in sorted(w.reconsider, key=lambda k: w.people[k].claim_order):
+        p = w.people[n]
+        if n == w.player or not p.alive or p.away or p.age < 18:
+            del w.reconsider[n]
+            continue
+        if (
+            n in w.tasks
+            or n in w.travel
+            or n in w.suspended
+            or n in w.journeys
+            or n in w.civic.imprisoned
+        ):
+            continue
+        plans.review(w, n, ask, submit=submit, because=w.reconsider.pop(n))

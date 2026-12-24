@@ -24,14 +24,23 @@ from living_world.simulation.decisions import MODEL, Question, Reply, disabled, 
 
 def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
-    db.start("control", opening())
-    _, shared = db.run("control", Command(kind="advance", until=5 * DAY))
+    db.start("supplied", opening())
+    _, shared = db.run("supplied", Command(kind="advance", until=5 * DAY))
     n = "Ruan"
     worker = shared.people[n]
     first = worker.development.aims["independence"]
     assert first.stage == "active" and len(first.receipts) == 1 and first.subject == "fish"
-    # The next paid shift and a second day on one's own account offer
-    # the same practice. Vary only the money available for living costs.
+    # Without fresh demand, the morning forecast already covers fish.
+    _, supplied = db.run("supplied", Command(kind="advance", until=6 * DAY))
+    ordinary = next(e for e in supplied.events if e.actor == n and e.kind == "work decision")
+    assert ordinary.choice == "own fish" and "fish" not in ordinary.changes
+    assert db.replay("supplied") == 2
+    # Make the same two shifts available in both branches. Only living
+    # money differs between the two choices under this demand.
+    shop = worker.town + " market"
+    accounts.transfer(shared, shop, "outside", "fish", shared.economy.stock[shop]["fish"])
+    db.start("control", shared)
+    _, second = db.run("control", Command(kind="advance", until=6 * DAY))
     accounts.transfer(shared, n, "outside", "coins", worker.coins)
     db.start("first", shared)
     _, control = db.run("control", Command(kind="advance", until=8 * DAY))
@@ -40,13 +49,13 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     assert len(finished.receipts) == 2 and finished.proof == finished.receipts[-1]
     assert any(
         e.actor == n and e.kind == "work" and e.number == finished.proof and e.beneficiary == n
-        for e in control.events
+        for e in db.history("control", limit=control.serial)
     )
     assert Ledger(tmp_path).replay("control") == 2
     # Stop immediately after the paid shift. A later personal choice should
     # be able to finish the ambition as soon as the cash constraint eases.
     _, midway = db.run("first", Command(kind="advance", until=6 * DAY))
-    for history, choice in ((control, "own fish"), (midway, "fish")):
+    for history, choice in ((second, "own fish"), (midway, "fish")):
         review = next(
             e for e in history.events if e.actor == n and e.kind == "work decision" and e.at >= 5 * DAY
         )
@@ -150,6 +159,12 @@ def test_failed_method_can_still_teach_when_it_actually_improves_the_skill(
         if e.kind == "purchase" and e.actor == p.name and e.changes.get("flour") == 1
     )
     trial = next(e for e in w.events if e.kind == "trial" and e.actor == p.name)
+    decision = next(
+        e for e in w.events if e.kind == "decision" and e.actor == learner and bought.number in e.causes
+    )
+    assert decision.choice == "try improving " + aim.subject
+    assert bought.at <= decision.at < trial.at and bought.at // DAY == decision.at // DAY
+    assert trial.resolution and trial.resolution.decision == decision.number
     learned = w.events[aim.proof - 1]
     assert aim.origin < bought.number < trial.number < aim.proof < aim.end
     assert trial.check and trial.check.result == "cost" and trial.changes["flour"] == -1
