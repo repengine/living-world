@@ -70,6 +70,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Require scripted research attempts to pass ordinary scheduling and authority. Separate untested candidates and actions made impossible by delay from attempts that failed or finished.
 - [x] Reserve unextracted materials and water for current production. Separate access to the spring and stored water. Keep fieldwork tied to the agreed stage at a change of season.
 - [x] Exercise instruction from the pupil and teacher sides, including orders, taking control, withdrawal just before completion and a declined proposal.
+- [x] Prevent resumption against a broken tool, absent person or revoked field. Bind joint ingredients to each supplier and release holdings before distribution.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

@@ -22,6 +22,7 @@ class Batch(Record):
     stage: str = ""
     price: dict[str, int] = {}
     inputs: dict[str, int] = {}
+    providers: dict[str, str] = {}
     raw: dict[str, int] = {}
     outputs: dict[str, int] = {}
     seed: int = 0
@@ -39,7 +40,10 @@ class Batch(Record):
         return [k for k in (self.plot, self.station) if k]
 
     def supplies(self) -> dict[str, dict[str, int]]:
-        result = {self.account: self.inputs.copy()}
+        result: dict[str, dict[str, int]] = {self.account: {}}
+        for item, qty in self.inputs.items():
+            owner = self.providers.get(item, self.account)
+            result.setdefault(owner, {})[item] = qty
         for item, qty in self.price.items():
             result[self.account][item] = result[self.account].get(item, 0) + qty
         if self.seed:

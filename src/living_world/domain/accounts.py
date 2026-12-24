@@ -9,7 +9,7 @@ from ..domain import Invalid
 from .state import H
 
 if TYPE_CHECKING:
-    from .state import World
+    from .state import Task, World
 
 
 def unclaimed(w: World, town: str, resource: str) -> int:
@@ -158,21 +158,37 @@ def make(w: World, n: str, item: str, units: int) -> None:
     increase(w.economy.produced, item, units)
 
 
+def claims(t: Task) -> dict[str, dict[str, int]]:
+    goods = {n: row.copy() for n, row in t.holds.items()}
+    if t.batch:
+        for owner, row in t.batch.supplies().items():
+            for item, amount in row.items():
+                increase(goods.setdefault(owner, {}), item, amount)
+    return goods
+
+
+def possessed(w: World, owner: str) -> dict[str, int]:
+    """Goods still belonging to this store, including inputs pledged to pending operations."""
+    goods = inventory(w, owner).copy()
+    for t in w.tasks.values():
+        for item, qty in claims(t).get(owner, {}).items():
+            if item != "coins":
+                increase(goods, item, qty)
+    return {k: v for k, v in goods.items() if v}
+
+
 def totals(w: World) -> dict[str, int]:
     stock: Counter[str] = Counter()
     for p in w.people.values():
         stock.update(p.inventory)
     reserved = 0
     for t in w.tasks.values():
-        for goods in t.holds.values():
+        for goods in claims(t).values():
             for item, amount in goods.items():
                 if item == "coins":
                     reserved += amount
                 else:
                     stock[item] += amount
-        if t.batch:
-            for goods in t.batch.supplies().values():
-                stock.update(goods)
     for store in w.economy.stock.values():
         stock.update(store)
     for lot in w.economy.freight:
@@ -277,6 +293,8 @@ def verify(w: World) -> None:
             or task.due - task.started + task.elapsed != order.hours * H
             or not 0 <= task.charged <= task.elapsed // H
             or order.wage < 0
+            or not order.providers.keys() <= order.inputs.keys()
+            or any(k not in w.people and k not in e.stock for k in order.providers.values())
             or bool(order.payer) != bool(order.wage)
             or task.charged > order.hours
             or any(amount <= 0 for receipt in order.supplies().values() for amount in receipt.values())

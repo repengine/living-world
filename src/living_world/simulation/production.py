@@ -6,6 +6,7 @@ from typing import Final
 
 from ..domain import development
 from ..domain.accounts import consume, increase, inventory, make, spring_water, transfer, unclaimed
+from ..domain.presence import at_service
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
@@ -490,7 +491,7 @@ def workshop_plan(w: World, t: Task, *, starting: bool = False) -> Batch:
         if t.routine:
             from . import freight
 
-            if not freight.active(w, p.town):
+            if not at_service(w, t.actor, "market") or not freight.active(w, p.town):
                 raise Invalid("The market cannot supply this repair.")
             m = w.economy.markets[p.town]
             if starting:
@@ -894,6 +895,37 @@ def sources(w: World, b: Batch) -> bool:
     return not draw or process_water(w, b.town, b.skill, draw)
 
 
+def workplace(w: World, b: Batch) -> bool:
+    """Verify the bound method. A different tool or a different field would be a new job."""
+    from .staffing import authorized
+
+    n, town = b.worker, b.town
+    if (
+        not can_work(w, n)
+        or w.people[n].town != town
+        or not authorized(w, n, b.skill)
+        or b.skill == "fish"
+        and w.weather[town] == "storm"
+        or b.plot
+        and not plot_for(w, n, b.plot, b.account)
+    ):
+        return False
+    if not b.station:
+        return True
+    asset = w.economy.assets.get(b.station)
+    shared = b.station == town + " " + b.skill
+    if b.price:
+        return shared and (not asset or not asset.condition and asset.source == b.equipment_source)
+    return bool(
+        asset
+        and asset.condition > 0
+        and asset.town == town
+        and asset.source == b.equipment_source
+        and asset.owner == (town if shared else n)
+        and (shared or w.economy.tools.get(n) == b.station)
+    )
+
+
 def produce(
     w: World,
     n: str,
@@ -906,41 +938,21 @@ def produce(
     charged: int = 0,
 ) -> int:
     """Commit the agreed batch at completion, rechecking control, presence and scarce inputs."""
-    from .staffing import authorized
-
     b = batch or plan(w, n, skill, account, requested)
-    if not b or not authorized(w, n, skill) or (b.worker, b.account, b.skill) != (n, account, skill):
+    if not b or (b.worker, b.account, b.skill) != (n, account, skill) or not workplace(w, b):
         return 0
     p = w.people[n]
     e = w.economy
     town = p.town
     weather = w.weather[town]
     hours = b.hours
-    if (
-        not can_work(w, n)
-        or p.labor < hours - charged
-        or b.town != town
-        or skill == "fish"
-        and weather == "storm"
-    ):
+    if p.labor < hours - charged:
         return 0
     if any(site in e.occupied for site in b.places()) or not supplied(w, b):
         return 0
     price = b.price
     tool = e.assets.get(b.station)
     workshop = town + " " + skill
-    if b.station:
-        if price:
-            if tool and tool.condition:
-                return 0
-        elif (
-            not tool
-            or tool.condition <= 0
-            or tool.town != town
-            or tool.source != b.equipment_source
-            or tool.owner != (town if b.station == workshop else n)
-        ):
-            return 0
     equipped = bool(b.station)
     rank, improvised = b.rank, b.improvised
     raw, inputs, outputs, detail = b.raw, b.inputs, b.outputs, b.detail
@@ -991,7 +1003,7 @@ def produce(
         else:
             withdraw(res[k], v)
     for k, v in inputs.items():
-        consume(w, account, k, v)
+        consume(w, b.providers.get(k, account), k, v)
     for k, v in outputs.items():
         make(w, account, k, v)
     p.labor -= hours - charged

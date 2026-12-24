@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid
 from living_world.domain.state import Command, H, Task
 from living_world.settings.coast import opening
-from living_world.simulation import clock, decisions, play
+from living_world.simulation import activities, clock, decisions, play
 
 
 @pytest.mark.parametrize(
@@ -60,6 +60,10 @@ def test_taking_control_during_a_lesson_preserves_the_choice_to_finish_or_leave(
     for arm in ("cancel", "continue"):
         db.enter("class", arm, actor="Alys")
         if arm == "cancel":
+            _, before = db.load(arm)
+            assert play.suggestions(before) == ["cancel"] and "Cancel to leave" in play.scene(before)
+            with pytest.raises(Invalid, match="leave"):
+                activities.stop(before, "Alys", suspend=True)
             _, before = db.run(arm, Command(kind="action", text="cancel"))
             assert "Alys" not in before.tasks and "Jon" not in before.tasks
         rev, after = db.run(arm, Command(kind="wait", until=H))

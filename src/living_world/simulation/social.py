@@ -601,37 +601,43 @@ def _contribute(
     w.society.offers.remove(a)
 
 
-VERBS = {
+ADDRESSED = {
     "visit",
     "gather",
-    "aid",
-    "forgive",
+    "partner",
+    "family",
+    "project",
+    "pledge",
+    "adopt",
+    "gossip",
+    "separate",
     "deny",
     "accuse",
     "correct",
-    "gossip",
-    "pledge",
-    "accept",
-    "decline",
-    "fulfill",
-    "partner",
-    "family",
-    "separate",
-    "adopt",
-    "project",
-    "contribute",
-    "care",
-    "migrate",
-    "host",
-    "shelter",
-    "evacuate",
-    "send",
-    "relocate",
-    "leave",
-    "return",
     "will",
-    "contest",
+    "aid",
+    "forgive",
+    "ask about harm",
 }
+
+VERBS = ADDRESSED.union(
+    {
+        "accept",
+        "decline",
+        "fulfill",
+        "contribute",
+        "care",
+        "migrate",
+        "host",
+        "shelter",
+        "evacuate",
+        "send",
+        "relocate",
+        "leave",
+        "return",
+        "contest",
+    }
+) - {"ask about harm"}
 
 
 def perform(
@@ -809,6 +815,7 @@ def attend_offers(w: World, *, answers_only: bool = False) -> None:
         if a.plot and not projects.eligibility(w, a):
             field = w.economy.fields.get(a.plot)
             harvested = field.harvest_event if field and field.harvest_event > a.accepted else 0
+            projects.settle(w, a)
             w.society.offers.remove(a)
             w.emit(
                 n,

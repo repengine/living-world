@@ -3,20 +3,11 @@
 from __future__ import annotations
 
 from ..domain import Invalid
-from ..domain.accounts import available, increase, set_aside
+from ..domain.accounts import available, claims, set_aside
 from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Resolution, Task, World
 from . import freight, production, provision, social
-
-
-def _claims(t: Task) -> dict[str, dict[str, int]]:
-    goods = {n: row.copy() for n, row in t.holds.items()}
-    if t.batch:
-        for owner, row in t.batch.supplies().items():
-            for item, amount in row.items():
-                increase(goods.setdefault(owner, {}), item, amount)
-    return goods
 
 
 def _places(t: Task) -> list[str]:
@@ -32,7 +23,7 @@ def reserve(w: World, t: Task) -> None:
         raise Invalid("The agreed materials are unavailable.")
     if t.batch and not production.sources(w, t.batch):
         raise Invalid("The natural supplies or the required stage of work changed.")
-    holds = _claims(t)
+    holds = claims(t)
     for owner, items in holds.items():
         for item, qty in items.items():
             if qty < 1 or qty > available(w, owner, item):
@@ -47,7 +38,7 @@ def reserve(w: World, t: Task) -> None:
 
 
 def release(w: World, t: Task) -> None:
-    for owner, items in _claims(t).items():
+    for owner, items in claims(t).items():
         for item, qty in items.items():
             set_aside(w, owner, item, -qty)
     for key in _places(t):
@@ -190,8 +181,9 @@ def stop(
             task.charged += 1
     else:
         if w.tasks[n].verb == "attend":
+            if suspend:
+                raise Invalid("You can leave the appointment with cancel, or wait until free.")
             n = w.tasks[n].target
-            suspend = False
         task = w.tasks.pop(n)
         separate(w, task, final=not suspend)
         release(w, task)
@@ -428,24 +420,7 @@ def _terms(w: World, t: Task) -> int:
         return H
     if t.verb in exchange.PARTIES:
         exchange.terms(w, t, starting=True)
-    if t.verb in {
-        "visit",
-        "gather",
-        "partner",
-        "family",
-        "project",
-        "pledge",
-        "adopt",
-        "gossip",
-        "separate",
-        "deny",
-        "accuse",
-        "correct",
-        "will",
-        "aid",
-        "forgive",
-        "ask about harm",
-    }:
+    if t.verb in social.ADDRESSED:
         # Addressing someone does not obtain their time or imply assent.
         social.check_pair(w, n, t.target)
         if t.verb == "ask about harm":
@@ -557,8 +532,7 @@ def _terms(w: World, t: Task) -> int:
         if pledge.item != t.item or t.units > pledge.units - pledge.delivered:
             t.obstacle = "Deliver only what remains of the agreed item."
             return 0
-        if not together(w, n, t.target):
-            raise Invalid("Find the recipient first.")
+        social.check_pair(w, n, t.target)
         t.holds = {n: {t.item: t.units}}
         return MINUTES[t.verb] * 60
     if t.verb == "contribute":
@@ -686,10 +660,25 @@ def validate(w: World, t: Task) -> None:
             raise Invalid("Permission to repair this roof changed.")
     if t.town and t.town != w.people[t.actor].town:
         raise Invalid("The work was arranged elsewhere.")
+    if t.verb in social.ADDRESSED or t.verb == "fulfill":
+        social.check_pair(w, t.actor, t.target)
     if t.agreement and t.verb in {"contribute", "fulfill"}:
         offer = social.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:
             raise Invalid("The project terms no longer apply.")
+        if t.verb == "contribute":
+            from . import projects
+
+            projects.check(w, offer, t.actor, t.batch)
+        elif offer.actor != t.actor or offer.item != t.item or t.units > offer.units - offer.delivered:
+            raise Invalid("The outstanding delivery changed.")
+    if (
+        t.batch
+        and t.verb in {"work", "employment", "prepare", "contribute"}
+        and t.batch.skill not in {"packing", "prepare"}
+        and not production.workplace(w, t.batch)
+    ):
+        raise Invalid("The agreed equipment, authority or working conditions changed.")
     if t.verb == "explain":
         from .appeals import explanation
 

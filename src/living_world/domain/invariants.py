@@ -176,7 +176,7 @@ def check_kin(w: World) -> None:
                     for row in offer.goods.values()
                     for k in row
                 }
-                != {k: v for k, v in w.economy.stock[offer.store].items() if v}
+                != accounts.possessed(w, offer.store)
             )
             or not (offer.contributions.keys() | offer.impediments.keys()) <= pair
             or any(

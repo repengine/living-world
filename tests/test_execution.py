@@ -312,6 +312,9 @@ def test_a_merchant_withdrawing_before_maintenance_returns_held_parts_and_paymen
     shop = p.town + " market"
     price = w.economy.markets[p.town].prices["parts"]
     before = p.coins, w.economy.stock[shop]["parts"]
+    p.site = "Mill"
+    assert not livelihoods.arrange_repair(w, n) and not w.tasks
+    p.site = "Square"
     assert livelihoods.arrange_repair(w, n)
     t = w.tasks[n]
     assert t.batch and t.batch.inputs == {"parts": 1} and p.coins == before[0] - price
@@ -515,3 +518,32 @@ def test_uninterpreted_words_require_both_people_but_prove_contact_only(words: s
         play.step(w, Command(kind="say", target=k, text=words), disabled)
     assert w.tasks[k].verb == "rest" and w.counters["reply"] == 2
     w.check()
+
+
+def test_a_paused_action_does_not_claim_an_unusable_tool_or_absent_recipient() -> None:
+    for t in (
+        Task(actor="Kit", verb="work", item="fish", work_for="private"),
+        Task(actor="Alys", verb="aid", target="Hale", item="coins"),
+        Task(actor="Ruan", verb="visit", target="Hale"),
+        Task(actor="Bess", verb="pledge", target="Hale", item="coins"),
+    ):
+        w = opening()
+        clock.begin(w, t)
+        clock.advance(w, 1)
+        activities.stop(w, t.actor, suspend=True)
+        w.economy.assets["Kit nets"].condition = 0
+        w.people["Hale"].site = "Mill"
+        held = w.people[t.actor].coins
+        with pytest.raises(Invalid):
+            activities.resume(w, t.actor)
+        assert not w.tasks and not w.economy.occupied and w.people[t.actor].coins == held
+        assert t.elapsed == 1
+        w.people["Hale"].site = "Square"
+        w.economy.assets["Kit nets"].condition = 14
+        activities.resume(w, t.actor)
+        clock.advance(w, t.due)
+        receipt = next(
+            e.resolution for e in w.events if e.resolution and e.resolution.attempt == t.cause
+        )
+        assert receipt.completed and receipt.elapsed == w.at
+        w.check()

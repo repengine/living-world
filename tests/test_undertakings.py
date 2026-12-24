@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 
 from living_world.application.journal import Ledger
-from living_world.domain import Invalid
+from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin, play, projects, social
+from living_world.simulation import activities, clock, kin, play, projects, social
 from living_world.simulation.decisions import disabled
 
 
@@ -157,3 +157,63 @@ def test_sequential_collectors_can_leave_but_cannot_receive_their_share_at_a_dis
     clock.advance(w, w.tasks[p.name].due)
     assert p.inventory["food"] == initial + count and not w.society.deposits
     w.check()
+
+
+def test_suspended_fieldwork_cannot_reoccupy_a_transferred_plot() -> None:
+    w = fieldwork()
+    t = Task(actor="Jori", verb="contribute", target="Willa")
+    clock.begin(w, t)
+    clock.advance(w, w.at + H)
+    activities.stop(w, "Jori", suspend=True)
+    f = w.economy.fields["Willa plot"]
+    f.owner = "Giles"
+    with pytest.raises(Invalid, match="land"):
+        activities.resume(w, "Jori")
+    assert "Willa plot" not in w.economy.occupied and t.elapsed == H and not f.tended
+    f.owner = "Willa"
+    activities.resume(w, "Jori")
+    clock.advance(w, t.due)
+    assert w.economy.fields["Willa plot"].tended == 1 and w.people["Jori"].labor == 6
+    w.check()
+
+
+def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_path: Path) -> None:
+    w = opening()
+    n, k = "Alys", "Ruan"
+    shop = w.people[n].town + " market"
+    accounts.transfer(w, shop, n, "grain", 1)
+    accounts.transfer(w, shop, k, "fuel", 1)
+    social.perform(w, n, "project", "supper", k, 1)
+    social.perform(w, k, "accept", "", n, 1)
+    a = w.society.offers[0]
+    w.people[k].labor = 2
+    clock.begin(w, Task(actor=n, verb="contribute", target=k))
+    clock.advance(w, H)
+    b = w.tasks[k].batch
+    assert b and b.supplies() == {k: {"fuel": 1}, a.store: {"grain": 1}}
+    assert not accounts.available(w, a.store, "grain") and not accounts.available(w, k, "fuel")
+    assert accounts.possessed(w, a.store) == {"grain": 1}
+    w.check()
+    death = w.model_copy(deep=True)
+    kin.death(death, n, "illness")
+    assert k not in death.tasks and accounts.available(death, k, "fuel") == 1
+    assert a.store not in death.economy.stock and not death.society.kept
+    death.check()
+    clock.advance(w, 2 * H)
+    activities.stop(w, k, suspend=True)
+    assert w.people[k].labor == 1 and accounts.available(w, k, "fuel") == 1
+    w.people[n].site = "Inn"
+    with pytest.raises(Invalid, match="diner"):
+        activities.resume(w, k)
+    w.people[n].site = "Square"
+    db = Ledger(tmp_path)
+    db.start("paused", w)
+    db.enter("paused", "cook", actor=k)
+    rev, done = db.run("cook", Command(kind="action", text="resume"))
+    assert done.at == 3 * H and done.people[k].labor == 0
+    assert done.society.kept == 1 and a.store not in done.economy.stock
+    assert [accounts.available(done, p, "food") - accounts.available(w, p, "food") for p in (n, k)] == [
+        1,
+        1,
+    ]
+    assert not accounts.available(done, k, "fuel") and db.replay("cook") == rev

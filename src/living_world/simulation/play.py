@@ -178,7 +178,11 @@ def scene(w: World) -> str:
     if marks := making.see(w, n):
         text += " " + marks[-1]
     if n in w.tasks and w.tasks[n].verb != "confrontation":
-        text += f" You are midway through {w.tasks[n].verb}."
+        task = w.tasks[n]
+        if task.verb == "attend":
+            text += f" You are with {task.target} until {timestamp(task.due)}. Cancel to leave the appointment."
+        else:
+            text += f" You are midway through {task.verb}."
     if n in w.suspended:
         text += " You have work left unfinished."
     if (fight := w.civic.army) and politics.in_reach(w, n, fight):
@@ -417,7 +421,7 @@ def suggestions(w: World) -> list[str]:
     if n in w.travel:
         return ["turn back"] if w.destinations[n] != p.town else []
     if n in w.tasks and w.tasks[n].verb != "confrontation":
-        return ["interrupt", "cancel"]
+        return ["cancel"] if w.tasks[n].verb == "attend" else ["interrupt", "cancel"]
     if w.civic.army and politics.in_reach(w, n, w.civic.army):
         if n not in w.civic.army.party + w.civic.army.defenders:
             return ["parley", "enlist" if p.town == w.civic.army.town else "defend"]

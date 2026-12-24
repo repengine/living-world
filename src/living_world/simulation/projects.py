@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import transfer
+from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Offer
@@ -65,27 +66,55 @@ def ready(w: World, a: Offer, n: str) -> bool:
     return True
 
 
-def bind(w: World, t: Task, a: Offer) -> Batch:
-    n = t.actor
+def check(w: World, a: Offer, n: str, batch: Batch | None = None) -> None:
     p = w.people[n]
-    if a.town != p.town or a.site != p.site or w.day > a.due or not eligibility(w, a):
+    if (
+        a.town != p.town
+        or a.site != p.site
+        or w.day > a.due
+        or not eligibility(w, a)
+        or n in a.contributions
+        or a.kind != "project"
+    ):
         raise Invalid("The agreed land, access or season changed.")
     if not ready(w, a, n):
         raise Invalid("Wait for the preceding contribution and an open work period.")
+    cooking = a.item == "supper" and n == a.target
+    if cooking and not together(w, n, a.actor):
+        raise Invalid("The other diner has not arrived.")
+    if batch and (
+        batch.worker != n
+        or batch.plot != a.plot
+        or batch.town != a.town
+        or batch.account != (a.store if cooking else a.beneficiary or n)
+        or (a.item != "supper" and batch.skill != a.item)
+    ):
+        raise Invalid("The exact agreed work must take place.")
+
+
+def bind(w: World, t: Task, a: Offer) -> Batch:
+    n = t.actor
+    p = w.people[n]
+    check(w, a, n)
     if a.item == "supper":
-        donor = n == a.actor
-        b = Batch(
-            worker=n,
-            skill="prepare" if donor else "hearth",
-            account=n,
-            town=p.town,
-            hours=1 if donor else 2,
-            rank=p.skills.get("hearth", 0),
-            improvised=False,
-            detail="supper",
-            inputs={"grain" if donor else "fuel": 1},
-            raw={} if donor else {"water": 1},
-        )
+        if n == a.actor:
+            b = Batch(
+                worker=n,
+                skill="prepare",
+                account=n,
+                town=p.town,
+                hours=1,
+                rank=0,
+                improvised=False,
+                detail="supper",
+                inputs={"grain": 1},
+            )
+        else:
+            meal = production.plan(w, n, "hearth", a.store, projected={"grain": 1, "fuel": 1})
+            if not meal:
+                raise Invalid("The promised cooking time is missing.")
+            meal.providers = {"fuel": n}
+            b = meal
         if p.labor < b.hours or not production.supplied(w, b):
             raise Invalid("The promised ingredient or preparation time is missing.")
         return b
@@ -110,9 +139,7 @@ def _pot(w: World, a: Offer, b: Batch, charged: int) -> str:
         return f"{n} set aside a grain ration at the table."
     if w.economy.stock[a.store].get("grain", 0) != 1:
         raise Invalid("Wait for the grain first.")
-    transfer(w, cook, a.store, "fuel", 1)
-    if not production.produce(w, cook, "hearth", a.store, charged=charged):
-        transfer(w, a.store, cook, "fuel", 1)
+    if not production.produce(w, cook, "hearth", a.store, batch=b, charged=charged):
         raise Invalid("No supper could be made.")
     a.goods.clear()
     portions = w.economy.stock[a.store]["food"]
@@ -122,23 +149,12 @@ def _pot(w: World, a: Offer, b: Batch, charged: int) -> str:
 
 
 def contribute(w: World, a: Offer, b: Batch | None, charged: int, n: str) -> str:
-    if (
-        not b
-        or b.worker != n
-        or not eligibility(w, a)
-        or not ready(w, a, n)
-        or b.plot != a.plot
-        or b.account != (a.beneficiary or n)
-        or b.town != a.town
-    ):
+    if not b:
         raise Invalid("The exact agreed work must take place.")
+    check(w, a, n, b)
     if a.item == "supper":
-        from ..domain.presence import together
-
-        if n == a.target and not together(w, n, a.actor):
-            raise Invalid("The other diner has not arrived.")
         return _pot(w, a, b, charged)
-    if b.skill != a.item or not production.produce(w, n, a.item, b.account, batch=b, charged=charged):
+    if not production.produce(w, n, a.item, b.account, batch=b, charged=charged):
         raise Invalid("The agreed batch could not be completed.")
     if a.plot:
         return f"{n} worked on {a.plot} for {a.beneficiary}."
@@ -154,6 +170,20 @@ def contribute(w: World, a: Offer, b: Batch | None, charged: int, n: str) -> str
 
 def settle(w: World, a: Offer, *, success: bool = False) -> dict[str, int]:
     """Divide completed output or release actual deposits on lapse or death."""
+    if not success and a.accepted:
+        from .activities import stop
+
+        for agenda in (w.tasks, w.suspended):
+            for person in (a.actor, a.target):
+                job = agenda.get(person)
+                if job and job.verb in {"fulfill", "contribute"} and job.agreement == a.accepted:
+                    stop(
+                        w,
+                        person,
+                        paused=agenda is w.suspended,
+                        reason="The agreement ended.",
+                        source=a.accepted,
+                    )
     if not a.store:
         return {}
 

@@ -242,3 +242,11 @@ the same joint hour as a teaching offer. The pupil's approval applies to
 that request at that time. It cannot authorize another teacher or skill.
 An order passes through the same reply and scheduling rules. Taking control
 during practice preserves the appointment and permits either party to leave.
+
+Checking a resumed or completed shift includes the original tool and plot.
+Losing the ability to resume leaves the remaining time unspent and the
+workspace free. A contact or delivery requires the recipient again. A
+joint meal reserves each ingredient at its own source and follows the
+same recipe as private cooking. A cancelled agreement releases active
+claims before returning deposits. Someone attending another person's
+activity can leave. Only the person organizing it can pause and resume it.

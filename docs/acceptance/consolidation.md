@@ -1090,3 +1090,25 @@ leaving. Both costs stood, only completion yielded experience. A supplied
 local refusal authorized neither a fee nor skill. Six focused cases, 86
 related checks and strict typing passed. These are offline controls and
 a stub. A single lesson cannot establish the terms of an apprenticeship.
+
+### Reacquiring resources after an interruption
+
+The isolated cec6e34 check passed 684 tests at 95% overall, the browser
+journeys and offline replay. A separate inspection at efeda50 found that
+three resumptions succeeded even though completion was already impossible.
+At seed 42 a broken net reclaimed four hours, a recipient at a different
+site one minute, and a field transferred to a new owner two hours. The
+last test starts with an established summer crop. A joint meal also
+replanned the recipe on completion and required time already spent.
+
+With format 26, rules v3, all three invalid resumptions leave time,
+supplies and capacity free. Restoring the tool, presence or title lets
+the remaining work finish. Visits, a pledge and maintenance with a
+distant supplier repeat the checks. Two people supply a shared dish.
+A cook with one hour remaining finishes after a reload. Death instead
+returns the reserved fuel and makes the deposited grain available before
+inheritance. A player attending someone else's appointment can cancel or
+stay. Checked 184 focused cases, four longer cases excluded, and the
+separate maintenance control. No inference. Starting agreements in these
+controls are supplied. Their independent formation is still a separate
+claim.

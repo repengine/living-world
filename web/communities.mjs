@@ -222,7 +222,9 @@ async function journey(page, mode, name, line) {
   // Use the same visible time control as a player. Preserve explicit interruption.
   const finishCurrent = async () => {
     let attempts = 0;
-    while ((await options()).includes("interrupt")) {
+    const occupied = (choices) =>
+      choices.includes("interrupt") || (choices.length === 1 && choices[0] === "cancel");
+    while (occupied(await options())) {
       assert.ok(attempts++ < 8, "The current activity has not finished.");
       await wait("until free");
       extraWaits++;

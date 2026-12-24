@@ -628,7 +628,13 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         for worker, t in list(agenda.items()):
             if worker not in agenda or t.verb == "attend":
                 continue
-            if worker == n or n in t.participants or n in t.holds or t.batch and t.batch.account == n:
+            if (
+                worker == n
+                or n in t.participants
+                or n in t.holds
+                or t.batch
+                and n in t.batch.supplies()
+            ):
                 stop(
                     w,
                     worker,
