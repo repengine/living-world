@@ -288,17 +288,60 @@ def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiri
     assert sum(x.paid for x in exports) == 26 and {x.agent for x in exports} == {"Mira"}
     assert not w.economy.wages.get(n)
     clock.advance(w, 5 * DAY)
-    assert w.economy.payables[shop][n] == claims
-    assert any(x.actor == n and x.choice == "own fish" for x in w.events)
-    clock.advance(w, 6 * DAY)
+    bills = {k: b.model_copy() for k, b in w.economy.payables[shop][n].items()}
+    assert {k: bills[k] for k in claims} == claims
+    [third] = [k for k in bills if k not in claims]
+    assert bills[third].amount == 4
+    prior = w.current_event(third)
+    assert prior and prior.actor == n and prior.skill == "fish" and prior.beneficiary == shop
+    [receipt] = [e for e in w.events if e.kind == "wage" and third in e.causes]
+    assert receipt.changes == {"coins": 0, "earned": 4}
+    assert any(
+        e.kind == "load delivered" and third in e.causes and e.number < receipt.number for e in w.events
+    )
+    [decision] = [
+        e for e in w.events if e.actor == n and e.at // DAY == 2 and e.kind == "work decision"
+    ]
+    assert decision.comparison
     if town_hiring:
-        [paid] = [x for x in w.events if x.actor == n and x.kind == "paid arrears"]
-        assert [(s.payer, s.performance, s.coins, s.balance) for s in paid.settlements] == [
-            (shop, k, b.amount, 0) for k, b in claims.items()
+        assert decision.choice == "service" and w.economy.wages[n] == 3
+        assert w.people[n].development.aims["independence"].stage == "deferred"
+        [town_payment] = [
+            e for e in w.events if e.actor == n and e.kind == "wage" and e.changes["coins"]
         ]
-        assert not w.economy.owed(shop, n) and w.economy.wages[n] == 6 + 4 + 5
+        assert town_payment.settlements[0].payer == town
+        assert town_payment.settlements[0].performance not in bills
     else:
-        assert not w.economy.wages.get(n) and w.economy.payables[shop][n] == claims
+        assert decision.comparison.options["service"].excluded and not w.economy.wages.get(n)
+        [own] = [x for x in w.events if x.actor == n and x.choice == "own fish"]
+        assert "fish" in own.changes and own.changes["fish"] < own.changes["own fish"]
+        [catch] = [e for e in w.events if e.kind == "work" and e.actor == n and e.number > own.number]
+        assert catch.beneficiary == n and catch.changes["fish"] > 0 and catch.number not in bills
+    clock.advance(w, 6 * DAY)
+    assert w.economy.payables[shop][n] == bills
+    clock.advance(w, 7 * DAY - 1)
+    first = min(bills)
+    if town_hiring:
+        assert not w.economy.owed(shop, n)
+        [latest] = [e for e in w.events if e.actor == n and e.kind == "wage" and e.at >= 6 * DAY]
+        [fresh] = latest.settlements
+        assert fresh.payer == shop and fresh.performance not in bills and fresh.coins == 5
+        assert w.economy.wages[n] == 3 + 6 + 4 + 4 + 5
+    else:
+        assert not w.economy.wages.get(n) and w.economy.owed(shop, n) == 12
+        [food] = [e for e in w.events if e.actor == n and e.kind == "payment in kind"]
+        [part] = food.settlements
+        assert (part.payer, part.performance, part.redeemed, part.balance) == (shop, first, 2, 4)
+    clock.advance(w, 7 * DAY)
+    [paid] = [x for x in w.events if x.actor == n and x.kind == "paid arrears"]
+    assert [(s.payer, s.performance, s.coins, s.balance) for s in paid.settlements] == [
+        (shop, k, b.amount - (2 if k == first and not town_hiring else 0), 0) for k, b in bills.items()
+    ]
+    if town_hiring:
+        assert paid.number < latest.number
+    else:
+        assert paid.at == 7 * DAY and w.economy.wages[n] == 12
+    assert not w.economy.owed(shop, n)
     w.check()
 
 
