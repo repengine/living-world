@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 def check_pair(w: World, n: str, k: str) -> None:
     if not can_address(w, n, k):
-        raise Invalid("The other person must be here and available")
+        raise Invalid("The other person is unavailable here.")
 
 
 def speak(w: World, t: Task, ask: Ask) -> None:
