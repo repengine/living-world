@@ -145,7 +145,9 @@ def reasons(p: Person, day: int) -> list[str]:
             )[:2]
         ),
         *(
-            f"I {'want' if a.stage == 'active' else 'have set aside a wish'} to {a.wish}."
+            f"I cannot yet pursue my wish to {a.wish}. {a.obstacle}"
+            if a.stage == "suspended"
+            else f"I {'want' if a.stage == 'active' else 'have set aside a wish'} to {a.wish}."
             for a in d.aims.values()
         ),
     ]

@@ -6,12 +6,13 @@ from typing import Literal
 
 from ..domain import DAY, Invalid
 from ..domain.deliberation import Alternative, Comparison
-from ..domain.development import Ambition, end
+from ..domain.development import end
 from ..domain.impressions import Influence
+from ..domain.intentions import Ambition, Stage
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
 from . import letterwriting, mandates, production
-from .decisions import Ask, Question, decide, reasons
+from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
 
 QUIET = "keep the life I have"
@@ -217,8 +218,8 @@ def comparison(
         options[a.wish] = Alternative(
             reason=a.motive,
             basis=sorted(set(i for i in evidence if i)),
-            score=None if urgent else scores[a.interest],
-            excluded="urgent needs" if urgent else "",
+            score=None if urgent else scores.get(a.interest),
+            excluded="urgent needs" if urgent else a.obstacle if a.interest not in scores else "",
         )
     options[routine] = Alternative(
         reason="I need relief."
@@ -231,6 +232,30 @@ def comparison(
     return Comparison(
         options=options, choice=p.development.choice, routine=routine, urgent=urgent, judgment=judgment
     )
+
+
+def priorities(w: World, p: Person, eligible: list[Ambition]) -> dict[str, int]:
+    """Compare a new wish against current ones before limiting simultaneous pursuit."""
+    d = p.development
+    scores: dict[str, int] = {}
+    for a in eligible:
+        if a.paused(w.day):
+            continue
+        appeal = a.priority + 6 * int(a.interest == d.priority) + min(12, 4 * a.progress)
+        if a.interest == "solvency" and p.coins <= 5:
+            appeal -= 25
+        if a.interest == "companionship":
+            appeal += p.grief // 3
+        if a.interest == "mastery":
+            appeal += d.inclination("skill in " + a.subject, w.day) - 14 * int(bool(a.obstacle))
+        if a.interest == "savings":
+            appeal += max(0, 8 - p.coins) * 2
+        scores[a.interest] = appeal
+    quiet = 34 + (100 - p.traits.get("ambition", 50)) // 4 + int(p.age > 60) * 9
+    if p.health < 65 or p.grief:
+        quiet += 12
+    scores[""] = quiet
+    return scores
 
 
 def assess(w: World, n: str, ask: Ask) -> None:
@@ -247,7 +272,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
     ):
         return
     urgent = p.hunger >= 3 or p.thirst >= 2 or p.health < 40
-    if d.reviewed == w.day or (d.due > w.day and urgent == (d.choice == URGENT)):
+    returning = any(a.stage == "suspended" and not a.paused(w.day) for a in d.aims.values())
+    if not returning and (d.reviewed == w.day or d.due > w.day and urgent == (d.choice == URGENT)):
         return
     if d.reviewed < 0 and w.day < 1 + p.identity % 7 and not urgent and not d.trigger:
         return
@@ -260,32 +286,18 @@ def assess(w: World, n: str, ask: Ask) -> None:
     new = opportunities(w, p) if not urgent and n not in w.civic.imprisoned else []
     proposed = sorted(new, key=lambda a: -a.priority)
     eligible = [*d.aims.values(), *proposed]
-    scores: dict[str, int] = {}
-    for a in eligible:
-        appeal = a.priority + 6 * int(a.interest == d.priority) + min(12, 4 * a.progress)
-        if a.interest == "solvency" and p.coins <= 5:
-            appeal -= 25
-        if a.interest == "companionship":
-            appeal += p.grief // 3
-        if a.interest == "mastery":
-            appeal += d.inclination("skill in " + a.subject, w.day) - 14 * int(bool(a.obstacle))
-        if a.interest == "savings":
-            appeal += max(0, 8 - p.coins) * 2
-        scores[a.interest] = appeal
-    quiet = 34 + (100 - p.traits.get("ambition", 50)) // 4 + int(p.age > 60) * 9
-    if p.health < 65 or p.grief:
-        quiet += 12
-    scores[""] = quiet
+    scores = priorities(w, p, eligible)
+    quiet = scores[""]
     ranked = sorted(scores, key=lambda key: -scores[key])
     winner = ranked[0] if not urgent else ""
     titles: dict[str, str] = {a.interest: a.wish for a in eligible}
-    routine = URGENT if urgent else QUIET if eligible else NO_PROPOSAL
-    labels: dict[str, str] = {**titles, "": routine}
+    routine = URGENT if urgent else QUIET if len(ranked) > 1 else NO_PROPOSAL
+    labels = {k: titles[k] if k else routine for k in ranked}
     local = False
     # Prioritize voluntary, consequential changes. No repeated call about unchanged options.
     key = repr(
         (
-            sorted(titles.items()),
+            sorted(labels.items()),
             tuple(sorted(k for k in scores if scores[k] >= quiet)),
             p.coins < 6,
             p.arrears > 0,
@@ -336,8 +348,13 @@ def assess(w: World, n: str, ask: Ask) -> None:
         active.extend(
             k for k in ranked if k in d.aims and k != winner and scores[k] + 20 >= scores[winner]
         )
+    stages: dict[str, Stage] = {}
     for a in d.aims.values():
-        a.stage = "active" if a.interest in active[:3] else "deferred"
+        if a.paused(w.day):
+            stages[a.interest] = "suspended"
+            d.due = min(d.due, a.next_step)
+        else:
+            stages[a.interest] = "active" if a.interest in active[:3] else "deferred"
     review = comparison(
         p,
         eligible,
@@ -353,7 +370,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
     if (
         not local
         and d.review == review
-        and before == {k: a.stage for k, a in d.aims.items()}
+        and before == stages
         and d.trigger <= d.source
         and all(a.origin for a in d.aims.values())
     ):
@@ -379,25 +396,65 @@ def assess(w: World, n: str, ask: Ask) -> None:
     )
     d.source = src
     d.review = review
+    _adopt(w, p, stages)
+    if p.focus and (was != d.choice or before != stages):
+        p.focus.next_review = w.day
+
+
+def _adopt(w: World, p: Person, stages: dict[str, Stage]) -> None:
+    d = p.development
     for a in d.aims.values():
         if not a.origin:
-            a.origin = src
+            a.origin = d.source
             a.started = w.day
             if a.interest == "mastery" and a.subject in p.practice:
                 a.baseline = p.practice[a.subject].count
             a.next_step = w.day
-        elif before.get(a.interest) != a.stage or a.interest == winner:
-            a.reconsidered = src
-    if p.focus and (was != d.choice or before != {k: a.stage for k, a in d.aims.items()}):
-        p.focus.next_review = w.day
+        elif a.stage != stages[a.interest] or a.interest == d.priority:
+            a.reconsidered = d.source
+        stage = stages[a.interest]
+        why = a.motive
+        if stage == "deferred":
+            why = f"I need to {d.choice} first."
+        elif a.stage == "suspended" and stage == "active":
+            why = f"I reconsidered after the interruption. {a.motive}"
+        if a.stage == "suspended" and stage != "suspended":
+            a.obstacle = ""
+        a.record(stage, d.source, w.day, why)
 
 
-def contact(w: World, n: str, *, submit: Submit) -> None:
+def contact(w: World, n: str, *, submit: Submit, ask: Ask = disabled) -> None:
     """Renew a particular attachment. A sent message alone does not satisfy the wish."""
 
     from .relationships import find
 
     p = w.people[n]
+    prior = p.development.aims.get("companionship")
+    if (
+        prior
+        and prior.stage == "suspended"
+        and n != w.player
+        and can_work(w, n)
+        and n not in w.journeys
+        and n not in w.suspended
+    ):
+        k = prior.subject
+        if (
+            prior.paused(w.day)
+            and p.refusal_until.get(k, 0) <= w.day
+            and k not in p.losses
+            and free_listener(w, n, k)
+        ):
+            prior.review_event = w.emit(
+                n,
+                "opportunity",
+                f"I can now ask {k} in person.",
+                causes=[prior.review_event],
+                audience=[n],
+            )
+            prior.next_step = w.day
+        if not prior.paused(w.day):
+            assess(w, n, ask)
     a = p.development.active("companionship")
     if (
         not a
@@ -419,7 +476,7 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
     elif k in p.addresses:
         text = f"I miss our time together. How have you been? I am in {p.town}."
         task = Task(actor=n, verb="write", item=text, target=k, decision=a.origin)
-        why = letterwriting.consider(w, task, a.priority, a.motive, submit=submit)
+        why = letterwriting.consider(w, task, a.priority, a.motive, submit=submit, ask=ask)
         if why and why != "could not start":
             a.obstacle = why
             a.next_step = w.day + 2

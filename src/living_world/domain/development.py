@@ -8,41 +8,12 @@ from . import Invalid, Record
 from .deliberation import Comparison, Discovery
 from .experience import History, current
 from .impressions import Appraisal, Impression
+from .intentions import Ambition as Ambition
+from .intentions import Interest
 from .traits import Aptitude
 
 if TYPE_CHECKING:
     from .state import Person, World
-
-
-Interest = Literal["mastery", "independence", "solvency", "companionship", "savings"]
-
-
-class Ambition(Record):
-    interest: Interest
-    subject: str
-    wish: str
-    motive: str
-    target: int = 1
-    priority: int = 0
-    origin: int = 0
-    started: int = 0
-    next_step: int = 0
-    attempt_sources: list[int] = []
-    baseline: int = 0
-    review_event: int = 0
-    progress: int = 0
-    latest: int = 0
-    receipts: list[int] = []
-    obstacle: str = ""
-    reconsidered: int = 0
-    stage: Literal["active", "deferred", "fulfilled", "abandoned"] = "active"
-    proof: int = 0
-    end: int = 0
-    end_day: int = 0
-
-    @property
-    def attempts(self) -> int:
-        return len(self.attempt_sources)
 
 
 class Development(Record):
@@ -78,14 +49,29 @@ class Development(Record):
         a = self.aims.get(kind)
         return a if a and a.stage == "active" else None
 
+    def pause(self, a: Ambition, reason: str, day: int, event: int, until: int) -> None:
+        if self.aims.get(a.interest) is not a or until <= day:
+            raise Invalid("Suspend an existing aim until it can be reviewed.")
+        a.record("suspended", event, day, reason)
+        a.obstacle = reason
+        a.review_event = self.trigger = event
+        if self.priority == a.interest:
+            self.priority = ""
+        self.due = min(self.due, day + 1)
+        a.next_step = until
+
     def impeded(self, decision: int, subject: str, reason: str, day: int, event: int) -> None:
         """Revisit a purpose dependent on an activity that could not proceed."""
         for a in self.aims.values():
             if decision and a.origin == decision and a.subject == subject:
-                a.obstacle = reason
-                a.review_event = self.trigger = event
-                self.due = min(self.due, day + 1)
-                a.next_step = day + 1
+                # Repeated unsuccessful inquiries with no intervening attempt
+                # justify a longer wait. The person cannot read the control clock.
+                last = a.attempt_sources[-1] if a.attempt_sources else a.origin
+                failures = sum(
+                    step.stage == "suspended" and step.event > last for step in a.transitions
+                )
+                delay = min(7, 2 ** min(failures, 3))
+                self.pause(a, reason, day, event, day + delay)
 
     def feeling(self, day: int) -> list[Impression]:
         return sorted((i for i in self.outlook.values() if day < i.until), key=lambda i: -i.event)
@@ -115,7 +101,12 @@ class Development(Record):
         if self.priority and not self.active(self.priority):
             raise Invalid("An intention must be active to take precedence.")
         for key, a in self.aims.items():
-            if a.interest != key or a.end or a.proof or a.stage not in {"active", "deferred"}:
+            if (
+                a.interest != key
+                or a.end
+                or a.proof
+                or a.stage not in {"active", "deferred", "suspended"}
+            ):
                 raise Invalid("An open ambition cannot claim fulfillment.")
         for a in self.former:
             if (
@@ -130,6 +121,7 @@ class Development(Record):
             elif a.proof:
                 raise Invalid("Abandonment cannot claim performance.")
         for a in [*self.aims.values(), *self.former]:
+            a.check(w, n)
             if (
                 not 0 < a.origin <= serial
                 or a.started > day
@@ -213,12 +205,12 @@ def end(w: World, p: Person, a: Ambition, reason: str, *, proof: int = 0) -> Non
         raise Invalid("Only an open intention can end.")
     if proof and (proof != a.latest or proof <= a.origin or a.progress < a.target):
         raise Invalid("A desired outcome needs evidence from performance.")
-    a.stage = "fulfilled" if proof else "abandoned"
+    stage: Literal["fulfilled", "abandoned"] = "fulfilled" if proof else "abandoned"
     a.proof = proof
     a.end_day = w.day
     a.end = w.emit(
         p.name,
-        "ambition " + a.stage,
+        "ambition " + stage,
         f"{p.name} {'achieved' if proof else 'gave up'} a personal aim to {a.wish}. {reason}",
         audience=[],
         channel="inference",
@@ -232,6 +224,7 @@ def end(w: World, p: Person, a: Ambition, reason: str, *, proof: int = 0) -> Non
             d.trigger,
         ],
     )
+    a.record(stage, a.end, w.day, reason)
     if proof:
         interpret(w, p.name, a.end, "achievement", 1, "proud", a.wish, lasting=True)
     d.former = [*d.former, a][-16:]

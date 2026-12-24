@@ -128,6 +128,10 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
         w.people[k].refusal_until[n] = w.day + 90
         w.society.offers.remove(a)
         react(w, k, n, "refusal", event)
+        d = w.people[k].development
+        wish = d.aims.get("companionship")
+        if k != w.player and wish and a.event in wish.attempt_sources:
+            d.pause(wish, f"{n} declined my invitation.", w.day, event, w.people[k].refusal_until[n])
         return
     a.accepted = event
     if a.kind in FAMILY:

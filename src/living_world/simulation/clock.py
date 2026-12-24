@@ -842,7 +842,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                     letterwriting.respond(w, ask, submit=begin)
                     for person in w.living():
                         if "companionship" in w.people[person].development.aims:
-                            ambitions.contact(w, person, submit=begin)
+                            ambitions.contact(w, person, submit=begin, ask=ask)
             elif at % DAY == 3 * H:
                 from . import publicworks
 
