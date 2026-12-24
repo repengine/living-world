@@ -155,6 +155,16 @@ def verify(w: World) -> None:
         raise Invalid("Invalid payroll authorization")
     occupied: dict[str, str] = {}
     for n, task in w.tasks.items():
+        if task.verb == "confrontation":
+            a = w.civic.army
+            if (
+                not a
+                or a.due != task.due
+                or n not in a.party + a.defenders
+                or n in a.withdrawn
+                or task.agreement != a.origin
+            ):
+                raise Invalid("Unmatched conflict attendance")
         if task.verb == "attend":
             lead = w.tasks.get(task.target)
             if (

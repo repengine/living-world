@@ -704,3 +704,21 @@ the affordable alternative actually shared a meal. The revised timing,
 household, personal, authority, survival and social checks passed (151
 offline, existing opening seeds, excluding the longer drought comparison).
 The shorter tests do not answer the seasonal return question.
+
+### Phase 3 — Concurrent danger and movement
+
+From `c2a3e0c`, coastal rules, offline, default and 42. The former levy
+could engage across a blocked route, keep workers productive at home and
+open negotiations before meeting the other side. Moving a real party first
+exposed a roster bug. Several attackers qualified to defend their destination.
+Sides must now be disjoint. The same journey with the road cut after departure
+forces the whole party to retrace its route. It yields no alarm or blows.
+The first exchange on arrival requires warning. A threat at the same site
+interrupts a paid build after one hour, releases wood and equipment and leaves
+three hours of work. Yield and resume produce one result. A separated threat
+does none of this. Serialized copies agree after the resumption and return.
+
+55 focused physical, power and execution checks passed. The controlled raid
+and withdrawal compare physical consequences. Recruitment currently uses
+eligibility and willingness thresholds. Independent evaluation of military
+aims, command and political consequences remains open. Phase 3 remains active.

@@ -50,13 +50,18 @@ def release(w: World, t: Task) -> None:
         del w.economy.occupied[key]
 
 
+def responding(w: World, t: Task) -> bool:
+    assigned = w.tasks.get(t.actor)
+    return bool(assigned and assigned.verb == "confrontation" and t.verb in POSTURES)
+
+
 def _available(w: World, t: Task) -> None:
     p = w.people[t.actor]
     if (
         not p.alive
         or p.away
         and t.verb != "return"
-        or t.actor in w.tasks
+        or (t.actor in w.tasks and not responding(w, t))
         or t.actor in w.travel
         or t.actor in w.civic.imprisoned
         and t.verb not in {"resist", "yield", "petition"}

@@ -7,7 +7,7 @@ import re
 from ..domain.accounts import endow
 from ..domain.presence import together
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
-from . import appeals, clock, economy, freight, kin, politics, social, water, ways
+from . import activities, appeals, clock, economy, freight, kin, politics, social, water, ways
 from .decisions import Ask, Question, decide, speech
 
 MATERIAL = {
@@ -145,7 +145,7 @@ def scene(w: World) -> str:
 
     if marks := making.see(w, n):
         text += " " + marks[-1]
-    if n in w.tasks:
+    if n in w.tasks and w.tasks[n].verb != "confrontation":
         text += f" You are midway through {w.tasks[n].verb}."
     if n in w.suspended:
         text += " You have work left unfinished."
@@ -358,7 +358,7 @@ def suggestions(w: World) -> list[str]:
         return ["return"]
     if n in w.travel:
         return ["turn back"] if w.destinations[n] != p.town else []
-    if n in w.tasks:
+    if n in w.tasks and w.tasks[n].verb != "confrontation":
         return ["interrupt", "cancel"]
     if w.civic.army and politics.in_reach(w, n, w.civic.army):
         if n not in w.civic.army.party + w.civic.army.defenders:
@@ -833,7 +833,7 @@ def start(w: World, t: Task, ask: Ask) -> None:
             else "What materials, method or person do you have in mind.",
         )
         return
-    if n in w.tasks or n in w.travel:
+    if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Interrupt your current activity first.")
     if t.verb == "travel":
         clock.travel(w, n, t.item)
@@ -945,12 +945,10 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             if n in w.travel:
                 clock.advance(w, w.travel[n], ask)
         elif low in {"interrupt", "cancel"}:
-            from . import activities
-
+            if n in w.tasks and w.tasks[n].verb == "confrontation":
+                raise Invalid("Withdraw, yield or flee to leave the confrontation.")
             activities.stop(w, n, suspend=low == "interrupt")
         elif low == "resume":
-            from . import activities
-
             task = activities.resume(w, n)
             clock.advance(w, task.due, ask)
         else:

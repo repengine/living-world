@@ -223,7 +223,7 @@ def _arrival(w: World, n: str) -> None:
 def begin(w: World, t: Task) -> None:
     """A standing instruction occupies exactly the same span as direct action."""
     n = t.actor
-    if n in w.tasks or n in w.travel:
+    if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
     seconds = activities.bind(w, t)
     t.started = w.at
@@ -520,7 +520,11 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if rounds:
             water.arrivals(w, rounds)
         for n in sorted(w.tasks.copy()):
-            if n in w.tasks and w.tasks[n].due == at and w.tasks[n].verb != "attend":
+            if (
+                n in w.tasks
+                and w.tasks[n].due == at
+                and w.tasks[n].verb not in {"attend", "confrontation"}
+            ):
                 _execute(w, w.tasks.pop(n))
         if w.economy.loan_due and at in debt_times:
             exchange.defaults(w)

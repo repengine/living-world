@@ -63,3 +63,11 @@ authorizes a quote at the posted timber price plus the offered pay. The
 worker separately considers the offer. Reserved funds remain accounted for
 until released or spent. A withdrawn trade mandate prevents completion.
 Self-supplied work needs the same site, timber, time and effort.
+
+A challenge first has to reach its target. An immediate stance within an
+existing confrontation changes participation or the next exchange. The
+[conflict resolver](../src/living_world/simulation/conflict.py) holds each
+participant until a withdrawal or an actual exchange. A march uses ordinary
+travel. The destination recruits defenders at arrival. A change of posture
+cannot reach across the road. Withdrawal frees time, but survivors still
+need a passable return route.

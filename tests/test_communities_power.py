@@ -145,8 +145,12 @@ def test_conflict_from_muster_to_aftermath(mode: str) -> None:
         politics.begin(w, "Mira", "Alderwick", True)
     politics.begin(w, "Hugh", "Greyhaven", True)
     a = w.civic.army
-    assert a and len(a.party) > 1 and len(a.defenders) > 1 and "Ada" not in w.events[-1].audience
+    assert a and len(a.party) > 1 and not a.defenders and "Ada" not in w.events[-1].audience
+    assert all(w.tasks[n].verb == "confrontation" for n in a.party)
     if mode == "deal":
+        with pytest.raises(Invalid, match="opposing"):
+            act(w, "Hugh", "parley")
+        clock.advance(w, 12 * H)
         act(w, "Hugh", "parley")
         assert any(e.kind == "parley" and e.check for e in w.events)
     elif mode == "recall":
@@ -161,9 +165,14 @@ def test_conflict_from_muster_to_aftermath(mode: str) -> None:
         with pytest.raises(Invalid):
             act(w, "Ada", "defend")
         clock.advance(w, 6 * H)
+        assert all(name in w.travel for name in a.party) and not a.defenders
+        with pytest.raises(Invalid):
+            act(w, "Ada", "defend")
+        clock.advance(w, a.due)
+        assert len(a.defenders) > 1 and all(w.people[name].town == a.opponent for name in a.party)
         act(w, "Ada", "defend")
         assert "Ada" in a.defenders
-    clock.advance(w, 23 * H)
+    clock.advance(w, 23 * H + 60)
     assert w.civic.army is None and w.counters["aftermath"]
     if mode in {"starve", "block", "recall"}:
         assert not w.counters.get("blow")
@@ -304,6 +313,9 @@ def test_armed_column_alternatives_in_player_time(choice: str) -> None:
     if choice == "cut":
         clock.block(w, "road", 2)
     play.step(w, Command(kind="action", text="raid Greyhaven"), disabled)
+    if choice == "parley":
+        while w.civic.army and w.civic.army.phase != "engaged":
+            play.step(w, Command(kind="wait", until=w.civic.army.due), disabled)
     if choice in ("parley", "withdraw"):
         play.step(w, Command(kind="action", text=choice), disabled)
     while w.at < 23 * H:

@@ -174,6 +174,8 @@ class Hearing(Record):
 
 
 class Expedition(Record):
+    site: str
+    origin: int
     commander: str
     town: str
     opponent: str
@@ -528,7 +530,15 @@ class World(Record):
             )
             or not self.civic.sentences.keys() <= self.civic.imprisoned.keys()
             or any(not 0 < event <= self.serial for event in self.civic.sentences.values())
-            or (self.civic.army is not None and self.civic.army.due <= self.at)
+            or (
+                self.civic.army is not None
+                and (
+                    self.civic.army.due <= self.at
+                    or len(set(self.civic.army.party + self.civic.army.defenders))
+                    != len(self.civic.army.party) + len(self.civic.army.defenders)
+                    or not 0 < self.civic.army.origin <= self.civic.army.cause <= self.serial
+                )
+            )
             or self.travel.keys() != self.destinations.keys()
             or self.travel.keys() != self.departed.keys()
             or any(

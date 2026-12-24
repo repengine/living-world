@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from ..domain.accounts import consume, endow, transfer
-from ..domain.state import DAY, Expedition, H, Hearing, Invalid, World, draw
+from ..domain.state import DAY, H, Hearing, Invalid, Task, World, draw
 from ..domain.ties import remember
-from ..mechanics import attempt
 from . import freight
+from .conflict import GUARDS as GUARDS
+from .conflict import begin as begin
+from .conflict import combat as combat
+from .conflict import corps, incident
+from .conflict import in_reach as in_reach
 from .decisions import Ask, disabled
 
 VERBS = {
@@ -45,7 +49,6 @@ VERBS = {
     "repair road",
     "flee",
 }
-GUARDS = {"captain", "guard", "sergeant", "sentry", "quartermaster", "scout", "recruiter"}
 
 
 def initialize(w: World) -> None:
@@ -576,286 +579,6 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
         c.service[key] = report
 
 
-def corps(w: World, town: str) -> list[str]:
-    group = []
-    for n in local(w, town):
-        p = w.people[n]
-        if (
-            n != w.player
-            and 18 <= p.age < 65
-            and p.health >= 45
-            and n not in w.civic.imprisoned
-            and (p.work in GUARDS or p.traits.get("risk", 50) > 65)
-            and p.traits.get("loyalty", 50) + w.civic.mandate[town] > 85 + min(50, p.arrears)
-        ):
-            group.append(n)
-    return group
-
-
-def begin(w: World, n: str, opponent: str, raid: bool) -> None:
-    p = w.people[n]
-    c = w.civic
-    if (
-        n in w.civic.imprisoned
-        or c.army
-        or (raid and (opponent == p.town or opponent not in w.towns or c.leaders[p.town] != n))
-    ):
-        raise Invalid("No authority or capacity for that expedition.")
-    if not raid and (n == opponent or opponent not in local(w, p.town)):
-        raise Invalid("No such opponent here.")
-    due = w.at + (6 * H if raid else 60)
-    party = [n]
-    defenders = [opponent]
-    if raid:
-        party += [k for k in corps(w, p.town) if k != n][:7]
-        defenders = corps(w, opponent)[:8]
-        if len(party) < 2:
-            raise Invalid("No one will muster.")
-    audience = sorted(set(party + (local(w, p.town) if raid else defenders)))
-    text = (
-        f"{n} calls a levy against {opponent}. The column leaves in six hours."
-        if raid
-        else f"{n} threatens {opponent}. There is time to step in, flee or surrender before the first blow."
-    )
-    source = w.emit(n, "muster" if raid else "threat", text, audience=audience, urgent=True, until=due)
-    c.army = Expedition(
-        commander=n,
-        town=p.town,
-        opponent=opponent,
-        objective="raid" if raid else "fight",
-        party=party,
-        defenders=defenders,
-        due=due,
-        cause=source,
-    )
-
-
-def finish(w: World, a: Expedition, text: str) -> None:
-    w.emit(
-        a.commander,
-        "aftermath",
-        text,
-        town=a.town,
-        public=True,
-        audience=a.party + a.defenders,
-        causes=[a.cause],
-    )
-    w.civic.army = None
-    if a.objective == "raid":
-        w.civic.last_war = w.day
-
-
-def in_reach(w: World, n: str, a: Expedition) -> bool:
-    if not n or n in w.travel or w.people[n].away or not w.people[n].alive or n in a.withdrawn:
-        return False
-    if a.objective == "fight":
-        return w.people[n].town == a.town and n in a.party + a.defenders
-    return n in a.party + a.defenders or w.people[n].town == (
-        a.town if a.phase == "muster" else a.opponent
-    )
-
-
-def combat(w: World, a: Expedition) -> None:
-    from . import kin, social
-
-    for group in [a.party, a.defenders]:
-        group[:] = [
-            n
-            for n in group
-            if w.people[n].alive
-            and not w.people[n].away
-            and n not in a.withdrawn
-            and n not in w.civic.imprisoned
-            and n not in w.travel
-            and w.people[n].town
-            == (a.town if group is a.party or a.objective == "fight" else a.opponent)
-        ]
-    if not a.party or not a.defenders or a.commander not in a.party:
-        finish(w, a, "The confrontation ends when one side withdraws.")
-        return
-    raid = a.objective == "raid"
-    side = a.party + a.defenders
-    if raid and a.phase == "muster":
-        for k in a.party:
-            p = w.people[k]
-            if p.inventory.get("food", 0):
-                consume(w, k, "food", 1)
-                a.stores += 1
-            elif k != w.player and (p.arrears or p.hunger > 1):
-                a.withdrawn.append(k)
-                w.emit(
-                    k, "desertion", f"{k} goes home unpaid or hungry.", audience=side, causes=[a.cause]
-                )
-        if (
-            a.stores < len(a.party)
-            or len(a.party) - len(a.withdrawn) < 2
-            or w.blocked.get("road", 0) > w.day
-        ):
-            finish(w, a, "Without a route or provisions the expedition breaks up.")
-            return
-        a.stores -= len(a.party)
-        if a.phase == "muster":
-            a.phase = "march"
-            a.due = w.at + 6 * H
-            a.cause = w.emit(
-                a.commander,
-                "march",
-                f"The column starts for {a.opponent}. A fight could kill.",
-                town=a.opponent,
-                public=True,
-                audience=side,
-                urgent=True,
-                causes=[a.cause],
-                until=a.due,
-            )
-            return
-    attacker, defenders = (a.party, a.defenders) if a.rounds % 2 == 0 else (a.defenders, a.party)
-    # A player's declared attack can claim their side's next opportunity only.
-    # It survives the opposing turn and a watch. Nobody swings on the player's behalf.
-    if a.striker and (a.striker not in side or a.target and a.target not in side):
-        a.striker = a.target = ""
-    if a.striker in attacker:
-        n = a.striker
-        k = a.target or defenders[draw(w, "defence", len(defenders)) - 1]
-        a.striker = a.target = ""
-    else:
-        volunteers = [x for x in attacker if x != w.player]
-        if not volunteers:
-            a.rounds += 1
-            a.due = w.at + (2 * H if raid else 12)
-            if a.rounds >= 6:
-                finish(w, a, "The fighters draw apart.")
-            return
-        n = volunteers[draw(w, "attack", len(volunteers)) - 1]
-        k = defenders[draw(w, "defence", len(defenders)) - 1]
-    guard = 2 if k in a.guarded else 0
-    if guard:
-        a.guarded.remove(k)
-    x, y = w.people[n], w.people[k]
-    check = attempt(
-        w,
-        "defense",
-        x.skills.get("arms", 0) + int(x.work in GUARDS),
-        y.skills.get("arms", 0) + int(y.work in GUARDS) + guard,
-        (
-            "A full blow lands.",
-            "Both lose ground in the exchange.",
-            "The defender turns the blow aside.",
-        ),
-        int(x.inventory.get("tools", 0) > 0) - int(y.inventory.get("tools", 0) > 0),
-        stream=f"fight:{n}",
-    )
-    potential = 34 if check.result == "success" else 15 if check.result == "cost" else 0
-    # Only a warning from this confrontation can authorize a fatal consequence.
-    if y.health > 35:
-        a.warned.pop(k, None)
-    hurt = min(potential, max(0, y.health - (0 if k in a.warned else 1)))
-    y.health -= hurt
-    a.rounds += 1
-    a.due = w.at + (2 * H if raid else 12)
-    danger = 0 < y.health <= 35
-    check.input.update({"health before": y.health + hurt, "potential damage": potential})
-    check.delta += f" {k} loses {hurt} health."
-    a.cause = w.emit(
-        n,
-        "blow",
-        f"{n} strikes at {k}. {check.delta}" + (f" {k} could die from another blow." if danger else ""),
-        audience=side,
-        causes=[a.cause],
-        changes={"health": -hurt},
-        check=check,
-        urgent=True,
-        until=a.due,
-    )
-    if danger:
-        a.warned[k] = a.cause
-    if hurt:
-        social.react(w, k, n, "harm", a.cause)
-    if not y.health:
-        kin.death(w, k, "wounds", cause=a.cause)
-        a.withdrawn.append(k)
-    elif danger and k != w.player and y.traits.get("risk", 50) < 60:
-        a.withdrawn.append(k)
-        w.emit(k, "surrender", f"{k} yields.", audience=side, causes=[a.cause])
-    if a.rounds >= 6 or len(a.withdrawn) == len(side) - 1:
-        if raid and a.opponent in w.treasury:
-            loss = min(8, w.treasury[a.opponent])
-            if loss and sum(w.people[m].health for m in a.party) > sum(
-                w.people[m].health for m in a.defenders
-            ):
-                transfer(w, a.opponent, a.town, "coins", loss)
-                w.blocked["road"] = w.day + 3
-                w.civic.mandate[a.opponent] = max(0, w.civic.mandate[a.opponent] - 10)
-        finish(
-            w, a, "The sides separate. Wounds remain and the survivors can account for what happened."
-        )
-
-
-def incident(w: World, n: str, verb: str, target: str) -> None:
-    a = w.civic.army
-    if not a or not in_reach(w, n, a):
-        raise Invalid("No conflict is within reach.")
-    if verb in {"yield", "withdraw", "desert", "flee"}:
-        if n not in a.party + a.defenders:
-            raise Invalid("You are not in the fight.")
-        a.withdrawn.append(n)
-        if n == a.commander or a.objective == "fight":
-            finish(w, a, f"{n} leaves the confrontation.")
-            return
-    elif verb == "parley":
-        if a.last_parley == a.rounds:
-            raise Invalid("Wait for a response before opening another negotiation.")
-        if a.commander == w.player and n != w.player:
-            raise Invalid("An answer is required.")
-        a.last_parley = a.rounds
-        a.striker = a.target = ""
-        check = attempt(
-            w,
-            "parley",
-            w.people[n].skills.get("trade", 0),
-            int(a.rounds > 0),
-            ("They agree to stand down.", "Both sides agree to a short pause.", "Neither side yields."),
-            stream=f"talk:{n}",
-        )
-        w.emit(
-            n,
-            "parley",
-            check.delta,
-            check=check,
-            audience=a.party + a.defenders + [n],
-            causes=[a.cause],
-        )
-        if check.result == "success":
-            finish(w, a, "Negotiation ends the confrontation.")
-        elif check.result == "cost":
-            a.due += H
-        return
-    elif verb == "strike":
-        if (
-            n not in a.party + a.defenders
-            or target
-            and target not in (a.defenders if n in a.party else a.party)
-        ):
-            raise Invalid("Choose an opponent in this confrontation.")
-        if a.objective == "raid" and (a.phase == "muster" or not a.rounds and a.due > w.at + 1):
-            raise Invalid("The column has not arrived.")
-        if a.striker:
-            raise Invalid("An attack is already pending. Wait, defend or withdraw.")
-        a.striker = n
-        a.target = target
-    else:
-        if n not in a.party + a.defenders:
-            if (verb in {"enlist", "pursue"}) != (w.people[n].town == a.town):
-                raise Invalid("You cannot join that side from here.")
-            (a.party if verb in {"enlist", "pursue"} else a.defenders).append(n)
-        if verb in {"defend", "stand", "resist"}:
-            if a.striker == n:
-                a.striker = a.target = ""
-            if n not in a.guarded:
-                a.guarded.append(n)
-    w.emit(n, "stance", f"{n} chooses to {verb}.", audience=a.party + a.defenders, causes=[a.cause])
-
-
 def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
     town = w.people[n].town
     if w.civic.leaders[town] != n or n not in eligible(w, town):
@@ -1188,4 +911,12 @@ def daily(w: World) -> None:
                 and w.people[chair].traits.get("risk", 0) > 65
                 and len(corps(w, t)) >= 3
             ):
-                begin(w, chair, rival, True)
+                from .clock import begin as start
+
+                if chair not in w.tasks and chair not in w.suspended and chair != w.player:
+                    start(
+                        w,
+                        Task(
+                            actor=chair, verb="raid", target=rival, cause=c.service.get("chair " + t, 0)
+                        ),
+                    )

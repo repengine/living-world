@@ -10,7 +10,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, play, politics
+from living_world.simulation import activities, clock, conflict, kin, play, politics
 
 
 def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_path: Path) -> None:
@@ -396,3 +396,64 @@ def test_unfinished_purchase_claim_prevents_double_spend_without_auto_expanding(
     assert w.people[n].inventory["parts"] == initial + available and w.economy.stock[shop]["parts"] == 3
     assert any(e.kind == "purchase" and e.changes["unfilled"] == 3 for e in w.events)
     w.check()
+
+
+def test_threat_stops_the_actual_shift_and_releases_the_workspace() -> None:
+    from living_world.simulation.decisions import disabled
+
+    w = opening()
+    n = "Bess"
+    play.enter(w, n, "")
+    shop = w.economy.stock["Greyhaven market"]
+    wood = shop["wood"]
+    clock.begin(w, Task(actor=n, verb="work", item="build"))
+    clock.advance(w, H)
+    assert w.at == H and shop["wood"] == wood - 2
+    far = w.model_copy(deep=True)
+    far.people["Jon"].site = "Keep"
+    with pytest.raises(Invalid, match="opponent"):
+        politics.begin(far, "Jon", n, False)
+    assert far.tasks[n].verb == "work"
+    politics.begin(w, "Jon", n, False)
+    assert w.suspended[n].due == 3 * H and w.people[n].labor == 7
+    assert n not in w.economy.occupied.values() and shop["wood"] == wood
+    for who in (n, "Jon"):
+        assert w.tasks[who].verb == "confrontation"
+        with pytest.raises(Invalid):
+            clock.travel(w, who, "Alderwick")
+    with pytest.raises(Invalid):
+        activities.resume(w, n)
+    w.check()
+    for z in (w, World.model_validate_json(w.model_dump_json())):
+        play.step(z, Command(kind="action", text="yield"), disabled)
+        assert not z.civic.army and "Jon" not in z.tasks
+        play.step(z, Command(kind="action", text="resume"), disabled)
+        assert z.at == 4 * H
+        assert z.economy.work["build"] == 4 and z.people[n].labor == 4
+        assert z.economy.stock["Greyhaven market"]["wood"] == wood - 2
+        z.check()
+    assert w.model_dump() == z.model_dump()
+
+
+def test_road_closed_during_a_march_costs_the_whole_return_journey() -> None:
+    w = opening(42)
+    politics.begin(w, "Hugh", "Greyhaven", True)
+    a = w.civic.army
+    assert a and all(w.tasks[n].due == 6 * H for n in a.party)
+    clock.advance(w, 6 * H)
+    assert a.phase == "march" and not a.defenders
+    arrival = a.due
+    assert all(w.travel[n] == arrival and n not in w.tasks for n in a.party)
+    with pytest.raises(Invalid):
+        conflict.incident(w, "Hugh", "parley", "")
+    clock.block(w, "road", 2)
+    clock.advance(w, arrival)
+    assert not w.civic.army and not w.counters.get("alarm")
+    home = 2 * arrival - 6 * H
+    assert all(w.travel[n] == home and w.destinations[n] == a.town for n in a.party)
+    for z in (w, World.model_validate_json(w.model_dump_json())):
+        clock.advance(z, home)
+        assert all(z.people[n].town == a.town and n not in z.travel for n in a.party)
+        assert not z.counters.get("blow")
+        z.check()
+    assert w.model_dump() == z.model_dump()
