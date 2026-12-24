@@ -197,3 +197,45 @@ def test_resuming_a_meal_competes_with_a_new_diner_even_with_a_carer(
         assert after.economy.eaten[diner] == 2
         assert not accounts.available(after, pool, "food")
     after.check()
+
+
+@pytest.mark.parametrize("assisted", [False, True], ids=["personal", "assisted"])
+@pytest.mark.parametrize("returning", [False, True], ids=["unchanged", "competing_claim"])
+def test_recheck_the_pantry_share_on_resume(tmp_path: Path, assisted: bool, returning: bool) -> None:
+    """4B.3. The original pantry share must still be valid on either route."""
+    w = opening(42)
+    actor = "Vera" if assisted else "Jon"
+    if assisted:
+        w.people["Jon"].health = 13
+    pool = households.account(w, "Jon")
+    leave(w, "Jon", 0)
+    leave(w, "Pip", 0)
+    leave(w, pool, 3)
+    w.people["Pip"].site = "Inn"
+    if returning:
+        clock.begin(w, Task(actor="Pip", verb="move", item="Square"))
+        assert w.tasks["Pip"].due == 900
+    w.check()
+    db = Ledger(tmp_path)
+    db.start("main", w)
+    db.enter("main", "play", actor=actor)
+    meal = "feed 3 food Jon" if assisted else "eat 3"
+    db.run("play", Command(kind="order", text="in 1 minute, " + meal))
+    _, started = db.run("play", Command(kind="wait", until=300))
+    assert started.tasks[actor].holds == {pool: {"food": 3}}
+    db.run("play", Command(kind="action", text="interrupt"))
+    before, paused = db.run("play", Command(kind="wait", until=900))
+    assert accounts.available(paused, pool, "food") == 3
+    assert dining.entitlement(paused, "Jon") == (2 if returning else 3)
+    if returning:
+        if assisted:
+            assert dining.entitlement(paused, "Pip") == 1
+        checkpoint = db.load("play")
+        with pytest.raises(Invalid, match="share"):
+            db.run("play", Command(kind="action", text="resume"))
+        assert db.load("play") == checkpoint
+        assert db.replay("play") == before
+    else:
+        end, served = db.run("play", Command(kind="action", text="resume"))
+        assert served.economy.eaten["Jon"] == 3 and served.at == 1560
+        assert db.replay("play") == end
