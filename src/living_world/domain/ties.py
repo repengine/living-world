@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from ..domain import Record
+from .claims import bounded as bounded
 from .knowledge import History as History
 from .knowledge import Memory
 from .knowledge import remember as remember
@@ -48,23 +49,6 @@ class Pregnancy(Record):
     other: str
     event: int
     warned: bool = False
-
-
-class Report(Record):
-    """A claim with its own transmission history, separate from an eyewitness memory."""
-
-    subject: str
-    kind: str
-    source: str
-    heard: int
-    origin: int
-    day: int
-    confidence: int
-    weight: int = 0
-    corrected: int = 0
-    passed: list[str] = []
-    updated: list[str] = []
-    invented: bool = False
 
 
 class Mentorship(Record):
@@ -109,8 +93,6 @@ class Identity(Memory):
         return self.partner or (self.widowed if self.widowed not in self.losses else "")
 
     bonds: dict[str, Bond] = {}
-    reputation: dict[str, int] = {}
-    reports: dict[int, Report] = {}
     customs: dict[str, int] = {}
     grief: int = 0
     widowed: str = ""
@@ -152,18 +134,6 @@ class Identity(Memory):
     last_exchange: int = -1
     refusal_until: dict[str, int] = {}
     retry_work: dict[str, int] = {}
-
-    @property
-    def gossip(self) -> list[Report]:
-        return list(self.reports.values())[-8:]
-
-    def hear(self, claim: Report) -> None:
-        self.reports[claim.origin] = claim
-        # A disputed accusation and its transmission chain must survive ordinary conversation.
-        if len(self.reports) > 8:
-            for key in list(self.reports)[:-8]:
-                if self.reports[key].kind != "theft":
-                    del self.reports[key]
 
 
 class Offer(Record):
@@ -326,7 +296,3 @@ def bond(p: Identity, other: str) -> Bond:
     if other not in p.bonds:
         p.bonds[other] = Bond()
     return p.bonds[other]
-
-
-def bounded(value: int) -> int:
-    return min(100, max(-100, value))

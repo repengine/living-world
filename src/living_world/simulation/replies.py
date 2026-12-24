@@ -6,7 +6,7 @@ event. Remembering it grants neither access nor an advance reservation.
 """
 
 from ..domain.state import Invalid, Task, World
-from . import bargains, households, relationships, social, staffing
+from . import bargains, households, relationships, staffing, testimony
 
 
 def identify(w: World, t: Task, *, delayed: bool = False) -> None:
@@ -77,7 +77,7 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
             raise Invalid("Name a third person as the subject")
         if verb == "accuse":
             return
-        source = social.select_report(w, n, k, t.item, verb).heard
+        source = testimony.select(w, n, k, t.item, verb).event
     else:
         return
     if (t.anchored or t.agreement) and source != t.agreement:

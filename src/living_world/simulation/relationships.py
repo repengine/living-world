@@ -1,9 +1,10 @@
 """How an observer interprets contact, trust, harm and repair."""
 
 from ..domain import Invalid, development
-from ..domain.knowledge import Concern, Evidence, learn, observed
+from ..domain.claims import Evidence, learn
+from ..domain.knowledge import Concern, observed
 from ..domain.state import World
-from ..domain.ties import Offer, Report, bond, bounded, remember
+from ..domain.ties import Offer, bond, bounded, remember
 
 
 def react(w: World, n: str, other: str, kind: str, event: int) -> None:
@@ -81,7 +82,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     b.trust = bounded(b.trust + weight)
     if not b.resentment:
         b.hostility_since = -1
-    p.reputation[other] = bounded(p.reputation.get(other, 0) + weight)
+    p.appraise(other, weight)
     text = f"I experienced {kind} from {other}."
     if w.events and w.events[-1].number == event and n in w.events[-1].audience:
         text = w.events[-1].text
@@ -107,12 +108,8 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
                 via="observation",
                 statement=text,
                 confidence=100,
+                transferable=True,
             ),
-        )
-        p.hear(
-            Report(
-                subject=other, kind=kind, source=n, heard=event, origin=event, day=w.day, confidence=100
-            )
         )
 
 

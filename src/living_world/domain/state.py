@@ -17,6 +17,7 @@ from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
+from .claims import Channel
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
@@ -120,7 +121,7 @@ class Event(Record):
     audience: list[str]
     met: list[str] = []
     observations: list[perception.Observation] = []
-    channel: knowledge.Channel = "observation"
+    channel: Channel = "observation"
     causes: list[int] = []
     changes: dict[str, int] = {}
     check: Check | None = None
@@ -833,7 +834,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 114
+    version: int = 115
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -981,7 +982,7 @@ class World(Record):
         journey_intent: JourneyIntent | None = None,
         settlements: list[Settlement] | None = None,
         choice: str = "",
-        channel: knowledge.Channel = "observation",
+        channel: Channel = "observation",
         practice: str = "",
         skill: str = "",
         beneficiary: str = "",

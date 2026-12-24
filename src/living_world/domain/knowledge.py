@@ -2,60 +2,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
-
-from pydantic import Field
+from typing import TYPE_CHECKING
 
 from ..domain import DAY, Invalid, Record
+from .claims import Channel, Understanding
 from .ways import Directions
 
 if TYPE_CHECKING:
     from .state import Event, World
-
-Channel = Literal["sight", "sound", "observation", "notice", "letter", "report", "account", "inference"]
-
-
-class Evidence(Record):
-    event: int
-    origin: int
-    at: int
-    author: str
-    via: Channel
-    statement: str
-    confidence: int = Field(ge=0, le=100)
-    supports: bool = True
-    withdrawn: int = 0
-
-
-class Belief(Record):
-    subject: str
-    issue: str
-    evidence: list[Evidence] = []
-    status: Literal["uncertain", "likely", "doubted", "contested", "withdrawn"] = "uncertain"
-    confidence: int = 50
-
-    def review(self) -> None:
-        """Copies of one report cannot corroborate one another."""
-        best: dict[int, Evidence] = {}
-        for e in self.evidence:
-            if e.withdrawn:
-                continue
-            old = best.get(e.origin)
-            if old is None or old.confidence < e.confidence:
-                best[e.origin] = e
-        yes = sum(e.confidence for e in best.values() if e.supports)
-        no = sum(e.confidence for e in best.values() if not e.supports)
-        self.confidence = max(0, min(100, 50 + (yes - no) // 2))
-        if not best:
-            self.status = "withdrawn"
-        elif yes and no:
-            self.status = "contested"
-        elif self.confidence >= 70:
-            self.status = "likely"
-        elif self.confidence <= 30:
-            self.status = "doubted"
-        else:
-            self.status = "uncertain"
 
 
 class History(Record):
@@ -95,11 +49,10 @@ class Concern(Record):
     settled: int = 0
 
 
-class Memory(Record):
+class Memory(Understanding):
     memories: list[History] = []
     milestones: list[History] = []
     episodes: dict[str, list[History]] = {}
-    beliefs: dict[str, Belief] = {}
     practice: dict[str, Experience] = {}
     concerns: dict[str, Concern] = {}
     last_observed: int = 0
@@ -179,30 +132,6 @@ def recall(
         return (4 * matches + x.weight + max(0, 5 - age // 4), x.at, x.event)
 
     return sorted(eligible.values(), key=relevance, reverse=True)[:limit]
-
-
-def learn(p: Memory, subject: str, issue: str, e: Evidence) -> Belief:
-    key = subject + " / " + issue
-    view = p.beliefs.setdefault(key, Belief(subject=subject, issue=issue))
-    if all(x.event != e.event for x in view.evidence):
-        view.evidence.append(e)
-        if len(view.evidence) > 12:
-            # Preserve a direct witness over repeated retellings.
-            oldest = min(view.evidence, key=lambda x: (not x.withdrawn, x.confidence, x.at))
-            view.evidence.remove(oldest)
-        view.review()
-    return view
-
-
-def withdraw(p: Memory, origin: int, source: int) -> None:
-    for view in p.beliefs.values():
-        updated = False
-        for e in view.evidence:
-            if e.origin == origin and not e.withdrawn:
-                e.withdrawn = source
-                updated = True
-        if updated:
-            view.review()
 
 
 def observed(w: World, n: str, event: int) -> bool:

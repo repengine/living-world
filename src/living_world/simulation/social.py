@@ -6,14 +6,13 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
-from ..domain.knowledge import Evidence, learn, withdraw
 from ..domain.perception import Signal
 from ..domain.presence import at_service, can_address, free_listener, together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
-from ..domain.ties import Offer, Report, bounded, remember
+from ..domain.ties import Offer, bounded, remember
 from ..mechanics import draw
-from . import geography, households, kin, projects
+from . import geography, households, kin, projects, testimony
 from .handoffs import give
 from .proposals import Submit
 from .relationships import find, react
@@ -48,173 +47,6 @@ def speak(w: World, t: Task, ask: Ask) -> None:
     reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
     react(w, k, n, "conversation", event)
     react(w, n, k, "conversation", reply)
-
-
-def select_report(w: World, n: str, listener: str, subject: str, verb: str) -> Report:
-    """The speaker can select only a claim they remember and can still pass on."""
-    p = w.people[n]
-    claims = [a for a in reversed(p.reports.values()) if a.subject == subject]
-    selected = next(
-        (
-            r
-            for r in claims
-            if (
-                listener in r.passed and not r.corrected and r.invented
-                if verb == "correct"
-                else (
-                    listener in r.passed and listener not in r.updated
-                    if r.corrected
-                    else listener not in r.passed
-                )
-            )
-        ),
-        None,
-    )
-    if selected is None:
-        raise Invalid("No such report available to pass on")
-    return selected
-
-
-def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
-    p, q = w.people[n], w.people[listener]
-    if verb == "accuse":
-        # A deliberate unsupported allegation. It never creates a theft or eyewitness.
-        event = w.emit(
-            n,
-            "allegation",
-            f"{n} alleged that {subject} had stolen something.",
-            counterparty=listener,
-            audience=[n, listener],
-        )
-        a = Report(
-            subject=subject,
-            kind="theft",
-            source=n,
-            heard=event,
-            origin=event,
-            day=w.day,
-            confidence=65,
-            invented=True,
-        )
-        p.hear(a)
-    else:
-        a = select_report(w, n, listener, subject, verb)
-        if verb == "correct":
-            if not any(r.origin == a.origin and not r.corrected for r in q.reports.values()):
-                raise Invalid("That accusation is no longer known")
-            a.corrected = w.emit(
-                n,
-                "retraction",
-                f"{n} retracted the accusation against {subject}.",
-                counterparty=listener,
-                audience=[n, listener],
-                causes=[a.origin],
-            )
-        if a.corrected:
-            prior = next(
-                (r for r in q.reports.values() if r.origin == a.origin and not r.corrected), None
-            )
-            if not prior:
-                raise Invalid("That person has no outstanding version of this claim")
-            correction = w.emit(
-                n,
-                "correction",
-                f"{n} told {listener} that the claim about {subject} was withdrawn.",
-                counterparty=listener,
-                audience=[n, listener],
-                causes=[a.corrected, prior.heard],
-            )
-            a.updated.append(listener)
-            prior.corrected = correction
-            withdraw(q, a.origin, correction)
-            q.reputation[subject] = bounded(q.reputation.get(subject, 0) - prior.weight)
-            if a.invented:
-                react(w, listener, n, "lie", correction)
-            remember(q, w.at, correction, "correction", f"{n} withdrew a claim about {subject}.", n)
-            return
-        if any(r.origin == a.origin for r in q.reports.values()):
-            raise Invalid("That report is already known")
-        event = w.emit(
-            n,
-            "testimony",
-            f"{n} passed on a report of {a.kind} by {subject}.",
-            counterparty=listener,
-            audience=[n, listener],
-            causes=[a.heard],
-        )
-    a.passed.append(listener)
-    credibility = q.bonds[n].trust if n in q.bonds else 0
-    confidence = max(0, min(a.confidence - 10, 50 + credibility // 2))
-    weight = confidence // 12 * (-1 if a.kind in {"harm", "theft", "betrayal"} else 1)
-    claim = Report(
-        subject=subject,
-        kind=a.kind,
-        source=n,
-        origin=a.origin,
-        heard=event,
-        day=w.day,
-        confidence=confidence,
-        weight=weight,
-    )
-    q.hear(claim)
-    q.reputation[subject] = bounded(q.reputation.get(subject, 0) + weight)
-    report = f"{n} reported {a.kind} by {subject}."
-    learn(
-        q,
-        subject,
-        a.kind,
-        Evidence(
-            event=event,
-            origin=a.origin,
-            at=w.at,
-            author=n,
-            via="report",
-            statement=report,
-            confidence=confidence,
-        ),
-    )
-    remember(q, w.at, event, "report", report, n, via="report", source=n)
-
-
-def dispute(w: World, n: str, listener: str, subject: str) -> None:
-    """A conflicting account can cause doubt without rewriting the incident."""
-    q = w.people[listener]
-    subject = subject or n
-    view = q.beliefs.get(subject + " / theft")
-    if subject not in w.people:
-        raise Invalid("Name a person whose conduct you mean to defend.")
-    text = f"{n} disputes the accusation against {subject}."
-    event = w.emit(n, "denial", text, counterparty=listener, audience=[n, listener], channel="report")
-    if view and any(e.author == n and not e.supports for e in view.evidence):
-        return
-    trust = q.bonds[n].trust if n in q.bonds else 0
-    if view and view.status != "contested":
-        for report in q.reports.values():
-            if (
-                report.subject == subject
-                and report.kind == "theft"
-                and report.source != listener
-                and not report.corrected
-            ):
-                pending = report.weight
-                report.weight = int(pending / 2)
-                q.reputation[subject] = bounded(q.reputation.get(subject, 0) - pending + report.weight)
-    learn(
-        q,
-        subject,
-        "theft",
-        Evidence(
-            event=event,
-            origin=event,
-            at=w.at,
-            author=n,
-            via="report",
-            statement=text,
-            supports=False,
-            confidence=max(10, min(90, 45 + trust // 2)),
-        ),
-    )
-    remember(q, w.at, event, "denial", text, n, via="report", source=n)
 
 
 def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
@@ -513,9 +345,9 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
         elif verb == "separate":
             kin.separate(w, n, target)
         elif verb in {"gossip", "accuse", "correct"}:
-            _tell(w, n, target, item, verb)
+            testimony.tell(w, n, target, item, verb)
         elif verb == "deny":
-            dispute(w, n, target, item)
+            testimony.dispute(w, n, target, item)
         elif verb == "forgive":
             if target not in p.bonds or not p.bonds[target].resentment:
                 raise Invalid("No outstanding resentment")
@@ -870,14 +702,12 @@ def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
         )
 
     k = max(sample, key=interest)
-    if p.gossip and p.traits.get("sociability", 50) > 45 and w.day - p.last_exchange < 30:
+    if p.traits.get("sociability", 50) > 45 and w.day - p.last_exchange < 30:
         for r in reversed(p.gossip):
             if (
                 k == r.subject
-                or r.corrected
-                and (k not in r.passed or k in r.updated)
-                or not r.corrected
-                and (k in r.passed or r.confidence <= 25)
+                or not testimony.eligible(r, k, "gossip")
+                or (not r.withdrawn and r.confidence <= 25)
                 or w.day - r.day > 60
             ):
                 continue

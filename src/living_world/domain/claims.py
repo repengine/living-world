@@ -1,0 +1,249 @@
+"""What one person believes, why, and which accounts they can pass on."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import Field
+
+from . import DAY, Invalid, Record
+
+Channel = Literal["sight", "sound", "observation", "notice", "letter", "report", "account", "inference"]
+
+
+class Relay(Record):
+    """A particular telling. A correction must travel, too."""
+
+    event: int
+    at: int
+    speaker: str
+    listener: str
+    via: Channel
+    confidence: int = Field(ge=0, le=100)
+
+
+class Evidence(Record):
+    """A personal source, not access to the event or to the teller's intentions."""
+
+    event: int
+    origin: int
+    at: int
+    author: str
+    via: Channel
+    statement: str
+    confidence: int = Field(ge=0, le=100)
+    supports: bool = True
+    withdrawn: int = 0
+    route: list[Relay] = []
+    correction: list[Relay] = []
+    basis: int = 0
+    subject: str = ""
+    kind: str = ""
+    transferable: bool = False
+    invented: bool = False
+    passed: dict[str, int] = {}
+    updated: dict[str, int] = {}
+
+    @property
+    def claimant(self) -> str:
+        return self.route[0].speaker if self.route else self.author
+
+    @property
+    def heard(self) -> int:
+        return self.event
+
+    @property
+    def corrected(self) -> int:
+        return self.withdrawn
+
+    @property
+    def source(self) -> str:
+        return self.author
+
+    @property
+    def day(self) -> int:
+        return self.at // DAY
+
+    def verify(self, n: str, serial: int, at: int) -> None:
+        if not (
+            0 < self.origin <= self.event <= serial
+            and 0 <= self.basis <= self.origin
+            and 0 <= self.at <= at
+            and (not self.withdrawn or self.event < self.withdrawn <= serial)
+            and self.updated.keys() <= self.passed.keys()
+            and all(self.event <= event <= serial for event in self.passed.values())
+            and all(
+                self.withdrawn and self.withdrawn <= event <= serial for event in self.updated.values()
+            )
+        ):
+            raise Invalid("Broken transmission history")
+        for path, end in ((self.route, self.event), (self.correction, self.withdrawn)):
+            if not path:
+                continue
+            if (
+                path[-1].event != end
+                or path[-1].listener != n
+                or path[0].event < self.origin
+                or path[-1].at > at
+                or path[0].speaker != self.claimant
+                or any(
+                    a.event >= b.event or a.at > b.at or a.listener != b.speaker
+                    for a, b in zip(path, path[1:], strict=False)
+                )
+            ):
+                raise Invalid("Broken chain of testimony")
+        if self.route:
+            last = self.route[-1]
+            if (self.author, self.at, self.via, self.confidence) != (
+                last.speaker,
+                last.at,
+                last.via,
+                last.confidence,
+            ):
+                raise Invalid("Incorrect source of a statement")
+
+
+class Belief(Record):
+    subject: str
+    issue: str
+    evidence: list[Evidence] = []
+    status: Literal["uncertain", "likely", "doubted", "contested", "withdrawn"] = "uncertain"
+    confidence: int = 50
+    influence: int = 0
+
+    def sources(self) -> list[Evidence]:
+        """Two couriers, two tellings or two copies cannot turn one voice into two witnesses."""
+        voices: dict[tuple[str, bool], Evidence] = {}
+        for e in self.evidence:
+            if e.withdrawn:
+                continue
+            key = e.claimant, e.supports
+            if key not in voices or e.confidence > voices[key].confidence:
+                voices[key] = e
+        return list(voices.values())
+
+    def review(self) -> None:
+        best = self.sources()
+        yes = sum(e.confidence for e in best if e.supports)
+        no = sum(e.confidence for e in best if not e.supports)
+        self.confidence = max(0, min(100, 50 + (yes - no) // 2))
+        if not best:
+            self.status = "withdrawn"
+        elif yes and no:
+            self.status = "contested"
+        elif self.confidence >= 70:
+            self.status = "likely"
+        elif self.confidence <= 30:
+            self.status = "doubted"
+        else:
+            self.status = "uncertain"
+        # A personal encounter already has its own effect. Conflicting
+        # testimony weakens the indirect effect without settling the matter.
+        indirect = sum(
+            e.confidence
+            for e in best
+            if e.supports and e.transferable and e.via in {"report", "letter", "inference"}
+        )
+        weight = indirect * yes // max(1, yes + no) // 12
+        self.influence = -weight if self.issue in {"harm", "theft", "betrayal", "lie"} else weight
+
+    def add(self, e: Evidence) -> bool:
+        if e.invented:
+            raise Invalid("An admitted fabrication is not evidence for its author.")
+        if any(old.event == e.event or old.origin == e.origin for old in self.evidence):
+            return False
+        if e.subject and e.subject != self.subject or e.kind and e.kind != self.issue:
+            raise Invalid("Mismatched subject or claim.")
+        e.subject, e.kind = self.subject, self.issue
+        self.evidence.append(e)
+        self.review()
+        if len(self.evidence) > 12:
+            # Preserve active transmission chains, independent voices and
+            # retractions. Only redundant private occurrences can age out here.
+            protected = {x.event for x in self.sources()}
+            for old in self.evidence:
+                if (
+                    old.event not in protected
+                    and not old.passed
+                    and not old.withdrawn
+                    and not old.route
+                ):
+                    self.evidence.remove(old)
+                    break
+        return True
+
+
+def bounded(value: int) -> int:
+    return min(100, max(-100, value))
+
+
+class Understanding(Record):
+    beliefs: dict[str, Belief] = {}
+    assertions: dict[int, Evidence] = {}
+    reputation: dict[str, int] = {}
+    firsthand: dict[str, int] = {}
+
+    @property
+    def reports(self) -> dict[int, Evidence]:
+        """A view of these sources. Save and reload cannot leave a second opinion out of date."""
+        known = [e for b in self.beliefs.values() for e in b.evidence if e.transferable]
+        return {e.origin: e for e in sorted([*known, *self.assertions.values()], key=lambda x: x.event)}
+
+    @property
+    def gossip(self) -> list[Evidence]:
+        return list(self.reports.values())[-8:]
+
+    def appraise(self, subject: str, direct: int = 0) -> None:
+        """A correction must commute with subsequent experience, even at a bound."""
+        if subject not in self.firsthand:
+            self.firsthand[subject] = self.reputation.get(subject, 0)
+        self.firsthand[subject] = bounded(self.firsthand[subject] + direct)
+        weight = sum(b.influence for b in self.beliefs.values() if b.subject == subject)
+        self.reputation[subject] = bounded(self.firsthand[subject] + weight)
+
+    def check_sources(self, n: str, serial: int, at: int) -> None:
+        for key, e in self.assertions.items():
+            if key != e.origin or e.author != n or e.route or not e.transferable:
+                raise Invalid("Broken transmission history")
+            e.verify(n, serial, at)
+        for topic, view in self.beliefs.items():
+            if topic != view.subject + " / " + view.issue or not view.evidence:
+                raise Invalid("Missing evidence for a belief")
+            origins: set[int] = set()
+            for e in view.evidence:
+                if (
+                    e.invented
+                    or (e.subject, e.kind) != (view.subject, view.issue)
+                    or e.origin in origins
+                ):
+                    raise Invalid("Inconsistent evidence for a belief")
+                e.verify(n, serial, at)
+                origins.add(e.origin)
+            rebuilt = Belief(subject=view.subject, issue=view.issue, evidence=view.evidence)
+            rebuilt.review()
+            if (rebuilt.status, rebuilt.confidence, rebuilt.influence) != (
+                view.status,
+                view.confidence,
+                view.influence,
+            ):
+                raise Invalid("Belief does not match its evidence")
+
+
+def learn(p: Understanding, subject: str, issue: str, e: Evidence) -> Belief:
+    key = subject + " / " + issue
+    view = p.beliefs.setdefault(key, Belief(subject=subject, issue=issue))
+    prior = view.influence
+    if view.add(e) and prior != view.influence:
+        p.appraise(subject)
+    return view
+
+
+def withdraw(p: Understanding, e: Evidence, event: int, path: list[Relay]) -> None:
+    if e.withdrawn or event <= e.event:
+        raise Invalid("That account is no longer current.")
+    e.withdrawn = event
+    e.correction = path
+    view = p.beliefs.get(e.subject + " / " + e.kind)
+    if view and e in view.evidence:
+        view.review()
+        p.appraise(e.subject)

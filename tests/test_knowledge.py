@@ -7,7 +7,8 @@ from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid
-from living_world.domain.knowledge import Evidence, learn, recall, remember
+from living_world.domain.claims import Evidence, learn
+from living_world.domain.knowledge import recall, remember
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (

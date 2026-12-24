@@ -135,14 +135,7 @@ def check_kin(w: World) -> None:
             or any(k == n or k not in w.people for k in p.bonds)
         ):
             raise Invalid("Invalid family or acquaintance")
-        if any(
-            key != entry.origin
-            or not 0 < entry.origin <= entry.heard <= w.serial
-            or entry.corrected
-            and not entry.heard < entry.corrected <= w.serial
-            for key, entry in p.reports.items()
-        ):
-            raise Invalid("Broken transmission history")
+        p.check_sources(n, w.serial, w.at)
         if any(
             not 0 < ex.first <= ex.latest <= w.serial
             or ex.last_at > w.at
@@ -151,14 +144,6 @@ def check_kin(w: World) -> None:
             for ex in p.practice.values()
         ):
             raise Invalid("Invalid occupational experience")
-        if any(
-            not 0 < ev.origin <= ev.event <= w.serial
-            or ev.at > w.at
-            or (ev.withdrawn and not ev.event < ev.withdrawn <= w.serial)
-            for view in p.beliefs.values()
-            for ev in view.evidence
-        ):
-            raise Invalid("Missing evidence for a belief")
         if any(
             not 0 < c.event <= w.serial
             or key not in p.bonds

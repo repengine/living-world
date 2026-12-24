@@ -447,10 +447,9 @@ def notebook(w: World) -> dict[str, list[str]]:
             if b.status == "contested"
         ],
         "What I have heard": [
-            f"{r.source} reported {r.kind} by {r.subject}."
-            + (" That account was corrected." if r.corrected else "")
+            r.statement + (" That account was corrected." if r.corrected else "")
             for r in p.gossip
-            if r.source != n
+            if r.author != n
         ],
         "Commitments": [
             f"{a.actor} and {a.target} · {a.kind} {a.item} · "

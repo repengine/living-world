@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from ..domain import Invalid, development
-from ..domain.knowledge import Evidence, History, learn, remember
+from ..domain.claims import Evidence, learn
+from ..domain.knowledge import History, remember
 from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
