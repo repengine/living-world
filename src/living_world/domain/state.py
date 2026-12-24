@@ -833,7 +833,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 113
+    version: int = 114
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1026,7 +1026,7 @@ class World(Record):
             until=until,
         )
         event.met = perception.encounter(self, event, company)
-        if signal:
+        if signal or movement:
             event.observations = perception.observe(self, event, signal)
         self.events.append(event)
         knowledge.observe(self, event, practice)

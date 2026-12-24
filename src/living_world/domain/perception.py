@@ -115,7 +115,11 @@ def _perceive(w: World, event: Event, there: str, signal: Signal) -> Observation
     return None
 
 
-def observe(w: World, event: Event, signal: Signal) -> list[Observation]:
+def handoff(sender: str, recipient: str) -> Signal:
+    return Signal(f"{sender} handed something to {recipient}.")
+
+
+def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
     """Record only what escaped the exchange, once per observer at the time."""
     if (
         not event.site
@@ -123,6 +127,13 @@ def observe(w: World, event: Event, signal: Signal) -> list[Observation]:
         or not witness(w, event.actor, event.town, event.site)
     ):
         return []
+    if signal is None:
+        # A ledger movement can be a distant release or an indirect donation.
+        # Only the recorded encounter establishes a visible personal delivery.
+        m = event.movement
+        if not m or event.actor != m.sender or m.recipient not in event.met:
+            return []
+        signal = handoff(m.sender, m.recipient)
     local: dict[str, Observation | None] = {}
     for n, p in w.people.items():
         if n in event.audience or not witness(w, n, event.town):

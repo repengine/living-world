@@ -1,7 +1,6 @@
 """Consequences of accepted personal deliveries independent of how goods were obtained."""
 
 from ..domain.accounts import transfer
-from ..domain.perception import Signal
 from ..domain.state import World
 from ..domain.ties import bond, remember
 from . import access, relationships
@@ -60,7 +59,6 @@ def give(
         text,
         movement=w.assistance(n, k, item, units),
         audience=[n, k],
-        signal=Signal(f"{n} handed something to {k}."),
         counterparty=k,
         causes=[source, initial, actor.last],
         changes={item: units},

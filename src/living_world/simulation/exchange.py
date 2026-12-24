@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
+from ..domain.perception import handoff
 from ..domain.presence import at_service, can_work, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
@@ -190,6 +191,7 @@ def repayment(w: World, n: str, target: str, units: int) -> None:
         "repayment",
         f"{n} repaid {target} {units} coins.",
         audience=[n, target],
+        signal=handoff(n, target),
         counterparty=target,
         changes={"coins": -units, "debt": -units},
         causes=[evidence],
@@ -409,6 +411,7 @@ def complete(w: World, t: Task) -> None:
             "loan",
             f"{target} borrowed {units} from {n}, due in seven days.",
             audience=[n, target],
+            signal=handoff(n, target),
             counterparty=target,
             until=w.at + 7 * DAY,
             changes={"principal": units},
@@ -426,6 +429,7 @@ def complete(w: World, t: Task) -> None:
             "barter",
             f"{n} traded {units} {offer} for {target}'s {received} {want}.",
             audience=[n, target],
+            signal=handoff(n, target),
             counterparty=target,
             changes={offer: -units, want: received},
         )
