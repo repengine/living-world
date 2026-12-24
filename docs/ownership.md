@@ -149,7 +149,12 @@ and [ways](../src/living_world/simulation/ways.py) apply the ordinary
 route and occupancy checks. [Relief](../src/living_world/simulation/relief.py)
 owns the decision to seek the table and the later allocation.
 [Freight](../src/living_world/simulation/freight.py) owns the combined
-quantity a market can offer across different routes.
+quantity a market can offer across different routes. Its `assess` reads
+personal reports and accessible books for decisions. Its `expected`
+counts actual cargo, commitments and custody for execution.
+[Shipment records](../src/living_world/domain/shipments.py) keep dated
+reports separate from the regional balance. The [tender register](../src/living_world/simulation/tenders.py)
+files closing statements by dispatch. A later copy cannot add more cargo.
 
 [Commerce](../src/living_world/simulation/commerce.py) brings the
 merchant back to the books and proposes the loading trip. [Shipping](../src/living_world/simulation/shipping.py)

@@ -497,6 +497,16 @@ signatures, the stock, capacity and authority to charge the particular
 buyer. A private shipment is an attempted sale against the purchasing
 mandate at the landing. Ordinary notice delivery entails no shipment.
 
+A loading reservation reduces what the carrier can accept. The signed
+request still shows what the buyer posted. A merchant can count their
+own loading, a witnessed departure, a dispatch recorded at the counter,
+a delivered statement or a pickup report. The work board uses the desk
+alone. A shipment becomes overdue only after a reported arrival time.
+A delayed dispatch report cannot reopen a receipt for the same shipment.
+A pickup can cover several
+trips, and each return increases market stock only by the amount unloaded.
+The register retains settled entries through the possible lifetime of a
+posting and closing statement. Unanswered dispatches can remain stale.
 
 Market staff can change one line of two signed postings. A counteroffer
 identifies the goods, limit, unit price, toll and deadline. The other desk

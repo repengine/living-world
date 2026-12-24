@@ -3517,3 +3517,57 @@ The focused freight, economy and preservation comparison passed 56
 checks in 35.49 seconds. A separate 148 checks covering the ownership
 rules, credit, losses, market freight and road tolls passed in 11.41
 seconds. Neither total counts as a clean integrated `make ci`.
+
+### Provisioning reopened after a private freight reservation
+
+Reviewed d45b8bc, world 188, against the earlier 4B, 4C and 5A claims.
+The corrections are fdf2945 and e7457de, world 189. Used fresh coast
+worlds, seed 42, offline policy and a stub to capture the judgment
+question. Keep earlier histories on their original builds.
+
+- [Interrupted meals](../../tests/test_dining.py). The runtime correction
+  in d94281f was already present. Jon or his carer Vera set aside three
+  portions. Interrupting returned all three. When Pip reached home
+  before resumption, Jon could claim only two. Both commands failed
+  without changing the checkpoint. With Pip still away, either route
+  served all three at second 1,560. All four player histories replayed.
+- [Unseen loading](../../tests/test_books.py). At 23:30 Harri began
+  loading six grain or six fuel in Alderwick. Only Harri saw the attempt.
+  Greyhaven had 474 grain against a target of 480 and 1,844 coins free
+  in either history. At midnight the old review described an overdue
+  shipment and declined the grain order in the grain case alone. The
+  corrected policy authorized purchases in both. Both stub questions
+  matched and both postings asked for six grain and eight fuel.
+  A competing carrier still had to wait for the reservation to be
+  released. [Wool](../../tests/test_freight.py) checks the reverse
+  situation with two sellers and one outside bid.
+- [Reports](../../tests/test_market_freight.py). Thirty grain reached
+  the harbor before news reached the desk. Witnessed departure, a
+  delayed pickup notice, a partial collection and actual return gave
+  different grounds for action. The unread branch preserved the earlier
+  report. [Parts](../../tests/test_tenders.py) compare a statement
+  before delivery with one after it. An unknown arrival date never
+  makes a shipment overdue. [Fish](../../tests/test_preservation.py)
+  distinguish spoilage from the subsequent loss notice.
+- [Autumn and the foundry](../../tests/test_harvest.py). Two assertions
+  already failed on d45b8bc. Without cookware nine portions were eaten
+  and 81 missed. After the flour purchase, the bakers used 36 flour for
+  108 portions. Alys paid for three and ate them. Ruan had 14 coins
+  but no work time left. Nell's authority to spend two coins bought
+  one of Pip's meals and freed a donated portion for Ruan. He ate
+  three instead of two. Una still missed one. Total missed portions
+  fell from four to three.
+  The freight correction exposed a second fuel offer. Odo posted a
+  request for 36 fuel an hour before the first load arrived. Mira
+  offered 21 against that dated request. Odo declined after receipt
+  and use at the forge. Only the first 36 shipped. The comparison
+  without ore still declined the first offer.
+
+At e7457de all 153 focused checks passed in the active checkout, including
+the five independent review cases, all eleven harvest checks and the four
+unchanged 33-day blockade histories. The isolated worktree passed
+`make compliance` with 38 route checks and both short automated browser
+journeys. These checks cover decisions, material effects, player commands
+and replay. The stub captures the evidence supplied to a model. No local
+inference or human play was assessed. Keep the wider Phase 4 acceptance
+review open and preserve the later Phase 5 work.

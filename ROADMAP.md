@@ -126,7 +126,7 @@ and generation of new regions in Phase 18.
 - [x] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
 - [x] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
-## Phase 4 — Survival and access [Complete]
+## Phase 4 — Survival and access [Active]
 
 **Objective.** A household can recognize a shortage, act on what it knows and live with the material and social cost of the response.
 
@@ -181,6 +181,7 @@ and generation of new regions in Phase 18.
 - [x] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
 - [x] Keep the tenancy separate from presence and household office. Follow a chosen deposit through arrival, cancellation, a second resident's review and the rent due.
 - [x] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
+- [x] Compare player interruptions with and without a returning diner. Keep the same pantry rule for a carer serving someone else.
 - [x] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
 - [x] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
 - [x] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
@@ -196,17 +197,20 @@ and generation of new regions in Phase 18.
 - [x] Trace why prospective partners request, accept or refuse particular terms. Follow a change of circumstances back to the requester.
 - [x] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
 - [x] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
+- [x] Keep private freight reservations out of another merchant's judgment. Recheck the actual shortfall, bid and capacity when loading.
+- [ ] Review provisioning acceptance again after the freight correction. Trace the earlier harvest and blockade comparisons against what each merchant could know.
 
-[Acceptance 4 at 8b29361](docs/acceptance/consolidation.md)
-covers the household decisions and the four unchanged blockade controls. Carry
-longer-term choices about work, enterprise and office into Phases 6, 10, 11 and 13.
-The interpretation of absence and news now needs the Phase 5 witness boundary.
+[Acceptance 4 at 8b29361](docs/acceptance/consolidation.md) records the
+earlier review. A private load in another town later changed a purchasing
+decision before any report arrived. Keep the Phase 5 work on witnesses
+and news while this finding is open. Carry longer-term choices about
+work, enterprise and office into Phases 6, 10, 11 and 13.
 
 ### Insufficient evidence
 
 A stocked market, a purchase, an assigned guardian or a relief event alone cannot establish that the dependent ate. Resolve access failures before tuning mortality or yields.
 
-## Phase 5 — Knowledge and memory [Active]
+## Phase 5 — Knowledge and memory [Provisional]
 
 **Objective.** Each person can act on an incomplete, changing understanding of actual events, including events the player never witnessed.
 
@@ -241,6 +245,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 - [x] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
 - [x] Compare alternative helpers at the later review. Check that a delivered part can change what the recipient actually uses, how long the repair takes and what it costs.
+- [x] Compare a witnessed shipment, a delayed closing statement, a missed arrival date and a collection notice. Count the same dispatch once across reports and reloads.
 - [x] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
 - [x] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
 - [x] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
