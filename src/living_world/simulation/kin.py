@@ -664,18 +664,21 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     p.health = p.labor = 0
     p.pregnancy = None
     w.society.lodging.pop(n, None)
-    if n in w.tasks:
-        from .activities import stop
+    from .activities import stop
 
-        stop(w, n)
-    # Release the deceased's materials before settling the estate.
-    for worker, t in list(w.tasks.items()):
-        if t.batch and t.batch.account == n:
-            from .activities import stop
-            from .exchange import lapse
-
-            stop(w, worker)
-            lapse(w, worker, n, t.item, t.agreement, "The employer died.")
+    # End every claim on an estate before physically distributing it.
+    for agenda in (w.tasks, w.suspended):
+        for worker, t in list(agenda.items()):
+            if worker not in agenda or t.verb == "attend":
+                continue
+            if worker == n or n in t.participants or n in t.holds or t.batch and t.batch.account == n:
+                stop(
+                    w,
+                    worker,
+                    paused=agenda is w.suspended,
+                    reason=f"The death of {n} ended the work.",
+                    source=cause,
+                )
     w.orders = [o for o in w.orders if o.actor != n]
     kin = _kin(w, n)
     recipients = [n, *_reachable(w, n, kin)]

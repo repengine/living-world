@@ -662,3 +662,25 @@ initial assertion looked only at the last world event. Simultaneous care
 made it necessary to require the surveyor's specific failed receipt with
 the full elapsed charge. The consent, market purchases and downstream
 scarcity checks are still open. No inference was used.
+
+### Phase 3, exchange and cancelled work after c099715
+
+The isolated full check of c099715 passed the static checks then stopped
+on five failures among 605 tests. A well repair already held its purchased
+part. A fixture omitted the invitation site. Two invalid authorizations
+escaped the recorded refusal path. Most significantly, the seed 42 late
+grain-order control could not act on day 11 because an invitation from Vera
+had occupied the player without consent. Addressing someone now requires
+local contact but an invitation commits only its author. Replies can be
+instant and a blocked authorization has a failed receipt with zero elapsed
+time. All five tests passed in a 155-case focused offline run.
+
+Both parties now commit the actual barter quantities. Market orders hold a
+finite quote and money. A restock cannot enlarge that order. A hired shift
+binds its original site and employer. Payroll authorization includes only
+successfully reserved shifts and earned wages. A worker can abandon paused
+work. Custody, death and voluntary cancellation retain elapsed effort and
+release outstanding claims. Ordinary wages can still be owed on credit.
+A further 26 timing and livelihood controls passed. The tests establish
+timing and accounting under particular terms. They do not establish why
+a person would seek or renew them. Household and bulk trade remain open.

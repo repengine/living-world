@@ -253,7 +253,7 @@ def test_cloth_has_to_arrive_and_be_sewn_before_it_protects_a_child() -> None:
     clock.advance(dear, 4 * H)
     assert not dear.people[CHILD].clothing.condition and dear.people[G].coins == funds
     before = accounts.totals(w)
-    stock = w.economy.stock[shop]["cloth"]
+    stock = w.economy.stock[shop]["cloth"] + w.tasks[G].holds[shop]["cloth"]
     clock.advance(w, 4 * H)
     assert w.tasks[G].verb == "repair" and w.tasks[G].due == 6 * H
     assert w.economy.stock[shop]["cloth"] == stock - 1 and accounts.totals(w) == before

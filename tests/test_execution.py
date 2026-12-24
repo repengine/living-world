@@ -323,3 +323,76 @@ def test_survey_claim_excludes_fieldwork_and_follows_the_original_site() -> None
     )
     assert result.kind == "blocked" and result.at == t.due and w.people["Jon"].labor == 6
     w.check()
+
+
+def test_an_invitation_never_commits_the_listener_or_follows_them_out_of_reach() -> None:
+    w = opening()
+    play.enter(w, "Mira", "")
+    t = Task(actor="Vera", verb="visit", target="Mira")
+    clock.begin(w, t)
+    assert "Mira" not in w.tasks
+    clock.travel(w, "Mira", "Alderwick")
+    clock.advance(w, t.due)
+    assert not w.society.offers and w.events[-1].kind == "blocked"
+    w.check()
+
+
+def test_barter_needs_both_tenders_and_renegotiation_after_a_rate_change() -> None:
+    w = opening()
+    a, b = "Jon", "Vera"
+    accounts.endow(w, a, 0, {"grain": 4})
+    accounts.endow(w, b, 0, {"wool": 2})
+    before = accounts.totals(w)
+    t = Task(actor=a, verb="barter", target=b, item="grain:wool", units=4)
+    clock.begin(w, t)
+    assert t.holds == {a: {"grain": 4}, b: {"wool": 2}} and b in w.tasks
+    assert accounts.totals(w) == before
+    alternate = w.model_copy(deep=True)
+    alternate.economy.markets[w.people[a].town].prices["wool"] *= 2
+    for z in (w, alternate):
+        clock.advance(z, t.due)
+        assert not z.tasks and accounts.totals(z) == before
+        z.check()
+    assert w.people[a].inventory["wool"] == 2 and w.people[b].inventory["grain"] == 4
+    assert alternate.people[a].inventory["grain"] == 4 and alternate.people[b].inventory["wool"] == 2
+    assert alternate.events[-1].kind == "blocked"
+
+
+def test_cancel_after_pause_returns_promised_payroll_capacity_and_records_exact_work() -> None:
+    w = opening()
+    play.enter(w, "Bess", "")
+    shop = "Greyhaven market"
+    h = w.economy.hiring[shop]
+    money = w.people["Bess"].coins
+    t = Task(actor="Bess", verb="work", item="build")
+    clock.begin(w, t)
+    assert t.batch and h.committed == t.batch.wage > 0
+    clock.advance(w, H + 60)
+    activities.stop(w, t.actor, suspend=True)
+    clock.advance(w, w.at + 300)
+    assert h.committed and "cancel" in play.suggestions(w)
+    from living_world.simulation.decisions import disabled
+
+    play.step(w, Command(kind="action", text="cancel"), disabled)
+    ev = w.events[-1]
+    assert ev.resolution and ev.resolution.interrupted and ev.resolution.elapsed == H + 60
+    assert not h.committed and not w.suspended and w.people["Bess"].coins == money
+    assert w.people["Bess"].labor == 6 and not w.economy.wages
+    w.check()
+
+
+def test_unfinished_purchase_claim_prevents_double_spend_without_auto_expanding() -> None:
+    w = opening()
+    shop = "Greyhaven market"
+    n = "Bess"
+    available = w.economy.stock[shop]["parts"]
+    initial = w.people[n].inventory.get("parts", 0)
+    accounts.endow(w, n, 100, {})
+    t = Task(actor=n, verb="buy", item="parts", units=available + 3)
+    clock.begin(w, t)
+    assert t.quote and t.quote.amount == available and not w.economy.stock[shop]["parts"]
+    accounts.endow(w, shop, 0, {"parts": 3})
+    clock.advance(w, t.due)
+    assert w.people[n].inventory["parts"] == initial + available and w.economy.stock[shop]["parts"] == 3
+    assert any(e.kind == "purchase" and e.changes["unfilled"] == 3 for e in w.events)
+    w.check()

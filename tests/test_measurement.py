@@ -393,7 +393,15 @@ def test_register_relevant_sources_and_exclude_unwitnessed(tmp_path: Path) -> No
     )
     w.society.probate["Kit"] = Estate(event=source, heir="Ada", at=0, claimants=[n], coin=4)
     w.society.offers.append(
-        Offer(actor="Ewan", target=n, town="Greyhaven", kind="visit", event=source, expires=2)
+        Offer(
+            actor="Ewan",
+            target=n,
+            town="Greyhaven",
+            site=w.people[n].site,
+            kind="visit",
+            event=source,
+            expires=2,
+        )
     )
     appeals.open_request(w, "Ada", "food", 1)
     kinds = {c.kind for c in openings(w, 0)}
@@ -402,7 +410,15 @@ def test_register_relevant_sources_and_exclude_unwitnessed(tmp_path: Path) -> No
     w = opening()
     src = w.emit("Ewan", "proposal", "A private plan.", audience=[])
     w.society.offers.append(
-        Offer(actor="Ewan", target=n, town="Greyhaven", kind="visit", event=src, expires=2)
+        Offer(
+            actor="Ewan",
+            target=n,
+            town="Greyhaven",
+            site=w.people[n].site,
+            kind="visit",
+            event=src,
+            expires=2,
+        )
     )
     a = history(tmp_path, w)
     cases, report = register(a, "base", 1, None)

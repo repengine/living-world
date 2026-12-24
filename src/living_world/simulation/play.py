@@ -366,7 +366,7 @@ def suggestions(w: World) -> list[str]:
         return ["parley", "defend", "flee"]
     out = []
     if n in w.suspended:
-        out.append("resume")
+        out.extend(["resume", "cancel"])
     out.extend("contest " + k for k in claims(w, n))
     for c in w.care_plans.values():
         if c.carer == n and not c.settled and c.need > c.delivered and together(w, n, c.ward):
@@ -945,12 +945,9 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             if n in w.travel:
                 clock.advance(w, w.travel[n], ask)
         elif low in {"interrupt", "cancel"}:
-            if n not in w.tasks:
-                raise Invalid("Nothing is in progress.")
             from . import activities
 
-            task = activities.stop(w, n, suspend=low == "interrupt")
-            task.interrupted = w.emit(n, "interruption", f"You {low} your work.", causes=[task.cause])
+            activities.stop(w, n, suspend=low == "interrupt")
         elif low == "resume":
             from . import activities
 

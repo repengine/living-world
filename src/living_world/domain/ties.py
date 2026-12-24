@@ -161,7 +161,7 @@ class Offer(Record):
     accepted: int = 0
     due: int = 0
     contributions: dict[str, int] = {}
-    site: str = ""
+    site: str
     plot: str = ""
     landlord: str = ""
     beneficiary: str = ""

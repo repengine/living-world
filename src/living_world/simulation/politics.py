@@ -1093,14 +1093,7 @@ def hold(w: World, n: str, source: int) -> None:
     if n in w.tasks:
         from .activities import stop
 
-        task = stop(w, n)
-        w.emit(
-            n,
-            "interruption",
-            f"Custody stops {n}'s {task.verb}.",
-            causes=[source, task.cause],
-            urgent=True,
-        )
+        stop(w, n, reason=f"Custody stops {n}'s {w.tasks[n].verb}.", source=source)
 
 
 def release(w: World) -> None:

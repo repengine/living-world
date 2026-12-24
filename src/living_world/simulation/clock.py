@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain.state import DAY, H, Invalid, Resolution, Task, World, draw
+from ..domain.state import DAY, H, Invalid, Task, World, draw
 from . import (
     activities,
     ambitions,
@@ -132,6 +132,9 @@ def deliver(w: World, t: Task) -> None:
         if t.verb == "prepare":
             meals.finish(w, t)
             return
+        if t.verb in {"buy", "sell"}:
+            exchange.trade(w, n, t.item, t.units, t.verb == "buy", t.quote)
+            return
         if t.verb == "employment":
             exchange.finish(w, t)
             return
@@ -208,11 +211,11 @@ def begin(w: World, t: Task) -> None:
     seconds = activities.bind(w, t)
     t.started = w.at
     t.due = w.at + seconds
-    if not seconds:
-        # Answers and authorizations do not perform the activity they permit.
+    if t.verb in activities.POSTURES:
+        # Movement in a fight is resolved by the exchanges on the combat clock.
         first = len(w.events)
         deliver(w, t)
-        _receipt(w, t, first, True)
+        activities.receipt(w, t, first, True)
         return
     if t.verb == "fetch" and n != w.player:
         if not t.cause or not 1 <= len(t.clients) <= water.JAR:
@@ -229,6 +232,9 @@ def begin(w: World, t: Task) -> None:
         causes=[t.cause, t.decision, t.agreement],
         audience=[n, *t.participants],
     )
+    if not seconds:
+        _execute(w, t)
+        return
     w.tasks[n] = t
     activities.join(w, t)
 
@@ -260,24 +266,8 @@ def _start_order(w: World, t: Task) -> None:
         w.emit(n, "missed order", f"You could not begin {t.verb}. {exc}", causes=[t.cause], urgent=True)
 
 
-def _receipt(w: World, t: Task, first: int, completed: bool) -> None:
-    """Attach actual output references to the historical frame, never to a character's view."""
-    if first == len(w.events):
-        w.emit(t.actor, "finished", f"{t.actor} completed {t.verb}.", audience=[])
-    history = w.events[first:]
-    receipt = Resolution(
-        operation=t.verb,
-        decision=t.decision,
-        attempt=t.cause,
-        participants=[t.actor, *t.participants],
-        elapsed=t.elapsed + w.at - t.started,
-        completed=completed,
-        results=[row.number for row in history],
-    )
-    history[0].resolution = receipt
-
-
 def _execute(w: World, t: Task) -> None:
+    prior = w.cause
     w.cause = t.cause
     attendees = [w.tasks.pop(k) for k in t.participants]
     activities.release(w, t)
@@ -289,7 +279,7 @@ def _execute(w: World, t: Task) -> None:
             raise Invalid("The posted price exceeds the amount set aside.")
         deliver(w, t)
         completed = True
-        _receipt(w, t, first, True)
+        activities.receipt(w, t, first, True)
         if t.follow:
             begin(
                 w,
@@ -307,7 +297,12 @@ def _execute(w: World, t: Task) -> None:
             if t.verb in {"build", "prospect", "buy"}:
                 focus.next_review = w.day + 1
     except Invalid as exc:
-        if t.decision and (focus := w.people[t.actor].focus) and focus.source == t.decision:
+        if (
+            completed
+            and t.decision
+            and (focus := w.people[t.actor].focus)
+            and focus.source == t.decision
+        ):
             focus.obstacle = str(exc)
             focus.status = "blocked"
             focus.next_review = w.day + 1
@@ -322,17 +317,15 @@ def _execute(w: World, t: Task) -> None:
             causes=[t.decision],
         )
         if not completed:
-            _receipt(w, t, first, False)
-        if t.verb == "employment":
-            exchange.lapse(w, t.actor, t.target, t.item, t.agreement, str(exc))
+            activities.receipt(w, t, first, False)
+        if not completed:
+            activities.abandon(w, t, str(exc))
         if (
             t.verb in {"provide", "prepare", "seek meals"}
             and (plan := w.care_plans.get(t.target))
             and plan.carer == t.actor
         ):
             plan.obstacle = str(exc)
-        if t.routine:
-            w.people[t.actor].routine.blocked = str(exc)
         if t.agreement and t.verb == "contribute":
             offer = social.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:
@@ -340,7 +333,7 @@ def _execute(w: World, t: Task) -> None:
     finally:
         for attendee in attendees:
             activities.account_time(w, attendee, final=True)
-        w.cause = 0
+        w.cause = prior
 
 
 def outlook(w: World) -> dict[str, str]:

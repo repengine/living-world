@@ -121,7 +121,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         )
 
 
-def _check_pair(w: World, n: str, k: str) -> None:
+def check_pair(w: World, n: str, k: str) -> None:
     if not k or k not in w.people or not together(w, n, k) or k in w.civic.imprisoned:
         raise Invalid("The other person must be here and available")
 
@@ -465,7 +465,7 @@ def attendees(w: World, t: Task) -> int:
     n, k = t.actor, t.target
     if not t.agreement or t.item not in {"visit", "gather"}:
         raise Invalid("First agree to a meeting.")
-    _check_pair(w, n, k)
+    check_pair(w, n, k)
     t.participants = [k]
     if t.item == "gather":
         for m in w.living():
@@ -640,7 +640,7 @@ def perform(
         kin.contest(w, n, target)
     else:
         if verb != "contribute":
-            _check_pair(w, n, target)
+            check_pair(w, n, target)
         if verb == "will":
             kin.bequeath(w, n, target)
         elif verb == "separate":

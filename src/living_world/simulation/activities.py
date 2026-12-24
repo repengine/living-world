@@ -6,7 +6,7 @@ from ..domain import Invalid
 from ..domain.accounts import available, increase, set_aside
 from ..domain.presence import together
 from ..domain.resources import Batch
-from ..domain.state import H, Task, World
+from ..domain.state import H, Resolution, Task, World
 from . import economy, production, social
 
 
@@ -112,19 +112,84 @@ def account_time(w: World, task: Task, *, final: bool = False) -> None:
         task.charged = spent
 
 
-def stop(w: World, n: str, *, suspend: bool = False) -> Task:
+def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool = False) -> None:
+    """Attach actual output references to the historical frame, never to a character's view."""
+    if first == len(w.events):
+        w.emit(t.actor, "finished", f"{t.actor} completed {t.verb}.", audience=[])
+    history = w.events[first:]
+    receipt = Resolution(
+        operation=t.verb,
+        decision=t.decision,
+        attempt=t.cause,
+        participants=[t.actor, *t.participants],
+        elapsed=t.elapsed + w.at - t.started,
+        completed=completed,
+        interrupted=interrupted,
+        results=[row.number for row in history],
+    )
+    history[0].resolution = receipt
+
+
+def abandon(w: World, t: Task, why: str) -> None:
+    """Release promised capacity without erasing earned wages or recording a second failure."""
+    if t.verb == "employment":
+        from .exchange import lapse
+
+        lapse(w, t.actor, t.target, t.item, t.agreement, why)
+    elif t.verb == "work" and (b := t.batch) and b.payer:
+        h = w.economy.hiring.get(b.payer)
+        if h and h.author == b.employer and h.signed == b.authority:
+            h.committed -= b.wage
+    p = w.people[t.actor]
+    if t.decision and p.focus and p.focus.source == t.decision:
+        p.focus.status = "blocked"
+        p.focus.obstacle = why
+        p.focus.next_review = w.day + 1
+    if t.routine:
+        p.routine.blocked = why
+
+
+def stop(
+    w: World, n: str, *, suspend: bool = False, paused: bool = False, reason: str = "", source: int = 0
+) -> Task:
     if suspend and n in w.suspended:
         raise Invalid("Finish your earlier interrupted task or cancel this one.")
-    if w.tasks[n].verb == "attend":
-        n = w.tasks[n].target
-        suspend = False
-    task = w.tasks.pop(n)
-    separate(w, task, final=not suspend)
-    release(w, task)
-    account_time(w, task, final=not suspend)
-    task.due -= w.at
+    if paused or n not in w.tasks:
+        if suspend or n not in w.suspended:
+            raise Invalid("Nothing is in progress.")
+        task = w.suspended.pop(n)
+        task.started = w.at
+        # Charge a final incomplete hour once, never the intervening idle time.
+        partial = int(bool(task.effort and task.elapsed % H and task.charged < task.effort))
+        if partial:
+            for person in [n, *task.participants]:
+                p = w.people[person]
+                p.labor = max(0, p.labor - 1)
+            task.charged += 1
+    else:
+        if w.tasks[n].verb == "attend":
+            n = w.tasks[n].target
+            suspend = False
+        task = w.tasks.pop(n)
+        separate(w, task, final=not suspend)
+        release(w, task)
+        account_time(w, task, final=not suspend)
+        task.due -= w.at
+    first = len(w.events)
+    description = reason or f"{n} {'paused' if suspend else 'cancelled'} {task.verb}."
+    task.interrupted = w.emit(
+        n,
+        "interruption",
+        description,
+        causes=[source, task.cause, task.interrupted],
+        audience=[n, *task.participants],
+        urgent=bool(reason),
+    )
+    receipt(w, task, first, False, interrupted=True)
     if suspend:
         w.suspended[n] = task
+    else:
+        abandon(w, task, description)
     return task
 
 
@@ -268,6 +333,16 @@ def bind(w: World, t: Task) -> int:
             t.effort = t.batch.hours
         _available(w, t)
         reserve(w, t)
+        try:
+            if t.verb == "employment":
+                w.economy.contracts = [c for c in w.economy.contracts if c.source != t.agreement]
+            elif t.verb == "work" and t.batch and t.batch.payer:
+                from .livelihoods import accept
+
+                accept(w, t.batch)
+        except Invalid:
+            release(w, t)
+            raise
     else:
         t.batch = None
         t.holds.clear()
@@ -315,9 +390,29 @@ def _terms(w: World, t: Task) -> int:
         "forgive",
         "ask about harm",
     }:
-        t.participants = [t.target]
+        # Addressing someone does not obtain their time or imply assent.
+        social.check_pair(w, n, t.target)
+        if t.verb == "ask about harm":
+            t.effort = 1
         if t.verb == "aid":
             t.holds = {n: {t.item or "food": t.units}}
+    if t.verb in {"buy", "sell"}:
+        t.quote = exchange.quote(w, n, t.item, t.units, t.verb == "buy")
+        t.holds = t.quote.holds()
+        t.effort = 1
+    if t.verb == "ship":
+        t.holds = {n: {t.item: t.units}}
+        t.effort = 1
+    if t.verb in {"store", "retrieve"}:
+        t.proof = p.home
+        t.holds = {p.home + " pantry" if t.verb == "retrieve" else n: {t.item: t.units}}
+        t.effort = 1
+    if t.verb == "mint":
+        t.holds = {n: {"iron": 1}}
+    if t.verb in {"retire", "divert"}:
+        if n != w.civic.leaders[p.town]:
+            raise Invalid("Only the authorized holder may reserve treasury funds.")
+        t.holds = {p.town: {"coins": t.units}}
     if t.verb == "donate":
         t.holds = {n: {"coins": t.units}}
     if t.verb == "inspect":
@@ -433,7 +528,22 @@ def _terms(w: World, t: Task) -> int:
             batch.wage = contract.wage
             t.agreement = batch.authority = contract.source
             t.batch = batch
-            w.economy.contracts.remove(contract)
+
+    if t.verb == "employment":
+        exchange.appointment(w, t)
+        if not any(
+            c.source == t.agreement
+            and c.worker == n
+            and c.task == t.item
+            and c.employer == t.target
+            and c.town == t.town
+            and c.site == t.origin
+            and c.due == w.day
+            and t.batch
+            and t.batch.wage == c.wage
+            for c in w.economy.contracts
+        ):
+            raise Invalid("No current appointment for that shift.")
     if t.verb in {"employment", "prepare"} and t.batch:
         return t.batch.hours * H
     if t.verb == "work":
@@ -453,8 +563,6 @@ def _terms(w: World, t: Task) -> int:
                 t.batch = None
                 t.obstacle = "No authorized paid shift is available."
                 return 60
-            if t.batch.payer:
-                livelihoods.accept(w, t.batch)
         return t.batch.hours * H
     if t.verb not in MINUTES:
         raise Invalid("No physical method has been agreed for this action.")
@@ -469,6 +577,12 @@ def validate(w: World, t: Task) -> None:
     _available(w, t)
     from . import exchange, instruction
 
+    if t.verb == "employment":
+        exchange.appointment(w, t)
+    if t.quote:
+        exchange.check_quote(w, t.quote, t.actor)
+    if t.verb in {"store", "retrieve"} and t.proof != w.people[t.actor].home:
+        raise Invalid("The household changed.")
     if t.verb == "inspect":
         from .politics import document
 

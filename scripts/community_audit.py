@@ -32,6 +32,9 @@ def performance(choice: Event, row: list[Event]) -> str:
         return "declined"
     blocked = any(e.kind in {"obstacle", "blocked", "missed order"} for e in same)
     if receipts:
+        if receipts[-1].interrupted:
+            return "interrupted"
+        receipts = [r for r in receipts if not r.interrupted]
         performed = any(r.completed for r in receipts)
         blocked = blocked or any(not r.completed for r in receipts)
         if performed and (blocked or any(e.changes.get("unfilled") for e in same)):

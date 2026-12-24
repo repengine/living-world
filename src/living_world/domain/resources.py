@@ -114,6 +114,26 @@ class AccountLine(Record):
     text: str
 
 
+class Quote(Record):
+    """A specific affordable quantity on a posted bid or ask."""
+
+    town: str
+    item: str
+    requested: int
+    affordable: int
+    amount: int
+    price: int
+    seller: str
+    buyer: str
+    payer: str
+    issuer: str
+
+    def holds(self) -> dict[str, dict[str, int]]:
+        if not self.amount:
+            return {}
+        return {self.seller: {self.item: self.amount}, self.payer: {"coins": self.price * self.amount}}
+
+
 class Market(Record):
     receipts: list[AccountLine] = []
     delegate: str
@@ -154,6 +174,8 @@ class Cargo(Record):
 
 
 class Lease(Record):
+    town: str
+    site: str
     employer: str
     worker: str
     task: str

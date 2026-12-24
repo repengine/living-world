@@ -329,8 +329,7 @@ def perform(
         if not hours:
             raise Invalid("Not enough time, materials or access for this work")
     elif verb in {"buy", "sell"}:
-        exchange.spot(w, n, item, units, verb == "buy")
-        p.labor -= 1
+        exchange.trade(w, n, item, units, verb == "buy")
     elif verb in {"store", "retrieve"}:
         home = e.homes.get(p.home)
         if not home or home.town != p.town or not home.pooled:

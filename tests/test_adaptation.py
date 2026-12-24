@@ -250,9 +250,14 @@ def test_repair_is_possible_without_already_owning_parts() -> None:
     from living_world.simulation import clock
 
     plans.implement(w, n, choice)
-    assert p.coins == coins and not job.condition
+    assert p.coins + w.tasks[n].holds[n]["coins"] == coins and not job.condition
+    assert w.tasks[n].holds[S] == {"parts": 1}
     clock.advance(w, H)
-    assert p.inventory["parts"] and not job.condition and w.tasks[n].verb == "repair"
+    assert not p.inventory["parts"] and not job.condition and w.tasks[n].verb == "repair"
+    repair = w.tasks[n].batch
+    assert repair and repair.inputs == {"parts": 1} and repair.account == n
+    assert any(ev.kind == "purchase" and ev.actor == n and ev.changes["parts"] == 1 for ev in w.events)
+
     clock.advance(w, 3 * H)
     assert p.coins == coins - e.markets[T].prices["parts"]
     assert p.labor == 5 and job.condition > 0 and e.stock[S]["parts"] == parts - 1

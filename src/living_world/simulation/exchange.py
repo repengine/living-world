@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import together
-from ..domain.resources import AccountLine, Lease
+from ..domain.resources import AccountLine, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from .production import TASKS, can_work, plan, produce
 from .social import react
@@ -81,13 +81,9 @@ def pay_old_claims(w: World) -> None:
                 claim(w, account, name, 0)
 
 
-def spot(
-    w: World, n: str, item: str, units: int, buy: bool, *, payer: str = "", routine: bool = False
-) -> int:
-    """Posted quotes settle in affordable whole units, independent of donor or payer."""
-    e = w.economy
+def quote(w: World, n: str, item: str, units: int, buy: bool, *, payer: str = "") -> Quote:
     town = w.people[n].town
-    m = e.markets[town]
+    m = w.economy.markets[town]
     shop = town + " market"
     if item not in m.prices or units <= 0:
         raise Invalid("No posted price for that order")
@@ -96,6 +92,57 @@ def spot(
     seller, buyer = (shop, n) if buy else (n, shop)
     affordable = min(units, cash(w, payer) // price)
     qty = min(affordable, available(w, seller, item))
+    return Quote(
+        town=town,
+        item=item,
+        requested=units,
+        affordable=affordable,
+        amount=qty,
+        price=price,
+        seller=seller,
+        buyer=buyer,
+        payer=payer,
+        issuer=m.delegate,
+    )
+
+
+def check_quote(w: World, q: Quote, n: str) -> None:
+    m = w.economy.markets[q.town]
+    if (
+        q.town != w.people[n].town
+        or m.delegate != q.issuer
+        or cash(w, q.payer) < q.amount * q.price
+        or available(w, q.seller, q.item) < q.amount
+    ):
+        raise Invalid("The quoted transaction is no longer available.")
+
+
+def spot(
+    w: World,
+    n: str,
+    item: str,
+    units: int,
+    buy: bool,
+    *,
+    payer: str = "",
+    routine: bool = False,
+    order: Quote | None = None,
+) -> int:
+    """Settle a bound quote. Never expand it just because other stock arrived."""
+    q = order or quote(w, n, item, units, buy, payer=payer)
+    check_quote(w, q, n)
+    if q.item != item or q.requested != units or (q.buyer if buy else q.seller) != n:
+        raise Invalid("The quote belongs to a different transaction.")
+    town = q.town
+    m = w.economy.markets[town]
+    affordable, qty, price, payer, seller, buyer = (
+        q.affordable,
+        q.amount,
+        q.price,
+        q.payer,
+        q.seller,
+        q.buyer,
+    )
     if qty:
         transfer(w, payer, seller, "coins", price * qty)
         transfer(w, seller, buyer, item, qty)
@@ -133,6 +180,13 @@ def spot(
     if buy and qty < affordable:
         increase(m.unfilled, item, affordable - qty)
     return qty
+
+
+def trade(w: World, n: str, item: str, units: int, buy: bool, order: Quote | None = None) -> None:
+    if not can_work(w, n):
+        raise Invalid("No available trading time")
+    spot(w, n, item, units, buy, order=order)
+    w.people[n].labor -= 1
 
 
 def books(w: World, n: str) -> None:
@@ -263,25 +317,10 @@ def defaults(w: World) -> None:
 
 
 def terms(w: World, t: Task, *, starting: bool = False) -> None:
-    n, k = t.actor, t.target
-    if not together(w, n, k) or k in w.civic.imprisoned or k in w.tasks:
+    """Ask both sides before reserving anyone's goods, then bind the exact exchange."""
+    n, target, item, units, verb = t.actor, t.target, t.item, t.units, t.verb
+    if target in w.tasks or target in w.civic.imprisoned or units < 1:
         raise Invalid("The other participant is unavailable.")
-    if t.verb == "repay":
-        if not 0 < t.units <= w.people[n].debts.get(k, 0):
-            raise Invalid("Payment exceeds the outstanding debt")
-        link = w.economy.loan_source.get(n, {}).get(k, 0)
-        if not starting and t.agreement != link:
-            raise Invalid("The original loan is no longer outstanding.")
-        if starting:
-            t.agreement = link
-            t.holds = {n: {"coins": t.units}}
-    if starting:
-        if t.verb in {"give", "lend"}:
-            t.holds = {n: {"coins" if t.verb == "lend" else t.item: t.units}}
-        t.participants = [k]
-
-
-def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
     p = w.people[n]
     q = w.people.get(target)
     if (
@@ -301,8 +340,15 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
     trust = ((b.trust - b.resentment) if b else 0) - reserve(w, target, n)
     if verb not in {"give", "repay"} and (trust < -10 or q.age < 12 or target in w.civic.imprisoned):
         raise Invalid("The other party refuses those terms")
+    holds: dict[str, dict[str, int]] = {}
     if verb == "repay":
-        repayment(w, n, target, units)
+        if not 0 < units <= p.debts.get(target, 0):
+            raise Invalid("Payment exceeds the outstanding debt")
+        link = w.economy.loan_source.get(n, {}).get(target, 0)
+        if not starting and t.agreement != link:
+            raise Invalid("The original loan is no longer outstanding.")
+        t.agreement = link
+        holds[n] = {"coins": units}
     elif verb == "teach":
         raise Invalid("Arrange a shared hour of instruction first.")
     elif verb == "hire":
@@ -315,16 +361,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             or any(c.worker == target for c in w.economy.contracts)
         ):
             raise Invalid("The worker cannot accept that offer")
-        event = w.emit(
-            n,
-            "contract",
-            f"{n} hired {target} for {item} tomorrow for {units} coins.",
-            audience=[n, target],
-            changes={"wage": units, "day": w.day + 1},
-        )
-        w.economy.contracts.append(
-            Lease(employer=n, worker=target, task=item, wage=units, due=w.day + 1, source=event)
-        )
+        holds[n] = {"coins": units}
     elif verb == "lend":
         if (
             q.age < 18
@@ -334,6 +371,60 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             or w.economy.defaulted.get(target, {}).get(n)
         ):
             raise Invalid("Borrower will not accept the loan")
+        holds[n] = {"coins": units}
+    elif verb == "barter":
+        offer, _, want = item.partition(":")
+        prices = w.economy.markets[p.town].prices
+        if offer not in prices or want not in prices or offer == want:
+            raise Invalid("Choose two different quoted goods")
+        received = units * prices[offer] // prices[want]
+        remainder = q.inventory.get(want, 0) - received
+        if (
+            received < 1
+            or remainder < (3 if want == "food" else 0)
+            or p.inventory.get(offer, 0) < units
+        ):
+            raise Invalid("The proposed barter would exceed available stores")
+        holds[n] = {offer: units}
+        holds[target] = {want: received}
+    elif verb == "give":
+        holds[n] = {item: units}
+    else:
+        raise Invalid("No terms for this exchange.")
+    if starting:
+        t.holds = holds
+        t.participants = [target]
+    elif t.holds != holds or t.participants != [target]:
+        raise Invalid("The exact terms of the exchange have changed.")
+
+
+def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
+    t = Task(actor=n, target=target, verb=verb, item=item, units=units)
+    terms(w, t, starting=True)
+    p, q = w.people[n], w.people[target]
+    if verb == "repay":
+        repayment(w, n, target, units)
+    elif verb == "hire":
+        event = w.emit(
+            n,
+            "contract",
+            f"{n} hired {target} for {item} tomorrow for {units} coins.",
+            audience=[n, target],
+            changes={"wage": units, "day": w.day + 1},
+        )
+        w.economy.contracts.append(
+            Lease(
+                employer=n,
+                worker=target,
+                task=item,
+                town=p.town,
+                site=p.site,
+                wage=units,
+                due=w.day + 1,
+                source=event,
+            )
+        )
+    elif verb == "lend":
         transfer(w, n, target, "coins", units)
         q.debts[n] = units
         w.economy.loan_due.setdefault(target, {})[n] = w.at + 7 * DAY
@@ -349,17 +440,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
         react(w, target, n, "aid", event)
     elif verb == "barter":
         offer, _, want = item.partition(":")
-        prices = w.economy.markets[p.town].prices
-        if offer not in prices or want not in prices or offer == want:
-            raise Invalid("Choose two different quoted goods")
-        received = units * prices[offer] // prices[want]
-        remainder = q.inventory.get(want, 0) - received
-        if (
-            received < 1
-            or remainder < (3 if want == "food" else 0)
-            or p.inventory.get(offer, 0) < units
-        ):
-            raise Invalid("The proposed barter would exceed available stores")
+        received = t.holds[target][want]
         transfer(w, n, target, offer, units)
         transfer(w, target, n, want, received)
         event = w.emit(
@@ -409,7 +490,9 @@ def contracts(w: World) -> None:
             c.due != w.day
             or not boss.alive
             or boss.away
-            or boss.town != worker.town
+            or not together(w, c.worker, c.employer)
+            or worker.town != c.town
+            or worker.site != c.site
             or c.employer in w.travel
             or c.employer in w.civic.imprisoned
         ):
@@ -454,7 +537,7 @@ def contracts(w: World) -> None:
     w.economy.contracts = pending
 
 
-def finish(w: World, t: Task) -> None:
+def appointment(w: World, t: Task) -> None:
     b = t.batch
     if not b or not b.employer or b.employer != t.target or t.agreement != b.authority:
         raise Invalid("No matching shift.")
@@ -462,11 +545,21 @@ def finish(w: World, t: Task) -> None:
     if (
         not boss.alive
         or boss.away
+        or not together(w, t.actor, b.employer)
         or boss.town != b.town
         or boss.name in w.travel
         or boss.name in w.civic.imprisoned
     ):
         raise Invalid("The employer is no longer available.")
+    if b.account != b.employer or b.worker != t.actor or t.item != b.skill:
+        raise Invalid("This is not the agreed work or beneficiary.")
+
+
+def finish(w: World, t: Task) -> None:
+    appointment(w, t)
+    b = t.batch
+    if not b:
+        raise Invalid("Missing paid work.")
     hours = produce(w, t.actor, t.item, b.employer, batch=b, charged=t.charged)
     if not hours:
         raise Invalid("The work or its inputs are unavailable.")

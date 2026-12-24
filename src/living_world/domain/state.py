@@ -13,7 +13,7 @@ from ..mechanics import draw as draw
 from . import knowledge
 from .development import Development
 from .making import Design, Workshop
-from .resources import Batch, Economy
+from .resources import Batch, Economy, Quote
 from .ties import Identity, Society
 from .ways import Permission, Way
 
@@ -60,6 +60,7 @@ class Resolution(Record):
     participants: list[str]
     results: list[int]
     completed: bool
+    interrupted: bool = False
 
 
 class Event(Record):
@@ -232,6 +233,7 @@ class WorkOrder(Record):
 
 
 class Task(Record):
+    quote: Quote | None = None
     commission: WorkOrder | None = None
     actor: str
     verb: str
