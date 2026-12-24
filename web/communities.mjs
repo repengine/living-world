@@ -165,8 +165,14 @@ async function journey(page, mode, name, line) {
   assert.equal(await page.locator("#words").inputValue(), (await options())[0]);
   await page.locator("[data-person]").first().click();
   assert.equal(await page.getByLabel("Listener").inputValue(), friend);
+  const voice = page.getByLabel("Voice", { exact: true });
+  assert.equal(await voice.inputValue(), "private");
+  await voice.selectOption("projected");
+  assert.equal(await voice.inputValue(), "projected");
   await page.getByRole("button", { name: "What changed?" }).click();
   assert.equal(await page.getByLabel("Mode").inputValue(), "inquiry");
+  assert.equal(await voice.isVisible(), false);
+  assert.equal(await voice.inputValue(), "private");
   assert.equal(await page.locator("#words").inputValue(), "What changed?");
   const counts = {};
   let turns = 0;

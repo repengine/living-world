@@ -47,6 +47,7 @@ class Command(Record):
     text: str = Field(default="", max_length=3000)
     target: str = ""
     until: int = 0
+    volume: perception.Volume = "private"
     observed_reply: bool = False
 
 
@@ -118,6 +119,7 @@ class Event(Record):
     text: str
     audience: list[str]
     met: list[str] = []
+    observations: list[perception.Observation] = []
     channel: knowledge.Channel = "observation"
     causes: list[int] = []
     changes: dict[str, int] = {}
@@ -134,6 +136,28 @@ class Event(Record):
     skill: str = ""
     beneficiary: str = ""
     counterparty: str = ""
+
+    def viewers(self) -> list[str]:
+        return [*self.audience, *(n for part in self.observations for n in part.viewers)]
+
+    def for_viewer(self, n: str) -> Event | None:
+        """A glimpse never discloses the settlement, the parties' private words or other viewers."""
+        if n in self.audience:
+            return self if not self.observations else self.model_copy(update={"observations": []})
+        for part in self.observations:
+            if n in part.viewers:
+                return Event(
+                    number=self.number,
+                    at=self.at,
+                    actor=part.actor,
+                    town=self.town,
+                    site=self.site if part.actor else "",
+                    kind="overheard" if part.channel == "sound" else "sighting",
+                    text=part.text,
+                    audience=[n],
+                    channel=part.channel,
+                )
+        return None
 
 
 class Pursuit(Record):
@@ -366,6 +390,7 @@ class Task(Record):
     actor: str
     verb: str
     words: str = Field(default="", max_length=3000)
+    volume: perception.Volume = "private"
     observed_reply: bool = False
     target: str = ""
     item: str = ""
@@ -807,10 +832,11 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 106
+    version: int = 107
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
+    reach: perception.Reach
     ways: dict[str, dict[str, Way]] = {}
     permits: list[Permission] = []
     edition: str = "E2"
@@ -937,6 +963,7 @@ class World(Record):
         site: str = "",
         public: bool = False,
         company: list[str] | None = None,
+        signal: perception.Signal | None = None,
         urgent: bool = False,
         until: int = 0,
         check: Check | None = None,
@@ -985,10 +1012,13 @@ class World(Record):
             until=until,
         )
         event.met = perception.encounter(self, event, company)
+        if signal:
+            event.observations = perception.observe(self, event, signal)
         self.events.append(event)
         knowledge.observe(self, event, practice)
         self.counters[kind] = self.counters.get(kind, 0) + 1
-        if self.player in seen and kind not in {
+        view = event.for_viewer(self.player) if self.player else None
+        if view and view.kind not in {
             "instruction",
             "question",
             "inquiry",
@@ -996,14 +1026,14 @@ class World(Record):
             "watch",
             "direction",
         }:
-            self.trail = (self.trail + [text])[-18:]
+            self.trail = (self.trail + [view.text])[-18:]
             matches = any(
-                w and w.casefold() in (kind + " " + text).casefold()
+                w and w.casefold() in (view.kind + " " + view.text).casefold()
                 for w in [*self.watches, self.until_watch]
             )
-            if (urgent or matches) and not self.stopping:
+            if (view.urgent or matches) and not self.stopping:
                 self.stopping = event.number
-                self.stop_reason = text
+                self.stop_reason = view.text
                 self.interrupted_at = self.at
         return self.serial
 
@@ -1038,10 +1068,13 @@ class World(Record):
                 for pool in territory.resources.values()
             )
             or any(
-                not set(way.origins) <= self.ways[town].keys()
-                for town, places in self.ways.items()
-                for way in places.values()
-                if way.origins
+                not set(way.origins) <= places.keys()
+                or any(
+                    other == name or other not in places or name in places[other].lines
+                    for other in way.lines
+                )
+                for places in self.ways.values()
+                for name, way in places.items()
             )
             or any(
                 g.town not in self.towns

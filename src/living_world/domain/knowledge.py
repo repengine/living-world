@@ -12,7 +12,7 @@ from .ways import Directions
 if TYPE_CHECKING:
     from .state import Event, World
 
-Channel = Literal["observation", "notice", "letter", "report", "account", "inference"]
+Channel = Literal["sight", "sound", "observation", "notice", "letter", "report", "account", "inference"]
 
 
 class Evidence(Record):
@@ -289,6 +289,26 @@ SIGNIFICANT = {
 
 
 def observe(w: World, e: Event, practice: str = "") -> None:
+    for part in e.observations:
+        for n in part.viewers:
+            seen = e.for_viewer(n)
+            if not seen:
+                raise Invalid("An observation needs its own view.")
+            p = w.people[n]
+            if p.last_observed < e.number:
+                p.last_observed = e.number
+                remember(
+                    p,
+                    seen.at,
+                    seen.number,
+                    seen.kind,
+                    seen.text,
+                    seen.actor,
+                    source=seen.actor,
+                    via=seen.channel,
+                    place=seen.town,
+                    site=seen.site,
+                )
     if practice:
         worker = w.people[e.actor]
         if e.actor not in e.audience or e.changes.get("hours", 0) >= 0:

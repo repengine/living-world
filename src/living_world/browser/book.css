@@ -447,10 +447,11 @@ select {
   font-size: 1.42rem;
 }
 .controls {
+  flex-wrap: wrap;
   margin: 0.75rem 0 0.6rem;
 }
-.controls label {
-  flex: 1;
+.controls > * {
+  flex: 1 1 8rem;
 }
 .controls select {
   background: var(--paper);

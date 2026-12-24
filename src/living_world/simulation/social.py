@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Evidence, learn, withdraw
+from ..domain.perception import Signal
 from ..domain.presence import at_service, can_address, free_listener, together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
@@ -35,7 +36,14 @@ def speak(w: World, t: Task, ask: Ask) -> None:
     check_pair(w, n, k)
     if t.participants != [k] or not t.words or k == w.player:
         raise Invalid("An exchange needs two available people and their own words.")
-    event = w.emit(n, "speech", f"{n} says to {k}, “{t.words}”", audience=[k, n], counterparty=k)
+    event = w.emit(
+        n,
+        "speech",
+        f"{n} says to {k}, “{t.words}”",
+        audience=[k, n],
+        counterparty=k,
+        signal=Signal(f"{n} spoke to {k}.", t.words, t.volume),
+    )
     answer = speech(w, k, n, t.words, ask, observed=t.observed_reply)
     reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
     react(w, k, n, "conversation", event)

@@ -1248,7 +1248,16 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         if k not in nearby(w):
             raise Invalid("Choose someone who can hear you.")
         start(
-            w, Task(actor=n, verb="speak", target=k, words=text, observed_reply=cmd.observed_reply), ask
+            w,
+            Task(
+                actor=n,
+                verb="speak",
+                target=k,
+                words=text,
+                volume=cmd.volume,
+                observed_reply=cmd.observed_reply,
+            ),
+            ask,
         )
     elif cmd.kind == "action":
         if low == "turn back" and n in w.travel:

@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..application.journal import Ledger
 from ..domain.inference import Unavailable
+from ..domain.perception import Volume
 from ..domain.state import DAY, Command, Conflict, H, Invalid, World, timestamp
 from ..settings.coast import opening
 from ..settings.layout import layouts
@@ -28,7 +29,11 @@ class Selection(TypedDict, total=False):
 PAGES = {"scene": "Scene", "notebook": "Notebook", "journal": "Journal", "branches": "Branches"}
 MODES = {
     "action": ("Act", "Describe what you try to do.", "What do you do?"),
-    "say": ("Speak", "Choose someone nearby. Write your own words.", "What do you say?"),
+    "say": (
+        "Speak",
+        "Quiet words stay between you. Other people may hear a normal voice or a call.",
+        "What do you say?",
+    ),
     "inquiry": ("Ask", "Look up what you can know from here.", "What do I carry?"),
     "wait": ("Wait", "Give a duration or a stopping point.", "2 hours"),
     "direction": ("Direction", "Establish a compatible detail about your own life.", "I intend to …"),
@@ -108,6 +113,23 @@ def _entry(w: World, story: int, rev: int, base: int, last: int, day: int | None
     )
 
 
+VOICE: dict[Volume, str] = {
+    "private": "Quietly",
+    "conversational": "Normal voice",
+    "projected": "Call out",
+}
+
+
+def _volume(fields: dict[str, str]) -> Volume:
+    if fields.get("kind") != "say":
+        return "private"
+    chosen = fields.get("volume", "private")
+    for value in VOICE:
+        if chosen == value:
+            return value
+    raise Invalid("Choose how loudly to speak.")
+
+
 def _compose(w: World, story: int, rev: int, draft: dict[str, str]) -> str:
     here = play.listeners(w)
     selected = draft.get("kind", "action")
@@ -120,6 +142,11 @@ def _compose(w: World, story: int, rev: int, draft: dict[str, str]) -> str:
     listener = ""
     if here:
         listener = f'<label id="recipient">Listener<select name="target"><option value="">Choose…</option>{_options(here, draft.get("target", ""))}</select></label>'
+        levels = "".join(
+            f'<option value="{value}"{" selected" if value == draft.get("volume", "private") else ""}>{label}</option>'
+            for value, label in VOICE.items()
+        )
+        listener += f'<div id="voice"><label for="volume">Voice</label><select id="volume" name="volume">{levels}</select></div>'
     return f"""<section class="composer" id="respond"><h2>Your turn</h2>
 {_form(story, rev)}<div class="controls"><label>Mode<select name="kind">{choices}</select></label>{listener}</div>
 <label for="words" class="sr">Your response</label>
@@ -129,7 +156,7 @@ placeholder="{escape(MODES[mode][2])}">{escape(draft.get("text", ""))}</textarea
 <button type="submit">Continue <span aria-hidden="true">→</span></button></div>
 </form>
 <details class="help"><summary>How can I respond?</summary>
-<p>Try “walk to the market”, “buy 1 food” or “work gather”. Name a neighbor to visit, or choose Speak and a listener to talk. An offer needs their consent.</p>
+<p>Try “walk to the market”, “buy 1 food” or “work gather”. Name a neighbor to visit, or choose Speak and a listener to talk. Someone who sees you together may still miss the words. An offer needs their consent.</p>
 <p>Ask about your family or what you owe. Direction can set an intention with “I intend to …”. To change the past, open Branches.</p>
 <p>Wait “until morning” or “2 hours”. A watch or urgent event can wake you early. Use “continue” to finish a wait.</p>
 <p>Ask “What changed?” for current warnings. Ask about grain, water or your roof for local evidence. Post “request 1 food”, answer “answer 1 food NAME” or decline with “refuse NAME”. A private request names the listener. Ask “shelter NAME” before trying “move NAME”. A host must offer a place first.</p>
@@ -515,7 +542,12 @@ def player(a: Ledger, line: str = "") -> FastAPI:
         command = (
             None
             if kind == "resume"
-            else Command(kind=kind, text=text, target=target if kind in {"action", "say"} else "")
+            else Command(
+                kind=kind,
+                text=text,
+                target=target if kind in {"action", "say"} else "",
+                volume=_volume(fields),
+            )
         )
         if "token" in fields and command is not None:
             a.run(branch, command, expected=expected, token=fields["token"])

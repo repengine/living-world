@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field
 
 from . import Invalid, Record
+from .perception import Boundary
 from .resources import RoomOffer
 
 
@@ -63,6 +64,7 @@ class Move(Record):
 
 
 class Way(Record):
+    lines: dict[str, Boundary] = {}
     surfaces: list[str] = []
     minutes: int = Field(default=15, ge=1, le=1440)
     origins: list[str] = []

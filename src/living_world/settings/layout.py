@@ -3,6 +3,7 @@
 from pydantic import TypeAdapter
 
 from ..domain import Invalid, Record
+from ..domain.perception import Reach
 from ..domain.state import DATA, World
 from ..domain.ways import Way
 
@@ -39,6 +40,7 @@ class District(Record):
 
 
 class Layout(Record):
+    reach: Reach
     label: str
     ways: dict[str, Way]
     towns: dict[str, District]

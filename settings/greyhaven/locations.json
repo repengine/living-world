@@ -1,6 +1,7 @@
 {
   "compact": {
     "label": "Central square",
+    "reach": {"recognition": 30, "conversation": 6, "call": 32},
     "ways": {
       "Square": {
         "directory": true
@@ -66,9 +67,13 @@
   },
   "districts": {
     "label": "Separate districts",
+    "reach": {"recognition": 30, "conversation": 6, "call": 32},
     "ways": {
       "Square": {
         "directory": true,
+        "lines": {
+          "Hall": {"metres": 6, "sight": false}
+        },
         "minutes": 9,
         "origins": [
           "Market",
@@ -81,6 +86,9 @@
           "sand"
         ],
         "directory": true,
+        "lines": {
+          "Inn": {"metres": 24}
+        },
         "minutes": 17,
         "origins": [
           "Market",

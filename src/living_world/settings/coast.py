@@ -22,6 +22,7 @@ def founding(
         at=day * DAY,
         seed=seed,
         layout=chart.label,
+        reach=chart.reach.model_copy(deep=True),
         towns=towns,
         rules=Rules.model_validate_json((ROOT / "rules/core.json").read_bytes()),
         treasury=dict.fromkeys(towns, 1250),

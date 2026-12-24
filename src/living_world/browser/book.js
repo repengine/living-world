@@ -2,12 +2,18 @@
 const words = document.getElementById("words");
 const mode = document.querySelector("select[name=kind]");
 const listener = document.querySelector("#recipient select");
+const voice = document.querySelector("#voice select");
 
 if (words && mode) {
   function sync() {
     const chosen = mode.selectedOptions[0];
     words.placeholder = chosen.dataset.hint;
     document.getElementById("hint").textContent = chosen.dataset.tip;
+    if (voice) {
+      voice.disabled = mode.value !== "say";
+      document.getElementById("voice").hidden = voice.disabled;
+      if (voice.disabled) voice.value = "private";
+    }
     if (listener) {
       listener.disabled = !["action", "say"].includes(mode.value);
       document.getElementById("recipient").hidden = listener.disabled;

@@ -2,13 +2,51 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
 
-from . import Invalid
+from pydantic import Field
+
+from . import Invalid, Record
 from .presence import asleep, present
 
 if TYPE_CHECKING:
     from .state import Event, World
+
+
+Volume = Literal["private", "conversational", "projected"]
+
+
+class Reach(Record):
+    """Maximum distances in metres under ordinary conditions in this setting."""
+
+    recognition: int = Field(ge=1)
+    conversation: int = Field(ge=1)
+    call: int = Field(ge=1)
+
+
+class Boundary(Record):
+    """Line of sight and sound between places, independent of the walking route."""
+
+    metres: int = Field(ge=1)
+    sight: bool = True
+    sound: bool = True
+
+
+@dataclass(frozen=True)
+class Signal:
+    """The public part of an action. Neither an agreement nor a private balance belongs here."""
+
+    visible: str
+    words: str = ""
+    volume: Volume = "private"
+
+
+class Observation(Record):
+    channel: Literal["sight", "sound"]
+    actor: str = ""
+    text: str
+    viewers: list[str]
 
 
 def witness(w: World, n: str, town: str, site: str = "") -> bool:
@@ -49,3 +87,44 @@ def encounter(w: World, event: Event, company: list[str] | None) -> list[str]:
         k for k in dict.fromkeys(named) if k in event.audience and witness(w, k, event.town, event.site)
     ]
     return participants if len(participants) > 1 else []
+
+
+def boundary(w: World, town: str, here: str, there: str) -> Boundary | None:
+    sites = w.ways.get(town, {})
+    if here not in sites or there not in sites:
+        return None
+    return sites[here].lines.get(there) or sites[there].lines.get(here)
+
+
+def _perceive(w: World, event: Event, there: str, signal: Signal) -> Observation | None:
+    near = event.site == there
+    line = None if near else boundary(w, event.town, event.site, there)
+    visible = near or bool(line and line.sight and line.metres <= w.reach.recognition)
+    hearing = w.reach.call if signal.volume == "projected" else w.reach.conversation
+    audible = near or bool(line and line.sound and line.metres <= hearing)
+    if signal.words and signal.volume != "private" and audible:
+        actor = event.actor if visible else ""
+        line_text = f"{actor or 'Someone'} said, “{signal.words}”"
+        return Observation(channel="sound", actor=actor, text=line_text, viewers=[])
+    if visible and signal.visible:
+        return Observation(channel="sight", actor=event.actor, text=signal.visible, viewers=[])
+    return None
+
+
+def observe(w: World, event: Event, signal: Signal) -> list[Observation]:
+    """Record only what escaped the exchange, once per observer at the time."""
+    if (
+        not event.site
+        or event.actor not in event.audience
+        or not witness(w, event.actor, event.town, event.site)
+    ):
+        return []
+    local: dict[str, Observation | None] = {}
+    for n, p in w.people.items():
+        if n in event.audience or not witness(w, n, event.town):
+            continue
+        if p.site not in local:
+            local[p.site] = _perceive(w, event, p.site, signal)
+        if view := local[p.site]:
+            view.viewers.append(n)
+    return [part for part in local.values() if part]

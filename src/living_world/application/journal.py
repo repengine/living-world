@@ -105,7 +105,7 @@ class Ledger(Library):
         db.execute("INSERT INTO bounds VALUES(?,?,?)", (line, rev, w.serial))
         first: dict[str, int] = {}
         for event in w.events:
-            for viewer in event.audience:
+            for viewer in event.viewers():
                 first.setdefault(viewer, event.number)
         db.executemany(
             "INSERT INTO witnesses VALUES(?,?,?,?)", ((line, rev, n, i) for n, i in first.items())
@@ -261,8 +261,11 @@ class Ledger(Library):
         rows = []
         for block in self._frames(line, before, viewer):
             for e in reversed(block.events()):
-                if (not viewer or viewer in e.audience) and (before is None or e.number < before):
-                    rows.append(e)
+                if before is not None and e.number >= before:
+                    continue
+                seen = e.for_viewer(viewer) if viewer else e
+                if seen:
+                    rows.append(seen)
                     if len(rows) >= limit:
                         return rows[::-1]
         return rows[::-1]
