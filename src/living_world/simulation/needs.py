@@ -1,5 +1,6 @@
 """Personal intake, shortfalls and the value of seeking supplies."""
 
+from ..domain.accounts import available, free_jar
 from ..domain.state import Need, World
 from . import households, prices, sources
 
@@ -25,6 +26,12 @@ def need(w: World, n: str) -> int:
         task = w.tasks.get(task.target)
     held = task.units if task and task.diner == n else 0
     return max(0, remaining(w, n) - held - w.people[n].inventory.get("food", 0))
+
+
+def shortage(w: World, n: str, item: str, quantity: int) -> int:
+    """How much of a desired supply this person cannot cover from their own hands."""
+    stock = free_jar(w, n) if item == "water" else available(w, n, item)
+    return max(0, quantity - stock)
 
 
 def drink_value(w: World, n: str) -> int:

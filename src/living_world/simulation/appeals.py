@@ -332,9 +332,9 @@ def request_help(w: World, *, submit: Submit) -> None:
         ):
             continue
         item = ""
-        if p.thirst and not w.economy.jar.get(n) and not needs.satisfied(w, n, "water"):
+        if p.thirst and needs.shortage(w, n, "water", 1) and not needs.satisfied(w, n, "water"):
             item = "water"
-        elif p.hunger >= 2 and p.inventory.get("food", 0) < 2 and not needs.satisfied(w, n, "food"):
+        elif p.hunger >= 2 and needs.shortage(w, n, "food", 2) and not needs.satisfied(w, n, "food"):
             item = "food"
         elif w.economy.tools.get(n):
             gear = w.economy.assets[w.economy.tools[n]]
@@ -342,7 +342,7 @@ def request_help(w: World, *, submit: Submit) -> None:
                 gear.owner == n
                 and tool_here(w, n, gear)
                 and gear.condition <= 1
-                and not p.inventory.get("parts", 0)
+                and needs.shortage(w, n, "parts", 1)
                 and not (
                     at_service(w, n, "market") and w.economy.stock[p.town + " market"].get("parts", 0)
                 )
@@ -432,7 +432,7 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
     src = w.emit(
         a.person,
         "unmet",
-        f"{a.person} still lacks {a.amount} {a.item}.",
+        f"{a.person} did not receive the remaining {a.amount} {a.item} requested.",
         audience=[k for k in a.witnesses if k == a.person or can_answer(w, a, k)],
         causes=[a.source, *a.causes],
     )

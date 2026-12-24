@@ -90,7 +90,19 @@ def extend(w: World, a: Appeal, t: Task) -> None:
     w.people[a.person].last_appeal = event
 
 
-def reconsider(w: World, a: Appeal, source: int, *, submit: Submit) -> None:
+def _shortfall(w: World, a: Appeal) -> int:
+    """The reason to ask again can disappear without settling an agreement."""
+    if a.representative:
+        c = access.active(w, a.person)
+        if a.item == "food" and c and c.carer == a.author and c.report:
+            return min(a.amount, c.report.missing)
+        return a.amount
+    if a.contingent and a.item == "food":
+        return min(a.amount, needs.need(w, a.person))
+    return needs.shortage(w, a.author, a.item, a.amount)
+
+
+def reconsider(w: World, a: Appeal, source: int, *, submit: Submit, missed: str = "") -> None:
     """Try a different trusted listener, never broadcast a private need."""
     n = a.author
     if (
@@ -108,17 +120,36 @@ def reconsider(w: World, a: Appeal, source: int, *, submit: Submit) -> None:
     expected = attendance.expected(w, a.person)
     if any(k in a.witnesses and parcel.item == a.item for k, parcel in expected.items()):
         return
-    peer = preferred(w, n, avoid=a.person, already=frozenset(a.witnesses))
+    waiting = next(
+        (
+            k
+            for k in a.pledged
+            if k != missed
+            and k not in a.refused
+            and k not in a.blocked
+            and k not in a.attempts
+            and can_address(w, n, k)
+        ),
+        "",
+    )
+    short = _shortfall(w, a)
+    peer = ""
+    if not short:
+        why = f"{n} sees no shortfall in {a.item} that calls for another request."
+    elif waiting:
+        why = f"{n} will wait for {waiting}, who still has time to bring {a.item}."
+    elif peer := preferred(w, n, avoid=a.person, already=frozenset(a.witnesses)):
+        why = f"{n} will ask {peer} about the outstanding {a.item}."
+    else:
+        why = f"{n} knows no other nearby contact to ask for {a.item} now."
     decision = w.emit(
         n,
         "help review",
-        f"{n} will ask {peer} about the outstanding {a.item}."
-        if peer
-        else f"{n} knows no other nearby contact to ask for {a.item} now.",
+        why,
         choice=peer,
         audience=[n],
         causes=[source, a.source],
-        changes={"outstanding": a.amount, "seconds left": a.due - w.at},
+        changes={"shortfall": short, "outstanding": a.amount, "seconds left": a.due - w.at},
     )
     a.causes.append(decision)
     if not peer:

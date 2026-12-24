@@ -233,7 +233,7 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
 
             a = w.appeals.get(n)
             if a and a.source < q.source and q.waiting_for in a.witnesses:
-                outreach.reconsider(w, a, q.source, submit=submit)
+                outreach.reconsider(w, a, q.source, submit=submit, missed=q.waiting_for)
             continue
         if q.topic == "trade":
             commerce.review(w, town, n, q.source, ask, submit=submit)
