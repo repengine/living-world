@@ -15,6 +15,7 @@ from ..domain.state import DATA, TOWNS, Invalid, Task, World
 from . import (
     commerce,
     dining,
+    equipment,
     freight,
     households,
     housing,
@@ -26,7 +27,7 @@ from . import (
     survival,
     water,
 )
-from .production import chart, equip
+from .production import chart
 from .production import trade as trade
 from .proposals import Submit
 from .water import water_options as water_options
@@ -100,7 +101,7 @@ def initialize(w: World) -> None:
         p.inventory["food"] = 3 + len(n) % 5
         p.coins = 3 + int(p.age >= 18) * (8 + sum(map(ord, n)) % 13)
         housing.register(w, n, p.town, p.home)
-        equip(w, n)
+        equipment.endow(w, n, specialty)
     for name, home in e.homes.items():
         _, members, style, rent, _venue = homes[name]
         home.delegate = members.split()[0]

@@ -10,7 +10,7 @@ from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
-from . import custody
+from . import custody, equipment
 from .mandates import authorized
 from .sources import withdraw as withdraw
 
@@ -34,33 +34,6 @@ _GROUPS: Final = {
 JOBS = {job: skill for skill, group in _GROUPS.items() for job in group.split(",")}
 EMPLOYED = frozenset({"guard", "service", "trade", "haul"})
 TASKS = frozenset(_GROUPS) | {"mine", "hearth", "gather", "service", "roast"}
-TOOLS = frozenset(
-    {
-        "till",
-        "fish",
-        "graze",
-        "forge",
-        "grind",
-        "bake",
-        "chop",
-        "build",
-        "mine",
-        "weave",
-        "guard",
-        "haul",
-    }
-)
-MATERIALS = {
-    "till": "plough",
-    "fish": "nets",
-    "grind": "millstone",
-    "chop": "axe",
-    "guard": "sword",
-    "haul": "cart",
-    "forge": "hammer",
-    "mine": "pick",
-    "weave": "loom",
-}
 # Trial feedstocks are consumed even if the sample proves useless.
 TRIALS = {
     "till": "grain",
@@ -169,28 +142,6 @@ def renew(w: World, town: str) -> None:
                 )
                 field.sown = field.growth = field.tended = 0
                 field.soil = max(25, field.soil - 3)
-
-
-def equip(w: World, n: str) -> None:
-    p = w.people[n]
-    skill = trade(p.work)
-    if skill not in TOOLS or n in w.economy.tools:
-        return
-    tool = MATERIALS.get(skill, "tools")
-    name = n + " " + tool
-    grade = 2 + p.skills.get(skill, 0)
-    life = 14 + grade * 4
-    # The opening includes existing, partly worn equipment.
-    w.economy.assets[name] = Asset(
-        town=p.town,
-        owner=n,
-        tool=tool,
-        maker=n,
-        quality=grade,
-        condition=6 + sum(map(ord, n)) % (life - 6),
-        original=life,
-    )
-    w.economy.tools[n] = name
 
 
 def potential(aptitude: int) -> int:
@@ -744,51 +695,14 @@ def plan(
     town = p.town
     if skill not in TASKS or skill == "home" or not can_work(w, n) or not authorized(w, n, skill):
         return None
-    station = e.tools.get(n, "")
-    tool = e.assets.get(station)
-    equipped = bool(
-        tool
-        and tool.condition
-        and not tool.depot
-        and tool.owner == n
-        and tool.town == town
-        and tool.tool == MATERIALS.get(skill, "tools")
-        and (trade(p.work) == skill or skill in MATERIALS)
-    )
     level = p.skills.get(skill, 0)
     rank = min(5, level + int(skill in e.methods.get(n, [])))
-    # A working mill and communal oven can outlast their specialist. Novices
-    # first learn by hand and must spend supplies to fit or refit shared tools.
-    workshop = town + " " + skill
-    price = {}
-    if (
-        not equipped
-        and skill in {"grind", "bake", "till"}
-        and rank >= 1
-        and account == town + " market"
-    ):
-        shared_tool = e.assets.get(workshop)
-        stock = projected if projected is not None else e.stock[account]
-        if shared_tool and shared_tool.condition and workshop not in e.occupied:
-            equipped = True
-        elif volunteer:
-            equipped = False
-        elif workshop in e.occupied:
-            return None
-        elif stock["parts"] >= 2 and stock["wood"] >= 2:
-            equipped = True
-            price = {"parts": 2, "wood": 2}
-        elif stock["wood"] >= 5:
-            equipped = True
-            price = {"wood": 5}
-        if equipped:
-            station = workshop
-            tool = shared_tool
-    if not equipped:
-        station = ""
-    if station and station in e.occupied:
+    kit = equipment.select(w, n, skill, rank, account, projected=projected, volunteer=volunteer)
+    if kit is None:
         return None
-    improvised = skill in TOOLS and not equipped
+    station, price, tool = kit
+    equipped = bool(station)
+    improvised = skill in e.equipment and not equipped
     hours = labor_cost(skill, rank, improvised)
     if p.labor < hours:
         return None
@@ -941,21 +855,7 @@ def workplace(w: World, b: Batch) -> bool:
         and not plot_for(w, n, b.plot, b.account)
     ):
         return False
-    if not b.station:
-        return True
-    asset = w.economy.assets.get(b.station)
-    shared = b.station == town + " " + b.skill
-    if b.price:
-        return shared and (not asset or not asset.condition and asset.source == b.equipment_source)
-    return bool(
-        asset
-        and asset.condition > 0
-        and not asset.depot
-        and asset.town == town
-        and asset.source == b.equipment_source
-        and asset.owner == (town if shared else n)
-        and (shared or w.economy.tools.get(n) == b.station)
-    )
+    return equipment.ready(w, b)
 
 
 def produce(
@@ -1019,7 +919,7 @@ def produce(
             town=town,
             site=p.site,
             owner=town,
-            tool=skill,
+            tool=e.equipment[skill].tool,
             maker=n,
             quality=rank,
             condition=life,
@@ -1054,7 +954,7 @@ def produce(
             increase(market.output, k, v)
     if price or improvised or skill != trade(p.work) or "straw" in inputs:
         increase(market.fallback, detail, 1)
-    experience = detail + (" by hand" if improvised else " with equipment")
+    experience = detail + (" by hand" if improvised else " with equipment" if equipped else "")
     if skill in {"till", "fish", "chop", "graze", "gather", "haul"}:
         experience += " in " + weather
     changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}

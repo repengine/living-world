@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import Invalid
-from .calendar import DAY
+from . import DAY, Invalid
 from .resources import Dates, StockDates
 
 if TYPE_CHECKING:

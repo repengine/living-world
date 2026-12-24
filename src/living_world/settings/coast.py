@@ -4,7 +4,7 @@ from pydantic import TypeAdapter
 
 from ..domain import ROOT, Rules
 from ..domain.development import Development
-from ..domain.resources import Storage
+from ..domain.resources import Equipment, Storage
 from ..domain.state import DATA, TOWNS, Concession, Person, Post, Survey, World
 from ..domain.traits import Aptitude, Traits
 from .layout import Layout, select
@@ -21,6 +21,9 @@ def founding(seed: int = 42, both: bool = True, *, layout: str | Layout = "compa
         rules=Rules.model_validate_json((ROOT / "rules/core.json").read_bytes()),
         treasury=dict.fromkeys(towns, 1250),
         weather=dict.fromkeys(towns, "fair"),
+    )
+    w.economy.equipment = TypeAdapter(dict[str, Equipment]).validate_json(
+        (DATA / "equipment.json").read_bytes(), strict=True
     )
     w.economy.storage = TypeAdapter(dict[str, Storage]).validate_json(
         (DATA / "preservation.json").read_bytes(), strict=True

@@ -1,0 +1,14 @@
+{
+  "till": {"tool": "plough", "shared": true},
+  "fish": {"tool": "nets"},
+  "graze": {"tool": "herding gear", "label": "tools"},
+  "grind": {"tool": "millstone", "shared": true},
+  "bake": {"tool": "baking tools", "label": "tools", "shared": true},
+  "chop": {"tool": "axe"},
+  "build": {"tool": "carpentry tools", "label": "tools"},
+  "guard": {"tool": "sword"},
+  "haul": {"tool": "cart"},
+  "forge": {"tool": "hammer"},
+  "mine": {"tool": "pick"},
+  "weave": {"tool": "loom"}
+}

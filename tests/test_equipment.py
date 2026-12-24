@@ -9,7 +9,7 @@ from living_world.domain import accounts
 from living_world.domain.state import Command, H, Invalid, Task
 from living_world.research.interventions import readiness
 from living_world.settings.coast import opening
-from living_world.simulation import clock, play
+from living_world.simulation import clock, kin, play, production
 
 
 @pytest.mark.parametrize("ordered", [False, True])
@@ -146,3 +146,64 @@ def test_passage_across_either_boundary_includes_all_carried_equipment(
     else:
         assert after.people[who].away and name not in play.inquiry(after, "my tools")
     assert Ledger(tmp_path).replay("pack") == rev
+
+
+@pytest.mark.parametrize(
+    ("actor", "old_skill", "new_job", "new_skill"),
+    [("Dain", "bake", "shipwright", "build"), ("Bess", "build", "cook", "bake")],
+)
+def test_a_new_job_does_not_refit_the_same_tools(
+    actor: str, old_skill: str, new_job: str, new_skill: str
+) -> None:
+    w = opening()
+    p = w.people[actor]
+    p.work = new_job
+    accounts.endow(w, actor, 0, {"wood": 2, "flour": 5, "fuel": 2})
+    quoted = production.plan(w, actor, new_skill, actor)
+    assert quoted and quoted.improvised and not quoted.station
+    job = Task(actor=actor, verb="work", work_for="private", item=old_skill)
+    clock.begin(w, job)
+    key = w.economy.tools[actor]
+    tool = w.economy.assets[key]
+    prior = tool.condition
+    assert job.batch and job.batch.station == key and not job.batch.improvised
+    assert w.economy.occupied[key] == actor
+    clock.advance(w, job.due)
+    assert tool.condition == prior - 1 and any(
+        e.actor == actor and e.skill == old_skill and e.kind == "work" for e in w.events
+    )
+    w.check()
+
+
+def test_inheriting_a_second_tool_does_not_bypass_custody_or_replace_the_first() -> None:
+    w = opening()
+    n, donor = "Bess", "Dain"
+    old = w.economy.tools[n]
+    key = w.economy.tools[donor]
+    kin.bequeath(w, donor, n)
+    w.people[donor].site = "Market"
+    kin.death(w, donor, "illness")
+    tool = w.economy.assets[key]
+    assert tool.owner == n and tool.depot
+    accounts.endow(w, n, 0, {"flour": 4, "fuel": 2, "wood": 2})
+    early = production.plan(w, n, "bake", n)
+    assert early and not early.station
+    for verb, item in [("move", "Market"), ("collect", "")]:
+        clock.begin(w, Task(actor=n, verb=verb, item=item))
+        clock.advance(w, w.tasks[n].due)
+    late = production.plan(w, n, "bake", n)
+    original = production.plan(w, n, "build", n)
+    assert not tool.depot and late and late.station == key and late.hours < early.hours
+    assert original and original.station == old and w.economy.tools[n] == old
+    with pytest.raises(Invalid, match="water"):
+        clock.begin(w, Task(actor=n, verb="work", item="bake", work_for="private"))
+    clock.begin(w, Task(actor=n, verb="move", item="Square"))
+    clock.advance(w, w.tasks[n].due)
+    # The inherited tool has to remain usable through completion.
+    clock.begin(w, Task(actor=n, verb="work", item="bake", work_for="private"))
+    before = accounts.possessed(w, n)
+    tool.tool = w.economy.assets[old].tool
+    clock.advance(w, w.tasks[n].due)
+    assert accounts.possessed(w, n) == before and key not in w.economy.occupied
+    assert any(e.actor == n and "equipment" in e.text and e.kind == "blocked" for e in w.events)
+    w.check()

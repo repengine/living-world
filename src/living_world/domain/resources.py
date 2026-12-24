@@ -113,6 +113,14 @@ class Field(Record):
     previous: int = 0
 
 
+class Equipment(Record):
+    """The kind of fitted equipment a method can use. A label only identifies an opening asset."""
+
+    tool: str
+    label: str = ""
+    shared: bool = False
+
+
 class Asset(Record):
     site: str = ""  # Fixed equipment
     depot: str = ""  # Portable equipment awaiting collection
@@ -523,6 +531,7 @@ class Economy(Record):
     consumed: dict[str, int] = {}
     spoiled: dict[str, int] = {}
     storage: dict[str, Storage] = {}
+    equipment: dict[str, Equipment] = {}
     dates: StockDates = {}
     land: dict[str, Territory] = {}
     fields: dict[str, Field] = {}

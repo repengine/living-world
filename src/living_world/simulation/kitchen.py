@@ -4,7 +4,7 @@ from ..domain import lots
 from ..domain.presence import tool_here
 from ..domain.resources import Batch, KitchenStep
 from ..domain.state import DAY, H, Invalid, Person, World
-from . import carriage, directions, geography, itineraries, production, shifts
+from . import carriage, directions, equipment, geography, itineraries, production, shifts
 
 
 def schedule(
@@ -93,15 +93,16 @@ def coverage(
     for index, person in enumerate(ordered):
         hours = min(person.labor, max(0, deadline - w.at) // H)
         role = production.trade(person.work)
-        tool = e.assets.get(e.tools.get(person.name, ""))
+        station = equipment.personal(w, person.name, "grind")
+        tool = e.assets.get(station)
         usable = bool(
             tool
             and tool.owner == person.name
             and tool_here(w, person.name, tool)
             and tool.condition
-            and e.tools[person.name] not in occupied
+            and station not in occupied
         )
-        millers += int(hours >= production.labor_cost("grind", 0, not (usable and role == "grind")))
+        millers += int(hours >= production.labor_cost("grind", 0, not usable))
         cooks += int(hours >= production.labor_cost("hearth", 0, False))
         if not remaining or not (stock["fuel"] or stock.get("straw", 0) >= 2) or not hours:
             continue
