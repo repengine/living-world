@@ -322,5 +322,5 @@ An intention to seek work or provisions ends in a new decision at the
 market. The price and hiring authority may have changed. A refusal or an
 empty market can still cost the time spent getting there. An occupied
 resident can defer a missed collection until the competing activity is
-due. Finishing the appointment wakes another review, subject to actual
+due. Finishing the appointment, including a combat exchange, wakes another review, subject to actual
 availability, authority, time left and current need.

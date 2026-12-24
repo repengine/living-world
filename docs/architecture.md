@@ -81,7 +81,7 @@ occupies a person for one leg or activity at a time. The water rounds
 exercise travel to a remote source and delivery back to the household.
 [Visits](../src/living_world/simulation/visits.py) calls a new local
 review at the end of the trip to work or shop. A recorded deferral can
-trigger another review after competing work finishes. Remote production,
+trigger another review after competing work and combat resolve. Any new deadline must be in the future. Remote production,
 authority and supply routes still need wider exercise. The recipient's role governs consent
 even when player control changes during the handoff. The loss of an
 optional participant leaves the rest of a round intact.

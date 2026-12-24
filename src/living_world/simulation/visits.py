@@ -109,7 +109,7 @@ def defer(w: World, person: str, topic: Literal["drink", "food"]) -> None:
     if actor not in w.tasks or any(q.person == person and q.topic == topic for q in w.revisit):
         return
     t = w.tasks[actor]
-    if t.due >= (w.day + 1) * DAY:
+    if not w.at < t.due < (w.day + 1) * DAY:
         return
     source = w.emit(
         actor,
@@ -134,7 +134,7 @@ def reconsider(w: World) -> None:
         n, k = q.person, q.actor
         p = w.people[n]
         town = p.town
-        if k in w.tasks and w.tasks[k].due < (w.day + 1) * DAY:
+        if k in w.tasks and w.at < w.tasks[k].due < (w.day + 1) * DAY:
             q.due = w.tasks[k].due
             continue
         w.revisit.remove(q)

@@ -1228,3 +1228,9 @@ people became free at the same instant. Reopening their claims together
 restored the shared trip and respected the scarce-supply control. The
 twelve focused checks passed. Market visits establish local work and
 personal purchases. Transporting a commission across sites remains open.
+
+At 3ba4840 five conflict histories failed in make ci. A review could
+requeue itself for the same instant as an unfinished confrontation.
+Scheduling the review after exchanges and requiring future deadlines
+passed all 22 conflict and power controls, including direct and player
+histories. The other CI results are recorded separately.

@@ -594,10 +594,6 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for o in list(w.orders):
             if o.due == at:
                 _start_order(w, o, ask)
-        if w.revisit:
-            from .visits import reconsider
-
-            reconsider(w)
         for a in list(w.appeals.values()):
             if a.due == at:
                 appeals.settle(w, a)
@@ -610,6 +606,10 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 politics.statements(w, case, ask)
         if c.army and c.army.due == at:
             politics.combat(w, c.army)
+        if w.revisit:
+            from .visits import reconsider
+
+            reconsider(w)
         if at == midnight:
             _day(w, ask)
             survival.marker(w)
