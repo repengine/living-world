@@ -108,9 +108,14 @@ def test_a_later_lesson_is_not_another_hour_for_the_same_request(interrupt: bool
     clock.advance(w, DAY + H)
     link = w.people["Kit"].mentorship
     assert link and link.teacher == "Iona" and link.skill == "repair"
-    if "Iona" in w.tasks:
-        clock.advance(w, w.tasks["Iona"].due)
-    # A second opportunity to ask. Both people choose again.
+    # A supervision appointment can end before the pupil wakes. The
+    # teacher may then eat, rest or meet a dependent before work.
+    pair = {"Iona", "Kit"}
+    while busy := pair.intersection(w.tasks):
+        due = max(w.tasks[k].due for k in busy)
+        assert w.at < due < DAY + 6 * H
+        clock.advance(w, due)
+    # This supplies a second opportunity. Both people choose again.
     instruction.consider(w, "Kit", submit=clock.begin)
     assert w.tasks["Iona"].verb == "teach"
     end = w.tasks["Iona"].due
