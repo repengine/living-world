@@ -91,7 +91,7 @@ def speak(w: World, t: Task, ask: Ask) -> None:
         audience=[k, n],
         causes=[event],
         counterparty=n,
-        skill=described_work(w.people[k], n, answer),
+        skill=described_work(w.people[k], n, answer, w.at),
     )
     if memory and answer == memory.account():
         record_account(w.people[k], n, memory, reply)

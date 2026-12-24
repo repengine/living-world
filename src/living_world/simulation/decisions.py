@@ -14,7 +14,7 @@ from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
 from ..domain.presence import at_home, at_service, can_address, witness
-from ..domain.recollection import Recollection, reconstruct, shared_memory, situation
+from ..domain.recollection import Recollection, last_visit, reconstruct, shared_memory, situation
 from ..domain.state import Person, World, timestamp
 from . import notices, prices
 
@@ -328,18 +328,21 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
 WORK = frozenset({"work", "job", "occupation", "profession", "livelihood"})
 
 
-def _work_account(p: Person, speaker: str) -> tuple[str, str]:
+def _work_account(p: Person, speaker: str, at: int | None) -> tuple[str, str]:
     """A title can stay the same while the work itself changes."""
     article = "an" if p.work[:1].lower() in "aeiou" else "a"
     line = f"I’m {article} {p.work}."
-    meeting = next((m for m in p.episodes.get(speaker, ()) if m.shared), None)
+    from .production import trade
+
+    meeting = last_visit(p.episodes.get(speaker, ()), before=at)
+    usual = trade(p.work)
     known = p.bonds.get(speaker)
     if not meeting or not known or known.trust <= known.resentment:
         return line, ""
     since = meeting.event
     mastery = p.development.active("mastery")
     relevant = max(
-        (skill for skill, work in p.practice.items() if work.first > since),
+        (skill for skill, work in p.practice.items() if skill != usual and work.first > since),
         key=lambda s: (
             bool(mastery and mastery.subject == s),
             p.practice[s].count,
@@ -358,15 +361,15 @@ def _work_account(p: Person, speaker: str) -> tuple[str, str]:
     return line + more, relevant
 
 
-def work_story(p: Person, speaker: str) -> str:
-    return _work_account(p, speaker)[0]
+def work_story(p: Person, speaker: str, *, at: int | None = None) -> str:
+    return _work_account(p, speaker, at)[0]
 
 
-def described_work(p: Person, speaker: str, answer: str) -> str:
+def described_work(p: Person, speaker: str, answer: str, at: int) -> str:
     """Attribute only a statement actually made. It is not a credential."""
     from .production import trade
 
-    stated, detail = _work_account(p, speaker)
+    stated, detail = _work_account(p, speaker, at)
     if stated != answer:
         return ""
     skill = detail or trade(p.work)
@@ -404,7 +407,7 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
                 if len(lines) == 3:
                     break
     elif topic.intersection(WORK):
-        lines.append(work_story(p, speaker))
+        lines.append(work_story(p, speaker, at=w.at))
         if p.mentorship:
             lines.append(f"I’ve studied {p.mentorship.skill} with {p.mentorship.teacher}.")
     else:
@@ -504,7 +507,7 @@ def speech(
     else:
         topic = set(re.findall(r"[a-z]+", words.casefold()))
         line = memory or (
-            work_story(p, speaker) if topic.intersection(WORK) else "What brings you here?"
+            work_story(p, speaker, at=w.at) if topic.intersection(WORK) else "What brings you here?"
         )
         if any(s.casefold() in line.casefold() for s in p.protected):
             line = "I would rather keep that to myself."

@@ -85,8 +85,13 @@ def test_a_persons_work_and_their_memory_of_a_visitor_survive_a_season(tmp_path:
 
     assert db.replay(line, observe_events=collect) == rev
     performance = actions[shifts.first]
-    assert performance.resolution and performance.resolution.completed and performance.skill == learned
-    decision = actions[performance.resolution.decision]
+    receipt = next(
+        e.resolution
+        for e in actions.values()
+        if e.resolution and performance.number in e.resolution.results
+    )
+    assert receipt.completed and performance.skill == learned and receipt.elapsed > 0
+    decision = actions[receipt.decision]
     assert decision.choice.removeprefix("own ") == learned and len(decision.changes) > 1
     assert decision.number > departed.serial and performance.changes["hours"] < 0
     assert (

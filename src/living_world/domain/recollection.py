@@ -152,11 +152,24 @@ def recall(
     return list(islice(_distinct(ranked), limit))
 
 
+def last_visit(entries: Iterable[History], *, before: int | None = None) -> History | None:
+    """Only a shared encounter counts. Several exchanges on the day of return form one visit."""
+    return max(
+        (x for x in entries if x.shared and (before is None or x.at // DAY < before // DAY)),
+        key=lambda x: x.event,
+        default=None,
+    )
+
+
 def compact(p: Person, entries: list[History]) -> list[History]:
     """Keep a first meeting, the last exchanges, unresolved harm and diverse turning points."""
     if len(entries) <= 6:
         return entries
     keep = {entries[0].event, entries[-1].event, entries[-2].event}
+    if latest := last_visit(entries):
+        keep.add(latest.event)
+        if earlier := last_visit(entries, before=latest.at):
+            keep.add(earlier.event)
     if (concern := p.concerns.get(entries[-1].other)) and not concern.settled:
         keep.update(x.event for x in entries if x.event == concern.event)
     ranked = sorted(
