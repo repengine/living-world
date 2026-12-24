@@ -41,6 +41,17 @@ def related(w: World, x: str, y: str) -> bool:
 
 def _valid_mail(w: World, m: Notice) -> bool:
     """Check the address, original deadline and chain of sealed forwarding legs."""
+    if m.account:
+        sender = w.people.get(m.subject)
+        if (
+            not sender
+            or m.kind != "letter"
+            or m.reply_to
+            or m.text != m.account.describe(m.subject)
+            or m.account.subject not in w.people
+            or sender.sent_account(m.recipient, m.source) != m.account
+        ):
+            return False
     if m.at_desk is not None and (
         m.kind not in {"letter", "returned"} or not m.sent <= m.at_desk <= w.at
     ):

@@ -434,7 +434,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task,
             "  ", " "
         ).replace(" .", "."),
         until=t.due,
-        causes=[t.cause, t.decision, t.agreement, t.collected],
+        causes=[t.cause, t.decision, t.agreement, t.citation, t.collected],
         engagement=t.engagement(),
         audience=[n, *t.participants],
     )

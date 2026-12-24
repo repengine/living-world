@@ -12,7 +12,7 @@ from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import biography, concealment, postage
+from . import biography, concealment, postage, testimony
 
 
 def parse_letter(w: World, text: str, listener: str) -> Task | None:
@@ -75,6 +75,12 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
         t.holds = demand
     if t.holds != demand or not t.item.strip() or len(t.item) > 500:
         raise Invalid("A written message takes a free hour and one coin.")
+    if t.citation:
+        account = testimony.reference(w, t)
+        if testimony.prepare(w, t, account).describe(n) != t.item:
+            raise Invalid("The statement no longer matches the account.")
+    elif t.assertion:
+        raise Invalid("No source for a written report.")
     if t.agreement and (
         p.awaiting.get(k) != t.agreement
         if starting
@@ -88,6 +94,7 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
 def post(w: World, t: Task) -> None:
     n, k = t.actor, t.target
     p = w.people[n]
+    account = testimony.reference(w, t) if t.citation else None
     destination = t.proof
     postage.pay(w, n)
     p.labor -= 1
@@ -98,7 +105,7 @@ def post(w: World, t: Task) -> None:
         "letter sent",
         text,
         until=due,
-        causes=[t.agreement],
+        causes=[t.agreement, t.citation, account.passed.get(k, 0) if account else 0],
         changes={"coins": -postage.fee(), "hours": -1},
         channel="letter",
         counterparty=k,
@@ -106,7 +113,8 @@ def post(w: World, t: Task) -> None:
     _file(w, n, k, event, "letter sent", text)
     if t.agreement and p.awaiting.get(k) == t.agreement:
         del p.awaiting[k]
-    if not t.agreement:
+    packet = testimony.send(w, t, account, testimony.prepare(w, t, account), event) if account else None
+    if not t.agreement and not packet:
         development.attempted(w, n, event)
     w.society.notices.append(
         Notice(
@@ -121,6 +129,7 @@ def post(w: World, t: Task) -> None:
             kind="letter",
             text=t.item,
             reply_to=t.agreement,
+            account=packet,
         )
     )
 
@@ -187,7 +196,13 @@ def intercept(w: World, t: Task) -> None:
         ),
         changes={} if identified else {"hours": -1},
     )
-    _file(w, n, m.subject, event, "letter intercepted", w.events[-1].text)
+    _read(w, n, m, event, "letter intercepted", w.events[-1].text)
+
+
+def _read(w: World, n: str, m: Notice, event: int, kind: str, text: str) -> None:
+    _file(w, n, m.subject, event, kind, text)
+    if m.account:
+        testimony.receive(w, m.subject, n, m.account, event, sent=m.source, posted=m.posted)
 
 
 def _return(w: World, m: Notice) -> None:
@@ -277,7 +292,7 @@ def deliver(w: World) -> None:
                 urgent=True,
                 counterparty=m.subject,
             )
-            _file(w, k, m.subject, event, "letter received", text)
+            _read(w, k, m, event, "letter received", text)
             p.addresses[m.subject] = m.town
             p.contacts[m.subject] = w.day
             learn(
@@ -296,7 +311,7 @@ def deliver(w: World) -> None:
             )
             if m.reply_to:
                 development.progress(w, k, "companionship", m.subject, event, 1, "A reply reached me.")
-            if not m.reply_to:
+            if not m.reply_to and not m.account:
                 p.awaiting[m.subject] = event
             if p.focus:
                 p.focus.next_review = w.day

@@ -402,6 +402,7 @@ class Task(Record):
     actor: str
     verb: str
     assertion: Assertion | None = None
+    citation: int = Field(default=0, ge=0)
     words: str = Field(default="", max_length=3000)
     volume: perception.Volume = "private"
     observed_reply: bool = False
@@ -845,7 +846,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 121
+    version: int = 122
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

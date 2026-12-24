@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from ..domain import Record
+from .claims import Dispatch
 from .claims import bounded as bounded
 from .knowledge import History as History
 from .knowledge import Memory
@@ -239,6 +240,7 @@ class Notice(Record):
     address: str = ""
     expires: int = 0
     reply_to: int = 0
+    account: Dispatch | None = None
     shipment: int = 0
     pickup: Pickup | None = None
     attempted: list[str] = []

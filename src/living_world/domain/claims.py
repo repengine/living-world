@@ -16,7 +16,7 @@ class Assertion(Record):
     """The speaker's instruction. The listener receives only the public position."""
 
     issue: str = Field(min_length=1, max_length=48, pattern=r"^[a-z]+(?: [a-z]+)*$")
-    intent: Literal["state", "invent", "admit"] = "state"
+    intent: Literal["state", "invent", "admit", "withdraw"] = "state"
 
 
 class Occasion(Record):
@@ -65,31 +65,100 @@ class Relay(Record):
     via: Channel
     confidence: int = Field(ge=0, le=100)
 
+    sent: int = 0
+    posted: int = 0
 
-class Evidence(Record):
-    """A personal source, not access to the event or to the teller's intentions."""
+    def check(self) -> None:
+        if self.via == "letter":
+            if not 0 < self.sent < self.event or not 0 <= self.posted < self.at:
+                raise Invalid("Missing postmark for a written account.")
+        elif self.sent or self.posted:
+            raise Invalid("Unexpected postmark.")
 
-    event: int
+
+def verify_route(path: list[Relay], origin: int, listener: str, event: int, at: int) -> None:
+    if not path:
+        return
+    if (
+        path[-1].event != event
+        or path[-1].listener != listener
+        or path[0].event < origin
+        or path[-1].at > at
+        or any(
+            a.event >= (b.sent or b.event)
+            or a.at > (b.posted if b.sent else b.at)
+            or a.listener != b.speaker
+            for a, b in zip(path, path[1:], strict=False)
+        )
+    ):
+        raise Invalid("Broken chain of testimony")
+    for step in path:
+        step.check()
+
+
+class Claim(Record):
+    """The attributable part of a view that can pass between people."""
+
     origin: int
-    at: int
-    author: str
-    via: Channel
-    statement: str
     confidence: int = Field(ge=0, le=100)
     supports: bool = True
-    withdrawn: int = 0
-    route: list[Relay] = []
-    correction: list[Relay] = []
     basis: int = 0
     occasion: Occasion | None = None
     tentative: bool = False
     subject: str = ""
     kind: str = ""
+    route: list[Relay] = []
+
+
+class Dispatch(Claim):
+    """A snapshot of what the sender communicated, before any listener interprets it."""
+
+    amendment: Literal["", "withdrawn", "retracted", "admitted"] = ""
+
+    def describe(self, speaker: str) -> str:
+        if self.amendment:
+            action = {
+                "admitted": "admitted inventing",
+                "retracted": "withdrew",
+                "withdrawn": "reported the withdrawal of",
+            }[self.amendment]
+            return f"{speaker} {action} the claim of {self.kind} by {self.subject}."
+        position = "suspects" if self.tentative else "reported" if self.supports else "disputed"
+        incident = self.occasion.describe() if self.occasion else self.kind
+        text = f"{speaker} {position} {self.subject} in connection with {incident}."
+        if self.route:
+            text += f" The account came from {self.route[0].speaker}."
+        return text
+
+
+class Evidence(Claim):
+    """A personal source, not access to the event or to the teller's intentions."""
+
+    event: int
+    at: int
+    author: str
+    via: Channel
+    statement: str
+    withdrawn: int = 0
+    correction: list[Relay] = []
     transferable: bool = False
     invented: bool = False
     admitted: bool = False
     passed: dict[str, int] = {}
     updated: dict[str, int] = {}
+
+    def dispatch(self, listener: str, *, own: bool, revising: bool, admit: bool = False) -> Dispatch:
+        """Detach what was said so a future change of mind cannot change a letter."""
+        data = self.model_dump(include=set(Claim.model_fields))
+        data["route"] = self.correction if revising else self.route
+        if revising:
+            data["amendment"] = (
+                ("admitted" if admit or self.admitted else "retracted") if own else "withdrawn"
+            )
+        if self.via in {"observation", "sight", "sound"} and listener in self.passed:
+            # Two eyewitnesses may report one act independently.
+            data.update(origin=self.passed[listener], basis=self.event)
+        return Dispatch.model_validate(data).model_copy(deep=True)
 
     @property
     def reference(self) -> int:
@@ -135,19 +204,8 @@ class Evidence(Record):
         ):
             raise Invalid("Broken transmission history")
         for path, end in ((self.route, self.event), (self.correction, self.withdrawn)):
-            if not path:
-                continue
-            if (
-                path[-1].event != end
-                or path[-1].listener != n
-                or path[0].event < self.origin
-                or path[-1].at > at
-                or path[0].speaker != self.claimant
-                or any(
-                    a.event >= b.event or a.at > b.at or a.listener != b.speaker
-                    for a, b in zip(path, path[1:], strict=False)
-                )
-            ):
+            verify_route(path, self.origin, n, end, at)
+            if path and path[0].speaker != self.claimant:
                 raise Invalid("Broken chain of testimony")
         if self.route:
             last = self.route[-1]
@@ -248,6 +306,7 @@ def bounded(value: int) -> int:
 class Understanding(Record):
     beliefs: dict[str, Belief] = {}
     assertions: dict[int, Evidence] = {}
+    withdrawals: dict[int, Dispatch] = {}
     unknown: dict[int, Unknown] = {}
     reputation: dict[str, int] = {}
     firsthand: dict[str, int] = {}
@@ -261,6 +320,13 @@ class Understanding(Record):
     @property
     def gossip(self) -> list[Evidence]:
         return list(self.reports.values())[-8:]
+
+    def sent_account(self, listener: str, sent: int) -> Dispatch | None:
+        for e in self.reports.values():
+            amendment = e.updated.get(listener) == sent
+            if amendment or e.passed.get(listener) == sent:
+                return e.dispatch(listener, own=e.origin in self.assertions, revising=amendment)
+        return None
 
     def appraise(self, subject: str, direct: int = 0) -> None:
         """A correction must commute with subsequent experience, even at a bound."""
@@ -334,6 +400,15 @@ class Understanding(Record):
                     or inferred.withdrawn != matter.revised
                 ):
                     raise Invalid("Missing source of an identification.")
+        for origin, account in self.withdrawals.items():
+            if (
+                not account.amendment
+                or not account.route
+                or not 0 < origin == account.origin <= account.route[-1].event <= serial
+                or origin in self.reports
+            ):
+                raise Invalid("Broken record of an early withdrawal.")
+            verify_route(account.route, origin, n, account.route[-1].event, at)
         for key, e in self.assertions.items():
             if key != e.origin or e.author != n or e.route or not e.transferable:
                 raise Invalid("Broken transmission history")
