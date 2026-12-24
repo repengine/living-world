@@ -7,6 +7,7 @@ import re
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
+from ..domain.presence import together
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
@@ -41,7 +42,7 @@ def address(w: World, n: str, k: str) -> str:
     p = w.people[n]
     if not k or k == n or k not in w.people:
         raise Invalid("Choose one recipient.")
-    if kin.near(w, n, k):
+    if together(w, n, k):
         return p.town
     if k in p.addresses:
         return p.addresses[k]

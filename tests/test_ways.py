@@ -89,17 +89,19 @@ def test_roof_actually_reopens_spare_rooms_and_uses_a_real_board(tmp_path: Path)
     db = Ledger(tmp_path)
     w = house()
     db.start("room", w)
-    for text in ("walk to Inn", "ask to repair the leaking inn roof", "buy boards"):
+    for text in ("ask to repair the leaking inn roof", "buy boards", "walk to Inn"):
         rev, w = db.run("room", Command(kind="action", text=text))
     assert "spare rooms are closed" in play.scene(w)
     assert any("patching" in x for x in play.notebook(w)["Local routes"])
     control = w.model_copy(deep=True)
+    do(control, "walk to Square")
     do(control, "shelter Fara")
     assert any(e.kind == "lodging unavailable" for e in control.events)
     paid = w.at
     rev, w = db.run("room", Command(kind="action", text="patch the leaking inn roof using boards"))
     assert w.at == paid + 2 * H and w.economy.assets["Inn chambers roof"].condition > 0
     assert "rain out" in play.scene(w) and w.people["Ewan"].inventory["boards"] == 0
+    db.run("room", Command(kind="action", text="walk to Square"))
     rev, w = db.run("room", Command(kind="action", text="shelter Fara"))
     assert w.society.lodging["Ewan"].home == "Inn chambers" and w.society.lodging["Ewan"].consent
     assert Ledger(tmp_path).replay("room") == rev
@@ -114,6 +116,10 @@ def test_no_repairs_on_someone_elses_roof_after_withdrawal() -> None:
     with pytest.raises(Invalid, match="permission"):
         do(w, "repair the inn roof")
     do(w, "ask to repair the inn roof")
+    assert not w.permits  # owner is in the square
+    do(w, "go to Square")
+    do(w, "ask to repair the inn roof")
+    do(w, "go to Inn")
     p = w.people["Ewan"]
     before = p.labor
     clock.begin(w, play.parse(w, "patch the inn roof", "", disabled))

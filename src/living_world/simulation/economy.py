@@ -224,7 +224,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
         exchange.pay_old_claims(w)
         for label, members in groups.items():
             provision.house(w, label, e.homes[label], members)
-    exchange.defaults(w)
     for town, residents in by_town.items():
         m = e.markets[town]
         stock = e.stock[town + " market"]
@@ -308,12 +307,13 @@ def perform(
     if verb == "eat":
         provision.eat(w, n, units)
         return True
+    if verb in exchange.PARTIES:
+        exchange.counterpart(w, n, verb, item, target, units)
+        return True
     if not can_work(w, n):
         raise Invalid("No available working time")
     if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
         water.perform(w, n, verb, item, target, units)
-    elif verb in exchange.PARTIES:
-        exchange.counterpart(w, n, verb, item, target, units)
     elif verb == "work":
         skill = item or trade(p.work)
         if skill not in production.TASKS or units != 1:

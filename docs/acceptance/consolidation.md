@@ -568,3 +568,39 @@ at the same instant as apprenticeship 1793 versus an hour in play. Taking
 control changes the mentor decision. The three branches replayed. The
 study tool still called Giles's document unverified and Alys's experiment
 attempted. These are counterexamples. No acceptance change or longer run.
+
+### Phase 3 reopened — proposals, occupation and receipts after 314dc74
+
+[Caller inventory](../execution.md) covers personal choices, household and
+civic paths, employment, orders, local proposals and study attribution.
+Additional bypasses included grain orders, theft, denunciation, petitions,
+donations, naming a successor and writing a will. They now submit activities.
+Private interest and career advocacy remain distinct problems.
+
+Offline rules v3, E2 format 14. New seed 42 comparisons on both settlements
+through day 11 found 900 seconds to inspect the tenancy survey, 60 to hand
+over 15 coins and 3,600 for instruction. These match both resident commands
+and standing instructions measured from their starts. Short exchanges use
+time without taking an hour of heavy labor. The latter cost applies to
+both teacher and learner. Kit considered asking Ewan, asking Iona and
+keeping the time free. Iona separately chose to help. Kit stayed a deckhand.
+The previous seasonal test had depended on assignment changing Kit's trade
+and causing abandonment. On this build Kit instead continued fishing and
+fulfilled the aim with evidence. Phase 6 must re-evaluate the actual options
+behind continuing and abandoning a pursuit.
+
+Re-entered a second before each outcome and replayed the branches. Exercised
+a second lesson, custody interruption, changed document custody, unavailable
+creditor at maturity, payment pause, death and separated sites. On seed 41,
+Kit at the Keep cannot hand Bess food or get an instant reply until reunion.
+The two roof fixtures obtained permission in conversation with the owner
+before returning to work. Recheck the ability to find people in phase 5.
+
+The completed document and trial now carry physical receipts. Learning,
+fulfillment and the result of a trial are separate. A warning stopped a
+registered delayed purchase before its delivery, revealing a measurement
+limited to the first command frame. The branch study now checks later frames
+for that exact attempt. All 39 execution and measurement tests passed.
+The first run exposed a test comparing unrelated branches by event number
+after viewpoint entry. It now checks absence of performance in that branch.
+No matched benefit claim. The other routes in the inventory remain open.

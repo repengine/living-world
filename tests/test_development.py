@@ -257,19 +257,14 @@ def test_personal_history_keeps_change_and_contentment_over_seasons() -> None:
         w.check()
     k = w.people["Kit"]
     retired = next(a for a in k.development.former if a.origin == origin)
-    assert (
-        retired.stage == "abandoned" and not retired.proof and retired.end_day - retired.started >= 91
-    )
-    prior = max(
-        e.at
-        for e in history.values()
-        if e.actor == "Kit" and e.kind == "work" and e.skill == "fish" and e.number < retired.end
-    )
-    assert k.work != "deckhand" and prior // DAY <= retired.end_day - 60
-    assert (
-        history[retired.review_event].at == prior
-        and retired.review_event in history[retired.end].causes
-    )
+    assert retired.stage == "fulfilled" and retired.proof and retired.end_day > retired.started
+    proof = history[retired.proof]
+    assert proof.kind == "learned" and proof.skill == learning.subject
+    # Instruction in another skill did not replace the occupation.
+    lessons = [e for e in history.values() if e.kind == "lesson" and e.counterparty == "Kit"]
+    assert lessons and any(e.skill != "fish" for e in lessons)
+    assert k.work == "deckhand"
+    assert any(e.number in proof.causes and e.skill == "fish" for e in history.values())
     assert w.people["Giles"].development.settled_since == quiet_since
     assert w.people["Ruan"].development.aims["mastery"].started < 28
     assert w.people["Giles"].practice

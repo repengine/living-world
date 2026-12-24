@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ..domain.accounts import transfer
 from ..domain.knowledge import recall
+from ..domain.presence import together
 from ..domain.state import Invalid, Person, Pursuit, Task, World
 from . import ambitions, freight, politics
 from .decisions import Ask, Question, comparison, decide
@@ -164,12 +164,36 @@ def alternatives(w: World, n: str) -> dict[str, int]:
 
 
 def implement(w: World, n: str, choice: str) -> str:
-    from . import exchange, kin
 
     p = w.people[n]
     from .clock import begin
 
     source = w.cause
+
+    def schedule(
+        verb: str,
+        item: str = "",
+        target: str = "",
+        units: int = 1,
+        *,
+        follow: str = "",
+        following: str = "",
+    ) -> None:
+        begin(
+            w,
+            Task(
+                actor=n,
+                verb=verb,
+                item=item,
+                target=target,
+                units=units,
+                decision=source,
+                follow=follow,
+                follow_item=following,
+                follow_target=target,
+            ),
+        )
+
     if choice.startswith(("build ", "prospect ", "repair ")) or choice in {"carry water", "drink"}:
         verb, _, item = choice.partition(" ")
         begin(w, Task(actor=n, verb=verb, item=item, decision=source))
@@ -184,20 +208,20 @@ def implement(w: World, n: str, choice: str) -> str:
                 actor=n,
                 verb="buy",
                 item=item,
-                follow=choice.split()[-1] if repair else "",
+                follow="repair" if repair else "",
+                follow_item=choice.split()[-1] if repair else "",
                 decision=source,
             ),
         )
     elif choice == "order six grain":
-        freight.private_order(w, n, 6)
+        schedule("order", "grain", units=6)
     elif choice.startswith("propose delegate "):
-        politics.petition(w, n, "delegate", choice.removeprefix("propose delegate "))
+        schedule("petition", "delegate", choice.removeprefix("propose delegate "))
     elif choice.startswith("try stealing"):
-        politics.perform(w, n, "steal", "food", choice.removeprefix("try stealing a meal from "), 1)
+        schedule("steal", "food", choice.removeprefix("try stealing a meal from "))
     elif choice.startswith("report "):
         other = choice[7:].removesuffix(" to the chair")
-        politics.perform(w, n, "denounce", "", other, 1)
-        politics.petition(w, n, "complaint", other)
+        schedule("denounce", target=other, follow="petition", following="complaint")
     elif choice.startswith("buy a sample of "):
         trial = p.development.active("mastery")
         sample = choice.split()[-1]
@@ -213,33 +237,26 @@ def implement(w: World, n: str, choice: str) -> str:
             ambition.attempts += 1
             ambition.next_step = w.day + min(90, 7 * ambition.attempts)
     elif choice in {"invite a successor", "seek command of the boat"}:
-        politics.perform(w, n, "nominate", "", n if choice.startswith("seek") else "", 1)
+        schedule("nominate", target=n if choice.startswith("seek") else "")
     elif choice == "repay a creditor":
         debt = p.development.active("solvency")
         k = debt.subject if debt and debt.subject in p.debts else max(p.debts, key=p.debts.__getitem__)
         amount = min(p.debts[k], p.coins - 5)
-        if not w.people[k].alive or not kin.near(w, n, k) or amount < 1:
+        if not w.people[k].alive or not together(w, n, k) or amount < 1:
             return "The creditor is out of reach."
-        exchange.repayment(w, n, k, amount)
+        schedule("repay", target=k, units=amount)
     elif choice == "arrange an inheritance":
-        heirs = [k for k in p.known_children if kin.near(w, n, k)]
+        heirs = [k for k in p.known_children if together(w, n, k)]
         if not heirs:
             return "No child is close enough to hear my will."
-        kin.bequeath(w, n, max(heirs, key=lambda k: p.reputation.get(k, 0)))
+        schedule("will", target=max(heirs, key=lambda k: p.reputation.get(k, 0)))
     elif choice == "inspect the survey":
-        politics.perform(w, n, "inspect", "pasture", "", 1)
+        schedule("inspect", "pasture")
     elif choice.startswith("petition") or choice == "file the land claim":
         subject = "pasture" if choice == "file the land claim" else choice.split()[2]
-        politics.petition(w, n, subject, w.civic.leaders[p.town])
+        schedule("petition", subject, w.civic.leaders[p.town])
     elif choice == "support a common table":
-        transfer(w, n, p.town + " market", "coins", 3)
-        w.emit(
-            n,
-            "gift",
-            f"{n} puts three coins towards the market stores.",
-            public=True,
-            changes={"coins": -3},
-        )
+        schedule("donate", units=3)
     elif choice != "keep my present routine":
         job = "porter"
         if choice == "seek a guard post":

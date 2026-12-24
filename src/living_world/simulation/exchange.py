@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
+from ..domain.presence import together
 from ..domain.resources import AccountLine, Lease
-from ..domain.state import DAY, Invalid, Task, World, timestamp
-from .production import TASKS, can_work, learn, plan, produce
+from ..domain.state import DAY, H, Invalid, Task, World, timestamp
+from .production import TASKS, can_work, plan, produce
 from .social import react
 
 PARTIES = {"give", "barter", "hire", "teach", "lend", "repay"}
@@ -160,11 +161,15 @@ def books(w: World, n: str) -> None:
 
 def repayment(w: World, n: str, target: str, units: int) -> None:
     p = w.people[n]
+    if not together(w, n, target) or target in w.civic.imprisoned:
+        raise Invalid("The creditor is out of reach.")
     if not 0 < units <= p.debts.get(target, 0):
         raise Invalid("Payment exceeds the outstanding debt")
     transfer(w, n, target, "coins", units)
     p.debts[target] -= units
+    evidence = w.economy.loan_source.get(n, {}).get(target, 0)
     if p.debts[target] == 0:
+        w.economy.loan_source.get(n, {}).pop(target, None)
         del p.debts[target]
         w.economy.loan_due.get(n, {}).pop(target, None)
         w.economy.defaulted.get(n, {}).pop(target, None)
@@ -174,35 +179,106 @@ def repayment(w: World, n: str, target: str, units: int) -> None:
         f"{n} repaid {target} {units} coins.",
         audience=[n, target],
         changes={"coins": -units, "debt": -units},
+        causes=[evidence],
     )
     react(w, target, n, "repayment", event)
     development.progress(w, n, "solvency", target, event, units, "The creditor received the balance.")
 
 
+def due_events(w: World) -> list[int]:
+    return [
+        at
+        for debts in w.economy.loan_due.values()
+        for due in debts.values()
+        for at in (due - H, due)
+        if at > w.at
+    ]
+
+
 def defaults(w: World) -> None:
+    """One last opportunity before maturity. The deadline stands even during absence."""
+    from .clock import begin
+
     e = w.economy
     for n, debts in e.loan_due.items():
         p = w.people[n]
-        if not p.alive or p.away:
-            continue
         for other, due in sorted(debts.items()):
-            if due > w.day or not p.debts.get(other) or not w.people[other].alive:
+            owed = p.debts.get(other, 0)
+            if not owed or not p.alive or not w.people[other].alive or due > w.at + H:
                 continue
-            peer = w.people[other]
-            if p.town != peer.town or peer.away or n in w.travel or other in w.travel:
-                continue
-            if n != w.player and p.coins > 4 and p.traits.get("honesty", 50) >= 40:
-                repayment(w, n, other, min(p.coins - 4, p.debts[other]))
-            if p.debts.get(other) and other not in e.defaulted.get(n, {}):
-                event = w.emit(
+            evidence = e.loan_source.get(n, {}).get(other, 0)
+            if due > w.at:
+                if due != w.at + H or n == w.player:
+                    continue
+                reserve = 4 + min(6, p.hunger)
+                amount = min(p.coins - reserve, owed)
+                b = p.bonds.get(other)
+                willing = p.traits.get("honesty", 50) + (b.trust - b.resentment if b else 0) >= 40
+                if n in w.tasks or not together(w, n, other) or p.away:
+                    continue
+                pay = willing and amount > 0
+                options = {"keep a reserve": int(not pay)}
+                if amount > 0:
+                    options["repay a creditor"] = int(pay)
+                source = w.emit(
                     n,
-                    "default",
-                    f"{n} missed the due date on {other}'s loan.",
-                    audience=[n, other],
-                    changes={"unpaid": p.debts[other]},
+                    "decision",
+                    f"{n} considered a payment before the loan fell due.",
+                    changes=options,
+                    choice="repay a creditor" if pay else "keep a reserve",
+                    causes=[evidence],
+                    audience=[],
                 )
-                e.defaulted.setdefault(n, {})[other] = event
+                if pay:
+                    try:
+                        begin(
+                            w,
+                            Task(
+                                actor=n,
+                                verb="repay",
+                                target=other,
+                                units=amount,
+                                decision=source,
+                                cause=source,
+                            ),
+                        )
+                    except Invalid as exc:
+                        w.emit(n, "obstacle", str(exc), causes=[source])
+                continue
+            if other in e.defaulted.get(n, {}):
+                continue
+            event = w.emit(
+                n,
+                "default",
+                f"{n} missed the due date on {other}'s loan.",
+                audience=[n, other],
+                changes={"unpaid": owed},
+                causes=[evidence],
+            )
+            e.defaulted.setdefault(n, {})[other] = event
+            if together(w, n, other):
                 react(w, other, n, "betrayal", event)
+            if p.focus:
+                p.focus.next_review = w.day
+
+
+def terms(w: World, t: Task, *, starting: bool = False) -> None:
+    n, k = t.actor, t.target
+    if not together(w, n, k) or k in w.civic.imprisoned or k in w.tasks:
+        raise Invalid("The other participant is unavailable.")
+    if t.verb == "repay":
+        if not 0 < t.units <= w.people[n].debts.get(k, 0):
+            raise Invalid("Payment exceeds the outstanding debt")
+        link = w.economy.loan_source.get(n, {}).get(k, 0)
+        if not starting and t.agreement != link:
+            raise Invalid("The original loan is no longer outstanding.")
+        if starting:
+            t.agreement = link
+            t.holds = {n: {"coins": t.units}}
+    if starting:
+        if t.verb in {"give", "lend"}:
+            t.holds = {n: {"coins" if t.verb == "lend" else t.item: t.units}}
+        t.participants = [k]
 
 
 def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
@@ -213,7 +289,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
         or n == target
         or not q.alive
         or q.away
-        or q.town != p.town
+        or not together(w, n, target)
         or target in w.travel
         or target == w.player
         and verb != "repay"
@@ -228,35 +304,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
     if verb == "repay":
         repayment(w, n, target, units)
     elif verb == "teach":
-        master = p.skills.get(item, 0)
-        skill = q.skills.get(item, 0)
-        if (
-            item not in TASKS
-            or not can_work(w, target)
-            or master <= skill
-            or units != 1
-            or q.apprentice
-            and q.apprentice != n
-            and trust < 15
-        ):
-            raise Invalid("No willing learner with time for that lesson")
-        source = w.emit(
-            n,
-            "lesson",
-            f"{n} demonstrated {item} to {target} for an hour.",
-            audience=[n, target],
-            changes={"teacher hours": -1, "learner hours": -1, "level": master},
-        )
-        q.labor -= 1
-        learn(w, target, item, f"instruction from {n} at level {master}", master, master, source)
-        if (
-            item in w.economy.methods.get(n, [])
-            and skill >= 2
-            and item not in w.economy.methods.get(target, [])
-        ):
-            w.economy.methods.setdefault(target, []).append(item)
-            w.emit(target, "method", f"{target} learned {n}'s improvement to {item}.", causes=[source])
-        react(w, target, n, "teaching", source)
+        raise Invalid("Arrange a shared hour of instruction first.")
     elif verb == "hire":
         if (
             item not in TASKS - {"home", "service", "trade", "guard", "haul"}
@@ -288,7 +336,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             raise Invalid("Borrower will not accept the loan")
         transfer(w, n, target, "coins", units)
         q.debts[n] = units
-        w.economy.loan_due.setdefault(target, {})[n] = w.day + 7
+        w.economy.loan_due.setdefault(target, {})[n] = w.at + 7 * DAY
         event = w.emit(
             n,
             "loan",
@@ -297,6 +345,7 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             until=w.at + 7 * DAY,
             changes={"principal": units},
         )
+        w.economy.loan_source.setdefault(target, {})[n] = event
         react(w, target, n, "aid", event)
     elif verb == "barter":
         offer, _, want = item.partition(":")
@@ -332,7 +381,6 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
             changes={item: -units},
         )
         react(w, target, n, "aid", event)
-    p.labor -= 1
 
 
 def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str) -> None:

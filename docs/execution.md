@@ -1,0 +1,51 @@
+# From a decision to work
+
+This inventory follows the consolidated coast runtime at `314dc74`. The last
+column identifies the rule to enforce. See [current ownership](architecture.md),
+[capabilities](capabilities.md) and the [implementation record](acceptance/consolidation.md)
+for delivery and exceptions. An initial review of the callers found more routes
+than the three in the [control](acceptance/consolidation-review.md). Files below
+are in `src/living_world/simulation` unless qualified.
+
+## What uses a clock
+
+A choice, intention, grant of authority, refusal, consent, standing instruction,
+declaration of posture, withdrawal or belief revision can take effect at the
+decision boundary. Receiving an involuntary effect needs no voluntary action.
+Posting a levy to an account, transferring title under an established will,
+paying accrued wages, applying a standing rule or recording a deadline also
+needs no new worker. Check that the rule exists, covers this operation and
+remains in force. Passive decay, weather, illness, aging and gestation happen
+with world time. Reading a view of known history, pausing and saving take no
+world time.
+
+Carrying, inspecting, teaching, attending, bargaining, preparing and delivering
+are activities. Elapsed time displaces other activities. Labor measures
+sustained effort, so a short exchange of coins can occupy minutes without
+using a full work hour. A journey, battle, shipment or posted message may
+have its own intermediate deadlines. It must still exclude incompatible work
+and have a real route. A promise to deliver and an authorization to spend
+are decisions. Fulfilling the promise and collecting the delivery have their
+own requirements. A recipient need not work while a parcel travels. A
+student must be free throughout a lesson.
+
+## Entry and resolution inventory
+
+| Route | Where effects can start or bypass the clock at review | Physical and authority requirements |
+| --- | --- | --- |
+| Application, browser, research | `application/journal.Ledger.run`, entry, fork and replay → `play.prepare/step/command`. Research controls change environment via `clock.block`. | Branch, identity and revision precede any change. A control, query, watch or diagnostic cannot act for a person. Preserve accepted answers and in-flight stages on interruption. |
+| Direct, interpreted and combined attempts | `play.parse/start`, `decisions.decide`, `making.parse`, `ways`, `play.command` speech, Direction and ordered work. Direct combat orders call delivery. | Parse only proposals. Confirm unfamiliar methods. Bind and recheck each stage separately after displacement. Keep speech local. No outcome, consent, tool or repeat authorization from prose. |
+| Standing work | `clock._start_order/begin/_execute/deliver`, `activities.bind/stop/resume`, expiry, `kin.death`, `politics.hold`. Some operations inherit a one-minute default. Only batches charge interrupted effort. | An order grants permission once. Recheck rights and context at start, resume and completion. Reserve named participants, sites, tools, materials and payments. Retain elapsed cost, release holds once on interruption or failure. |
+| Policy and local private judgment | `ambitions.assess/contact`, `plans.review/implement`, `reflection.review`, `livelihoods.choose`, `decisions`. Survey, debt, will, gift, petition, nomination, theft, report and imports can resolve directly. | A private choice or career interest is instant. Inspection needs the actual record. Reports and filings need communication. Separate a reported offense from adjudication. No appointment by personal preference. Follow up blocked or displaced plans. |
+| Exchange, defaults and paid work | `economy.perform`, `exchange.counterpart/repayment/defaults/contracts/finish/spot`, `provision.output`, `livelihoods`. Automatic repayment and market maintenance differ from direct work. | Check the exact creditor, amount, principal and contact. Hold offered property. Honor actual dates. Match batch, account, payer, wage, appointment and available payroll. A written obligation can expire during absence. |
+| Skill and production | `kin._apprentice`, `exchange.counterpart`, `making`, `production.plan/produce/mend/salvage/experiment`, `shelter.upkeep`, `water.project`. Teaching bypasses time, maintenance can replace material at delivery. | Separate a request, a willing teacher, attended instruction, practice and career choice. Reserve equipment and specific supplies for the quoted duration. No double use or feedback without participation. |
+| Household and neighbors | `kin._dependent/_seek/_migrate/daily`, `dependents`, `meals`, `shelter`, `water.rounds/arrivals`, `provision.house/settle_meals`. Household work, moves, aid, automatic sales and daily consumption overlap. | Separate intake of already held food, posted entitlements and transfers requiring a donor or collector. Test displaced care, preparation, assistance, lodging, accompaniment and access at intake. No household reach by registration alone. |
+| Requests, agreement and contact | `appeals.open_request/dispatch/act/settle`, `social._initiative/_outstanding/_response/_meet/_dispatch`, `projects`, `correspondence`. Initiative can give goods immediately. Acceptance can create completed recreation. | A response can be immediate to a present offer. Charge attendance, delivery, letter writing and interception. Test communication delays, expiry, exact contributions, refund and the owner's ability to collect. |
+| Freight and institutions | `plans.market_review/water_review`, `freight.commission/draw_grain/orders/dispatch/receive`, `politics.daily/perform/hearing/_road`. A vote can directly pay and execute road repair. | Distinguish valid mandate, dispatch, transit, arrival and collection. A ballot can authorize work only. A willing worker must secure time and timber and actually perform it. Limit records, public decisions and delegated spending by current jurisdiction. |
+| Movement, coercion and conflict | `clock.travel/_arrival/turn_back`, `ways`, `kin._depart/arrive/move`, `politics.begin/combat/incident/hold/release`. Army participants can overlap unrelated work. | Preserve origin, actual journey, return and permissions. Combat posture precedes timed exchanges. Combatants, detainees and travelers cannot simultaneously work elsewhere. Interruptions, harm and death must end impossible work. |
+| Observation, development and studies | `domain/state.World.emit`, `domain/knowledge`, `domain/development`, `reflection`, `play.notebook`, `scripts/community_audit.py`. Town and site checks diverge. The study infers performance from event names. | Scope observations to channel and reach. Reconcile execution with physical receipts, changed accounts and recorded attempts. Distinguish completing an experiment from improving a method, learning and later benefit. |
+
+Study each new caller by the operation it actually performs. A new initiating
+route needs the same neighboring case as the existing ones. A test that calls
+a resolver directly can check its arithmetic but cannot establish elapsed
+execution or independent action.

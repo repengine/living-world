@@ -195,7 +195,10 @@ def test_low_quality_growth_requires_different_problems_and_a_willing_student() 
     with pytest.raises(Invalid):
         do(w, "Bess", "teach", skill, n)
     w.player = "Bess"
-    do(w, "Bess", "teach", skill, n)
+    from living_world.domain.state import Task
+
+    clock.begin(w, Task(actor="Bess", verb="teach", item=skill, target=n))
+    clock.advance(w, w.at + H)
     assert p.labor == 7 and w.people["Bess"].labor == 7
     assert p.bonds["Bess"].respect > 0
     with pytest.raises(Invalid):
@@ -215,7 +218,10 @@ def test_low_quality_growth_requires_different_problems_and_a_willing_student() 
     with pytest.raises(Invalid):
         do(w, "Bess", "experiment", skill)
     p.skills[skill] = 2
-    do(w, "Bess", "teach", skill, n)
+    from living_world.domain.state import Task
+
+    clock.begin(w, Task(actor="Bess", verb="teach", item=skill, target=n))
+    clock.advance(w, w.at + H)
     assert skill in w.economy.methods[n]
     w.check()
 

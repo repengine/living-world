@@ -15,14 +15,17 @@ def test_assent_and_competing_claims() -> None:
     w = opening()
     assert w.economy.fields["old pasture"].owner == "Hugh"
     plans.review(w, "Giles", disabled)
+    assert "pasture" not in w.people["Giles"].known_docs
+    clock.advance(w, w.tasks["Giles"].due)
     assert "pasture" in w.people["Giles"].known_docs
-    w.at = DAY
-    plans.review(w, "Giles", disabled)
-    assert w.civic.orders[0].subject == "pasture"
+    clock.advance(w, DAY)
+    clock.advance(w, w.tasks["Giles"].due)
+    petition = next(o for o in w.civic.orders if o.person == "Giles")
+    assert petition.subject == "pasture"
     act(w, "Nico", "support", target="Giles")
     with pytest.raises(Invalid):
         act(w, "Nico", "oppose", target="Giles")
-    politics.hearing(w, w.civic.orders[0])
+    politics.hearing(w, petition)
     assert w.economy.fields["old pasture"].owner == "Giles"
     with pytest.raises(Invalid):
         act(w, "Mira", "inspect", "pasture")
@@ -30,6 +33,7 @@ def test_assent_and_competing_claims() -> None:
         act(w, "Mira", "petition", "pasture")
     with pytest.raises(Invalid):
         act(w, "Mira", "petition", "diamonds")
+    w = opening()
     play.enter(w, "Ruan", "")
     act(w, "Ewan", "nominate", target="Ruan")
     assert w.stopping and "support Ewan" in play.suggestions(w)
@@ -213,16 +217,22 @@ def test_desperation_offers_a_risk_without_revealing_a_purse() -> None:
     assert option in plans.alternatives(w, "Mira")
     accounts.consume(w, "Ada", "food", w.people["Ada"].inventory["food"])
     assert option in plans.alternatives(w, "Mira")
-    with pytest.raises(Invalid):
-        plans.implement(w, "Mira", option)
+    plans.implement(w, "Mira", option)
+    clock.advance(w, w.tasks["Mira"].due)
+    assert w.events[-1].kind == "blocked" and not p.inventory.get("food")
     accounts.endow(w, "Ada", 0, {"food": 1})
     plans.implement(w, "Mira", option)
+    assert not p.inventory.get("food")
+    clock.advance(w, w.tasks["Mira"].due)
     assert p.inventory.get("food") == 1
     act(w, "Ada", "divert")
     act(w, "Mira", "audit")
     option = "report Ada to the chair"
     assert option in plans.alternatives(w, "Mira")
     plans.implement(w, "Mira", option)
+    clock.advance(w, w.tasks["Mira"].due)
+    assert w.tasks["Mira"].verb == "petition" and not w.civic.orders
+    clock.advance(w, w.tasks["Mira"].due)
     assert w.civic.orders[0].subject == "complaint"
     act(w, "Ada", "toll", units=3)
     assert w.civic.toll["Greyhaven"] == 3
@@ -371,13 +381,16 @@ def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: 
         w.people[name].needs = plans.motives(w, w.people[name])
         assert option in plans.alternatives(w, name)
     plans.implement(w, "Mira", option)
+    clock.advance(w, w.tasks["Mira"].due)
+    assert w.tasks["Mira"].verb == "petition" and not w.civic.orders
+    clock.advance(w, w.tasks["Mira"].due)
     assert option not in plans.alternatives(w, "Mira")
     if backed:
         act(w, "Jon", "support", target="Mira")
     politics.hearing(w, w.civic.orders[0])
     assert first in w.events[-2].causes and w.civic.adjudicated[first] == w.serial
     assert ("Ada" in w.civic.imprisoned) == backed
-    clock.advance(w, DAY)
+    clock.advance(w, DAY + 8 * 60)
     w = World.model_validate_json(w.model_dump_json())
     for name in ("Mira", "Jon"):
         act(w, name, "audit")

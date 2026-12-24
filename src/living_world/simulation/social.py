@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Concern, Evidence, learn, observed, withdraw
+from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.ties import Offer, Report, bond, bounded, remember
 from ..mechanics import draw
@@ -120,7 +121,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
 
 
 def _check_pair(w: World, n: str, k: str) -> None:
-    if not k or k not in w.people or not kin.near(w, n, k) or k in w.civic.imprisoned:
+    if not k or k not in w.people or not together(w, n, k) or k in w.civic.imprisoned:
         raise Invalid("The other person must be here and available")
 
 
@@ -451,7 +452,7 @@ def _meet(w: World, n: str, k: str, kind: str, source: int) -> None:
     people = [n, k]
     if kind == "gather":
         for m in w.living():
-            if m in {n, k, w.player} or not _ready(w, m) or not kin.near(w, n, m):
+            if m in {n, k, w.player} or not _ready(w, m) or not together(w, n, m):
                 continue
             r = w.people[m]
             if r.age >= 10 and r.traits.get("sociability", 50) + r.reputation.get(n, 0) > 70:
@@ -742,7 +743,7 @@ def _outstanding(w: World) -> None:
                     audience=[n, k],
                     causes=[a.event],
                 )
-            elif k != w.player and _ready(w, k) and kin.near(w, n, k) and n not in w.civic.imprisoned:
+            elif k != w.player and _ready(w, k) and together(w, n, k) and n not in w.civic.imprisoned:
                 perform(w, k, "accept" if _willing(w, a) else "decline", "", n, 1)
             continue
         if a.plot and not projects.eligibility(w, a):
@@ -798,7 +799,7 @@ def _dispatch(w: World, a: Offer, person: str) -> None:
         or not _ready(w, person)
         or not projects.ready(w, a, person)
         or person in a.contributions
-        or not kin.near(w, n, k)
+        or not together(w, n, k)
     ):
         return
     recipient = k if person == n else n

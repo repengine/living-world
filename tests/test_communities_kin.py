@@ -260,11 +260,15 @@ def test_automatic_move_and_apprenticeship() -> None:
     _day(w, 242)
     assert child.age == 12 and child.apprentice and child.apprentice_since == 242
     tutor = child.apprentice
+    assert w.tasks[tutor].verb == "teach"
+    advance(w, w.tasks[tutor].due)
+    assert child.work == "student" and child.skills.get(child.study, 0)
     w.people[tutor].town = w.towns[1]
     _day(w, 452)
     assert not child.apprentice
     _day(w, 482)
     assert child.apprentice and child.apprentice != tutor
+    advance(w, w.tasks[child.apprentice].due)
     _day(w, 512)
     assert child.formation
     w.check()

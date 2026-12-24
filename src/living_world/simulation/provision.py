@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
 from ..domain.resources import Access, Batch, Home
-from ..domain.state import Invalid, World
+from ..domain.state import DAY, Invalid, World
 from . import freight, production, survival, water
 from .exchange import claim, spot
 from .social import react
@@ -165,7 +165,7 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
             transfer(w, payer, receiver, "coins", paid)
         if paid < home.rent and owner in w.people:
             increase(w.people[home.delegate].debts, owner, home.rent - paid)
-            e.loan_due.setdefault(home.delegate, {}).setdefault(owner, w.day + 7)
+            e.loan_due.setdefault(home.delegate, {}).setdefault(owner, w.at + 7 * DAY)
         if paid < home.rent or w.player in {owner, home.delegate}:
             w.emit(
                 home.delegate,

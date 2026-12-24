@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
+from ..domain.presence import together
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import appeals, clock, economy, freight, kin, politics, social, water, ways
 from .decisions import Ask, Question, decide, speech
@@ -106,7 +107,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
 
 def nearby(w: World) -> list[str]:
     n = w.player
-    return [k for k in w.living() if kin.near(w, n, k)] if n else []
+    return [k for k in w.living() if together(w, n, k)] if n else []
 
 
 def _deprivation(p: Person) -> str:
@@ -182,7 +183,7 @@ def claims(w: World, n: str) -> list[str]:
         and n in e.claimants
         and w.day <= e.at + 30
         and not e.contested_by
-        and kin.near(w, n, e.heir)
+        and together(w, n, e.heir)
         and p.town == w.people[k].town
         and not any(x.recipient == n and x.subject == k for x in w.society.notices)
     ]
@@ -280,7 +281,7 @@ def notebook(w: World) -> dict[str, list[str]]:
             f"{c.ward} needed {c.need} portions. "
             + (f"Ate {c.eaten}, missed {c.missed}." if c.settled else f"Received {c.delivered}.")
             for c in w.care_plans.values()
-            if c.carer == n and kin.near(w, n, c.ward)
+            if c.carer == n and together(w, n, c.ward)
         ],
         "Open requests": [
             f"{a.person} needs {a.amount} {a.item} by {timestamp(a.due)}."
@@ -368,7 +369,7 @@ def suggestions(w: World) -> list[str]:
         out.append("resume")
     out.extend("contest " + k for k in claims(w, n))
     for c in w.care_plans.values():
-        if c.carer == n and not c.settled and c.need > c.delivered and kin.near(w, n, c.ward):
+        if c.carer == n and not c.settled and c.need > c.delivered and together(w, n, c.ward):
             out.append(f"provide {c.need - c.delivered} food {c.ward}")
     for request in w.appeals.values():
         if appeals.present(w, request, n) and n not in request.refused:
@@ -376,11 +377,11 @@ def suggestions(w: World) -> list[str]:
                 [f"answer {request.amount} {request.item} {request.person}", "refuse " + request.person]
             )
     for a in w.society.offers:
-        if n == a.target and not a.accepted and kin.near(w, n, a.actor):
+        if n == a.target and not a.accepted and together(w, n, a.actor):
             out.extend(["accept " + a.actor, "decline " + a.actor])
         if (
             a.accepted
-            and kin.near(w, a.actor, a.target)
+            and together(w, a.actor, a.target)
             and n in (a.actor, a.target)
             and n not in a.contributions
         ):
@@ -924,6 +925,14 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
                 "care",
                 "provide",
                 "give",
+                "repay",
+                "inspect",
+                "teach",
+                "experiment",
+                "show method",
+                "write",
+                "order",
+                "ship",
             }:
                 raise Invalid("Name familiar work, food, repairs, purchases or an explicit transfer.")
             order.scheduled = True

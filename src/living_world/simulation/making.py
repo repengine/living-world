@@ -6,9 +6,10 @@ import re
 
 from ..domain.accounts import consume, increase
 from ..domain.making import FINISHES, PROCESSES, Design, Inscription, Piece, label
+from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Invalid, Task, World
-from . import kin, production, shelter, social, ways
+from . import production, shelter, social, ways
 
 ACTIONS = {"make", "give object", "show method", "cover roof", "mark", "erase"}
 ALIASES = {
@@ -251,13 +252,13 @@ def check(w: World, t: Task) -> None:
             raise Invalid("Permission to patch the roof has changed.")
         if w.economy.assets[t.batch.station].condition or covering(w, t.target):
             raise Invalid("This roof is already keeping the rain out.")
-    elif t.target not in w.people or not kin.near(w, n, t.target) or t.target in w.civic.imprisoned:
+    elif t.target not in w.people or not together(w, n, t.target) or t.target in w.civic.imprisoned:
         raise Invalid("The intended recipient must still be here.")
     elif t.verb == "show method":
         known = w.workshop.learned.get(n, {}).get(t.item)
         if not known or w.workshop.pieces[known].design != x.design:
             raise Invalid("You have not learned that process.")
-        if t.target in w.tasks or t.target == w.player or t.target != t.partner:
+        if t.target in w.tasks or t.target == w.player or t.participants != [t.target]:
             raise Invalid("Your partner cannot attend.")
 
 
@@ -290,7 +291,7 @@ def bind(w: World, t: Task) -> int:
             t.agreement = shelter.roof_access(w, t.actor, station)
         else:
             skill = x.design.process.skill
-            if t.target not in w.people or not kin.near(w, t.actor, t.target):
+            if t.target not in w.people or not together(w, t.actor, t.target):
                 raise Invalid("Find a learner here.")
             q = w.people[t.target]
             bond = q.bonds.get(t.actor)
@@ -303,7 +304,7 @@ def bind(w: World, t: Task) -> int:
             ):
                 t.obstacle = "The learner did not agree to join the lesson."
                 return 300
-            t.partner = t.target
+            t.participants = [t.target]
     t.batch = Batch(
         worker=t.actor,
         account=t.actor,

@@ -326,7 +326,8 @@ class Economy(Record):
     deliveries: dict[str, int] = {}
     outside_sold: dict[str, int] = {}
     lost_crops: int = 0
-    loan_due: dict[str, dict[str, int]] = {}
+    loan_due: dict[str, dict[str, int]] = {}  # absolute seconds
+    loan_source: dict[str, dict[str, int]] = {}
     defaulted: dict[str, dict[str, int]] = {}
     tools: dict[str, str] = {}
     task_log: dict[str, dict[str, int]] = {}

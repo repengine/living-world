@@ -2,8 +2,9 @@
 
 from ..domain import Invalid
 from ..domain.knowledge import recall, remember
+from ..domain.presence import together
 from ..domain.state import Task, World
-from . import kin, production
+from . import production
 from .decisions import Ask, Question, decide
 
 
@@ -48,7 +49,7 @@ def review(w: World, ask: Ask) -> None:
                 100, b.resentment + p.traits.get("pride", 50) // 3 + max(0, -b.trust) // 3
             ),
         }
-        if kin.near(w, n, k) and k not in w.civic.imprisoned and c.revisits < 2:
+        if together(w, n, k) and k not in w.civic.imprisoned and c.revisits < 2:
             options["seek an explanation"] = (
                 p.traits.get("sociability", 50) // 2
                 + p.customs.get("fairness", 50) // 3
@@ -56,7 +57,7 @@ def review(w: World, ask: Ask) -> None:
             )
         if not b.resentment:
             options["let it rest"] = 45 + max(0, b.trust) + len(reconciliations) * 10
-        elif reconciliations and kin.near(w, n, k) and k not in w.civic.imprisoned:
+        elif reconciliations and together(w, n, k) and k not in w.civic.imprisoned:
             options["forgive"] = max(
                 0,
                 p.traits.get("empathy", 50) // 2
@@ -111,7 +112,7 @@ def ask_about_harm(w: World, t: Task) -> None:
         not c
         or c.settled
         or c.event != t.agreement
-        or not kin.near(w, t.actor, k)
+        or not together(w, t.actor, k)
         or k in w.civic.imprisoned
         or not production.can_work(w, t.actor)
     ):

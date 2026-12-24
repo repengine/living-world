@@ -2,6 +2,7 @@
 
 from ..domain import Invalid
 from ..domain.accounts import transfer
+from ..domain.presence import together
 from ..domain.resources import Access
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import appeals, exchange, kin, meals, production, provision
@@ -9,7 +10,7 @@ from .decisions import Ask, Question, decide
 
 
 def responsible(w: World, n: str, ward: str) -> bool:
-    if n not in w.people or ward not in w.people or not kin.near(w, n, ward):
+    if n not in w.people or ward not in w.people or not together(w, n, ward):
         return False
     q = w.people[ward]
     return (

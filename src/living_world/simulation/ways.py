@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+from ..domain.presence import together
 from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
-from . import freight, kin
+from . import freight
 
 
 def inn(w: World, town: str) -> str:
@@ -36,7 +37,7 @@ def describe(w: World, n: str) -> list[str]:
         roof = w.economy.assets.get(house + " roof")
         if roof and not roof.condition:
             notes.append(
-                f"Rain has come through at {house}. Ask to repair the inn roof before patching it."
+                f"Rain has come through at {house}. Ask {roof.owner} for permission before patching it."
             )
     return notes
 
@@ -140,15 +141,17 @@ def decide(w: World, t: Task) -> None:
         or not freight.present(w, town, owner)
         or not n
         or n not in w.people
-        or not kin.near(w, owner, n)
+        or n not in w.people
+        or act != "revoke"
+        and not together(w, owner, n)
     ):
         raise Invalid("Both people must be here for permission.")
     if (request and t.target and t.target != owner) or (not request and actor != owner):
         raise Invalid("Only the current authority may grant or revoke permission.")
     if use == "enter" and (t.item not in w.ways[town] or not w.ways[town][t.item].protected):
         raise Invalid("No pass is needed.")
-    if use == "mend" and (t.item != inn(w, town) or w.people[n].site != "Inn"):
-        raise Invalid("Visit the inn to discuss that roof.")
+    if use == "mend" and t.item not in w.economy.homes:
+        raise Invalid("Name a real building.")
     people = [n, owner]
     cause = t.cause
     if act == "revoke":

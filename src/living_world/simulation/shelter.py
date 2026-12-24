@@ -166,7 +166,7 @@ def roofing(w: World, n: str) -> tuple[str, int]:
 
 
 def _can_clothe(w: World, n: str, who: str) -> bool:
-    from .kin import near
+    from ..domain.presence import together as near
 
     return who == n or (
         who in w.people
@@ -269,7 +269,15 @@ def arrange(w: World, n: str, item: str, who: str) -> bool:
         ):
             return False
         t = Task(
-            actor=n, verb="buy", target=t.target, item=material, units=short, limit=price, follow=item
+            actor=n,
+            verb="buy",
+            target=t.target,
+            item=material,
+            units=short,
+            limit=price,
+            follow="repair",
+            follow_item=item,
+            follow_target=t.target,
         )
     evidence = (
         w.people[who].clothing.warning if item == "clothes" else w.economy.assets[b.station].source
@@ -356,7 +364,7 @@ def exposure(w: World) -> None:
         garment.sheltered = sheltered
         audience = [n]
         if p.guardian:
-            from .kin import near
+            from ..domain.presence import together as near
 
             if near(w, n, p.guardian):
                 audience.append(p.guardian)

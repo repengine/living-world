@@ -50,6 +50,18 @@ class Movement(Record):
     payer: str = ""
 
 
+class Resolution(Record):
+    """Clock and physical receipts. A completed attempt may have an adverse outcome."""
+
+    operation: str
+    decision: int
+    attempt: int
+    elapsed: int
+    participants: list[str]
+    results: list[int]
+    completed: bool
+
+
 class Event(Record):
     number: int
     at: int
@@ -66,6 +78,7 @@ class Event(Record):
     urgent: bool = False
     until: int = 0
     movement: Movement | None = None
+    resolution: Resolution | None = None
     choice: str = ""
     skill: str = ""
     beneficiary: str = ""
@@ -125,6 +138,8 @@ class Person(Identity):
     debts: dict[str, int] = {}
     inventory: dict[str, int] = {}
     skills: dict[str, int] = {}
+    study: str = ""
+    tutor_event: int = 0
     goal: str = ""
     known_docs: list[str] = []
     readings: dict[str, str] = {}
@@ -224,7 +239,13 @@ class Task(Record):
     origin: str = ""
     design: Design | None = None
     artifact: int = 0
-    partner: str = ""
+    participants: list[str] = []
+    holds: dict[str, dict[str, int]] = {}
+    locks: list[str] = []
+    effort: int = 0
+    proof: str = ""
+    follow_item: str = ""
+    follow_target: str = ""
 
 
 class CarePlan(Record):
@@ -265,7 +286,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 13
+    version: int = 14
     workshop: Workshop = Workshop()
     suggestion: str = ""
     ways: dict[str, dict[str, Way]] = {}

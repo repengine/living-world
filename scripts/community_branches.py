@@ -15,6 +15,7 @@ from living_world.application.journal import EVENTS, Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
+from living_world.domain.presence import together
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
 from living_world.simulation import appeals, decisions, freight, kin, play, politics, water
 
@@ -113,7 +114,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
                 if (
                     p.labor
                     and q.home == p.home
-                    and kin.near(w, n, k)
+                    and together(w, n, k)
                     and q.sick_until > w.day
                     and q.illness_source
                     and q.care_day < w.day
@@ -149,7 +150,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
         n, k = a.target, a.actor
         if (
             not a.accepted
-            and kin.near(w, n, k)
+            and together(w, n, k)
             and w.people[n].labor
             and (a.kind not in FAMILY or kin.eligible(w, k, n, a.kind, a.item))
         ):
@@ -374,13 +375,23 @@ def intervention(events: list[Event], resident: str, at: int) -> tuple[int, str]
     if len(attempts) != 1 or attempts[0].at != at:
         raise Invalid("Expected exactly one intervention attempt at the registered time.")
     number = attempts[0].number
-    effects = [e for e in events if number in e.causes]
+    return number, execution(events, number)
+
+
+def execution(events: list[Event], number: int) -> str:
+    effects = [
+        e for e in events if number in e.causes or (e.resolution and e.resolution.attempt == number)
+    ]
     if any(e.kind in {"blocked", "obstacle", "missed order"} for e in effects):
-        return number, "blocked"
+        return "blocked"
     if any(e.changes.get("unfilled") for e in effects):
-        return number, "partial"
+        return "partial"
     # Execution is local to this command. It says nothing about later benefit.
-    return number, "executed" if effects else "pending"
+    if any(e.resolution and e.resolution.attempt == number and e.resolution.completed for e in effects):
+        return "executed"
+    if any(e.kind == "interruption" for e in effects):
+        return "interrupted"
+    return "pending"
 
 
 def branch(
@@ -482,6 +493,13 @@ def branch(
             )
         elif not before < w.at <= expected.until:
             raise Invalid("Unmatched advance.")
+        elif attempt_id and result == "pending":
+            # A warning may have stopped the action command before the physical deadline.
+            with a.connect() as db:
+                blob = db.execute(
+                    "SELECT events FROM frames WHERE line=? AND rev=?", (line, rev)
+                ).fetchone()[0]
+            result = execution(EVENTS.validate_json(zlib.decompress(blob)), attempt_id)
     observations: dict[str, object] = {}
     row: dict[str, object] = {
         "arm": arm,

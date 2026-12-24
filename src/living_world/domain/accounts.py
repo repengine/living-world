@@ -47,6 +47,16 @@ def increase(table: dict[str, int], item: str, delta: int) -> None:
     table[item] = table.get(item, 0) + delta
 
 
+def set_aside(w: World, owner: str, item: str, units: int) -> None:
+    """Move into an existing activity hold. Releasing is the inverse, never a sale."""
+    if units > available(w, owner, item):
+        raise Invalid(f"Insufficient {item}")
+    if item == "coins":
+        _change(w, owner, -units)
+    else:
+        increase(inventory(w, owner), item, -units)
+
+
 def transfer(w: World, source: str, destination: str, item: str, units: int) -> None:
     """Both account lookups and the balance check precede any mutation."""
     if type(units) is not int or units <= 0 or source == destination or not item:
@@ -104,7 +114,14 @@ def totals(w: World) -> dict[str, int]:
     stock: Counter[str] = Counter()
     for p in w.people.values():
         stock.update(p.inventory)
+    reserved = 0
     for t in w.tasks.values():
+        for goods in t.holds.values():
+            for item, amount in goods.items():
+                if item == "coins":
+                    reserved += amount
+                else:
+                    stock[item] += amount
         if t.batch:
             for goods in t.batch.supplies().values():
                 stock.update(goods)
@@ -117,7 +134,8 @@ def totals(w: World) -> dict[str, int]:
     if "coins" in stock:
         raise Invalid("Coin belongs in a purse")
     stock["coins"] = (
-        sum(w.treasury.values())
+        reserved
+        + sum(w.treasury.values())
         + sum(w.economy.cash.values())
         + sum(p.coins for p in w.people.values())
     )
@@ -141,19 +159,30 @@ def verify(w: World) -> None:
             lead = w.tasks.get(task.target)
             if (
                 not lead
-                or lead.partner != n
+                or n not in lead.participants
                 or lead.due != task.due
                 or lead.started != task.started
                 or task.cause != lead.cause
                 or task.elapsed != lead.elapsed
             ):
                 raise Invalid("Unmatched participant.")
-        if task.partner and (
-            task.partner not in w.tasks
-            or w.tasks[task.partner].target != n
-            or w.tasks[task.partner].verb != "attend"
+        if (
+            n in task.participants
+            or len(set(task.participants)) != len(task.participants)
+            or any(
+                k not in w.tasks or w.tasks[k].target != n or w.tasks[k].verb != "attend"
+                for k in task.participants
+            )
         ):
             raise Invalid("Missing participant.")
+        for owner, goods in task.holds.items():
+            for item, qty in goods.items():
+                if qty < 1 or available(w, owner, item) < 0:
+                    raise Invalid("Invalid material hold.")
+        for key in task.locks:
+            if key in occupied:
+                raise Invalid("Conflicting reservations.")
+            occupied[key] = n
         if task.verb == "fetch" and (
             task.due - task.started + task.elapsed != H
             or not 1 <= len(task.clients) <= 3

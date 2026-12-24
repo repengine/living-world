@@ -14,11 +14,38 @@ from living_world.domain.state import Event
 def performance(choice: Event, row: list[Event]) -> str:
     """Report evidence of the immediate activity. Causal edges alone cannot prove benefit."""
     same = [e for e in row if e.actor == choice.actor]
-    if choice.choice in {"keep my present routine", "retain open use", "retain the usual arrangements"}:
+    receipts = [
+        e.resolution
+        for e in row
+        if e.resolution
+        and e.resolution.decision == choice.number
+        and e.resolution.participants[0] == choice.actor
+    ]
+    if choice.choice in {
+        "keep a reserve",
+        "keep my present routine",
+        "retain open use",
+        "retain the usual arrangements",
+    }:
         return "deferred"
     if any(e.kind in {"refusal", "declined"} for e in same):
         return "declined"
     blocked = any(e.kind in {"obstacle", "blocked", "missed order"} for e in same)
+    if receipts:
+        performed = any(r.completed for r in receipts)
+        blocked = blocked or any(not r.completed for r in receipts)
+        if performed and (blocked or any(e.changes.get("unfilled") for e in same)):
+            return "partial"
+        if not performed:
+            return "blocked"
+        # A second stage still in flight is not completed with the first.
+        attempts = {e.number for e in same if e.kind in {"attempt", "resumed"}}
+        resolved = {r.attempt for r in receipts}
+        if attempts and max(attempts) > max(resolved):
+            return "partial"
+        return "completed"
+    if any(e.kind == "interruption" for e in same):
+        return "interrupted"
     performed = any(
         e.kind
         in {
@@ -64,9 +91,19 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
                         choices[e.number] = e
                         effects[e.number] = []
                 else:
-                    for root in {follow.get(src, src) for src in e.causes} & effects.keys():
+                    roots = {follow.get(src, src) for src in e.causes}
+                    if e.resolution:
+                        roots.add(e.resolution.decision)
+                    for root in roots & effects.keys():
                         effects[root].append(e)
-                        if e.kind in {"supply decision", "grain order", "dispatch", "attempt"}:
+                        if e.kind in {
+                            "supply decision",
+                            "grain order",
+                            "dispatch",
+                            "attempt",
+                            "resumed",
+                            "interruption",
+                        }:
                             follow[e.number] = root
     ids = list(choices)
     if count < 1:
@@ -94,6 +131,20 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
                 days_since_previous=(choice.at - last[0].at) // 86400 if last else None,
                 direct_link=any(choice.number in e.causes and e.actor == choice.actor for e in row),
                 performance=performance(choice, row),
+                activities=[
+                    e.resolution.model_dump()
+                    for e in row
+                    if e.resolution and e.resolution.decision == key
+                ],
+                outcomes=[
+                    {"event": e.number, "result": e.check.result, "delta": e.check.delta}
+                    for e in row
+                    if e.check
+                ],
+                learned=[e.number for e in row if e.kind == "learned" and e.actor == choice.actor],
+                fulfilled=[
+                    e.number for e in row if e.kind == "ambition fulfilled" and e.actor == choice.actor
+                ],
                 deliveries=[e.number for e in row if e.kind == "delivery"],
                 options=choice.changes,
                 choice=option,

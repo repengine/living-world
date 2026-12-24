@@ -298,8 +298,13 @@ def test_an_instructor_can_pass_on_a_method_and_a_level_in_one_lesson() -> None:
     w.people["Jon"].skills["till"] = 4
     w.economy.methods["Jon"] = ["till"]
     w.economy.experience["Effie"] = {"till": 17}
-    kin._apprentice(w, "Effie")
-    event = w.events[-1]
+    from living_world.domain.state import H, Task
+    from living_world.simulation import clock
+
+    clock.begin(w, Task(actor="Jon", verb="teach", item="till", target="Effie"))
+    assert not learner.learned_from
+    clock.advance(w, H)
+    event = next(e for e in w.events if e.kind == "learned trade")
     assert event.kind == "learned trade"
     assert {"method", "learned"} <= {e.kind for e in w.events if e.number in event.causes}
 

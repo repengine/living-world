@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain.state import DAY, H, Invalid, Task, World, draw
+from ..domain.state import DAY, H, Invalid, Resolution, Task, World, draw
 from . import (
     activities,
     ambitions,
@@ -56,7 +56,22 @@ def deliver(w: World, t: Task) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
-    if t.verb in making.ACTIONS:
+    if t.verb == "teach":
+        from .instruction import lesson
+
+        lesson(w, t)
+    elif t.verb == "donate":
+        from ..domain.accounts import transfer
+
+        transfer(w, n, p.town + " market", "coins", t.units)
+        w.emit(
+            n,
+            "gift",
+            f"{n} puts {t.units} coins towards the market stores.",
+            public=True,
+            changes={"coins": -t.units},
+        )
+    elif t.verb in making.ACTIONS:
         making.deliver(w, t)
     elif t.verb == "move":
         ways.arrive(w, t)
@@ -181,6 +196,16 @@ def _arrival(w: World, n: str) -> None:
 
 MINUTES = {
     "inspect": 15,
+    "repay": 1,
+    "give": 1,
+    "donate": 1,
+    "lend": 5,
+    "barter": 5,
+    "hire": 10,
+    "will": 10,
+    "steal": 2,
+    "denounce": 2,
+    "nominate": 5,
     "ask about harm": 60,
     "forgive": 60,
     "write": 60,
@@ -246,7 +271,8 @@ def begin(w: World, t: Task) -> None:
             "  ", " "
         ).replace(" .", "."),
         until=t.due,
-        causes=[t.cause, t.agreement],
+        causes=[t.cause, t.decision, t.agreement],
+        audience=[n, *t.participants],
     )
     w.tasks[n] = t
     activities.join(w, t)
@@ -279,23 +305,44 @@ def _start_order(w: World, t: Task) -> None:
         w.emit(n, "missed order", f"You could not begin {t.verb}. {exc}", causes=[t.cause], urgent=True)
 
 
+def _receipt(w: World, t: Task, first: int, completed: bool) -> None:
+    """Attach actual output references to the historical frame, never to a character's view."""
+    if first == len(w.events):
+        w.emit(t.actor, "finished", f"{t.actor} completed {t.verb}.", audience=[])
+    history = w.events[first:]
+    receipt = Resolution(
+        operation=t.verb,
+        decision=t.decision,
+        attempt=t.cause,
+        participants=[t.actor, *t.participants],
+        elapsed=t.elapsed + w.at - t.started,
+        completed=completed,
+        results=[row.number for row in history],
+    )
+    history[0].resolution = receipt
+
+
 def _execute(w: World, t: Task) -> None:
     w.cause = t.cause
-    activities.separate(w, t)
+    attendees = [w.tasks.pop(k) for k in t.participants]
     activities.release(w, t)
+    first = len(w.events)
+    completed = False
     try:
         activities.validate(w, t)
         if t.limit and t.verb == "buy" and w.economy.markets[t.town].prices[t.item] > t.limit:
             raise Invalid("The posted price exceeds the amount set aside.")
         deliver(w, t)
-        if t.verb == "buy" and t.follow:
+        completed = True
+        _receipt(w, t, first, True)
+        if t.follow:
             begin(
                 w,
                 Task(
                     actor=t.actor,
-                    verb="repair",
-                    item=t.follow,
-                    target=t.target,
+                    verb=t.follow,
+                    item=t.follow_item,
+                    target=t.follow_target,
                     decision=t.decision,
                     cause=w.serial,
                 ),
@@ -309,10 +356,18 @@ def _execute(w: World, t: Task) -> None:
             focus.obstacle = str(exc)
             focus.status = "blocked"
             focus.next_review = w.day + 1
-        if t.batch:
-            actor = w.people[t.actor]
-            actor.labor = max(0, actor.labor - (t.batch.hours - t.charged))
-        event = w.emit(t.actor, "blocked", f"{t.verb} could not go ahead. {exc}", urgent=True)
+        if not completed:
+            activities.account_time(w, t, final=True)
+        event = w.emit(
+            t.actor,
+            "blocked",
+            f"{t.follow if completed else t.verb} could not go ahead. {exc}",
+            audience=[t.actor, *t.participants],
+            urgent=True,
+            causes=[t.decision],
+        )
+        if not completed:
+            _receipt(w, t, first, False)
         if t.verb == "employment":
             exchange.lapse(w, t.actor, t.target, t.item, t.agreement, str(exc))
         if (
@@ -328,6 +383,8 @@ def _execute(w: World, t: Task) -> None:
             if offer and offer.accepted == t.agreement:
                 offer.impediments[t.actor] = event
     finally:
+        for attendee in attendees:
+            activities.account_time(w, attendee, final=True)
         w.cause = 0
 
 
@@ -405,8 +462,7 @@ def _day(w: World, ask: Ask) -> None:
                 until=(w.day + 2) * DAY,
             )
     for task in w.tasks.values():
-        if task.batch:
-            activities.account_time(w, task)
+        activities.account_time(w, task)
     survival.marker(w, close=True)
     for p in w.people.values():
         if p.alive:
@@ -415,7 +471,7 @@ def _day(w: World, ask: Ask) -> None:
     # Close consumption at the residence in which the day ended, before
     # a midnight lodging reply, return from absence or birth starts a new day.
     economy.daily(w, lambda sim: plans.market_review(sim, ask))
-    kin.daily(w)
+    kin.daily(w, ask)
     social.daily(w)
     appeals.request_help(w)
     politics.daily(w)
@@ -468,6 +524,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             midnight,
         )
         c = w.civic
+        debt_times = exchange.due_events(w)
         at = min(
             [
                 until,
@@ -478,6 +535,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(m.due for m in w.society.notices if m.due > w.at),
                 *w.travel.values(),
                 *c.imprisoned.values(),
+                *debt_times,
                 *(a.due for a in w.tasks.values()),
                 *(o.due for o in c.orders),
                 *(a.due for a in w.appeals.values()),
@@ -499,6 +557,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for n in sorted(w.tasks.copy()):
             if n in w.tasks and w.tasks[n].due == at and w.tasks[n].verb != "attend":
                 _execute(w, w.tasks.pop(n))
+        if w.economy.loan_due and at in debt_times:
+            exchange.defaults(w)
         if w.society.notices and at != midnight:
             correspondence.deliver(w)
         for o in list(w.orders):

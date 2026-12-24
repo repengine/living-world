@@ -35,11 +35,19 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
 | --- | --- | --- |
 | Player and interpreted attempts | Ledger.run → [play](../src/living_world/simulation/play.py) prepare and step → command, parse and start | Which actions use a task, which resolve immediately, and who validated the participants and location? |
 | Timed work and standing orders | [clock](../src/living_world/simulation/clock.py) begin or _start_order → [activities](../src/living_world/simulation/activities.py) bind and join → advance and _execute → validation and delivery | Compare occupied time, effort, displaced work, reservations, interruption, resumption, release and failed execution for everyone affected. |
-| Autonomous choices | clock._day → [ambitions](../src/living_world/simulation/ambitions.py) assess and [plans](../src/living_world/simulation/plans.py) review and implement | What can the actor actually discover, choose and schedule? Direct inspection and debt repayment can bypass timed work. |
-| Household and institutional routines | clock._day → economy, [kin](../src/living_world/simulation/kin.py), social, appeals and politics | Trace delegated decisions, defaults, duties and work. Check kin._apprentice and [exchange.defaults](../src/living_world/simulation/exchange.py) for direct effects. |
+| Autonomous choices | clock._day → [ambitions](../src/living_world/simulation/ambitions.py) assess and [plans](../src/living_world/simulation/plans.py) review and implement | What can the actor actually discover, choose and schedule? Inspection, repayment, orders, theft, nominations, reports and filings now schedule tasks. Personal employment claims still need review. |
+| Household and institutional routines | clock._day → economy, [kin](../src/living_world/simulation/kin.py), social, appeals and politics | Trace delegated decisions, defaults, duties and work. [Instruction](../src/living_world/simulation/instruction.py) separates the learner’s request, mentor consent and joint practice. [Exchange](../src/living_world/simulation/exchange.py) schedules repayment before maturity. |
 | Observation and interaction | play.nearby, kin.near, [ways](../src/living_world/simulation/ways.py), correspondence, [knowledge](../src/living_world/domain/knowledge.py) and reflection | Town and site checks differ. Verify sight, hearing, physical transfer, messages, delayed knowledge, memory and subsequent reconsideration separately. |
 | Joint production | [Projects](../src/living_world/simulation/projects.py) quotes a named parcel or allocates output via a shared store. [Social](../src/living_world/simulation/social.py) links deposits and lapse to the offer. | Who can reach that store and when? Did each contribution require the other's simultaneous presence? |
 | Production and methods | [production](../src/living_world/simulation/production.py), [making](../src/living_world/simulation/making.py) and [method records](../src/living_world/domain/making.py) | Can an unfamiliar undertaking use the same access, resources, skills, risks and ownership as existing work? What changes for other people after delivery? |
+
+The [route inventory](execution.md) specifies the initial review and physical
+requirements. [Presence](../src/living_world/domain/presence.py) distinguishes
+site contact from town residence. Tasks can reserve multiple participants,
+materials, coins, tools and records. The scheduler records duration and event
+references on the first result in each completed or failed task. These receipts
+are for replay and measurement. Do not expose their internal identities in
+play. Group collections and combat have their own resolution paths under review.
 
 This is a starting map for phase 3. Include direct mutations, early exits,
 failures, cancellations and autonomous work outside the command path in the

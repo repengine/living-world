@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from ..domain import DAY, Invalid
 from ..domain.development import Ambition, end
+from ..domain.presence import together
 from ..domain.state import Person, Task, World
-from . import kin, production
+from . import production
 from .decisions import Ask, Question, decide
 
 QUIET = "keep the life I have"
@@ -369,7 +370,7 @@ def contact(w: World, n: str) -> None:
     k = a.subject
     if find(w, n, k) or p.refusal_until.get(k, 0) > w.day or k in p.losses or k in p.awaiting:
         return
-    if kin.near(w, n, k):
+    if together(w, n, k):
         if k in w.civic.imprisoned or k in w.tasks:
             return
         task = Task(actor=n, verb="visit", target=k, cause=a.origin)

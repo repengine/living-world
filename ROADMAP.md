@@ -44,7 +44,8 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 
 - [x] Reserve materials and workspace for timed production. Check progress, interruption and release in the demonstrated work paths.
 - [x] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.
-- [ ] Inventory every path that initiates or completes consequential work, including personal reviews, household routines, teaching, transfers, institutions, model proposals and orders. Define the physical requirements and any legitimate instantaneous operations.
+- [x] Inventory every path that initiates or completes consequential work, including personal reviews, household routines, teaching, transfers, institutions, model proposals and orders. Define the physical requirements and any legitimate instantaneous operations.
+- [x] Schedule survey, trade instruction, repayment and personal filings. Compare direct, ordered and policy routes.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

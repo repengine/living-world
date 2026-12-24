@@ -3,83 +3,110 @@
 from __future__ import annotations
 
 from ..domain import Invalid
-from ..domain.accounts import increase, inventory
+from ..domain.accounts import available, increase, set_aside
+from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Task, World
 from . import economy, production, social
 
 
+def _claims(t: Task) -> dict[str, dict[str, int]]:
+    goods = {n: row.copy() for n, row in t.holds.items()}
+    if t.batch:
+        for owner, row in t.batch.supplies().items():
+            for item, amount in row.items():
+                increase(goods.setdefault(owner, {}), item, amount)
+    return goods
+
+
+def _places(t: Task) -> list[str]:
+    return t.locks + (t.batch.places() if t.batch else [])
+
+
 def reserve(w: World, t: Task) -> None:
-    """Supplies in a task remain part of the balance sheet but cannot be spent twice."""
-    b = t.batch
-    if not b:
-        return
-    if any(k in w.economy.occupied for k in b.places()):
+    """Test the complete set before taking anything. Holds remain on the balance sheet."""
+    places = _places(t)
+    if len(places) != len(set(places)) or any(k in w.economy.occupied for k in places):
         raise Invalid("Someone is using the required workspace.")
-    if not production.supplied(w, b):
+    if t.batch and not production.supplied(w, t.batch):
         raise Invalid("The agreed materials are unavailable.")
-    for account, items in b.supplies().items():
+    holds = _claims(t)
+    for owner, items in holds.items():
         for item, qty in items.items():
-            inventory(w, account)[item] -= qty
-    for place in b.places():
-        w.economy.occupied[place] = t.actor
+            if qty < 1 or qty > available(w, owner, item):
+                raise Invalid(f"Insufficient {item} to set aside.")
+    for owner, items in holds.items():
+        for item, qty in items.items():
+            set_aside(w, owner, item, qty)
+    for key in places:
+        w.economy.occupied[key] = t.actor
 
 
 def release(w: World, t: Task) -> None:
-    if b := t.batch:
-        for account, items in b.supplies().items():
-            for item, qty in items.items():
-                increase(inventory(w, account), item, qty)
-        for place in b.places():
-            del w.economy.occupied[place]
+    for owner, items in _claims(t).items():
+        for item, qty in items.items():
+            set_aside(w, owner, item, -qty)
+    for key in _places(t):
+        del w.economy.occupied[key]
+
+
+def _available(w: World, t: Task) -> None:
+    p = w.people[t.actor]
+    if (
+        not p.alive
+        or p.away
+        and t.verb != "return"
+        or t.actor in w.tasks
+        or t.actor in w.travel
+        or t.actor in w.civic.imprisoned
+        and t.verb not in {"resist", "yield", "petition"}
+    ):
+        raise Invalid("The actor is unavailable.")
+    if t.town != p.town or t.origin != p.site:
+        raise Invalid("Return to the place where work began.")
+    if t.effort and (p.health <= 15 or p.labor < t.effort - t.charged):
+        raise Invalid("Not enough strength or available working time.")
+    if len(set(t.participants)) != len(t.participants):
+        raise Invalid("Repeated participant.")
+    for k in t.participants:
+        if not together(w, t.actor, k) or k in w.tasks or k in w.civic.imprisoned:
+            raise Invalid("The other participant is unavailable.")
+        if t.effort and (w.people[k].health <= 15 or w.people[k].labor < t.effort - t.charged):
+            raise Invalid("Leave enough time for all participants.")
 
 
 def join(w: World, t: Task) -> None:
-    """Block the partner's clock for precisely the same interval as the lead."""
-    if not t.partner:
-        return
-    b = t.batch
-    k = t.partner
-    if not b or k in w.tasks or k in w.travel or k in w.civic.imprisoned or k == t.actor:
-        raise Invalid("The other participant is unavailable.")
-    w.tasks[k] = Task(
-        actor=k,
-        verb="attend",
-        town=t.town,
-        target=t.actor,
-        item=t.item,
-        started=t.started,
-        due=t.due,
-        elapsed=t.elapsed,
-        charged=t.charged,
-        cause=t.cause,
-        agreement=t.agreement,
-        batch=Batch(
-            worker=k,
-            account=k,
-            skill=b.skill,
-            detail=b.detail,
-            rank=w.people[k].skills.get(b.skill, 0),
+    """All attendees are checked before anything is reserved or published."""
+    for k in t.participants:
+        w.tasks[k] = Task(
+            actor=k,
+            verb="attend",
             town=t.town,
-            hours=b.hours,
-            improvised=False,
-        ),
-    )
+            origin=t.origin,
+            target=t.actor,
+            item=t.item,
+            started=t.started,
+            due=t.due,
+            elapsed=t.elapsed,
+            charged=t.charged,
+            cause=t.cause,
+            agreement=t.agreement,
+            effort=t.effort,
+        )
 
 
 def separate(w: World, t: Task, *, final: bool = True) -> None:
-    if not t.partner:
-        return
-    partner = w.tasks.pop(t.partner)
-    account_time(w, partner, final=final)
+    for k in t.participants:
+        partner = w.tasks.pop(k)
+        account_time(w, partner, final=final)
 
 
 def account_time(w: World, task: Task, *, final: bool = False) -> None:
-    """Charge each elapsed whole hour once. A cancelled part hour is also spent."""
+    """Charge elapsed effort, preserving the unspent part when a task is paused."""
     task.elapsed += w.at - task.started
     task.started = w.at
-    if task.batch:
-        spent = min(task.batch.hours, (task.elapsed + (H - 1 if final else 0)) // H)
+    if task.effort:
+        spent = min(task.effort, (task.elapsed + (H - 1 if final else 0)) // H)
         p = w.people[task.actor]
         p.labor = max(0, p.labor - (spent - task.charged))
         task.charged = spent
@@ -105,11 +132,7 @@ def resume(w: World, n: str) -> Task:
     if n in w.travel or n in w.tasks or n not in w.suspended or n in w.civic.imprisoned:
         raise Invalid("No interrupted work is available.")
     t = w.suspended[n]
-    if t.town != w.people[n].town:
-        raise Invalid("Return to the place where work began.")
     validate(w, t)
-    if t.partner and t.batch and w.people[t.partner].labor < t.batch.hours - t.charged:
-        raise Invalid("Leave enough time for both participants.")
     reserve(w, t)
     t.started = w.at
     t.due += w.at
@@ -126,15 +149,46 @@ def resume(w: World, n: str) -> Task:
 
 
 def bind(w: World, t: Task, seconds: int) -> int:
+    t.town, t.origin = w.people[t.actor].town, w.people[t.actor].site
+    _available(w, t)
+    duration = _terms(w, t, seconds)
+    if not t.obstacle:
+        if t.batch:
+            t.effort = t.batch.hours
+        _available(w, t)
+        reserve(w, t)
+    else:
+        t.batch = None
+        t.holds.clear()
+        t.locks.clear()
+        t.participants.clear()
+        t.effort = 0
+    return duration
+
+
+def _terms(w: World, t: Task, seconds: int) -> int:
     """Bind the physical operation and its exact terms once, before time passes."""
     n = t.actor
     p = w.people[n]
     t.town = p.town
-    from . import making, ways
+    from . import exchange, instruction, making, ways
+
+    if t.verb == "teach":
+        instruction.check(w, t, starting=True)
+        return H
+    if t.verb in exchange.PARTIES:
+        exchange.terms(w, t, starting=True)
+    if t.verb == "donate":
+        t.holds = {n: {"coins": t.units}}
+    if t.verb == "inspect":
+        from .politics import document
+
+        t.proof = document(w, n, t.item)
+        document_id = t.item if t.item in w.civic.records else "accounts"
+        t.locks = ["record:" + t.proof + ":" + document_id]
 
     if t.verb in making.ACTIONS:
         duration = making.bind(w, t)
-        reserve(w, t)
         return duration
 
     if t.verb == "move":
@@ -160,13 +214,11 @@ def bind(w: World, t: Task, seconds: int) -> int:
         )
         if p.labor < hours:
             raise Invalid("Set aside enough time for care.")
-        reserve(w, t)
         return hours * H
     if t.verb == "repair" and (t.item in {"clothes", "roof"} or t.item.endswith(" roof")):
         from .shelter import repair_plan
 
         t.batch = repair_plan(w, t)
-        reserve(w, t)
         return t.batch.hours * H
     if t.verb == "repair" and t.routine:
         return t.units * H
@@ -212,7 +264,6 @@ def bind(w: World, t: Task, seconds: int) -> int:
 
         try:
             t.batch = projects.bind(w, t, offer)
-            reserve(w, t)
         except Invalid as exc:
             t.batch = None
             t.obstacle = str(exc)
@@ -234,7 +285,6 @@ def bind(w: World, t: Task, seconds: int) -> int:
             t.batch = batch
             w.economy.contracts.remove(contract)
     if t.verb in {"employment", "prepare"} and t.batch:
-        reserve(w, t)
         return t.batch.hours * H
     if t.verb == "work":
         skill = t.item or production.trade(p.work)
@@ -255,7 +305,6 @@ def bind(w: World, t: Task, seconds: int) -> int:
                 return 60
             if t.batch.payer:
                 livelihoods.accept(w, t.batch)
-        reserve(w, t)
         return t.batch.hours * H
     return seconds
 
@@ -265,6 +314,18 @@ def validate(w: World, t: Task) -> None:
 
     if t.obstacle:
         raise Invalid(t.obstacle)
+    _available(w, t)
+    from . import exchange, instruction
+
+    if t.verb == "inspect":
+        from .politics import document
+
+        if document(w, t.actor, t.item) != t.proof:
+            raise Invalid("The record changed hands.")
+    if t.verb == "teach":
+        instruction.check(w, t)
+    elif t.verb in exchange.PARTIES:
+        exchange.terms(w, t)
     if t.verb in making.ACTIONS:
         making.check(w, t)
     if t.verb == "move":

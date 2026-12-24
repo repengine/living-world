@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 from ..domain.accounts import available, transfer
+from ..domain.presence import together
 from ..domain.state import DAY, Appeal, H, Invalid, World, timestamp
 from ..domain.ties import remember
-from . import economy, kin, politics, social, water
+from . import economy, politics, social, water
 
 
 def present(w: World, a: Appeal, n: str) -> bool:
     return (
         n in a.witnesses
         and n != a.person
-        and kin.near(w, n, a.person)
+        and together(w, n, a.person)
         and w.people[n].town == a.town
         and n not in w.civic.imprisoned
         and a.person not in w.civic.imprisoned
@@ -26,7 +27,7 @@ def preferred(w: World, n: str, *, avoid: str = "") -> str:
 
     options: dict[str, int] = {}
     for k, b in p.bonds.items():
-        if k == avoid or not kin.near(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
+        if k == avoid or not together(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
             continue
         score = (
             b.trust
@@ -90,7 +91,7 @@ def open_request(
         or amount <= 0
     ):
         raise Invalid("Name a tradable supply and a positive amount.")
-    if peer and (peer not in w.people or not kin.near(w, n, peer) or peer in w.civic.imprisoned):
+    if peer and (peer not in w.people or not together(w, n, peer) or peer in w.civic.imprisoned):
         raise Invalid("You need a listener nearby.")
     if not peer and n != w.player:
         peer = preferred(w, representative or n, avoid=_unmet_contact(w, n, item))

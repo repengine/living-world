@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
+from ..domain.presence import together as near
 from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Deposit, Estate, Lodging, Notice, Offer, Pregnancy, bond, remember
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
+from .decisions import Ask, disabled
 
 if TYPE_CHECKING:
     from ..domain.state import Person, World
@@ -120,20 +122,6 @@ def initialize(w: World) -> None:
             _relate(w, child, parent)
         w.people[child].guardian = guardians[0]
         w.people[child].raised_by = list(guardians)
-
-
-def near(w: World, x: str, y: str) -> bool:
-    a, b = w.people[x], w.people[y]
-    return (
-        x != y
-        and a.alive
-        and b.alive
-        and not a.away
-        and not b.away
-        and a.town == b.town
-        and x not in w.travel
-        and y not in w.travel
-    )
 
 
 def _carrier(w: World, x: str, y: str) -> str:
@@ -513,7 +501,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
             debts = w.people[heir].debts
             debts[creditor] = debts.get(creditor, 0) + due - repaid
             debt += due - repaid
-    for ledger in (w.economy.loan_due, w.economy.defaulted):
+    for ledger in (w.economy.loan_due, w.economy.loan_source, w.economy.defaulted):
         own = ledger.pop(n, {})
         for creditor, term in own.items():
             if heir and creditor in w.people[heir].debts:
@@ -740,7 +728,8 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         if r.guardian == n:
             _guardian(w, k)
         if r.apprentice == n:
-            r.apprentice = ""
+            r.apprentice = r.study = ""
+            r.tutor_event = 0
     for offer in list(w.society.offers):
         if n in (offer.actor, offer.target):
             w.society.offers.remove(offer)
@@ -896,110 +885,6 @@ def _by_example(w: World, n: str, k: str) -> None:
                 k,
                 causes=[r.formation, p.care_root, p.formation],
             )
-
-
-def _apprentice(w: World, n: str) -> None:
-    from . import economy
-
-    p = w.people[n]
-    if n == w.player or not economy.can_work(w, n):
-        return
-    if p.apprentice:
-        k = p.apprentice
-        if not near(w, n, k):
-            if w.day > p.apprentice_since + 180:
-                p.apprentice = ""
-            return
-        if k == w.player or not economy.can_work(w, k):
-            return
-    else:
-        # Seek a craft practiced by someone accessible. Kin carry an advantage, ability matters.
-        def score(m: str) -> int:
-            r = w.people[m]
-            skill = economy.trade(r.work)
-            return (
-                r.skills.get(skill, 0) * 10
-                + p.aptitude.get(skill, 50)
-                + int(m == p.guardian) * 20
-                + int(p.work == r.work) * 25
-                + int(r.home == p.home) * 10
-                + r.traits.get("empathy", 50) // 5
-            )
-
-        mentors = [
-            m
-            for m, r in w.people.items()
-            if m != w.player
-            and r.age >= ADULT
-            and near(w, n, m)
-            and economy.can_work(w, m)
-            and r.skills.get(economy.trade(r.work), 0) >= 2
-            and (m not in p.bonds or p.bonds[m].trust >= 0)
-            and (r.traits.get("empathy", 50) + r.traits.get("diligence", 50) >= 70 or m == p.guardian)
-        ]
-        if not mentors:
-            return
-        k = max(sorted(mentors), key=score)
-        q = w.people[k]
-        junior = {
-            "captain": "guard",
-            "sergeant": "guard",
-            "recruiter": "guard",
-            "skipper": "deckhand",
-            "steward": "assistant",
-            "reeve": "assistant",
-            "priest": "assistant",
-            "physician": "assistant",
-            "healer": "assistant",
-            "innkeeper": "assistant",
-            "publican": "assistant",
-        }
-        p.prior_work, p.work = p.work, junior.get(q.work, q.work)
-        p.apprentice, p.apprentice_since = k, w.day
-        p.goal = f"Learn {economy.trade(q.work)} from {k}"
-        p.formation = _record(
-            w,
-            n,
-            "apprenticeship",
-            f"{n} took up {p.work} work with {k}.",
-            k,
-            causes=[p.formation, p.care_root, q.formation],
-        )
-        w.society.apprenticeships += 1
-    q = w.people[k]
-    skill = economy.trade(p.work)
-    if p.skills.get(skill, 0) >= q.skills.get(skill, 0):
-        return
-    mastery = q.skills.get(skill, 0)
-    previous = w.economy.experience.get(n, {})
-    if previous.get(f"{skill}/instruction from {k} at level {mastery}", 0) >= 2:
-        return
-    before = p.skills.get(skill, 0)
-    first = len(w.events)
-    try:
-        if not economy.perform(w, k, "teach", skill, n, 1):
-            return
-    except Invalid:
-        return  # the teacher can be unavailable or withdraw consent
-    if p.skills.get(skill, 0) > before:
-        transfer = _record(
-            w,
-            n,
-            "learned trade",
-            f"{n} gained a level in {skill} from {k}.",
-            k,
-            causes=[
-                q.learned_from.get(skill, 0),
-                q.formation,
-                p.formation,
-                *(
-                    e.number
-                    for e in w.events[first:]
-                    if e.actor == n and e.kind in {"learned", "method"}
-                ),
-            ],
-        )
-        p.formation = p.learned_from[skill] = transfer
 
 
 def _adult(w: World, n: str) -> bool:
@@ -1645,7 +1530,7 @@ def _illness(w: World, n: str, age_days: int) -> None:
         p.danger_since, p.danger_event = w.day, p.illness_source
 
 
-def daily(w: World) -> None:
+def daily(w: World, ask: Ask = disabled) -> None:
     if w.society.last_kin == w.day:
         return
     w.society.last_kin = w.day
@@ -1678,7 +1563,8 @@ def daily(w: World) -> None:
         age_days = w.day - p.born
         p.age = max(0, age_days // YEAR)
         if p.age >= ADULT and (p.guardian or p.apprentice or age_days == ADULT * YEAR):
-            p.guardian = p.apprentice = ""
+            p.guardian = p.apprentice = p.study = ""
+            p.tutor_event = 0
             if p.voice == "young":
                 p.voice = "outgoing" if p.traits.get("sociability", 50) > 60 else "reserved"
             p.formation = _record(
@@ -1712,7 +1598,9 @@ def daily(w: World) -> None:
             if not p.guardian and age_days % 30 == 0:
                 _guardian(w, n)
             if p.age >= 12 and age_days % 30 == 0:
-                _apprentice(w, n)
+                from .instruction import consider
+
+                consider(w, n, ask)
         elif (p.thirst >= 2 or p.hunger >= 4 or n in w.society.lodging) and p.labor:
             _seek(w, n)
         elif age_days % 120 == 0 and p.labor:

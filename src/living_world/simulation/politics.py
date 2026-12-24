@@ -935,6 +935,25 @@ def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
     w.civic.records["chair " + town] = f"Day {w.day}, {n} {text}.{cost}"
 
 
+def document(w: World, n: str, item: str) -> str:
+    from ..domain.presence import together
+
+    if item in {"market books", "sales", "sales slips"}:
+        if freight.authorized(w, w.people[n].town) != n:
+            raise Invalid("Only the serving delegate may consult the books.")
+        return n
+    owner = w.civic.custody.get(item, "")
+    if (
+        item not in w.civic.records
+        or not owner
+        or owner in w.civic.imprisoned
+        or owner != n
+        and not together(w, n, owner)
+    ):
+        raise Invalid("That record is not available here.")
+    return owner
+
+
 def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
     if verb not in VERBS:
         return False
@@ -1004,8 +1023,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
 
         books(w, n)
     elif verb == "inspect":
-        if item not in c.records or c.custody.get(item, "") not in local(w, t):
-            raise Invalid("That record is not available here.")
+        document(w, n, item)
         if item not in p.known_docs:
             p.known_docs.append(item)
         p.readings[item] = c.records[item]
