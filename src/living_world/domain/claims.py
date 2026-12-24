@@ -9,6 +9,9 @@ from pydantic import Field
 from . import DAY, Invalid, Record
 from .calendar import timestamp
 
+# Interpretations shared by firsthand appraisal and subsequent reconsideration.
+HELP = frozenset({"aid", "care", "teaching", "repayment", "kept"})
+
 Channel = Literal["sight", "sound", "observation", "notice", "letter", "report", "account", "inference"]
 
 
@@ -267,7 +270,7 @@ class Belief(Record):
         weight = indirect * yes // max(1, yes + no) // 12
         if self.issue in {"harm", "theft", "betrayal", "lie", "tampering"}:
             self.influence = -weight
-        elif self.issue in {"aid", "care", "teaching", "repayment", "kept"}:
+        elif self.issue in HELP:
             self.influence = weight
         else:
             # An unfamiliar activity carries no automatic moral judgment.
@@ -320,6 +323,20 @@ class Understanding(Record):
     @property
     def gossip(self) -> list[Evidence]:
         return list(self.reports.values())[-8:]
+
+    def received_help(self, observer: str, other: str, kind: str, event: int) -> bool:
+        """Only the recipient's own account of this person's action can count."""
+        if kind not in HELP or not (belief := self.beliefs.get(other + " / " + kind)):
+            return False
+        return any(
+            e.event == e.origin == event
+            and e.via == "observation"
+            and e.author == observer
+            and e.subject == other
+            and e.supports
+            and not e.withdrawn
+            for e in belief.evidence
+        )
 
     def sent_account(self, listener: str, sent: int) -> Dispatch | None:
         for e in self.reports.values():

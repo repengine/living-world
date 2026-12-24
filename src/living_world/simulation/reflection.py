@@ -38,9 +38,7 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
             )
             continue
         reconciliations = [
-            m
-            for m in related
-            if m.event > c.event and m.kind in {"repayment", "care", "kept", "aid", "apology"}
+            m for m in related if m.event > c.event and p.received_help(n, k, m.kind, m.event)
         ]
         prior = c.last_review
         options = {

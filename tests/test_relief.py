@@ -328,4 +328,6 @@ def test_the_author_of_a_standing_offer_does_not_acquire_a_meeting_by_donating(s
     assert accounts.available(w, n, "food") == 3
     assert not any(m.event == aid.number and m.shared for m in w.people[n].memories)
     assert w.people[n].bonds[donor].last == aid.number
+    assert w.people[n].received_help(n, donor, "aid", aid.number)
+    assert not w.people[donor].received_help(donor, n, "aid", aid.number)
     w.check()

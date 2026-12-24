@@ -407,6 +407,7 @@ def _share(w: World, t: Task, x: Piece) -> None:
             k,
             "demonstrated method",
             f"{k} studied how {n} made the {t.item}.",
+            beneficiary=k,
             audience=[n, k],
             counterparty=n,
             causes=[invite],

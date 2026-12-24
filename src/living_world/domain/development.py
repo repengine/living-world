@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from . import Invalid, Record
+from .claims import HELP
 from .deliberation import Comparison, Discovery
 from .experience import History, current
 from .impressions import Appraisal, Impression
@@ -179,7 +180,7 @@ def interpret(
 def interaction(w: World, n: str, other: str, event: int, kind: str) -> None:
     p = w.people[n]
     t = p.traits
-    if kind in {"care", "aid", "teaching", "repayment", "kept"}:
+    if kind in HELP:
         feels = "relieved" if p.hunger or p.arrears else "grateful"
         if kind == "teaching":
             feels = "inspired" if t.get("curiosity", 50) >= 60 else "encouraged"

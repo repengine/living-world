@@ -1,10 +1,23 @@
 """How an observer interprets contact, trust, harm and repair."""
 
 from ..domain import Invalid, development
-from ..domain.claims import Evidence, learn
+from ..domain.claims import HELP, Evidence, learn
 from ..domain.knowledge import Concern, observed
-from ..domain.state import World
+from ..domain.state import Event, World
 from ..domain.ties import Offer, bond, bounded, remember
+
+
+def provided(e: Event, observer: str, other: str) -> bool:
+    """The collector or the student may be the actor recorded on the receipt."""
+    if m := e.movement:
+        return m.sender == other and m.recipient == observer
+    if e.beneficiary:
+        return e.beneficiary == observer and (
+            e.actor == other or e.actor == observer and e.counterparty == other
+        )
+    if e.counterparty:
+        return e.actor == other and e.counterparty == observer
+    return e.kind in HELP and e.actor == other and set(e.audience) == {observer, other}
 
 
 def react(w: World, n: str, other: str, kind: str, event: int) -> None:
@@ -14,10 +27,12 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     if not observed(w, n, event):
         return
     p = w.people[n]
-    b = bond(p, other)
-    if event <= b.last:
+    if (previous := p.bonds.get(other)) and event <= previous.last:
         return
     evidence = w.current_event(event)
+    if kind in HELP and (not evidence or not provided(evidence, n, other)):
+        raise Invalid("The credited person did not provide this help.")
+    b = bond(p, other)
     together = bool(evidence and n in evidence.met and other in evidence.met)
     if together and b.first_day < 0:
         b.first_day = w.day
@@ -48,7 +63,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     loyalty = p.traits.get("loyalty", 50) // 20
     pride = p.traits.get("pride", 50) // 20
     weight = 0
-    if kind in {"aid", "care", "teaching", "repayment", "kept"}:
+    if kind in HELP:
         weight = 6 + loyalty
         b.gratitude = min(100, b.gratitude + 4 + warmth)
         if kind in {"aid", "care"}:
@@ -105,7 +120,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
             due=w.day + 7 + int(p.traits.get("pride", 50) < 50) * 7,
             text=text,
         )
-    if kind in {"theft", "harm", "betrayal", "care", "aid", "repayment", "teaching", "kept"}:
+    if kind in HELP or kind in {"theft", "harm", "betrayal"}:
         fact = w.current_event(event)
         learn(
             p,
