@@ -46,28 +46,17 @@ def _material(w: World, e: Event) -> None:
     gains = {e.movement.item: e.movement.amount} if e.movement else e.changes
     if p.age >= 18 and ambitions.wants_independence(p) and methods.enabled(w, recipient, gains):
         remind(w, recipient, e.number, aims=True)
-    if purpose := p.development.active("mastery"):
-        # A chosen aim needs an action review. An earlier alternative needs
-        # another comparison before anyone commits to it.
-        skill = purpose.subject
-    elif (review := p.development.review) and (
-        considered := next(
-            (
-                a
-                for a in review.options.values()
-                if a.interest == "mastery" and a.score is not None and not a.action
-            ),
-            None,
-        )
+    # An unchosen but considered alternative can deserve a fresh comparison.
+    # A settled goal may just need time set aside for the next attempt.
+    if (review := p.development.review) and any(
+        a.supplied(p.inventory, gains) for a in review.alternatives
     ):
-        skill = considered.method
-    else:
-        return
-    needed = trial_material(w, recipient, skill)
-    if (gain := gains.get(needed, 0)) > 0 and p.inventory.get(needed, 0) == gain:
-        if not purpose:
-            remind(w, recipient, e.number, aims=True)
+        remind(w, recipient, e.number, aims=True)
         remind(w, recipient, e.number)
+    elif purpose := p.development.active("mastery"):
+        needed = trial_material(w, recipient, purpose.subject)
+        if (gain := gains.get(needed, 0)) > 0 and p.inventory.get(needed, 0) == gain:
+            remind(w, recipient, e.number)
 
 
 def _changed(w: World, event: Event) -> None:

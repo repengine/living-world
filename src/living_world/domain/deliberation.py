@@ -23,9 +23,17 @@ class Alternative(Record):
     interest: Interest | None = None
     # A practicable first action, separate from the attraction of a longer-term wish.
     action: str = ""
+    # The minimum stock I lacked for a possible start, not a standing order.
+    requires: dict[str, int] = {}
     basis: list[int] = []
     excluded: str = ""
     score: int | None = None
+
+    def supplied(self, stock: dict[str, int], gains: dict[str, int]) -> bool:
+        """Has this receipt just made the whole shortfall good?"""
+        return all(stock.get(k, 0) >= q for k, q in self.requires.items()) and any(
+            stock.get(k, 0) - gains.get(k, 0) < q for k, q in self.requires.items()
+        )
 
 
 class Comparison(Record):
@@ -39,12 +47,16 @@ class Comparison(Record):
     satisfactions: list[int] = []
 
     @property
+    def alternatives(self) -> list[Alternative]:
+        return [self.options[k] for k in (self.presented or self.scores) if k != self.choice]
+
+    @property
     def content(self) -> bool:
         """Reasons for staying after a genuine comparison, not a personality label."""
         return (
             self.outcome == "preferred routine"
             and len(self.satisfactions) >= 2
-            and any(self.options[k].action for k in (self.presented or self.scores) if k != self.choice)
+            and any(a.action for a in self.alternatives)
         )
 
     @property
@@ -128,6 +140,8 @@ class Comparison(Record):
             or any(
                 not label
                 or not a.reason
+                or a.requires
+                and (a.action or min(a.requires.values()) < 1 or "" in a.requires)
                 or bool(a.excluded) == (a.score is not None)
                 or a.basis != sorted(set(a.basis))
                 for label, a in self.options.items()

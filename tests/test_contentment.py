@@ -141,6 +141,7 @@ def test_a_new_sample_allows_a_fresh_choice_without_assigning_an_aim(
     [wish] = old.scores.keys() - {old.routine}
     assert old.options[wish].interest == "mastery" and old.options[wish].method == skill
     assert sample in old.options[wish].reason and not old.options[wish].action
+    assert old.options[wish].requires == {sample: 1}
 
     # Only the incoming gift is controlled. Neither the recipient's priority
     # nor their choice of how to use the sample is supplied.
@@ -158,7 +159,7 @@ def test_a_new_sample_allows_a_fresh_choice_without_assigning_an_aim(
         assert {delivery.number, first} <= set(review.causes)
         assert not review.for_viewer("Iona")
         new = review.comparison
-        assert new.options[wish].action == "experiment"
+        assert new.options[wish].action == "experiment" and not new.options[wish].requires
         assert (
             new.scores[wish] > old.scores[wish] and new.scores[new.routine] == old.scores[old.routine]
         )
@@ -176,3 +177,15 @@ def test_a_new_sample_allows_a_fresh_choice_without_assigning_an_aim(
             assert trial.skill == skill and trial.changes[item] == -1
             assert trial.at == delivery.at + 3 * H and not p.inventory[item]
     w.check()
+
+
+def test_a_first_step_needs_the_whole_missing_batch_once() -> None:
+    from living_world.domain.deliberation import Alternative
+
+    option = Alternative(reason="A batch for both households", requires={"water": 2, "flour": 3})
+    stock = {"water": 2, "flour": 4, "grain": 1}
+    assert not option.supplied({"water": 1, "flour": 4}, {"flour": 3})
+    assert not option.supplied(stock, {"grain": 1})
+    assert not option.supplied(stock, {"flour": 1})
+    assert option.supplied(stock, {"flour": 2})
+    assert option.supplied(stock, {"water": 1})

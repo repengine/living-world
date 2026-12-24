@@ -17,6 +17,7 @@ class Preparation:
     action: str = ""
     detail: str = ""
     expense: int = 0
+    missing: str = ""
 
 
 def preparation(w: World, p: Person, a: Ambition) -> Preparation:
@@ -32,10 +33,12 @@ def preparation(w: World, p: Person, a: Ambition) -> Preparation:
         if not p.inventory.get(material):
             price = prices.estimate(w, n, material)
             reason = f"I lack {material} for a {a.subject} experiment."
-            if not price:
-                return Preparation(detail=reason)
+            if price:
+                reason += f" The last price I saw was {price}."
             return Preparation(
-                detail=f"{reason} The last price I saw was {price}.", expense=price + timing.TRADE_HOURS
+                detail=reason,
+                expense=price + timing.TRADE_HOURS if price else 0,
+                missing=material,
             )
         b = workshop.trial_batch(w, n, a.subject)
         if b and w.at + b.hours * H <= until:
@@ -79,6 +82,7 @@ def comparison(
             reason=(a.motive + " " + steps[a.interest].detail).rstrip(),
             interest=a.interest,
             action=steps[a.interest].action,
+            requires={item: 1} if (item := steps[a.interest].missing) else {},
             method=a.subject if a.interest in {"independence", "mastery"} else "",
             basis=sorted(set(i for i in evidence if i)),
             score=None if urgent else scores.get(a.interest),
