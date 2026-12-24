@@ -1,7 +1,6 @@
 """One attempt at concealment can go unnoticed, reveal an act or identify its author."""
 
 from ..domain.accounts import transfer
-from ..domain.claims import Evidence, learn
 from ..domain.perception import Signal, visible
 from ..domain.presence import witness
 from ..domain.state import Task, World
@@ -47,6 +46,8 @@ def take(w: World, t: Task) -> None:
     signal = Signal(
         f"{n} took something from {target}.",
         unidentified=f"Someone took something from {target}.",
+        issue="theft",
+        affected=target,
     )
     event = w.emit(
         n,
@@ -63,22 +64,3 @@ def take(w: World, t: Task) -> None:
     if target in record.audience:
         w.civic.suspicion.setdefault(target, {})[n] = event
         relationships.react(w, target, n, "theft", event)
-    for part in record.observations:
-        if not part.actor:
-            continue
-        for who in part.viewers:
-            learn(
-                w.people[who],
-                part.actor,
-                "theft",
-                Evidence(
-                    event=event,
-                    origin=event,
-                    author=who,
-                    at=w.at,
-                    via="sight",
-                    statement=part.text,
-                    confidence=90,
-                    transferable=True,
-                ),
-            )

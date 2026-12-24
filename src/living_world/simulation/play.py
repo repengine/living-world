@@ -441,7 +441,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Accounts in dispute": [
             f"{b.subject} · {b.issue}. Conflicting accounts from "
-            + ", ".join(dict.fromkeys(e.author for e in b.evidence if not e.withdrawn))
+            + ", ".join(dict.fromkeys(e.author for e in [*b.sources(), *p.competing(b)]))
             + "."
             for b in p.beliefs.values()
             if b.status == "contested"

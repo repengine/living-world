@@ -183,6 +183,7 @@ def intercept(w: World, t: Task) -> None:
         else Signal(
             f"{n} slipped a letter out of the post.",
             unidentified="Someone slipped a letter out of the post.",
+            issue="tampering",
         ),
         changes={} if identified else {"hours": -1},
     )

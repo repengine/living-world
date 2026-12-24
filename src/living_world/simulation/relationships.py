@@ -96,6 +96,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
             text=text,
         )
     if kind in {"theft", "harm", "betrayal", "care", "aid", "repayment", "teaching", "kept"}:
+        fact = w.current_event(event)
         learn(
             p,
             other,
@@ -109,6 +110,9 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
                 statement=text,
                 confidence=100,
                 transferable=True,
+                occasion=fact.occasion
+                if fact and fact.occasion and fact.occasion.action == kind
+                else None,
             ),
         )
 

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from . import Invalid, Record
+from .claims import Occasion
 from .presence import witness
 
 if TYPE_CHECKING:
@@ -41,6 +42,15 @@ class Signal:
     words: str = ""
     volume: Volume = "private"
     unidentified: str = ""
+    issue: str = ""
+    affected: str = ""
+
+    def occasion(self, at: int, town: str, site: str) -> Occasion | None:
+        if not self.issue:
+            return None
+        return Occasion(
+            minute=at // 60, town=town, site=site, action=self.issue, affected=self.affected
+        )
 
 
 class Observation(Record):

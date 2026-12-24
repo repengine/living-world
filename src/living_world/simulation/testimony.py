@@ -60,12 +60,17 @@ def _amend(w: World, n: str, listener: str, a: Evidence) -> None:
     remember(q, w.at, event, "correction", text, n, via="report", source=n)
 
 
+def describe(n: str, a: Evidence) -> str:
+    position = "suspects" if a.tentative else "reported" if a.supports else "disputed"
+    incident = a.occasion.describe() if a.occasion else a.kind
+    return f"{n} {position} {a.subject} in connection with {incident}."
+
+
 def _receive(w: World, n: str, listener: str, a: Evidence, event: int) -> None:
     q = w.people[listener]
     trust = q.bonds[n].trust if n in q.bonds else 0
     confidence = max(0, min(a.confidence - 10, 50 + trust // 2))
-    position = "reported" if a.supports else "disputed"
-    statement = f"{n} {position} {a.kind} by {a.subject}."
+    statement = describe(n, a)
     if a.route:
         statement += f" The account came from {a.claimant}."
     step = Relay(
@@ -78,6 +83,8 @@ def _receive(w: World, n: str, listener: str, a: Evidence, event: int) -> None:
         event=event,
         origin=event if direct else a.origin,
         basis=a.event if direct else a.basis,
+        occasion=a.occasion,
+        tentative=a.tentative,
         at=w.at,
         author=n,
         via="report",
@@ -119,11 +126,10 @@ def tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
         if verb == "correct" or a.withdrawn:
             _amend(w, n, listener, a)
             return
-        position = "a report" if a.supports else "a denial"
         event = w.emit(
             n,
             "testimony",
-            f"{n} passed on {position} of {a.kind} by {subject}.",
+            describe(n, a),
             counterparty=listener,
             audience=[n, listener],
             causes=[a.event],

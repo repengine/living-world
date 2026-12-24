@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..domain import DAY, Invalid, Record
-from .claims import Channel, Understanding
+from .claims import Channel, Evidence, Understanding, learn
 from .ways import Directions
 
 if TYPE_CHECKING:
@@ -226,6 +226,23 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                 raise Invalid("An observation needs its own view.")
             p = w.people[n]
             if p.last_observed < e.number:
+                if seen.actor and seen.occasion:
+                    learn(
+                        p,
+                        seen.actor,
+                        seen.occasion.action,
+                        Evidence(
+                            event=seen.number,
+                            origin=seen.number,
+                            author=n,
+                            at=seen.at,
+                            via=seen.channel,
+                            statement=seen.text,
+                            occasion=seen.occasion,
+                            confidence=90,
+                            transferable=True,
+                        ),
+                    )
                 p.last_observed = e.number
                 remember(
                     p,

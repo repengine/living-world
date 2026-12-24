@@ -7,8 +7,23 @@ from typing import Literal
 from pydantic import Field
 
 from . import DAY, Invalid, Record
+from .calendar import timestamp
 
 Channel = Literal["sight", "sound", "observation", "notice", "letter", "report", "account", "inference"]
+
+
+class Occasion(Record):
+    """What is said to have happened, where and when. No hidden occurrence key."""
+
+    minute: int = Field(ge=0)
+    town: str
+    site: str
+    action: str
+    affected: str = ""
+
+    def describe(self) -> str:
+        who = f" involving {self.affected}" if self.affected else ""
+        return f"{self.action}{who} at {self.site} in {self.town}, {timestamp(self.minute * 60)}"
 
 
 class Relay(Record):
@@ -37,6 +52,8 @@ class Evidence(Record):
     route: list[Relay] = []
     correction: list[Relay] = []
     basis: int = 0
+    occasion: Occasion | None = None
+    tentative: bool = False
     subject: str = ""
     kind: str = ""
     transferable: bool = False
@@ -69,6 +86,11 @@ class Evidence(Record):
             0 < self.origin <= self.event <= serial
             and 0 <= self.basis <= self.origin
             and 0 <= self.at <= at
+            and (
+                not self.occasion
+                or self.occasion.minute * 60 <= self.at
+                and self.occasion.action == self.kind
+            )
             and (not self.withdrawn or self.event < self.withdrawn <= serial)
             and self.updated.keys() <= self.passed.keys()
             and all(self.event <= event <= serial for event in self.passed.values())
@@ -110,6 +132,7 @@ class Belief(Record):
     status: Literal["uncertain", "likely", "doubted", "contested", "withdrawn"] = "uncertain"
     confidence: int = 50
     influence: int = 0
+    alternatives: list[int] = []
 
     def sources(self) -> list[Evidence]:
         """Two couriers, two tellings or two copies cannot turn one voice into two witnesses."""
@@ -122,10 +145,14 @@ class Belief(Record):
                 voices[key] = e
         return list(voices.values())
 
-    def review(self) -> None:
+    def review(self, contrary: tuple[Evidence, ...] = ()) -> None:
         best = self.sources()
         yes = sum(e.confidence for e in best if e.supports)
-        no = sum(e.confidence for e in best if not e.supports)
+        doubts: dict[str, int] = {}
+        for e in [*(x for x in best if not x.supports), *contrary]:
+            doubts[e.claimant] = max(e.confidence, doubts.get(e.claimant, 0))
+        no = sum(doubts.values())
+        self.alternatives = sorted(e.event for e in contrary)
         self.confidence = max(0, min(100, 50 + (yes - no) // 2))
         if not best:
             self.status = "withdrawn"
@@ -145,7 +172,9 @@ class Belief(Record):
             if e.supports and e.transferable and e.via in {"report", "letter", "inference"}
         )
         weight = indirect * yes // max(1, yes + no) // 12
-        self.influence = -weight if self.issue in {"harm", "theft", "betrayal", "lie"} else weight
+        self.influence = (
+            -weight if self.issue in {"harm", "theft", "betrayal", "lie", "tampering"} else weight
+        )
 
     def add(self, e: Evidence) -> bool:
         if e.invented:
@@ -156,7 +185,6 @@ class Belief(Record):
             raise Invalid("Mismatched subject or claim.")
         e.subject, e.kind = self.subject, self.issue
         self.evidence.append(e)
-        self.review()
         if len(self.evidence) > 12:
             # Preserve active transmission chains, independent voices and
             # retractions. Only redundant private occurrences can age out here.
@@ -164,6 +192,7 @@ class Belief(Record):
             for old in self.evidence:
                 if (
                     old.event not in protected
+                    and not old.occasion
                     and not old.passed
                     and not old.withdrawn
                     and not old.route
@@ -201,6 +230,41 @@ class Understanding(Record):
         weight = sum(b.influence for b in self.beliefs.values() if b.subject == subject)
         self.reputation[subject] = bounded(self.firsthand[subject] + weight)
 
+    def accounts(self, occasion: Occasion) -> list[Evidence]:
+        return [
+            e
+            for b in self.beliefs.values()
+            if b.issue == occasion.action
+            for e in b.evidence
+            if e.occasion == occasion and not e.withdrawn
+        ]
+
+    def competing(self, view: Belief) -> tuple[Evidence, ...]:
+        return tuple(
+            {
+                other.event: other
+                for e in view.evidence
+                if e.supports and e.occasion and not e.withdrawn
+                for other in self.accounts(e.occasion)
+                if other.subject != view.subject and other.supports
+            }.values()
+        )
+
+    def reconcile(self, view: Belief, e: Evidence, prior: int) -> None:
+        """A conflicting identification matters only for the described incident."""
+        if e.occasion:
+            for other in self.beliefs.values():
+                if other.issue != e.kind or not any(x.occasion == e.occasion for x in other.evidence):
+                    continue
+                old = prior if other is view else other.influence
+                other.review(self.competing(other))
+                if old != other.influence:
+                    self.appraise(other.subject)
+        else:
+            view.review(self.competing(view))
+            if prior != view.influence:
+                self.appraise(view.subject)
+
     def check_sources(self, n: str, serial: int, at: int) -> None:
         for key, e in self.assertions.items():
             if key != e.origin or e.author != n or e.route or not e.transferable:
@@ -220,8 +284,12 @@ class Understanding(Record):
                 e.verify(n, serial, at)
                 origins.add(e.origin)
             rebuilt = Belief(subject=view.subject, issue=view.issue, evidence=view.evidence)
-            rebuilt.review()
-            if (rebuilt.status, rebuilt.confidence, rebuilt.influence) != (
+            rebuilt.review(self.competing(view))
+            if rebuilt.alternatives != view.alternatives or (
+                rebuilt.status,
+                rebuilt.confidence,
+                rebuilt.influence,
+            ) != (
                 view.status,
                 view.confidence,
                 view.influence,
@@ -233,8 +301,8 @@ def learn(p: Understanding, subject: str, issue: str, e: Evidence) -> Belief:
     key = subject + " / " + issue
     view = p.beliefs.setdefault(key, Belief(subject=subject, issue=issue))
     prior = view.influence
-    if view.add(e) and prior != view.influence:
-        p.appraise(subject)
+    if view.add(e):
+        p.reconcile(view, e, prior)
     return view
 
 
@@ -245,5 +313,5 @@ def withdraw(p: Understanding, e: Evidence, event: int, path: list[Relay]) -> No
     e.correction = path
     view = p.beliefs.get(e.subject + " / " + e.kind)
     if view and e in view.evidence:
-        view.review()
-        p.appraise(e.subject)
+        prior = view.influence
+        p.reconcile(view, e, prior)

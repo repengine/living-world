@@ -17,7 +17,7 @@ from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
-from .claims import Channel
+from .claims import Channel, Occasion
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
@@ -121,6 +121,7 @@ class Event(Record):
     audience: list[str]
     met: list[str] = []
     observations: list[perception.Observation] = []
+    occasion: Occasion | None = None
     channel: Channel = "observation"
     causes: list[int] = []
     changes: dict[str, int] = {}
@@ -165,6 +166,7 @@ class Event(Record):
                     text=part.text,
                     audience=[n],
                     channel=part.channel,
+                    occasion=self.occasion,
                 )
         return None
 
@@ -842,7 +844,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 116
+    version: int = 117
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1035,6 +1037,8 @@ class World(Record):
             until=until,
         )
         event.met = perception.encounter(self, event, company)
+        if signal:
+            event.occasion = signal.occasion(self.at, place, site)
         if signal or movement:
             event.observations = perception.observe(self, event, signal)
         self.events.append(event)
