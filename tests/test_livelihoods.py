@@ -115,7 +115,7 @@ def test_employer_cannot_spend_materials_twice(end: str) -> None:
     w.at = DAY + 6 * H
     prior = accounts.totals(w)
     balance = w.people["Vera"].coins
-    exchange.contracts(w)
+    exchange.contracts(w, submit=clock.begin)
     t = w.tasks["Vera"]
     assert t.due == w.at + 2 * H and t.batch
     assert accounts.totals(w) == prior and not w.people["Jon"].inventory.get("grain")
@@ -153,12 +153,12 @@ def test_entering_worker_retains_control_of_a_previously_agreed_shift() -> None:
     complete_activity(w, "Jon", "hire", "hearth", "Vera", 8)
     play.enter(w, "Vera", "")
     w.at = DAY + 6 * H
-    exchange.contracts(w)
+    exchange.contracts(w, submit=clock.begin)
     assert w.stopping and "Vera" not in w.tasks
     assert "Jon" in play.notebook(w)["Commitments"][0]
     declined = w.model_copy(deep=True)
     declined.at += DAY
-    exchange.contracts(declined)
+    exchange.contracts(declined, submit=clock.begin)
     assert not declined.economy.contracts and "lapsed contract" in declined.counters
     play.step(w, Command(kind="action", text="work hearth"), disabled)
     assert w.at == DAY + 8 * H and w.economy.wages["Vera"] == 8
@@ -181,13 +181,13 @@ def test_local_person_can_decline_a_posted_shift_from_private_evidence() -> None
         seen.append(q)
         return Reply(choice=next(i for i, x in enumerate(q.options, 1) if x.startswith("rest.")))
 
-    livelihoods.workday(w, TOWN, [n], rest)
+    livelihoods.workday(w, TOWN, [n], rest, submit=clock.begin)
     assert (
         len(seen) == 1 and not w.tasks and p.routine.choice == "rest" and p.routine.chosen_by == "local"
     )
     assert "fish" in p.routine.considered and "own gather" in p.routine.considered
     assert not w.events[-1].audience
-    livelihoods.workday(w, TOWN, [n], disabled)
+    livelihoods.workday(w, TOWN, [n], disabled, submit=clock.begin)
     assert not w.tasks
     w.check()
 

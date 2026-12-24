@@ -133,7 +133,7 @@ def test_request_and_delivery_have_one_transfer() -> None:
     n, k = "Ada", "Mira"
     assert w.people[n].home != w.people[k].home
     for item in ("water", "food"):
-        appeals.open_request(w, n, item, 1, k)
+        appeals.open_request(w, n, item, 1, k, submit=clock.begin)
         complete_activity(w, k, "answer", item, n, 1)
     w.people[k].home = w.people[n].home
     study_log = Assistance()
@@ -421,7 +421,7 @@ def test_register_relevant_sources_and_exclude_unwitnessed(tmp_path: Path) -> No
             expires=2,
         )
     )
-    appeals.open_request(w, "Ada", "food", 1)
+    appeals.open_request(w, "Ada", "food", 1, submit=clock.begin)
     kinds = {c.kind for c in openings(w, 0)}
     assert {"care", "roof", "move", "estate", "visit", "appeal food"} <= kinds
     assert horizons(90 * DAY, 365)["next season"] == 91 * DAY

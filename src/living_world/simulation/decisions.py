@@ -12,7 +12,7 @@ from ..domain import DAY, Record, content_digest
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
-from ..domain.state import World, timestamp
+from ..domain.state import Person, World, timestamp
 
 
 def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
@@ -125,6 +125,18 @@ def decide(w: World, ask: Ask, q: Question) -> Reply:
     return ask(q.model_copy(update={"seed": (w.at << 32) + w.seed}))
 
 
+def reasons(p: Person, day: int) -> list[str]:
+    d = p.development
+    return [
+        *([f"Something I value is {d.values}."] if d.values else []),
+        *(f"I feel {i.feeling} about {i.reason}." for i in d.feeling(day)[:2]),
+        *(
+            f"I {'want' if a.stage == 'active' else 'have set aside a wish'} to {a.wish}."
+            for a in d.aims.values()
+        ),
+    ]
+
+
 def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
     p = w.people[n]
     identity = f"I am {n}, {p.work}, in {p.town}. My manner is {p.voice or 'direct'}."
@@ -132,8 +144,6 @@ def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
     if observed:
         # A speaker's purse and unrelated earlier transfers are private by default.
         return [identity, weather] + (["I'm short of provisions."] if p.hunger else [])
-    from .ambitions import reasons
-
     return [
         identity,
         *reasons(p, w.day),
@@ -208,7 +218,7 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
             else "There is no standing market order for grain here."
         )
     if "water" in topic and topic & {"order", "priority", "drinking"}:
-        from .water import priority
+        from .sources import priority
 
         return (
             "Drinking water comes first today."

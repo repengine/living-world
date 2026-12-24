@@ -251,7 +251,7 @@ def test_changed_agreement_and_personal_water_timing() -> None:
     for action in ["answer 1 water Ewan", "carry 1 water Ewan"]:
         w = opening()
         play.enter(w, "Mira", "")
-        appeals.open_request(w, "Ewan", "water", 1, "Mira")
+        appeals.open_request(w, "Ewan", "water", 1, "Mira", submit=clock.begin)
         act(w, action)
         assert w.at == H and w.economy.jar["Ewan"] == 1 and w.people["Mira"].labor == 7
 

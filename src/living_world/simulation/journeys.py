@@ -9,6 +9,7 @@ from ..domain.presence import enough_effort
 from ..domain.state import H, Inquiry, Invalid, Journey, JourneyResult, Stop, Task, World
 from . import directions
 from .decisions import Ask, disabled
+from .proposals import Submit
 
 
 @dataclass(frozen=True)
@@ -128,9 +129,8 @@ def conclude(
     )
 
 
-def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) -> bool:
+def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, submit: Submit) -> bool:
     """Rebuild each leg from personal evidence. Bind the proposed action only upon arrival."""
-    from .clock import begin
 
     j = w.journeys[n]
     p = w.people[n]
@@ -177,7 +177,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
 
                     w.journeys.pop(n)
                     _finish(w, n, j, "completed", source)
-                    arrive(w, n, stop, source, j.decision, ask)
+                    arrive(w, n, stop, source, j.decision, ask, submit=submit)
                     return True
                 if stop.task is None:
                     j.stops.pop(0)
@@ -197,7 +197,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
             task.cause = source
             if task.verb != "move":
                 task.decision = task.decision or j.decision
-            begin(w, task, ask=ask)
+            submit(w, task, ask=ask)
             if j is w.journeys.get(n) and n not in w.tasks and n not in w.travel:
                 declined = bool(w.events and w.events[-1].kind == "declined")
                 conclude(
@@ -230,6 +230,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
             household=j.household,
             ask=ask,
             seek=False,
+            submit=submit,
         )
         if why:
             for wanted in inquiry.stops:
@@ -252,6 +253,7 @@ def embark(
     household: bool = False,
     ask: Ask = disabled,
     inquiry: Inquiry | None = None,
+    submit: Submit,
 ) -> Journey:
     """Register the intended sequence, never future consent, tools or yields."""
     if n in w.journeys or n in w.tasks or n in w.travel or n in w.suspended:
@@ -303,12 +305,19 @@ def embark(
         directed=directed,
         household=household,
     )
-    _select(w, n, source, ask)
+    _select(w, n, source, ask, submit=submit)
     return j
 
 
 def advance(
-    w: World, t: Task, completed: bool, source: int, ask: Ask, *, interrupted: bool = False
+    w: World,
+    t: Task,
+    completed: bool,
+    source: int,
+    ask: Ask,
+    *,
+    interrupted: bool = False,
+    submit: Submit,
 ) -> None:
     n = t.actor
     j = w.journeys.get(n)
@@ -334,7 +343,7 @@ def advance(
     else:
         conclude(w, n, "The planned activity could not be completed.", source)
         return
-    _select(w, n, source, ask, review=review)
+    _select(w, n, source, ask, review=review, submit=submit)
 
 
 def consider(
@@ -352,6 +361,7 @@ def consider(
     reason: str = "",
     seek: bool = True,
     inquiry: Inquiry | None = None,
+    submit: Submit,
 ) -> str:
     """Weigh a particular journey against staying. Absence of a route is not a refusal."""
     p = w.people[n]
@@ -390,6 +400,7 @@ def consider(
                 reason=f"There is a directory at {site}.",
                 seek=False,
                 inquiry=search,
+                submit=submit,
             )
         return why
     # Value, including duties to others, belongs to the person considering
@@ -414,12 +425,21 @@ def consider(
     if not depart:
         return "chose to stay"
     journey = embark(
-        w, n, purpose, stops, due=due, household=household, decision=review, ask=ask, inquiry=inquiry
+        w,
+        n,
+        purpose,
+        stops,
+        due=due,
+        household=household,
+        decision=review,
+        ask=ask,
+        inquiry=inquiry,
+        submit=submit,
     )
     return "could not start" if journey.result and journey.result.status != "completed" else ""
 
 
-def return_home(w: World, n: str, *, cause: int = 0, household: bool = False) -> None:
+def return_home(w: World, n: str, *, cause: int = 0, household: bool = False, submit: Submit) -> None:
     """Consider shelter after finishing, losing or declining the purpose of a trip."""
     from ..domain.presence import at_home, present
     from ..domain.state import DAY
@@ -445,19 +465,19 @@ def return_home(w: World, n: str, *, cause: int = 0, household: bool = False) ->
         decision=cause,
         household=household,
         reason="My household and shelter are there.",
+        submit=submit,
     )
 
 
 def with_return(
-    w: World, t: Task, purpose: str, *, household: bool = False, ask: Ask = disabled
+    w: World, t: Task, purpose: str, *, household: bool = False, ask: Ask = disabled, submit: Submit
 ) -> None:
     """Do the same work here, recording a proposed return when away from home."""
     from ..domain.presence import at_home
-    from .clock import begin
 
     n = t.actor
     if at_home(w, n) or n == w.player or n in w.suspended:
-        begin(w, t, ask=ask)
+        submit(w, t, ask=ask)
         return
     p = w.people[n]
     embark(
@@ -468,4 +488,5 @@ def with_return(
         decision=t.decision or t.cause,
         ask=ask,
         household=household,
+        submit=submit,
     )

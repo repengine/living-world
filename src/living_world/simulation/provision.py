@@ -9,7 +9,7 @@ from ..domain.state import DAY, Invalid, World
 from . import freight, production, survival, water
 from .exchange import claim, spot
 from .social import react
-from .water import depart as depart
+from .sources import depart as depart
 
 
 def relief_limit(w: World, town: str) -> int:

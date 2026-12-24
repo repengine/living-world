@@ -268,7 +268,7 @@ def test_actions_observation_and_reversible_interrupts() -> None:
 def test_timed_appeal_is_personal_and_can_expire() -> None:
     w = opening()
     play.enter(w, "Mira", "")
-    appeals.open_request(w, "Ewan", "food", 2, "Mira")
+    appeals.open_request(w, "Ewan", "food", 2, "Mira", submit=clock.begin)
     assert "answer 2 food Ewan" in play.suggestions(w)
     assert play.notebook(w)["Open requests"]
     for s in ("answer 2 coins Ewan", "refuse Bess"):
@@ -294,9 +294,9 @@ def test_timed_appeal_is_personal_and_can_expire() -> None:
         turn(w, "continue", "wait")
     assert not w.appeals and w.counters["assistance"]
     with pytest.raises(Invalid):
-        appeals.open_request(w, "Ewan", "weird", 2)
+        appeals.open_request(w, "Ewan", "weird", 2, submit=clock.begin)
     with pytest.raises(Invalid):
-        appeals.open_request(w, "Ewan", "food", 2, "Giles")
+        appeals.open_request(w, "Ewan", "food", 2, "Giles", submit=clock.begin)
     w.check()
 
 
@@ -330,7 +330,7 @@ def test_personal_speech_over_real_open_events() -> None:
     politics.petition(w, "Mira", "road", "Ada")
     politics.petition(w, "Odo", "relief", "Hugh")
     complete_activity(w, "Hale", "visit", "", "Ewan", 1)
-    appeals.open_request(w, "Jon", "food", 2, "Mira")
+    appeals.open_request(w, "Jon", "food", 2, "Mira", submit=clock.begin)
     w.people["Ewan"].protected = ["a private name"]
 
     def answer(q: Question) -> Reply:
@@ -351,8 +351,8 @@ def test_local_recall_stays_with_witnesses_and_replays(tmp_path: Path) -> None:
 
     w = opening()
     w.model, w.local = MODEL, True
-    appeals.open_request(w, "Jon", "cloth", 8, "Mira")
-    appeals.open_request(w, "Hale", "wood", 3, "Ewan")
+    appeals.open_request(w, "Jon", "cloth", 8, "Mira", submit=clock.begin)
+    appeals.open_request(w, "Hale", "wood", 3, "Ewan", submit=clock.begin)
     remember(
         w.people["Ewan"],
         0,
@@ -406,12 +406,12 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
         calls.append(q)
         return Reply(choice=2 if len(calls) == 1 else 1)
 
-    plans.market_review(w, choose)
-    plans.market_review(w, choose)
+    plans.market_review(w, choose, submit=clock.begin)
+    plans.market_review(w, choose, submit=clock.begin)
     assert len(calls) == 1 and not w.events[-1].audience
     assert "grain Greyhaven" not in w.civic.service
     accounts.consume(w, market, "grain", 5)
-    plans.market_review(w, choose)
+    plans.market_review(w, choose, submit=clock.begin)
     assert len(calls) == 2 and w.events[-1].kind == "grain order"
     assert w.events[-1].causes == [w.events[-2].number]
     assert w.events[-2].kind == "attempt" and w.events[-3].changes["stock"] == 0
@@ -422,7 +422,7 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
         and receipt.elapsed == 0
         and receipt.decision == w.events[-4].number
     )
-    plans.market_review(w, disabled)
+    plans.market_review(w, disabled, submit=clock.begin)
     w.check()
     a = Ledger(tmp_path, response)
     w = opening()
@@ -439,7 +439,7 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
     assert a.replay("review") == rev
     play.enter(w, "Mira", "")
     w.model = decisions.MODEL
-    plans.market_review(w, disabled)
+    plans.market_review(w, disabled, submit=clock.begin)
 
 
 def test_speech_keeps_whole_sentences_from_a_capped_reply() -> None:

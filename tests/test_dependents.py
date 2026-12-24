@@ -167,7 +167,7 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
         f.reputation["Ruan"] = -90
     else:
         w.player = "Fara"
-    kin._seek(w, "Ruan")
+    kin._seek(w, "Ruan", submit=clock.begin)
     assert "Ruan" not in w.society.lodging
     clock.advance(w, 2 * H)
     p = w.people["Ruan"]
@@ -182,10 +182,10 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
     )
     assert "Bo" not in p.lodging_retry
     w.at = DAY
-    kin._seek(w, "Ruan")
+    kin._seek(w, "Ruan", submit=clock.begin)
     assert len([e for e in w.events if e.kind == "route unavailable"]) == 1
     w.at = 2 * DAY
-    kin._seek(w, "Ruan")
+    kin._seek(w, "Ruan", submit=clock.begin)
     clock.advance(w, w.tasks["Ruan"].due)
     assert w.society.lodging["Ruan"].host == "Bo"
     assert w.society.lodging["Ruan"].due == 3
@@ -357,7 +357,7 @@ def test_an_exhausted_guardian_was_unavailable_and_cannot_be_counted_as_refusing
     p.bonds = {G: p.bonds[G]}
     w.people["Ewan"].away = True
     w.people["Kit"].away = True
-    water.distribute(w, p.town, [CHILD], {p.home: [CHILD, G]})
+    water.distribute(w, p.town, [CHILD], {p.home: [CHILD, G]}, submit=clock.begin)
     assert w.economy.water_limits[CHILD] == "no able carrier"
     assert w.economy.water_obstacles[CHILD] == ["guardian exhausted"]
     assert not w.tasks
@@ -538,7 +538,7 @@ def test_a_home_can_lose_its_roof_in_the_absence_of_every_member() -> None:
     assert not roof.condition and not w.events[-1].audience
     with pytest.raises(Invalid):
         clock.begin(w, Task(actor=n, verb="repair", item="roof"))
-    shelter.upkeep(w)
+    shelter.upkeep(w, submit=clock.begin)
     assert n not in w.tasks
     w.weather[p.town] = "frost"
     shelter.exposure(w)

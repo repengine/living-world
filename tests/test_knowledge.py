@@ -290,7 +290,7 @@ def test_absent_parent_learns_about_birth_and_bereavement_when_news_arrives() ->
     r.town = w.towns[1]
     w.blocked["road"] = 290
     w.at = 280 * DAY
-    kin.daily(w)
+    kin.daily(w, submit=clock.begin)
     child = w.people["Alys"].children[0]
     assert child not in r.bonds and not r.known_children
     kin.death(w, "Alys", "illness")
@@ -341,7 +341,7 @@ def test_reconciliation_at_a_distance_does_not_invent_an_encounter() -> None:
     assert not p.bonds[k].resentment
     w.people[k].town = w.towns[1]
     w.at = c.due * DAY
-    reflection.review(w, disabled)
+    reflection.review(w, disabled, submit=clock.begin)
     assert c.settled == w.serial and c.response == "let it rest"
     assert not w.events[-1].audience and p.name not in w.tasks
 

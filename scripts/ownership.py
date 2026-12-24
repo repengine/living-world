@@ -188,7 +188,12 @@ OWNERS = (
         "application.journal.Ledger._create application.journal.Ledger._fork application.journal.Ledger.enter application.journal.Ledger.run",
     ),
     Owner("advance", "17D", "simulation.clock.advance", "simulation.play research scripts"),
-    Owner("start", "10C", "simulation.clock.begin", "simulation research.interventions"),
+    Owner(
+        "start",
+        "10C",
+        "simulation.clock.begin",
+        "simulation.clock simulation.play research.interventions",
+    ),
     Owner(
         "bind", "10C", "simulation.activities.bind", "simulation.clock.begin simulation.activities.bind"
     ),
@@ -241,7 +246,7 @@ WRITERS = {
     # Stock also names the natural resource pool and a projected supply.
     "stock": (
         STORES + " simulation.projects.settle simulation.social._response"
-        " simulation.production.renew simulation.production.withdraw"
+        " simulation.production.renew simulation.sources.withdraw"
         " simulation.livelihoods.Outlook.accept simulation.livelihoods.forecast"
     ),
 }
@@ -305,6 +310,7 @@ def bindings(nodes: list[ast.stmt], source: Source) -> dict[str, str]:
 
 class Audit(ast.NodeVisitor):
     def __init__(self, index: dict[str, Source]) -> None:
+        self.submitting = False
         self.index = index
         self.exports = {name: bindings(s.tree.body, s) for name, s in index.items()}
         self.findings: dict[str, list[str]] = {}
@@ -359,14 +365,29 @@ class Audit(ast.NodeVisitor):
             and self.name not in {"domain", "domain.state"}
         ):
             self.report(node, f"duplicate state {node.name}")
+        prior = self.submitting
+        self.submitting = False
         scope, names = self.scope, self.names
         self.scope = f"{scope}.{node.name}"
         self.names = names | bindings(node.body, self.source)
         if not isinstance(node, ast.ClassDef):
+            if self.source.layer == "simulation":
+                if any(arg.arg == "submit" for arg in (*node.args.args, *node.args.posonlyargs)):
+                    self.report(node, "positional submit")
+                for param, default in zip(node.args.kwonlyargs, node.args.kw_defaults, strict=True):
+                    if param.arg == "submit":
+                        self.submitting = (
+                            isinstance(param.annotation, ast.Name)
+                            and self.target(param.annotation) == "simulation.proposals.Submit"
+                            and default is None
+                        )
+                        if not self.submitting:
+                            self.report(node, "untyped or optional submit")
             for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
                 self.names.pop(arg.arg, None)
         self.generic_visit(node)
         self.scope, self.names = scope, names
+        self.submitting = prior
 
     visit_AsyncFunctionDef = visit_FunctionDef
     visit_ClassDef = visit_FunctionDef
@@ -416,6 +437,18 @@ class Audit(ast.NodeVisitor):
             self.report(node, f"write .{key}")
 
     def visit_Call(self, node: ast.Call) -> None:
+        for keyword in node.keywords:
+            if keyword.arg != "submit":
+                continue
+            injected = (
+                self.name == "simulation.clock"
+                and self.target(keyword.value) == "simulation.clock.begin"
+            )
+            forwarded = (
+                self.submitting and isinstance(keyword.value, ast.Name) and keyword.value.id == "submit"
+            )
+            if not (injected or forwarded):
+                self.report(node, "unowned submission")
         if (
             isinstance(node.func, ast.Name)
             and node.func.id in {"setattr", "delattr"}
@@ -447,6 +480,8 @@ class Audit(ast.NodeVisitor):
 
     def visit_Attribute(self, node: ast.Attribute | ast.Name) -> None:
         if isinstance(node.ctx, (ast.Store, ast.Del)):
+            if self.submitting and isinstance(node, ast.Name) and node.id == "submit":
+                self.report(node, "replaced submit")
             self.write(node, node)
             self.generic_visit(node)
         else:

@@ -5,9 +5,10 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import ambitions, freight, politics, production, staffing
-from .decisions import Ask, Question, comparison, decide
+from . import freight, politics, production, staffing
+from .decisions import Ask, Question, comparison, decide, reasons
 from .production import TRIALS, trade
+from .proposals import Submit
 
 
 def motives(w: World, p: Person) -> dict[str, int]:
@@ -176,10 +177,9 @@ def strongest(w: World, n: str) -> str:
     )
 
 
-def implement(w: World, n: str, choice: str) -> str:
+def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
 
     p = w.people[n]
-    from .clock import begin
 
     source = w.cause
 
@@ -192,7 +192,7 @@ def implement(w: World, n: str, choice: str) -> str:
         follow: str = "",
         following: str = "",
     ) -> None:
-        begin(
+        submit(
             w,
             Task(
                 actor=n,
@@ -209,13 +209,13 @@ def implement(w: World, n: str, choice: str) -> str:
 
     if choice.startswith(("build ", "prospect ", "repair ")) or choice in {"carry water", "drink"}:
         verb, _, item = choice.partition(" ")
-        begin(w, Task(actor=n, verb=verb, item=item, decision=source))
+        submit(w, Task(actor=n, verb=verb, item=item, decision=source))
     elif choice.startswith("buy parts and repair ") or choice == "buy a board for the waterworks":
         repair = choice.startswith("buy parts")
         item = "parts" if repair else "boards"
         if not w.economy.stock[p.town + " market"].get(item):
             return "The market has no " + item + " available."
-        begin(
+        submit(
             w,
             Task(
                 actor=n,
@@ -241,11 +241,11 @@ def implement(w: World, n: str, choice: str) -> str:
         if not trial or TRIALS.get(trial.subject) != sample:
             return "I no longer plan this experiment."
         price = w.economy.markets[p.town].prices[sample]
-        begin(w, Task(actor=n, verb="buy", item=sample, limit=price, decision=source))
+        submit(w, Task(actor=n, verb="buy", item=sample, limit=price, decision=source))
         trial.next_step = w.day + 1
     elif choice.startswith("try improving "):
         skill = choice.split()[-1]
-        begin(w, Task(actor=n, verb="experiment", item=skill, decision=source))
+        submit(w, Task(actor=n, verb="experiment", item=skill, decision=source))
         if (ambition := p.development.active("mastery")) and skill == ambition.subject:
             ambition.attempts += 1
             ambition.next_step = w.day + min(90, 7 * ambition.attempts)
@@ -298,7 +298,7 @@ def implement(w: World, n: str, choice: str) -> str:
     return ""
 
 
-def review(w: World, n: str, ask: Ask) -> None:
+def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     p = w.people[n]
     if p.age < 18 or n == w.player or n in w.tasks or n in w.travel or n in w.civic.imprisoned:
         return
@@ -396,7 +396,7 @@ def review(w: World, n: str, ask: Ask) -> None:
                     else []
                 ),
                 *p.readings.values(),
-                *ambitions.reasons(p, w.day),
+                *reasons(p, w.day),
                 *(
                     [
                         f"My hunger is {p.hunger}. My thirst is {p.thirst}. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
@@ -433,7 +433,7 @@ def review(w: World, n: str, ask: Ask) -> None:
     saved = w.cause
     w.cause = src
     try:
-        f.obstacle = implement(w, n, choice)
+        f.obstacle = implement(w, n, choice, submit=submit)
         if not f.obstacle and choice.startswith("apply for "):
             p.considered[choice] = evidence(w, n, choice)
     except Invalid as exc:
@@ -615,8 +615,8 @@ def official_choice(
     return source if policy == 0 else 0
 
 
-def water_review(w: World, town: str, ask: Ask) -> None:
-    from .water import priority
+def water_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
+    from .sources import priority
 
     n = w.civic.leaders.get(town, "")
     spring = w.economy.land[town].resources["water"]
@@ -647,16 +647,14 @@ def water_review(w: World, town: str, ask: Ask) -> None:
         str((n, critical, spring.stock == 0)),
     )
     if source > 0:
-        from .clock import begin
-
-        begin(w, Task(actor=n, verb="reserve", item="water", decision=source))
+        submit(w, Task(actor=n, verb="reserve", item="water", decision=source))
 
 
-def market_review(w: World, ask: Ask) -> None:
+def market_review(w: World, ask: Ask, *, submit: Submit) -> None:
     """Every runtime sees the same turning points, with explicit jurisdiction."""
     e = w.economy
     for town in w.towns:
-        water_review(w, town, ask)
+        water_review(w, town, ask, submit=submit)
         market = e.markets[town]
         n = market.delegate
         if n == w.player or n in w.tasks or not freight.authorized(w, town):
@@ -747,6 +745,4 @@ def market_review(w: World, ask: Ask) -> None:
             sig,
         )
         if source > 0:
-            from .clock import begin
-
-            begin(w, Task(actor=n, verb="reserve", item="grain", decision=source))
+            submit(w, Task(actor=n, verb="reserve", item="grain", decision=source))

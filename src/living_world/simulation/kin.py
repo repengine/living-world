@@ -11,6 +11,7 @@ from ..domain.ties import Estate, Lodging, Notice, Offer, Pregnancy, bond, remem
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
 from .decisions import Ask, disabled
+from .proposals import Submit
 
 if TYPE_CHECKING:
     from ..domain.state import Person, World
@@ -806,8 +807,7 @@ def _can_supervise(w: World, n: str, hours: int) -> bool:
     return n != w.player and can_work(w, n) and n not in w.suspended and w.people[n].labor >= hours
 
 
-def _dependent(w: World, n: str, age_days: int) -> None:
-    from .clock import begin
+def _dependent(w: World, n: str, age_days: int, *, submit: Submit) -> None:
 
     p = w.people[n]
     if (
@@ -847,7 +847,7 @@ def _dependent(w: World, n: str, age_days: int) -> None:
             choice="look after",
             changes={"hours": spent, "needed": burden},
         )
-        begin(w, Task(actor=k, verb="supervise", target=n, units=spent, cause=source))
+        submit(w, Task(actor=k, verb="supervise", target=n, units=spent, cause=source))
         return
     if w.at % DAY < H * 14 and (p.guardian == w.player or p.age < 2 and w.day > p.care_day + 1):
         w.emit(
@@ -1317,10 +1317,9 @@ def lodging(w: World, n: str, verb: str, item: str, target: str) -> None:
         relocate(w, n, target)
 
 
-def _seek(w: World, n: str) -> None:
+def _seek(w: World, n: str, *, submit: Submit) -> None:
     """A change in danger can bring a move forward. Familiar places can still be safer."""
     p = w.people[n]
-    from .clock import begin
 
     if p.next_move > w.day or not _adult(w, n) or n == w.player or n in w.suspended:
         return
@@ -1329,7 +1328,7 @@ def _seek(w: World, n: str) -> None:
     if h:
         if h.consent and not h.due and not h.guardian and not h.declined:
             try:
-                begin(w, Task(actor=n, verb="relocate", target=h.host, cause=h.consent))
+                submit(w, Task(actor=n, verb="relocate", target=h.host, cause=h.consent))
             except Invalid as exc:
                 p.about_move = w.emit(
                     n, "journey delayed", f"{n} could not set out. {exc}", causes=[h.consent]
@@ -1353,7 +1352,7 @@ def _seek(w: World, n: str) -> None:
         if p.lodging_retry.get(k, 0) > w.day:
             continue
         try:
-            begin(w, Task(actor=n, verb="shelter", target=k, cause=p.lodging_evidence.get(k, 0)))
+            submit(w, Task(actor=n, verb="shelter", target=k, cause=p.lodging_evidence.get(k, 0)))
             return
         except Invalid as exc:
             p.lodging_retry[k] = w.day + 2
@@ -1420,7 +1419,7 @@ def move(w: World, n: str, verb: str, item: str, days: int) -> None:
         ):
             raise Invalid("Arrange care and an open route before departure")
         from .passage import packed
-        from .water import depart
+        from .sources import depart
 
         if not packed(w, n):
             raise Invalid("Pack a meal and no more than twelve units before leaving.")
@@ -1468,8 +1467,7 @@ def move(w: World, n: str, verb: str, item: str, days: int) -> None:
     _move(w, n, home, cause=p.formation)
 
 
-def _migrate(w: World, n: str) -> None:
-    from .clock import begin
+def _migrate(w: World, n: str, *, submit: Submit) -> None:
 
     p = w.people[n]
     if not _adult(w, n) or n in w.suspended or n in w.society.lodging:
@@ -1508,7 +1506,7 @@ def _migrate(w: World, n: str) -> None:
             w.society.lodging[n] = Lodging(
                 host=q.name, home=q.home, town=q.town, source=invite, consent=invite, expires=w.day + 7
             )
-            begin(w, Task(actor=n, verb="relocate", target=q.name, cause=invite))
+            submit(w, Task(actor=n, verb="relocate", target=q.name, cause=invite))
         return
     if (
         n == w.player
@@ -1528,9 +1526,9 @@ def _migrate(w: World, n: str) -> None:
     from .passage import packed
 
     if len(w.towns) > 1:
-        _seek(w, n)
+        _seek(w, n, submit=submit)
     elif w.blocked.get("outside", 0) <= w.day and packed(w, n):
-        begin(w, Task(actor=n, verb="leave", units=30 + draw(w, "season away", 60), cause=p.formation))
+        submit(w, Task(actor=n, verb="leave", units=30 + draw(w, "season away", 60), cause=p.formation))
 
 
 def _illness(w: World, n: str, age_days: int) -> None:
@@ -1620,7 +1618,7 @@ def returns(w: World) -> None:
             move(w, n, "return", "", 1)
 
 
-def daily(w: World, ask: Ask = disabled) -> None:
+def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
     if w.society.last_kin == w.day:
         return
     w.society.last_kin = w.day
@@ -1631,7 +1629,7 @@ def daily(w: World, ask: Ask = disabled) -> None:
     deliver(w)
     from .custody import rounds
 
-    rounds(w)
+    rounds(w, submit=submit)
     for k, estate in w.society.probate.items():
         if estate.ruling == "held" and estate.review <= w.day:
             _probate(w, k, estate)
@@ -1647,9 +1645,7 @@ def daily(w: World, ask: Ask = disabled) -> None:
                     and (heir.hunger or heir.debts or heir.reputation.get(estate.heir, 0) < -10)
                     and heir.traits.get("pride", 50) >= 55
                 ):
-                    from .clock import begin
-
-                    begin(w, Task(actor=claimant, verb="contest", target=k, cause=estate.event))
+                    submit(w, Task(actor=claimant, verb="contest", target=k, cause=estate.event))
                     break
     for n in sorted(w.people):
         p = w.people[n]
@@ -1692,8 +1688,8 @@ def daily(w: World, ask: Ask = disabled) -> None:
             if p.age >= 12 and age_days % 30 == 0:
                 from .instruction import consider
 
-                consider(w, n, ask)
+                consider(w, n, ask, submit=submit)
         elif (p.thirst >= 2 or p.hunger >= 4 or n in w.society.lodging) and p.labor:
-            _seek(w, n)
+            _seek(w, n, submit=submit)
         elif age_days % 120 == 0 and p.labor:
-            _migrate(w, n)
+            _migrate(w, n, submit=submit)

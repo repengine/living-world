@@ -237,7 +237,7 @@ def test_reply_or_actual_visit_needed_for_social_aim() -> None:
     w.at = 40 * DAY
     ambitions.assess(w, p.name, disabled)
     a = p.development.aims["companionship"]
-    ambitions.contact(w, p.name)
+    ambitions.contact(w, p.name, submit=clock.begin)
     task = w.tasks[p.name]
     assert task.verb == "visit" and task.due == w.at + 120
     clock.advance(w, task.due)
@@ -245,7 +245,7 @@ def test_reply_or_actual_visit_needed_for_social_aim() -> None:
     complete_activity(w, k, "decline", "", p.name, 1)
     assert not a.proof
     w.at = 180 * DAY
-    ambitions.contact(w, p.name)
+    ambitions.contact(w, p.name, submit=clock.begin)
     clock.advance(w, w.tasks[p.name].due)
     complete_activity(w, k, "accept", "", p.name, 1)
     assert p.development.aims["companionship"].stage == "active" and not a.proof

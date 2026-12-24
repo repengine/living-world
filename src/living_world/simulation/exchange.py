@@ -8,6 +8,7 @@ from ..domain.presence import at_service, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from .production import TASKS, can_work, plan, produce
+from .proposals import Submit
 from .social import react
 
 PARTIES = {"give", "aid", "barter", "hire", "teach", "lend", "repay"}
@@ -265,9 +266,8 @@ def due_events(w: World) -> list[int]:
     ]
 
 
-def defaults(w: World) -> None:
+def defaults(w: World, *, submit: Submit) -> None:
     """One last opportunity before maturity. The deadline stands even during absence."""
-    from .clock import begin
 
     e = w.economy
     for n, debts in e.loan_due.items():
@@ -301,7 +301,7 @@ def defaults(w: World) -> None:
                 )
                 if pay:
                     try:
-                        begin(
+                        submit(
                             w,
                             Task(
                                 actor=n,
@@ -491,9 +491,8 @@ def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str)
     )
 
 
-def contracts(w: World) -> None:
+def contracts(w: World, *, submit: Submit) -> None:
     """Call in yesterday's accepted shifts before today's open offers."""
-    from .clock import begin
 
     pending = []
     for c in w.economy.contracts:
@@ -526,7 +525,7 @@ def contracts(w: World) -> None:
             pending.append(c)
             continue
         try:
-            begin(
+            submit(
                 w,
                 Task(
                     actor=c.worker,

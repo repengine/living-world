@@ -6,6 +6,7 @@ from ..domain.presence import together
 from ..domain.state import Task, World
 from . import production
 from .decisions import Ask, Question, decide
+from .proposals import Submit
 
 
 def reserve(w: World, n: str, other: str) -> int:
@@ -15,8 +16,7 @@ def reserve(w: World, n: str, other: str) -> int:
     return {"keep my distance": 30, "seek an explanation": 8, "wait and see": 4}.get(c.response, 0)
 
 
-def review(w: World, ask: Ask) -> None:
-    from .clock import begin
+def review(w: World, ask: Ask, *, submit: Submit) -> None:
 
     for n in w.living():
         p = w.people[n]
@@ -94,14 +94,14 @@ def review(w: World, ask: Ask) -> None:
             changes=options,
         )
         if choice == "seek an explanation":
-            begin(
+            submit(
                 w,
                 Task(actor=n, verb="ask about harm", target=k, cause=c.last_review, agreement=c.event),
             )
         elif choice == "let it rest":
             c.settled = c.last_review
         elif choice == "forgive":
-            begin(w, Task(actor=n, verb="forgive", target=k, cause=c.last_review, agreement=c.event))
+            submit(w, Task(actor=n, verb="forgive", target=k, cause=c.last_review, agreement=c.event))
 
 
 def ask_about_harm(w: World, t: Task) -> None:

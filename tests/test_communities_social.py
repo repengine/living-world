@@ -17,8 +17,8 @@ def _days(w: World, days: int) -> None:
         for p in w.people.values():
             if p.alive:
                 p.labor = 8
-        kin.daily(w)
-        social.daily(w)
+        kin.daily(w, submit=clock.begin)
+        social.daily(w, submit=clock.begin)
         from living_world.simulation.clock import advance
 
         # Reach ordinary family care and settle pending visits before skipping days.
@@ -110,8 +110,8 @@ def test_player_never_auto_accepts_or_pays() -> None:
     w.player = "Alys"
     assert complete_activity(w, "Ruan", "visit", "", w.player, 1)
     assert w.stopping and w.society.offers[0].target == w.player
-    social.daily(w)
-    social.daily(w)
+    social.daily(w, submit=clock.begin)
+    social.daily(w, submit=clock.begin)
     assert not w.people[w.player].bonds
     with pytest.raises(Invalid):
         complete_activity(w, "Ruan", "visit", "", w.player, 1)
@@ -155,7 +155,7 @@ def test_joint_work_requires_actual_contributions_by_both() -> None:
 
     requested = w.at
     with pytest.raises(Invalid, match="Only the clock"):
-        social.perform(w, Task(actor=p.name, verb="contribute", target=q.name))
+        social.perform(w, Task(actor=p.name, verb="contribute", target=q.name), submit=clock.begin)
     clock.begin(w, Task(actor=p.name, verb="contribute", target=q.name))
     assert w.tasks[p.name].due == requested + 2 * H
     clock.advance(w, requested + 2 * H)
@@ -235,17 +235,17 @@ def test_private_preferences_change_help_and_family_planning() -> None:
     p.customs["sharing"] = 0
     p.traits["empathy"] = 0
     amount = q.inventory["food"]
-    social._initiative(w, p.name, [p.name, q.name])
+    social._initiative(w, p.name, [p.name, q.name], submit=clock.begin)
     assert q.inventory["food"] == amount
     p.customs["sharing"] = 85
-    social._initiative(w, p.name, [p.name, q.name])
+    social._initiative(w, p.name, [p.name, q.name], submit=clock.begin)
     assert q.inventory["food"] == amount
     clock.advance(w, w.tasks[p.name].due)
     assert q.inventory["food"] == amount + 1
     q.hunger = 0
     p.hunger = 3
-    social._initiative(w, p.name, [p.name])
-    social._initiative(w, p.name, [p.name, q.name])
+    social._initiative(w, p.name, [p.name], submit=clock.begin)
+    social._initiative(w, p.name, [p.name, q.name], submit=clock.begin)
     assert not w.society.offers
     p.hunger = 0
     complete_activity(w, p.name, "partner", "", q.name, 1)
@@ -307,7 +307,7 @@ def test_resentful_neighbors_only_pool_their_supper_when_both_need_it() -> None:
     # One private purse changes. Alys still sees the same neighbor and makes the same bid.
     for w in (stuck, choice):
         assert w.people["Ruan"].bonds["Alys"].resentment > 0
-        social.daily(w)
+        social.daily(w, submit=clock.begin)
         assert not w.society.offers
         clock.advance(w, w.tasks["Alys"].due)
         assert w.society.offers[0].actor == "Alys" and w.society.offers[0].item == "supper"
@@ -328,7 +328,7 @@ def test_resentful_neighbors_only_pool_their_supper_when_both_need_it() -> None:
 
 def test_accepted_supper_fails_if_grain_is_gone_without_faking_betrayal() -> None:
     w = _grudge()
-    social.daily(w)
+    social.daily(w, submit=clock.begin)
     clock.advance(w, w.tasks["Alys"].due)
     _days(w, 1)
     agreement = w.society.offers[0]
@@ -403,7 +403,7 @@ def test_correction_changes_willingness_to_help_without_exposing_the_truth() -> 
     unchanged = World.model_validate_json(w.model_dump_json())
     complete_activity(w, "Hale", "correct", hungry.name, helper.name, 1)
     for branch in (w, unchanged):
-        social._initiative(branch, helper.name, [helper.name, hungry.name])
+        social._initiative(branch, helper.name, [helper.name, hungry.name], submit=clock.begin)
         if helper.name in branch.tasks:
             assert hungry.inventory["food"] == before
             clock.advance(branch, branch.tasks[helper.name].due)

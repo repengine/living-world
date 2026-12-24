@@ -354,3 +354,40 @@ def test_routine_must_schedule_instead_of_applying_a_completion(source: str, sym
         }
     )
     assert set(Audit(index).findings) == {f"simulation.routine.run -> simulation.{source}.{symbol}"}
+
+
+def test_policy_can_only_forward_the_required_start_capability() -> None:
+    index = tree(
+        **{
+            "simulation.proposals": "class Submit: pass",
+            "simulation.clock": "def begin(): ...\ndef advance(): policy(submit=begin)",
+            "simulation.policy": """
+from .proposals import Submit
+from .clock import begin
+def review(*, submit: Submit):
+    check(submit=submit)
+    submit(w, task)
+def evade(*, submit: Submit):
+    submit=some_other_handler
+    check(submit=some_other_handler)
+    begin(w, task)
+def optional(*, submit: Submit=alternative):
+    check(submit=submit)
+def positional(submit): pass
+def instance(*,submit):
+    check(submit=submit)
+""",
+            "research.helper": "def launch(): do(submit=pretend)",
+        }
+    )
+    assert set(Audit(index).findings) == {
+        "simulation.policy.evade -> replaced submit",
+        "simulation.policy.evade -> unowned submission",
+        "simulation.policy.evade -> simulation.clock.begin",
+        "simulation.policy.optional -> untyped or optional submit",
+        "simulation.policy.optional -> unowned submission",
+        "simulation.policy.instance -> untyped or optional submit",
+        "simulation.policy.positional -> positional submit",
+        "simulation.policy.instance -> unowned submission",
+        "research.helper.launch -> unowned submission",
+    }

@@ -50,7 +50,7 @@ def test_separate_purses_still_compete_for_the_same_boat_and_arrival_is_exact() 
     freight.commission(w, "Mira", True)
     w.at = 22 * H + 33
     clock.begin(w, Task(actor="Jon", verb="order", item="grain", units=6))
-    freight.draw_grain(w, T)
+    freight.draw_grain(w, T, submit=clock.begin)
     assert freight.expected(w, T, "grain") == 6 and not e.freight
     assert w.tasks["Jon"].holds["Jon"] == {"coins": 2}
     assert w.tasks["Mira"].holds[S] == {"coins": 2}
@@ -106,7 +106,7 @@ def test_cancelling_a_standing_order_invalidates_unfinished_loading() -> None:
     accounts.consume(w, S, "grain", e.stock[S]["grain"] - 430)
     before = e.cash[S]
     freight.commission(w, "Mira", True)
-    freight.draw_grain(w, T)
+    freight.draw_grain(w, T, submit=clock.begin)
     assert w.tasks["Mira"].effort == 2
     clock.advance(w, 9 * H)
     activities.stop(w, "Mira", suspend=True)

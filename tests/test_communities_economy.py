@@ -50,7 +50,7 @@ def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
     assert accounts.totals(w) == first
     clock.advance(w, 15 * DAY)
     restored = World.model_validate_json(w.model_dump_json())
-    economy.daily(restored)
+    economy.daily(restored, submit=clock.begin)
     assert restored.model_dump() == w.model_dump()
     clock.advance(w, 33 * DAY)
     clock.advance(restored, 33 * DAY)
@@ -264,10 +264,10 @@ def test_bilateral_terms_defaults_gifts_and_repayment() -> None:
     due = w.economy.loan_due[b][a]
     assert due == w.at + 7 * DAY
     w.at = due - 1
-    exchange.defaults(w)
+    exchange.defaults(w, submit=clock.begin)
     assert not w.economy.defaulted.get(b, {}).get(a)
     w.at = due
-    exchange.defaults(w)
+    exchange.defaults(w, submit=clock.begin)
     assert w.economy.defaulted[b][a]
     w.player = b
     with pytest.raises(Invalid):
@@ -285,10 +285,10 @@ def test_hiring_wages_and_unfilled_contract() -> None:
     with pytest.raises(Invalid):
         do(w, a, "hire", "mine", b, 6)
     economy.transfer(w, a, "outside", "coins", w.people[a].coins)
-    exchange.contracts(w)
+    exchange.contracts(w, submit=clock.begin)
     assert not w.people[b].arrears
     w.at += DAY
-    exchange.contracts(w)
+    exchange.contracts(w, submit=clock.begin)
     assert w.tasks[b].verb == "employment" and not w.people[a].inventory.get("ore")
     clock.advance(w, w.tasks[b].due)
     assert w.people[a].inventory["ore"] and w.people[b].arrears == 6
@@ -478,11 +478,11 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     grain = e.stock[SHOP]["grain"]
     residents = [n, "Ruan", "Jon"]
     w.at = 6 * H
-    livelihoods.workday(w, COAST, residents)
+    livelihoods.workday(w, COAST, residents, submit=clock.begin)
     clock.advance(w, max(t.due for t in w.tasks.values()))
     assert not e.stock[SHOP]["food"]
     w.at = 17 * H
-    livelihoods.workday(w, COAST, residents)
+    livelihoods.workday(w, COAST, residents, submit=clock.begin)
     assert w.tasks[n].item == "hearth" and not e.stock[SHOP]["food"]
     clock.advance(w, 19 * H)
     assert e.markets[COAST].fallback["second shift"]
@@ -577,11 +577,11 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early
     expected = 3 - early_relief
     controlled = w.model_copy(deep=True)
     controlled.player = guardian
-    dependents.review(controlled, disabled)
+    dependents.review(controlled, disabled, submit=clock.begin)
     assert guardian not in controlled.tasks and controlled.people[guardian].arrears == 8
     assert not controlled.care_plans[child].decision
     w.people[guardian].traits["pride"] = 100
-    dependents.review(w, disabled)
+    dependents.review(w, disabled, submit=clock.begin)
     assert w.care_plans[child].choice == "redeem earnings" and guardian not in e.in_kind
     assert w.tasks[guardian].verb == "redeem"
     assert w.tasks[guardian].holds == {SHOP: {"food": expected}}
@@ -634,9 +634,9 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
     assert timely.economy.stock[label + " pantry"]["food"] == before
     w.player = ""
     economy.transfer(w, "Jon", "outside", "coins", w.people["Jon"].coins)
-    assert not shelter.arrange(w, "Jon", "roof", "Jon")
+    assert not shelter.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
     economy.transfer(w, "outside", "Jon", "coins", 20)
-    assert shelter.arrange(w, "Jon", "roof", "Jon")
+    assert shelter.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
     assert w.tasks["Jon"].verb == "buy"
     w.stopping = 0
     clock.advance(w, w.at + H)

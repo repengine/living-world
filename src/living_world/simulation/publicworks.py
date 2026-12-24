@@ -9,6 +9,7 @@ from ..domain.presence import at_service, present
 from ..domain.state import DAY, H, Invalid, Task, WorkOrder, World
 from . import freight, water
 from .decisions import Ask, weigh
+from .proposals import Submit
 
 
 @dataclass(frozen=True)
@@ -30,7 +31,7 @@ def specification(town: str, operation: str, item: str) -> Specification:
     raise Invalid("That work has no public specification.")
 
 
-def upkeep(w: World, town: str, ask: Ask) -> None:
+def upkeep(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     """Discretionary spending requires a known defect and a present officeholder."""
     issuer = w.civic.leaders.get(town, "")
     if (
@@ -68,12 +69,14 @@ def upkeep(w: World, town: str, ask: Ask) -> None:
             causes=(cause,),
         )
         if decision == "seek a worker":
-            response = commission(w, issuer, source, operation, ask, item=item)
+            response = commission(w, issuer, source, operation, ask, item=item, submit=submit)
             w.emit(issuer, "upkeep", response, causes=[source], public=True)
 
 
-def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask, *, item: str = "") -> str:
-    from .clock import begin
+def commission(
+    w: World, issuer: str, mandate: int, operation: str, ask: Ask, *, item: str = "", submit: Submit
+) -> str:
+
     from .politics import eligible
 
     chair = w.people[issuer]
@@ -157,7 +160,7 @@ def commission(w: World, issuer: str, mandate: int, operation: str, ask: Ask, *,
         previous = w.civic.service.get(key)
         w.civic.service[key] = mandate
         try:
-            begin(
+            submit(
                 w,
                 Task(
                     actor=n,

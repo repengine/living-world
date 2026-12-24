@@ -13,6 +13,7 @@ from ..domain.ties import Notice
 from ..mechanics import attempt
 from . import kin, production
 from .decisions import Ask, Question, decide
+from .proposals import Submit
 
 
 def parse_letter(w: World, text: str, listener: str) -> Task | None:
@@ -302,9 +303,8 @@ def deliver(w: World) -> None:
                 p.grief = max(60, p.grief)
 
 
-def respond(w: World, ask: Ask) -> None:
+def respond(w: World, ask: Ask, *, submit: Submit) -> None:
     """A letter may invite correspondence. Answers can be withheld without arranging an event."""
-    from .clock import begin
 
     for n in w.living():
         p = w.people[n]
@@ -360,7 +360,7 @@ def respond(w: World, ask: Ask) -> None:
         )
         if answer:
             try:
-                begin(
+                submit(
                     w,
                     Task(actor=n, verb="write", target=k, item=words, agreement=event, decision=choice),
                 )

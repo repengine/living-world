@@ -7,6 +7,7 @@ from ..domain.presence import together
 from ..domain.state import H, Task, World
 from . import production
 from .decisions import Ask, disabled, weigh
+from .proposals import Submit
 
 
 def willing(w: World, n: str, k: str, skill: str) -> bool:
@@ -127,9 +128,8 @@ def lesson(w: World, t: Task) -> None:
         )
 
 
-def consider(w: World, n: str, ask: Ask = disabled) -> None:
+def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
     """A novice can discover what someone practices without knowing their actual ability."""
-    from .clock import begin
 
     p = w.people[n]
     if n == w.player or not production.can_work(w, n):
@@ -180,12 +180,12 @@ def consider(w: World, n: str, ask: Ask = disabled) -> None:
     if choice == pause:
         return
     k, skill = choices[choice]
-    begin(w, Task(actor=n, verb="study", target=k, item=skill, cause=src), ask=ask)
+    submit(w, Task(actor=n, verb="study", target=k, item=skill, cause=src), ask=ask)
 
 
-def request_lesson(w: World, t: Task, ask: Ask) -> None:
+def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     """The pupil asks directly. A free qualified instructor still chooses a response."""
-    from .clock import begin
+
     from .kin import _record
 
     n, k, skill = t.actor, t.target, t.item
@@ -257,7 +257,7 @@ def request_lesson(w: World, t: Task, ask: Ask) -> None:
             causes=[request, teacher, p.formation, p.care_root],
         )
         w.society.apprenticeships += 1
-    begin(
+    submit(
         w,
         Task(
             actor=k,

@@ -8,7 +8,7 @@ from living_world.domain.invariants import check_kin
 from living_world.domain.state import DAY, YEAR, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import kin
+from living_world.simulation import clock, kin
 from living_world.simulation.clock import advance, begin, travel
 
 
@@ -26,7 +26,7 @@ def _day(w: World, day: int) -> None:
     for p in w.people.values():
         if p.alive:
             p.labor = 8
-    kin.daily(w)
+    kin.daily(w, submit=clock.begin)
 
 
 def test_family_consent_birth_and_next_generation() -> None:
@@ -65,7 +65,7 @@ def test_family_consent_birth_and_next_generation() -> None:
     assert p.labor == 2 and child.care_root
     assert len(child.memories) > 0
     old_events = w.serial
-    kin.daily(w)
+    kin.daily(w, submit=clock.begin)
     assert old_events == w.serial
     _day(w, 280 + 18 * YEAR)
     assert not child.guardian
@@ -321,11 +321,11 @@ def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() ->
     q.traits["loyalty"] = 100
     w.economy.homes[p.home].delegate = p.name
     w.player = q.name
-    kin._migrate(w, q.name)
+    kin._migrate(w, q.name, submit=clock.begin)
     assert p.home != q.home
     w.player = ""
     p.labor = 2
-    kin._migrate(w, q.name)
+    kin._migrate(w, q.name, submit=clock.begin)
     assert p.home != q.home and w.tasks[q.name].verb == "relocate"
     invite = next(e for e in w.events if e.kind == "offered lodging")
     # The other parent is no longer free to care for the child.
@@ -335,7 +335,7 @@ def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() ->
     assert invite.number in w.events[q.formation - 1].causes
     before = q.labor
     child = w.people[p.children[0]]
-    kin._dependent(w, child.name, 1)
+    kin._dependent(w, child.name, 1, submit=clock.begin)
     assert q.labor == before and w.tasks[q.name].target == child.name
     advance(w, w.at + 7200)
     assert q.labor == before - 2 and child.care_day == w.day
@@ -373,7 +373,7 @@ def test_offline_away_route_and_unknown_claims() -> None:
     p.traits["independence"] = 100
     p.hunger = 2
     p.household_since = -181
-    kin._migrate(w, p.name)
+    kin._migrate(w, p.name, submit=clock.begin)
     assert not p.away
     advance(w, w.tasks[p.name].due)
     assert p.away

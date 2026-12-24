@@ -76,7 +76,7 @@ def test_owner_dies_while_collecting_an_object_and_coins() -> None:
     key = piece.holder
     assert coins and w.economy.cash[key] == coins and piece.owner == n
     p.site = "Square"
-    custody.rounds(w)
+    custody.rounds(w, submit=clock.begin)
     assert w.tasks[n].pieces == [origin] and not w.economy.cash[key]
     kin.death(w, n, "illness")
     assert w.economy.cash[key] == coins and w.society.deposits[key].owner == "Kit"

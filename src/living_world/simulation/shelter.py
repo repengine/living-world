@@ -5,6 +5,7 @@ from ..domain.presence import at_home, at_service
 from ..domain.resources import Asset, Batch
 from ..domain.state import DAY, Invalid, Task, World
 from .production import can_work, learn
+from .proposals import Submit
 
 
 def build(w: World, label: str, n: str) -> None:
@@ -252,8 +253,7 @@ def clothe(w: World, n: str, who: str, batch: Batch | None, charged: int) -> Non
     learn(w, n, "sew", "patch and line clothing", 2, cause=garment.source)
 
 
-def arrange(w: World, n: str, item: str, who: str) -> bool:
-    from .clock import begin
+def arrange(w: World, n: str, item: str, who: str, *, submit: Submit) -> bool:
 
     p = w.people[n]
     if n == w.player or n in w.suspended or not can_work(w, n) or p.labor < 2:
@@ -296,11 +296,11 @@ def arrange(w: World, n: str, item: str, who: str) -> bool:
         causes=[evidence],
         changes={"hours": 2 + int(bool(short)), "cost": t.limit * short},
     )
-    begin(w, t)
+    submit(w, t)
     return True
 
 
-def upkeep(w: World) -> None:
+def upkeep(w: World, *, submit: Submit) -> None:
     """A resident responds to a known shortage before damage next falls due."""
     e = w.economy
     for label, home in e.homes.items():
@@ -314,7 +314,7 @@ def upkeep(w: World) -> None:
                 and p.age >= 18
                 and (n == home.delegate or e.extra_shift.get(n, False))
                 and p.traits.get("diligence", 50) >= 10 * roof.condition
-                and arrange(w, n, "roof", n)
+                and arrange(w, n, "roof", n, submit=submit)
             ):
                 break
     for n in w.living():
@@ -331,7 +331,7 @@ def upkeep(w: World) -> None:
         threshold = reserve + q.traits.get("diligence", 50) // 7
         if garment.condition > threshold:
             continue
-        if not arrange(w, k, "clothes", n):
+        if not arrange(w, k, "clothes", n, submit=submit):
             garment.obstacle = (
                 "no free time"
                 if not can_work(w, k) or q.labor < 2

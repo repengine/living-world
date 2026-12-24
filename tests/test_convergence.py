@@ -158,7 +158,10 @@ def test_no_unbound_completion_even_with_a_free_actor(method: str) -> None:
     w = opening()
     before = digest(w)
     task = offer(method)
-    for fn in (clock.deliver, exchange.complete, economy.perform, social.perform):
+    with pytest.raises(Invalid, match="Only the clock"):
+        social.perform(w, task, submit=clock.begin)
+    assert digest(w) == before
+    for fn in (clock.deliver, exchange.complete, economy.perform):
         with pytest.raises(Invalid, match="Only the clock"):
             fn(w, task)
     assert digest(w) == before

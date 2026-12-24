@@ -6,6 +6,7 @@ from ..domain.resources import Access
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import appeals, kin, meals, production, provision
 from .decisions import Ask, Question, decide
+from .proposals import Submit
 
 
 def responsible(w: World, n: str, ward: str) -> bool:
@@ -92,8 +93,7 @@ def options(w: World, c: CarePlan) -> dict[str, int]:
     return scores
 
 
-def decide_care(w: World, c: CarePlan, ask: Ask) -> None:
-    from .clock import begin
+def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
 
     guardian, n = c.carer, c.ward
     p = w.people[guardian]
@@ -139,7 +139,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask) -> None:
     )
     c.obstacle = ""
     if choice in {"provide", "redeem earnings"}:
-        begin(
+        submit(
             w,
             Task(
                 actor=guardian,
@@ -153,10 +153,10 @@ def decide_care(w: World, c: CarePlan, ask: Ask) -> None:
             ),
         )
     elif choice == "work for food":
-        if not meals.prepare(w, guardian, n, cause=c.decision):
+        if not meals.prepare(w, guardian, n, cause=c.decision, submit=submit):
             c.obstacle = "No available work"
     elif choice == "ask for help":
-        begin(
+        submit(
             w,
             Task(
                 actor=guardian,
@@ -189,12 +189,14 @@ def check_request(w: World, t: Task) -> CarePlan:
     return c
 
 
-def request(w: World, t: Task) -> None:
+def request(w: World, t: Task, *, submit: Submit) -> None:
     c = check_request(w, t)
-    appeals.open_request(w, t.target, "food", t.units, representative=t.actor, source=c.decision)
+    appeals.open_request(
+        w, t.target, "food", t.units, representative=t.actor, source=c.decision, submit=submit
+    )
 
 
-def review(w: World, ask: Ask) -> None:
+def review(w: World, ask: Ask, *, submit: Submit) -> None:
     """One early look and a chance to respond to a failed plan before the household eats."""
     for n in w.living():
         p = w.people[n]
@@ -234,7 +236,7 @@ def review(w: World, ask: Ask) -> None:
         c.need = short
         if g != w.player:
             try:
-                decide_care(w, c, ask)
+                decide_care(w, c, ask, submit=submit)
             except Invalid as exc:
                 c.obstacle = str(exc)
                 w.emit(
@@ -246,9 +248,8 @@ def review(w: World, ask: Ask) -> None:
                 )
 
 
-def rounds(w: World) -> None:
+def rounds(w: World, *, submit: Submit) -> None:
     """People who can see a need make room for nursing before other duties."""
-    from .clock import begin
 
     present = [n for n in w.living() if n not in w.travel and n not in w.civic.imprisoned]
     for n in present:
@@ -293,9 +294,9 @@ def rounds(w: World) -> None:
                     audience=[],
                     causes=[p.danger_event, p.illness_source, p.care_root],
                 )
-                begin(w, task)
+                submit(w, task)
                 break
     for n in present:
         p = w.people[n]
         if p.guardian and p.age < 18 and (w.at % DAY == H or p.age < 6):
-            kin._dependent(w, n, w.day - p.born)
+            kin._dependent(w, n, w.day - p.born, submit=submit)

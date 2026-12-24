@@ -1,6 +1,6 @@
 """Finite drinking supplies and field work compete at a shared source."""
 
-from ..domain.accounts import consume, free_cistern, free_water, increase, spring_water
+from ..domain.accounts import consume, free_cistern, free_water, increase
 from ..domain.accounts import free_jar as free_jar
 from ..domain.accounts import room as room
 from ..domain.presence import at_home, at_service, together
@@ -10,19 +10,18 @@ from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..mechanics import attempt
 from . import attendance
-from .production import can_work, learn, withdraw
+from .production import can_work, learn
+from .proposals import Submit
+from .sources import collect as collect
+from .sources import from_store as from_store
+from .sources import permitted, withdraw
+from .sources import priority as priority
+from .sources import stored as stored
 
 available = free_water
 inside = at_home
 
 VERBS = {"carry", "drink", "conserve", "prospect", "build"}
-
-
-def priority(w: World, town: str) -> int:
-    until = w.economy.water_until.get(town, 0)
-    if until and w.day >= until:
-        return 0
-    return w.civic.service.get("water " + town, 0)
 
 
 def renewable(w: World, town: str) -> None:
@@ -74,97 +73,6 @@ def renewable(w: World, town: str) -> None:
                     causes=[works.source],
                     changes={"condition": works.condition},
                 )
-
-
-def collect(w: World, town: str, units: int, purpose: str = "drink") -> None:
-    """Keep reserve sources covered while the spring can supply a trip."""
-    e = w.economy
-    if units <= 0 or units > available(w, town):
-        raise Invalid("The local sources cannot fill that order")
-    if purpose == "drink":
-        e.collected += units
-    increase(e.water_used, town + " " + purpose, units)
-    spring = e.land[town].resources["water"]
-    draw = min(spring_water(w, town) if purpose in {"drink", "bake", "hearth"} else spring.stock, units)
-    if draw:
-        withdraw(spring, draw)
-        units -= draw
-    if units:
-        for kind in ("well", "cistern"):
-            works = e.projects.get(town + " " + kind)
-            if works:
-                draw = min(units, works.stored)
-                works.stored -= draw
-                works.drawn += draw
-                units -= draw
-                if not units:
-                    break
-
-
-def use_held(w: World, n: str, units: int, purpose: str) -> None:
-    """A previous withdrawal already charged the source. Only empty the jar here."""
-    if not 0 < units <= free_jar(w, n):
-        raise Invalid("Not enough water here for this work.")
-    w.economy.jar[n] -= units
-    w.economy.consumed_water += units
-    w.emit(n, "water used", f"{n} used water from a jar for {purpose}.", changes={"water": -units})
-
-
-def stored(w: World, n: str) -> str:
-    if free_jar(w, n) > 0:
-        return n
-    if (home := inside(w, n)) and free_cistern(w, home) > 0:
-        return home
-    return ""
-
-
-def reserve_drink(w: World, t: Task, *, starting: bool = False) -> None:
-    source = stored(w, t.actor)
-    if (
-        t.units != 1
-        or t.item not in ("", "water")
-        or w.economy.drink_credit.get(t.actor)
-        or not source
-        or not starting
-        and source != t.proof
-    ):
-        raise Invalid("Collect a drink first or wait for the next day.")
-    t.proof = source
-
-
-def from_store(w: World, n: str) -> bool:
-    e = w.economy
-    source = stored(w, n)
-    if not source:
-        return False
-    if source == n:
-        e.jar[n] -= 1
-    else:
-        e.cisterns[source] -= 1
-    e.consumed_water += 1
-    return True
-
-
-def depart(w: World, n: str) -> None:
-    """Credit the travel portion and drink to the next settlement of needs."""
-    e = w.economy
-    p = w.people[n]
-    food = int(p.inventory.get("food", 0) > 0 and e.eaten.get(n, 0) < 4)
-    if food:
-        consume(w, n, "food", food)
-        increase(e.eaten, n, food)
-    drink = 0
-    if not e.drink_credit.get(n):
-        if from_store(w, n):
-            drink = 1
-        if drink:
-            e.drink_credit[n] = 1
-    e.travelers[n] = w.emit(
-        n,
-        "travel stores",
-        f"{n} left with {food} portion and {drink} drink for the road.",
-        changes={"food": food, "drink": drink},
-    )
 
 
 def site_for(w: World, n: str) -> str:
@@ -527,9 +435,10 @@ def helper(w: World, n: str, members: list[str], loads: dict[str, int]) -> tuple
     return "", "no willing carrier" if refused else "no able carrier"
 
 
-def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str]]) -> None:
+def distribute(
+    w: World, town: str, names: list[str], groups: dict[str, list[str]], *, submit: Submit
+) -> None:
     """Book actual one-jar trips in claim order. A place in line is no guarantee of supply."""
-    from .clock import begin
 
     e = w.economy
     left = available(w, town)
@@ -599,7 +508,7 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
     for k, clients in trips.items():
         t = Task(actor=k, verb="fetch", item="water", routine=True, clients=clients, cause=source)
         if at_service(w, k, "water"):
-            begin(w, t)
+            submit(w, t)
             continue
         from . import journeys
 
@@ -626,6 +535,7 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
             due=(w.day + 1) * DAY,
             value=20 + min(40, p.thirst * 10) + int(bool(others)) * p.traits.get("loyalty", 50) // 5,
             reason="I need a drink." if not others else "People here are waiting for me.",
+            submit=submit,
         )
         if why:
             for client in clients:
@@ -657,7 +567,7 @@ def morning(w: World, names: list[str]) -> list[str]:
     return [n for n in names if n in early]
 
 
-def before_work(w: World, town: str, names: list[str]) -> None:
+def before_work(w: World, town: str, names: list[str], *, submit: Submit) -> None:
     """An occupied carer can reconsider when free. Never jump a queue for scarce water."""
     e = w.economy
     affected = [
@@ -666,10 +576,10 @@ def before_work(w: World, town: str, names: list[str]) -> None:
         if not e.drink_credit.get(n)
         and e.water_limits.get(n) in {"no able carrier", "no willing carrier", "carrier unavailable"}
     ]
-    retry(w, town, names, affected)
+    retry(w, town, names, affected, submit=submit)
 
 
-def retry(w: World, town: str, names: list[str], affected: list[str]) -> None:
+def retry(w: World, town: str, names: list[str], affected: list[str], *, submit: Submit) -> None:
     """Reopen the household round without bypassing those waiting for scarce water."""
     if not affected or w.at % DAY < 20 * H and available(w, town) < len(names):
         return
@@ -678,10 +588,10 @@ def retry(w: World, town: str, names: list[str], affected: list[str]) -> None:
         if home := inside(w, n):
             groups.setdefault(home, []).append(n)
     # Someone with a free hour now can choose water ahead of another paid shift.
-    distribute(w, town, affected, groups)
+    distribute(w, town, affected, groups, submit=submit)
 
 
-def rounds(w: World, early: bool) -> None:
+def rounds(w: World, early: bool, *, submit: Submit) -> None:
     e = w.economy
     if early:
         e.delivered_by.clear()
@@ -700,7 +610,7 @@ def rounds(w: World, early: bool) -> None:
         if early and not priority(w, town):
             names = morning(w, names) if available(w, town) >= len(names) else []
         if names:
-            distribute(w, town, names, groups)
+            distribute(w, town, names, groups, submit=submit)
 
 
 def fetch(w: World, t: Task) -> None:
@@ -802,68 +712,3 @@ def authorized_delivery(w: World, n: str, name: str, units: int) -> bool:
         and n in request.witnesses
         and request.due >= w.at
     )
-
-
-def claims(w: World, town: str) -> int:
-    pending = {n for task in w.tasks.values() if task.verb == "fetch" for n in task.clients}
-    return sum(
-        1
-        for k, p in w.people.items()
-        if p.alive
-        and not p.away
-        and p.town == town
-        and k not in w.travel
-        and not w.economy.drink_credit.get(k)
-        and not free_jar(w, k)
-        and k not in pending
-    )
-
-
-def permitted(w: World, n: str, name: str, household: bool, units: int, shared: int) -> bool:
-    """Under priority, actually cover a claim or draw only from surplus.
-
-    Count uncovered drinks after the transfer, including a donor who empties
-    a jar and the people already served by their shared household store.
-    """
-    town = w.people[n].town
-    source = available(w, town)
-    left = source - (units - shared)
-    if left < 0:
-        return False
-    if not priority(w, town):
-        return True
-    e = w.economy
-
-    pending = {k for t in w.tasks.values() if t.verb == "fetch" for k in t.clients}
-
-    def uncovered(adjusted: bool) -> int:
-        stores = {h: free_cistern(w, h) for h in e.cisterns}
-        if adjusted and household:
-            increase(stores, name, units)
-        missing = 0
-        for k, p in w.people.items():
-            if (
-                k in pending
-                or not p.alive
-                or p.away
-                or p.town != town
-                or k in w.travel
-                or e.drink_credit.get(k)
-            ):
-                continue
-            saved = free_jar(w, k)
-            if adjusted:
-                if k == n:
-                    saved -= shared
-                if not household and k == name:
-                    saved += units
-            if saved:
-                continue
-            home = inside(w, k)
-            if stores.get(home, 0):
-                stores[home] -= 1
-            else:
-                missing += 1
-        return missing
-
-    return uncovered(True) - left <= max(0, uncovered(False) - source)

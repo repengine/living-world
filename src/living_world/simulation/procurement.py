@@ -8,6 +8,7 @@ from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access, Parcel
 from ..domain.state import DAY, H, Task, World
 from . import attendance, dependents, exchange, production, provision
+from .proposals import Submit
 
 # Supplies can be collected after a shift or water round. A last review
 # leaves a full hour before the close of the day.
@@ -307,9 +308,8 @@ def _neighbor(w: World, n: str, who: str, needed: int) -> Task | None:
     )
 
 
-def rounds(w: World) -> None:
+def rounds(w: World, *, submit: Submit) -> None:
     """Seek supplies before intake. Available portions can be reserved only once."""
-    from .clock import begin
 
     e = w.economy
     towns: dict[str, list[str]] = {town: [] for town in w.towns}
@@ -352,7 +352,7 @@ def rounds(w: World) -> None:
             if not at_service(w, n, "market"):
                 from .visits import supplies
 
-                if short and production.can_work(w, n) and supplies(w, n, short):
+                if short and production.can_work(w, n) and supplies(w, n, short, submit=submit):
                     expected.add(n)
                     continue
                 task = None
@@ -361,7 +361,7 @@ def rounds(w: World) -> None:
             if task:
                 from .journeys import with_return
 
-                with_return(w, task, "collect food", household=True)
+                with_return(w, task, "collect food", household=True, submit=submit)
                 expected.add(n)
                 continue
             if short and w.at % DAY == 22 * H and home and n != w.player and n not in w.tasks:
@@ -374,13 +374,12 @@ def rounds(w: World) -> None:
         for n, short in neighbors.items():
             for k in families[at_home(w, n)]:
                 if candidate := _neighbor(w, k, n, short):
-                    begin(w, candidate)
+                    submit(w, candidate)
                     break
 
 
-def weekly(w: World) -> None:
+def weekly(w: World, *, submit: Submit) -> None:
     """Membership may authorize a contribution. Moving goods still needs a free person."""
-    from .clock import begin
 
     e = w.economy
     for n in w.living():
@@ -410,4 +409,4 @@ def weekly(w: World) -> None:
         t.cause = w.emit(
             n, "household plan", f"{n} chose to {t.verb} {t.item}.", choice=t.verb, audience=[]
         )
-        begin(w, t)
+        submit(w, t)

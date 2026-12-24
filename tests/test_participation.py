@@ -119,7 +119,7 @@ def test_a_promised_delivery_still_needs_a_free_recipient(method: str) -> None:
         complete_activity(w, n, "pledge", item, k, 1)
         complete_activity(w, k, "accept", "", n, 1)
     elif method == "answer":
-        appeals.open_request(w, k, item, 1, n)
+        appeals.open_request(w, k, item, 1, n, submit=clock.begin)
     elif method == "carry":
         item = "water"
         water.collect(w, w.people[n].town, 1)
@@ -208,7 +208,7 @@ def test_request_and_late_recipient_obey_one_interval_through_resume(
     monkeypatch.setattr(attendance, "HANDOFF", 90)
     n, k = "Ewan", "Mira"
     w = opening()
-    appeals.open_request(w, k, item, 1, n)
+    appeals.open_request(w, k, item, 1, n, submit=clock.begin)
     t = Task(actor=n, verb="answer", item=item, target=k)
     clock.begin(w, t)
     assert t.handoff == 90

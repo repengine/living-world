@@ -325,9 +325,9 @@ def test_a_merchant_withdrawing_before_maintenance_returns_held_parts_and_paymen
     price = w.economy.markets[p.town].prices["parts"]
     before = p.coins, w.economy.stock[shop]["parts"]
     p.site = "Mill"
-    assert not livelihoods.arrange_repair(w, n) and not w.tasks
+    assert not livelihoods.arrange_repair(w, n, submit=clock.begin) and not w.tasks
     p.site = "Square"
-    assert livelihoods.arrange_repair(w, n)
+    assert livelihoods.arrange_repair(w, n, submit=clock.begin)
     t = w.tasks[n]
     assert t.batch and t.batch.inputs == {"parts": 1} and p.coins == before[0] - price
     completed = w.model_copy(deep=True)

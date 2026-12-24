@@ -9,8 +9,9 @@ from ..domain.accounts import consume, increase, spring_water, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Stop, Task, World
-from . import ambitions, carriage, freight, geography, production, provision, water
+from . import ambitions, carriage, freight, geography, production, provision, sources, water
 from .decisions import Ask, Question, decide, disabled, personal
+from .proposals import Submit
 
 HOURS = (6, 12, 17)
 
@@ -291,7 +292,7 @@ class Outlook:
 
 
 def forecast(w: World, town: str) -> Outlook:
-    need = water.claims(w, town) if water.priority(w, town) else 0
+    need = sources.claims(w, town) if sources.priority(w, town) else 0
     view = Outlook(
         w.economy.stock[town + " market"].copy(),
         water.available(w, town) - need,
@@ -453,8 +454,7 @@ def maintenance(w: World, n: str, t: Task) -> None:
     transfer(w, n, t.batch.account, "coins", t.limit)
 
 
-def arrange_repair(w: World, n: str) -> bool:
-    from .clock import begin
+def arrange_repair(w: World, n: str, *, submit: Submit) -> bool:
 
     p = w.people[n]
     key = w.economy.tools.get(n, "")
@@ -466,7 +466,7 @@ def arrange_repair(w: World, n: str) -> bool:
         t.batch = production.workshop_plan(w, t, starting=True)
         if t.limit > p.coins or (p.hunger and p.coins - t.limit < 3):
             return False
-        begin(w, t)
+        submit(w, t)
     except Invalid:
         return False
     return True
@@ -521,8 +521,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
     return results
 
 
-def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> None:
-    from .clock import begin
+def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, submit: Submit) -> None:
 
     p = w.people[n]
     r = p.routine
@@ -588,7 +587,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
         ranked.remove(preferred)
         ranked.insert(0, preferred)
     choice = ranked[0]
-    if choice.removeprefix("own ") == role and arrange_repair(w, n):
+    if choice.removeprefix("own ") == role and arrange_repair(w, n, submit=submit):
         r.blocked = "repairing equipment"
         return
     shift = None
@@ -632,7 +631,14 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
             if at.task and at.task.verb == "work":
                 at.task.decision = r.source
         journeys.embark(
-            w, n, f"work on {shift.skill}", steps, due=(w.day + 1) * DAY, decision=r.source, ask=ask
+            w,
+            n,
+            f"work on {shift.skill}",
+            steps,
+            due=(w.day + 1) * DAY,
+            decision=r.source,
+            ask=ask,
+            submit=submit,
         )
     elif shift:
         journeys.with_return(
@@ -640,15 +646,15 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
             Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, decision=r.source),
             f"work on {shift.skill}",
             ask=ask,
+            submit=submit,
         )
         view.accept(shift)
     elif choice == "lease":
-        begin(w, Task(actor=n, verb="lease", routine=True, decision=r.source))
+        submit(w, Task(actor=n, verb="lease", routine=True, decision=r.source))
 
 
-def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> None:
+def workday(w: World, town: str, residents: list[str], ask: Ask = disabled, *, submit: Submit) -> None:
     """Open a work period. An available person can take, decline or defer a shift."""
-    from .clock import begin
 
     e = w.economy
     for public in (False, True):
@@ -666,7 +672,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
         if n == w.player and not w.routines or n in w.suspended or not production.can_work(w, n):
             continue
         if n in e.loads:
-            carriage.return_load(w, n)
+            carriage.return_load(w, n, submit=submit)
             continue
         if e.days_worked.get(n) == w.day or p.routine.day == w.day:
             if (
@@ -694,7 +700,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
                         f"{n} offers to cook another batch while food is short.",
                         causes=[p.routine.outcome],
                     )
-                    begin(
+                    submit(
                         w,
                         Task(
                             actor=n,
@@ -712,12 +718,12 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
         if not at_service(w, n, "market"):
             from .visits import employment
 
-            employment(w, n, ask)
+            employment(w, n, ask, submit=submit)
             continue
-        choose(w, n, notice(w, town, len(residents), view), ask, view)
+        choose(w, n, notice(w, town, len(residents), view), ask, view, submit=submit)
 
 
-def day(w: World, ask: Ask) -> None:
+def day(w: World, ask: Ask, *, submit: Submit) -> None:
     by_town: dict[str, list[str]] = {t: [] for t in w.towns}
     for n in w.living():
         if n not in w.travel:
@@ -726,5 +732,5 @@ def day(w: World, ask: Ask) -> None:
         if names:
             names.sort(key=lambda n: w.people[n].claim_order)
             start = w.day % len(names)
-            water.before_work(w, town, names)
-            workday(w, town, names[start:] + names[:start], ask)
+            water.before_work(w, town, names, submit=submit)
+            workday(w, town, names[start:] + names[:start], ask, submit=submit)

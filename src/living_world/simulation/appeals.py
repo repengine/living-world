@@ -7,6 +7,7 @@ from ..domain.presence import together
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
 from . import attendance, politics, social, water
+from .proposals import Submit
 
 VERBS = {"request", "answer", "delay", "explain", "refuse", "volunteer"}
 
@@ -67,6 +68,7 @@ def open_request(
     representative: str = "",
     source: int = 0,
     addressed: bool = False,
+    submit: Submit,
 ) -> None:
     if representative:
         from .dependents import responsible
@@ -142,7 +144,7 @@ def open_request(
     p.appeal_item = item
     p.appeal_pressure = max(p.hunger, p.thirst)
     if peer and peer != w.player:
-        _consider(w, w.appeals[n], peer)
+        _consider(w, w.appeals[n], peer, submit=submit)
 
 
 def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> None:
@@ -265,13 +267,13 @@ def check_request(w: World, t: Task) -> None:
         raise Invalid("You need a listener nearby.")
 
 
-def act(w: World, task: Task) -> None:
+def act(w: World, task: Task, *, submit: Submit) -> None:
     task.require_completion(w)
     n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
     if verb not in VERBS:
         raise Invalid("Unknown request activity.")
     if verb == "request":
-        open_request(w, n, item, units, target, addressed=True)
+        open_request(w, n, item, units, target, addressed=True, submit=submit)
         return
     if verb == "delay" and n in w.appeals:
         _delay(w, w.appeals[n], target)
@@ -348,8 +350,7 @@ def act(w: World, task: Task) -> None:
         )
 
 
-def request_help(w: World) -> None:
-    from .clock import begin
+def request_help(w: World, *, submit: Submit) -> None:
 
     for n in w.living():
         p = w.people[n]
@@ -404,7 +405,7 @@ def request_help(w: World) -> None:
             causes=[p.last_appeal, p.danger_event],
             choice=item,
         )
-        begin(
+        submit(
             w,
             Task(
                 actor=n,
@@ -439,22 +440,20 @@ def _offer(w: World, a: Appeal, k: str) -> tuple[int, int]:
     return score, spare
 
 
-def _consider(w: World, a: Appeal, k: str) -> None:
+def _consider(w: World, a: Appeal, k: str, *, submit: Submit) -> None:
     """A known neighbor can answer in advance. Being unable to act is not a refusal."""
     p = w.people[k]
     if p.age < 14 or not present(w, a, k) or a.person not in p.bonds or _obstacle(w, k, a):
         return
-    from .clock import begin
 
     score, spare = _offer(w, a, k)
     if score >= 75 and spare >= a.amount:
-        begin(w, Task(actor=k, verb="volunteer", target=a.person, decision=a.source))
+        submit(w, Task(actor=k, verb="volunteer", target=a.person, decision=a.source))
     elif score < 25 and spare > 0:
-        begin(w, Task(actor=k, verb="refuse", target=a.person, decision=a.source))
+        submit(w, Task(actor=k, verb="refuse", target=a.person, decision=a.source))
 
 
-def dispatch(w: World, a: Appeal) -> None:
-    from .clock import begin
+def dispatch(w: World, a: Appeal, *, submit: Submit) -> None:
 
     if a.dispatched or w.at != a.due - H:
         raise Invalid("The delivery window is not open.")
@@ -477,7 +476,7 @@ def dispatch(w: World, a: Appeal) -> None:
                 and k not in w.tasks
                 and k not in w.suspended
             ):
-                begin(w, Task(actor=k, verb="explain", target=a.person, cause=a.source))
+                submit(w, Task(actor=k, verb="explain", target=a.person, cause=a.source))
             continue
         score, spare = _offer(w, a, k)
         if spare > 0 and score >= 50:
@@ -489,7 +488,7 @@ def dispatch(w: World, a: Appeal) -> None:
             actor=k, verb="answer", target=a.person, item=a.item, units=quantity, cause=a.source
         )
         try:
-            begin(w, offer)
+            submit(w, offer)
         except Invalid as exc:
             w.emit(k, "blocked", f"{k} could not set out. {exc}", audience=[k], causes=[a.source])
             continue
@@ -498,7 +497,7 @@ def dispatch(w: World, a: Appeal) -> None:
             break
 
 
-def settle(w: World, a: Appeal) -> None:
+def settle(w: World, a: Appeal, *, submit: Submit) -> None:
     if w.at != a.due or w.appeals.get(a.person) is not a:
         raise Invalid("Only the outstanding request can expire at its deadline.")
     requester = w.people[a.person]
@@ -511,9 +510,7 @@ def settle(w: World, a: Appeal) -> None:
     ):
         for k in a.blocked:
             if present(w, a, k) and k not in a.refused and requester.reputation.get(k, 0) >= 0:
-                from .clock import begin
-
-                begin(w, Task(actor=a.person, verb="delay", target=k, cause=a.blocked[k]))
+                submit(w, Task(actor=a.person, verb="delay", target=k, cause=a.blocked[k]))
                 return
     del w.appeals[a.person]
     for k in a.pledged:

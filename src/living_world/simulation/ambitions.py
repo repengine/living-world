@@ -7,22 +7,11 @@ from ..domain.development import Ambition, end
 from ..domain.presence import together
 from ..domain.state import Person, Task, World
 from . import production
-from .decisions import Ask, Question, decide
+from .decisions import Ask, Question, decide, reasons
+from .proposals import Submit
 
 QUIET = "keep the life I have"
 URGENT = "attend to immediate needs"
-
-
-def reasons(p: Person, day: int) -> list[str]:
-    d = p.development
-    return [
-        *([f"Something I value is {d.values}."] if d.values else []),
-        *(f"I feel {i.feeling} about {i.reason}." for i in d.feeling(day)[:2]),
-        *(
-            f"I {'want' if a.stage == 'active' else 'have set aside a wish'} to {a.wish}."
-            for a in d.aims.values()
-        ),
-    ]
 
 
 def opportunities(w: World, p: Person) -> list[Ambition]:
@@ -351,9 +340,9 @@ def assess(w: World, n: str, ask: Ask) -> None:
         p.focus.next_review = w.day
 
 
-def contact(w: World, n: str) -> None:
+def contact(w: World, n: str, *, submit: Submit) -> None:
     """Renew a particular attachment. A sent message alone does not satisfy the wish."""
-    from .clock import begin
+
     from .social import find
 
     p = w.people[n]
@@ -382,7 +371,7 @@ def contact(w: World, n: str) -> None:
         a.next_step = w.day + 7
         return
     try:
-        begin(w, task)
+        submit(w, task)
     except Invalid as exc:
         a.obstacle = str(exc)
         a.next_step = w.day + 2

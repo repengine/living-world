@@ -84,12 +84,12 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
     if t.verb in staffing.VERBS:
-        staffing.deliver(w, t, ask)
+        staffing.deliver(w, t, ask, submit=begin)
         return
     if t.verb == "study":
         from .instruction import request_lesson
 
-        request_lesson(w, t, ask)
+        request_lesson(w, t, ask, submit=begin)
         return
     if t.verb == "collect":
         from .custody import deliver as collect
@@ -171,7 +171,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
             kin.care(w, t)
             return
         if t.verb == "seek meals":
-            dependents.request(w, t)
+            dependents.request(w, t, submit=begin)
             return
         if t.verb in {carriage.ISSUE, carriage.RETURN}:
             carriage.deliver(w, t)
@@ -207,11 +207,11 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
             politics.perform(w, t)
             return
         if t.verb in appeals.VERBS:
-            appeals.act(w, t)
+            appeals.act(w, t, submit=begin)
         elif t.verb in economy.VERBS:
             economy.perform(w, t)
         elif t.verb in social.VERBS:
-            social.perform(w, t)
+            social.perform(w, t, submit=begin)
         else:
             raise Invalid("That method needs clarification.")
 
@@ -268,7 +268,9 @@ def _arrival(w: World, n: str, *, loss: int = 0) -> None:
     interrupted = bool(loss or t.interrupted)
     activities.receipt(w, t, first, not interrupted, interrupted=interrupted)
     if t.journey:
-        journeys.advance(w, t, not interrupted, w.serial, disabled, interrupted=interrupted)
+        journeys.advance(
+            w, t, not interrupted, w.serial, disabled, interrupted=interrupted, submit=begin
+        )
     if not loss:
         kin.arrive(w, n)
 
@@ -294,6 +296,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
                 decision=t.decision or t.cause,
                 directed=n == w.player,
                 ask=ask,
+                submit=begin,
             )
             t.cause = j.source
             return
@@ -301,7 +304,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
         t.cause, t.due = trip.cause, trip.due
         return
     if t.verb == "work" and t.travel_for_work:
-        carriage.start(w, t, ask)
+        carriage.start(w, t, ask, submit=begin)
         return
     if t.verb == "move" and not t.journey:
         route = w.ways[w.people[n].town].get(t.item)
@@ -314,6 +317,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
                 decision=t.cause,
                 directed=n == w.player,
                 ask=ask,
+                submit=begin,
             )
             t.cause = trip_plan.source
             return
@@ -448,7 +452,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         directions.learn(w, t.actor)
     if t.journey:
-        journeys.advance(w, t, completed, w.serial, ask)
+        journeys.advance(w, t, completed, w.serial, ask, submit=begin)
 
 
 def outlook(w: World) -> dict[str, str]:
@@ -534,11 +538,11 @@ def _day(w: World, ask: Ask) -> None:
             provision.fatigue(w, p.name)
     # Close consumption at the residence in which the day ended, before
     # a midnight lodging reply, return from absence or birth starts a new day.
-    economy.daily(w, lambda sim: plans.market_review(sim, ask))
-    kin.daily(w, ask)
-    social.daily(w)
-    appeals.request_help(w)
-    politics.daily(w, ask)
+    economy.daily(w, lambda sim: plans.market_review(sim, ask, submit=begin), submit=begin)
+    kin.daily(w, ask, submit=begin)
+    social.daily(w, submit=begin)
+    appeals.request_help(w, submit=begin)
+    politics.daily(w, ask, submit=begin)
     for n in w.living():
         p = w.people[n]
         ambitions.assess(w, n, ask)
@@ -551,7 +555,7 @@ def _day(w: World, ask: Ask) -> None:
             or p.arrears >= 15
             and p.focus.reviewed + 7 < w.day
         ):
-            plans.review(w, n, ask)
+            plans.review(w, n, ask, submit=begin)
     if w.player:
         for agreement in w.society.offers:
             if (
@@ -654,11 +658,11 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             if task.roles and task.next_attendance() == at and w.tasks.get(task.actor) is task:
                 attendance.convene(w, task)
         if c.applications:
-            staffing.reviews(w, ask)
+            staffing.reviews(w, ask, submit=begin)
         if at != midnight:
             kin.returns(w)
         if w.economy.loan_due and at in debt_times:
-            exchange.defaults(w)
+            exchange.defaults(w, submit=begin)
         if w.society.notices and at != midnight:
             correspondence.deliver(w)
         for o in list(w.orders):
@@ -666,56 +670,56 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 _start_order(w, o, ask)
         for a in list(w.appeals.values()):
             if a.due == at:
-                appeals.settle(w, a)
+                appeals.settle(w, a, submit=begin)
             elif a.due - H == at and not a.dispatched:
-                appeals.dispatch(w, a)
+                appeals.dispatch(w, a, submit=begin)
         for case in list(c.orders):
             if case.due == at:
-                politics.hearing(w, case, ask)
+                politics.hearing(w, case, ask, submit=begin)
             elif politics.closing(case) == at:
-                politics.statements(w, case, ask)
+                politics.statements(w, case, ask, submit=begin)
         if c.army and c.army.due == at:
             politics.combat(w, c.army)
         if w.revisit:
             from .visits import reconsider
 
-            reconsider(w)
+            reconsider(w, submit=begin)
         if at == midnight:
             _day(w, ask)
             survival.marker(w)
         elif at == collection:
             if at % DAY in {H, 14 * H}:
-                social.attend_offers(w, answers_only=True)
-                dependents.rounds(w)
+                social.attend_offers(w, answers_only=True, submit=begin)
+                dependents.rounds(w, submit=begin)
                 if at % DAY == 14 * H:
-                    correspondence.respond(w, ask)
+                    correspondence.respond(w, ask, submit=begin)
                     for person in w.living():
                         if "companionship" in w.people[person].development.aims:
-                            ambitions.contact(w, person)
+                            ambitions.contact(w, person, submit=begin)
             elif at % DAY == 3 * H:
                 from . import publicworks
 
-                shelter.upkeep(w)
-                appeals.request_help(w)
+                shelter.upkeep(w, submit=begin)
+                appeals.request_help(w, submit=begin)
                 if w.day and w.day % 7 == 0:
                     for town in w.towns:
-                        publicworks.upkeep(w, town, ask)
-                reflection.review(w, ask)
+                        publicworks.upkeep(w, town, ask, submit=begin)
+                reflection.review(w, ask, submit=begin)
             elif at % DAY in {4 * H, 16 * H}:
-                dependents.review(w, ask)
+                dependents.review(w, ask, submit=begin)
             elif at % DAY == 18 * H:
                 if (w.day + 1) % 7 == 0:
-                    procurement.weekly(w)
+                    procurement.weekly(w, submit=begin)
             elif at % DAY // H in procurement.HOURS:
-                procurement.rounds(w)
+                procurement.rounds(w, submit=begin)
             else:
-                water.rounds(w, at % DAY == 5 * H)
+                water.rounds(w, at % DAY == 5 * H, submit=begin)
         elif at == shift:
             if at % DAY == 6 * H:
-                exchange.contracts(w)
+                exchange.contracts(w, submit=begin)
             if at % DAY == 17 * H:
-                meals.evening(w)
-            livelihoods.day(w, ask)
+                meals.evening(w, submit=begin)
+            livelihoods.day(w, ask, submit=begin)
         if w.player and not w.people[w.player].alive:
             break
         _situation(w)

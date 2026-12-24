@@ -6,6 +6,7 @@ from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
 from . import geography, livelihoods, production, provision
+from .proposals import Submit
 
 
 def forecast(w: World, n: str) -> int:
@@ -52,9 +53,8 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
     )
 
 
-def prepare(w: World, n: str, who: str = "", *, cause: int = 0) -> bool:
+def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) -> bool:
     """One activity with costs, a named beneficiary, and no guarantee of success."""
-    from .clock import begin
 
     who = who or n
     if (
@@ -111,7 +111,7 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0) -> bool:
         causes=[cause, work.authority],
         changes={k: score(k) for k in options},
     )
-    begin(
+    submit(
         w, Task(actor=n, verb="prepare", item=method, target=who, units=lack, batch=work, cause=event)
     )
     return True
@@ -197,7 +197,7 @@ def finish(w: World, t: Task) -> None:
         acknowledge(w, n, who, "food", units, event)
 
 
-def evening(w: World) -> None:
+def evening(w: World, *, submit: Submit) -> None:
     for n in w.living():
         if n != w.player and n not in w.travel and provision.need(w, n):
-            prepare(w, n)
+            prepare(w, n, submit=submit)

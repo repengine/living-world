@@ -8,6 +8,7 @@ from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit
 from . import attendance
 from .passage import PACK
+from .proposals import Submit
 
 
 def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
@@ -124,13 +125,12 @@ def deliver(w: World, t: Task) -> None:
         w.workshop.pieces[k].source = receipt
 
 
-def rounds(w: World) -> None:
-    from .clock import begin
+def rounds(w: World, *, submit: Submit) -> None:
 
     for d in w.society.deposits.values():
         n = d.owner if d.owner in w.people else w.economy.markets[d.town].delegate
         if n and n != w.player and n not in w.tasks and n not in w.suspended and accessible(w, n, d):
             try:
-                begin(w, Task(actor=n, verb="collect", routine=True))
+                submit(w, Task(actor=n, verb="collect", routine=True))
             except Invalid as exc:
                 w.emit(n, "collection unavailable", str(exc), causes=[d.source])

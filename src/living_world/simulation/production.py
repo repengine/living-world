@@ -10,6 +10,7 @@ from ..domain.presence import at_service
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
+from .sources import withdraw as withdraw
 
 # Work names are cultural labels. Economic operations and skill names are independent.
 _GROUPS: Final = {
@@ -180,13 +181,6 @@ def renew(w: World, town: str) -> None:
                 )
                 field.sown = field.growth = field.tended = 0
                 field.soil = max(25, field.soil - 3)
-
-
-def withdraw(pool: Resource, amount: int) -> None:
-    if amount <= 0 or pool.stock < amount:
-        raise Invalid("The reserve cannot supply that much")
-    pool.stock -= amount
-    pool.drawn += amount
 
 
 def equip(w: World, n: str) -> None:
@@ -689,7 +683,7 @@ def tend(
             return -1
         if draw:
             if method.carried_water:
-                from .water import use_held
+                from .sources import use_held
 
                 use_held(w, n, draw, "irrigation")
             else:
@@ -1048,7 +1042,7 @@ def produce(
         if skill == "till":
             continue  # irrigation is settled against the actual weather by tend
         if k == "water":
-            from .water import collect, use_held
+            from .sources import collect, use_held
 
             if b.carried_water:
                 use_held(w, n, v, skill)
@@ -1104,7 +1098,7 @@ def produce(
 
 def process_water(w: World, town: str, method: str, amount: int) -> bool:
     # A commitment at the day boundary cannot run ahead of protected drinking.
-    from .water import available, claims, priority
+    from .sources import available, claims, priority
 
     e = w.economy
     need = claims(w, town) if priority(w, town) else 0

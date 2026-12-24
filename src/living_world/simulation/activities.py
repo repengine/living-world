@@ -422,7 +422,7 @@ def _terms(w: World, t: Task) -> int:
         provision.portions(w, n, t.units, t.item)
         t.holds = {n: {"food": t.units}}
     if t.verb == "drink":
-        from .water import reserve_drink
+        from .sources import reserve_drink
 
         reserve_drink(w, t, starting=True)
     if t.verb == "rest":
@@ -622,7 +622,7 @@ def validate(w: World, t: Task) -> None:
     if t.verb == "eat":
         provision.portions(w, t.actor, t.units, t.item)
     if t.verb == "drink":
-        from .water import reserve_drink
+        from .sources import reserve_drink
 
         reserve_drink(w, t)
     if t.verb == "work":

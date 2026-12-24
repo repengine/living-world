@@ -12,6 +12,7 @@ from .conflict import combat as combat
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
 from .decisions import Ask, disabled, weigh
+from .proposals import Submit
 
 VERBS = {
     "inspect",
@@ -297,9 +298,8 @@ def closing(o: Hearing) -> int:
     return o.due - 60 * max(MINUTES["support"], MINUTES["oppose"])
 
 
-def statements(w: World, o: Hearing, ask: Ask) -> None:
+def statements(w: World, o: Hearing, ask: Ask, *, submit: Submit) -> None:
     """Only residents who learned of the motion can choose to spend time on it."""
-    from .clock import begin as start
 
     principals = {o.respondent, w.player, w.civic.custody.get(o.subject, "")}
     if o.subject == "grain":
@@ -333,7 +333,7 @@ def statements(w: World, o: Hearing, ask: Ask) -> None:
             causes=(o.source, evidence),
         )
         if choice != "abstain":
-            start(w, Task(actor=n, verb=choice, target=o.person, agreement=o.source, decision=event))
+            submit(w, Task(actor=n, verb=choice, target=o.person, agreement=o.source, decision=event))
 
 
 def testify(w: World, o: Hearing, n: str, agree: bool) -> None:
@@ -488,7 +488,7 @@ def unfunded_relief(w: World, n: str) -> int:
     return 0
 
 
-def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
+def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> None:
     c = w.civic
     t = o.town
     c.orders.remove(o)
@@ -650,7 +650,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
         effect = "Set drinking water aside before the day's work."
     elif granted and subject == "purchase":
         try:
-            freight.purchase(w, chair, vote)
+            freight.purchase(w, chair, vote, submit=submit)
             effect = f"{chair} began arranging a grain shipment from public funds."
         except Invalid as exc:
             effect = str(exc)
@@ -660,7 +660,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     elif granted and subject == "road":
         from .publicworks import commission
 
-        effect = commission(w, chair, vote, "repair road", ask)
+        effect = commission(w, chair, vote, "repair road", ask, submit=submit)
     elif granted and subject == "relief":
         if w.treasury[t] < 12:
             unfunded = subject == "relief"
@@ -703,7 +703,7 @@ def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
             "Only the local chair can change the order of water use. You can petition for water."
         )
     rule = "water " + town
-    from .water import priority
+    from .sources import priority
 
     if bool(priority(w, town)) == enabled:
         return
@@ -955,8 +955,7 @@ def release(w: World) -> None:
             w.emit(n, "release", f"{n} is free to go.", public=True, causes=[c.sentences.pop(n, 0)])
 
 
-def daily(w: World, ask: Ask = disabled) -> None:
-    from .clock import begin as start
+def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
 
     c = w.civic
     if w.day % 7:
@@ -984,14 +983,14 @@ def daily(w: World, ask: Ask = disabled) -> None:
                     and w.economy.stock[t + " market"].get("food", 0) > len(locals_) * 3
                 )
                 if rate != c.toll[t]:
-                    start(w, Task(actor=chair, verb="toll", item="" if rate else "abolish"))
+                    submit(w, Task(actor=chair, verb="toll", item="" if rate else "abolish"))
             levy = c.rate[t]
             if w.treasury[t] > 500:
                 levy = max(1, levy - 1)
             elif w.treasury[t] < 200:
                 levy = min(9, levy + 1)
             if levy != c.rate[t]:
-                start(w, Task(actor=chair, verb="tax", units=levy))
+                submit(w, Task(actor=chair, verb="tax", units=levy))
         collected = 0
         resisted = 0
         for n in locals_:
@@ -1041,7 +1040,7 @@ def daily(w: World, ask: Ask = disabled) -> None:
                     causes=(statement,),
                 )
                 if choice == "petition for an election":
-                    start(w, Task(actor=k, verb="petition", item="election", decision=basis))
+                    submit(w, Task(actor=k, verb="petition", item="election", decision=basis))
                     break
         if not deciding:
             continue
@@ -1054,7 +1053,7 @@ def daily(w: World, ask: Ask = disabled) -> None:
                 and w.people[chair].traits.get("risk", 0) > 65
                 and len(corps(w, t)) >= 3
             ):
-                start(
+                submit(
                     w,
                     Task(actor=chair, verb="raid", target=rival, cause=c.service.get("chair " + t, 0)),
                 )

@@ -47,3 +47,15 @@ uses the same codec with a read-only connection. The audit observes the
 replayed events. A series checks continuity within its range. Only a
 replay compares transitions with stored states. The archived worker
 keeps its isolated historical imports.
+
+## Submission
+
+Only the clock supplies `submit=begin` to a policy. A receiving rule must
+declare a required keyword-only `submit: Submit` and may pass that same
+callable to another rule. It cannot supply a fallback. The checker rejects
+other keyword values, optional or positional substitutes, direct reassignment
+and newly unauthorized references to the clock entry point. Ordinary player
+entry and isolated interventions still use that entry point directly.
+The scan checks syntax and known aliases. Review indirect references,
+constructed arguments and effects separately. The withdrawal writer moved
+with its definition to `simulation.sources.withdraw`.

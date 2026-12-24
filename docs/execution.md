@@ -421,3 +421,10 @@ A fresh walk or search uses the remaining labor, time, permissions and
 information at that point. It cannot borrow tomorrow's hours. An
 unaffordable return home after a delivery can leave the carrier at the
 market. Some household and official routines still assume proximity.
+
+### Submitting activity
+
+The clock calls a policy with its own start operation. For example, a
+teacher can submit practice in response to a pupil's request and a traveler
+can submit the next step after arrival. Both face the same checks as a
+new command. No scheduling callback goes into a checkpoint or a prompt.

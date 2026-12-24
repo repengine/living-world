@@ -91,10 +91,10 @@ def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> N
     elif chair == "player":
         w.player = "Ada"
     before = w.treasury[T]
-    publicworks.upkeep(w, T, disabled)
+    publicworks.upkeep(w, T, disabled, submit=clock.begin)
     assert not w.tasks and w.treasury[T] == before
     clock.block(w, "road", 5)
-    publicworks.upkeep(w, T, disabled)
+    publicworks.upkeep(w, T, disabled, submit=clock.begin)
     assert bool(w.tasks) == (chair == "present")
     assert not w.civic.construction[T]
     clock.advance(w, 2 * H)
@@ -119,7 +119,7 @@ def test_last_portion_is_visible_to_only_the_first_customer(first: str) -> None:
         accounts.transfer(w, "outside", k, "coins", 3)
     accounts.consume(w, S, "food", w.economy.stock[S]["food"] - 1)
     w.economy.food_line[T] = w.people[second].claim_order
-    procurement.rounds(w)
+    procurement.rounds(w, submit=clock.begin)
     assert w.tasks[first].holds[S] == {"food": 1} and second not in w.tasks
     assert w.people[first].inventory["food"] == 0
     clock.advance(w, 20 * H)
@@ -165,7 +165,7 @@ def test_drawing_a_drink_needs_a_carrier_at_arrival(tmp_path: Path) -> None:
     w.people["Jon"].labor = 0
     w.people["Jon"].health = 12
     w.economy.donate[n] = True
-    water.distribute(w, T, ["Jon"], {"South farm": ["Jon", n]})
+    water.distribute(w, T, ["Jon"], {"South farm": ["Jon", n]}, submit=clock.begin)
     assert w.tasks[n].due == H and not w.economy.drink_credit
     clock.advance(w, H // 2)
     blocked = w.model_copy(deep=True)
@@ -188,7 +188,7 @@ def test_food_for_labor_reserves_a_meal_instead_of_creating_one() -> None:
     w.people[n].labor = 2
     shop = w.economy.stock[S]
     before = shop["food"]
-    assert meals.prepare(w, n)
+    assert meals.prepare(w, n, submit=clock.begin)
     assert w.tasks[n].item == "packing" and shop["food"] == before - 3
     clock.advance(w, H)
     assert not w.people[n].inventory.get("food")
@@ -211,7 +211,7 @@ def test_recovered_scrap_replaces_a_part_only_after_work() -> None:
     plentiful = w.model_copy(deep=True)
     accounts.endow(plentiful, S, 0, {"parts": 40})
     for branch in (w, plentiful):
-        livelihoods.workday(branch, T, [p.name])
+        livelihoods.workday(branch, T, [p.name], submit=clock.begin)
     assert w.tasks[p.name].item == "repair" and not s["parts"]
     assert plentiful.tasks[p.name].item != "repair"
     clock.advance(w, w.tasks[p.name].due)
@@ -339,13 +339,13 @@ def test_funded_repairs_need_parts_a_worker_and_actual_service(kind: str) -> Non
         if n != quiet.civic.leaders[T]:
             quiet.people[n].traits["diligence"] = 0
             quiet.people[n].hunger = 6
-    publicworks.upkeep(quiet, T, disabled)
+    publicworks.upkeep(quiet, T, disabled, submit=clock.begin)
     assert not quiet.tasks and not quiet.economy.projects[key].condition
     assert any(
         row.kind == "work decision" and row.choice == "keep my time free" for row in quiet.events
     )
     treasury, parts = w.treasury[T], e.stock[S]["parts"]
-    publicworks.upkeep(w, T, disabled)
+    publicworks.upkeep(w, T, disabled, submit=clock.begin)
     (job,) = w.tasks.values()
     worker = job.actor
     order = job.commission

@@ -30,7 +30,7 @@ def test_a_career_requires_opportunity_personal_choice_and_someone_willing_to_hi
     accounts.transfer(unfunded, "Alderwick", "outside", "coins", unfunded.treasury["Alderwick"])
     for z in (w, novice, refusal, full, unfunded):
         p = z.people["Ari"]
-        plans.review(z, p.name, disabled)
+        plans.review(z, p.name, disabled, submit=clock.begin)
         if z is full or z is unfunded:
             assert "apply for watch" not in plans.alternatives(z, p.name)
             assert not z.civic.applications and not staffing.member(z, p.name, "guard")
@@ -128,10 +128,10 @@ def test_withdrawal_office_and_funding_change_during_review() -> None:
 def test_no_quiet_assignment_on_unknown_action_or_personal_preference() -> None:
     w = opening()
     p = w.people["Ari"]
-    assert plans.implement(w, p.name, "declare myself steward")
+    assert plans.implement(w, p.name, "declare myself steward", submit=clock.begin)
     assert p.work == "farmer" and not w.people["Ari"].preferred_trade
     p.skills.update(forge=4, guard=5)
-    assert not plans.implement(w, p.name, "use my strongest trade")
+    assert not plans.implement(w, p.name, "use my strongest trade", submit=clock.begin)
     assert (
         p.work == "farmer" and p.preferred_trade == "forge" and not staffing.member(w, p.name, "guard")
     )

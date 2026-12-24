@@ -6,9 +6,10 @@ from ..domain.presence import at_service
 from ..domain.state import DAY, H, Revisit, Stop, World
 from . import journeys
 from .decisions import Ask
+from .proposals import Submit
 
 
-def employment(w: World, n: str, ask: Ask) -> None:
+def employment(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     from .production import intention
 
     p = w.people[n]
@@ -30,6 +31,7 @@ def employment(w: World, n: str, ask: Ask) -> None:
         due=(w.day + 1) * DAY - H,
         reason="I need to earn." if income else f"I can offer my experience in {role}.",
         ask=ask,
+        submit=submit,
     )
     if why:
         r.blocked = why
@@ -47,7 +49,7 @@ def employment(w: World, n: str, ask: Ask) -> None:
     r.search = w.journeys[n].source
 
 
-def supplies(w: World, n: str, need: int) -> bool:
+def supplies(w: World, n: str, need: int, *, submit: Submit) -> bool:
     p = w.people[n]
     if not need or not (p.coins or p.arrears or p.inventory.get("grain")):
         return False
@@ -60,11 +62,14 @@ def supplies(w: World, n: str, need: int) -> bool:
         due=(w.day + 1) * DAY,
         household=True,
         reason=f"I am short by {need} portions.",
+        submit=submit,
     )
     return not why
 
 
-def arrive(w: World, n: str, stop: Stop, arrival: int, decision: int, ask: Ask) -> None:
+def arrive(
+    w: World, n: str, stop: Stop, arrival: int, decision: int, ask: Ask, *, submit: Submit
+) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     from . import livelihoods, procurement, production, provision
 
@@ -86,20 +91,25 @@ def arrive(w: World, n: str, stop: Stop, arrival: int, decision: int, ask: Ask) 
                 missing = provision.need(w, n)
                 if missing and (task := procurement.personal(w, n, missing, False)):
                     task.decision = source
-                    journeys.with_return(w, task, "collect provisions", household=True)
+                    journeys.with_return(w, task, "collect provisions", household=True, submit=submit)
                     return
             elif p.routine.day != w.day and w.economy.days_worked.get(n) != w.day:
                 view = livelihoods.forecast(w, town)
                 p.routine.reported = source
                 livelihoods.choose(
-                    w, n, livelihoods.notice(w, town, w.population()[town], view), ask, view
+                    w,
+                    n,
+                    livelihoods.notice(w, town, w.population()[town], view),
+                    ask,
+                    view,
+                    submit=submit,
                 )
                 if n in w.tasks:
                     return
         event = w.emit(
             n, "left market", f"{n} left without taking up an offer for {stop.review}.", audience=[n]
         )
-        journeys.return_home(w, n, cause=event, household=care)
+        journeys.return_home(w, n, cause=event, household=care, submit=submit)
     finally:
         w.cause = prior
 
@@ -124,7 +134,7 @@ def defer(w: World, person: str, topic: Literal["drink", "food"]) -> None:
     w.revisit.append(Revisit(actor=actor, person=person, topic=topic, source=source, due=t.due))
 
 
-def reconsider(w: World) -> None:
+def reconsider(w: World, *, submit: Submit) -> None:
     """The prior deferral authorizes no new purchase, collection or participation."""
     from ..domain.presence import present
     from . import procurement, production, provision, water
@@ -164,9 +174,9 @@ def reconsider(w: World) -> None:
                 if at_service(w, n, "market"):
                     if task := procurement.personal(w, n, short, False):
                         task.decision = w.cause
-                        journeys.with_return(w, task, "collect food", household=True)
+                        journeys.with_return(w, task, "collect food", household=True, submit=submit)
                 else:
-                    supplies(w, n, short)
+                    supplies(w, n, short, submit=submit)
         finally:
             w.cause = prior
 
@@ -184,6 +194,6 @@ def reconsider(w: World) -> None:
             audience=[],
         )
         try:
-            water.retry(w, town, residents, list(claims))
+            water.retry(w, town, residents, list(claims), submit=submit)
         finally:
             w.cause = prior

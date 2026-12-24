@@ -7,6 +7,7 @@ from ..domain.presence import at_service
 from ..domain.presence import present as on_site
 from ..domain.resources import Cargo, Consignment
 from ..domain.state import DAY, H, Invalid, Movement, Task, World
+from .proposals import Submit
 
 BASE = {
     "food": 1,
@@ -507,7 +508,7 @@ def _clear(w: World, key: str) -> None:
     del w.civic.service[key], w.civic.service["expiry " + key], w.signatures[key]
 
 
-def draw_grain(w: World, town: str) -> None:
+def draw_grain(w: World, town: str, *, submit: Submit) -> None:
     """A signed instruction buys only the shortfall. Existing lots stay in transit."""
     key = "grain " + town
     source = w.civic.service.get(key)
@@ -551,10 +552,9 @@ def draw_grain(w: World, town: str) -> None:
         "grain"
     ] + expected(w, town, "grain"):
         return
-    from .clock import begin
 
     try:
-        begin(
+        submit(
             w,
             Task(actor=n, verb="dispatch", item="grain", agreement=source, cause=source, routine=True),
         )
@@ -566,14 +566,13 @@ def import_price(item: str, qty: int) -> int:
     return max(1, (qty * BASE[item] + 2) // 3)
 
 
-def orders(w: World, town: str) -> None:
-    from .clock import begin
+def orders(w: World, town: str, *, submit: Submit) -> None:
 
     n = authorized(w, town)
     if not n or not active(w, town) or n in w.tasks or n in w.suspended:
         return
     try:
-        begin(
+        submit(
             w,
             Task(actor=n, verb="dispatch", routine=True, cause=w.economy.markets[town].mandate_source),
         )
@@ -776,7 +775,6 @@ def willing(w: World, town: str) -> bool:
     )
 
 
-def purchase(w: World, chair: str, source: int) -> None:
-    from .clock import begin
+def purchase(w: World, chair: str, source: int, *, submit: Submit) -> None:
 
-    begin(w, Task(actor=chair, verb="purchase", item="grain", agreement=source, cause=source))
+    submit(w, Task(actor=chair, verb="purchase", item="grain", agreement=source, cause=source))

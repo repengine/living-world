@@ -101,6 +101,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Preserve independent measurements and the archived worker.
 - [x] Separate access evidence from inventory. Test unseen, empty and stocked stalls and prior consumption.
 - [x] Review similar records and cycles. Remove the circular state, time and accounting dependencies and route each delivery to its owner.
+- [x] Give policy functions an explicit submission interface supplied by the clock. Reject replacement handlers and unauthorized references to the start operation. Separate source accounting from the people deciding to draw.
 - [ ] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
 - [ ] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 

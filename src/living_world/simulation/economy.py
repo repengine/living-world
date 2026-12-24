@@ -15,6 +15,7 @@ from . import exchange, freight, production, provision, shelter, survival, water
 from .production import can_work as can_work
 from .production import chart, equip
 from .production import trade as trade
+from .proposals import Submit
 from .water import water_options as water_options
 from .water import water_view as water_view
 
@@ -163,7 +164,7 @@ def initialize(w: World) -> None:
 VERBS = water.VERBS | {"repair", "salvage", "experiment", "store", "retrieve", "ration", "eat"}
 
 
-def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
+def daily(w: World, before_work: Callable[[World], None] | None = None, *, submit: Submit) -> None:
     """Settle once per elapsed day, regardless of the clock's checkpoint cadence."""
     e = w.economy
     if e.last_day >= w.day:
@@ -248,10 +249,10 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     e.travelers.clear()
     # Do not retroactively disqualify last night's diners by booking tomorrow's labor.
     for town in w.towns:
-        freight.draw_grain(w, town)
+        freight.draw_grain(w, town, submit=submit)
     if w.day % 4 == 1:
         for town in w.towns:
-            freight.orders(w, town)
+            freight.orders(w, town, submit=submit)
 
 
 def work_account(w: World, n: str, skill: str) -> str:

@@ -45,11 +45,11 @@ def next_day(w: World) -> None:
     for p in w.people.values():
         if p.alive:
             p.labor = 8
-    water.rounds(w, True)
+    water.rounds(w, True, submit=clock.begin)
     if w.tasks:
         clock.advance(w, max(t.due for t in w.tasks.values()))
     w.at = (w.day + 1) * DAY
-    economy.daily(w)
+    economy.daily(w, submit=clock.begin)
     w.check()
 
 
@@ -119,7 +119,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     for day in (5, 6, 7):
         w.at = day * DAY + 8 * H
         p.labor = 8
-        water.distribute(w, T, [n], {})
+        water.distribute(w, T, [n], {}, submit=clock.begin)
         w.stopping = 0
         clock.advance(w, w.at + H)
         provision.nourish(w, n)
@@ -195,7 +195,7 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
     refused.people["Vera"].bonds.clear()
     supported.economy.donate["Vera"] = True
     for branch, household in [(unsupported, [n]), (refused, [n, "Vera"]), (supported, [n, "Vera"])]:
-        water.distribute(branch, T, [n], {p.home: household})
+        water.distribute(branch, T, [n], {p.home: household}, submit=clock.begin)
         assert not branch.economy.drink_credit
         clock.advance(branch, H)
         provision.nourish(branch, n)
@@ -252,7 +252,7 @@ def test_no_cook_or_fuel_no_ready_meals_even_with_a_grain_reserve() -> None:
     economy.endow(w, SHOP, 0, {"fuel": 1})
     estimate = survival.stocktake(w, T, [n])
     assert estimate.processable == 6
-    livelihoods.workday(w, T, [n])
+    livelihoods.workday(w, T, [n], submit=clock.begin)
     assert w.tasks[n].item == "hearth" and not stock.get("food")
     clock.advance(w, 2 * H)
     assert stock["food"] == 6 and p.labor == 0
@@ -404,7 +404,7 @@ def test_conservation_prevents_irrigation_and_improvised_cooking_uses_flour() ->
     economy.endow(w, p.name, 0, {"flour": 1, "straw": 2})
     from living_world.simulation import meals
 
-    assert meals.prepare(w, p.name)
+    assert meals.prepare(w, p.name, submit=clock.begin)
     assert w.tasks[p.name].due == w.at + 2 * H and not p.inventory.get("food")
     clock.advance(w, w.tasks[p.name].due)
     assert p.inventory["food"] == 3 and p.labor == 0 and not p.inventory["straw"]
@@ -560,7 +560,7 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
             branch.economy.drink_credit.clear()
             spring(branch, 13)
             order = names if branch is w else list(reversed(names))
-            water.distribute(branch, T, order, {})
+            water.distribute(branch, T, order, {}, submit=clock.begin)
             clock.advance(branch, branch.at + H)
             results.append([branch.people[k].claim_order for k in branch.economy.drink_credit])
         assert len(results[0]) == 13 and results[0] == results[1]
@@ -601,7 +601,7 @@ def test_one_free_hour_fills_one_jar_for_a_carer_and_two_dependents() -> None:
         p = w.people[k]
         p.guardian, p.home, p.labor, p.bonds = n, home, 0, {}
     spring(w, 4)
-    water.distribute(w, T, names, {home: names})
+    water.distribute(w, T, names, {home: names}, submit=clock.begin)
     assert not w.economy.drink_credit and w.tasks[n].due == H
     clock.advance(w, H)
     assert len(w.economy.drink_credit) == 3
@@ -615,7 +615,7 @@ def test_a_claim_in_the_queue_excludes_competing_draw_until_interruption() -> No
     spring(w, 1)
     source = w.economy.land[T].resources["water"]
     initial = source.drawn
-    water.distribute(w, T, ["Mira"], {})
+    water.distribute(w, T, ["Mira"], {}, submit=clock.begin)
     assert w.tasks["Mira"].water and w.tasks["Mira"].water.draw == 1
     assert not water.available(w, T) and source.stock == 1
     assert not production.process_water(w, T, "hearth", 1)
@@ -648,7 +648,7 @@ def test_delivering_a_filled_jar_is_a_handoff_not_a_second_trip(requested: bool)
     clock.advance(w, H)
     assert not water.available(w, T) and w.economy.jar[n] == 1
     if requested:
-        appeals.open_request(w, k, "water", 1, n)
+        appeals.open_request(w, k, "water", 1, n, submit=clock.begin)
     w.people[n].labor = 0
     t = Task(actor=n, verb="answer" if requested else "carry", item="water", target=k)
     clock.begin(w, t)
@@ -675,7 +675,7 @@ def test_a_shared_round_keeps_other_deliveries_when_one_recipient_leaves() -> No
     ward = w.people[k]
     assert ward.guardian == n
     ward.labor = 0
-    water.distribute(w, T, [n, k], {})
+    water.distribute(w, T, [n, k], {}, submit=clock.begin)
     task = w.tasks[n]
     assert task.verb == "fetch" and set(task.clients) == {n, k}
     clock.advance(w, H // 2)

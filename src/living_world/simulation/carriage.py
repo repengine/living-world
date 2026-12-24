@@ -16,6 +16,7 @@ from ..domain.state import H, Invalid, Stop, Task, World
 from . import attendance, directions, geography, production
 from .decisions import Ask
 from .passage import PACK
+from .proposals import Submit
 
 ISSUE = "collect supplies"
 RETURN = "deliver load"
@@ -338,10 +339,9 @@ def work_stops(w: World, t: Task) -> list[Stop]:
     return route(w, b, routine=t.routine, decision=t.decision)
 
 
-def start(w: World, t: Task, ask: Ask) -> None:
+def start(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     """An advertised shift requires observing terms at the market before accepting."""
     from . import journeys
-    from .clock import begin
     from .economy import work_account
 
     n = t.actor
@@ -357,7 +357,7 @@ def start(w: World, t: Task, ask: Ask) -> None:
         steps = work_stops(w, t)
         if len(steps) == 1 and steps[0].destination == "site:" + w.people[n].site:
             t.travel_for_work = False
-            begin(w, t, ask=ask)
+            submit(w, t, ask=ask)
             return
     trip = journeys.embark(
         w,
@@ -367,11 +367,12 @@ def start(w: World, t: Task, ask: Ask) -> None:
         decision=t.decision or t.cause,
         directed=n == w.player,
         ask=ask,
+        submit=submit,
     )
     t.cause = trip.source
 
 
-def return_load(w: World, n: str) -> None:
+def return_load(w: World, n: str, *, submit: Submit) -> None:
     from . import journeys
 
     if n == w.player or n in w.tasks or n in w.journeys or n in w.suspended:
@@ -390,6 +391,7 @@ def return_load(w: World, n: str) -> None:
         value=12 + p.traits.get("honesty", 50) // 5 + (load.order.wage * 2 if load.order else 0),
         decision=load.performance or load.source,
         reason="I took responsibility for these supplies.",
+        submit=submit,
     )
 
 

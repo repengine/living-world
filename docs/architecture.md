@@ -170,5 +170,10 @@ Time units and timestamps live in the [calendar](../src/living_world/domain/cale
 Water capacities live with resource records. State validation consumes
 accounting and invariant checks. Neither needs the world module at runtime.
 The clock dispatches each accepted delivery directly to its rule owner.
-Simulation still has mutual dependencies between policy, scheduling and
-delivery. Direction of control and direction of import both need review.
+A policy that can propose activity takes a required [submission interface](../src/living_world/simulation/proposals.py).
+The clock supplies `begin` at the call site. Peer routines forward it
+unchanged. The protocol offers no access to binding, delivery or time.
+[Source accounting](../src/living_world/simulation/sources.py) separates
+withdrawals and rights from production and collection policies. Private
+decision evidence does not import planning or water operations.
+Direct crossing, loss and peer rule dependencies still need separation.

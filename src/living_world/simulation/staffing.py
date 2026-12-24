@@ -7,6 +7,7 @@ from ..domain.accounts import cash
 from ..domain.presence import at_service, together
 from ..domain.state import DAY, Application, H, Post, Task, World
 from .decisions import Ask, weigh
+from .proposals import Submit
 
 PAPERS = {"apply", "appoint", "reject"}
 VERBS = PAPERS | {"withdrawal", "quit"}
@@ -114,8 +115,8 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("Bring the papers to the hiring office.")
 
 
-def consider(w: World, a: Application, ask: Ask) -> None:
-    from .clock import begin
+def consider(w: World, a: Application, ask: Ask, *, submit: Submit) -> None:
+
     from .livelihoods import signer
 
     n, k = a.recipient, a.applicant
@@ -154,7 +155,7 @@ def consider(w: World, a: Application, ask: Ask) -> None:
         kind="recruitment decision",
         causes=(a.event, a.authority),
     )
-    begin(w, Task(actor=n, verb=decision, target=k, decision=src, agreement=a.event))
+    submit(w, Task(actor=n, verb=decision, target=k, decision=src, agreement=a.event))
 
 
 def update(w: World, n: str, source: int, why: str) -> None:
@@ -168,7 +169,7 @@ def update(w: World, n: str, source: int, why: str) -> None:
         remember(p, w.at, source, "employment response", why)
 
 
-def deliver(w: World, t: Task, ask: Ask) -> None:
+def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     n = t.actor
     p = w.people[n]
     if t.verb == "withdrawal":
@@ -217,7 +218,7 @@ def deliver(w: World, t: Task, ask: Ask) -> None:
             reconsider=w.at + H,
         )
         w.civic.applications[n] = a
-        consider(w, a, ask)
+        consider(w, a, ask, submit=submit)
         return
     a = application(w, t)
     k = a.applicant
@@ -251,7 +252,7 @@ def deliver(w: World, t: Task, ask: Ask) -> None:
     del w.civic.applications[k]
 
 
-def reviews(w: World, ask: Ask) -> None:
+def reviews(w: World, ask: Ask, *, submit: Submit) -> None:
     for n, a in list(w.civic.applications.items()):
         if a.expiry <= w.at:
             del w.civic.applications[n]
@@ -260,7 +261,7 @@ def reviews(w: World, ask: Ask) -> None:
             update(w, n, src, reason)
         elif a.reconsider <= w.at:
             a.reconsider = w.at + H
-            consider(w, a, ask)
+            consider(w, a, ask, submit=submit)
 
 
 def release(w: World, n: str) -> None:

@@ -1476,3 +1476,23 @@ expectations and separately check the different residents and times.
 check passed with the simulation cycle still flagged. The library browser
 restored both branches and took a newcomer from Harbor to Ford. These
 controls leave the institutional and household movement review open.
+
+### Submission boundary on 9ae71f3 and this change · rules 39
+
+Forty-six local imports let policies reach back into the clock. The
+simulation now passes an explicit typed start operation from the clock
+through those paths. Tests supply the same real operation. In particular
+the probe for an unbound social outcome still has to reject each of six
+attempts with no change in state. The source check now rejects unowned
+submissions and excludes policies from direct access to the start symbol.
+A first attempt at checking this also rejected a legitimate import. Both
+the accepted and forged cases remain in the ownership suite.
+
+The private reasons used in questions no longer import goal planning.
+Finite source accounting and drinking priority no longer depend on who
+is choosing to produce goods. These changes leave the rules unchanged.
+441 selected offline tests passed, six deselected, including the 50
+ownership checks. The dedicated 38 route checks also passed. The strict
+source scan has no exceptions. It still identifies a 36-module cycle.
+The full CI run on 9ae71f3 has already signaled failures in longer
+comparisons. Keep the phase open pending diagnosis.

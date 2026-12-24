@@ -107,7 +107,7 @@ def test_meeting_people_seeing_books_and_holding_office() -> None:
 def test_delivery_requires_an_explanation_that_could_be_heard() -> None:
     w = opening()
     bond(w.people["Mira"], "Ruan").trust = 50
-    appeals.open_request(w, "Ruan", "food", 1, "Mira")
+    appeals.open_request(w, "Ruan", "food", 1, "Mira", submit=clock.begin)
     accounts.consume(w, "Mira", "food", w.people["Mira"].inventory["food"])
     clock.advance(w, 17 * H)
     assert w.tasks["Mira"].verb == "explain"
@@ -244,17 +244,17 @@ def test_a_payroll_can_expire_while_its_signer_is_across_town() -> None:
     hiring = w.economy.hiring[town + " market"]
     hiring.expires = 0
     w.people[n].site = "Mill"
-    livelihoods.workday(w, town, [])
+    livelihoods.workday(w, town, [], submit=clock.begin)
     assert not livelihoods.authority(w, town)
     w.services[town]["market"] = "Mill"
-    livelihoods.workday(w, town, [])
+    livelihoods.workday(w, town, [], submit=clock.begin)
     renewed = livelihoods.authority(w, town)
     assert renewed and renewed.author == n and renewed.signed
 
 
 def test_delivery_must_still_fit_in_the_open_request_window() -> None:
     w = opening()
-    appeals.open_request(w, "Alys", "coins", 1, "Ruan")
+    appeals.open_request(w, "Alys", "coins", 1, "Ruan", submit=clock.begin)
     a = w.appeals["Alys"]
     a.due = 60
     task = Task(actor="Ruan", verb="answer", item="coins", target="Alys")

@@ -4,7 +4,7 @@ from ..domain import development
 from ..domain.accounts import increase
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import production, water
+from . import production, sources, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -61,8 +61,8 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
                 earliest = lot.due
     meal, fish = inv["flour"], inv["fish"]
     wet = water.available(w, town)
-    if water.priority(w, town):
-        wet = max(0, wet - water.claims(w, town))
+    if sources.priority(w, town):
+        wet = max(0, wet - sources.claims(w, town))
     process_water = wet
     # This is one possible use of the available labor. No intent is inferred.
     # Wait for milled flour to arrive before quoting a dependent batch.

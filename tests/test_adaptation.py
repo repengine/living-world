@@ -31,10 +31,10 @@ def test_trade_independent_of_gifts(independence: int) -> None:
     authorities(w)
     accounts.consume(w, S, "grain", w.economy.stock[S]["grain"] - 10)
     w.civic.imprisoned["Mira"] = DAY
-    freight.orders(w, T)
+    freight.orders(w, T, submit=clock.begin)
     assert not w.economy.freight
     w.civic.imprisoned.clear()
-    freight.orders(w, T)
+    freight.orders(w, T, submit=clock.begin)
     assert w.economy.pledge["Mira"] == (independence < 90)
     assert not w.economy.freight
     assert w.tasks["Mira"].due == 2 * H
@@ -77,10 +77,10 @@ def test_prepaid_shipments_are_not_reordered() -> None:
     for town in w.towns:
         freight.publish(w, town)
     w.at = DAY
-    freight.orders(w, OTHER)
+    freight.orders(w, OTHER, submit=clock.begin)
     assert freight.incoming(w, T, "grain") == 0 and freight.expected(w, T, "grain") == 20
     freight.commission(w, "Mira", True)
-    freight.draw_grain(w, T)
+    freight.draw_grain(w, T, submit=clock.begin)
     assert "Mira" not in w.tasks
     clock.advance(w, w.tasks["Odo"].due)
     assert freight.incoming(w, T, "grain") == 20
@@ -104,11 +104,11 @@ def test_three_separate_purses() -> None:
     personal = w.people[chair].coins
     w.civic.toll[T] = 1
     w.at = 8 * H
-    freight.purchase(w, chair, 0)
+    freight.purchase(w, chair, 0, submit=clock.begin)
     clock.advance(w, w.tasks[chair].due)
     assert w.treasury[T] == initial - 7 and w.people[chair].coins == personal
     with pytest.raises(Invalid):
-        freight.purchase(w, chair, 0)
+        freight.purchase(w, chair, 0, submit=clock.begin)
     play.step(w, Command(kind="action", text="order 6 grain"), disabled)
     assert w.people[chair].coins == personal - 3 and e.cash[S] == shop
     w.at = DAY * 5
@@ -133,8 +133,8 @@ def test_reconsider_before_exhaustion_and_distinguish_wait_from_no_call() -> Non
     e = w.economy
     for amount in (450, 449, 150, 90, 1, 0):
         accounts.consume(w, S, "grain", e.stock[S]["grain"] - amount)
-        plans.market_review(w, ask)
-        plans.market_review(w, ask)
+        plans.market_review(w, ask, submit=clock.begin)
+        plans.market_review(w, ask, submit=clock.begin)
     assert len(calls) >= 3 and len(calls) <= 4
     assert [ev.changes["stock"] for ev in w.events if ev.kind == "supply decision"][:2] == [450, 90]
     assert not w.civic.service.get("grain " + T)
@@ -155,7 +155,7 @@ def test_ordinary_policy_reaches_relief_and_orders_settle() -> None:
     spring = e.land[T].resources["water"]
     spring.drawn += spring.stock - 1
     spring.stock = 1
-    plans.market_review(w, decisions.disabled)
+    plans.market_review(w, decisions.disabled, submit=clock.begin)
     for topic in ("water", "grain"):
         assert w.civic.service[topic + " " + T]
     assert e.cash[S] == 1850
@@ -178,7 +178,7 @@ def test_will_deferral_depends_on_own_evidence() -> None:
     def wait(q: decisions.Question) -> decisions.Reply:
         return decisions.Reply(choice=q.options.index("keep my present routine") + 1)
 
-    plans.review(w, "Mira", wait)
+    plans.review(w, "Mira", wait, submit=clock.begin)
     assert "arrange an inheritance" in p.considered
     p.coins += 80
     p.needs["belonging"] = 60
@@ -268,7 +268,7 @@ def test_repair_is_possible_without_already_owning_parts() -> None:
     from living_world.domain.state import H
     from living_world.simulation import clock
 
-    plans.implement(w, n, choice)
+    plans.implement(w, n, choice, submit=clock.begin)
     assert p.coins + w.tasks[n].holds[n]["coins"] == coins and not job.condition
     assert w.tasks[n].holds[S] == {"parts": 1}
     clock.advance(w, H)
@@ -357,7 +357,7 @@ def test_spoken_answers_do_not_create_orders_or_reveal_another_conversation() ->
     politics.reserve(w, "Ada", True)
     assert "first" in ask("Is water given priority?")
     assert "cannot confirm" in ask("Did you promise to help?")
-    appeals.open_request(w, "Alys", "water", 1, "Ruan")
+    appeals.open_request(w, "Alys", "water", 1, "Ruan", submit=clock.begin)
     complete_activity(w, "Ruan", "volunteer", "", "Alys", 1)
     assert "promised" in ask("Did you promise to help?")
     complete_activity(w, "Ruan", "refuse", "", "Alys", 1)
