@@ -8,6 +8,7 @@ from settlements import district
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
+from living_world.domain.resources import PACK
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, kin, mandates, passage, play
@@ -34,7 +35,7 @@ def test_worker_lives_through_each_leg_and_is_paid_only_after_delivery(tmp_path:
     during = at(391)
     load = during.economy.loads[n]
     assert load.order and not load.manifest and not load.performance
-    assert load.capacity >= load.order.outputs["fish"] > passage.PACK
+    assert load.capacity >= load.order.outputs["fish"] > PACK
     assert during.people[n].site == "Harbor" and during.tasks[n].verb == "work"
     assert during.economy.land[w.towns[0]].resources["fish"].drawn == 0
     assert during.economy.loads["Bess"].manifest == {"wood": 2}

@@ -10,6 +10,7 @@ from living_world.simulation import (
     activities,
     appeals,
     clock,
+    custody,
     economy,
     livelihoods,
     politics,
@@ -509,7 +510,7 @@ def test_absent_titleholder_must_collect_rent_at_the_producing_town() -> None:
     assert production.produce(w, "Vera", "till", SHOP, requested="Jon plot") > 0
     held = next(k for k, record in w.society.deposits.items() if record.owner == n)
     assert e.stock[held]["grain"] == field.previous // 20
-    assert production.rent_account(w, T, "Vera", n) == held
+    assert custody.rent_account(w, T, "Vera", n) == held
     assert w.society.deposits[held].town == T
     assert not w.people[n].inventory.get("grain")
     assert e.stock[T + " seed"]["grain"] == field.strips * 3

@@ -7,6 +7,7 @@ from pydantic import ConfigDict, NonNegativeInt
 from ..domain import Record
 from .recovery import Recovery
 
+PACK = 12
 JAR = 3
 PANTRY = 8
 
@@ -134,7 +135,10 @@ class Home(Record):
     site: str
     delegate: str
     pooled: bool = True
-    rent: int = 0
+    rent: NonNegativeInt = 0
+    tenant: str = ""
+    next_rent: NonNegativeInt = 0
+    rent_fund: str = ""
     owner: str = ""
     served: int = 0
     reserve: int = 2

@@ -4,15 +4,12 @@ from __future__ import annotations
 
 from ..domain.accounts import available, close_store, open_store, transfer
 from ..domain.presence import at_service, present
-from ..domain.resources import Load
+from ..domain.resources import PACK, Load
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit
-from . import attendance
-from .passage import PACK
-from .proposals import Submit
 
 
-def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
+def deposit(w: World, town: str, owner: str, source: int, site: str, *, held: bool = False) -> str:
     """An attended handoff is part of delivery. Otherwise custody stays at the delivery site."""
     k = owner
     while k in w.people and not w.people[k].alive:
@@ -21,13 +18,32 @@ def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
         return town + " market"
     if not site or site not in w.ways[town]:
         raise Invalid("Identify a place to leave the goods.")
-    if present(w, k, town, site) and k not in w.civic.imprisoned:
+    if not held and present(w, k, town, site) and k not in w.civic.imprisoned:
         return k
     account = f"deposit {source} for {k} in {town} at {site}"
     if account not in w.society.deposits:
         open_store(w, account, monetary=True)
         w.society.deposits[account] = Deposit(town=town, site=site, owner=k, source=source)
     return account
+
+
+def rent_account(w: World, town: str, actor: str, owner: str, *, premises: str = "") -> str:
+    """At harvest the owner can be there. A standing charge stays at the premises."""
+    site = premises or w.people[actor].site
+    if not premises and owner not in w.civic.imprisoned and present(w, owner, town, site):
+        return owner
+    for name, store in w.society.deposits.items():
+        if store.owner == owner and store.town == town and store.site == site:
+            return name
+    event = w.emit(
+        actor if not premises else "",
+        "rent held",
+        f"The rent due to {owner} awaits collection in {town}.",
+        town=town,
+        site=site,
+        audience=[actor] if not premises else [],
+    )
+    return deposit(w, town, owner, event, site, held=True)
 
 
 def bequeath(w: World, n: str, heir: str, destination: str, site: str, source: int) -> None:
@@ -69,7 +85,7 @@ def ready(w: World, n: str) -> str:
     )
 
 
-def bind(w: World, t: Task) -> int:
+def bind(w: World, t: Task) -> None:
 
     key = ready(w, t.actor)
     if not key or t.item or t.units != 1 or t.target:
@@ -95,7 +111,6 @@ def bind(w: World, t: Task) -> int:
         t.holds = {key: load}
     if not load and not t.pieces and not t.equipment:
         raise Invalid("There is nothing left to take.")
-    return attendance.HANDOFF
 
 
 def check(w: World, t: Task) -> None:
@@ -160,17 +175,6 @@ def deliver(w: World, t: Task) -> None:
         w.workshop.pieces[k].source = receipt
     for name in t.equipment:
         w.economy.assets[name].source = receipt
-
-
-def rounds(w: World, *, submit: Submit) -> None:
-
-    for d in w.society.deposits.values():
-        n = d.owner if d.owner in w.people else w.economy.markets[d.town].delegate
-        if n and n != w.player and n not in w.tasks and n not in w.suspended and accessible(w, n, d):
-            try:
-                submit(w, Task(actor=n, verb="collect", routine=True))
-            except Invalid as exc:
-                w.emit(n, "collection unavailable", str(exc), causes=[d.source])
 
 
 def recover(w: World, n: str, source: int, storage: str, goods: dict[str, int]) -> None:

@@ -3,9 +3,21 @@
 import pytest
 
 from living_world.domain import Invalid, accounts
-from living_world.domain.state import H, Task, World
+from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, households, housing, needs, procurement, water
+from living_world.simulation import (
+    activities,
+    clock,
+    custody,
+    households,
+    housing,
+    kin,
+    needs,
+    play,
+    procurement,
+    water,
+)
+from living_world.simulation.decisions import disabled
 
 
 def leave(w: World, owner: str, item: str, amount: int = 0) -> None:
@@ -95,4 +107,105 @@ def test_residence_alone_does_not_grant_access_to_a_drink() -> None:
     w.economy.homes[home].pooled = False
     clock.advance(w, 60)
     assert not w.economy.drink_credit.get(n) and w.economy.cisterns[home] == 1
+    w.check()
+
+
+@pytest.mark.parametrize("available", [0, 2, 5])
+def test_absence_does_not_change_the_tenant_move_the_rent_or_spend_a_private_purse(
+    available: int,
+) -> None:
+    w = opening()
+    n, housemate = "Jon", "Vera"
+    home = w.people[n].home
+    h = w.economy.homes[home]
+    owner = h.owner
+    assert h.tenant == n and h.rent == 5
+    leave(w, h.rent_fund, "coins", available)
+    w.people[n].site = "Mill"
+    w.people[owner].site = "Inn"
+    w.at = 7 * DAY
+    wallets = {k: p.coins for k, p in w.people.items()}
+    before = accounts.totals(w)
+    households.rents(w)
+    assert {k: p.coins for k, p in w.people.items()} == wallets
+    assert h.tenant == h.delegate == n and owner not in w.people[housemate].debts
+    assert w.people[n].debts.get(owner, 0) == 5 - available
+    if available < 5:
+        number = w.economy.loan_source[n][owner]
+        event = next(e for e in w.events if e.number == number)
+        assert event.site == h.site and owner not in event.audience and n not in event.audience
+        assert w.economy.loan_due[n][owner] == 14 * DAY
+    # A second settlement cannot charge or disperse money twice.
+    after = w.model_dump_json()
+    households.rents(w)
+    assert w.model_dump_json() == after
+    assert not custody.ready(w, owner)
+    if available:
+        w.people[owner].site = h.site
+        key = custody.ready(w, owner)
+        assert accounts.cash(w, key) == available
+        clock.begin(w, Task(actor=owner, verb="collect"))
+        assert w.people[owner].coins == wallets[owner]
+        clock.advance(w, w.tasks[owner].due)
+        assert w.people[owner].coins == wallets[owner] + available
+    assert accounts.totals(w) == before
+    w.check()
+
+
+@pytest.mark.parametrize("action", ["keep", "cancel", "move", "deposit"])
+def test_a_tenant_can_earmark_money_without_opening_the_purse_to_a_housemate(action: str) -> None:
+    w = opening()
+    w.at = 6 * DAY + 2 * H
+    play.enter(w, "Ruan", "")
+    n = w.player
+    p = w.people[n]
+    h = w.economy.homes[p.home]
+    owner = h.owner
+    assert not h.pooled and h.tenant == n and h.rent == 4
+    assert any("4 coins every week" in text for text in play.notebook(w)["Commitments"])
+    with pytest.raises(Invalid, match="shared"):
+        clock.begin(w, Task(actor="Alys", verb="store", item="coins", units=4))
+    old = p.coins
+    if action != "keep":
+        if action == "cancel":
+            clock.begin(w, Task(actor=n, verb="store", item="coins", units=4))
+            activities.stop(w, n)
+        else:
+            play.step(w, Command(kind="action", text="store 4 coins"), disabled)
+            assert w.at == 6 * DAY + 3 * H and accounts.cash(w, h.rent_fund) == 4
+        assert not households.account(w, "Alys")
+    if action == "move":
+        housing.change_home(w, n, "Slip house")
+        assert h.tenant == h.delegate == n and not households.rent_fund(w, n)
+        assert any(
+            "Rent on Salt steps" in text and "You see" not in text
+            for text in play.notebook(w)["Commitments"]
+        )
+    while w.at < 7 * DAY:
+        play.step(w, Command(kind="wait", until=7 * DAY), disabled)
+    assert h.next_rent == 14
+    paid = action in {"deposit", "move"}
+    # Both obligations mature this week. A funded deposit leaves a smaller tax base.
+    tax = sum(e.changes.get("coins", 0) for e in w.events if e.actor == n and e.kind == "tax")
+    assert tax == (0 if paid else -4)
+    assert p.coins == old + tax - (4 if paid else 0)
+    assert p.debts.get(owner, 0) == (0 if paid else 4)
+    assert owner not in w.people["Alys"].debts
+    w.check()
+
+
+def test_an_heir_can_collect_a_private_deposit_without_inheriting_a_post_or_future_rent() -> None:
+    w = opening()
+    n, k = "Ruan", "Alys"
+    h = w.economy.homes[w.people[n].home]
+    kin.bequeath(w, n, k)
+    clock.begin(w, Task(actor=n, verb="store", item="coins", units=3))
+    clock.advance(w, H)
+    assert accounts.cash(w, h.rent_fund) == 3
+    w.people[n].site = "Mill"
+    before = accounts.totals(w)
+    kin.death(w, n, "illness")
+    assert not h.tenant and not h.delegate and not h.next_rent
+    assert accounts.cash(w, custody.ready(w, k)) == 3
+    assert accounts.totals(w) == before and not households.rent_fund(w, k)
     w.check()

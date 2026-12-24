@@ -1,10 +1,9 @@
 """Portable loads and physical access to an inter-settlement crossing."""
 
 from ..domain.presence import at_service
+from ..domain.resources import PACK
 from ..domain.state import H, Invalid, Task, World
 from . import outcomes
-
-PACK = 12
 
 
 def portable(w: World, n: str, extra: int = 0) -> bool:

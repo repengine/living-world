@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from ..domain.accounts import cash, consume, increase, transfer
+from ..domain.accounts import consume, increase, transfer
 from ..domain.presence import at_service, capable_adult
-from ..domain.resources import Access, Batch, Home
-from ..domain.state import DAY, Invalid, World
+from ..domain.resources import Access, Batch
+from ..domain.state import Invalid, World
 from . import households, needs, payroll, production, survival, water
 from .access import ledger, settle
 from .exchange import spot
@@ -103,50 +103,6 @@ def output(
 
 def eligible(w: World, n: str, town: str) -> bool:
     return capable_adult(w, town, n) and n not in w.tasks
-
-
-def house(w: World, label: str, home: Home, members: list[str]) -> None:
-    e = w.economy
-    pool = label + " pantry"
-    if not eligible(w, home.delegate, home.town) or home.delegate not in members:
-        home.delegate = next((k for k in members if eligible(w, k, home.town)), "")
-    if not home.delegate:
-        return
-    if home.pooled:
-        for n in members:
-            p = w.people[n]
-            if (
-                n == w.player
-                or p.town != home.town
-                or n in w.travel
-                or p.age < 18
-                or not e.pledge.get(n, False)
-            ):
-                continue
-            if p.coins >= 14 and e.cash[pool] < 6 * len(members):
-                transfer(w, n, pool, "coins", min(4, p.coins - 12))
-    if home.rent and home.owner != home.delegate and w.day % 7 == 0:
-        owner = home.owner
-        payer = pool if home.pooled else home.delegate
-        paid = min(cash(w, payer), home.rent)
-        receiver = production.rent_account(w, home.town, home.delegate, owner) if paid else owner
-        if paid:
-            transfer(w, payer, receiver, "coins", paid)
-        if paid < home.rent and owner in w.people:
-            increase(w.people[home.delegate].debts, owner, home.rent - paid)
-            e.loan_due.setdefault(home.delegate, {}).setdefault(owner, w.at + 7 * DAY)
-        if paid < home.rent or w.player in {owner, home.delegate}:
-            w.emit(
-                home.delegate,
-                "rent",
-                f"{label} paid {paid} of {home.rent} rent.",
-                audience=[
-                    k
-                    for k in (home.delegate, receiver)
-                    if k in w.people and w.people[k].town == home.town and k not in w.travel
-                ],
-                changes={"paid": paid, "unpaid": home.rent - paid},
-            )
 
 
 def private_recourse(w: World, n: str, needed: int, book: Access) -> int:

@@ -2,10 +2,9 @@
 
 from ..domain.accounts import free_jar, inventory
 from ..domain.presence import at_service
-from ..domain.resources import Batch, Settlement
+from ..domain.resources import PACK, Batch, Settlement
 from ..domain.state import Invalid, Task, World
 from . import geography, production
-from .passage import PACK
 
 
 def volume(w: World, b: Batch) -> int:

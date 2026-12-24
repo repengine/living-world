@@ -415,7 +415,8 @@ def notebook(w: World) -> dict[str, list[str]]:
             for c in w.economy.contracts
             if n in {c.worker, c.employer}
         ]
-        + [f"I owe {v} coins to {k}" for k, v in p.debts.items()],
+        + [f"I owe {v} coins to {k}" for k, v in p.debts.items()]
+        + households.lease_terms(w, n),
         "Skills": [f"{k} · {v}" for k, v in p.skills.items()],
         "Memories": p.record + [m.text for m in p.milestones[-8:]],
         "Records": list(p.readings.values()),

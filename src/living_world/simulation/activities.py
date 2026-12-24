@@ -172,7 +172,8 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "collect":
         from .custody import bind
 
-        return bind(w, t)
+        bind(w, t)
+        return attendance.HANDOFF
     if t.verb == "pack":
         from .meals import offer as packing_offer
 
@@ -239,8 +240,10 @@ def _terms(w: World, t: Task) -> int:
     if t.verb in geography.CONSIGNMENTS:
         return freight.bind(w, t)
     if t.verb in {"store", "retrieve"}:
-        t.proof = p.home
         pool = households.pantry_account(w, n, t.verb, t.item, t.units)
+        if t.proof and t.proof != pool:
+            raise Invalid("The household agreement changed.")
+        t.proof = pool
         t.holds = {pool if t.verb == "retrieve" else n: {t.item: t.units}}
         t.effort = 1
     if t.verb == "mint":
@@ -438,9 +441,8 @@ def validate(w: World, t: Task) -> None:
         exchange.check_limit(w, t)
         exchange.check_quote(w, t.quote, t.actor)
     if t.verb in {"store", "retrieve"}:
-        if t.proof != w.people[t.actor].home:
-            raise Invalid("The household changed.")
-        households.pantry_account(w, t.actor, t.verb, t.item, t.units)
+        if t.proof != households.pantry_account(w, t.actor, t.verb, t.item, t.units):
+            raise Invalid("The household agreement changed.")
     if t.verb == "inspect":
         from .politics import document
 

@@ -264,6 +264,21 @@ def verify(w: World) -> None:
         for payer, h in e.hiring.items()
     ):
         raise Invalid("Invalid payroll authorization")
+    for label, h in e.homes.items():
+        if not h.tenant:
+            if h.rent_fund or h.next_rent:
+                raise Invalid("Missing tenant.")
+            continue
+        if (
+            h.tenant not in w.people
+            or not h.rent
+            or not h.next_rent
+            or h.rent_fund not in e.cash
+            or h.rent_fund not in {label + " pantry", label + " rent"}
+            or h.owner not in w.people
+            and h.owner not in w.towns
+        ):
+            raise Invalid("Invalid rental agreement.")
     occupied: dict[str, str] = {}
     for n, task in w.tasks.items():
         if task.verb == "confrontation":

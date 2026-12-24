@@ -853,7 +853,13 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
             transfer(w, n, t, "coins", levy)
             collected += levy
             if n == w.player:
-                w.emit(n, "tax", f"The collector takes {levy} coins from your purse.")
+                w.emit(
+                    n,
+                    "tax",
+                    f"The collector takes {levy} coins from your purse.",
+                    changes={"coins": -levy},
+                    audience=[n],
+                )
         c.mandate[t] = max(
             0, min(100, c.mandate[t] + int(bool(collected) and c.rate[t] <= 6) - resisted)
         )

@@ -1,8 +1,9 @@
 """Physical access to shared supplies, protected meals and competing claims."""
 
-from ..domain.accounts import available, possessed
-from ..domain.presence import at_home, can_work
-from ..domain.state import Invalid, World
+from ..domain.accounts import available, cash, increase, possessed, transfer
+from ..domain.presence import asleep, at_home, can_work, present
+from ..domain.state import DAY, Invalid, World
+from . import custody
 
 
 def members(w: World, home: str) -> list[str]:
@@ -70,7 +71,9 @@ def prospect(w: World, n: str, item: str = "food") -> int:
 def free_space(w: World, home: str) -> int:
     pantry = home + " pantry"
     deposits = sum(
-        t.units for t in w.tasks.values() if t.proof == home and t.verb == "store" and t.item != "coins"
+        t.units
+        for t in w.tasks.values()
+        if t.proof == pantry and t.verb == "store" and t.item != "coins"
     )
     return w.economy.homes[home].capacity - sum(possessed(w, pantry).values()) - deposits
 
@@ -85,11 +88,25 @@ def pantry_food(w: World, n: str) -> int | None:
     return qty if n == home.delegate else min(4, max(0, qty - home.reserve))
 
 
+def rent_fund(w: World, n: str) -> str:
+    label = at_home(w, n)
+    if label and n not in w.civic.imprisoned:
+        home = w.economy.homes[label]
+        if n == home.tenant and home.rent_fund == label + " rent":
+            return home.rent_fund
+    return ""
+
+
 def pantry_account(w: World, n: str, verb: str, item: str, units: int) -> str:
     e = w.economy
     label = table(w, n)
-    if not label or not can_work(w, n):
-        raise Invalid("No shared household store here or no time to visit it.")
+    if not can_work(w, n):
+        raise Invalid("No time to visit the store.")
+    if not label:
+        # In separate households only the tenant may handle rent lying here.
+        if item == "coins" and (fund := rent_fund(w, n)):
+            return fund
+        raise Invalid("No shared household store here.")
     home = e.homes[label]
     pool = label + " pantry"
     if verb == "store" and item != "coins" and units > free_space(w, label):
@@ -101,3 +118,79 @@ def pantry_account(w: World, n: str, verb: str, item: str, units: int) -> str:
     ):
         raise Invalid("No authority for that withdrawal")
     return pool
+
+
+def release(w: World, n: str, label: str, *, heir: str = "") -> None:
+    """Ending a tenancy releases dedicated deposits and leaves accrued debts intact."""
+    h = w.economy.homes.get(label)
+    if not h:
+        return
+    if h.delegate == n and not w.people[n].alive:
+        h.delegate = ""
+    if h.tenant != n:
+        return
+    h.tenant = ""
+    h.next_rent = 0
+    pool, h.rent_fund = h.rent_fund, ""
+    if pool == label + " rent" and (amount := cash(w, pool)):
+        destination = custody.rent_account(
+            w, h.town, n, heir or (n if w.people[n].alive else h.town), premises=h.site
+        )
+        transfer(w, pool, destination, "coins", amount)
+
+
+def rents(w: World) -> None:
+    """Settle existing leases against deposits at the address, including during absence."""
+    e = w.economy
+    for label, h in e.homes.items():
+        if not h.tenant or w.day < h.next_rent:
+            continue
+        n, owner = h.tenant, h.owner
+        if n == owner or not w.people[n].alive:
+            release(w, n, label)
+            continue
+        h.next_rent = w.day + 7
+        pool = h.rent_fund
+        allowed = pool == label + " rent" or h.pooled
+        paid = min(cash(w, pool), h.rent) if allowed else 0
+        if paid:
+            receiver = custody.rent_account(w, h.town, n, owner, premises=h.site)
+            transfer(w, pool, receiver, "coins", paid)
+        due = h.rent - paid
+        # Owners can inspect the ledger here. Money is held here until collected.
+        source = w.emit(
+            "",
+            "rent",
+            f"{label} paid {paid} of {h.rent} rent.",
+            town=h.town,
+            site=h.site,
+            audience=[
+                k
+                for k in (n, owner)
+                if k in w.people and present(w, k, h.town, h.site) and not asleep(w, k)
+            ],
+            changes={"paid": paid, "unpaid": due},
+        )
+        if due and owner in w.people:
+            increase(w.people[n].debts, owner, due)
+            e.loan_due.setdefault(n, {}).setdefault(owner, w.at + 7 * DAY)
+            e.loan_source.setdefault(n, {}).setdefault(owner, source)
+
+
+def lease_terms(w: World, n: str) -> list[str]:
+    """A tenant knows the terms. Only a local inspection reveals the balance."""
+    terms = []
+    for label, h in w.economy.homes.items():
+        if h.tenant != n:
+            continue
+        pooled = h.rent_fund == label + " pantry"
+        account_name = "the common purse" if pooled else "your rent deposit"
+        terms.append(
+            f"Rent on {label} is {h.rent} coins every week, next due at the end of day {h.next_rent} from {account_name}."
+        )
+        if h.rent_fund in {account(w, n), rent_fund(w, n)}:
+            balance = cash(w, h.rent_fund)
+            terms.append(
+                f"You see {balance} coins there. Use ‘store {h.rent} coins’ to leave money here. Allow one hour."
+            )
+    return terms

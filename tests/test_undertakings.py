@@ -9,7 +9,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, play, projects, shifts, social
+from living_world.simulation import activities, clock, kin, play, preparations, projects, shifts, social
 from living_world.simulation.decisions import disabled
 
 
@@ -148,13 +148,12 @@ def test_sequential_collectors_can_leave_but_cannot_receive_their_share_at_a_dis
     (account,) = w.society.deposits
     count = w.economy.stock[account]["food"]
     assert count > 0
-    from living_world.simulation import custody
 
-    custody.rounds(w, submit=clock.begin)
+    preparations.collections(w, submit=clock.begin)
     assert p.inventory["food"] == initial
     w.check()
     p.site = q.site
-    custody.rounds(w, submit=clock.begin)
+    preparations.collections(w, submit=clock.begin)
     assert p.inventory["food"] == initial and w.tasks[p.name].verb == "collect"
     clock.advance(w, w.tasks[p.name].due)
     assert p.inventory["food"] == initial + count and not w.society.deposits

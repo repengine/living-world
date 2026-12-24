@@ -92,6 +92,13 @@ def initialize(w: World) -> None:
         home.delegate = members.split()[0]
         home.pooled = style == "pooled"
         home.rent = int(rent)
+        if home.rent:
+            home.tenant = home.delegate
+            home.next_rent = 7
+            home.rent_fund = name + (" pantry" if home.pooled else " rent")
+            if not home.pooled:
+                e.cash[home.rent_fund] = 0
+
         home.owner = ("Ada" if home.town == TOWNS[0] else "Hugh") if home.rent else home.delegate
         if w.edition == "E2":
             e.assets[name + " roof"].owner = home.owner
@@ -151,9 +158,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
         before_work(w)
     if not w.day % 7:
         payroll.pay_old_claims(w)
-        for label, members in groups.items():
-            if members:
-                provision.house(w, label, e.homes[label], members)
+        households.rents(w)
     for town, residents in by_town.items():
         m = e.markets[town]
         stock = e.stock[town + " market"]

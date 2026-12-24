@@ -2,21 +2,16 @@
 
 from ..domain.accounts import room
 from ..domain.presence import together
+from ..domain.resources import PACK
 from ..domain.state import Invalid, Journey, Stop, Task, World
-from . import attendance, directions, passage, timing
+from . import attendance, directions, timing
 
 
 def stops(w: World, t: Task) -> list[Stop]:
     """Plan from an encounter. Walking neither reserves the supply nor takes a listener's time."""
     n = t.actor
     request = t.delivery
-    if (
-        not request
-        or t.collected
-        or t.target
-        or type(t.units) is not int
-        or not 1 <= t.units <= passage.PACK
-    ):
+    if not request or t.collected or t.target or type(t.units) is not int or not 1 <= t.units <= PACK:
         raise Invalid("Choose a portable load for one recipient.")
     k = request.recipient
     if not together(w, n, k):

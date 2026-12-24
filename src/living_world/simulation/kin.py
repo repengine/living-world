@@ -12,7 +12,7 @@ from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Estate, Notice, Offer, Pregnancy, bond, remember
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
-from . import housing, lodging, migration, payroll, residence
+from . import households, housing, lodging, migration, payroll, residence
 from .biography import milestone, welcome
 from .decisions import Ask, disabled
 from .proposals import Submit
@@ -378,11 +378,10 @@ def inherit(w: World, n: str, heir: str) -> None:
     for pad in e.fields.values():
         if pad.owner == n:
             pad.owner = heir or pad.town
-    for home in e.homes.values():
+    for label, home in e.homes.items():
+        households.release(w, n, label, heir=heir)
         if home.owner == n:
             home.owner = heir or home.town
-        if home.delegate == n:
-            home.delegate = heir
     for works in e.projects.values():
         if works.owner == n:
             works.owner = heir or works.town
@@ -926,9 +925,9 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
     from .correspondence import deliver
 
     deliver(w)
-    from .custody import rounds
+    from .preparations import collections
 
-    rounds(w, submit=submit)
+    collections(w, submit=submit)
     for k, estate in w.society.probate.items():
         if estate.ruling == "held" and estate.review <= w.day:
             _probate(w, k, estate)

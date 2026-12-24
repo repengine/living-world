@@ -10,6 +10,7 @@ from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
+from . import custody
 from .mandates import authorized
 from .sources import withdraw as withdraw
 
@@ -692,7 +693,7 @@ def tend(
         rent = handled // 20
         receiver = field.owner
         if account == market and field.owner in w.people and rent:
-            receiver = rent_account(w, town, n, field.owner)
+            receiver = custody.rent_account(w, town, n, field.owner)
             transfer(w, store, receiver, "grain", rent)
         if account == market:
             if method.container:
@@ -1151,24 +1152,6 @@ def recipe(
         inputs["straw"] = inputs.pop("fuel") * 2
         detail += " burning straw"
     return inputs, outputs, raw, detail
-
-
-def rent_account(w: World, town: str, actor: str, owner: str) -> str:
-    """Rent follows the title. Physical goods stay in the producing settlement."""
-    if owner not in w.people:
-        return owner
-    from ..domain.presence import together
-
-    if (owner == actor or together(w, actor, owner)) and owner not in w.civic.imprisoned:
-        return owner
-    site = w.people[actor].site
-    for name, store in w.society.deposits.items():
-        if store.owner == owner and store.town == town and store.site == site:
-            return name
-    from .custody import deposit
-
-    event = w.emit(actor, "rent held", f"The rent due to {owner} awaits collection in {town}.")
-    return deposit(w, town, owner, event, site)
 
 
 def work_account(w: World, n: str, skill: str) -> str:

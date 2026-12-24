@@ -11,11 +11,10 @@ from typing import Literal
 
 from ..domain.accounts import close_store, free_jar, increase, inventory, open_store, room, transfer
 from ..domain.presence import at_service
-from ..domain.resources import Batch, Load
+from ..domain.resources import PACK, Batch, Load
 from ..domain.state import Invalid, Stop, Task, World
 from . import attendance, directions, geography, payroll, production, shifts, timing
 from .cargo import cart, volume
-from .passage import PACK
 
 ISSUE = "collect supplies"
 RETURN = "deliver load"

@@ -2,7 +2,7 @@
 
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..domain.ties import Lodging
-from . import attendance, journeys, needs, parties, passage
+from . import attendance, custody, journeys, needs, parties, passage
 from .proposals import Submit
 
 
@@ -78,3 +78,20 @@ def depart(w: World, proposal: Task, invitation: Lodging | None = None, *, submi
     )
     if why:
         raise Invalid(why)
+
+
+def collections(w: World, *, submit: Submit) -> None:
+
+    for d in w.society.deposits.values():
+        n = d.owner if d.owner in w.people else w.economy.markets[d.town].delegate
+        if (
+            n
+            and n != w.player
+            and n not in w.tasks
+            and n not in w.suspended
+            and custody.accessible(w, n, d)
+        ):
+            try:
+                submit(w, Task(actor=n, verb="collect", routine=True))
+            except Invalid as exc:
+                w.emit(n, "collection unavailable", str(exc), causes=[d.source])

@@ -6,7 +6,7 @@ from living_world.domain import accounts
 from living_world.domain.making import Design
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, custody, kin, play, production
+from living_world.simulation import activities, clock, custody, kin, play, preparations
 from living_world.simulation.decisions import disabled
 
 
@@ -16,7 +16,7 @@ def test_rent_is_left_at_the_harvest_site_then_collected_in_loads() -> None:
     p = w.people[n]
     town = p.town
     w.people["Vera"].site = "Fields"
-    key = production.rent_account(w, town, "Vera", n)
+    key = custody.rent_account(w, town, "Vera", n)
     assert key != n and w.society.deposits[key].site == "Fields"
     accounts.transfer(w, town + " market", key, "grain", 15)
     play.enter(w, n, "")
@@ -46,7 +46,7 @@ def test_rent_is_left_at_the_harvest_site_then_collected_in_loads() -> None:
         play.step(z, Command(kind="action", text="collect"), disabled)
         assert z.at == start + 60 and key not in z.society.deposits
         assert z.people[n].inventory["grain"] == before + 17
-        assert production.rent_account(z, town, "Vera", n) == n
+        assert custody.rent_account(z, town, "Vera", n) == n
         z.check()
     assert w.model_dump_json() == saved.model_dump_json()
 
@@ -78,7 +78,7 @@ def test_owner_dies_while_collecting_an_object_and_coins() -> None:
     assert tools.owner == n and tools.depot == key and not tools.carried
     assert coins and w.economy.cash[key] == coins and piece.owner == n
     p.site = "Square"
-    custody.rounds(w, submit=clock.begin)
+    preparations.collections(w, submit=clock.begin)
     assert w.tasks[n].pieces == [origin] and not w.economy.cash[key]
     assert w.tasks[n].equipment == ["Bess tools"]
     kin.death(w, n, "illness")
