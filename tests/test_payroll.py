@@ -8,7 +8,8 @@ from settlements import district
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
-from living_world.domain.state import DAY, Command, H, Task, World
+from living_world.domain.resources import Payable
+from living_world.domain.state import DAY, Command, Event, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, kin, livelihoods, mandates, payroll
 
@@ -335,6 +336,38 @@ def test_a_past_shortfall_changes_only_the_offers_from_the_same_employer() -> No
         z.check()
 
 
+def check_new_wage(w: World, n: str, shop: str, bills: dict[int, Payable], wage: int) -> Event:
+    assert not w.economy.owed(shop, n)
+    [decision] = [e for e in w.events if e.actor == n and e.kind == "work decision" and e.at >= 6 * DAY]
+    assert decision.choice == "fish" and decision.comparison
+    expected = decision.comparison.expectation
+    assert expected and expected.wanted == {"coins": wage}
+    [offer] = [
+        e
+        for e in w.events
+        if e.kind == "shift quote" and e.number in decision.comparison.options["fish"].basis
+    ]
+    assert offer.changes["fish"] == wage
+    [latest] = [e for e in w.events if e.actor == n and e.kind == "wage" and e.at >= 6 * DAY]
+    [fresh] = latest.settlements
+    assert fresh.payer == shop and fresh.performance not in bills and fresh.coins == wage
+    assert latest.changes == {"earned": wage, "coins": wage} and not fresh.balance
+    performed = w.current_event(fresh.performance)
+    assert performed and performed.skill == "fish" and performed.beneficiary == shop
+    assert any(
+        e.kind == "load delivered" and performed.number in e.causes and e.number < latest.number
+        for e in w.events
+    )
+    assert w.economy.wages[n] == 3 + 6 + 4 + 4 + wage
+    [settled] = [e for e in w.events if e.actor == n and e.kind == "paid arrears"]
+    assert settled.number < latest.number
+    assert [(s.performance, s.coins) for s in settled.settlements] == [
+        (k, b.amount) for k, b in bills.items()
+    ]
+    w.check()
+    return latest
+
+
 @pytest.mark.parametrize("town_hiring", [False, True])
 def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiring: bool) -> None:
     w = district()
@@ -380,21 +413,25 @@ def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiri
         assert catch.beneficiary == n and catch.changes["fish"] > 0 and catch.number not in bills
     clock.advance(w, 6 * DAY)
     assert w.economy.payables[shop][n] == bills
+    if town_hiring:
+        # Yesterday's trade affects the till. Change only the cash on hand
+        # immediately before this worker gets to the counter. Earlier bills
+        # must be identical on both sides of the wage threshold.
+        clock.advance(w, 6 * DAY + 374 * 60)
+        assert w.tasks[n].verb == "move" and w.tasks[n].due == w.at + 60
+        opening_cash = accounts.cash(w, shop)
+        for budget, wage in ((99, 4), (100, 5)):
+            adjacent = w.model_copy(deep=True)
+            if delta := opening_cash - budget:
+                sender, recipient = (shop, town) if delta > 0 else (town, shop)
+                accounts.transfer(adjacent, sender, recipient, "coins", abs(delta))
+            assert accounts.cash(adjacent, shop) == budget
+            clock.advance(adjacent, 7 * DAY - 1)
+            check_new_wage(adjacent, n, shop, bills, wage)
     clock.advance(w, 7 * DAY - 1)
     first = min(bills)
     if town_hiring:
-        assert not w.economy.owed(shop, n)
-        [latest] = [e for e in w.events if e.actor == n and e.kind == "wage" and e.at >= 6 * DAY]
-        [fresh] = latest.settlements
-        assert fresh.payer == shop and fresh.performance not in bills and fresh.coins == 4
-        assert latest.changes == {"earned": 4, "coins": 4} and not fresh.balance
-        performed = w.current_event(fresh.performance)
-        assert performed and performed.skill == "fish" and performed.beneficiary == shop
-        assert any(
-            e.kind == "load delivered" and performed.number in e.causes and e.number < latest.number
-            for e in w.events
-        )
-        assert w.economy.wages[n] == 3 + 6 + 4 + 4 + 4
+        latest = check_new_wage(w, n, shop, bills, 5 if opening_cash >= 100 else 4)
     else:
         assert not w.economy.wages.get(n) and w.economy.owed(shop, n) == 8
         first_food, later_food = [e for e in w.events if e.actor == n and e.kind == "payment in kind"]
