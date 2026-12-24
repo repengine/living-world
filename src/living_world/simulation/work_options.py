@@ -66,8 +66,6 @@ def _consider(
     skill = option.removeprefix("own ")
     account = n if private else p.town + " market"
     b = production.quote(w, n, skill, account, anticipate=True, evidence=evidence)
-    if private and skill in production.EMPLOYED:
-        raise Invalid("The work needs an employer.")
     if not private and not offer(w, b):
         raise Invalid("No authorized paid shift is available.")
     if b.authority:

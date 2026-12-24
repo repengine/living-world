@@ -20,7 +20,7 @@ URGENT = "attend to immediate needs"
 NO_PROPOSAL = "continue without another plan"
 
 
-def opportunities(w: World, p: Person) -> list[Ambition]:
+def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> list[Ambition]:
     """Reasons to begin, as distinct from reasons to continue. All evidence is personal."""
     d = p.development
     t = p.traits
@@ -93,29 +93,9 @@ def opportunities(w: World, p: Person) -> list[Ambition]:
         and t.get("ambition", 50) > 65
         and p.coins >= 12
     ):
-        # Ownership of a result requires a feasible personal recipe. Access can change by execution.
-        for skill in dict.fromkeys(
-            [role, *sorted(p.skills, key=p.skills.__getitem__, reverse=True), "gather"]
-        ):
-            if skill in {"guard", "service", "home", "till"} or skill not in production.TASKS:
-                continue
-            if skill == "gather" and not p.arrears:
-                continue
-            batch = production.plan(w, p.name, skill, p.name)
-            if batch and batch.outputs:
-                result.append(
-                    Ambition(
-                        interest="independence",
-                        subject=skill,
-                        target=2,
-                        wish=f"make goods from {skill} on my own account twice",
-                        motive=f"I am owed {p.arrears} coins."
-                        if p.arrears
-                        else "I can afford to try working for myself.",
-                        priority=autonomy // 2 + 24 + min(30, p.arrears),
-                    )
-                )
-                break
+        if "independence" not in d.aims:
+            if proposal := independent_work(w, p, considered):
+                result.append(proposal)
     ties: dict[str, int] = {}
     for k, b in p.bonds.items():
         gap = w.day - p.contacts.get(k, max(b.last_day, p.household_since))
@@ -158,6 +138,34 @@ def opportunities(w: World, p: Person) -> list[Ambition]:
             for b in d.former
         )
     ]
+
+
+def independent_work(w: World, p: Person, considered: dict[str, Alternative]) -> Ambition | None:
+    """A hoped-for yield can be wrong. Only work at the site can establish it."""
+    role = production.trade(p.work)
+    skills = [role, *sorted(p.skills, key=p.skills.__getitem__, reverse=True)]
+    if p.arrears:
+        skills.append("gather")
+    motive = f"I am owed {p.arrears} coins." if p.arrears else "I can afford to try working for myself."
+    for skill in dict.fromkeys(skills):
+        wish = f"make goods from {skill} on my own account twice"
+        sources: set[int] = set()
+        try:
+            b = production.quote(w, p.name, skill, p.name, anticipate=True, evidence=sources)
+        except production.Unavailable as exc:
+            considered[wish] = Alternative(reason=motive, excluded=str(exc), basis=sorted(sources))
+            continue
+        if b.outputs:
+            considered[wish] = Alternative(reason=motive, basis=sorted(sources))
+            return Ambition(
+                interest="independence",
+                subject=skill,
+                target=2,
+                wish=wish,
+                motive=motive,
+                priority=p.traits.get("independence", 50) // 2 + 24 + min(30, p.arrears),
+            )
+    return None
 
 
 def obstacle(w: World, p: Person, a: Ambition) -> str:
@@ -203,14 +211,17 @@ def obstacle(w: World, p: Person, a: Ambition) -> str:
 def comparison(
     p: Person,
     goals: list[Ambition],
+    considered: dict[str, Alternative],
     scores: dict[str, int],
     routine: str,
     urgent: bool,
     judgment: Literal["local", "retained", "policy"],
 ) -> Comparison:
-    options = {}
+    options = {k: v for k, v in considered.items() if v.excluded}
     for a in goals:
         evidence = [a.origin, a.latest, a.review_event]
+        if proposal := considered.get(a.wish):
+            evidence.extend(proposal.basis)
         if a.interest in {"mastery", "independence"} and (work := p.practice.get(a.subject)):
             evidence.append(work.latest)
         if b := p.bonds.get(a.subject):
@@ -283,7 +294,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
         reason = obstacle(w, p, a)
         if reason:
             end(w, p, a, reason)
-    new = opportunities(w, p) if not urgent and n not in w.civic.imprisoned else []
+    considered: dict[str, Alternative] = {}
+    new = opportunities(w, p, considered) if not urgent and n not in w.civic.imprisoned else []
     proposed = sorted(new, key=lambda a: -a.priority)
     eligible = [*d.aims.values(), *proposed]
     scores = priorities(w, p, eligible)
@@ -358,6 +370,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
     review = comparison(
         p,
         eligible,
+        considered,
         scores,
         routine,
         urgent,

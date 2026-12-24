@@ -117,8 +117,6 @@ def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
                 proposed = None
             if b.privilege:
                 t.locks.append(f"share {b.privilege} {b.period}")
-    elif t.item in production.EMPLOYED:
-        raise Invalid("This work needs an employer.")
     if b.account == n and not planning:
         cargo.prepare_water(w, b)
     if proposed and proposed != b:

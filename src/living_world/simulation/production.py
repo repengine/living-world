@@ -479,6 +479,8 @@ def quote(
     credential = authorization(w, n, skill, account)
     if credential is None:
         raise Unavailable("This work requires an appointment.")
+    if account == n and skill in EMPLOYED:
+        raise Unavailable("This work needs an employer.")
     level = p.skills.get(skill, 0)
     rank = min(5, level + int(skill in e.methods.get(n, [])))
     kit = equipment.select(w, n, skill, rank, account, projected=projected, volunteer=volunteer)
