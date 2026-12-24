@@ -4,7 +4,7 @@ from ..domain.invariants import ADULT, related
 from ..domain.presence import together as near
 from ..domain.state import DAY, Invalid, World, timestamp
 from ..domain.ties import Lodging
-from . import housing
+from . import accommodation, housing
 
 
 def hosts(w: World, n: str) -> list[str]:
@@ -21,7 +21,7 @@ def hosts(w: World, n: str) -> list[str]:
                     *p.children,
                     *p.bonds,
                     *p.contacts,
-                    *w.society.inn_register.values(),
+                    *accommodation.directory(w),
                 ]
             )
             if k
@@ -115,7 +115,7 @@ def ask(w: World, n: str, k: str, guardian: str = "", source: int = 0) -> None:
         asker,
         "lodging request",
         f"{asker} asks {k} about shelter for {n}."
-        + (" The route notice lists the innkeeper." if k in w.society.inn_register.values() else ""),
+        + (" The lodging notice lists the host." if k in accommodation.directory(w) else ""),
         audience=[asker] if remote else [asker, k],
         causes=[source, p.about_move, p.formation, w.economy.injury.get(asker, 0)],
         urgent=True,

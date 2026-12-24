@@ -4,7 +4,7 @@ from pydantic import PositiveInt, TypeAdapter
 
 from ..domain import ROOT, Record, Rules
 from ..domain.development import Development
-from ..domain.resources import Equipment, Implement, Storage
+from ..domain.resources import Equipment, Implement, RoomOffer, Storage
 from ..domain.state import DATA, DAY, TOWNS, Concession, Invalid, Person, Post, Survey, World
 from ..domain.traits import Aptitude, Traits
 from .layout import Layout, select
@@ -96,6 +96,8 @@ def founding(
 
 class Premises(Record):
     beds: PositiveInt
+    sign: str = ""
+    nightly: PositiveInt | None = None
 
 
 def authorities(w: World) -> None:
@@ -106,7 +108,11 @@ def authorities(w: World) -> None:
         (DATA / "rooms.json").read_bytes(), strict=True
     )
     for label, home in w.economy.homes.items():
-        home.beds = rooms[label].beds
+        spec = rooms[label]
+        home.beds = spec.beds
+        home.sign = spec.sign
+        if spec.nightly:
+            home.offer = RoomOffer(host=home.delegate, fee=spec.nightly, source=0)
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
         c.leaders[town] = chair

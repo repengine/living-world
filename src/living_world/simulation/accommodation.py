@@ -54,3 +54,18 @@ def bed(w: World, n: str, claims: dict[str, list[str]] | None = None) -> str:
     if n in claims[home]:
         return home
     return ""
+
+
+def directory(w: World) -> dict[str, str]:
+    """Published correspondence addresses. These say nothing about vacancy."""
+    return {h.offer.host: h.town for h in w.economy.homes.values() if h.offer}
+
+
+def named(w: World, town: str, subject: str) -> str:
+    """Resolve a building by its proper name or an unambiguous public sign."""
+    choices = [
+        name
+        for name, h in w.economy.homes.items()
+        if h.town == town and subject and subject.casefold() in {name.casefold(), h.sign.casefold()}
+    ]
+    return choices[0] if len(choices) == 1 else ""

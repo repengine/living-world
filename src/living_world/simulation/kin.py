@@ -69,10 +69,6 @@ def enroll(w: World, n: str) -> None:
 def initialize(w: World) -> None:
     for n in sorted(w.people):
         enroll(w, n)
-        p = w.people[n]
-        if p.work in {"innkeeper", "publican"}:
-            # Opening route notices are public correspondence addresses, not offers.
-            w.society.inn_register[p.town] = n
     for x, y in COUPLES:
         if x not in w.people or y not in w.people:
             continue
@@ -662,8 +658,9 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
 
         close(w, n, loss=event)
     w.suspended.pop(n, None)
-    if w.society.inn_register.get(p.town) == n:
-        del w.society.inn_register[p.town]
+    for house in w.economy.homes.values():
+        if house.offer and house.offer.host == n:
+            house.offer = None
     for k, r in w.people.items():
         if not r.alive:
             continue

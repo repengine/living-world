@@ -141,3 +141,22 @@ def test_expression_does_not_change_other_people_or_material_truth() -> None:
     assert not w.events[-1].check and not w.events[-1].changes
     with pytest.raises(Invalid):
         do(w, "sing and steal the crown")
+
+
+def test_the_same_repair_permission_applies_to_an_ordinary_residence() -> None:
+    w = opening()
+    home = w.people["Mira"].home
+    roof = w.economy.assets[home + " roof"]
+    roof.condition = 0
+    play.enter(w, "Ewan", "")
+    do(w, "buy 2 wood")
+    method = f"patch the roof at {home} with wood"
+    with pytest.raises(Invalid, match="permission"):
+        do(w, method)
+    do(w, f"ask to repair the {home} roof")
+    assert w.permits[-1].authority == "Mira" and w.permits[-1].subject == home
+    start = w.at
+    do(w, method)
+    assert w.at == start + 2 * H and roof.condition > 0 and roof.maker == "Ewan"
+    assert w.people["Ewan"].inventory["wood"] == 0
+    assert w.economy.assets["Inn chambers roof"].maker != "Ewan"

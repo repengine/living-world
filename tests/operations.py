@@ -39,8 +39,9 @@ def inn_layout(central: bool) -> World:
     """Keep the original gathering point as a physical control alongside the separate inn."""
     w = opening(42)
     if central:
-        for town, keeper in w.society.inn_register.items():
-            w.economy.homes[w.people[keeper].home].site = w.services[town]["market"]
+        for house in w.economy.homes.values():
+            if house.sign == "inn":
+                house.site = w.services[house.town]["market"]
     w.check()
     return w
 

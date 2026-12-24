@@ -10,14 +10,11 @@ from ..domain.presence import at_home, capable_adult, enough_effort, present, to
 from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
-from . import parties
+from . import accommodation, parties
 
 
 def inn(w: World, town: str) -> str:
-    keeper = w.society.inn_register.get(town)
-    if keeper and (house := w.economy.homes.get(w.people[keeper].home)) and house.town == town:
-        return w.people[keeper].home
-    return ""
+    return accommodation.named(w, town, "inn")
 
 
 def parse(w: World, text: str) -> Task | None:
@@ -53,24 +50,27 @@ def parse(w: World, text: str) -> Task | None:
         )
     roof = re.fullmatch(
         r"(?:(ask|request permission|grant permission|revoke permission) to )?"
-        r"(?:patch|mend|repair|fix) (?:the )?(?:leaking |leaky |damaged )?(?:inn roof|roof (?:of|at) (?:the )?inn)"
+        r"(?:patch|mend|repair|fix) (?:the )?(?:leaking |leaky |damaged )?(?:([\w -]+?) roof|roof (?:of|at) (?:the )?([\w -]+?))"
         r"(?: (?:using|with) (?:my |a |two )?(board|boards|wood))?(?: for ([\w -]+))?",
         text,
     )
     if roof:
-        home = inn(w, p.town)
+        name = roof[2] or roof[3]
+        home = p.home if name == "my" else accommodation.named(w, p.town, name)
         if not home:
-            raise Invalid("There is no registered inn here.")
+            raise Invalid(
+                "There is no registered inn here." if name == "inn" else "Name the building to repair."
+            )
         if roof[1]:
             return Task(
                 actor=n,
                 verb=roof[1].split()[0].replace("ask", "request") + " repairs",
                 item=home,
-                target=_person(w, roof[3]) if roof[3] else "",
+                target=_person(w, roof[5]) if roof[5] else "",
             )
-        if roof[3]:
+        if roof[5]:
             raise Invalid("Ask the owner to authorize repairs.")
-        material = "boards" if roof[2] in {"board", "boards"} else roof[2] or ""
+        material = "boards" if roof[4] in {"board", "boards"} else roof[4] or ""
         return Task(actor=n, verb="repair", item=home + " roof", target=material)
     if expressive(text):
         return Task(actor=n, verb="express", item=text)
@@ -316,9 +316,13 @@ def arrive(w: World, t: Task) -> None:
 
 def roof_access(w: World, n: str, place: str) -> int:
     home = place.removesuffix(" roof")
-    p = w.people[n]
     if home == at_home(w, n):
         return 0
-    if not home or home != inn(w, p.town) or p.site != w.economy.homes[home].site:
-        raise Invalid("Visit the inn to work on its roof.")
+    address = w.economy.homes.get(home)
+    if not address or not present(w, n, address.town, address.site):
+        raise Invalid(
+            "Visit the inn to work on its roof."
+            if address and address.sign == "inn"
+            else "Visit the property to work on its roof."
+        )
     return authorized(w, n, "mend", home)

@@ -253,7 +253,6 @@ class Notice(Record):
 class Society(Record):
     notices: list[Notice] = []
     lodging: dict[str, Lodging] = {}
-    inn_register: dict[str, str] = {}
     deposits: dict[str, Deposit] = {}
     offers: list[Offer] = []
     estates: dict[str, str] = {}

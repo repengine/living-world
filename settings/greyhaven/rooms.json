@@ -6,7 +6,7 @@
   "South farm": {"beds": 6},
   "Mill lane": {"beds": 5},
   "Counting house": {"beds": 6},
-  "Inn chambers": {"beds": 9},
+  "Inn chambers": {"beds": 9, "sign": "inn", "nightly": 2},
   "Shrine quarters": {"beds": 6},
   "West tower": {"beds": 5},
   "Barracks": {"beds": 8},
@@ -14,7 +14,7 @@
   "Cloth row": {"beds": 4},
   "Orchard house": {"beds": 6},
   "Reed farm": {"beds": 6},
-  "Old posting house": {"beds": 10},
+  "Old posting house": {"beds": 10, "sign": "inn", "nightly": 1},
   "Smithy court": {"beds": 4},
   "Weaver cottage": {"beds": 4},
   "Court chambers": {"beds": 6}

@@ -157,6 +157,15 @@ class Asset(Record):
         return self.tool != "roof" and not self.site and not self.depot and bool(self.original)
 
 
+class RoomOffer(Record):
+    """Standing authorization to sell overnight use. The signatory retains title."""
+
+    model_config = ConfigDict(frozen=True)
+    host: str
+    fee: PositiveInt
+    source: NonNegativeInt
+
+
 class Home(Record):
     town: str
     site: str
@@ -169,6 +178,8 @@ class Home(Record):
     owner: str = ""
     served: int = 0
     reserve: int = 2
+    sign: str = ""
+    offer: RoomOffer | None = None
     beds: NonNegativeInt = 4
     pantry_capacity: NonNegativeInt = 36
 

@@ -11,7 +11,7 @@ from ..domain.presence import asleep, at_service, can_work, together, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import biography
+from . import accommodation, biography
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -47,9 +47,8 @@ def address(w: World, n: str, k: str) -> str:
         return p.town
     if k in p.addresses:
         return p.addresses[k]
-    for town, keeper in w.society.inn_register.items():
-        if k == keeper:
-            return town
+    if town := accommodation.directory(w).get(k):
+        return town
     if k in p.bonds or k in p.contacts or k in p.parents or k in p.known_children:
         return p.town
     raise Invalid("You need an address or a prior contact to send a letter.")
