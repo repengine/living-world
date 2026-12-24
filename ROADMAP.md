@@ -260,6 +260,9 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] Compare what a carer and a volunteer do after learning that a supply is gone. Vary whether they can reach the other person.
 - [x] Distinguish a receipt for goods given away from a source of the holder’s own meal. Follow the goods through storage, a reservation and a change of hands.
 - [x] Separate a worker’s observation of terms from the administrative record. Keep physical estimates independent of project and arrival handling.
+- [x] At the next independent review, distinguish help received from help given or reported. Follow the response through contact and cost.
+- [x] Reconcile charges made in a debtor’s absence with personal notice, payment and a change of creditor. Check an early return and a blocked route.
+- [x] Trace material evidence by direction. Check that an export or a transfer within the region cannot supply evidence of an import.
 - [ ] Review the separate choices to remember, verify and disclose against a bystander's view and an interrupted return.
 
 ### Insufficient evidence
@@ -275,10 +278,10 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 ### Architecture
 
 - [ ] `6A.1` Represent interacting physical and emotional needs, temperament, learned dispositions, values, attachments and aversions.
-- [ ] `6A.2` Keep personal expectations, unresolved experiences and uncertainty separate from objective capability and outcome.
+- [x] `6A.2` Keep personal expectations, unresolved experiences and uncertainty separate from objective capability and outcome.
 - [x] `6C.1` Tie concurrent intentions to needs, personal history and evidence of progress in the activities already covered.
 - [ ] `6B.1` Generate possible actions from perceived circumstances, available capabilities and known constraints across occupations and social roles.
-- [ ] `6D.1` Represent satisfaction, disappointment and contentment separately from urgency or an empty set of alternatives.
+- [x] `6D.1` Represent satisfaction, disappointment and contentment separately from urgency or an empty set of alternatives.
 
 ### Implementation
 
@@ -286,10 +289,10 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 - [x] `6C.3` Create, pursue, defer, suspend, resume, abandon and finish intentions. Preserve the reason for each change.
 - [x] Check whether a completed example of unfamiliar work supplies a practicable remedy for a different household. Vary visibility, remaining time and demand.
 - [x] Compare a promised visit and an expected delivery with the work each participant can choose in the meantime.
-- [ ] `6B.2` Recognize unfamiliar opportunities through observation, conversation, demand, teaching and another person's changing circumstances.
+- [x] `6B.2` Recognize unfamiliar opportunities through observation, conversation, demand, teaching and another person's changing circumstances.
 - [ ] `6B.3` Let a skilled employee notice independent demand, a failing employer or a possible change of trade. Allow interests unrelated to work.
 - [ ] `6A.3` Let success, rejection, loss and repeated experience change confidence, attachment, expectations and willingness to take a risk.
-- [ ] `6D.2` Permit people to keep familiar routines despite a genuine alternative, or to change course without deprivation or an imposed crisis.
+- [x] `6D.2` Permit people to keep familiar routines despite a genuine alternative, or to change course without deprivation or an imposed crisis.
 - [ ] `6E.1` Reconsider when circumstances materially change. Avoid waiting for an arbitrary periodic review after a known opportunity expires or opens.
 
 ### Integration
@@ -303,9 +306,10 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 
 - [x] `6D.3` Compare no opportunity, an unseen one, an overlooked option, inability to act and an informed refusal. Hold the offered terms fixed where possible.
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
-- [ ] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
+- [x] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
 - [x] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
 - [x] `6B.6` Compare a full set of current intentions with a free slot. Give the person evidence of a new opportunity in each and trace the choice to investigate, displace, defer or decline. Repeat with no credible lead.
+- [x] Retain each personally observed reason to reconsider across a busy period. Distinguish an offer of further work from an assignment. Follow goods to receipt.
 - [ ] `6E.4` Show through ordinary interaction how a changed intention affects another person's plans and a later encounter.
 
 ### Insufficient evidence

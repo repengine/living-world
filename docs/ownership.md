@@ -344,3 +344,30 @@ and estimates supply elsewhere from personal evidence.
 `simulation.directions` applies the discovery rules on arrival.
 `simulation.work_options` presents the shift terms and
 `domain.deliberation` checks the observer of each cited reason.
+
+### Evidence of benefit and choice
+
+`simulation.relationships` checks the direction of help.
+`domain.claims` records the recipient’s account used at the next
+`simulation.reflection` review. `simulation.priorities` evaluates
+preparation and the appeal of longer-term goals before
+`simulation.ambitions` adopts or defers any of them.
+`simulation.workshop` quotes the same experimental batch for the
+planner, the available activities and the actual attempt.
+
+`domain.expectations` checks forecasts and assessments against the
+relevant receipts. `simulation.prospects` makes a work forecast and
+interprets personal output. `simulation.payroll` interprets cash and
+discharge of arrears separately. `simulation.work_options` checks
+the routes and starts the chosen shift. `simulation.voluntary`
+assesses further work on the same terms without awarding a wage.
+`simulation.shifts` records the contribution at deposit. The movement
+and the deposit can occur separately.
+
+`domain.credit` reconciles known balances with outstanding notices.
+`simulation.loans` posts rent, loan, inheritance and payment entries.
+`simulation.correspondence` handles the route and delivery, while
+`simulation.directions` allows a local inspection on arrival.
+`domain.shipments` separates incoming, outgoing and internal freight.
+`simulation.shipping` records dispatch. `simulation.arrivals`
+records receipt and spoilage. Aggregate traffic is derived.

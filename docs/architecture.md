@@ -911,3 +911,57 @@ A person estimating the yield of a remote source uses the report for the
 location they know. Discovering a change on arrival and checking the
 status of an outstanding project can each lead to a fresh decision.
 Neither is a prerequisite for quoting production from an earlier report.
+
+### What changed someone’s mind
+
+The giver and recipient can both remember a transfer. To count as
+reconciliation, help must have been received from the person concerned
+and recorded in the recipient’s firsthand account. The worker carrying
+the goods can differ from the donor. An account from a third person
+can affect reputation without implying a personal favor.
+
+A person who cannot act yet retains separate reasons to review
+ambitions and activities. A known method, evidence of demand and
+access to its inputs can arrive in different orders. Alternatives
+record the aim, method, an action if a practical start is clear,
+and reasons for exclusion. The three active interests limit pursuit
+after comparison. A preference can outlast the opening that prompted it.
+
+Workers can anticipate pay or the proceeds of their own work. The
+comparison fixes the wanted return and its basis in personal experience.
+A forecast accompanies the activity and any shipment. It is matched
+against the actual work and its own receipt. Redeeming or settling a
+different debt cannot repair that history. Recent feelings can fade
+independently of a learned disposition.
+
+Quiet time alone carries no evidence of satisfaction. The current
+measure requires rewarding choices on distinct days with other feasible
+work, plus a later preference for continuity over a practical alternative.
+It currently recognizes an experiment with a sample on hand and work
+the resident can start for their own account. Someone can have other
+good reasons to stay without supplying that evidence.
+
+The market posts unmet demand. People at the market decide whether
+they can spare time for additional work, which methods they know and
+what would be displaced. They can decline. A paid, independent or
+voluntary shift uses the same route estimate and start. Materials in
+transit stay in the load until deposited. Access still depends on the
+mandate when claiming supplies and when doing voluntary work.
+
+### Liabilities and material evidence
+
+Opening debts are known. The legal balance can change before a
+debtor learns of it. A charge made in someone’s absence leaves
+a private statement at the office. A visit can supply the evidence
+before the postal round reaches the debtor. Payments reduce both the
+actual and perceived obligations. A late statement adds its own change
+once. An inheritance can change either party. Decision inputs, prompts
+and the personal book use the last balance known to the resident. The
+amount and identity of the claim still bind actual payment.
+
+Trade across the regional boundary is recorded separately in each
+direction. An internal delivery redistributes supplies. For each stream
+and item, the amount dispatched equals the amounts received, lost in
+transit and still aboard. Goods reserved for a pending dispatch are
+still in the seller’s possession. Total deliveries across the region
+include deliveries to outside buyers and cannot measure imports.

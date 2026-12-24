@@ -3387,3 +3387,133 @@ an unfed child. The ownership check found a three-module import cycle.
 These checks trace perishable stock. They do not provide an individual
 history for every interchangeable durable good. Older private references
 are checked when made. Later audits of their contents require the ledger.
+
+### Direction of help and later review · 76c40fe · world 175
+
+At 3f5fea7, Alys paying Ruan after a grievance could lead her to
+forgive him on the strength of that payment. The cause was recall
+by topic without the parties’ roles. The reverse history now leads
+to a different choice. Controlled initial grievance, offline seed
+42, four exchanges in each direction and a report of someone else’s
+experience. The due date was isolated. The person chose the response
+and spent the time asking for an explanation or forgiving. The
+review checked the actual concern afterward. Also checked an absent
+donor, storage across frames and the receiver’s claim. 110 focused
+checks passed. This does not establish the social meaning of all
+gifts, apologies or unseen motives.
+
+### Comparing ways to spend time · worlds 176–185
+
+Provisional Phase 6, offline policy, seed 42 unless specified. No model
+was run. The review found that only one private method, the last reason
+to reconsider or a preassigned willingness to volunteer could determine
+whether there was a choice. A decision to stay could lack any evidence
+that the person had enjoyed that life or could have acted differently.
+
+- d6a5a3a, 9c6cad5 and 960b8f9. A demonstration and an outstanding request
+  can make a technique worth trying. A novice can attempt the work.
+  One piece of wood was insufficient. Receipt of a second piece
+  reopened the choice. A fishery and a household preparing meals
+  exercise other inputs and purposes. A busy resident retained
+  evidence of more than one opening.
+- 49dd84e and 61eee55. Regular pay, partial payment, receiving nothing
+  and recovering a past debt lead to distinct assessments. Compared
+  zero, two and four coins against the same expected four for Ewan’s
+  second shift. The old six were tracked separately. Only the full
+  payment contradicted the adverse expectation. No shift produced
+  no assessment. This checks the worker’s own dated forecast.
+- 879a01f and ecaa8d7. Corin and Luz chose paid work twice with a real
+  alternative. Changed interest in risk or aptitude, held the
+  sample fixed and inspected what was actually done with the next
+  three hours. A wish without a ready step used to count as a
+  viable alternative. A quote could stand in for a satisfactory
+  receipt. Both claims are now checked when the judgment is made.
+  Rechecking against a later mood on reload was also incorrect.
+- aba4e72. Tove first gained milling experience, bought a sample and
+  experimented. A day-eight assertion failed when an independent
+  opportunity displaced milling. In the history with a visible
+  shortage of animals she milled on day eight. With grazing
+  available she grazed, baked, then milled on day ten. The gain
+  belongs to the later work. Both alternatives and replay checked.
+- 2b370e3. A missing sample carries a foreseeable price and time cost.
+  Receiving the right sample days before the next scheduled review
+  drew a fresh comparison. Luz chose an experiment and Corin kept
+  the wood. Ore prompted neither. A previous stub check lost its
+  contested choice when the estimate moved the scores apart. A
+  rival whose apparent disadvantage depends on an estimated purchase
+  can still merit judgment. The stub verifies the information and
+  response path only.
+- 77902e2. Earlier commerce changed the till from 86 to 119 before
+  the market offered another shift. The same work then paid five
+  instead of four. Repeated with 99 and 100 coins at the counter.
+  Verified each personal quote, both exact wages, the preceding
+  fourteen coins in bills and their settlement order.
+- 688cfb6, 52ad819 and 7210772. Replaced a standing personality flag and
+  an automatic cooking assignment. A morning catch allowed roasting
+  instead of cooking grain. Checked both diets using the actual
+  evening inputs. A partial board purchase created a different
+  opportunity. Bess could deliver boards, decline or lose access
+  at collection. With two 14-minute outward walks and two 15-minute returns,
+  she could fit in the work. One more minute per outward walk
+  brought total walking to an hour, using the time she needed. In the interruption control the
+  boards remained in custody at the yard. The market received
+  nothing. A player’s first unpaid shift also no longer counts as
+  a second shift.
+
+At 7210772, 122 focused checks passed in 67.29 seconds. The seasonal
+case was left for full CI. The 38 compliance checks passed in
+72.78 seconds. The tests control purchases, gifts and some earlier conditions.
+The worker’s later choice is independent. These comparisons are
+short. The public offer requires a visit to the market and an open
+mandate. A private assessment is not itself a player conversation.
+
+### Absent debtors and the interpretation of trade
+
+Offline policy. Fresh coast worlds, seed 42 except where the existing
+correspondence test starts from 36. No inference or confirmation seeds.
+
+- `make ci` at 3f5fea7 failed after 2,710.89 seconds. 1,739 tests
+  passed and five failed, overall coverage 95.81%. Three hospitality
+  cases and two interrupted attempts at correspondence all reached a
+  comparison citing a rent bill the debtor had never seen. The
+  visibility check was right. Phase 5 remains open.
+- 4476788, world 186. A comparison retains what stock is required for
+  a missing input. A receipt completing the batch can reopen the
+  alternative. An unrelated item or a surplus after the threshold
+  does not. The comparison can still favor the current routine.
+- b8bbed8, world 187. Ruan was at the mill for a charge of four coins.
+  In a short integrated comparison he returned to the premises for
+  his own reasons, found the charge, worked and then chose to pay Ada.
+  A player who stayed away received a statement on the next round.
+  A closed pass prevented the receipt and a payment before maturity.
+  The legal deadline stood. Also checked a prior payment and both
+  sides of a reassignment after a death. No fabricated knowledge of
+  the deceased’s loan. The five regressions passed within 74 checks.
+  A draft missed deadlines known at founding. Restored that distinction
+  and checked all six new credit cases. The common ledger still combines
+  amounts owed to one creditor. It does not price several loans
+  independently.
+- The combined draft also failed the 33-day parts comparison. With
+  flour blocked, final market stock plus consumption was 59 compared
+  with 56. Investigated each day of the same four cases to distinguish
+  adaptation from a stock leak. The old check counted all deliveries
+  as potential imports. One of the sixteen reported deliveries was
+  an export. Two more parts were in transit to an outside buyer.
+  A preliminary reconciliation missed stock reserved before dispatch.
+- 2b2233d, world 188. Reconciled those shipments daily with the stock
+  still held by the outside supplier and the region. With flour
+  blocked the market importing parts received 15 and produced 38.
+  With both blocked, workers produced 53. The extra work caught up
+  by the end while stock summed over the 33 days was still 727
+  versus 865. With flour available, local output under the parts
+  blockade was 53 against 44 plus 15 imports, and the final deficit
+  persisted. Both cases now check the extra effort and the earlier
+  deficit. The double blockade also requires the exact explanation
+  of the reversed endpoint. No change to production or trade policy
+  was used to recover the previous sign. This is a controlled
+  comparison of material consequences, not evidence of E4 acceptance.
+
+The focused freight, economy and preservation comparison passed 56
+checks in 35.49 seconds. A separate 148 checks covering the ownership
+rules, credit, losses, market freight and road tolls passed in 11.41
+seconds. Neither total counts as a clean integrated `make ci`.
