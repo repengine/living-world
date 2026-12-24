@@ -168,7 +168,7 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
     f = w.people["Fara"]
     w.blocked["road"] = 2
     if problem == "full":
-        w.economy.homes[f.home].capacity = len(households.members(w, f.home))
+        w.economy.homes[f.home].beds = len(households.members(w, f.home))
     elif problem == "unwilling":
         f.traits["empathy"] = 0
         f.customs["care"] = 0

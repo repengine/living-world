@@ -9,7 +9,7 @@ from ..domain.making import FINISHES, PROCESSES, Design, Inscription, Piece, lab
 from ..domain.presence import can_work, together
 from ..domain.resources import Batch
 from ..domain.state import H, Invalid, Task, World
-from . import production, relationships, ways
+from . import accommodation, production, relationships, ways
 
 ACTIONS = {"make", "give object", "show method", "cover roof", "mark", "erase"}
 ALIASES = {
@@ -252,7 +252,7 @@ def check(w: World, t: Task) -> None:
             raise Invalid("This is not a covering.")
         if ways.roof_access(w, n, t.batch.station) != t.agreement:
             raise Invalid("Permission to patch the roof has changed.")
-        if w.economy.assets[t.batch.station].condition or covering(w, t.target):
+        if w.economy.assets[t.batch.station].condition or accommodation.covering(w, t.target):
             raise Invalid("This roof is already keeping the rain out.")
     elif t.target not in w.people or not together(w, n, t.target) or t.target in w.civic.imprisoned:
         raise Invalid("The intended recipient must still be here.")
@@ -422,10 +422,6 @@ def _share(w: World, t: Task, x: Piece) -> None:
         )
         increase(w.economy.flows, "handmade objects", 1)
     relationships.react(w, k, n, "teaching" if teaching else "gift", source)
-
-
-def covering(w: World, home: str) -> Piece | None:
-    return next((x for x in w.workshop.pieces.values() if x.installed == home and x.condition), None)
 
 
 def deliver(w: World, t: Task) -> None:

@@ -327,7 +327,7 @@ def test_pantry_space_is_reserved_and_access_is_rechecked_when_goods_arrive() ->
     w = opening()
     home = w.people["Vera"].home
     cupboard = w.economy.stock[home + " pantry"]
-    w.economy.homes[home].capacity = sum(cupboard.values()) + 1
+    w.economy.homes[home].pantry_capacity = sum(cupboard.values()) + 1
     before = accounts.totals(w)
     clock.begin(w, Task(actor="Vera", verb="store", item="food"))
     with pytest.raises(Invalid, match="room"):

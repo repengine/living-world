@@ -10,7 +10,7 @@ from living_world.domain import Invalid
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, households, housing, play
+from living_world.simulation import accommodation, activities, clock, households, play
 from living_world.simulation.decisions import disabled
 
 
@@ -98,7 +98,7 @@ def test_approval_alone_cannot_secure_admission(change: str) -> None:
     if change == "ward":
         w.people[k].guardian = "Iona"
     if change == "vacancy":
-        house.capacity = len(households.members(w, "Salt steps"))
+        house.beds = len(households.members(w, "Salt steps"))
     if change == "interrupt":
         activities.stop(w, n, suspend=True)
         assert n not in w.tasks and k not in w.tasks
@@ -130,12 +130,12 @@ def test_the_last_bed_cannot_be_offered_twice_during_a_return() -> None:
     play.enter(w, "Ruan", "")
     act(w, "migrate")
     h = w.economy.homes["Salt steps"]
-    h.capacity = len(households.members(w, "Salt steps")) + 1
-    assert housing.vacant(w, "Salt steps", ["Bess"])
+    h.beds = len(households.members(w, "Salt steps")) + 1
+    assert accommodation.vacant(w, "Salt steps", ["Bess"])
     clock.begin(w, Task(actor="Ruan", verb="return"))
-    assert not housing.vacant(w, "Salt steps", ["Bess"])
+    assert not accommodation.vacant(w, "Salt steps", ["Bess"])
     activities.stop(w, "Ruan", suspend=True)
-    assert housing.vacant(w, "Salt steps", ["Bess"])
+    assert accommodation.vacant(w, "Salt steps", ["Bess"])
     h.delegate = h.owner
     with pytest.raises(Invalid):
         activities.resume(w, "Ruan")

@@ -172,7 +172,7 @@ def test_crossing_is_not_admission_after_a_change_at_the_house(lost: str) -> Non
     key = "Orchard house"
     home = w.economy.homes[key]
     if lost == "room":
-        home.capacity = sum(p.home == key for p in w.people.values()) + 2
+        home.beds = sum(p.home == key for p in w.people.values()) + 2
     if lost == "title":
         home.delegate = home.owner = "Rosa"
     if lost == "roof":

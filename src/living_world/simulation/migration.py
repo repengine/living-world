@@ -5,7 +5,7 @@ from ..domain.presence import together as near
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Lodging
 from ..mechanics import draw
-from . import housing, lodging, preparations
+from . import accommodation, housing, lodging, preparations
 from .biography import milestone
 from .proposals import Submit
 
@@ -137,7 +137,7 @@ def consider(w: World, n: str, *, submit: Submit) -> None:
             and any(w.people[x].alive and w.people[x].guardian == q.name for x in p.children)
             and house
             and house.town == p.town
-            and housing.vacant(w, q.home, [n])
+            and accommodation.vacant(w, q.home, [n])
             and q.name in {house.owner, house.delegate}
             and q.labor > 0
             and q.name not in w.civic.imprisoned

@@ -13,7 +13,7 @@ from ..domain.accounts import unclaimed
 from ..domain.presence import present
 from ..domain.state import DAY, Invalid, World
 from ..domain.ways import Directions, SupplyReport
-from . import geography, prices, sources, ways
+from . import accommodation, geography, prices, sources, ways
 
 
 class Unknown(Invalid):
@@ -436,7 +436,7 @@ def describe(w: World, n: str) -> list[str]:
             notes.append(f"{g.authority} has given you permission to {g.use} {g.subject}.")
     if (house := ways.inn(w, p.town)) and p.site == w.economy.homes[house].site:
         roof = w.economy.assets.get(house + " roof")
-        if roof and not roof.condition:
+        if roof and not accommodation.dry(w, house):
             notes.append(
                 f"Rain has come through at {house}. Ask {roof.owner} for permission before patching it."
             )

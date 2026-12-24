@@ -79,7 +79,7 @@ def pending(w: World, pool: str, item: str = "") -> int:
 def free_space(w: World, home: str) -> int:
     pantry = home + " pantry"
     deposits = pending(w, pantry)
-    return w.economy.homes[home].capacity - sum(possessed(w, pantry).values()) - deposits
+    return w.economy.homes[home].pantry_capacity - sum(possessed(w, pantry).values()) - deposits
 
 
 def pantry_food(w: World, n: str) -> int | None:

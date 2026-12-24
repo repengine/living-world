@@ -6,7 +6,7 @@ from ..domain.accounts import increase
 from ..domain.presence import at_home
 from ..domain.recovery import Recovery
 from ..domain.state import DAY, H, Invalid, Task, World
-from . import attendance, needs, shelter, sources, timing
+from . import accommodation, attendance, needs, shelter, sources, timing
 from .proposals import Submit
 
 
@@ -20,6 +20,7 @@ def hazards(w: World, n: str) -> tuple[bool, bool]:
 
 def elapse(w: World, seconds: int) -> None:
     """Use conditions during the interval, before arrivals, weather or a repair can change them."""
+    claims: dict[str, list[str]] = {}
     for n, p in w.people.items():
         if p.away or not p.alive:
             continue
@@ -47,7 +48,12 @@ def elapse(w: World, seconds: int) -> None:
             continue
         before = r.earned()
         r.asleep += seconds
-        if exposed or cold:
+        if n not in w.civic.imprisoned and not accommodation.bed(w, n, claims):
+            r.without_bed += seconds
+            restless = sky in {"storm", "rain", "frost"}
+        else:
+            restless = False
+        if exposed or cold or restless:
             r.disturbed += seconds
         elif p.sick_until > w.day or p.danger_since >= 0:
             r.sick += seconds
@@ -122,6 +128,12 @@ def describe(w: World, n: str) -> str:
         lines.append(f"You need about {hours} {unit} of sound sleep. Try ‘rest {min(24, hours)}’.")
         if any(hazards(w, n)):
             lines.append("Exposure here will disturb your sleep.")
+        elif (
+            w.weather[w.people[n].town] in {"storm", "rain", "frost"}
+            and n not in w.civic.imprisoned
+            and not accommodation.bed(w, n)
+        ):
+            lines.append("You can stay dry here, but without a bed your sleep will be disturbed.")
     lines.extend(attendance.announced(w, n))
     return " ".join(lines)
 

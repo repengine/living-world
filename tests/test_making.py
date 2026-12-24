@@ -11,7 +11,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, making, play, shelter
+from living_world.simulation import accommodation, activities, clock, kin, making, play, shelter
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 
@@ -123,6 +123,7 @@ def test_a_custom_cover_protects_food_then_wears_out() -> None:
     item = next(iter(w.workshop.pieces.values()))
     assert item.installed == home and item.condition == 1
     for branch in (control, w):
+        assert accommodation.vacant(branch, home, ["Ruan"]) == (branch is w)
         branch.weather["Greyhaven"] = "rain"
         end = branch.at + 6 * H
         clock.begin(branch, Task(actor="Ewan", verb="rest", units=6))
@@ -137,6 +138,7 @@ def test_a_custom_cover_protects_food_then_wears_out() -> None:
     assert control.economy.stock[store]["food"] + 1 == w.economy.stock[store]["food"]
     assert not control.people["Ewan"].clothing.sheltered and w.people["Ewan"].clothing.sheltered
     assert not item.installed and not item.condition and not roof.condition
+    assert not accommodation.vacant(w, home, ["Ruan"])
     shelter.weather(w, {home: ["Ewan"]})
     assert control.economy.stock[store]["food"] == w.economy.stock[store]["food"]
     w.check()

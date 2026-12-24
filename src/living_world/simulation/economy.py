@@ -152,7 +152,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
         # Personal reserves and shared pantries have smaller, less frequently
         # opened stores. Both lose surplus or perishable stock.
         for label, home in e.homes.items():
-            preservation.decay(w, label + " pantry", home.capacity)
+            preservation.decay(w, label + " pantry", home.pantry_capacity)
         for resident in w.people.values():
             if resident.alive:
                 preservation.decay(w, resident.name, 18)

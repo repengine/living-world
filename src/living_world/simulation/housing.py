@@ -6,7 +6,7 @@ from ..domain.resources import Asset, Home
 from ..domain.state import Invalid, World
 from ..domain.ties import Lodging
 from ..domain.ways import Move, Party
-from . import households, needs
+from . import accommodation, needs
 from .biography import milestone
 
 
@@ -17,22 +17,6 @@ def adult(w: World, n: str, *, continuing: bool = False) -> bool:
         and (continuing or w.people[n].labor > 0)
         and n not in w.tasks
     )
-
-
-def vacant(w: World, home: str, guests: list[str]) -> bool:
-    """A resident or a named reservation counts once, including during the approach."""
-    house = w.economy.homes[home]
-    if (roof := w.economy.assets.get(home + " roof")) and not roof.condition:
-        return False
-    held = set(households.members(w, home))
-    for k, offer in w.society.lodging.items():
-        if offer.home == home and offer.consent and not offer.declined and offer.expires > w.day:
-            held.update([k, *offer.companions])
-    for task in w.tasks.values():
-        move = task.move
-        if move and move.home == home and move.kind in {"title", "return", "ward"}:
-            held.add(move.guest)
-    return len(held.union(guests)) <= house.capacity
 
 
 def room(w: World, h: Lodging, guests: list[str], *, returning: bool = False) -> bool:
@@ -49,7 +33,7 @@ def room(w: World, h: Lodging, guests: list[str], *, returning: bool = False) ->
         and (not h.site or h.site == home.site)
         and h.host in {home.owner, home.delegate}
         and (p.home == h.home or p.former_home == h.home)
-        and vacant(w, h.home, guests)
+        and accommodation.vacant(w, h.home, guests)
     )
 
 
@@ -149,7 +133,7 @@ def admission(w: World, guardian: str, guest: str) -> Move:
         or h.town != p.town
         or q.home == p.home
         or guardian not in {h.owner, h.delegate}
-        or not vacant(w, p.home, [guest])
+        or not accommodation.vacant(w, p.home, [guest])
     ):
         raise Invalid("A present guardian and a right to a vacant place are required.")
     return Move(
@@ -164,7 +148,7 @@ def change_home(w: World, n: str, home: str, *, cause: int = 0) -> None:
     if (
         not present(w, n, p.town, p.site)
         or address
-        and ((address.town, address.site) != (p.town, p.site) or not vacant(w, home, [n]))
+        and ((address.town, address.site) != (p.town, p.site) or not accommodation.vacant(w, home, [n]))
     ):
         raise Invalid("Reach the available residence first.")
     p.former_home, p.former_town = old, w.economy.homes[old].town if old in w.economy.homes else p.town

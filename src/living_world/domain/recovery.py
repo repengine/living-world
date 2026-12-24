@@ -17,6 +17,7 @@ class Recovery(Record):
     roof: int = Field(default=0, ge=0)
     garment: int = Field(default=0, ge=0)
     asleep: int = Field(default=0, ge=0)
+    without_bed: int = Field(default=0, ge=0)
     disturbed: int = Field(default=0, ge=0)
     sick: int = Field(default=0, ge=0)
     restored: int = Field(default=0, ge=0)
@@ -43,7 +44,8 @@ class Recovery(Record):
         return (
             0 <= self.disturbed + self.sick <= self.asleep <= self.observed <= DAY
             and max(self.outdoors, self.freezing, self.rough) <= self.observed
-            and self.disturbed <= self.outdoors + self.freezing
+            and self.without_bed <= self.asleep
+            and self.disturbed <= self.outdoors + self.freezing + self.without_bed
             and 0 <= self.restored <= self.earned()
             and self.loss <= 8
             and max(self.source, self.roof, self.garment) <= serial

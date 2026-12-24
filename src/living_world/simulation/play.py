@@ -21,6 +21,7 @@ from ..domain.presence import (
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     access,
+    accommodation,
     activities,
     attendance,
     bargains,
@@ -214,6 +215,8 @@ def scene(w: World) -> str:
     ):
         text += (
             " The roof is leaking. The spare rooms are closed."
+            if not accommodation.dry(w, inn)
+            else " A temporary cover keeps the rain out."
             if not roof.condition
             else " The roof keeps the rain out."
         )

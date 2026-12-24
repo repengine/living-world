@@ -3,7 +3,7 @@
 from ..domain.state import DAY, YEAR, H, Invalid, Task, World
 from ..domain.ties import Lodging
 from ..domain.ways import Move, Party
-from . import housing, lodging, parties, passage
+from . import accommodation, housing, lodging, parties, passage
 from .biography import milestone
 
 
@@ -75,7 +75,7 @@ def check_departure(w: World, t: Task) -> None:
             or existing
             and (
                 existing.town != p.town
-                or not housing.vacant(w, home, [n])
+                or not accommodation.vacant(w, home, [n])
                 or n not in {existing.owner, existing.delegate}
             )
             or not existing
@@ -127,7 +127,7 @@ def _return(w: World, n: str) -> Move:
             raise Invalid("Name the host who offered you a bed.")
         return _invited(w, n, n, w.society.lodging[n].host)
     if n in {former.owner, former.delegate}:
-        if not housing.vacant(w, home, [n]):
+        if not accommodation.vacant(w, home, [n]):
             raise Invalid("No vacant place in that home.")
         if any(q.alive and q.guardian == n for q in w.people.values()):
             raise Invalid("Arrange accommodation for remaining dependents first.")

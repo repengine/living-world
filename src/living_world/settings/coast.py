@@ -1,8 +1,8 @@
 """The two founding settlements and their recorded starting circumstances."""
 
-from pydantic import TypeAdapter
+from pydantic import PositiveInt, TypeAdapter
 
-from ..domain import ROOT, Rules
+from ..domain import ROOT, Record, Rules
 from ..domain.development import Development
 from ..domain.resources import Equipment, Implement, Storage
 from ..domain.state import DATA, DAY, TOWNS, Concession, Invalid, Person, Post, Survey, World
@@ -94,10 +94,19 @@ def founding(
     return w
 
 
+class Premises(Record):
+    beds: PositiveInt
+
+
 def authorities(w: World) -> None:
     """The founding offices, rights, records and old debts belong to this setting."""
     from ..simulation.mandates import founding_terms
 
+    rooms = TypeAdapter(dict[str, Premises]).validate_json(
+        (DATA / "rooms.json").read_bytes(), strict=True
+    )
+    for label, home in w.economy.homes.items():
+        home.beds = rooms[label].beds
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
         c.leaders[town] = chair

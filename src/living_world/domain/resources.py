@@ -169,7 +169,8 @@ class Home(Record):
     owner: str = ""
     served: int = 0
     reserve: int = 2
-    capacity: int = 36
+    beds: NonNegativeInt = 4
+    pantry_capacity: NonNegativeInt = 36
 
 
 class Allowance(Record):

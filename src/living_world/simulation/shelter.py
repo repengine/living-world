@@ -4,7 +4,7 @@ from ..domain.accounts import consume, free_cistern, increase
 from ..domain.presence import at_home, at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, Invalid, Task, World
-from . import preservation
+from . import accommodation, preservation
 from .production import learn
 from .proposals import Submit
 from .ways import roof_access
@@ -31,9 +31,8 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
     p.labor -= 2 - charged
     skill = max(p.skills.get("build", 0), p.skills.get("repair", 0))
     previous = roof.condition
-    from .making import covering
 
-    if cover := covering(w, home):
+    if cover := accommodation.covering(w, home):
         cover.installed = ""
         cover.source = w.emit(
             n,
@@ -93,9 +92,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                     changes={"condition": roof.condition},
                 )
         elif sky in {"storm", "rain"} and not roof.condition:
-            from .making import covering
-
-            if cover := covering(w, label):
+            if cover := accommodation.covering(w, label):
                 cover.condition -= 1
                 cover.source = w.emit(
                     witness,
@@ -308,14 +305,12 @@ def upkeep(w: World, *, submit: Submit) -> None:
 
 
 def protected(w: World, n: str) -> bool:
-    from .making import covering
 
     if n in w.civic.imprisoned:
         return True
     if not (home := at_home(w, n)):
         return False
-    roof = w.economy.assets.get(home + " roof")
-    return not roof or bool(roof.condition or covering(w, home))
+    return accommodation.dry(w, home)
 
 
 def exposure(w: World) -> None:

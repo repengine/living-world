@@ -500,6 +500,8 @@ def check_markets(w: World) -> None:
 
 def check_economy(w: World) -> None:
     check_markets(w)
+    if any(h.beds < 0 or h.pantry_capacity < 0 for h in w.economy.homes.values()):
+        raise Invalid("Negative accommodation or pantry space.")
     accounts.verify(w)
     check_loads(w)
     if any(
