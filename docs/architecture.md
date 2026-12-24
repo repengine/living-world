@@ -893,3 +893,21 @@ to return can displace a meeting. A failed collection can prompt a new
 decision to visit the remembered place. Only contact there permits a
 correction, a fresh review of need or a timed explanation. The estimate
 can remain with a sleeping or absent recipient until the meeting passes.
+
+### A receipt, use of the goods and personal evidence
+
+The perishable inventory identifies units by expiry and receipt. An
+ordinary reservation takes the earliest expiry first. Collection on
+another person’s behalf can bind the handover to a particular receipt.
+Another purchase of the same age cannot discharge it. A transfer for
+which a new receipt is issued retires that part of the old balance.
+Consumption, spoilage, return of a reservation and freight use the
+same balances. The internal movement history records the inputs to a
+transfer or meal without disclosing a previous holder’s other business.
+
+People at the market hear their own terms. An absent officer’s signature
+can authorize a shift but cannot appear as the worker’s memory of it.
+A person estimating the yield of a remote source uses the report for the
+location they know. Discovering a change on arrival and checking the
+status of an outstanding project can each lead to a fresh decision.
+Neither is a prerequisite for quoting production from an earlier report.

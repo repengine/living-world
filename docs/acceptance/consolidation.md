@@ -3334,3 +3334,56 @@ The calendar estimates the cost of each conflict and keeps one reason
 per coincident meeting. It does not optimize a day. The choice to try
 a known form of work does not establish open invention. Longitudinal
 development and the terms of more complex undertakings remain open.
+
+### Phase 5 — Receipts and the limits of a person's evidence
+
+Offline, Greyhaven seed 42. No local or paid inference. Kept the
+confirmation histories out of development. On 6763b2c a real errand
+changed the seven-day payroll comparison. At minute 3,840 Iona could
+now reach the market and redeem wages for Effie instead of trying to
+work for food at the square. On 7c18993 the district with the outside
+route closed still distinguished the shop's bills from Ewan's municipal
+pay. Gwyn buying three grain paid two of the first six coins.
+Buying sixteen reached one coin of the newest four. In the separate
+open-trade comparison Ewan passed on two redeemed portions to Iona.
+His meal incorrectly cited their receipt as well as his own provisions.
+
+The full run at 7c18993 stopped after 1,729 passes and six failures.
+Two exposed the separate ration import. The wait and the speaker
+checks still expected the previous signals. The harvest case exposed
+an unfed child. The ownership check found a three-module import cycle.
+
+- d00850e restored the common requirement in the shortage comparison.
+  Varying it at the owner changes the remaining need and the recorded
+  shortage together. 118 focused checks passed.
+- 6d97340 and 556845a, worlds 171–172. The two portions were traced to Iona’s
+  intake. Ewan ate one other redeemed portion and two that he bought.
+  Fara could not replace missing units of a purchase for Una with
+  another receipt. Compared a paused reservation, transfer, spoiled
+  supplies and a different viewpoint. 147 checks passed.
+- 77f52ff. In the autumn comparison Ruan bought and ate three portions
+  after delivery of 36 flour and production of 108 portions. Una
+  obtained two donated portions late and lacked one. The office had
+  money but no available signer. A separate authorization let Nell
+  release one paid portion to Pip. That freed one donation for Una.
+  No resident missed a meal in that comparison. The player's food
+  watch also noticed visible kitchen output before personal warnings.
+  107 checks passed.
+- 0c04478, world 173. Reassigning one unit between same-age receipts
+  failed reconciliation even after the issue event left the frame.
+  104 checks passed.
+- 40d46d7, world 174. Nell and Ruan could hear a job offer at the market
+  without witnessing the signatures. Compared someone else’s private
+  reasoning with a personal observation, and followed a 91-day return.
+  124 focused checks and 104 integration checks passed.
+- 71cd141. A stub conversation distinguished a remembered invitation,
+  its current deadline, declining and a private bystander view.
+  45 checks passed. This checks the information supplied to a speaker.
+- cca1be2. Production used to import arrival handling to estimate
+  supply. Arrival checked projects which in turn called production.
+  Moved the physical survey and its personal estimate together.
+  The unchanged dependency check and 168 related checks passed.
+
+These checks trace perishable stock. They do not provide an individual
+history for every interchangeable durable good. Older private references
+are checked when made. Later audits of their contents require the ledger.

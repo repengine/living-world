@@ -258,6 +258,8 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 - [x] Follow contributions and performance after one partner leaves. Check personal records, access to the proceeds, interruption and subsequent discovery.
 - [x] Compare what a carer and a volunteer do after learning that a supply is gone. Vary whether they can reach the other person.
+- [x] Distinguish a receipt for goods given away from a source of the holder’s own meal. Follow the goods through storage, a reservation and a change of hands.
+- [x] Separate a worker’s observation of terms from the administrative record. Keep physical estimates independent of project and arrival handling.
 - [ ] Review the separate choices to remember, verify and disclose against a bystander's view and an interrupted return.
 
 ### Insufficient evidence

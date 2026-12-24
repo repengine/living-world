@@ -334,3 +334,13 @@ acquisition receipt. `simulation.attendance` issues and withdraws
 estimates at contact. `simulation.agenda` weighs time conflicts.
 `simulation.appointments` routes a return to the appropriate personal
 review without supplying a decision for either person.
+
+### Supplies and receipts
+
+`domain.rations` owns daily requirements. `domain.accounts` handles
+the transfers. `domain.lots` reconciles dated units in stores, on hold
+and in transit. `simulation.surveys` records the supplies visible here
+and estimates supply elsewhere from personal evidence.
+`simulation.directions` applies the discovery rules on arrival.
+`simulation.work_options` presents the shift terms and
+`domain.deliberation` checks the observer of each cited reason.
