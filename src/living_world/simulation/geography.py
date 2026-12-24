@@ -67,13 +67,17 @@ def venue(w: World, t: Task) -> str:
     if verb in {"write", "intercept"}:
         return "post"
     if verb == "reserve":
-        return "council" if t.item in {"water", "abolish", "staff", "freeze staff"} else "market"
+        return (
+            "council"
+            if t.item in {"water", "abolish", "staff", "freeze staff", "relief", "freeze relief"}
+            else "market"
+        )
     if verb == "petition" and t.item == "supply":
         return "market"
     if verb in FILINGS or verb in {"tax", "toll"}:
         return "council"
     if (
-        verb in {"buy", "sell", "redeem", "swap", "donate", "pack"}
+        verb in {"buy", "sell", "redeem", "swap", "donate", "pack", "claim"}
         or verb == "inspect"
         and t.item in BOOKS
     ):

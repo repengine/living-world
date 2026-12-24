@@ -6,7 +6,12 @@ from ..domain.state import World
 
 
 def observe_stall(w: World, n: str, record: Access) -> None:
-    if record.market is None and at_service(w, n, "market"):
+    if (
+        record.market is None
+        and n not in w.tasks
+        and n not in w.civic.imprisoned
+        and at_service(w, n, "market")
+    ):
         p = w.people[n]
         e = w.economy
         record.market = MarketVisit(
@@ -22,21 +27,18 @@ def observe_stall(w: World, n: str, record: Access) -> None:
 
 
 def ledger(w: World, n: str) -> Access:
-    record = Access(
+    return Access(
         funds=w.people[n].coins,
         willing=w.manages_needs(n),
         able=can_work(w, n),
     )
-    observe_stall(w, n, record)
-    return record
 
 
 def book(w: World, n: str) -> Access:
     access = w.economy.access
     if n not in access:
         access[n] = ledger(w, n)
-    else:
-        observe_stall(w, n, access[n])
+    observe_stall(w, n, access[n])
     return access[n]
 
 

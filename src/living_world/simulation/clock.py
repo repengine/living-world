@@ -16,6 +16,7 @@ from . import (
     contributions,
     correspondence,
     dependents,
+    dining,
     directions,
     economy,
     errands,
@@ -39,6 +40,7 @@ from . import (
     recovery,
     reflection,
     relationships,
+    relief,
     replies,
     residence,
     shelter,
@@ -197,6 +199,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
             return None
         if t.verb in geography.CONSIGNMENTS:
             freight.finish(w, t)
+            return None
+        if t.verb == "claim":
+            relief.pickup(w, t)
             return None
         if t.verb in procurement.ORDERS:
             procurement.supply(w, t)
@@ -638,13 +643,14 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         raise Invalid("Choose how this story continues.")
     if not w.economy.morning:
         survival.marker(w)
+    opportunities = timing.rounds(attendance.HANDOFF)
     while w.at < until and not w.stopping:
         midnight = (w.day + 1) * DAY
         shift = next(
             (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
         )
         collection = next(
-            (w.day * DAY + hour * H for hour in timing.ROUNDS if w.at % DAY < hour * H),
+            (w.day * DAY + second for second in opportunities if w.at % DAY < second),
             midnight,
         )
         c = w.civic
@@ -761,8 +767,16 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             elif at % DAY == 18 * H:
                 if (w.day + 1) % 7 == 0:
                     contributions.weekly(w, submit=begin)
-            elif at % DAY // H in timing.MEALS:
-                procurement.rounds(w, submit=begin)
+            elif at % DAY in timing.sittings(attendance.HANDOFF):
+                if at % DAY == timing.MEALS[0] * H:
+                    survival.before_meals(w)
+                for town in w.towns:
+                    relief.open_table(w, town)
+                if at % DAY <= timing.LAST_SHOP:
+                    procurement.rounds(w, submit=begin)
+                if timing.LAST_SHOP < at % DAY < timing.LAST_MEAL:
+                    relief.rounds(w, w.living(), submit=begin)
+                dining.seat(w, w.living(), submit=begin)
             elif at % DAY // H in timing.DRINKS:
                 water.rounds(w, at % DAY == timing.DRINKS[0] * H, submit=begin)
         elif at == shift:

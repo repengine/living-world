@@ -634,6 +634,8 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
             raise Invalid("You can resign only from an office you hold.")
         source = w.emit(n, "resignation", f"{n} resigns as {item}.", public=True)
         elect(w, t, source, item)
+    elif verb == "reserve" and item in {"relief", "freeze relief"}:
+        mandates.meals(w, t, n, target, units, withdraw=item == "freeze relief")
     elif verb == "reserve" and item in {"payroll", "staff", "freeze payroll", "freeze staff"}:
         public = item.endswith("staff")
         if item.startswith("freeze"):
@@ -643,6 +645,8 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
     elif verb == "reserve" and item in {"share", "hold"}:
         if w.economy.markets[t].delegate != n or not capable_adult(w, t, n):
             raise Invalid("Only the serving delegate may offer market meals.")
+        if item == "hold":
+            w.economy.markets[t].meal_offer = 0
         w.signatures["meal offer " + t] = n if item == "share" else "-" + n
         action = (
             "offers up to one portion in eight to residents who cannot pay"

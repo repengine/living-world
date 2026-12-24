@@ -9,6 +9,7 @@ from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, freight
+from living_world.simulation.decisions import disabled
 
 T = "Greyhaven"
 S = T + " market"
@@ -172,6 +173,10 @@ def test_player_can_see_remaining_slots_and_recheck_after_release_or_rollover() 
     activities.stop(w, "Bess")
     assert "order 2 grain" in play.suggestions(w)
     clock.advance(w, DAY - H)
+    assert "grain stall" in w.stop_reason and w.tasks["Jon"].due == DAY - H
+    play.step(w, Command(kind="wait", until=DAY - H), disabled)
+    assert w.at == DAY - H and w.tasks["Jon"].verb == "eat"
+    assert any(e.actor == "Jon" and e.at == w.at and e.kind == "dispatch" for e in w.events)
     assert "order 10 grain" in play.suggestions(w)
     assert freight.space(w, T, "outside", w.day) == 2
     w.people[w.player].site = "Mill"

@@ -2,7 +2,7 @@
 
 from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, H, Invalid, World
-from . import directions, exchange, itineraries, needs, sources, timing
+from . import attendance, dining, directions, exchange, itineraries, needs, sources, timing
 
 
 def remaining(w: World, n: str) -> tuple[int, int]:
@@ -69,9 +69,11 @@ def remedies(w: World, n: str) -> list[str]:
                     f"Try ‘{request}’ and then ‘drink’. Allow {(duration + 59) // 60} minutes if water is available."
                 )
     if food and left >= eating:
-        held = min(p.inventory.get("food", 0), food)
+        held = min(dining.available_meal(w, n), food)
         if held:
-            advice.append(f"Use ‘eat {held}’ with the food you have. Allow {eating // 60} minutes.")
+            advice.append(
+                f"Use ‘eat {held}’ with the food available here. Allow {eating // 60} minutes."
+            )
         elif p.coins and (duration := _errand(w, n, "market", eating)):
             local = at_service(w, n, "market")
             units = exchange.quote(w, n, "food", food, True).amount if local else food
@@ -80,6 +82,16 @@ def remedies(w: World, n: str) -> list[str]:
                 advice.append(
                     f"Try ‘{request}’ and eat what you receive. Allow {(duration + 59) // 60} minutes if you can buy it."
                 )
+        if (
+            (missing := needs.need(w, n))
+            and at_service(w, n, "market")
+            and left >= attendance.HANDOFF + eating
+            and w.economy.stock[p.town + " market"].get("food")
+        ):
+            minutes = (eating + attendance.HANDOFF + 59) // 60
+            advice.append(
+                f"Ask for relief with ‘claim {missing} food’. If approved, allow {minutes} minutes to collect and eat it."
+            )
     return advice
 
 
@@ -113,7 +125,7 @@ def warn(w: World, n: str) -> None:
     if w.manages_needs(n) and not needs.need(w, n) and w.economy.drink_credit.get(n):
         return
     if t := w.tasks.get(n):
-        if t.verb in {"fetch", "drink", "eat", "buy", "provision", "redeem", "swap", "carry"}:
+        if t.verb in {"fetch", "drink", "eat", "claim", "buy", "provision", "redeem", "swap", "carry"}:
             return
     directions.learn(w, n)
     w.emit(n, "intake warning", reminder(w, n), audience=[n], urgent=True, until=(w.day + 1) * DAY)

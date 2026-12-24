@@ -5,7 +5,7 @@ from ..domain.accounts import increase
 from ..domain.presence import can_work, tool_here
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import mandates, needs, production, shifts, sources, water
+from . import mandates, needs, production, shifts, sources, timing, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -21,6 +21,16 @@ def marker(w: World, *, close: bool = False) -> None:
         e.closing = record
     else:
         e.morning = record
+
+
+def before_meals(w: World) -> None:
+    """Count the stores the first ordinary sitting actually faces, before orders are placed."""
+    w.economy.before_meals = {
+        town: stocktake(
+            w, town, [n for n in w.living() if n not in w.travel and w.people[n].town == town]
+        )
+        for town in w.towns
+    }
 
 
 def stocktake(w: World, town: str, names: list[str], *, until: int | None = None) -> Stores:
@@ -167,8 +177,12 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
         held=held,
         promised_hours=promised,
         kitchen=planned,
-        timely=(inv["food"] if w.at + H <= deadline else 0)
-        + sum(step.outputs.get("food", 0) for step in planned if step.finish + H <= deadline),
+        timely=(inv["food"] if w.at + H + 60 * timing.MINUTES["eat"] <= deadline else 0)
+        + sum(
+            step.outputs.get("food", 0)
+            for step in planned
+            if step.finish + H + 60 * timing.MINUTES["eat"] <= deadline
+        ),
         intended=sum(e.rations.get(n, needs.requirement(w, n)) for n in names),
         carried=sum(p.inventory.get("food", 0) for p in people),
         day=w.day,

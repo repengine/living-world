@@ -78,7 +78,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
 
 
 def surplus(w: World, n: str) -> int:
-    return max(0, available(w, n, "food") - (needs.requirement(w, n) if w.people[n].hunger else 0))
+    return max(0, available(w, n, "food") - (needs.remaining(w, n) if w.people[n].hunger else 0))
 
 
 def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:

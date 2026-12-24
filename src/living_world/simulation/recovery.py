@@ -132,23 +132,13 @@ def window(w: World, n: str) -> int:
     before = (w.day + 1) * DAY
     if hours < timing.DRINKS[0]:
         before = w.day * DAY + timing.DRINKS[0] * H
-    for appointment in w.revisit:
-        if appointment.actor == n:
-            before = min(before, appointment.due)
-    for order in w.orders:
-        if order.actor == n:
-            before = min(before, order.due)
-    for due in attendance.expected(w, n).values():
-        before = min(before, due.at)
-    for request in w.appeals.values():
-        if n not in request.witnesses or n in request.refused:
-            continue
-        if n in request.pledged or n in {request.person, request.peer, request.representative}:
-            before = min(before, request.due - H)
-    if needs.need(w, n):
-        for hour in timing.MEALS:
-            if hour > hours:
-                before = min(before, w.day * DAY + hour * H)
+    before = attendance.free_until(w, n, before)
+    if needs.remaining(w, n):
+        # A packed meal leaves a choice of sittings. A missing one may still need
+        # several attempts to acquire. Keep the next opportunity for that case.
+        for serving in timing.sittings(attendance.HANDOFF) if needs.need(w, n) else [timing.LAST_MEAL]:
+            if serving > w.at % DAY:
+                before = min(before, w.day * DAY + serving)
                 break
     if not w.economy.drink_credit.get(n):
         for hour in timing.DRINKS:

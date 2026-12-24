@@ -9,6 +9,7 @@ from living_world.domain.participation import Tender
 from living_world.domain.state import DAY, TOWNS, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
+    activities,
     clock,
     economy,
     exchange,
@@ -16,8 +17,8 @@ from living_world.simulation import (
     kin,
     livelihoods,
     payroll,
+    play,
     production,
-    provision,
 )
 
 COAST, TOWN = TOWNS
@@ -497,10 +498,6 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     w.at = 17 * H
     livelihoods.workday(w, COAST, residents, submit=clock.begin)
     assert w.tasks[n].item == "hearth" and not e.stock[SHOP]["food"]
-    clock.advance(w, 19 * H)
-    assert e.markets[COAST].fallback["second shift"]
-    assert e.stock[SHOP]["grain"] < grain
-    assert e.stock[SHOP]["food"] and w.people[n].labor < 8
     child = "Dain"
     p = w.people[child]
     p.home = ""
@@ -508,12 +505,20 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     p.labor = 0
     p.guardian = ""
     treasury = w.treasury[COAST]
-    provision.household_recourse(w, child, 2)
+    if p.inventory.get("food"):
+        accounts.consume(w, child, "food", p.inventory["food"])
+    clock.advance(w, 19 * H + 15 * 60)
+    assert e.markets[COAST].fallback["second shift"]
+    assert e.stock[SHOP]["grain"] < grain
+    assert e.stock[SHOP]["food"] and w.people[n].labor < 8
+    assert w.tasks[child].verb == "rest"
+    activities.stop(w, child)
+    do(w, child, "claim", "food", units=2)
     assert w.treasury[COAST] < treasury
     economy.transfer(w, COAST, "outside", "coins", w.treasury[COAST])
     p.hunger = 4
     e.markets[COAST].throughput = 1
-    provision.household_recourse(w, child, 1)
+    do(w, child, "claim", "food", units=1)
     assert e.markets[COAST].fallback["surplus relief"]
     assert not e.markets[COAST].throughput
     economy.endow(w, child, 0, {"grain": 1})
@@ -585,7 +590,7 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early
         if qty := w.people[n].inventory.get("food", 0):
             accounts.consume(w, n, "food", qty)
     if early_relief:
-        provision.household_recourse(w, child, early_relief)
+        do(w, child, "claim", "food", units=early_relief)
     assert guardian not in e.in_kind and p.inventory["food"] == early_relief
     expected = 3 - early_relief
     controlled = w.model_copy(deep=True)
@@ -598,13 +603,15 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early
     assert w.care_plans[child].choice == "redeem earnings" and guardian not in e.in_kind
     assert w.tasks[guardian].verb == "redeem"
     assert w.tasks[guardian].holds == {SHOP: {"food": expected}}
-    clock.advance(w, H - 1)
+    due = w.at + H
+    assert w.tasks[guardian].due == due
+    clock.advance(w, due - 1)
     assert w.people[guardian].arrears == 8 and p.inventory["food"] == early_relief
     # Cash arrives while the creditor is collecting. It can only pay the unclaimed balance.
     economy.transfer(w, "outside", SHOP, "coins", 8)
     payroll.collect(w, SHOP, guardian)
     assert w.people[guardian].coins == 8 - expected and w.people[guardian].arrears == expected
-    clock.advance(w, H)
+    clock.advance(w, due)
     assert w.care_plans[child].delivered == e.in_kind[guardian] == expected
     assert p.inventory["food"] == 3 and not w.people[guardian].arrears
     payroll.pay_old_claims(w)
@@ -688,7 +695,6 @@ def test_older_edition_omits_roofs_and_disallows_repair() -> None:
 
 def test_shelter_condition_and_patching_are_available_in_play() -> None:
     from living_world.domain.state import Command, H
-    from living_world.simulation import play
     from living_world.simulation.decisions import disabled
 
     w = opening()

@@ -4,7 +4,7 @@ from operations import complete_activity, inn_layout
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, mandates, plans, play, politics
+from living_world.simulation import activities, appeals, clock, mandates, plans, play, politics
 from living_world.simulation.decisions import disabled
 
 
@@ -430,6 +430,10 @@ def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: 
     clock.advance(w, DAY + 3 * H)
     assert "Ada" not in w.civic.imprisoned
     clock.advance(w, DAY + 4 * H)
+    for auditor in ("Jon", "Mira"):
+        if auditor in w.tasks:
+            assert w.tasks[auditor].verb == "rest"
+            activities.stop(w, auditor)
     assert not {"Ada", "Mira", "Jon"}.intersection(w.tasks)
     w = World.model_validate_json(w.model_dump_json())
     for name in ("Mira", "Jon"):

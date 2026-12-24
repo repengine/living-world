@@ -238,7 +238,8 @@ def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, ho
     n = "Jon"
     p = w.people[n]
     p.clothing.condition = 10 if clothed else 1
-    w.at = DAY - H - 60
+    w.at = DAY - H - 60 - 15 * 60
+    complete_activity(w, n, "eat", units=3)
     complete_activity(w, n, "carry", "water", units=2)
     assert w.economy.jar[n] == 2 and w.at == DAY - 60
     play.enter(w, n, "")
@@ -263,7 +264,9 @@ def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, ho
         if not clothed:
             assert p.clothing.warning in cold.causes
     assert w.tasks[n].verb == "drink" and w.tasks[n].due == w.at + 60
-    clock.advance(w, w.at + 60)
+    play.step(w, Command(kind="wait", until=w.at + 60), disabled)
+    assert w.economy.drink_credit[n] == 1
+    complete_activity(w, n, "eat", units=3)
     provision.nourish(w, n)
     exposure = w.economy.exposures[n]
     assert exposure.sheltered == dry and exposure.cold_hours == hours and not exposure.harm
@@ -392,15 +395,22 @@ def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_fo
     w = opening()
     n = "Ruan"
     complete_activity(w, n, "shelter", target="Bo")
-    clock.advance(w, 2 * DAY + 23 * H)
+    clock.advance(w, 2 * DAY + 21 * H)
     p = w.people[n]
     assert not w.society.lodging[n].due
-    # Tonight's shopping is already complete. A short traveller who has
-    # subsequently used three portions cannot buy more from the road.
-    assert w.economy.access[n].purchased == 3 and p.inventory["food"] == 4
+    assert w.economy.access[n].purchased == 3 and p.inventory["food"] == 1
+    assert w.tasks[n].verb == "eat" and w.tasks[n].holds == {n: {"food": 3}}
     road = w.model_copy(deep=True)
-    accounts.consume(road, n, "food", 3)
+    with pytest.raises(Invalid):
+        clock.travel(road, n, road.towns[1])
+    activities.stop(road, n)
+    assert road.people[n].inventory["food"] == 4 and not road.economy.eaten.get(n)
+    # Three portions lost before leaving cannot be replaced from the road.
+    accounts.transfer(road, n, "outside", "food", 3)
     del road.society.lodging[n]
+    clock.begin(road, Task(actor=n, verb="rest", units=3))
+    for branch in w, road:
+        clock.advance(branch, 2 * DAY + 23 * H)
     assert road.tasks[n].verb == "rest"
     with pytest.raises(Invalid):
         clock.travel(road, n, road.towns[1])

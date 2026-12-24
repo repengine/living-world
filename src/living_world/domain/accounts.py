@@ -264,6 +264,16 @@ def verify(w: World) -> None:
         for payer, h in e.hiring.items()
     ):
         raise Invalid("Invalid payroll authorization")
+    for town, fund in e.relief_authority.items():
+        if (
+            town not in w.towns
+            or fund.author not in w.people
+            or fund.agent not in w.people
+            or not 0 < fund.signed <= w.serial
+            or not 0 <= fund.committed <= fund.limit
+            or fund.limit <= 0
+        ):
+            raise Invalid("Invalid authority to release public meals.")
     for label, h in e.homes.items():
         if not h.tenant:
             if h.rent_fund or h.next_rent:

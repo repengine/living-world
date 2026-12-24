@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from operations import complete_activity, inn_layout
+from operations import complete_activity, resident_baker
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts, development
@@ -25,6 +25,7 @@ from living_world.simulation.decisions import MODEL, Question, Reply, disabled, 
 def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
     db.start("first", opening())
+    _, midway = db.run("first", Command(kind="advance", until=8 * DAY))
     _, w = db.run("first", Command(kind="advance", until=14 * DAY))
 
     def get(n: str, interest: str) -> development.Ambition:
@@ -34,8 +35,12 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     # The same goal with a different beneficiary. Work for the market and
     # personal work both practice the skill. Only personal work pays into
     # independence. Require an unfinished as well as a completed example.
-    for n, skill, count in (("Ruan", "fish", 1), ("Sol", "graze", 2)):
-        d = w.people[n].development
+    for n, skill, count, snapshot in (
+        ("Ruan", "fish", 1, midway),
+        ("Sol", "graze", 2, w),
+        ("Ruan", "fish", 2, w),
+    ):
+        d = snapshot.people[n].development
         personal_work = d.aims["independence"] if count == 1 else get(n, "independence")
         ongoing = d.aims["mastery"]
         assert (
@@ -45,7 +50,7 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
         assignments = [
             e
             for e in events.values()
-            if e.number > personal_work.origin
+            if personal_work.origin < e.number <= snapshot.serial
             and e.actor == n
             and e.skill == skill
             and e.kind == "work"
@@ -61,6 +66,10 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
                 personal_work.stage == "fulfilled" and personal_work.proof == personal_work.receipts[-1]
             )
             assert all(i in events[personal_work.end].causes for i in personal_work.receipts)
+    assert (
+        get("Ruan", "independence").receipts[:1]
+        == midway.people["Ruan"].development.aims["independence"].receipts
+    )
     personal_work = get("Sol", "independence")
     payment = get("Ewan", "solvency")
     assert payment.subject == "Mira" and payment.progress == payment.target == 15
@@ -69,7 +78,7 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     assert not any(
         events[a.end].audience or events[a.origin].audience for a in (payment, personal_work)
     )
-    assert Ledger(tmp_path).replay("first") == 1
+    assert Ledger(tmp_path).replay("first") == 2
     personal_work.proof = personal_work.origin
     with pytest.raises(Invalid, match="material result"):
         w.check()
@@ -79,7 +88,7 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
 def test_failed_method_can_still_teach_when_it_actually_improves_the_skill(
     central: bool, learner: str, days: int
 ) -> None:
-    w = inn_layout(central)
+    w = resident_baker(central, learner)
     clock.advance(w, days * DAY)
     p = w.people[learner]
     aim = next(a for a in p.development.former if a.interest == "mastery")

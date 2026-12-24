@@ -11,7 +11,18 @@ from ..domain.accounts import transfer as transfer
 from ..domain.presence import asleep, can_work
 from ..domain.resources import Field, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
-from . import freight, households, housing, payroll, production, provision, shelter, survival, water
+from . import (
+    dining,
+    freight,
+    households,
+    housing,
+    payroll,
+    production,
+    provision,
+    shelter,
+    survival,
+    water,
+)
 from .production import chart, equip
 from .production import trade as trade
 from .proposals import Submit
@@ -172,8 +183,8 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
             p = w.people[n]
             if p.age >= 65:
                 payroll.claim(w, town, n, 2)
-        e.before_meals[town] = survival.stocktake(w, town, names)
-        m.throughput = provision.relief_limit(w, town)
+        m.throughput = -1
+        m.meal_offer = 0
         meals = (
             households.rotation(w, residents, e.food_line.get(town, 0))
             if stock["food"] < len(residents) * 3
@@ -213,7 +224,7 @@ def perform(w: World, t: Task) -> None:
         water.perform(w, t)
         return
     if verb == "eat":
-        provision.eat(w, n, units)
+        dining.eat(w, t)
         return
     if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")

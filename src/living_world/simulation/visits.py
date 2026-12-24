@@ -58,7 +58,7 @@ def supplies(w: World, n: str, need: int, *, submit: Submit) -> bool:
         "look for provisions",
         [timing.labor("market", 1).model_copy(update={"review": "provisions", "seeks": "food"})],
         value=value,
-        due=(w.day + 1) * DAY,
+        due=w.day * DAY + timing.LAST_MEAL,
         household=True,
         reason=f"I am short by {need} portions.",
         submit=submit,

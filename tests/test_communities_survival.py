@@ -1,8 +1,9 @@
 """Counterexamples from the adaptation audit. All interventions are explicit."""
 
 import pytest
-from operations import complete_activity
+from operations import complete_activity, serve
 
+from living_world.domain import accounts
 from living_world.domain.presence import can_work
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.settings.coast import opening
@@ -14,6 +15,7 @@ from living_world.simulation import (
     economy,
     livelihoods,
     politics,
+    procurement,
     production,
     provision,
     survival,
@@ -50,6 +52,7 @@ def next_day(w: World) -> None:
     water.rounds(w, True, submit=clock.begin)
     if w.tasks:
         clock.advance(w, max(t.due for t in w.tasks.values()))
+    serve(w, w.living())
     w.at = (w.day + 1) * DAY
     economy.daily(w, submit=clock.begin)
     w.check()
@@ -102,6 +105,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     spring(w, 0)
     for day in (1, 2):
         w.at = day * DAY
+        serve(w, [n])
         provision.nourish(w, n)
     assert (p.hunger, p.thirst, p.health) == (0, 2, 90)
     assert e.required_meals == 6 and not e.missed_meals and e.missed_drinks == 2
@@ -124,6 +128,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
         water.distribute(w, T, [n], {}, submit=clock.begin)
         w.stopping = 0
         clock.advance(w, w.at + H)
+        serve(w, [n])
         provision.nourish(w, n)
     assert n not in e.danger and p.health > 84
     w.check()
@@ -200,6 +205,9 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
         water.distribute(branch, T, [n], {p.home: household}, submit=clock.begin)
         assert not branch.economy.drink_credit
         clock.advance(branch, H)
+        assert branch.tasks[n].verb == "attend"
+        clock.advance(branch, branch.tasks[n].due)
+        serve(branch, [n])
         provision.nourish(branch, n)
     assert unsupported.economy.exposures[n].wealth == "week"
     assert supported.economy.exposures[n].wealth == "short"
@@ -228,7 +236,12 @@ def test_no_teleporting_household_aid_and_no_drink_from_origin_in_transit() -> N
     economy.transfer(w, "Vera", "outside", "coins", p.coins)
     economy.consume(w, "Vera", "food", p.inventory["food"])
     before = w.people["Jon"].inventory.copy()
-    provision.household_recourse(w, "Vera", 2)
+    # There is a market at this address in the destination town. Only that
+    # market may fulfill a local request. The original pantry is inaccessible.
+    other = p.town + " market"
+    old = accounts.available(w, other, "food")
+    act(w, "Vera", "claim", "food", units=2)
+    assert p.inventory["food"] == 2 and accounts.available(w, other, "food") == old - 2
     assert w.people["Jon"].inventory == before
     with pytest.raises(Invalid):
         act(w, "Jon", "carry", "water", "Vera")
@@ -487,6 +500,7 @@ def test_claim_sources_reconcile_mixed_day_and_changing_capacity() -> None:
     spring(w, 0)
     w.blocked["road"] = 3
     e.before_meals[T] = survival.stocktake(w, T, [n])
+    procurement.rounds(w, submit=clock.begin)
     provision.nourish(w, n)
     row = e.exposures[n]
     assert row.missed == 3 and row.missed_drinks == 1 and row.source

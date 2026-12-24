@@ -286,6 +286,9 @@ def test_midnight_preserves_partial_effort_and_does_not_extend_the_agreement() -
     w.stopping = 0
     clock.begin(w, Task(actor="Alys", verb="contribute", target="Ruan"))
     clock.advance(w, (project.due + 1) * DAY)
+    assert "Before midnight" in w.stop_reason and w.tasks["Alys"].verb == "contribute"
+    play.step(w, Command(kind="wait", until=(project.due + 1) * DAY), disabled)
+    assert w.at == (project.due + 1) * DAY
     assert project not in w.society.offers and not project.contributions
     assert "Alys" not in w.tasks and "Alys" not in w.suspended
     ended = next(e for e in w.events if e.kind == "interruption" and project.accepted in e.causes)

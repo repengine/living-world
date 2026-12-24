@@ -686,6 +686,7 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
         )
         _clear(w, "grain " + town)
     w.signatures.pop("meal offer " + town, None)
+    m.meal_offer = 0
     w.signatures.pop("trade " + town, None)
     m.delegate = delegate
     m.mandate_author = delegate

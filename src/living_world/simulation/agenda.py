@@ -32,7 +32,10 @@ class Agenda:
         if seeking != "food" and (food := needs.need_to_travel(w, n, "food")):
             self.purposes.append(
                 Purpose(
-                    "provisions", timing.labor("market", 1), food, w.day * DAY + timing.MEALS[0] * H
+                    "provisions",
+                    Stop(destination="market", seconds=H + timing.MINUTES["eat"] * 60, effort=1),
+                    food,
+                    w.day * DAY + timing.MEALS[0] * H,
                 )
             )
         if seeking != "drink" and (water := needs.need_to_travel(w, n, "drink")):

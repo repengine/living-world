@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from community_audit import panel
 from community_branches import execution
-from operations import complete_activity, inn_layout
+from operations import complete_activity, inn_layout, resident_baker
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -20,7 +20,7 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(
     tmp_path: Path, inn: str, experimenter: str
 ) -> None:
     db = Ledger(tmp_path)
-    db.start("base", inn_layout(inn == "Square"))
+    db.start("base", resident_baker(inn == "Square", experimenter))
     for day in (2, 11):
         _, end = db.run("base", Command(kind="advance", until=day * DAY))
     events = db.history("base", limit=end.serial)
@@ -568,3 +568,39 @@ def test_one_owner_for_each_settlement_operation_and_one_validation_of_quantity(
         with pytest.raises(Invalid, match="positive amount"):
             clock.begin(w, Task(actor="Luz", verb=verb, units=0))
     assert not w.events and not w.tasks
+
+
+def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    db.start("trading", inn_layout(False))
+    _, end = db.run("trading", Command(kind="advance", until=9 * DAY))
+    events = db.history("trading", limit=end.serial)
+    # The learner did not start out a miller. Trace practice, purchase and the test itself.
+    early_skill = next(
+        e for e in events if e.actor == "Tove" and e.kind == "learned" and e.skill == "grind"
+    )
+    sample_bought = next(
+        e for e in events if e.actor == "Tove" and e.kind == "purchase" and e.changes.get("grain") == 1
+    )
+    trial = next(e for e in events if e.actor == "Tove" and e.kind == "trial" and e.skill == "grind")
+    assert early_skill.number < sample_bought.number < trial.number
+    assert any(
+        e.number in early_skill.causes and e.kind == "work" and e.skill == "grind" for e in events
+    )
+    later = next(
+        e
+        for e in events
+        if e.actor == "Tove" and e.kind == "learned" and e.skill == "grind" and e.number > trial.number
+    )
+    assert trial.check and trial.check.result == "cost"
+    assert any(
+        e.kind == "work" and e.number in later.causes and e.number > trial.number for e in events
+    )
+    row = next(
+        r
+        for r in panel(db, "trading", end.serial)
+        if r["actor"] == "Tove" and r["choice"] == "try improving grind"
+    )
+    assert row["performance"] == "completed" and row["activities"]
+    assert not row["learned"] and not row["fulfilled"]
+    assert any(a.proof == later.number for a in end.people["Tove"].development.former)

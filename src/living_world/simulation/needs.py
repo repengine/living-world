@@ -8,9 +8,15 @@ def requirement(w: World, n: str) -> int:
     return 2 if w.people[n].age < 8 else 3
 
 
-def need(w: World, n: str) -> int:
+def remaining(w: World, n: str) -> int:
     goal = w.economy.rations.get(n, requirement(w, n))
-    return max(0, goal - w.economy.eaten.get(n, 0) - w.people[n].inventory.get("food", 0))
+    return max(0, goal - w.economy.eaten.get(n, 0))
+
+
+def need(w: World, n: str) -> int:
+    task = w.tasks.get(n)
+    held = task.units if task and task.verb == "eat" else 0
+    return max(0, remaining(w, n) - held - w.people[n].inventory.get("food", 0))
 
 
 def drink_value(w: World, n: str) -> int:

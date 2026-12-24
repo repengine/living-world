@@ -81,7 +81,7 @@ def bind(w: World, t: Task) -> int:
         if who != n:
             keep = 0
             if t.routine and not t.collected:
-                keep = needs.requirement(w, n) if t.verb == "provision" or p.hunger else 0
+                keep = needs.remaining(w, n) if t.verb == "provision" or p.hunger else 0
             parcel.held = min(left, max(0, available(w, n, t.item) - keep))
             left -= parcel.held
         if left and can_collect:
@@ -213,6 +213,8 @@ def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
     if not can_work(w, n) or not at_service(w, n, "market") or n in w.suspended:
         return None
     book(w, n)
+    if attendance.free_until(w, n, (w.day + 1) * DAY) < w.at + H or w.at % DAY > timing.LAST_SHOP:
+        return None
     if not available(w, shop, "food"):
         return None
     # On a well stocked day keep a single portion for a journey after breakfast.
@@ -249,7 +251,7 @@ def _neighbor(w: World, n: str, who: str, needed: int) -> Task | None:
     p = w.people[n]
     if p.age < 18 or p.health <= 15 or not together(w, n, who):
         return None
-    held = max(0, available(w, n, "food") - needs.requirement(w, n))
+    held = max(0, available(w, n, "food") - needs.remaining(w, n))
     buy = 0
     if can_work(w, n) and at_service(w, n, "market"):
         price = w.economy.markets[p.town].prices["food"]

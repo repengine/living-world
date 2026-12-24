@@ -1,12 +1,12 @@
 """Elapsed time for simple operations and the instantaneous decisions."""
 
-from ..domain.state import H, Invalid, Stop, Task
+from ..domain.state import DAY, H, Invalid, Stop, Task
 
 # Recurring opportunities to join a queue. The clock and anyone making
 # plans for the day use the same timetable. Neither grants advance claims.
 DRINKS = (5, 20)
 MEALS = (19, 21, 22, 23)
-ROUNDS = sorted({1, 3, 4, 14, 16, 18, *DRINKS, *MEALS})
+HOURS = {1, 3, 4, 14, 16, 18, *DRINKS, *MEALS}
 
 
 # Time for the operation, independent of the caller. Batches, routes and
@@ -65,6 +65,19 @@ MINUTES = {
     "raid": 1,
     "challenge": 5,
 }
+LAST_MEAL = DAY - 60 * MINUTES["eat"]
+LAST_SHOP = LAST_MEAL - H
+
+
+def sittings(collection: int) -> list[int]:
+    """Last calls include the time to collect, then eat, what was released."""
+    return sorted({*(hour * H for hour in MEALS), LAST_SHOP, LAST_MEAL - collection, LAST_MEAL})
+
+
+def rounds(collection: int) -> list[int]:
+    return sorted({*(hour * H for hour in HOURS), *sittings(collection)})
+
+
 POSTURES = {
     "strike",
     "defend",

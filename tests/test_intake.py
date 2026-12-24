@@ -76,6 +76,8 @@ def test_a_partial_purchase_and_a_later_meal_do_not_erase_the_cost_of_an_earlier
     p = w.people[n]
     shop = p.town + " market"
     accounts.transfer(w, n, shop, "food", p.inventory["food"])
+    pool = p.home + " pantry"
+    accounts.transfer(w, pool, shop, "food", accounts.available(w, pool, "food"))
     price = w.economy.markets[p.town].prices["food"]
     accounts.transfer(w, n, shop, "coins", p.coins - price)
     play.enter(w, n, "")

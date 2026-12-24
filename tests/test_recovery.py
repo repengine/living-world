@@ -161,7 +161,8 @@ def test_an_expected_delivery_changes_a_choice_without_claiming_time() -> None:
     play.enter(missed, k, "")
     assert "Ruan" in play.inquiry(missed, "expected deliveries")
     play.step(missed, Command(kind="action", text="rest 1"), disabled)
-    assert not missed.economy.jar.get(k) and n not in missed.tasks
+    assert not missed.economy.jar.get(k) and missed.tasks[n].verb == "eat"
+    assert any(e.kind == "interruption" and e.actor == n and "carry" in e.text for e in missed.events)
     assert not play.notebook(missed)["Expected deliveries"]
     clock.advance(w, meeting.at)
     assert w.tasks[k].verb == "attend" and w.tasks[k].target == n

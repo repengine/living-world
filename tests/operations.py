@@ -3,7 +3,7 @@
 from living_world.domain.participation import Tender
 from living_world.domain.state import Invalid, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock
+from living_world.simulation import clock, dining, relief
 
 
 def complete_activity(
@@ -43,3 +43,23 @@ def inn_layout(central: bool) -> World:
             w.economy.homes[w.people[keeper].home].site = w.services[town]["market"]
     w.check()
     return w
+
+
+def resident_baker(central: bool, learner: str) -> World:
+    """Isolate a first experiment from having to be hired into a trade first."""
+    w = inn_layout(central)
+    w.people[learner].skills["bake"] = 1
+    w.check()
+    return w
+
+
+def serve(w: World, names: list[str]) -> None:
+    """Exercise the actual pickup and eating intervals in an isolated clock slice."""
+    relief.rounds(w, names, submit=clock.begin)
+    issued = [t.due for n, t in w.tasks.items() if n in names and t.verb == "claim"]
+    if issued:
+        clock.advance(w, max(issued))
+    dining.seat(w, names, submit=clock.begin)
+    eating = [t.due for n, t in w.tasks.items() if n in names and t.verb == "eat"]
+    if eating:
+        clock.advance(w, max(eating))

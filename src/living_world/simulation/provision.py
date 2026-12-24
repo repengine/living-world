@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from ..domain.accounts import consume, increase, transfer
+from ..domain.accounts import increase
 from ..domain.presence import at_service, capable_adult
-from ..domain.resources import Access, Batch
-from ..domain.state import Invalid, World
-from . import households, needs, payroll, production, survival, water
+from ..domain.resources import Batch
+from ..domain.state import World
+from . import needs, payroll, production, survival, water
 from .access import ledger, settle
-from .exchange import spot
-from .relationships import react
 from .sources import depart as depart
 
 
@@ -25,6 +23,8 @@ def relief_limit(w: World, town: str) -> int:
     else:
         willing = (
             donor != w.player
+            and donor not in w.tasks
+            and donor not in w.suspended
             and e.donate.get(donor, False)
             and w.people[donor].traits.get("empathy", 50) >= 40
         )
@@ -101,160 +101,16 @@ def output(
     return hours
 
 
-def eligible(w: World, n: str, town: str) -> bool:
-    return capable_adult(w, town, n) and n not in w.tasks
-
-
-def private_recourse(w: World, n: str, needed: int, book: Access) -> int:
-    """Only the share eaten at home can be drawn directly from the common table."""
-    label = households.table(w, n)
-    if label:
-        pool = label + " pantry"
-        qty = min(w.economy.stock[pool].get("food", 0), needed)
-        if qty:
-            transfer(w, pool, n, "food", qty)
-            book.pantry += qty
-            w.economy.homes[label].served = w.people[n].claim_order
-            needed -= qty
-    return needed
-
-
-def common_table(w: World, town: str, claims: dict[str, int], books: dict[str, Access]) -> None:
-    """One portion per claimant per pass. Resume after the last actual share."""
-    claims = {
-        n: v
-        for n, v in claims.items()
-        if at_service(w, n, "market") and n not in w.civic.imprisoned and n not in w.tasks
-    }
-    if not claims:
-        return
-    e = w.economy
-    shop = town + " market"
-    chair = w.civic.leaders.get(town, "")
-    authorized = chair != w.player and eligible(w, chair, town) and at_service(w, chair, "market")
-    merchant = e.markets[town]
-    donated = min(merchant.throughput, relief_limit(w, town))
-    price = merchant.prices["food"]
-    balance = w.treasury[town]
-    stock = e.stock[shop]["food"]
-    applicants = sorted(claims, key=lambda k: w.people[k].claim_order)
-    for k in applicants:
-        book = books[k]
-        book.public_stock = stock
-        book.public_funds = balance
-        if not authorized:
-            book.limits.append("relief unavailable")
-        elif balance < price:
-            book.limits.append("unfunded relief")
-    applicants = households.rotation(w, applicants, e.relief_line.get(town, 0))
-    while applicants and stock and (donated or authorized and balance >= price):
-        for n in applicants:
-            if not stock:
-                break
-            if authorized and balance >= price:
-                books[n].public += 1
-                balance -= price
-            elif donated:
-                books[n].donated += 1
-                donated -= 1
-            else:
-                break
-            stock -= 1
-            claims[n] -= 1
-            e.relief_line[town] = w.people[n].claim_order
-        applicants = [n for n in applicants if claims[n]]
-    for n, unmet in claims.items():
-        b = books[n]
-        if b.public:
-            qty = spot(w, n, "food", b.public, True, payer=town, routine=True)
-            if qty != b.public:
-                raise Invalid("Public meal allocation could not be settled.")
-            increase(e.relief, town, qty)
-            src = w.emit(
-                chair,
-                "public meals",
-                f"{chair} released {qty * price} public coins for {n}'s {qty} portions.",
-                audience=[chair, n],
-                changes={"food": qty, "coins": -qty * price},
-            )
-            b.requests.append(src)
-        if b.donated:
-            donor = merchant.delegate
-            transfer(w, shop, n, "food", b.donated)
-            merchant.throughput -= b.donated
-            increase(merchant.fallback, "surplus relief", b.donated)
-            if n != donor:
-                src = w.emit(
-                    donor,
-                    "food aid",
-                    f"{donor} released spare portions to {n}.",
-                    movement=w.assistance(donor, n, "food", b.donated),
-                    audience=[donor, n],
-                    changes={"food": b.donated},
-                )
-                react(w, n, donor, "aid", src)
-                b.requests.append(src)
-        if unmet:
-            if not stock:
-                b.limits.append("public stock exhausted")
-            if authorized and balance < price:
-                b.limits.append("public funds exhausted")
-
-
-def household_recourse(w: World, n: str, needed: int) -> None:
-    book = ledger(w, n)
-    lack = private_recourse(w, n, needed, book)
-    if lack:
-        common_table(w, w.people[n].town, {n: lack}, {n: book})
-
-
-def portions(w: World, n: str, units: int, item: str = "") -> None:
-    if item not in {"", "food"} or units <= 0 or w.economy.eaten.get(n, 0) + units > 4:
-        raise Invalid("Choose one to four portions of food in a day.")
-
-
-def eat(w: World, n: str, units: int) -> None:
-    portions(w, n, units)
-    consume(w, n, "food", units)
-    increase(w.economy.eaten, n, units)
-    w.emit(n, "meal", f"{n} ate {units} portions.", changes={"food": -units})
-
-
 def settle_meals(w: World, town: str, names: list[str]) -> None:
     e = w.economy
     # The day just ended before this boundary's births.
     names = [n for n in names if not w.people[n].born_today(w.day)]
-    records: dict[str, Access] = {}
-    awaiting = {}
-    shares = households.meal_shares(w, {n: needs.need(w, n) for n in names if w.manages_needs(n)})
-    for n in [*shares, *(k for k in names if k not in shares)]:
-        book = records[n] = e.access.pop(n) if n in e.access else ledger(w, n)
-        book.willing = w.manages_needs(n)
-        if n in w.travel or not book.willing:
-            continue
-        short = needs.need(w, n)
-        if short:
-            earmarked = shares.get(n, 0)
-            lack = short - earmarked + private_recourse(w, n, earmarked, book)
-            if lack:
-                awaiting[n] = lack
-                if not at_service(w, n, "market"):
-                    book.limits.append("away from the table")
-                elif n in w.tasks or n in w.civic.imprisoned:
-                    book.limits.append("unable to attend")
-    common_table(w, town, awaiting, records)
-    # Settle actual intake after local entitlements. No shopping or new labor here.
     for n in names:
-        p = w.people[n]
-        book = records[n]
+        book = e.access.pop(n) if n in e.access else ledger(w, n)
+        book.willing = w.manages_needs(n)
         base = needs.requirement(w, n)
         aim = e.rations.get(n, base)
         consumed = e.eaten.pop(n, 0)
-        if book.willing:
-            eat_now = min(max(0, aim - consumed), p.inventory.get("food", 0))
-            if eat_now:
-                consume(w, n, "food", eat_now)
-                consumed += eat_now
         drank = e.drink_credit.pop(n, 0)
         if not drank and n not in w.travel and not water.available(w, town):
             e.water_limits[n] = "empty source"

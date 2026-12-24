@@ -33,6 +33,7 @@ from . import (
     intake,
     kin,
     lodging,
+    mandates,
     occupation,
     offices,
     politics,
@@ -50,6 +51,7 @@ from .decisions import Ask, Question, decide
 
 MATERIAL = {
     "collect",
+    "claim",
     "carry",
     "provide",
     "pack",
@@ -332,6 +334,22 @@ def instruction(t: Task) -> str:
     )
 
 
+def _relief(w: World, n: str) -> list[str]:
+    town = w.people[n].town
+    notes = []
+    if at_service(w, n, "council") and n == mandates.signer(w, town, True):
+        notes.append(
+            "With a deputy here, use ‘reserve AMOUNT relief for NAME’ to allow spending on meals at the stalls until midnight. Use ‘reserve freeze relief’ to withdraw it."
+        )
+        if terms := mandates.meal_budget(w, town):
+            notes.append(f"You authorized {terms.agent} to spend up to {terms.limit} coins today.")
+    if at_service(w, n, "market"):
+        notes.append(
+            "Short of food? Ask for a share with ‘claim 1 food’. Eat it separately with ‘eat 1’."
+        )
+    return notes
+
+
 def notebook(w: World) -> dict[str, list[str]]:
     n = w.player
     p = w.people[n]
@@ -347,6 +365,7 @@ def notebook(w: World) -> dict[str, list[str]]:
             w.workshop.pieces[src].design.describe() for src in w.workshop.learned.get(n, {}).values()
         ],
         "Local marks": making.see(w, n),
+        "Meal relief": _relief(w, n),
         "Belongings": [f"{p.coins} coins", *(f"{q} {k}" for k, q in sorted(p.inventory.items()) if q)],
         "Local routes": directions.describe(w, n),
         "My household": [
@@ -576,14 +595,17 @@ def inquiry(w: World, text: str) -> str:
         return " ".join(notebook(w)["Local conditions"]) or "No current warning has reached you."
     if "who" in lower and ("here" in lower or "near" in lower):
         return ", ".join(nearby(w)) or "You see nobody close enough to speak to."
+    if "relief" in lower:
+        return " ".join(_relief(w, p.name)) or "Ask about meals at the market."
     if "pantry" in lower or "household store" in lower:
         amount = households.pantry_food(w, p.name)
         if amount is None:
             return "You cannot inspect a shared pantry here."
+        table = " You may still ask to eat here with ‘eat 1’ if there is a share at the table."
         if not amount:
-            return "No portions are available to take from the pantry."
+            return "No portions are available to take from the pantry." + table
         quantity = "one portion" if amount == 1 else f"{amount} portions"
-        return f"You may take {quantity} from the pantry. Allow an hour to collect food."
+        return f"You may take {quantity} from the pantry. Allow an hour to collect food." + table
     if re.search(r"\b(?:letters?|post|mail|postage)\b", lower):
         return (
             " ".join(notebook(w)["Letters"][-3:])
@@ -810,6 +832,11 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
             units=int(water_order[1]),
             delivery=Delivery(recipient=k, method="carry"),
         )
+    if authorization := re.fullmatch(r"reserve (\d+) relief for (.+)", low):
+        agent = next((k for k in nearby(w) if k.casefold() == authorization[2]), "")
+        if not agent or not 1 <= int(authorization[1]) <= 10000:
+            raise Invalid("Name a present person and a positive relief budget.")
+        return Task(actor=n, verb="reserve", item="relief", target=agent, units=int(authorization[1]))
     if purchase := re.fullmatch(r"buy (\d+) ([\w -]+?) for ([\w -]+?) up to (\d+) coins?", low):
         units, good, name, max_cost = purchase.groups()
         k = next((other for other in nearby(w) if other.casefold() == name), "")

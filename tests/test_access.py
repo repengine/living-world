@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import serve
 
 from living_world.application.journal import Ledger
 from living_world.domain import accounts
@@ -50,8 +51,11 @@ def test_each_affordable_portion_can_reach_effie(funds: int) -> None:
     for k in ["Effie", "Iona", "Ewan", "Kit"]:
         isolate(w, k)
     accounts.transfer(w, T, "outside", "coins", w.treasury[T] - funds)
+    # Isolate the public purse from the separate offer of surplus meals.
+    w.economy.donate[w.economy.markets[T].delegate] = False
     initial = w.economy.stock[S]["food"]
     before = accounts.totals(w)
+    serve(w, ["Effie"])
     provision.nourish(w, "Effie")
     meal = w.economy.exposures["Effie"]
     assert meal.required == 3 and meal.eaten == funds and meal.missed == 3 - funds
@@ -70,8 +74,11 @@ def test_public_funds_rotate_between_households_instead_of_the_first_claimant(re
     if reverse:
         names.reverse()
     accounts.transfer(w, T, "outside", "coins", w.treasury[T] - 1)
+    # Isolate the public purse from the separate offer of surplus meals.
+    w.economy.donate[w.economy.markets[T].delegate] = False
     for i in (1, 2):
         w.at = i * DAY
+        serve(w, names)
         provision.settle_meals(w, T, names)
         assert sum(w.economy.exposures[n].eaten for n in names) == 1
         if i == 1:
@@ -93,6 +100,8 @@ def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> N
         w.civic.leaders[T] = ""
     elif chair == "player":
         w.player = "Ada"
+    # Isolate the public purse from the separate offer of surplus meals.
+    w.economy.donate[w.economy.markets[T].delegate] = False
     before = w.treasury[T]
     publicworks.upkeep(w, T, disabled, submit=clock.begin)
     assert not w.tasks and w.treasury[T] == before
@@ -102,6 +111,7 @@ def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> N
     assert not w.civic.construction[T]
     clock.advance(w, 2 * H)
     assert w.blocked["road"] == (3 if chair == "present" else 5)
+    serve(w, ["Luz"])
     provision.nourish(w, "Luz")
     assert (w.treasury[T] < before) == (chair == "present")
     assert w.economy.exposures["Luz"].eaten == 3 * int(chair == "present")
@@ -128,6 +138,7 @@ def test_last_portion_is_visible_to_only_the_first_customer(first: str) -> None:
     clock.advance(w, 20 * H)
     assert w.people[first].labor == 0 and w.people[second].labor == 1
     assert w.economy.food_line[T] == w.people[first].claim_order
+    serve(w, names)
     provision.settle_meals(w, T, names)
     a, b = (w.economy.exposures[k] for k in (first, second))
     assert a.access and b.access and a.access.market and b.access.market
@@ -237,7 +248,9 @@ def test_physical_coverage_reuses_the_recipe_and_waits_for_the_miller() -> None:
     assert oven.finish == 8 * H and mill.outputs["flour"] >= oven.inputs["flour"]
     assert a.ready == oven.outputs["food"] and not a.timely
     b = survival.stocktake(w, T, workers, until=9 * H)
-    assert b.timely == a.ready and w.model_dump_json() == before
+    assert not b.timely
+    last = survival.stocktake(w, T, workers, until=9 * H + 15 * 60)
+    assert last.timely == a.ready and w.model_dump_json() == before
     from living_world.domain.state import Task
 
     clock.begin(w, Task(actor="Luz", verb="work", item="grind"))
@@ -290,14 +303,18 @@ def test_a_shift_can_displace_even_an_affordable_collection(late: bool) -> None:
     accounts.transfer(w, "outside", "Ruan", "coins", w.economy.markets[T].prices["boards"] + 2)
     accounts.transfer(w, T, "outside", "coins", w.treasury[T])
     w.economy.donate[w.economy.markets[T].delegate] = False
-    w.at = 22 * H + int(late)
+    # Leave one hour to shop and fifteen minutes to eat. Miss it by one second.
+    latest = DAY - H - 15 * 60
+    w.at = latest - H + int(late)
     clock.begin(w, Task(actor="Ruan", verb="buy", item="boards"))
-    clock.advance(w, 23 * H)
+    clock.advance(w, latest)
     if late:
         assert w.tasks["Ruan"].verb == "buy"
         assert "occupied at collection" in w.economy.access["Ruan"].limits
     else:
         assert w.tasks["Ruan"].verb == "provision"
+        clock.advance(w, DAY - 15 * 60)
+        assert w.tasks["Ruan"].verb == "eat" and not w.economy.eaten.get("Ruan")
     clock.advance(w, DAY)
     record = w.economy.exposures["Ruan"]
     assert record.access and record.access.purchased == record.eaten
@@ -435,6 +452,7 @@ def test_shortage_uses_the_recorded_requirement_and_prior_intake(
 
     monkeypatch.setattr(needs, "requirement", daily_requirement)
     assert needs.need(w, "Luz") == 4 - prior
+    procurement.rounds(w, submit=clock.begin)
     provision.nourish(w, "Luz")
     report = w.economy.exposures["Luz"]
     assert report.required == 4 and report.access and report.access.market

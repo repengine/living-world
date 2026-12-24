@@ -140,9 +140,14 @@ def test_interrupted_long_wait_keeps_goal_and_watch() -> None:
     play.enter(w, "", "Kestrel")
     turn(w, "food", "watch")
     turn(w, "90 days", "wait")
-    assert w.day == 1 and w.waiting == 90 * DAY
-    turn(w, "continue", "wait")
-    assert w.day == 2 and w.waiting == 90 * DAY
+    for day in range(2):
+        if day:
+            turn(w, "continue", "wait")
+        assert w.at == day * DAY + 19 * H and "Before midnight" in w.stop_reason
+        assert w.waiting == 90 * DAY and w.watches == ["food"]
+        turn(w, "continue", "wait")
+        assert w.at == (day + 1) * DAY and w.waiting == 90 * DAY
+        assert "food" in w.stop_reason and w.watches == ["food"]
     turn(w, "clear", "watch")
     start = w.at
     turn(w, "until delivery", "wait")

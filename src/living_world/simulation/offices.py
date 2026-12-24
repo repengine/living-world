@@ -37,6 +37,8 @@ def handover(w: World, town: str, post: str, winner: str, source: int) -> None:
         causes=[source, last],
     )
     if post == "chair":
+        if holder != winner and (terms := w.economy.relief_authority.get(town)):
+            terms.revoked = True
         c.leaders[town] = winner
     else:
         freight.handover(w, town, winner, event)

@@ -2,8 +2,8 @@
 
 from ..domain import Invalid
 from ..domain.accounts import cash
-from ..domain.presence import at_service, capable_adult
-from ..domain.resources import Hiring
+from ..domain.presence import at_service, capable_adult, free_listener
+from ..domain.resources import Allowance
 from ..domain.state import Post, World
 
 
@@ -11,9 +11,9 @@ def signer(w: World, town: str, public: bool) -> str:
     return w.civic.leaders.get(town, "") if public else w.economy.markets[town].delegate
 
 
-def term(w: World, town: str, n: str, days: int) -> Hiring:
+def term(w: World, town: str, n: str, days: int) -> Allowance:
     budget = days * 5 * sum(p.town == town and p.alive and not p.away for p in w.people.values())
-    return Hiring(author=n, expires=w.day + days, limit=budget)
+    return Allowance(author=n, expires=w.day + days, limit=budget)
 
 
 def founding_terms(w: World, town: str, n: str, public: bool = False) -> None:
@@ -70,7 +70,7 @@ def revoke(w: World, town: str, n: str, public: bool = False) -> None:
     )
 
 
-def authority(w: World, town: str, public: bool = False) -> Hiring | None:
+def authority(w: World, town: str, public: bool = False) -> Allowance | None:
     h = w.economy.hiring.get(town if public else town + " market")
     if (
         not h
@@ -117,3 +117,39 @@ def wage(w: World, n: str, skill: str) -> tuple[str, int]:
     if p.age < 18:
         due -= 1
     return payer, due
+
+
+def meals(w: World, town: str, n: str, agent: str, limit: int, *, withdraw: bool = False) -> None:
+    """Offer one named person a spending power. They choose whether to use it."""
+    mandate(w, town, n, True)
+    previous = w.economy.relief_authority.get(town)
+    if withdraw:
+        if not previous or previous.revoked or previous.expires <= w.day:
+            raise Invalid("There is no open relief budget.")
+        previous.revoked = True
+        w.emit(
+            n, "relief terms", f"{n} closed the relief budget.", causes=[previous.signed], public=True
+        )
+        return
+    if not (
+        0 < limit <= cash(w, town) and capable_adult(w, town, agent) and free_listener(w, n, agent)
+    ):
+        raise Invalid("A present eligible deputy and a budget within the available funds are required.")
+    source = w.emit(
+        n,
+        "relief terms",
+        f"{n} authorized {agent} to release up to {limit} public coins for meals until midnight.",
+        audience=[n, agent],
+        changes={"limit": limit},
+        causes=[previous.signed if previous else 0],
+    )
+    w.economy.relief_authority[town] = Allowance(
+        author=n, agent=agent, signed=source, expires=w.day + 1, limit=limit
+    )
+
+
+def meal_budget(w: World, town: str) -> Allowance | None:
+    terms = w.economy.relief_authority.get(town)
+    if terms and terms.author == signer(w, town, True) and not terms.revoked and terms.expires > w.day:
+        return terms
+    return None

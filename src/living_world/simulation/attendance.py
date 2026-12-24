@@ -2,7 +2,7 @@
 
 from ..domain.participation import Attendance, ExpectedDelivery
 from ..domain.presence import asleep, together
-from ..domain.state import Invalid, Stop, Task, World, timestamp
+from ..domain.state import H, Invalid, Stop, Task, World, timestamp
 
 # A hand-to-hand exchange takes this interval, including when it is the
 # final part of a longer collection. The recipient does no production.
@@ -108,6 +108,25 @@ def expected(w: World, n: str) -> dict[str, ExpectedDelivery]:
         for k, due in p.deliveries.items()
         if due.at + HANDOFF > w.at and (due.town, due.site) == (p.town, p.site)
     }
+
+
+def free_until(w: World, n: str, before: int) -> int:
+    """What the person already has reason to expect, including a promised handover."""
+    for appointment in w.revisit:
+        if appointment.actor == n:
+            before = min(before, appointment.due)
+    for order in w.orders:
+        if order.actor == n:
+            before = min(before, order.due)
+    for due in expected(w, n).values():
+        before = min(before, due.at)
+    for request in w.appeals.values():
+        if n not in request.witnesses or n in request.refused:
+            continue
+        if n in request.pledged or n in {request.person, request.peer, request.representative}:
+            if not request.dispatched:
+                before = min(before, request.due - H)
+    return before
 
 
 def announced(w: World, n: str) -> list[str]:

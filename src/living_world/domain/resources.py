@@ -145,8 +145,9 @@ class Home(Record):
     capacity: int = 36
 
 
-class Hiring(Record):
+class Allowance(Record):
     author: str
+    agent: str = ""
     signed: int = 0
     expires: int
     limit: int
@@ -201,7 +202,8 @@ class Market(Record):
     output: dict[str, int] = {}
     needs: dict[str, int] = {}
     capacity: int = 320
-    throughput: int = 0
+    throughput: int = -1
+    meal_offer: int = 0
     food_loss: int = 0
     casualties: int = 0
     fallback: dict[str, int] = {}
@@ -271,6 +273,20 @@ class Settlement(Record):
     coins: int = 0
     redeemed: int = 0
     lapsed: int = 0
+
+
+class Release(Record):
+    """The decision authorizing a pickup and its distinct funding channels."""
+
+    official: str = ""
+    author: str = ""
+    signed: int = 0
+    approved: int = 0
+    public: NonNegativeInt = 0
+    donated: NonNegativeInt = 0
+    donor: str = ""
+    offer: int = 0
+    day: int
 
 
 class Parcel(Record):
@@ -467,7 +483,8 @@ class Load(Record):
 
 class Economy(Record):
     loads: dict[str, Load] = {}
-    hiring: dict[str, Hiring] = {}
+    hiring: dict[str, Allowance] = {}
+    relief_authority: dict[str, Allowance] = {}
     occupied: dict[str, str] = {}
     version: Literal[1] = 1
     stock: dict[str, dict[str, int]] = {}

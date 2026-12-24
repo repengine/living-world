@@ -6,7 +6,7 @@ from ..domain.accounts import available, transfer
 from ..domain.presence import at_service, can_address, together, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import attendance, politics, relationships, water
+from . import attendance, needs, politics, relationships, water
 from .access import responsible
 from .handoffs import acknowledge
 from .proposals import Submit
@@ -421,7 +421,7 @@ def request_help(w: World, *, submit: Submit) -> None:
 
 def _offer(w: World, a: Appeal, k: str) -> tuple[int, int]:
     p = w.people[k]
-    reserve = {"food": 3, "coins": 8}.get(a.item, 0)
+    reserve = {"food": needs.remaining(w, k), "coins": 8}.get(a.item, 0)
     spare = (
         min(
             water.free_jar(w, k) + (water.available(w, p.town) if p.labor and p.health > 15 else 0),

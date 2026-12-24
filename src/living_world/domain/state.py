@@ -22,7 +22,7 @@ from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
 from .recovery import Recovery, Rest
-from .resources import Batch, Consignment, Economy, Parcel, Quote, Settlement, WaterClaim
+from .resources import Batch, Consignment, Economy, Parcel, Quote, Release, Settlement, WaterClaim
 from .ties import Identity, Society
 from .ways import Directions, Move, Party, Permission, Way
 
@@ -331,6 +331,7 @@ class Task(Record):
     move: Move | None = None
     loads: list[Consignment] = []
     parcel: Parcel | None = None
+    release: Release | None = None
     water: WaterClaim | None = None
     quote: Quote | None = None
     commission: WorkOrder | None = None
@@ -392,6 +393,55 @@ class Task(Record):
             or self.obstacle
         ):
             raise Invalid("Only the clock can complete an activity after it falls due.")
+
+    def valid_release(self, serial: int) -> bool:
+        if self.verb != "claim":
+            return self.release is None
+        r = self.release
+        store = self.town + " market"
+        if (
+            not r
+            or not 0 < r.approved < self.cause <= serial
+            or self.item != "food"
+            or self.target
+            or not 1 <= self.units <= 4
+            or r.donated + r.public != self.units
+            or bool(r.donor) != bool(r.donated)
+            or bool(r.offer) != bool(r.donated)
+            or not 0 <= r.offer < r.approved
+            or self.holds.get(store) != {"food": self.units}
+        ):
+            return False
+        q = self.quote
+        if not r.public:
+            return not (q or r.signed or r.author or r.official) and len(self.holds) == 1
+        return bool(
+            q
+            and r.author
+            and r.official
+            and 0 <= r.signed < r.approved
+            and (r.signed or r.author == r.official)
+            and (q.town, q.payer, q.seller, q.buyer) == (self.town, self.town, store, self.actor)
+            and q.item == self.item
+            and q.requested == q.amount == r.public
+            and q.price > 0
+            and len(self.holds) == 2
+            and self.holds.get(self.town) == {"coins": r.public * q.price}
+        )
+
+    def valid_serving(self) -> bool:
+        if self.verb != "eat":
+            return True
+        return bool(
+            1 <= self.units <= 4
+            and self.holds
+            and (not self.proof or self.proof != self.actor and self.proof in self.holds)
+            and self.holds.keys() <= {self.actor, self.proof}
+            and all(
+                k and goods.keys() == {"food"} and goods["food"] > 0 for k, goods in self.holds.items()
+            )
+            and sum(goods["food"] for goods in self.holds.values()) == self.units
+        )
 
     def valid_rest(self, at: int, *, paused: bool = False) -> bool:
         if self.verb != "rest":
@@ -589,7 +639,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 64
+    version: int = 65
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -899,6 +949,8 @@ class World(Record):
                 or not 0 <= t.started <= self.at
                 or t.town != self.people[n].town
                 or not 0 < t.cause <= self.serial
+                or not t.valid_release(self.serial)
+                or not t.valid_serving()
                 or not t.valid_rest(self.at)
                 for n, t in self.tasks.items()
             )
@@ -907,6 +959,8 @@ class World(Record):
                 or not 0 < t.cause <= self.serial
                 or t.due <= 0
                 or t.elapsed < 0
+                or not t.valid_release(self.serial)
+                or not t.valid_serving()
                 or not t.valid_rest(self.at, paused=True)
                 for n, t in self.suspended.items()
             )

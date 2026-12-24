@@ -10,6 +10,7 @@ from ..domain.state import H, Task, World
 from . import (
     attendance,
     carriage,
+    dining,
     errands,
     freight,
     geography,
@@ -17,8 +18,8 @@ from . import (
     occupation,
     parties,
     production,
-    provision,
     relationships,
+    relief,
     replies,
     residence,
     social,
@@ -99,7 +100,7 @@ def resume(w: World, n: str) -> Task:
 def bind(w: World, t: Task) -> int:
     if t.in_return and t.verb != "barter":
         raise Invalid("A counteroffer needs an exchange.")
-    if t.rest is not None or t.roles:
+    if t.rest is not None or t.roles or t.release:
         raise Invalid("The operation determines who can participate.")
     t.town, t.origin = w.people[t.actor].town, w.people[t.actor].site
     _available(w, t)
@@ -185,6 +186,8 @@ def _terms(w: World, t: Task) -> int:
         t.item = job.skill
     from . import procurement
 
+    if t.verb == "claim":
+        return relief.bind(w, t)
     if t.verb in procurement.ORDERS:
         return procurement.bind(w, t)
     if t.verb in {"fetch", "carry"}:
@@ -201,8 +204,7 @@ def _terms(w: World, t: Task) -> int:
         t.effort = 1
 
     if t.verb == "eat":
-        provision.portions(w, n, t.units, t.item)
-        t.holds = {n: {"food": t.units}}
+        dining.bind(w, t)
     if t.verb == "drink":
         from .sources import reserve_drink
 
@@ -403,7 +405,7 @@ def validate(w: World, t: Task) -> None:
 
         desk(w, t)
     if t.verb == "eat":
-        provision.portions(w, t.actor, t.units, t.item)
+        dining.validate(w, t)
     if t.verb == "drink":
         from .sources import reserve_drink
 
@@ -431,6 +433,8 @@ def validate(w: World, t: Task) -> None:
         exchange.appointment(w, t)
     from . import procurement
 
+    if t.verb == "claim":
+        relief.validate(w, t)
     if t.verb in procurement.ORDERS:
         procurement.validate(w, t)
     if t.verb == "prepare":

@@ -191,7 +191,7 @@ def reconsider(w: World, *, submit: Submit) -> None:
                 contributions.consider(w, n, arrival=w.cause, submit=submit)
             elif q.topic == "drink":
                 queues.setdefault(town, {})[n] = w.cause
-            elif n == k and can_work(w, n) and (w.day + 1) * DAY - w.at >= H:
+            elif n == k and can_work(w, n) and w.at % DAY <= timing.LAST_SHOP:
                 if at_service(w, n, "market"):
                     if task := procurement.personal(w, n, short, False):
                         task.decision = w.cause
