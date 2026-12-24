@@ -296,6 +296,32 @@ def check_economy(w: World) -> None:
     accounts.verify(w)
     verify_water(w)
     e = w.economy
+    c = w.civic
+    if (
+        len({(r.town, r.name) for r in c.posts}) != len(c.posts)
+        or len({(r.town, r.skill) for r in c.posts}) != len(c.posts)
+        or any(
+            r.town not in w.towns
+            or not r.name
+            or not r.skill
+            or len(r.members) > r.capacity
+            or any(
+                n not in w.people or not w.people[n].alive or src < 0 or src > w.serial
+                for n, src in r.members.items()
+            )
+            for r in c.posts
+        )
+        or any(
+            n != proposal.applicant
+            or n not in w.people
+            or proposal.recipient not in w.people
+            or not 0 < proposal.event <= w.serial
+            or proposal.town not in w.towns
+            or proposal.expiry <= w.at
+            for n, proposal in c.applications.items()
+        )
+    ):
+        raise Invalid("Invalid staffing authority")
     if e.land.keys() != set(w.towns) or e.markets.keys() != set(w.towns):
         raise Invalid("Missing regional resources")
     for town, land in e.land.items():

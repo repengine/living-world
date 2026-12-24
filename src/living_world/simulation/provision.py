@@ -57,12 +57,12 @@ def wage(w: World, n: str, skill: str) -> tuple[str, int]:
     p = w.people[n]
     town = p.town
     key = town + " market"
-    payer = town if skill == "guard" else key
-    due = (
-        4
-        if skill == "guard"
-        else 3 + int(p.skills.get(skill, 0) > 0) + int(p.skills.get(skill, 0) >= 3)
-    )
+    from .staffing import position
+
+    if role := position(w, town, skill):
+        return (town if role.public else key), role.wage
+    payer = key
+    due = 3 + int(p.skills.get(skill, 0) > 0) + int(p.skills.get(skill, 0) >= 3)
     # As the local purse runs low the merchant offers a smaller wage. A day of work
     # already promised is still paid or carried in arrears.
     if skill in {"service", "haul", "trade"}:
@@ -111,6 +111,9 @@ def output(
     increase(e.wages, n, paid)
     e.days_worked[n] = w.day
     increase(e.task_log.setdefault(n, {}), skill, 1)
+    from .staffing import establish
+
+    establish(w, n, skill, p.routine.outcome)
     if (
         not routine
         or n == w.player

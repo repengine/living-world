@@ -679,6 +679,9 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     for bid in w.society.offers:
         if n in (bid.actor, bid.target):
             settle(w, bid)
+    from .staffing import release
+
+    release(w, n)
     _estate(w, n, event, kin)
     for table in (w.travel, w.destinations, w.departed, w.company, w.suspended):
         table.pop(n, None)

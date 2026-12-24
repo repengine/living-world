@@ -18,6 +18,7 @@ from . import (
     politics,
     production,
     social,
+    staffing,
     water,
     ways,
 )
@@ -357,6 +358,15 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Memories": p.record + [m.text for m in p.milestones[-8:]],
         "Records": list(p.readings.values()),
         "Personal aims": [p.goal],
+        "Staffing": [
+            f"The {post.name} pays {post.wage} per shift. It requires {post.skill} at level {post.minimum}."
+            for post in staffing.board(w, n)
+        ]
+        + [
+            f"{a.applicant} applied for {a.role}. The papers expire at {timestamp(a.expiry)}."
+            for a in w.civic.applications.values()
+            if a.applicant == n or a.recipient == n and together(w, n, a.applicant) and p.town == a.town
+        ],
         "Inheritance claims": [
             f"You can contest {k}’s estate before {timestamp((w.society.probate[k].at + 31) * DAY)}."
             for k in claims(w, n)
@@ -403,6 +413,16 @@ def suggestions(w: World) -> list[str]:
     out = []
     if n in w.suspended:
         out.extend(["resume", "cancel"])
+    if n in w.civic.applications:
+        out.append("withdrawal")
+    for form in w.civic.applications.values():
+        if form.recipient == n and together(w, n, form.applicant) and form.town == p.town:
+            out.extend(["appoint " + form.applicant, "reject " + form.applicant])
+    for post in staffing.board(w, n):
+        out.append("apply " + post.name)
+    for post in w.civic.posts:
+        if n in post.members and post.town == p.town:
+            out.append("quit " + post.name)
     if custody.ready(w, n):
         out.append("collect")
     out.extend("contest " + k for k in claims(w, n))
@@ -713,7 +733,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         "request",
         "refuse",
         "answer",
-    } | MATERIAL | social.VERBS | politics.VERBS | {"move", "rest", "travel"}:
+    } | MATERIAL | social.VERBS | politics.VERBS | staffing.VERBS | {"move", "rest", "travel"}:
         if not w.local or not interpret:
             raise Invalid(
                 "Please describe the intended work, recipient or destination more specifically."
@@ -800,6 +820,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         "provide",
         "pack",
         "redeem",
+        "appoint",
+        "reject",
         "explain",
         "delay",
         "petition",

@@ -229,6 +229,9 @@ def resume(w: World, n: str) -> Task:
 # Time for the operation, independent of the caller. Batches, routes and
 # projects quote their own durations below. Unrecognized operations fail closed.
 MINUTES = {
+    "apply": 5,
+    "appoint": 2,
+    "reject": 2,
     "inspect": 15,
     "repay": 1,
     "give": 1,
@@ -301,6 +304,8 @@ POSTURES = {
     "pursue",
 }
 DECLARATIONS = POSTURES | {
+    "withdrawal",
+    "quit",
     "host",
     "accept",
     "decline",
@@ -361,6 +366,10 @@ def _terms(w: World, t: Task) -> int:
     from .politics import procedure
 
     procedure(w, t, starting=True)
+    from . import staffing
+
+    if t.verb in staffing.PAPERS:
+        staffing.check(w, t, starting=True)
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
     if t.verb == "collect":
@@ -596,7 +605,7 @@ def _terms(w: World, t: Task) -> int:
     if t.verb in {"employment", "prepare"} and t.batch:
         return t.batch.hours * H
     if t.verb == "work":
-        skill = t.item or production.trade(p.work)
+        skill = t.item or production.intention(p)
         t.item = skill
         field = t.target
     if skill:
@@ -628,6 +637,12 @@ def validate(w: World, t: Task) -> None:
     from .politics import procedure
 
     procedure(w, t)
+    from . import staffing
+
+    if t.verb in staffing.PAPERS:
+        staffing.check(w, t)
+    if t.verb == "work" and t.batch and not staffing.authorized(w, t.actor, t.item):
+        raise Invalid("This post is no longer held.")
     if t.verb == "collect":
         from .custody import check
 

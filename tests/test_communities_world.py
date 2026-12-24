@@ -74,9 +74,11 @@ def test_replay_controls_parent_and_pause(tmp_path: Path) -> None:
 
 def test_crash_retry_never_repeats_recorded_reply(tmp_path: Path) -> None:
     calls: list[str] = []
+    requests: list[Question] = []
 
     def offline(q: Question) -> Receipt:
         calls.append(q.key())
+        requests.append(q)
         if len(calls) == 2:
             raise Unavailable("lost")
         return response(q)
@@ -95,6 +97,7 @@ def test_crash_retry_never_repeats_recorded_reply(tmp_path: Path) -> None:
     rev, w = a.run("a", None)
     assert calls.count(calls[0]) == 1 and calls[1] == calls[2] and w.day == 3
     assert a.usage("a")["calls"] == len(calls) - 1 and Ledger(tmp_path).replay("a") == rev
+    prior = len(requests)
     _, entered = a.enter("a", "b", "Ewan")
     assert entered.tasks["Ewan"].verb == "nominate"
     with pytest.raises(Invalid, match="Interrupt"):
@@ -108,7 +111,17 @@ def test_crash_retry_never_repeats_recorded_reply(tmp_path: Path) -> None:
     ]:
         a.run("b", Command(kind=kind, text=text, target=target))
     assert a.history("b")[-1].kind == "clarification" and a.replay("b") == 5
-    assert a.usage("b")["input_tokens"] == 21
+    branch_requests = requests[prior:]
+    assert [q.role for q in branch_requests if q.role != "judgment"] == [
+        "speech",
+        "speech",
+        "interpret",
+    ]
+    assert a.usage("b")["calls"] == len(branch_requests)
+    assert a.usage("b")["input_tokens"] == sum(response(q).sample.input_tokens for q in branch_requests)
+    assert a.usage("b")["output_tokens"] == sum(
+        response(q).sample.output_tokens for q in branch_requests
+    )
 
 
 def test_invalid_receipts_and_disclosure(tmp_path: Path) -> None:

@@ -927,3 +927,22 @@ day unless blocked. An early return occupies its own hour. This tests
 transport boundaries, not a developed life outside the map. The choice
 to collect and the physical organization of public stores need more
 evidence as residence and opportunities develop.
+
+### Phase 3 — An application creates no wage
+
+From `606299c`, rules 20. The rules 19 full check had 646 passes and
+one failure at 95.34% coverage. Its stub expected exactly three prompts
+in a branch. New testimony decisions brought that to five. The regression
+now records each prompt, verifies both speech calls and interpretation,
+checks the billed input and output against the actual replies and still
+requires offline replay and no double charge for retry. No live model.
+
+145 focused offline tests passed with strict mypy. In seed 42 the same
+interest in guard work led to an application when a post was funded
+and open. A negative view held by the official produced rejection.
+After appointment the novice chose a better-ranked farm shift. With
+prior training the applicant chose the watch and was paid on completion.
+The market control changes the skill, payer, minimum qualification,
+official and wage. It uses a player response and checks later restricted
+production. This covers the execution boundary. Broader personal discovery,
+election procedure and the downstream effects of service still need work.

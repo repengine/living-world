@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import ambitions, freight, politics
+from . import ambitions, freight, politics, production, staffing
 from .decisions import Ask, Question, comparison, decide
 from .production import TRIALS, trade
 
@@ -96,7 +96,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
             res["seek command of the boat"] = 55 + p.traits.get("ambition", 50) // 4
     if needs["security"] and p.debts and p.coins > 5:
         res["repay a creditor"] = p.traits.get("honesty", 50) + p.coins // 3
-    if p.arrears >= 15 and p.work in politics.GUARDS:
+    if p.arrears >= 15 and staffing.member(w, n, "guard"):
         res["seek civilian work"] = (
             p.arrears + p.traits.get("independence", 50) - p.traits.get("loyalty", 50) // 2
         )
@@ -139,21 +139,20 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         res["file the land claim" if "pasture" in p.known_docs else "inspect the survey"] = 70
     if p.age >= 55 and any(k not in p.losses for k in p.known_children) and not p.will:
         res["arrange an inheritance"] = 40 + p.age // 2
-    if (
-        p.age < 30
-        and p.arrears == 0
-        and p.work not in politics.GUARDS
-        and (
-            "soldier" in p.goal
-            or "guard" in p.goal
-            or (p.traits.get("ambition", 50) >= 87 and p.coins < 8)
-        )
-    ):
-        res["seek a guard post"] = p.traits.get("risk", 50) + 10
-    if p.age <= 60 and p.skills and p.arrears == 0:
-        best = max(p.skills, key=p.skills.__getitem__)
-        if best != trade(p.work) and p.skills[best] > p.skills.get(trade(p.work), 0) + 1:
-            res["use my strongest trade"] = 40 + needs["autonomy"]
+    if p.age >= 18 and not p.arrears:
+        for post in staffing.board(w, n):
+            if (
+                post.skill in p.goal
+                or post.name in p.goal
+                or (p.traits.get("ambition", 50) >= 87 and p.coins < 8)
+            ):
+                res["apply for " + post.name] = p.traits.get("risk", 50) + post.wage * 2
+        if skill := strongest(w, n):
+            if (
+                skill != production.intention(p)
+                and p.skills[skill] > p.skills.get(production.intention(p), 0) + 1
+            ):
+                res["use my strongest trade"] = 40 + needs["autonomy"]
     if p.age >= 18 and p.coins >= 35 and needs["belonging"] > 50:
         res["support a common table"] = p.traits.get("empathy", 50)
     return {
@@ -161,6 +160,19 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         for k, v in res.items()
         if not (reason := evidence(w, n, k)) or p.considered.get(k) != reason
     }
+
+
+def strongest(w: World, n: str) -> str:
+    p = w.people[n]
+    return max(
+        (
+            skill
+            for skill in p.skills
+            if skill in production.TASKS and skill != "home" and staffing.authorized(w, n, skill)
+        ),
+        key=p.skills.__getitem__,
+        default="",
+    )
 
 
 def implement(w: World, n: str, choice: str) -> str:
@@ -257,28 +269,26 @@ def implement(w: World, n: str, choice: str) -> str:
         schedule("petition", subject, w.civic.leaders[p.town])
     elif choice == "support a common table":
         schedule("donate", units=3)
-    elif choice != "keep my present routine":
-        job = "porter"
-        if choice == "seek a guard post":
-            if w.treasury[p.town] < 60:
-                return "There is no funded post."
-            job = "guard"
-        elif choice == "use my strongest trade":
-            from .production import JOBS
-
-            skill = max(p.skills, key=p.skills.__getitem__)
-            job = next(
-                (k for k, v in JOBS.items() if v == skill and k not in {"skipper", "captain"}),
-                "laborer",
-            )
-        p.prior_work, p.work = p.work, job
-        w.emit(
+    elif choice.startswith("apply for "):
+        schedule("apply", choice.removeprefix("apply for "))
+    elif choice == "seek civilian work":
+        role = staffing.position(w, p.town, "guard")
+        if not role or n not in role.members:
+            return "There is no such post to leave."
+        schedule("quit", role.name)
+    elif choice == "use my strongest trade":
+        skill = strongest(w, n)
+        if not skill:
+            return "I have no eligible practice to pursue."
+        p.preferred_trade = skill
+        p.preference_source = w.emit(
             n,
-            "livelihood",
-            f"{n} left work as a {p.prior_work} to be a {job}.",
-            public=True,
-            causes=list(p.learned_from.values())[-1:],
+            "work preference",
+            f"{n} wants to seek work in {skill}.",
+            causes=[source, p.learned_from.get(skill, 0)],
         )
+    elif choice != "keep my present routine":
+        return "I have no method for that intention."
     return ""
 
 
@@ -420,6 +430,8 @@ def review(w: World, n: str, ask: Ask) -> None:
     w.cause = src
     try:
         f.obstacle = implement(w, n, choice)
+        if not f.obstacle and choice.startswith("apply for "):
+            p.considered[choice] = evidence(w, n, choice)
     except Invalid as exc:
         f.obstacle = str(exc)
     finally:
@@ -525,7 +537,18 @@ def evidence(w: World, n: str, choice: str) -> str:
     if choice in {"file the land claim", "inspect the survey"}:
         field = w.economy.fields["old pasture"]
         return str((p.town, field.owner, p.readings.get("pasture"), w.civic.leaders[p.town]))
-    if choice in {"seek a guard post", "seek civilian work", "use my strongest trade"}:
+    if choice.startswith("apply for "):
+        role = staffing.name(w, p.town, choice.removeprefix("apply for "))
+        return str(
+            (
+                staffing.terms(role),
+                len(role.members),
+                p.skills.get(role.skill),
+                p.coins < 8,
+                w.civic.leaders[p.town] if role.public else w.economy.markets[p.town].delegate,
+            )
+        )
+    if choice in {"seek civilian work", "use my strongest trade"}:
         return str(
             (
                 p.work,

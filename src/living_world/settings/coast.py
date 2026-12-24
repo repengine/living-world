@@ -2,7 +2,7 @@
 
 from ..domain import ROOT, Rules
 from ..domain.development import Development
-from ..domain.state import DATA, TOWNS, Person, World
+from ..domain.state import DATA, TOWNS, Person, Post, World
 from ..domain.traits import Aptitude, Traits
 from ..domain.ways import Way
 
@@ -82,6 +82,11 @@ def founding(seed: int = 42, both: bool = True) -> World:
                     record=[f"My recollection · {background}"],
                 )
             )
+    for town,capacity in zip(towns,(1,8),strict=False):
+        w.civic.posts.append(Post(
+            town=town,name="watch",skill="guard",public=True,wage=4,capacity=capacity,
+            members={n:0 for n,p in w.people.items() if p.town==town and n in {"Maud","Piers","Levin","Wren","Gret","Nico","Jori"}}
+        ))
     return w
 
 

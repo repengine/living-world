@@ -8,6 +8,8 @@ Choose an adult with time, supplies and a suitable local partner where needed. A
 
 | Example action | Consequence to look for |
 | --- | --- |
+| `apply watch`, `withdrawal`, `quit watch` | File at the council, withdraw a pending application or leave a post. A vacancy needs a funded mandate. The two-day application can lapse. |
+| `appoint Ari`, `reject Ari` | As the authorized recipient, return an answer to the applicant. An appointment pays only for actual shifts. |
 | `buy 3 grain`, `buy 1 fuel`, `work hearth` | Use water and fuel to cook privately. Earlier steps can fill only part of an order. |
 | `work gather`, `work fish`, `work chop` | Draw on local stocks. A storm rules out fishing. Untrained people can work at a disadvantage. |
 | `store 2 food`, `retrieve 1 food` | Check pooled pantry access, delegated authority and the protected reserve. |

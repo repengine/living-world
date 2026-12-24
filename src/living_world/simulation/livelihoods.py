@@ -92,7 +92,13 @@ def authority(w: World, town: str, public: bool = False) -> Hiring | None:
 
 def offer(w: World, b: Batch) -> bool:
     """A quote carries the actual payer and signer until this shift ends."""
-    if w.economy.days_worked.get(b.worker) == w.day or b.account != b.town + " market":
+    from .staffing import authorized
+
+    if (
+        not authorized(w, b.worker, b.skill)
+        or w.economy.days_worked.get(b.worker) == w.day
+        or b.account != b.town + " market"
+    ):
         return False
     payer, wage = provision.wage(w, b.worker, b.skill)
     willing = authority(w, b.town, payer == b.town)
@@ -319,7 +325,7 @@ def arrange_repair(w: World, n: str) -> bool:
 def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[str, tuple[int, str]]:
     """Only a worker's own means, household and the public notice affect their ranking."""
     p = w.people[n]
-    role = production.trade(p.work)
+    role = production.intention(p)
     t = p.traits
     skill = p.skills.get(role, 0)
     income = 12 * int(p.coins < 9) + min(24, 4 * p.hunger)
@@ -332,9 +338,12 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
             20 + income + min(35, p.arrears),
             "secure a meal before risking another unpaid shift",
         )
+    from .staffing import authorized
+
     public_role = provision.wage(w, n, role)[0] == p.town
     if (
-        authority(w, p.town, public_role)
+        authorized(w, n, role)
+        and authority(w, p.town, public_role)
         and regular(w, p.town, role, view)
         and (role != "guard" or p.arrears <= 10 or p.inventory.get("food", 0) >= 4)
     ):
@@ -351,7 +360,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
         )
     for job in board:
         k = job.skill
-        if k in results:
+        if k in results or not authorized(w, n, k):
             continue
         ability = p.skills.get(k, 0) * 6 + p.aptitude.get(k, 50) // 10
         affinity = t.get("empathy", 50) // 6 + t.get("curiosity", 50) // 8
@@ -369,7 +378,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
     r = p.routine
     scores = alternatives(w, n, board, view)
     ranked = sorted(scores, key=lambda k: -scores[k][0])
-    role = production.trade(p.work)
+    role = production.intention(p)
     shift: Batch | None = None
     # Local deliberation is for a consequential conflict, never an automatic response to a shortage.
     crisis = p.arrears >= 15 and (p.hunger or p.coins < 3)

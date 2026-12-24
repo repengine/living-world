@@ -7,7 +7,6 @@ from ..domain.presence import at_service, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
 from . import freight
-from .conflict import GUARDS as GUARDS
 from .conflict import begin as begin
 from .conflict import combat as combat
 from .conflict import corps, incident

@@ -268,7 +268,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
 
 def work_account(w: World, n: str, skill: str) -> str:
     p = w.people[n]
-    if skill == trade(p.work) and w.economy.days_worked.get(n) != w.day:
+    if skill == production.intention(p) and w.economy.days_worked.get(n) != w.day:
         return p.town + " market"
     return n
 
@@ -304,7 +304,7 @@ def perform(
     if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")
     if verb == "work":
-        skill = item or trade(p.work)
+        skill = item or production.intention(p)
         if skill not in production.TASKS or units != 1:
             raise Invalid("Choose a single familiar kind of work")
         if (batch.account if batch else work_account(w, n, skill)) != n:

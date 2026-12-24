@@ -157,3 +157,12 @@ end of preparation. Returning early requires the last hour of the
 passage or the time still left, whichever is shorter. The outside route
 must be open for arrival. During absence the world makes no assertion
 about personal experience beyond this region.
+
+Where a position has restricted access, an application takes five
+minutes at the hiring office. The official answers in two minutes.
+The applicant can withdraw, leave, or change their circumstances.
+The official's mandate, applicant's qualifications, funding, vacancy
+and exact offer must still hold when the appointment is delivered.
+A personal preference does not confer a post. A post does not perform
+a shift. Production checks membership while offering and carrying out
+the work. An occupation change through this path follows performance.

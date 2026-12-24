@@ -186,7 +186,9 @@ def test_project_limits_and_blocked_plans() -> None:
     p = w.people["Nico"]
     p.arrears = 70
     plans.review(w, "Nico", disabled)
-    assert p.work == "porter"
+    from living_world.simulation import staffing
+
+    assert not staffing.member(w, "Nico", "guard") and p.work != "porter"
     p = w.people["Ari"]
     p.skills["forge"] = 9
     p.goal = "guard"
@@ -195,20 +197,22 @@ def test_project_limits_and_blocked_plans() -> None:
     clock.block(w, "road", 10)
     opts = plans.alternatives(w, "Ari")
     assert {
-        "seek a guard post",
+        "apply for watch",
         "use my strongest trade",
         "petition for relief",
         "petition for road repairs",
     } <= opts.keys()
-    for option in ("use my strongest trade", "seek a guard post", "support a common table"):
+    for option in ("use my strongest trade", "apply for watch", "support a common table"):
         plans.implement(w, "Ari", option)
         if "Ari" in w.tasks:
             clock.advance(w, w.tasks["Ari"].due)
     w.treasury["Alderwick"] = 0
-    assert plans.implement(w, "Ari", "seek a guard post")
+    with pytest.raises(Invalid, match="funded"):
+        plans.implement(w, "Ari", "apply for watch")
     w.people["Ewan"].town = "Alderwick"
     assert plans.implement(w, "Ewan", "repay a creditor")
-    w.blocked.clear()
+    # The isolated date jumps below must not skip a pending employment response.
+    w = opening()
     w.people["Giles"].town = "Greyhaven"
     for t in (1, 8, 15, 22):
         w.at = t * DAY
@@ -216,6 +220,7 @@ def test_project_limits_and_blocked_plans() -> None:
     f = w.people["Giles"].focus
     assert f and f.status == "dormant" and f.attempts == 3
     w.people["Ari"].inventory["food"] = 0
+    w.people["Ari"].hunger = 4
     appeals.request_help(w)
     assert "Ari" not in w.appeals
     clock.advance(w, w.tasks["Ari"].due)

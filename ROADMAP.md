@@ -62,6 +62,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Bind the person, payer, price, goods, destination and departure capacity of a consignment. Recheck approvals, interrupted dispatch, in-transit goods and exact arrival across midnight.
 - [x] Time local requests, explanations, recalls and support. Check the decision, deadline and receipt separately from the tally and recorded remedy.
 - [x] Keep held goods at the site of delivery. Exercise elapsed collection, renewed custody after death, a full interval away and a blocked return.
+- [x] Separate applications, authorized appointments and performance. Test a market post, a council post and a resident who takes other work after acceptance.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

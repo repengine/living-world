@@ -23,6 +23,7 @@ from . import (
     reflection,
     shelter,
     social,
+    staffing,
     survival,
     water,
     ways,
@@ -72,6 +73,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
+    if t.verb in staffing.VERBS:
+        staffing.deliver(w, t, ask)
+        return
     if t.verb == "collect":
         from .custody import deliver as collect
 
@@ -520,6 +524,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *debt_times,
                 *(a.due for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
+                *(min(a.expiry, a.reconsider) for a in c.applications.values()),
                 *(o.due for o in c.orders),
                 *(politics.closing(o) for o in c.orders if w.at < politics.closing(o)),
                 *(a.due for a in w.appeals.values()),
@@ -561,6 +566,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 and w.tasks[n].verb not in {"attend", "confrontation"}
             ):
                 _execute(w, w.tasks.pop(n), ask)
+        if c.applications:
+            staffing.reviews(w, ask)
         if at != midnight:
             kin.returns(w)
         if w.economy.loan_due and at in debt_times:

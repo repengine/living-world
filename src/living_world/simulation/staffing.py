@@ -1,0 +1,284 @@
+"""Applications are proposals. Only the holder of a valid mandate can confer a post."""
+
+from __future__ import annotations
+
+from ..domain import Invalid, content_digest
+from ..domain.accounts import cash
+from ..domain.presence import at_service, together
+from ..domain.state import DAY, Application, H, Post, Task, World
+from .decisions import Ask, weigh
+
+PAPERS = {"apply", "appoint", "reject"}
+VERBS = PAPERS | {"withdrawal", "quit"}
+
+
+def position(w: World, town: str, skill: str) -> Post | None:
+    return next((r for r in w.civic.posts if r.town == town and r.skill == skill), None)
+
+
+def member(w: World, n: str, skill: str) -> bool:
+    r = position(w, w.people[n].town, skill)
+    return bool(r and n in r.members)
+
+
+def authorized(w: World, n: str, skill: str) -> bool:
+    post = position(w, w.people[n].town, skill)
+    return post is None or n in post.members
+
+
+def terms(r: Post) -> str:
+    return content_digest(r.model_dump(exclude={"members"}))
+
+
+def service(r: Post) -> str:
+    return "council" if r.public else "market"
+
+
+def opening(w: World, n: str, r: Post) -> tuple[str, int]:
+    """Vacancies have a finite payroll, an accountable recipient and stated terms."""
+    from .freight import present
+    from .livelihoods import authority
+
+    payroll = authority(w, r.town, r.public)
+    key = r.town if r.public else r.town + " market"
+    if not payroll or payroll.limit - payroll.committed < r.wage or cash(w, key) < r.wage:
+        raise Invalid("There is no funded post.")
+    if len(r.members) >= r.capacity or n in r.members:
+        raise Invalid("There is no vacant position.")
+    if not present(w, r.town, n) or w.people[n].skills.get(r.skill, 0) < r.minimum:
+        raise Invalid("The posted requirements are not met.")
+    if n == payroll.author:
+        raise Invalid("An official cannot appoint themselves.")
+    return payroll.author, payroll.signed
+
+
+def board(w: World, n: str) -> list[Post]:
+    if n in w.civic.applications:
+        return []
+    visible = []
+    for r in w.civic.posts:
+        if w.people[n].town != r.town or not at_service(w, n, service(r)):
+            continue
+        try:
+            opening(w, n, r)
+        except Invalid:
+            continue
+        visible.append(r)
+    return visible
+
+
+def name(w: World, town: str, label: str) -> Post:
+    r = next((r for r in w.civic.posts if r.town == town and r.name == label), None)
+    if not r:
+        raise Invalid("Name a posted position here.")
+    return r
+
+
+def application(w: World, t: Task) -> Application:
+    a = w.civic.applications.get(t.target)
+    if not a or t.actor != a.recipient or a.expiry <= w.at or t.agreement and a.event != t.agreement:
+        raise Invalid("No current application addressed to you.")
+    return a
+
+
+def check(w: World, t: Task, *, starting: bool = False) -> None:
+    """A stale signature, changed terms or changed office requires a fresh application."""
+    from .livelihoods import signer
+
+    n = t.actor
+    town = w.people[n].town
+    if t.verb == "apply":
+        r = name(w, town, t.item)
+        author, signature = opening(w, n, r)
+        if n in w.civic.applications:
+            raise Invalid("Withdraw the earlier application first.")
+        if starting:
+            t.target = author
+            t.proof = terms(r)
+            t.agreement = signature
+        elif (t.proof, t.target, t.agreement) != (terms(r), author, signature):
+            raise Invalid("The posting changed before filing.")
+    else:
+        a = application(w, t)
+        r = name(w, town, a.role)
+        if a.town != town or signer(w, town, r.public) != n:
+            raise Invalid("The application belongs to a different office.")
+        if t.verb == "appoint":
+            author, signature = opening(w, t.target, r)
+            if (terms(r), author, signature) != (a.terms, n, a.authority):
+                raise Invalid("The posting changed. A new application is required.")
+        if starting:
+            t.agreement = a.event
+            t.item = r.name
+    if not at_service(w, n, service(r)):
+        raise Invalid("Bring the papers to the hiring office.")
+
+
+def consider(w: World, a: Application, ask: Ask) -> None:
+    from .clock import begin
+    from .livelihoods import signer
+
+    n, k = a.recipient, a.applicant
+    r = name(w, a.town, a.role)
+    if (
+        n == w.player
+        or n in w.tasks
+        or n in w.suspended
+        or n in w.civic.imprisoned
+        or not at_service(w, n, service(r))
+        or signer(w, a.town, r.public) != n
+    ):
+        return
+    if not together(w, n, k) or k in w.civic.imprisoned:
+        return
+    try:
+        check(w, Task(actor=n, verb="appoint", target=k))
+    except Invalid:
+        return
+    official = w.people[n]
+    regard = official.reputation.get(k, 0)
+    b = official.bonds.get(k)
+    if b:
+        regard += b.trust - b.resentment
+    cause = f"{k} has applied to the {r.name}. The post pays {r.wage} per shift and requires {r.skill}. They report experience at level {a.experience}. "
+    cause += "I have doubts about them." if regard < 0 else "I have no outstanding objection."
+    decision, src = weigh(
+        w,
+        n,
+        cause,
+        {
+            "reject": 45,
+            "appoint": 35 + official.traits.get("diligence", 50) // 4 + regard + 5 * a.experience,
+        },
+        ask,
+        kind="recruitment decision",
+        causes=(a.event, a.authority),
+    )
+    begin(w, Task(actor=n, verb=decision, target=k, decision=src, agreement=a.event))
+
+
+def update(w: World, n: str, source: int, why: str) -> None:
+    p = w.people[n]
+    if p.focus:
+        p.focus.next_review = w.day + 1
+        p.focus.obstacle = why
+    if why:
+        from ..domain.ties import remember
+
+        remember(p, w.at, source, "employment response", why)
+
+
+def deliver(w: World, t: Task, ask: Ask) -> None:
+    n = t.actor
+    p = w.people[n]
+    if t.verb == "withdrawal":
+        if n not in w.civic.applications:
+            raise Invalid("No outstanding application.")
+        a = w.civic.applications.pop(n)
+        w.emit(n, "withdrawal", f"{n} withdrew the application for {a.role}.", causes=[a.event])
+        return
+    if t.verb == "quit":
+        r = name(w, p.town, t.item)
+        if n not in r.members:
+            raise Invalid("You do not hold that position.")
+        old = r.members.pop(n)
+        from .production import trade
+
+        if p.preferred_trade == r.skill:
+            p.preferred_trade = ""
+        if trade(p.work) == r.skill:
+            p.work, p.prior_work = p.prior_work or "job seeker", p.work
+        p.preference_source = w.emit(
+            n, "resignation", f"{n} left the {r.name}.", public=True, causes=[old]
+        )
+        return
+    if t.verb == "apply":
+        r = name(w, p.town, t.item)
+        due = w.at + 2 * DAY
+        src = w.emit(
+            n,
+            "application",
+            f"{n} applied to the {r.name} for {r.wage} coins per completed shift.",
+            audience=[n, t.target] if together(w, n, t.target) else [n],
+            causes=[t.agreement],
+            until=due,
+            urgent=t.target == w.player,
+        )
+        a = Application(
+            applicant=n,
+            town=p.town,
+            role=r.name,
+            recipient=t.target,
+            event=src,
+            authority=t.agreement,
+            terms=t.proof,
+            experience=p.skills.get(r.skill, 0),
+            expiry=due,
+            reconsider=w.at + H,
+        )
+        w.civic.applications[n] = a
+        consider(w, a, ask)
+        return
+    a = application(w, t)
+    k = a.applicant
+    r = name(w, a.town, a.role)
+    if not together(w, n, k) or k in w.civic.imprisoned:
+        raise Invalid("The applicant is no longer here to hear the answer.")
+    if t.verb == "appoint":
+        result = w.emit(
+            n,
+            "appointment",
+            f"{n} appointed {k} to the {r.name} at {r.wage} per completed shift.",
+            public=True,
+            urgent=k == w.player,
+            causes=[a.event, t.decision],
+        )
+        r.members[k] = result
+        w.people[k].preferred_trade = r.skill
+        w.people[k].preference_source = result
+        update(w, k, result, "")
+    else:
+        reason = f"{n} declined {k}'s application for {r.name}."
+        result = w.emit(
+            n,
+            "application refused",
+            reason,
+            audience=[n, k],
+            causes=[a.event, t.decision],
+            urgent=k == w.player,
+        )
+        update(w, k, result, reason)
+    del w.civic.applications[k]
+
+
+def reviews(w: World, ask: Ask) -> None:
+    for n, a in list(w.civic.applications.items()):
+        if a.expiry <= w.at:
+            del w.civic.applications[n]
+            reason = f"{n}'s application for {a.role} lapsed without an appointment."
+            src = w.emit(n, "application lapsed", reason, causes=[a.event])
+            update(w, n, src, reason)
+        elif a.reconsider <= w.at:
+            a.reconsider = w.at + H
+            consider(w, a, ask)
+
+
+def release(w: World, n: str) -> None:
+    for r in w.civic.posts:
+        r.members.pop(n, None)
+    w.civic.applications.pop(n, None)
+
+
+def establish(w: World, n: str, skill: str, source: int) -> None:
+    from .production import trade
+
+    p = w.people[n]
+    if p.preferred_trade == skill and p.preference_source and skill != trade(p.work):
+        p.prior_work, p.work = p.work, skill
+        w.emit(
+            n,
+            "livelihood",
+            f"{n} began working in {skill}.",
+            causes=[p.preference_source, source],
+            public=True,
+        )

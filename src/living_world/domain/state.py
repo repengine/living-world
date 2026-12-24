@@ -124,6 +124,8 @@ class Person(Identity):
     home: str = ""
     site: str = "Square"
     work: str = "traveler"
+    preferred_trade: str = ""
+    preference_source: int = 0
     routine: Routine = Routine()
     development: Development = Development()
     alive: bool = True
@@ -196,7 +198,35 @@ class Expedition(Record):
     last_parley: int = -1
 
 
+class Post(Record):
+    """Standing terms for authorized work, including jobs with restricted access."""
+
+    town: str
+    name: str
+    skill: str
+    public: bool
+    wage: int = Field(gt=0)
+    capacity: int = Field(ge=0)
+    minimum: int = Field(default=0, ge=0)
+    members: dict[str, int] = {}
+
+
+class Application(Record):
+    applicant: str
+    town: str
+    role: str
+    recipient: str
+    event: int
+    authority: int
+    expiry: int
+    terms: str
+    experience: int
+    reconsider: int = 0
+
+
 class Civic(Record):
+    posts: list[Post] = []
+    applications: dict[str, Application] = {}
     leaders: dict[str, str] = {}
     mandate: dict[str, int] = {}
     rate: dict[str, int] = {}
@@ -322,7 +352,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 19
+    version: int = 20
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

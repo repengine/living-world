@@ -6,8 +6,7 @@ from ..domain.accounts import transfer
 from ..domain.presence import present, together
 from ..domain.state import Expedition, H, Invalid, Task, World, draw
 from ..mechanics import attempt
-
-GUARDS = {"captain", "guard", "sergeant", "sentry", "quartermaster", "scout", "recruiter"}
+from .staffing import member
 
 
 def corps(w: World, town: str, site: str = "") -> list[str]:
@@ -24,7 +23,7 @@ def corps(w: World, town: str, site: str = "") -> list[str]:
             and 18 <= p.age < 65
             and p.health >= 45
             and n not in w.civic.imprisoned
-            and (p.work in GUARDS or p.traits.get("risk", 50) > 65)
+            and (member(w, n, "guard") or p.traits.get("risk", 50) > 65)
             and p.traits.get("loyalty", 50) + w.civic.mandate[town] > 85 + min(50, p.arrears)
         ):
             group.append(n)
@@ -256,8 +255,8 @@ def _exchange(w: World, a: Expedition) -> None:
     check = attempt(
         w,
         "defense",
-        x.skills.get("arms", 0) + int(x.work in GUARDS),
-        y.skills.get("arms", 0) + int(y.work in GUARDS) + guard,
+        x.skills.get("arms", 0) + int(x.skills.get("guard", 0) > 0),
+        y.skills.get("arms", 0) + int(y.skills.get("guard", 0) > 0) + guard,
         (
             "A full blow lands.",
             "Both lose ground in the exchange.",

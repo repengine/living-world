@@ -7,7 +7,7 @@ from typing import Final
 from ..domain import development
 from ..domain.accounts import consume, increase, inventory, make, transfer
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
-from ..domain.state import TOWNS, YEAR, Invalid, Task, World
+from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
 
 # Work names are cultural labels. Economic operations and skill names are independent.
@@ -72,7 +72,15 @@ TRIALS = {
 
 
 def trade(occupation: str) -> str:
+    if occupation == "job seeker":
+        return "home"
+    if occupation in TASKS:
+        return occupation
     return "home" if occupation.startswith("retired") else JOBS.get(occupation, "service")
+
+
+def intention(p: Person) -> str:
+    return p.preferred_trade or trade(p.work)
 
 
 def can_work(w: World, n: str) -> bool:
@@ -703,12 +711,19 @@ def plan(
     e = w.economy
     p = w.people[n]
     town = p.town
-    if skill not in TASKS or skill == "home" or not can_work(w, n):
+    from .staffing import authorized
+
+    if skill not in TASKS or skill == "home" or not can_work(w, n) or not authorized(w, n, skill):
         return None
     station = e.tools.get(n, "")
     tool = e.assets.get(station)
     equipped = bool(
-        tool and tool.condition and tool.owner == n and tool.town == town and trade(p.work) == skill
+        tool
+        and tool.condition
+        and tool.owner == n
+        and tool.town == town
+        and tool.tool == MATERIALS.get(skill, "tools")
+        and (trade(p.work) == skill or skill in MATERIALS)
     )
     level = p.skills.get(skill, 0)
     rank = min(5, level + int(skill in e.methods.get(n, [])))
@@ -856,8 +871,10 @@ def produce(
     charged: int = 0,
 ) -> int:
     """Commit the agreed batch at completion, rechecking control, presence and scarce inputs."""
+    from .staffing import authorized
+
     b = batch or plan(w, n, skill, account, requested)
-    if not b or (b.worker, b.account, b.skill) != (n, account, skill):
+    if not b or not authorized(w, n, skill) or (b.worker, b.account, b.skill) != (n, account, skill):
         return 0
     p = w.people[n]
     e = w.economy
