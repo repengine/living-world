@@ -4,9 +4,9 @@ from dataclasses import dataclass
 
 from ..domain import Invalid
 from ..domain.claims import Evidence
-from ..domain.presence import can_work, free_listener
+from ..domain.presence import can_address, can_work, free_listener
 from ..domain.state import DAY, Person, Task, World
-from . import testimony
+from . import letterwriting, postage, statements, testimony
 from .decisions import Ask, weigh
 from .proposals import Submit
 
@@ -18,9 +18,15 @@ class Disclosure:
     reason: str
     value: int
     support: int
+    address: str
+
+    def action(self) -> str:
+        purpose = "correct my account" if self.account.withdrawn else "give my account"
+        route = f" by post to {self.address}" if self.address else " in person"
+        return f"{purpose} to {self.listener}{route}"
 
 
-def _interest(p: Person, account: Evidence, k: str) -> Disclosure | None:
+def _interest(w: World, p: Person, account: Evidence, k: str) -> Disclosure | None:
     occasion = account.occasion
     if not occasion or k in {p.name, account.subject} or not testimony.eligible(account, k, "gossip"):
         return None
@@ -40,7 +46,24 @@ def _interest(p: Person, account: Evidence, k: str) -> Disclosure | None:
     if account.tentative and not account.withdrawn:
         reason += " I could be wrong about the person."
         value -= p.customs.get("fairness", 50) // 4
-    return Disclosure(account, k, reason, value + regard // 2, relation.last if relation else 0)
+    address = ""
+    if not free_listener(w, p.name, k):
+        # A known correspondent can be reached even when nobody knows
+        # where they are right now. Only the delivery round checks that.
+        if can_address(w, p.name, k) or k in p.losses or p.coins < postage.fee():
+            return None
+        try:
+            address = postage.address(w, p.name, k)
+        except Invalid:
+            return None
+        cost = postage.fee()
+        value -= 100 * cost // max(1, p.coins)
+        reason += f" A letter to {address} takes an hour and costs {cost} of my {p.coins} coins."
+    else:
+        reason += " Speaking will take five minutes."
+    return Disclosure(
+        account, k, reason, value + regard // 2, relation.last if relation else 0, address
+    )
 
 
 def options(w: World, p: Person) -> list[Disclosure]:
@@ -55,9 +78,7 @@ def options(w: World, p: Person) -> list[Disclosure]:
         else:
             continue
         for k in listeners:
-            if not k or not free_listener(w, p.name, k):
-                continue
-            if proposed := _interest(p, e, k):
+            if k and (proposed := _interest(w, p, e, k)):
                 choices.append(proposed)
     return choices
 
@@ -71,23 +92,33 @@ def discuss(w: World, ask: Ask, *, submit: Submit) -> None:
         proposals = options(w, p)
         if not proposals:
             continue
-        best = max(proposals, key=lambda x: x.value)
-        a, k = best.account, best.listener
-        act = f"correct my account to {k}" if a.withdrawn else f"tell {k} what I think"
-        reason = f"{a.statement} {best.reason} Speaking will take five minutes."
+        # Consider the most pressing issue, then whom to approach about it.
+        rank = sorted(proposals, key=lambda option: -option.value)
+        a = rank[0].account
+        candidates = {o.action(): o for o in [x for x in rank if x.account is a][:23]}
+        reason = " ".join([a.statement, *[c.reason for c in candidates.values()]])
         silence = 25 + p.hunger * 10 + (100 - p.traits.get("risk", 50)) // 6
+        evidence = [
+            src for c in candidates.values() for src in (c.support, a.passed.get(c.listener, 0))
+        ]
         choice, cause = weigh(
             w,
             n,
             reason,
-            {"keep quiet": silence, act: best.value},
+            {"keep quiet": silence, **{label: o.value for label, o in candidates.items()}},
             ask,
             kind="disclosure considered",
-            causes=(a.event, a.withdrawn, best.support, a.passed.get(k, 0)),
+            causes=(a.event, a.withdrawn, *evidence),
         )
-        if choice != act:
+        if choice == "keep quiet":
             continue
+        chosen = candidates[choice]
+        k = chosen.listener
         try:
+            if chosen.address:
+                note = statements.letter(w, n, k, a, decision=cause)
+                letterwriting.consider(w, note, chosen.value, chosen.reason, submit=submit, ask=ask)
+                continue
             submit(
                 w,
                 Task(

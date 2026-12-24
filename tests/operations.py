@@ -76,8 +76,8 @@ def through(db: Ledger, line: str, until: int) -> tuple[int, World]:
     return revision, state
 
 
-def unidentified_loss(contacts: tuple[str, ...] = ("Ruan",)) -> World:
-    w = opening(2)
+def unidentified_loss(contacts: tuple[str, ...] = ("Ruan",), *, initial: World | None = None) -> World:
+    w = initial or opening(2)
     w.people["Ada"].traits["risk"] = 90
     for n in ("Nell", "Hale"):
         w.people[n].skills["watch"] = 2

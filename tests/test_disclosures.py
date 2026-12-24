@@ -6,8 +6,10 @@ import pytest
 from operations import through, unidentified_loss
 
 from living_world.application.journal import Ledger
+from living_world.domain import accounts
 from living_world.domain.state import DAY, H
 from living_world.domain.ties import bond
+from living_world.settings.coast import opening
 from living_world.simulation import play, politics
 
 
@@ -79,4 +81,69 @@ def test_a_player_can_hear_an_honest_mistake_and_its_correction(tmp_path: Path, 
         assert final.people["Bess"].reputation["Ruan"] == 0
         assert not final.people["Bess"].concerns.get("Ada")
         assert any("corrected" in x for x in play.notebook(final)["What I have heard"])
+    assert db.replay("friend") == rev
+
+
+@pytest.mark.parametrize("cash", [0, 1, 13])
+def test_a_distant_warning_and_later_correction_require_separate_journeys(
+    tmp_path: Path, cash: int
+) -> None:
+    w = opening(2)
+    p = w.people["Ada"]
+    recipient = w.people["Bess"]
+    recipient.town = w.towns[1]
+    p.addresses["Bess"] = recipient.town
+    w.services[p.town]["post"] = "Hall"
+    w = unidentified_loss(initial=w)
+    bond(p, "Bess").trust = 80
+    w.people["Hale"].labor = 0
+    if p.coins != cash:
+        accounts.transfer(w, p.name, "outside", "coins", p.coins - cash)
+    db = Ledger(tmp_path)
+    db.start("loss", w)
+    db.enter("loss", "friend", actor="Bess")
+    rev, decided = through(db, "friend", 3 * H)
+    profile = decided.people[p.name]
+    [matter] = profile.unknown.values()
+    assert matter.subject == "Ruan"
+    choices = [
+        e
+        for e in db.history("friend", limit=1000)
+        if e.actor == p.name and e.kind == "disclosure considered"
+    ]
+    assert bool(choices) == bool(cash)
+    if cash < 2:
+        assert not (profile.reports[matter.interpretation].passed or profile.mailbox)
+        if cash:
+            [choice] = choices
+            assert choice.choice == "keep quiet" and any("by post" in k for k in choice.changes)
+        assert db.replay("friend") == rev
+        return
+    [plan] = choices
+    assert "by post" in plan.choice and "Alderwick" in plan.choice
+    assert decided.tasks[p.name].verb == "move"
+    _, sent = through(db, "friend", 5 * H)
+    [first] = [m for m in sent.society.notices if m.subject == p.name]
+    assert first.posted > plan.at + H and first.due == first.posted + DAY
+    topic = "Ruan / theft"
+    assert topic not in sent.people["Bess"].beliefs
+    _, late = through(db, "friend", 3 * DAY)
+    [correction] = [m for m in late.society.notices if m.subject == p.name]
+    assert late.people[p.name].unknown[matter.seen].revised
+    assert correction.account and correction.account.amendment == "withdrawn"
+    assert late.blocked["road"] > late.day and correction.due > correction.posted + DAY
+    assert late.people["Bess"].beliefs[topic].sources()
+    assert not late.people["Bess"].beliefs.get("Mira / theft")
+    rev, last = through(Ledger(tmp_path), "friend", 5 * DAY)
+    record = last.people["Bess"].reports[matter.interpretation]
+    assert record.withdrawn and record.route[0].sent == first.source
+    assert record.correction[0].sent == correction.source and record.correction[0].at > correction.due
+    assert not last.people["Bess"].beliefs[topic].sources()
+    letters = [
+        e for e in db.history("friend", limit=20000) if e.kind == "letter sent" and e.actor == p.name
+    ]
+    assert len(letters) == 2
+    for e in letters:
+        assert e.site == "Hall" and e.changes["coins"] == -1
+        assert e.resolution and e.resolution.completed and e.resolution.elapsed == H
     assert db.replay("friend") == rev
