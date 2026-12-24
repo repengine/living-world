@@ -1942,3 +1942,45 @@ c74a341, eight and eleven respectively in the development run. May's
 first missed drink occurred in both. She fetched for Sil, then used too
 much effort to make the trip again. Investigate access, timing and helpers
 before changing yields or thresholds. No model, human or E4 evidence.
+
+
+### Exposure, choice and drinking · 8617b66 through 97c0318 · worlds 57–59
+
+Offline, seed 42 unless a linked comparison specifies otherwise. Full CI
+at 71a2378 had 12 failures and 1,043 passes. Coverage reached 95.49%
+before browser checks. In addition to the authority cases above, an
+approach to a sleeper now fails before speech. The partial social history
+settles sleep and finishes appointments before skipping time. The journey
+comparison reads the complete interval instead of the last 500 events.
+At 6337d9c exposure used the elapsed conditions, including outdoors in
+rain and frost without clothing. The [recovery checks](../../tests/test_recovery.py)
+compare both sides of six hours and returning under cover before midnight.
+
+In the [invited household](../../tests/test_parties.py), Kit now had
+too little effort left after work to get home from fetching water. A
+worker had not allowed for the combination. Local errands could even
+quote a return without including collection. The [agenda comparisons](../../tests/test_agenda.py)
+follow Kit, Dain and Ned through their own work choices and intake with
+six hours of strength, with and without a measure stored. Ned could
+previously count his drink again for grazing. A two-person collection
+uses a spare place after the early claims when supplies permit. A scarce
+source does not offer that extra trip. Jon's cancelled drink remains
+available. His next choice at midnight helps only on the new day.
+
+The three-day unentered districts comparison at 97c0318 had zero, two
+and eight missed drinks and no missing portions on those days. May and
+Sil both drank on the first trip. Giles and Willa chose long trips to tend
+fields while anticipating a conflict on day two. Several residents
+preferred shelter on day three. This small comparison cannot establish
+improved survival. Remaining work includes household rights, the
+opportunity for earlier alternatives, meal timing and delegation.
+
+In the [payroll history](../../tests/test_payroll.py) Ewan chose private
+work between paid deliveries. Three older receipts were paid together
+and a fourth was paid on delivery. A separate controlled weekly case
+follows 15 coins through four allowances and the remaining three through
+settlement. The partial fourth is accounting evidence. It no longer
+describes that unentered worker's particular week. The focused run had
+314 passes and five failures from assuming automatic drinking. The eight
+rechecks follow interrupted care, actual intake, frost and rotation.
+The six new agenda comparisons passed. No paid, human or E4 evidence.

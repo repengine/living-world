@@ -272,3 +272,23 @@ planned arrival of a carrier or a later handoff within a local task. Only
 actual attendance occupies the recipient. An estimate seen in the notebook
 is no guarantee the carrier will arrive. It cannot grant consent. People
 asleep do not witness other people's local exchanges.
+
+
+### Time after a choice
+
+[Itineraries](../src/living_world/simulation/itineraries.py) estimate known
+routes from a person's own directions. Later stops inherit the preceding
+location, elapsed time, walking and effort. [Daily choices](../src/living_world/simulation/agenda.py)
+compare the combinations of provisions, drinking water and shelter they
+can still reach today. A worker can knowingly take an attractive offer
+that conflicts with an errand. A remote stock level, successful purchase
+or a free place in line cannot be inferred from the estimate.
+
+[Recovery](../src/living_world/simulation/recovery.py) records exposure
+as conditions are experienced. [Shelter](../src/living_world/simulation/shelter.py)
+uses that record at the boundary before new weather affects the next day.
+A stored drink takes the same time and reservation under a standing
+instruction and a direct command. [Water](../src/living_world/simulation/water.py)
+can reopen a missed appointment after care ends, even with an empty spring.
+Only actual intake counts. Meal settlement still needs the corresponding
+access and participation review.
