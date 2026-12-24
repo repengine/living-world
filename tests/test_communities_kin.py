@@ -366,7 +366,9 @@ def test_offline_away_route_and_unknown_claims() -> None:
     assert not p.away
     advance(w, w.tasks[p.name].due)
     assert p.away
-    _day(w, p.return_day)
+    _day(w, p.return_at // DAY)
+    assert p.away
+    advance(w, p.return_at)
     assert not p.away
     kin.death(w, "Ewan", "old age")
     w.society.probate["Ewan"].event = w.serial + 1

@@ -11,6 +11,7 @@ from . import (
     activities,
     appeals,
     clock,
+    custody,
     economy,
     freight,
     kin,
@@ -23,6 +24,7 @@ from . import (
 from .decisions import Ask, Question, decide
 
 MATERIAL = {
+    "collect",
     "carry",
     "provide",
     "pack",
@@ -146,7 +148,10 @@ def scene(w: World) -> str:
     if not p.alive:
         return "You have died. End this story, return to an earlier day or continue in another life."
     if p.away:
-        return "You are beyond the region. You can return when the route is open."
+        if w.blocked.get("outside", 0) > w.day:
+            return "You are beyond the region. The way back is closed."
+        due = f" Your expected return is {timestamp(p.return_at)}." if p.return_at else ""
+        return "You are beyond the region." + due + " You can return early."
     if n in w.travel:
         return f"You're on the road to {w.destinations[n]}. You expect to arrive at {timestamp(w.travel[n])}."
     line = (
@@ -355,7 +360,12 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Inheritance claims": [
             f"You can contest {k}’s estate before {timestamp((w.society.probate[k].at + 31) * DAY)}."
             for k in claims(w, n)
-        ],
+        ]
+        + (
+            ["Property is waiting for you here. Use ‘collect’ to take a load."]
+            if custody.ready(w, n)
+            else []
+        ),
         "Watches": w.watches,
         "Instructions": [
             (
@@ -378,8 +388,10 @@ def notebook(w: World) -> dict[str, list[str]]:
 def suggestions(w: World) -> list[str]:
     n = w.player
     p = w.people[n]
-    if p.away:
-        return ["return"]
+    if p.away and n not in w.tasks:
+        return (["resume", "cancel"] if n in w.suspended else []) + (
+            ["return"] if w.blocked.get("outside", 0) <= w.day else []
+        )
     if n in w.travel:
         return ["turn back"] if w.destinations[n] != p.town else []
     if n in w.tasks and w.tasks[n].verb != "confrontation":
@@ -391,6 +403,8 @@ def suggestions(w: World) -> list[str]:
     out = []
     if n in w.suspended:
         out.extend(["resume", "cancel"])
+    if custody.ready(w, n):
+        out.append("collect")
     out.extend("contest " + k for k in claims(w, n))
     for c in w.care_plans.values():
         if c.carer == n and not c.settled and c.need > c.delivered and together(w, n, c.ward):

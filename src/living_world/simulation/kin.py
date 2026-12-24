@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid, development
 from ..domain.presence import together as near
 from ..domain.state import DAY, YEAR, H, Task
-from ..domain.ties import Deposit, Estate, Lodging, Notice, Offer, Pregnancy, bond, remember
+from ..domain.ties import Estate, Lodging, Notice, Offer, Pregnancy, bond, remember
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
 from .decisions import Ask, disabled
@@ -426,64 +426,12 @@ def _notify(w: World, n: str, names: list[str], source: int, kind: str, text: st
             )
 
 
-def deposit(w: World, town: str, owner: str, source: int, site: str = "") -> str:
-    """A title can pass at once. Possessions must be collected where they were left."""
-    k = owner
-    while k in w.people and not w.people[k].alive:
-        k = w.society.estates.get(k, "")
-    if not k:
-        return town + " market"
-    from ..domain.presence import present
-
-    if present(w, k, town, site) and k not in w.civic.imprisoned:
-        return k
-    account = f"estate {source} for {k} in {town}"
-    if account in w.society.deposits:
-        return account
-    w.society.deposits[account] = Deposit(town=town, site=site, owner=k, source=source)
-    w.economy.cash[account] = 0
-    w.economy.stock[account] = {}
-    return account
-
-
-def _collect(w: World) -> None:
-    from ..domain.accounts import transfer
-
-    for account, depot in list(w.society.deposits.items()):
-        k = depot.owner
-        if k in w.people:
-            p = w.people[k]
-            if (
-                not p.alive
-                or p.away
-                or k in w.travel
-                or p.town != depot.town
-                or (depot.site and p.site != depot.site)
-                or k in w.civic.imprisoned
-            ):
-                continue
-        items = w.economy.stock[account] | {"coins": w.economy.cash[account]}
-        for item, count in items.items():
-            if count:
-                destination = k if k in w.people or item == "coins" else k + " market"
-                transfer(w, account, destination, item, count)
-        for piece in w.workshop.pieces.values():
-            if piece.holder == account:
-                piece.holder = k if k in w.people else k + " market"
-        del w.economy.cash[account], w.economy.stock[account], w.society.deposits[account]
-        w.emit(
-            k,
-            "estate collection",
-            f"{k} collected property held in {depot.town}.",
-            causes=[depot.source],
-            changes=items,
-        )
-
-
 def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
     from . import economy
+    from .custody import deposit
 
     p = w.people[n]
+    site = w.services[p.town]["crossing"] if n in w.travel else p.site
     claimants = kin.copy()
     if p.will and w.people[p.will].alive:
         claimants.insert(0, p.will)
@@ -497,7 +445,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
     for creditor, due in sorted(p.debts.items()):
         repaid = min(p.coins, due)
         if repaid:
-            economy.transfer(w, n, deposit(w, p.town, creditor, source), "coins", repaid)
+            economy.transfer(w, n, deposit(w, p.town, creditor, source, site), "coins", repaid)
             paid += repaid
         if due > repaid and heir and creditor != heir:
             debts = w.people[heir].debts
@@ -520,7 +468,12 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
             if heir and x != heir:
                 q.debts[heir] = q.debts.get(heir, 0) + amount
     coin = p.coins
-    destination = deposit(w, p.town, heir, source) if heir else ""
+    possessed = (
+        coin
+        or any(p.inventory.values())
+        or any(piece.holder == n for piece in w.workshop.pieces.values())
+    )
+    destination = deposit(w, p.town, heir, source, site) if heir and possessed else heir
     if coin:
         economy.transfer(w, n, destination or p.town, "coins", coin)
     for item, units in sorted(p.inventory.items()):
@@ -530,7 +483,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
     w.society.estates[n] = heir
     result = f"{heir or p.town} succeeded to {n}'s estate with {coin} coins and {debt} unpaid debt after paying {paid}."
     if heir != destination:
-        result += f" Possessions await collection in {p.town}."
+        result += f" Possessions await collection at {site} in {p.town}."
     event = _record(
         w,
         n,
@@ -666,6 +619,7 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     p.alive = False
     p.health = p.labor = 0
     p.pregnancy = None
+    p.return_at = 0
     w.society.lodging.pop(n, None)
     from .activities import stop
 
@@ -1274,11 +1228,18 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
             if remote:
                 supplies = {person: {"food": 1} for person in party}
     elif verb == "leave":
+        if w.blocked.get("outside", 0) > w.day or not 1 <= t.units <= YEAR:
+            raise Invalid("Choose an open route and up to one year away.")
         supplies[n] = {"food": 1}
     elif verb == "migrate":
         destination = t.item or n + "'s lodging in " + p.town
         if not t.item and destination not in w.economy.homes:
             supplies[n] = {"coins": 4}
+    elif verb == "return" and p.away:
+        if w.blocked.get("outside", 0) > w.day:
+            raise Invalid("No open way back")
+        consent = p.formation
+        destination = w.services[p.town]["landing"]
     elif verb == "return" and not p.away:
         destination = p.former_home
         if destination in w.economy.homes and w.economy.homes[destination].town != p.town:
@@ -1292,6 +1253,8 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
         t.holds = supplies
     elif (t.proof, t.agreement, t.participants, t.holds) != (destination, consent, party[1:], supplies):
         raise Invalid("The destination, party, supplies or permission changed.")
+    if verb == "return" and p.away and w.at < p.return_at:
+        return min(H, p.return_at - w.at)
     return H
 
 
@@ -1411,12 +1374,13 @@ def move(w: World, n: str, verb: str, item: str, days: int) -> None:
         if w.blocked.get("outside", 0) > w.day:
             raise Invalid("No open way back")
         p.away = False
-        p.return_day = 0
+        p.return_at = 0
+        p.site = w.services[p.town]["landing"]
         p.formation = _record(
             w,
             n,
             "return",
-            f"{n} returned from outside to {p.home}. Conditions away were unobserved.",
+            f"{n} reached {p.site} in {p.town} from outside. Conditions away were unobserved.",
             causes=[p.formation],
         )
         w.society.arrivals += 1
@@ -1439,7 +1403,7 @@ def move(w: World, n: str, verb: str, item: str, days: int) -> None:
         depart(w, n)
         p.labor = 0
         p.away = True
-        p.return_day = w.day + days
+        p.return_at = w.at + days * DAY
         p.formation = _record(
             w,
             n,
@@ -1619,15 +1583,31 @@ def _illness(w: World, n: str, age_days: int) -> None:
         p.danger_since, p.danger_event = w.day, p.illness_source
 
 
+def returns(w: World) -> None:
+    """A journey agreed at departure ends on its own clock, after any closure."""
+    if w.blocked.get("outside", 0) > w.day:
+        return
+    for n, p in w.people.items():
+        if p.return_at and p.away and p.alive and n not in w.tasks and w.at >= p.return_at:
+            if n in w.suspended and w.suspended[n].verb == "return":
+                from .activities import stop
+
+                stop(w, n, paused=True, reason="The scheduled passage has arrived.")
+            move(w, n, "return", "", 1)
+
+
 def daily(w: World, ask: Ask = disabled) -> None:
     if w.society.last_kin == w.day:
         return
     w.society.last_kin = w.day
+    returns(w)
     _deliver_lodging(w)
     from .correspondence import deliver
 
     deliver(w)
-    _collect(w)
+    from .custody import rounds
+
+    rounds(w)
     for k, estate in w.society.probate.items():
         if estate.ruling == "held" and estate.review <= w.day:
             _probate(w, k, estate)
@@ -1662,10 +1642,7 @@ def daily(w: World, ask: Ask = disabled) -> None:
                 w, n, "adulthood", f"{n} came of age as a {p.work}.", causes=[p.formation, p.origin]
             )
         if p.away:
-            if p.return_day and w.day >= p.return_day and w.blocked.get("outside", 0) <= w.day:
-                move(w, n, "return", "", 1)
-            else:
-                continue
+            continue
         if p.grief:
             p.grief = max(0, p.grief - 1)
         if p.recover_until > w.day:

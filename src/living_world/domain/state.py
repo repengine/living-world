@@ -268,6 +268,7 @@ class Task(Record):
     origin: str = ""
     design: Design | None = None
     artifact: int = 0
+    pieces: list[int] = []
     participants: list[str] = []
     passive: list[str] = []
 
@@ -321,7 +322,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 18
+    version: int = 19
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -555,6 +556,10 @@ class World(Record):
                     != len(self.civic.army.party) + len(self.civic.army.defenders)
                     or not 0 < self.civic.army.origin <= self.civic.army.cause <= self.serial
                 )
+            )
+            or any(
+                p.return_at and (not p.alive or not p.away or p.return_at < 0)
+                for p in self.people.values()
             )
             or self.travel.keys() != self.destinations.keys()
             or self.travel.keys() != self.departed.keys()

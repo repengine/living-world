@@ -159,7 +159,7 @@ def settle(w: World, a: Offer, *, success: bool = False) -> dict[str, int]:
     def destination_for(n: str) -> str:
         return deposit(w, a.town, n, a.accepted, a.site)
 
-    from .kin import deposit
+    from .custody import deposit
 
     store = w.economy.stock[a.store]
     result = {k: v for k, v in store.items() if v}

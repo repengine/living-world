@@ -123,6 +123,8 @@ the wait. The world keeps its original deadlines.
 | --- | --- |
 | A neighbor asks for two portions | `answer 1 food Mira` gives one portion now. `volunteer Mira` creates a promise. `refuse Mira` declines it. Replace Mira with the actual name. The request lasts 18 hours. |
 | Your relief claim passed but the treasury could not pay | Try `request 1 food Bess` with someone nearby. If an earlier request is still open, wait for its result. You choose whom to ask next. |
+| Property left in your name | At the place of delivery, `collect` takes the purse and up to one pack of goods. A later delivery or second load requires another visit. |
+| Time away | `leave 90` arranges ninety full days away after departure. `return` starts back early. A closed route delays arrival. |
 | A contested inheritance | Ask about your estate. Use `contest Vera` within thirty days as a local competing claimant. The hearing can redistribute remaining coins. |
 | Loose shingles | Ask about the roof. `buy 1 boards`, then `repair roof` before rain spoils supplies. Two wood also work. |
 | Grain stocks falling | Ask “How much grain is left?” The market delegate can use `reserve grain` to buy supplies for up to thirty days or `reserve cancel` to stop future purchases. Others can `petition grain`. |

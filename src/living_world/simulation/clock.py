@@ -29,6 +29,8 @@ from . import (
 )
 from .decisions import Ask, disabled
 
+PACK = 12
+
 
 def packed(w: World, n: str) -> bool:
     """A single pack and a meal are required to cross the pass or leave the region."""
@@ -36,7 +38,7 @@ def packed(w: World, n: str) -> bool:
     load = sum(items.values()) + sum(
         x.holder == n and not x.installed for x in w.workshop.pieces.values()
     )
-    return bool(items.get("food") and load <= 12)
+    return bool(items.get("food") and load <= PACK)
 
 
 def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
@@ -70,6 +72,11 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
+    if t.verb == "collect":
+        from .custody import deliver as collect
+
+        collect(w, t)
+        return
     if t.verb == "fetch":
         water.fetch(w, t)
         return
@@ -508,6 +515,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
                 *(m.due for m in w.society.notices if m.due > w.at),
                 *w.travel.values(),
+                *(p.return_at for p in w.people.values() if p.return_at > w.at),
                 *c.imprisoned.values(),
                 *debt_times,
                 *(a.due for a in w.tasks.values()),
@@ -553,6 +561,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 and w.tasks[n].verb not in {"attend", "confrontation"}
             ):
                 _execute(w, w.tasks.pop(n), ask)
+        if at != midnight:
+            kin.returns(w)
         if w.economy.loan_due and at in debt_times:
             exchange.defaults(w)
         if w.society.notices and at != midnight:

@@ -203,8 +203,7 @@ def check_kin(w: World) -> None:
     for key, d in w.society.deposits.items():
         if (
             d.town not in w.towns
-            or d.site
-            and d.site not in w.ways[d.town]
+            or d.site not in w.ways[d.town]
             or d.owner not in w.people
             and d.owner not in w.towns
             or not 0 < d.source <= w.serial

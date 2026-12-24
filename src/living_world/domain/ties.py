@@ -125,7 +125,7 @@ class Identity(Memory):
     lodging_retry: dict[str, int] = {}
     lodging_evidence: dict[str, int] = {}
     route_notice: int = 0
-    return_day: int = 0
+    return_at: int = 0
     will: str = ""
     bequest: int = 0
     estate_source: int = 0
@@ -189,7 +189,7 @@ class Lodging(Record):
 
 
 class Deposit(Record):
-    site: str = ""
+    site: str
     town: str
     owner: str
     source: int

@@ -363,6 +363,10 @@ def _terms(w: World, t: Task) -> int:
     procedure(w, t, starting=True)
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
+    if t.verb == "collect":
+        from .custody import bind
+
+        return bind(w, t)
     if t.verb == "pack":
         from .meals import offer as packing_offer
 
@@ -624,6 +628,10 @@ def validate(w: World, t: Task) -> None:
     from .politics import procedure
 
     procedure(w, t)
+    if t.verb == "collect":
+        from .custody import check
+
+        check(w, t)
     if t.verb in kin.MOVES:
         kin.preparation(w, t)
 

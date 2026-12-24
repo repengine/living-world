@@ -382,7 +382,7 @@ def receive(w: World) -> None:
                     causes=[lot.source],
                 )
         else:
-            from .kin import deposit
+            from .custody import deposit
 
             owner = (
                 deposit(

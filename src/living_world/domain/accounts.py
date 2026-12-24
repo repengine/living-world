@@ -217,6 +217,22 @@ def verify(w: World) -> None:
             )
         ):
             raise Invalid("Missing participant.")
+        if task.verb == "collect":
+            depot = w.society.deposits.get(task.proof)
+            if (
+                not depot
+                or task.agreement != depot.source
+                or task.locks != [task.proof]
+                or not task.holds.keys() <= {task.proof}
+                or not task.holds
+                and not task.pieces
+                or len(set(task.pieces)) != len(task.pieces)
+                or any(
+                    key not in w.workshop.pieces or w.workshop.pieces[key].holder != task.proof
+                    for key in task.pieces
+                )
+            ):
+                raise Invalid("Unmatched collection.")
         for owner, goods in task.holds.items():
             for item, qty in goods.items():
                 if qty < 1 or available(w, owner, item) < 0:

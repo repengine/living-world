@@ -280,6 +280,8 @@ def test_cross_town_estate_awaits_collection_and_successor() -> None:
     n = w.people[heir].inventory["food"]
     w.at = DAY
     kin.daily(w)
+    assert w.people[heir].inventory["food"] == n and w.tasks[heir].verb == "collect"
+    clock.advance(w, w.tasks[heir].due)
     assert w.people[heir].inventory["food"] == n + 7
     assert depot not in w.society.deposits
     w.check()

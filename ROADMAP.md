@@ -61,6 +61,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Bind skill gains to distinct observed activities. Reconstruct a seasonal cohort from its actual aims and receipts.
 - [x] Bind the person, payer, price, goods, destination and departure capacity of a consignment. Recheck approvals, interrupted dispatch, in-transit goods and exact arrival across midnight.
 - [x] Time local requests, explanations, recalls and support. Check the decision, deadline and receipt separately from the tally and recorded remedy.
+- [x] Keep held goods at the site of delivery. Exercise elapsed collection, renewed custody after death, a full interval away and a blocked return.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

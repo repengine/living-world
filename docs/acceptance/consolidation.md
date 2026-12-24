@@ -911,3 +911,19 @@ up the dockets and existing attitudes. They establish neither real
 political organizing nor autonomous pursuit of the remedy. Election
 preferences, the scope of notices and the basis for employment and
 standing allowances remain under review.
+
+### Phase 3 — Held possessions and a full interval away
+
+From `ccefe2e` on rules 19, the 97 focused seed and variant controls
+for family, work, freight, succession and authority passed. Three new
+seed 42 checks passed after correcting a fixture. The fixture created
+a model without recording production and failed accounting. Bess now
+actually makes it, dies with an absent heir and the heir dies while
+collecting. The next heir takes the original object and the held coins.
+A local rent claim releases on interruption, stays in place on a move
+and excludes a later delivery after restart. A one-day absence at an
+offset of one hour and seventeen seconds ends at that offset the next
+day unless blocked. An early return occupies its own hour. This tests
+transport boundaries, not a developed life outside the map. The choice
+to collect and the physical organization of public stores need more
+evidence as residence and opportunities develop.

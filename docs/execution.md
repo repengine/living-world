@@ -144,3 +144,16 @@ Interrupted testimony has to fit the remaining window for that same motion.
 The weekly levy follows the last authorized rate. Revising it is a choice
 by the available office holder. Theft risks discovery only at the point
 of taking, after the target and goods are within reach.
+
+The holder need not spend a second interval receiving a delivery made
+in person. At another site, title can pass immediately while use of a
+parcel waits for a collection. A one-minute pickup takes one purse and
+up to twelve units, the same load used for travel. A new receipt during
+collection stays behind. Death and interruption free the load. If the
+owner dies, a successor needs access in their own right.
+
+Leaving for a fixed period schedules an arrival to the second from the
+end of preparation. Returning early requires the last hour of the
+passage or the time still left, whichever is shorter. The outside route
+must be open for arrival. During absence the world makes no assertion
+about personal experience beyond this region.

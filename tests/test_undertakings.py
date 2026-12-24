@@ -146,10 +146,14 @@ def test_sequential_collectors_can_leave_but_cannot_receive_their_share_at_a_dis
     (account,) = w.society.deposits
     count = w.economy.stock[account]["food"]
     assert count > 0
-    kin._collect(w)
+    from living_world.simulation import custody
+
+    custody.rounds(w)
     assert p.inventory["food"] == initial
     w.check()
     p.site = q.site
-    kin._collect(w)
+    custody.rounds(w)
+    assert p.inventory["food"] == initial and w.tasks[p.name].verb == "collect"
+    clock.advance(w, w.tasks[p.name].due)
     assert p.inventory["food"] == initial + count and not w.society.deposits
     w.check()

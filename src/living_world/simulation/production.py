@@ -1061,13 +1061,15 @@ def rent_account(w: World, town: str, actor: str, owner: str) -> str:
     """Rent follows the title. Physical goods stay in the producing settlement."""
     if owner not in w.people:
         return owner
-    p = w.people[owner]
-    if p.town == town and not p.away and owner not in w.travel and owner not in w.civic.imprisoned:
+    from ..domain.presence import together
+
+    if (owner == actor or together(w, actor, owner)) and owner not in w.civic.imprisoned:
         return owner
+    site = w.people[actor].site
     for name, store in w.society.deposits.items():
-        if store.owner == owner and store.town == town:
+        if store.owner == owner and store.town == town and store.site == site:
             return name
-    from .kin import deposit
+    from .custody import deposit
 
     event = w.emit(actor, "rent held", f"The rent due to {owner} awaits collection in {town}.")
-    return deposit(w, town, owner, event)
+    return deposit(w, town, owner, event, site)
