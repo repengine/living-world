@@ -723,3 +723,36 @@ original occurrence, time, channel, place, skill and wording when a
 person interprets it differently. Shared recall needs both people in
 the actual encounter. Private notes preserve the act of writing.
 World setup supplies personal background separately.
+
+
+### Personal experience and changes of mind
+
+A person has ten recent experiences, twenty recent milestones and at
+most six episodes per acquaintance. Preserve a first meeting, recent
+contact, an unresolved concern and a range of significant events.
+Practice groups actual shifts by skill, occupation at the time, town
+and workplace. Each setting keeps its first and latest example, hours
+and count. A move or a new occupation cannot rename earlier practice.
+A repeated consultation of any one event cannot add a shift.
+
+Expectations use the person's dated appraisals. A consistent day can
+reinforce once. Opposite experiences on the same day offset one another.
+Retain the first example of each sign and compare the most recent twelve
+days with evidence. Every three net indications reinforce the expectation.
+The current feeling can fade separately. A private work comparison records
+the effects of both on each eligible alternative and the supporting events.
+
+Retrieve by current site, work, encounters, concerns, emotional significance
+and known commitments before consulting an optional topic. Show different
+experiences before repetitions. Distinguish experiencing an event, keeping
+a dated copy and recording a claim in one's own words. A copy requires a
+personal source no more than a day old at both start and completion.
+Someone with spare time can choose to make one after correspondence.
+The writer retains forty entries. Only the writer can consult the notebook.
+
+An appeal may have a different requester and beneficiary. Keep the audience
+of the initial request and of each new exchange. Missing a request need
+not mean missing a later one. Only someone who heard a promise can resent
+its breach. Only the requester, still authorized and able to reach the
+volunteer, can act on an explanation they heard to extend the deadline.
+Actual intake, supply and knowledge of the result remain separate.

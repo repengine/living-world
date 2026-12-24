@@ -272,3 +272,15 @@ reconstructs a listener's current account and its sources from claims.
 [Knowledge](../src/living_world/domain/knowledge.py) binds interpretation to
 perception. [Tool care](../src/living_world/simulation/toolcare.py) owns the
 equipment quotation, comparison and consumption for a repair.
+
+
+[Experience](../src/living_world/domain/experience.py) owns dated episodes,
+practice and notebook entries. [Recollection](../src/living_world/domain/recollection.py)
+selects among them. [Impressions](../src/living_world/domain/impressions.py)
+preserves the reasons behind learned expectations.
+[Notebook](../src/living_world/simulation/notebook.py) owns the decision
+and the writing. [Request news](../src/living_world/simulation/request_news.py)
+distinguishes whose business a request concerns from who heard the answer.
+[Workshop](../src/living_world/simulation/workshop.py) binds and completes
+equipment work, salvage and trials. It uses production for skill development
+and delegates repair to tool care. Production never imports the workshop.

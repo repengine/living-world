@@ -2970,3 +2970,58 @@ stated. They distinguish controlled executions from independent decisions.
 This demonstrates bounded reports and causal changes to an errand. It
 does not establish a person's account of their life after a long absence.
 The tests use no provider or E4 study.
+
+
+### Phase 5C–D — What lasts, who heard and what made a difference
+
+All evidence here uses fresh offline worlds, seed 42 unless noted.
+No inference run, confirmation seed or large study was used.
+
+- 7ae81d3, 9fd5adf and 7c88b30, worlds 127–129.
+  [Work and recall](../../tests/test_experience.py) follow Alys through
+  four shifts, a refused attempt, a relocated resource and a change of
+  occupation. Hearing twenty other remarks did not erase the old site.
+  The original agreement wording reversed who had accepted and omitted
+  the division of goods. The two people now remember the same terms.
+  A field requires different days in order and permits a gap. Two notebook
+  checks caught a missing plot detail. 50, 40, 11 and 41 checks passed.
+- At 8d4b411, world 126, `make ci` passed 1,513 and failed two in
+  1,729.61s. The graph check caught a dependency from production back
+  to tool care. The second failure came in a blocked harvest comparison.
+  593e283, world 130, moved quotation and completion to the workshop,
+  eliminating the cycle and the direct experiment and salvage calls.
+  14 focused checks passed.
+- 0f38d78 and b92d0dd, worlds 131–132. The annual failure reduced to
+  [an 18-hour request](../../tests/test_request_news.py). The earlier
+  code tried to remember a conversation the dependent missed. Only
+  Iona remembered the failed request when Kit slept through it. With
+  other contacts she independently sought help again. Kit heard that
+  attempt and received food. Only the authorized requester who heard
+  an explanation extended a deadline. The two listeners could differ
+  about blame. 95, 124 and 14 checks passed and the original two-town
+  harvest case passed in 84.64s. No resource adjustment.
+- 5f0c885 and 67bda74, worlds 133–134. [Spaced reinforcement](../../tests/test_impressions.py)
+  preserved an earlier failure after later success. An internal call
+  after an achievement still used the old signature, failing nine checks.
+  The corrected path passed 75 and two new checks. In [five days of work](../../tests/test_payroll.py)
+  with the outside road blocked and an empty market purse, Kit had four
+  unpaid receipts. On day five private fishing scored 59 to paid cooking's
+  58. The lasting expectation reduced the latter by six in addition to
+  a six-point immediate effect. Kit caught eleven fish for himself. With
+  a funded market he cooked and delivered six portions and received two
+  coins. This comparison changes cash and the set of available jobs.
+  The score calculation isolates only the immediate ranking in the first
+  history. 35 checks passed including replay.
+- 8223fa7 and 1ac6764, worlds 135–136.
+  [Writing](../../tests/test_notebook.py) took one minute. Interruption,
+  stale memory, a bystander and identical free words could not produce
+  a second dated copy. Ruan chose to record food received and Bess an
+  agreement. With higher memory aptitude each relied on memory instead.
+  Restoring a pending entry preserved its source. 24 and 38 checks passed.
+  The combined source passed strict typing on 366 files, 128 ownership
+  and convergence checks and the ownership inventory with zero exceptions.
+
+These are controlled executions and short independent choices. The six
+encounters per acquaintance, twelve days with evidence and once-daily
+opportunity to write are modeling choices. Return after a long absence,
+source confusion, correction and the next independent action remain open.

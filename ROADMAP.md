@@ -216,7 +216,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 - [x] `5A.1` Record sourced observations, claims, delayed messages and conflicting accounts per observer in the existing interactions.
 - [x] `5B.1` Separate historical truth, attributed statements, uncertain belief and deliberate deception. Preserve supporting and contradictory evidence.
-- [ ] `5C.1` Distinguish recent experience, episodic memory, personal knowledge and autobiographical interpretation. Define what survives consolidation.
+- [x] `5C.1` Distinguish recent experience, episodic memory, personal knowledge and autobiographical interpretation. Define what survives consolidation.
 - [x] `5C.2` Link every retained experience to one or more genuine events, with each person's own interpretation.
 
 ### Implementation
@@ -231,8 +231,10 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] Tie eligibility to a witnessed source or a personal receipt for the same distribution or filing. Count the underlying case once.
 - [x] Compare an unsupported statement with deliberate deception. Carry a later correction to an absent listener and preserve an independent account.
 - [x] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.
-- [ ] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
-- [ ] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
+- [x] Trace a request made on someone else's behalf. Distinguish missing the conversation, hearing it later and being able to change the terms.
+- [x] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
+- [x] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
+- [x] Give a person the opportunity to keep a dated record or rely on memory. Check what the writing actually substantiates.
 - [ ] `5D.1` Allow lost detail and mistaken recollection. Preserve the original episode when later evidence changes its meaning.
 
 ### Integration
@@ -240,7 +242,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
 - [x] Compare alternative helpers at the later review. Check that a delivered part can change what the recipient actually uses, how long the repair takes and what it costs.
 - [x] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
-- [ ] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
+- [x] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
 - [ ] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
 
 ### Behavioral acceptance
