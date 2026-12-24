@@ -1,8 +1,9 @@
 """Consequences of accepted personal deliveries independent of how goods were obtained."""
 
+from ..domain.accounts import transfer
 from ..domain.state import World
 from ..domain.ties import bond, remember
-from . import relationships
+from . import access, relationships
 
 
 def acknowledge(
@@ -17,12 +18,11 @@ def acknowledge(
     partial: bool = False,
     earned: bool = False,
 ) -> None:
-    from . import dependents, procurement
 
     if item == "food":
-        book = procurement.book(w, k)
+        book = access.book(w, k)
         if not earned:
-            if dependents.responsible(w, n, k):
+            if access.responsible(w, n, k):
                 book.guardian += units
             else:
                 book.given += units
@@ -32,7 +32,7 @@ def acknowledge(
         if c and c.carer == n and not c.settled and not c.choice:
             c.choice = "provide"
             c.decision = w.cause or event
-        dependents.credit(w, k, units, event)
+        access.credit(w, k, units, event)
         w.economy.aid_source[k] = event
     if not partial:
         b = bond(w.people[n], k)
@@ -40,3 +40,32 @@ def acknowledge(
         relationships.react(w, k, n, "kept" if promised else "aid", event)
     text = next(e.text for e in reversed(w.events) if e.number == event)
     remember(w.people[n], w.at, event, "gift", text, k)
+
+
+def give(
+    w: World,
+    n: str,
+    k: str,
+    item: str,
+    units: int,
+    source: int = 0,
+    *,
+    remaining: int = 0,
+    initial: int = 0,
+) -> int:
+    transfer(w, n, k, item, units)
+    text = f"{n} gave {k} {units} {item}." + (f" Still owed {remaining} {item}." if remaining else "")
+    actor = bond(w.people[n], k)
+    event = w.emit(
+        n,
+        "part delivery" if remaining else "pledge kept" if source else "aid",
+        text,
+        movement=w.assistance(n, k, item, units),
+        audience=[n, k],
+        causes=[source, initial, actor.last],
+        changes={item: units},
+    )
+    acknowledge(w, n, k, item, units, event, promised=bool(source), partial=bool(remaining))
+    if source and not remaining:
+        w.society.kept += 1
+    return event

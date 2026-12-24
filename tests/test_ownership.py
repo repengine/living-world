@@ -17,7 +17,7 @@ from ownership import (
     references,
     sources,
 )
-from review import review
+from review import active_graph, cycles, review
 
 
 def tree(**files: str) -> dict[str, Source]:
@@ -188,6 +188,11 @@ def test_exceptions_expire_and_cannot_mask_another_occurrence() -> None:
         enforce({"other": ["a.py:2"]}, set(), False)
 
 
+def test_active_dependency_graph_stays_acyclic() -> None:
+    index = sources()
+    assert cycles(active_graph(index, Audit(index).graph)) == []
+
+
 def test_inventory_and_consolidated_coverage_use_the_same_files() -> None:
     assert not DEBT
     index = sources()
@@ -265,6 +270,7 @@ def create(amount):
     )
     audit = Audit(index)
     assert not audit.findings and not audit.graph["simulation.c"]
+    assert cycles(active_graph(index, audit.graph))
     notes = review(index, audit.graph)
     assert [note.split(":")[0] for note in notes] == [
         "import cycle (2)",
@@ -346,6 +352,10 @@ def read(flag):
         ("carriage", "leave"),
         ("cargo", "finish"),
         ("custody", "recover"),
+        ("handoffs", "give"),
+        ("handoffs", "acknowledge"),
+        ("access", "credit"),
+        ("access", "settle"),
         ("kin", "inherit"),
         ("offices", "handover"),
         ("offices", "elect"),

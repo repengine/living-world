@@ -10,9 +10,10 @@ from ..domain.knowledge import Evidence, learn, withdraw
 from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
-from ..domain.ties import Offer, Report, bond, bounded, remember
+from ..domain.ties import Offer, Report, bounded, remember
 from ..mechanics import draw
 from . import geography, kin, projects
+from .handoffs import give
 from .proposals import Submit
 from .relationships import find, react
 
@@ -352,39 +353,6 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
             w.economy.stock[a.store] = {}
         remember(w.people[k], w.at, event, "agreement", f"I owe {a.kind} {a.item} to {n}.", n)
         remember(w.people[n], w.at, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
-
-
-def give(
-    w: World,
-    n: str,
-    k: str,
-    item: str,
-    units: int,
-    source: int = 0,
-    *,
-    remaining: int = 0,
-    initial: int = 0,
-) -> int:
-    from ..domain.accounts import transfer
-
-    transfer(w, n, k, item, units)
-    text = f"{n} gave {k} {units} {item}." + (f" Still owed {remaining} {item}." if remaining else "")
-    actor = bond(w.people[n], k)
-    event = w.emit(
-        n,
-        "part delivery" if remaining else "pledge kept" if source else "aid",
-        text,
-        movement=w.assistance(n, k, item, units),
-        audience=[n, k],
-        causes=[source, initial, actor.last],
-        changes={item: units},
-    )
-    from .handoffs import acknowledge
-
-    acknowledge(w, n, k, item, units, event, promised=bool(source), partial=bool(remaining))
-    if source and not remaining:
-        w.society.kept += 1
-    return event
 
 
 def attendees(w: World, t: Task) -> int:

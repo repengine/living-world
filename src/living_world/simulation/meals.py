@@ -6,6 +6,7 @@ from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
 from . import geography, livelihoods, mandates, needs, production
+from .handoffs import acknowledge
 from .proposals import Submit
 
 
@@ -183,8 +184,6 @@ def finish(w: World, t: Task) -> None:
         if n != who:
             transfer(w, n, who, "food", units)
     if n != who:
-        from .handoffs import acknowledge
-
         event = w.emit(
             n,
             "food aid",

@@ -5,21 +5,14 @@ from __future__ import annotations
 from ..domain import Invalid
 from ..domain.accounts import available, increase, transfer
 from ..domain.presence import at_home, at_service, together
-from ..domain.resources import Access, Parcel
+from ..domain.resources import Parcel
 from ..domain.state import DAY, H, Task, World
-from . import attendance, dependents, exchange, needs, payroll, production, provision, timing
+from . import access, attendance, exchange, needs, payroll, production, provision, timing
+from .access import book
+from .handoffs import acknowledge
 from .proposals import Submit
 
 ORDERS = {"provide", "redeem", "provision", "swap"}
-
-
-def book(w: World, n: str) -> Access:
-    access = w.economy.access
-    if n not in access:
-        access[n] = provision.ledger(w, n)
-    else:
-        provision.observe_stall(w, n, access[n])
-    return access[n]
 
 
 def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
@@ -30,7 +23,7 @@ def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
     if t.verb == "swap" and who != n:
         raise Invalid("A stall exchange requires your own grain.")
     if t.verb == "provide" or t.verb == "redeem" and who != n:
-        if not dependents.responsible(w, n, who):
+        if not access.responsible(w, n, who):
             raise Invalid("Choose a dependent in your care here.")
     elif n != who:
         if (
@@ -202,8 +195,6 @@ def supply(w: World, t: Task) -> None:
     if t.routine and t.effort:
         e.food_line[t.town] = w.people[who].claim_order
     if who != n:
-        from .handoffs import acknowledge
-
         acknowledge(w, n, who, t.item, total, event, earned=bool(value))
 
 

@@ -8,6 +8,7 @@ from ..domain.presence import at_service, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from . import payroll
+from .handoffs import give
 from .outcomes import lapse
 from .production import TASKS, can_work, plan, produce
 from .proposals import Submit
@@ -415,8 +416,6 @@ def complete(w: World, t: Task) -> None:
         )
         react(w, target, n, "kept", event)
     else:
-        from .social import give
-
         give(w, n, target, t.item, units)
 
 

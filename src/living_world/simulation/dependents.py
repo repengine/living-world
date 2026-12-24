@@ -6,53 +6,11 @@ from ..domain import Invalid
 from ..domain.accounts import available
 from ..domain.participation import Delivery
 from ..domain.presence import at_home, at_service, together
-from ..domain.resources import Access
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import appeals, errands, journeys, kin, meals, migration, needs, production
+from .access import responsible
 from .decisions import Ask, Question, decide
 from .proposals import Submit
-
-
-def responsible(w: World, n: str, ward: str) -> bool:
-    if n not in w.people or ward not in w.people or not together(w, n, ward):
-        return False
-    q = w.people[ward]
-    return (
-        q.age < 18
-        and n == q.guardian
-        and n not in w.civic.imprisoned
-        and ward not in w.civic.imprisoned
-    )
-
-
-def credit(w: World, ward: str, units: int, source: int) -> None:
-    c = w.care_plans.get(ward)
-    if c and not c.settled and c.day == w.day:
-        c.delivery = source
-        c.delivered += units
-        c.obstacle = ""
-        w.economy.aid_source[ward] = source
-
-
-def settle(w: World, ward: str, consumed: int, missed: int, book: Access) -> None:
-    c = w.care_plans.get(ward)
-    if not c or c.settled:
-        return
-    c.eaten, c.missed = consumed, missed
-    hears = responsible(w, c.carer, ward)
-    c.settled = w.emit(
-        ward,
-        "dependent meal",
-        f"{ward} ate {consumed} portions and missed {missed}.",
-        causes=[c.source, c.decision, c.delivery, *book.requests],
-        audience=[ward, c.carer] if hears else [ward],
-        changes={"eaten": consumed, "missed": missed, "delivered": c.delivered},
-    )
-    book.requests.append(c.settled)
-    if hears:
-        p = w.people[c.carer]
-        if missed and p.focus:
-            p.focus.next_review = w.day
 
 
 @dataclass(frozen=True)

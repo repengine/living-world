@@ -7,6 +7,8 @@ from ..domain.presence import together
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
 from . import attendance, politics, relationships, water
+from .access import responsible
+from .handoffs import acknowledge
 from .proposals import Submit
 
 VERBS = {"request", "answer", "delay", "explain", "refuse", "volunteer"}
@@ -71,8 +73,6 @@ def open_request(
     submit: Submit,
 ) -> None:
     if representative:
-        from .dependents import responsible
-
         if not responsible(w, representative, n) or item not in {"water", "food"} or n == w.player:
             raise Invalid("Only a present caregiver may ask on behalf of a dependent.")
     p = w.people[n]
@@ -307,8 +307,6 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             changes={a.item: quantity},
             causes=[a.source, *a.causes],
         )
-        from .handoffs import acknowledge
-
         a.attempts[n] = src
         a.causes.append(src)
         acknowledge(w, n, target, a.item, quantity, src)

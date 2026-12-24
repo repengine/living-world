@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
 from ..domain.presence import at_home, at_service, capable_adult
-from ..domain.resources import Access, Batch, Home, MarketVisit
+from ..domain.resources import Access, Batch, Home
 from ..domain.state import DAY, Invalid, World
 from . import needs, payroll, production, survival, water
+from .access import ledger, settle
 from .exchange import spot
 from .relationships import react
 from .sources import depart as depart
@@ -146,32 +147,6 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
                 ],
                 changes={"paid": paid, "unpaid": home.rent - paid},
             )
-
-
-def observe_stall(w: World, n: str, record: Access) -> None:
-    if record.market is None and at_service(w, n, "market"):
-        p = w.people[n]
-        e = w.economy
-        record.market = MarketVisit(
-            town=p.town,
-            site=p.site,
-            at=w.at,
-            price=e.markets[p.town].prices["food"],
-            stock=e.stock[p.town + " market"]["food"],
-            funds=p.coins,
-            private=p.inventory.get("food", 0),
-            consumed=e.eaten.get(n, 0),
-        )
-
-
-def ledger(w: World, n: str) -> Access:
-    record = Access(
-        funds=w.people[n].coins,
-        willing=w.manages_needs(n),
-        able=production.can_work(w, n),
-    )
-    observe_stall(w, n, record)
-    return record
 
 
 def free_space(w: World, home: str) -> int:
@@ -368,8 +343,6 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
             drank = 1
         if not drank and n not in w.travel and not water.available(w, town):
             e.water_limits[n] = "empty source"
-        from .dependents import settle
-
         settle(w, n, consumed, max(0, base - consumed), book)
         survival.settle(w, n, base, aim, consumed, drank, book.funds, book)
 

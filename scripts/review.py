@@ -56,9 +56,14 @@ def blocks(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[list[ast.stmt
                 yield body[i : i + 4]
 
 
-def review(index: dict[str, Source], graph: dict[str, set[str]]) -> list[str]:
+def active_graph(index: dict[str, Source], graph: dict[str, set[str]]) -> dict[str, set[str]]:
     active = {name for name, source in index.items() if source.layer != "reference"}
-    warnings = cycles({name: graph[name] & active for name in active})
+    return {name: graph[name] & active for name in active}
+
+
+def review(index: dict[str, Source], graph: dict[str, set[str]]) -> list[str]:
+    active = active_graph(index, graph)
+    warnings = cycles(active)
     copies: dict[str, dict[tuple[str, int], int]] = defaultdict(dict)
     records: dict[str, set[str]] = {}
     for name in sorted(active):
