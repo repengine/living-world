@@ -866,3 +866,30 @@ evidence for the promise. The trip shares ordinary journey planning.
 On arrival an encounter, another person's availability and an actual
 transfer remain separate conditions. An unseen move supplies no
 forwarding address.
+
+### Evidence for a shared undertaking
+
+An agreement and a participant’s knowledge have different lifetimes.
+The offer, pledge, contract or work order controls execution. A party’s
+dated copy of the terms controls recall, reminders and the notebook.
+Only a witnessed response or performance can update that account.
+An absent participant may still expect work that has finished. Finding
+a deposit on return establishes what can now be collected. Collection
+requires its own activity. A private setback can explain a person’s
+own difficulty without blaming the absent partner.
+
+A person considering work can use familiar methods, remembered examples
+and reported supply. The observed product of a shift can matter to
+someone who needs it or has heard a request. Seeing a product grants
+neither the skill nor a claim on it. The estimate of private work and
+the later decision to try it use the same material rules. Only an
+actual inspection can settle an uncertain source.
+
+A delivery may require drawing water, buying goods or doing a shift
+on one’s own account. The planned item and quantity for the recipient
+are separate from the scale of production. An announcement can
+influence how each party uses the interval. Work, walking and the time
+to return can displace a meeting. A failed collection can prompt a new
+decision to visit the remembered place. Only contact there permits a
+correction, a fresh review of need or a timed explanation. The estimate
+can remain with a sleeping or absent recipient until the meeting passes.

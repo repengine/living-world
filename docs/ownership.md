@@ -324,3 +324,13 @@ returns to the ordinary journey and activity owners at that review.
 `simulation.errands` binds purchases at the source. It defers checks
 that need the other person to contact. `simulation.clock.deadlines`
 lists scheduled boundaries including outstanding reviews.
+
+`domain.agreements` owns personal copies of terms and evidence of
+performance. `simulation.custody` owns discovery and collection of
+shares left at a site. `simulation.methods` finds possible uses for
+personally known methods. `simulation.production` quotes and executes
+the underlying work. `simulation.errands` binds a delivery to an
+acquisition receipt. `simulation.attendance` issues and withdraws
+estimates at contact. `simulation.agenda` weighs time conflicts.
+`simulation.appointments` routes a return to the appropriate personal
+review without supplying a decision for either person.

@@ -3265,3 +3265,72 @@ of teacher, agreement to teach or the appointment.
   version with closed trade still checks an intervening private catch
   followed by a player’s separately paid delivery. All eleven payroll
   checks passed. No pay rule changed.
+
+### A participant’s evidence after leaving
+
+The six regressions from 171e096 were rechecked in the full workspace
+at d6750e0, world 163. `make ci` passed 1,694 Python tests in 2,543.36
+seconds, 95.75% overall and 95.52% consolidated. The automated
+browser restored two branches across a restart. Kestrel and Bess
+completed 160 and 151 recorded commands respectively, including a
+suspended and resumed activity. These are offline controls.
+
+The comparisons below use fresh coast worlds, offline policy and seed
+42. A test that supplies a request, a shift, a conversation or a gift
+establishes only what follows it. No inference trial, confirmation
+seed or population panel was used.
+
+- 0bfec81, world 164. A longer review could previously drop an aim because
+  of an unseen empty resource. With high independence and ambition
+  in the districts on day seven, Ruan and Sol now each choose the same
+  aim at the inn whether the distant source has been depleted or not.
+  Only the visit to the harbor or fields distinguishes the two. A
+  successful shift supplies a receipt. Finding nothing rules out the
+  same work at the next review. Inspecting before the initial review
+  can change the aim itself.
+- 07b8bbf, world 165. Ruan’s commitment disappeared as soon as Alys
+  finished her contribution, even from another building. Now the
+  participant who is present receives a share. Absence or sleep leaves
+  it in custody. Return or waking reveals it and collection takes
+  time. A contract for eight coins remains in view during a reservation,
+  interruption and reload. Vera alone can learn of its lapse while
+  Jon is away. A field changing hands affects Jori’s plan only after
+  evidence reaches Jori. A first version blamed a partner for a missed
+  meal after a private obstruction. The corrected comparison traces
+  impediment to the participant’s own failed step. The focused run
+  passed 198 checks, with one longer case left for CI.
+- 99aeaf5, world 166. A carer could prefer local work because of an unseen
+  harvest elsewhere, then find no such work here. Both plans now
+  consider the same local supply, workplace, pan, ingredients, water
+  and time. Varying the location and the need for a last drink changed
+  the choice. 118 focused checks passed.
+- 7abde25, world 167. A controlled shift by Sol can show Iona a way to
+  produce food and wool. She chose a five-hour novice attempt with a
+  hungry household, served three portions and kept the wool. Seeing
+  the same thing with four hours available left the idea impracticable.
+  With food already in hand she served it instead. An absent observer
+  learned nothing. Requests for boards and fish changed which examples
+  interested another observer. 73 checks passed.
+- eb8fa32, world 168. Given Orla’s request, Bess could decline or promise,
+  use her own wood for a shift at the mill, bring two boards back and
+  retain the third. Other cases separate water collection, cooking and
+  a later handoff. A completed shift without the handoff leaves the
+  request open. Player actions and orders use the same machinery. 161
+  focused checks passed.
+- 8d9ad72, world 169. Bran could miss the delivery through work elsewhere.
+  With greater trust in Bess he chose an hour of fencing and was back
+  in time. With low trust he chose four hours at the mill and missed
+  her. Iona could make the corresponding choice as a supplier, keeping
+  a promise of cloth or working through it. 135 checks passed.
+- 8567ad7, world 170. Discovering an empty source used to strand Iona in
+  the wood. She now chose the fifteen-minute return, reconsidered with
+  Effie and asked others for help. An intervening gift changed the
+  second decision only at contact. If Effie had left, the earlier
+  report stood. Jon reported the failed water trip after returning
+  from the ford. Fara found Bran asleep so his next review still
+  followed the missed meeting. 136 checks passed, including replay.
+
+The calendar estimates the cost of each conflict and keeps one reason
+per coincident meeting. It does not optimize a day. The choice to try
+a known form of work does not establish open invention. Longitudinal
+development and the terms of more complex undertakings remain open.

@@ -256,6 +256,8 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] Follow a request through an unseen change of circumstances, a separate purchase and the next conversation. Check the terms that each participant remembers and can still act on.
 - [x] Reconsider a promise at the remembered meeting place. Separate a decision to stay, a missed opportunity and a completed return.
 
+- [x] Follow contributions and performance after one partner leaves. Check personal records, access to the proceeds, interruption and subsequent discovery.
+- [x] Compare what a carer and a volunteer do after learning that a supply is gone. Vary whether they can reach the other person.
 - [ ] Review the separate choices to remember, verify and disclose against a bystander's view and an interrupted return.
 
 ### Insufficient evidence
@@ -280,6 +282,8 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 
 - [ ] `6C.2` Allow short-term wishes and long-term ambitions to coexist, compete for resources and change priority across different horizons.
 - [x] `6C.3` Create, pursue, defer, suspend, resume, abandon and finish intentions. Preserve the reason for each change.
+- [x] Check whether a completed example of unfamiliar work supplies a practicable remedy for a different household. Vary visibility, remaining time and demand.
+- [x] Compare a promised visit and an expected delivery with the work each participant can choose in the meantime.
 - [ ] `6B.2` Recognize unfamiliar opportunities through observation, conversation, demand, teaching and another person's changing circumstances.
 - [ ] `6B.3` Let a skilled employee notice independent demand, a failing employer or a possible change of trade. Allow interests unrelated to work.
 - [ ] `6A.3` Let success, rejection, loss and repeated experience change confidence, attachment, expectations and willingness to take a risk.
