@@ -87,6 +87,12 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
+- [x] Enforce [ownership and reference boundaries](docs/ownership.md) in CI. Pin the observed violations and reproduce route disagreements with nearby controls. Track remaining work with `make compliance`.
+- [ ] Remove the mixed state and provider dependencies. Isolate the earlier records and resolution adapter, extract the shared failure contract and inject inference at the application boundary. Preserve one seeded resolution path and independent reference checks.
+- [ ] Move immediate gifts, aid, shifts and trade onto scheduled execution. Trace the water appeal through delivery. Keep balance calculations and legitimate instantaneous effects at their owners. Use one handoff interval for quotes, attendance and validation.
+- [ ] Share the action start decision across ordinary play, orders, policy and disposable research controls. Separate permission, refusal, pending work and performance. Verify pass travel, real holds, interruption, replay and the in-transit population measure before reusing study evidence.
+- [ ] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Review similar records, repeated blocks and cycles. Preserve independent measurements and the archived worker.
+- [ ] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
 ## Phase 4 — Survival and access [Provisional]
 

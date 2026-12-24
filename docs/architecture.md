@@ -101,6 +101,20 @@ Settings supply facts, institutions, resources and methods. Earlier campaign
 and `societies/` implementations remain sources of behavior and regression
 cases during transfer. Keep them out of the shared core.
 
+The [reference inventory](ownership.md) identifies earlier modules, transfer
+destinations and regression cases. The [ownership check](../scripts/ownership.py)
+ties publication, clock operations, reservations, transfers and seeded outcomes
+to concrete definitions and design obligations. Study scripts may inspect
+history and run the clock. The production browser cannot depend on research.
+The domain initializer, mechanics adapter and provider transports still mix
+earlier and shared code. The decisions module constructs local transport.
+
+The ordinary clock handles exchanges before its generic delivery fallback.
+Direct calls to the fallback can still move goods without occupying participants.
+The research screen also starts a different operation for pass travel, and
+refusal before an attempt has no receipt for the study to classify. See the
+[matched cases](../tests/test_convergence.py) before relying on those paths.
+
 Use one authoritative operation for equivalent attempts. A proposal can come
 from a person, a policy, a model or a valid standing instruction. Preserve
 the decision and its evidence separately from performance. Recheck authority,

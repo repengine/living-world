@@ -1,10 +1,12 @@
 """Run standalone governance and runtime boundary checks."""
 
-import ast
 import re
+import sys
 from dataclasses import dataclass, field
-from importlib.util import resolve_name
 from pathlib import Path
+
+from ownership import DEBT, Audit, check_entries, check_owners, enforce, sources
+from review import review
 
 HISTORICAL = {
     "FIRST_PLAYABLE.md": 21,
@@ -208,37 +210,20 @@ def check_documents() -> None:
                 require((path.parent / link).is_file(), f"{path}: missing {link}")
 
 
-def check_imports() -> None:
-    layers = {
-        "domain": {"simulation", "settings", "application", "infrastructure", "research", "providers"},
-        "infrastructure": {"simulation", "application", "settings", "research"},
-        "simulation": {"application", "research", "settings"},
-        "settings": {"application", "research"},
-        "application": {"research"},
-        "research": set(),
-    }
-    for path in Path("src").rglob("*.py"):
-        parts = path.relative_to("src").parts
-        package = ".".join(parts[:-1])
-        for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Import | ast.ImportFrom):
-                names = (
-                    [node.module or ""]
-                    if isinstance(node, ast.ImportFrom)
-                    else [a.name for a in node.names]
-                )
-                require(not any(n.startswith("dnd_dm_engine") for n in names), str(path))
-                if parts[1] not in layers:
-                    continue
-                if isinstance(node, ast.ImportFrom):
-                    owner = resolve_name("." * node.level + (node.module or ""), package)
-                    names = [owner + "." + alias.name for alias in node.names]
-                forbidden = layers[parts[1]] | {"societies", "campaign_clock", "game", "persistence"}
-                for name in names:
-                    if name.startswith("living_world."):
-                        require(name.split(".")[1] not in forbidden, f"{path}: {name}")
+def check_imports(*, strict: bool = False) -> None:
+    index = sources()
+    check_entries(Path("Makefile").read_text())
+    claims = check_scope(Path("DESIGN.md").read_text(), Path("ROADMAP.md").read_text())
+    check_owners(index, set(claims))
+    audit = Audit(index)
+    for warning in review(index, audit.graph):
+        print(f"Review {warning}")
+    enforce(audit.findings, DEBT, strict)
 
 
 if __name__ == "__main__":
-    check_documents()
-    check_imports()
+    try:
+        check_documents()
+        check_imports(strict="--strict" in sys.argv)
+    except ValueError as exc:
+        sys.exit(str(exc))

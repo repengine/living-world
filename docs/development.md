@@ -35,8 +35,9 @@ copy of its data. Never point another build at a personal campaign.
 | --- | --- | --- |
 | Editing a rule | `make focus TESTS='tests/test_physical.py tests/test_ways.py'` | Select the affected tests or individual pytest cases. Add a failing example, a neighboring case and a transfer case for the rule under review. |
 | Editing instructions or evidence | `make check-agents` and `make focus` | Validate documents and imports, then exercise the governance checks including rejection cases. |
+| Resolving consolidation gaps | `make compliance` | List every outstanding ownership violation and run the route comparisons with expected failures disabled. Both parts run even when the first fails. |
 | Iterating on play | `node web/communities.mjs --quick` | Short offline browser journeys. Also examine what a player can actually understand and do. |
-| Delivering an implementation change | `make ci` | Governance, Ruff, strict mypy and TypeScript, full offline Python suite with at least 90% aggregate coverage including the checker and selected research scripts and a separate 90% floor for the consolidated packages and shared mechanics, web build, library restart and two 100-turn coast browser controls with replay. |
+| Delivering an implementation change | `make ci` | Governance, Ruff, strict mypy and TypeScript, full offline Python suite with at least 90% aggregate coverage including the checkers and selected research scripts and a separate 90% floor for all active runtime files including mixed modules, web build, library restart and two 100-turn coast browser controls with replay. |
 | Changing a retained earlier path or comparing its replacement | `make reference` | First Playable and A–D browser checks plus the older Store soak. These exercise the reference runtimes. |
 | Checking both suites together | `make checkpoint` | Runs CI and reference checks. Use for a clean installation or transfer review that needs both. |
 
@@ -51,6 +52,30 @@ stop. Reuse evidence while its assumptions still hold. Reduce a surprising
 result to a small counterexample before running a bigger panel. Follow the
 design's study gates, privacy rules and cost limits. CI uses no live inference.
 The E4 confirmation seeds remain reserved pending register verification.
+
+## Resolve a consolidation failure
+
+Run `make compliance` for the outstanding source locations and failing
+comparisons. Use `make focus` for governance and the nearby controls. Normal
+CI permits one occurrence of each recorded dependency or caller in
+[`DEBT`](../scripts/ownership.py). A second occurrence, changed caller or
+obsolete entry fails. The [route tests](../tests/test_convergence.py) mark
+only a particular observed mismatch as expected. A different assertion,
+exception or unexpected pass fails normal CI.
+
+Fix the shared operation and its callers. Remove the matching exception or
+expected-failure marker and its `KnownGap` branch, preserving the assertions
+for correct behavior. Recheck siblings, legitimate refusals, elapsed time,
+balances and replay. Keep the [inventory](ownership.md) current. Finish with
+both commands green before accepting this part of Phase 3.
+
+The scanner checks static imports at each dependency edge, including local
+imports. It follows imported aliases and re-exports for protected operations.
+Selected field changes, dictionary mutations and literal frame writes are
+checked by syntax. Dynamic dispatch, arbitrary object aliases and constructed
+SQL still need review. [Review messages](../scripts/review.py) flag similar
+code, overlapping record fields and mutually reachable imports for inspection.
+They carry no acceptance claim and do not block a build.
 
 ## Follow a requirement through review
 

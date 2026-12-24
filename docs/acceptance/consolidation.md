@@ -1234,3 +1234,24 @@ requeue itself for the same instant as an unfinished confrontation.
 Scheduling the review after exchanges and requiring future deadlines
 passed all 22 conflict and power controls, including direct and player
 histories. The other CI results are recorded separately.
+
+### CI ownership review on 89f0817 · rules 31
+
+The [inventory](../ownership.md) separates 60 reference files from 71 active
+runtime files including mixed modules. The checker found ten dependency
+exceptions and six direct execution references. On fresh two-town coast
+histories with seed 42 and offline policies, `make focus` passed 90 checks
+and recognized 11 expected failures. `make compliance` reported all 16 source
+exceptions and failed those 11 cases with 16 neighboring controls passing.
+
+The [comparisons](../../tests/test_convergence.py) cover an occupied donor,
+three pass travelers, three refusals and the population while traveling.
+Three further cases temporarily change the attendance interval to 90 seconds
+in memory. The ordinary interval remains 60 seconds. These are structural
+and selected mechanical and integration checks. No phase was accepted.
+
+The earlier full run on 5af9e74 passed 782 Python checks with 11 expected
+failures, 95.31% overall coverage and 94.68% active runtime coverage.
+The library restart passed. The browser journey expected gathering at Fields
+and received a local access refusal. The wild resource was at Square.
+That browser case remains open. No gameplay or browser changes were made.

@@ -1,0 +1,28 @@
+# Consolidation boundaries
+
+The production player enters through `browser.server`. Community studies enter
+through `research.__main__`. The same classification drives the import check
+and the 90% consolidated coverage calculation. Mixed files count in full.
+
+## Earlier executable code
+
+Each row names **direct** modules in one directory under `src/living_world`.
+The check expands the list exactly, including initializers. A reference may
+depend on shared code. Active code cannot import a reference. Keep the listed
+regression running until the destination demonstrates the scenario and the
+retirement condition in the engineering record. Update the row in the same
+change as a transfer. Removing the last file requires reviewing the category,
+its old entry point and its tests together.
+
+| Directory | Modules | Destination | Scenario | Regression | Retirement condition |
+| --- | --- | --- | --- | --- | --- |
+| . | api campaign_clock game generation institutions persistence projections pursuits society | application.journal | Enter an authored campaign and return in winter | tests/test_play.py | Demonstrate creation, player continuity, disclosure and recovery in the common browser |
+| societies | __init__ __main__ archive engine inspector meter minds model reports | research | Inspect an unentered society after delegated decisions | tests/test_societies.py | Preserve decision provenance, private evidence and usage accounting |
+| societies/region | __init__ __main__ engine events life report social state trial views | simulation.clock | Follow regional events across settlements | tests/test_region.py | Demonstrate local evidence, travel delay and consequential regional response |
+| societies/living | __init__ __main__ economy engine minds people report trial world | simulation.economy | Trace a shortage through household choices | tests/test_living.py | Demonstrate competing claims, livelihoods and subsequent reconsideration |
+| societies/life | __init__ __main__ activities assets benchmark browser contracts economy engine finance journal justice knowledge material material_types people play report routing social training trial world | simulation.activities | Interrupt work and resume a resident life | tests/test_life_engine.py | Demonstrate material continuity, obligations, consequences and replay |
+
+The older records in `domain/__init__.py`, the `mechanics.resolve` adapter and
+root provider transports still share files with active dependencies. Move them
+behind the reference boundary as their common contracts are extracted. Keep
+one implementation of seeded draws and resolution.
