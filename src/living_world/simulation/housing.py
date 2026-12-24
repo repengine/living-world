@@ -1,11 +1,11 @@
 """Invitation authority, actual capacity and the end of a lodging agreement."""
 
 from ..domain.invariants import related
-from ..domain.presence import capable_adult
+from ..domain.presence import ADULT, capable_adult, present, together
 from ..domain.resources import Asset, Home
-from ..domain.state import World
+from ..domain.state import Invalid, World
 from ..domain.ties import Lodging
-from ..domain.ways import Party
+from ..domain.ways import Move, Party
 from . import needs
 from .biography import milestone
 
@@ -23,7 +23,23 @@ def adult(w: World, n: str, *, continuing: bool = False) -> bool:
     )
 
 
-def room(w: World, h: Lodging, size: int = 1, *, returning: bool = False) -> bool:
+def vacant(w: World, home: str, guests: list[str]) -> bool:
+    """A resident or a named reservation counts once, including during the approach."""
+    house = w.economy.homes[home]
+    if (roof := w.economy.assets.get(home + " roof")) and not roof.condition:
+        return False
+    held = {k for k, p in w.people.items() if p.home == home and p.alive}
+    for k, offer in w.society.lodging.items():
+        if offer.home == home and offer.consent and not offer.declined and offer.expires > w.day:
+            held.update([k, *offer.companions])
+    for task in w.tasks.values():
+        move = task.move
+        if move and move.home == home and move.kind in {"title", "return", "ward"}:
+            held.add(move.guest)
+    return len(held.union(guests)) <= house.capacity
+
+
+def room(w: World, h: Lodging, guests: list[str], *, returning: bool = False) -> bool:
     p = w.people[h.host]
     home = w.economy.homes.get(h.home)
     return bool(
@@ -34,10 +50,10 @@ def room(w: World, h: Lodging, size: int = 1, *, returning: bool = False) -> boo
         and h.host not in w.civic.imprisoned
         and (p.town == h.town or returning and p.former_home == h.home)
         and h.town == home.town
+        and (not h.site or h.site == home.site)
         and h.host in {home.owner, home.delegate}
         and (p.home == h.home or p.former_home == h.home)
-        and (not (roof := w.economy.assets.get(h.home + " roof")) or roof.condition > 0)
-        and residents(w, h.home) + size <= home.capacity
+        and vacant(w, h.home, guests)
     )
 
 
@@ -118,10 +134,46 @@ def register(w: World, n: str, town: str, home: str) -> None:
     e.enrollment[n] = w.day
 
 
+def admission(w: World, guardian: str, guest: str) -> Move:
+    """A legal guardian may offer a bed directly only where entitled to do so."""
+    p = w.people[guardian]
+    q = w.people.get(guest)
+    h = w.economy.homes.get(p.home)
+    if (
+        not q
+        or q.age >= ADULT
+        or q.guardian != guardian
+        or not adult(w, guardian)
+        or guest == w.player
+        or not together(w, guardian, guest)
+        or guest in w.tasks
+        or guest in w.suspended
+        or guest in w.civic.imprisoned
+        or not h
+        or h.town != p.town
+        or q.home == p.home
+        or guardian not in {h.owner, h.delegate}
+        or not vacant(w, p.home, [guest])
+    ):
+        raise Invalid("A present guardian and a right to a vacant place are required.")
+    return Move(
+        kind="ward", guest=guest, host=guardian, home=p.home, town=h.town, site=h.site, continuing=True
+    )
+
+
 def change_home(w: World, n: str, home: str, *, cause: int = 0) -> None:
     p = w.people[n]
     old = p.home
+    address = w.economy.homes.get(home)
+    if (
+        not present(w, n, p.town, p.site)
+        or address
+        and ((address.town, address.site) != (p.town, p.site) or not vacant(w, home, [n]))
+    ):
+        raise Invalid("Reach the available residence first.")
     p.former_home, p.former_town = old, w.economy.homes[old].town if old in w.economy.homes else p.town
+    prior = w.economy.homes.get(old)
+    p.former_host = prior.delegate if prior else ""
     p.household_since = w.day
     p.home = home
     p.seeking_home = ""

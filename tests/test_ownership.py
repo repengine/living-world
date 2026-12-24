@@ -446,3 +446,19 @@ def evade():
         "simulation.routine.evade -> simulation.proposals.Arrival",
         "simulation.routine.evade -> simulation.appointments.arrive",
     }
+
+
+def test_an_adoption_or_emergency_appointment_cannot_admit_a_person_directly() -> None:
+    findings = Audit(
+        tree(
+            **{
+                "simulation.housing": "def change_home(): ...",
+                "simulation.kin": "from .housing import change_home\ndef join(): change_home()\ndef _guardian(): change_home()",
+                "simulation.residence": "from .housing import change_home\ndef admit(): change_home()",
+            }
+        )
+    ).findings
+    assert set(findings) == {
+        "simulation.kin.join -> simulation.housing.change_home",
+        "simulation.kin._guardian -> simulation.housing.change_home",
+    }

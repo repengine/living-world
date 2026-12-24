@@ -2,7 +2,7 @@
 
 from ..domain.invariants import ADULT, related
 from ..domain.presence import together as near
-from ..domain.state import Invalid, World
+from ..domain.state import DAY, Invalid, World, timestamp
 from ..domain.ties import Lodging
 from . import housing
 
@@ -16,6 +16,7 @@ def hosts(w: World, n: str) -> list[str]:
             for k in dict.fromkeys(
                 [
                     *p.parents,
+                    p.former_host,
                     p.partner,
                     *p.children,
                     *p.bonds,
@@ -42,19 +43,7 @@ def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
     k = h.host
     requester = h.guardian or n
     local = near(w, requester, k)
-    reserved = {
-        guest
-        for guest, other in w.society.lodging.items()
-        if other is not h
-        and other.home == h.home
-        and other.consent
-        and not other.declined
-        and other.expires > w.day
-    }
-    for guest in list(reserved):
-        reserved.update(w.society.lodging[guest].companions)
-    size = 1 + len(h.companions) + len(reserved)
-    capacity = housing.room(w, h, size)
+    capacity = housing.room(w, h, [n, *h.companions])
     allowed = grant and capacity and housing.adult(w, k)
     if allowed:
         h.site = w.economy.homes[h.home].site
@@ -93,16 +82,23 @@ def request(w: World, n: str, k: str, guardian: str = "") -> bool:
         raise Invalid("Ask one host at a time.")
     q = w.people[k]
     p = w.people[asker]
-    if q.home == p.home or (not near(w, asker, k) and k not in hosts(w, asker)):
+    resident = guardian and p.home == q.home and n in w.people and w.people[n].home != p.home
+    if resident:
+        if p.home not in w.economy.homes or k not in {
+            w.economy.homes[p.home].owner,
+            w.economy.homes[p.home].delegate,
+        }:
+            raise Invalid("Ask the person responsible for that home.")
+    elif q.home == p.home or (not near(w, asker, k) and k not in hosts(w, asker)):
         raise Invalid("Ask a nearby adult or write to a known correspondent.")
-    if not q.alive or q.away or q.age < ADULT or k in w.travel:
+    if q.home not in w.economy.homes or not q.alive or q.away or q.age < ADULT or k in w.travel:
         raise Invalid("A living adult must be available to consider the request.")
     if guardian and (
         n not in w.people
         or w.people[n].guardian != guardian
         or not near(w, n, guardian)
         or n == w.player
-        or not (related(w, k, n) or related(w, k, guardian))
+        or not (resident or related(w, k, n) or related(w, k, guardian))
     ):
         raise Invalid("Only a guardian can arrange care with kin for a dependent here.")
     if p.town != q.town and w.blocked.get("road", 0) > w.day:
@@ -133,9 +129,10 @@ def ask(w: World, n: str, k: str, guardian: str = "", source: int = 0) -> None:
     h = Lodging(
         host=k,
         home=q.home,
-        town=q.town,
+        town=w.economy.homes[q.home].town,
         source=src,
         guardian=guardian,
+        continuing=bool(guardian and p.home == q.home),
         companions=children,
         expires=w.day + 7,
         due=w.day + 1 if remote else 0,
@@ -196,3 +193,64 @@ def deliver(w: World) -> None:
             )
             if k != w.player:
                 decide(w, n, h, housing.accepts(w, k, actor))
+
+
+def notes(w: World, n: str) -> list[str]:
+    """Correspondents see only their own side until the reply arrives."""
+    lines = []
+    for guest, h in w.society.lodging.items():
+        if (h.guardian or guest) == n:
+            if not h.consent or h.due:
+                lines.append(f"Asked {h.host} about a place for {guest}. Waiting for word.")
+            elif not h.declined:
+                people = ", ".join([guest, *h.companions])
+                lines.append(
+                    f"Places for {people} at {h.home}, {h.site}, {h.town} until {timestamp(h.expires * DAY)}."
+                )
+        elif h.host == n and (not h.due or h.consent):
+            who = h.guardian or guest
+            purpose = (
+                "a place with their guardian"
+                if h.continuing
+                else "a change of guardian"
+                if h.guardian
+                else "lodging"
+            )
+            if h.consent:
+                lines.append(f"You {'declined' if h.declined else 'offered'} lodging for {guest}.")
+            else:
+                lines.append(
+                    f"{who} asks for {purpose} for {guest} at {h.home}. Places requested · {len(h.companions) + 1}."
+                )
+    return lines
+
+
+def options(w: World, n: str) -> list[str]:
+    p = w.people[n]
+    choices = []
+    for guest, h in w.society.lodging.items():
+        if h.due or h.moving or h.declined:
+            continue
+        if h.host == n and not h.consent:
+            if housing.room(w, h, [guest, *h.companions]):
+                choices.append("host " + guest)
+            choices.append("decline lodging " + guest)
+        elif (h.guardian or guest) == n and h.consent:
+            choices.append(f"send {guest} to {h.host}" if h.guardian else "relocate " + h.host)
+    house = w.economy.homes.get(p.home)
+    if house:
+        for guest, q in w.people.items():
+            if (
+                q.guardian != n
+                or q.home == p.home
+                or guest in w.society.lodging
+                or not near(w, n, guest)
+            ):
+                continue
+            if n in {house.delegate, house.owner}:
+                choices.append(f"send {guest} home")
+            elif house.delegate:
+                choices.append(f"send {guest} to {house.delegate}")
+    if p.former_home and n not in w.society.lodging:
+        choices.append("return")
+    return choices

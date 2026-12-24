@@ -121,6 +121,9 @@ def eligible(w: World, n: str, other: str, kind: str, item: str = "") -> bool:
             child
             and child.age < ADULT
             and child.name != w.player
+            and item not in w.tasks
+            and item not in w.travel
+            and item not in w.civic.imprisoned
             and near(w, n, item)
             and child.guardian == other
             and p.home in w.economy.homes
@@ -215,8 +218,6 @@ def join(w: World, a: Offer) -> None:
             causes=[a.accepted, child.formation],
             urgent=True,
         )
-        if child.home != p.home:
-            housing.change_home(w, a.item, p.home, cause=child.formation)
         w.society.adoptions += 1
 
 
@@ -533,7 +534,9 @@ def _guardian(w: World, n: str) -> None:
     def willing(k: str) -> int:
         r = w.people[k]
         if (
-            k == w.player
+            k in w.tasks
+            or k in w.suspended
+            or k == w.player
             or r.age < ADULT
             or not near(w, n, k)
             or k in w.civic.imprisoned
@@ -558,8 +561,6 @@ def _guardian(w: World, n: str) -> None:
             p.raised_by.append(p.guardian)
         text = f"{p.guardian} took responsibility for {n}."
         p.formation = milestone(w, n, "guardian", text, p.guardian, causes=[p.formation], urgent=True)
-        if n != w.player and (home := w.people[p.guardian].home) != p.home:
-            housing.change_home(w, n, home, cause=p.formation)
     elif former:
         p.formation = milestone(
             w, n, "unaccompanied", f"{n} has no guardian here.", causes=[p.formation], urgent=True

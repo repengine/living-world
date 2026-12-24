@@ -20,6 +20,7 @@ class Invitation(Record):
     guest: str
     consent: dict[str, int]
     escort: str = ""
+    continuing: bool = False
 
 
 class Party(Record):
@@ -40,6 +41,19 @@ class Party(Record):
         if not self.invitation:
             return []
         return self.members if self.invitation.guest == self.leader else self.others
+
+
+class Move(Record):
+    """Permission or request bound before a change of residence."""
+
+    kind: Literal["request", "invited", "return", "rental", "title", "outside", "arrival", "ward"]
+    guest: str
+    home: str
+    site: str
+    town: str
+    host: str = ""
+    party: Party | None = None
+    continuing: bool = False
 
 
 class Way(Record):

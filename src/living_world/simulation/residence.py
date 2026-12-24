@@ -2,7 +2,7 @@
 
 from ..domain.state import DAY, YEAR, H, Invalid, Task, World
 from ..domain.ties import Lodging
-from ..domain.ways import Party
+from ..domain.ways import Move, Party
 from . import housing, lodging, parties, passage
 from .biography import milestone
 
@@ -14,7 +14,7 @@ def admit(w: World, t: Task) -> None:
     terms = group.invitation
     assert terms
     seat = w.society.lodging[terms.guest]
-    if seat.guardian:
+    if seat.guardian and not seat.continuing:
         ward = w.people[terms.guest]
         ward.guardian = seat.host
         if seat.host not in ward.raised_by:
@@ -76,9 +76,8 @@ def check_departure(w: World, t: Task) -> None:
             or existing
             and (
                 existing.town != p.town
-                or housing.residents(w, home) >= existing.capacity
+                or not housing.vacant(w, home, [n])
                 or n not in {existing.owner, existing.delegate}
-                or ((roof := w.economy.assets.get(home + " roof")) and not roof.condition)
             )
             or not existing
             and t.item
@@ -86,128 +85,197 @@ def check_departure(w: World, t: Task) -> None:
             raise Invalid("No right or room to join that household")
 
 
-def preparation(w: World, t: Task, *, starting: bool = False) -> int:
-    """Bind the people, right to a bed and stores for the exact move proposed."""
+def _request(w: World, n: str, guest: str, host: str) -> Move:
+    lodging.request(w, guest, host, n if guest != n else "")
+    home = w.people[host].home
+    address = w.economy.homes[home]
+    return Move(
+        kind="request",
+        guest=guest,
+        host=host,
+        home=home,
+        town=address.town,
+        site=address.site,
+        continuing=guest != n and w.people[n].home == home,
+    )
+
+
+def _invited(w: World, n: str, guest: str, host: str, escort: str = "") -> Move:
+    bed = w.society.lodging.get(guest)
+    if not bed or bed.host != host or (bed.guardian or guest) != n:
+        raise Invalid("Check the host's acceptance and the travel party.")
+    party = parties.household(w, guest, bed, escort)
+    return Move(
+        kind="invited",
+        guest=guest,
+        host=host,
+        home=bed.home,
+        town=bed.town,
+        site=bed.site,
+        party=party,
+        continuing=bed.continuing,
+    )
+
+
+def _return(w: World, n: str) -> Move:
+    p = w.people[n]
+    home = p.former_home
+    former = w.economy.homes.get(home)
+    if not former or home == p.home or not housing.adult(w, n):
+        raise Invalid("There is no earlier home you can return to.")
+    if n in w.society.lodging:
+        if w.society.lodging[n].home != home:
+            raise Invalid("Name the host who offered you a bed.")
+        return _invited(w, n, n, w.society.lodging[n].host)
+    if n in {former.owner, former.delegate}:
+        if not housing.vacant(w, home, [n]):
+            raise Invalid("No vacant place in that home.")
+        if any(q.alive and q.guardian == n for q in w.people.values()):
+            raise Invalid("Arrange accommodation for remaining dependents first.")
+        return Move(kind="return", guest=n, home=home, host=n, town=former.town, site=former.site)
+    if not p.former_host or former.delegate != p.former_host or w.people[p.former_host].home != home:
+        raise Invalid("The last known host can no longer offer that place.")
+    return _request(w, n, n, p.former_host)
+
+
+def _terms(w: World, t: Task) -> Move:
     n, verb = t.actor, t.verb
     p = w.people[n]
     if verb in {"leave", "migrate"}:
         check_departure(w, t)
-    member = t.item if verb == "send" else n
-    bed = w.society.lodging.get(member)
-    escort = t.target if verb == "evacuate" else ""
-    party = [n]
-    supplies: dict[str, dict[str, int]] = {}
-    consent = 0
-    destination = ""
-    if verb in {"shelter", "send", "evacuate", "relocate"}:
-        if verb == "shelter" or (not bed and not escort):
-            lodging.request(w, member, t.target, n if member != n else "")
-            destination = w.people[t.target].home
-        else:
-            if not bed or (not escort and bed.host != t.target) or (bed.guardian or member) != n:
-                raise Invalid("Check the host's acceptance and the travel party.")
-            group = parties.household(w, member, bed, escort)
-            party = group.members
-            consent = bed.consent
-            destination = bed.home
-            if p.town != bed.town:
-                from .passage import packed
-
-                if w.blocked.get("road", 0) > w.day:
-                    raise Invalid("The road is closed.")
-                if not all(packed(w, k) for k in party):
-                    raise Invalid("Each traveler needs a meal and a portable load.")
-                supplies = {person: {"food": 1} for person in party}
-    elif verb == "leave":
-        destination = w.services[p.town]["landing"]
-        supplies[n] = {"food": 1}
-    elif verb == "migrate":
-        destination = t.item or n + "'s lodging in " + p.town
-        if not t.item and destination not in w.economy.homes:
-            supplies[n] = {"coins": 4}
-    elif verb == "return" and p.away:
+    if verb == "leave" or (verb == "return" and p.away):
         if w.blocked.get("outside", 0) > w.day:
             raise Invalid("No open way back")
-        consent = p.formation
-        destination = w.services[p.town]["landing"]
-    elif verb == "return" and not p.away:
-        destination = p.former_home
-        if destination in w.economy.homes and w.economy.homes[destination].town != p.town:
-            supplies[n] = {"food": 1}
+        return Move(
+            kind="outside" if verb == "leave" else "arrival",
+            guest=n,
+            home=p.home,
+            town=p.town,
+            site=w.services[p.town]["landing"],
+        )
+    if verb == "return":
+        return _return(w, n)
+    if verb == "migrate":
+        home = t.item or n + "'s lodging in " + p.town
+        old = w.economy.homes.get(home)
+        return Move(
+            kind="title" if old else "rental",
+            guest=n,
+            home=home,
+            host=n,
+            town=p.town,
+            site=old.site if old else w.services[p.town]["rooms"],
+        )
+    guest = t.item if verb == "send" else n
+    bed = w.society.lodging.get(guest)
+    if verb == "send" and not bed and n == t.target:
+        return housing.admission(w, n, guest)
+    if verb == "shelter" or not bed and verb != "evacuate":
+        return _request(w, n, guest, t.target)
+    if verb == "evacuate":
+        return _invited(w, n, n, bed.host if bed else "", t.target)
+    return _invited(w, n, guest, t.target)
+
+
+def preparation(w: World, t: Task, *, starting: bool = False) -> int:
+    """Bind the visit, its authority and every traveler before spending the time."""
+    n = t.actor
+    p = w.people[n]
+    move = _terms(w, t)
+    members = move.party.members if move.party else [n]
+    if move.kind == "ward":
+        members.append(move.guest)
+    consent = move.party.source if move.party else p.formation if move.kind == "arrival" else 0
+    supplies: dict[str, dict[str, int]] = {}
+    if move.kind == "outside":
+        supplies[n] = {"food": 1}
+    elif move.kind == "rental":
+        supplies[n] = {"coins": 4}
+    elif move.kind in {"return", "invited"} and p.town != move.town:
+        if w.blocked.get("road", 0) > w.day:
+            raise Invalid("The road is closed.")
+        if not all(passage.packed(w, k) for k in members):
+            raise Invalid("Each traveler needs a meal and a portable load.")
+        supplies = {k: {"food": 1} for k in members}
     if starting:
         if t.agreement and t.agreement != consent:
             raise Invalid("The original travel arrangement has changed.")
         t.effort = int(not p.away)
-        t.proof = destination
+        t.move = move
         t.agreement = consent
-        for k in party[1:]:
-            t.involve(k, working=k == escort)
+        for k in members[1:]:
+            t.involve(k, working=t.verb == "evacuate" and k == t.target)
         t.holds = supplies
-    elif (t.proof, t.agreement, t.participants, t.holds) != (destination, consent, party[1:], supplies):
+    elif (t.move, t.agreement, t.participants, t.holds) != (move, consent, members[1:], supplies):
         raise Invalid("The destination, party, supplies or permission changed.")
-    if verb == "return" and p.away and w.at < p.return_at:
+    if move.kind == "arrival" and w.at < p.return_at:
         return min(H, p.return_at - w.at)
     return H
+
+
+def _retained(w: World, n: str, move: Move) -> Lodging:
+    """Create the travel document from the right confirmed at completion."""
+    ward = move.kind == "ward"
+    label = (
+        f"{n} will accompany {move.guest} to {move.home}."
+        if ward
+        else f"{n} returns to a home they still hold at {move.home}."
+    )
+    src = w.emit(n, "return plan", label, audience=[n, move.guest])
+    ticket = w.society.lodging[move.guest] = Lodging(
+        host=n,
+        home=move.home,
+        town=move.town,
+        site=move.site,
+        source=src,
+        consent=src,
+        expires=w.day + 7,
+        guardian=n if ward else "",
+        continuing=ward,
+    )
+    return ticket
 
 
 def complete(w: World, t: Task) -> Party | None:
     """A reply is immediate. Packing or asking takes the quoted time."""
     t.require_completion(w)
-    n, verb, item, target, days = t.actor, t.verb, t.item, t.target, t.units
+    n, verb, target, days = t.actor, t.verb, t.target, t.units
     p = w.people[n]
     if verb == "admit":
         admit(w, t)
         return None
     if verb == "host":
         h = w.society.lodging.get(target)
-        if not h or h.host != n or h.due or h.consent or not housing.room(w, h, 1 + len(h.companions)):
+        if (
+            not h
+            or h.host != n
+            or h.due
+            or h.consent
+            or t.item not in {"", "decline"}
+            or not t.item
+            and not housing.room(w, h, [target, *h.companions])
+        ):
             raise Invalid("There must be room and a pending request from this guest.")
-        lodging.decide(w, target, h, True)
+        lodging.decide(w, target, h, not t.item)
         return None
-    if verb not in MOVES:
+    move = t.move
+    if verb not in MOVES or not move:
         raise Invalid("Choose a change of residence.")
-    if verb in {"shelter", "send", "evacuate", "relocate"}:
-        member = item if verb == "send" else n
-        bed = w.society.lodging.get(member)
-        if not bed:
-            lodging.ask(w, member, target, n if member != n else "")
-            return None
-        return _departure(w, member, bed, target if verb == "evacuate" else "")
-    if verb == "return" and not p.away:
-        if p.former_home not in w.economy.homes or not housing.adult(w, n):
-            raise Invalid("There is no earlier home you can return to.")
-        former = w.economy.homes[p.former_home]
-        if former.owner == n or former.delegate == n:
-            if p.name in w.society.lodging or housing.residents(w, p.former_home) >= former.capacity:
-                raise Invalid("No vacant place in that home.")
-            src = w.emit(n, "return plan", f"{n} returns to a home they still hold at {p.former_home}.")
-            w.society.lodging[n] = Lodging(
-                host=n,
-                home=p.former_home,
-                town=former.town,
-                site=former.site,
-                source=src,
-                consent=src,
-                expires=w.day + 7,
-            )
-            try:
-                return _departure(w, n, w.society.lodging[n])
-            except Invalid:
-                w.society.lodging.pop(n, None)
-                raise
-        elif former.delegate:
-            offer = w.society.lodging.get(n)
-            if offer:
-                if offer.host != former.delegate or offer.home != p.former_home or offer.guardian:
-                    raise Invalid("Name the host who offered you a bed.")
-                return _departure(w, n, offer)
-            lodging.ask(w, n, former.delegate)
-        else:
-            raise Invalid("No one can offer lodging there.")
+    if move.kind == "request":
+        lodging.ask(w, move.guest, move.host, n if n != move.guest else "")
         return None
-    if verb == "return":
-        if w.blocked.get("outside", 0) > w.day:
-            raise Invalid("No open way back")
+    if move.kind == "invited":
+        return _departure(
+            w, move.guest, w.society.lodging[move.guest], target if verb == "evacuate" else ""
+        )
+    if move.kind in {"return", "ward"}:
+        ticket = _retained(w, n, move)
+        try:
+            return _departure(w, move.guest, ticket)
+        except Invalid:
+            w.society.lodging.pop(move.guest)
+            raise
+    if move.kind == "arrival":
         _arrival(w, n)
         return None
     if verb == "leave":
@@ -226,9 +294,8 @@ def complete(w: World, t: Task) -> Party | None:
         )
         w.society.departures += 1
         return None
-    home = t.proof
-    existing = w.economy.homes.get(home)
-    if not existing:
+    home = move.home
+    if move.kind == "rental":
         from ..domain.accounts import transfer
 
         transfer(w, n, p.town, "coins", 4)

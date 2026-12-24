@@ -68,6 +68,56 @@ def seek(w: World, n: str, *, submit: Submit) -> None:
     )
 
 
+def reunite(w: World, guest: str, *, submit: Submit) -> None:
+    """A guardian may seek a place for a ward. The home still has its own authority."""
+    q = w.people[guest]
+    n = q.guardian
+    if not n or w.player in (n, guest) or not near(w, n, guest):
+        return
+    p = w.people[n]
+    home = w.economy.homes.get(p.home)
+    if (
+        not home
+        or p.home == q.home
+        or home.town != p.town
+        or not housing.adult(w, n)
+        or n in w.suspended
+        or guest in w.tasks
+        or guest in w.suspended
+        or n in w.society.lodging
+        or p.danger_since >= 0
+    ):
+        return
+    h = w.society.lodging.get(guest)
+    if h and (not h.continuing or not h.consent or h.due or h.declined or h.moving):
+        return
+    host = h.host if h else n if n in {home.owner, home.delegate} else home.delegate
+    if not host or p.lodging_retry.get(host, 0) > w.day:
+        return
+    cause = h.consent if h else q.formation
+    if not housing.accepts(w, n, guest):
+        p.about_move = w.emit(
+            n, "lodging deferred", f"{n} will not try to move {guest} in today.", causes=[cause]
+        )
+        return
+    try:
+        submit(
+            w,
+            Task(
+                actor=n,
+                verb="send",
+                item=guest,
+                target=host,
+                cause=cause,
+                agreement=h.consent if h else 0,
+            ),
+        )
+    except Invalid as exc:
+        p.about_move = w.emit(
+            n, "journey delayed", f"{n} could not accompany {guest}. {exc}", causes=[cause]
+        )
+
+
 def consider(w: World, n: str, *, submit: Submit) -> None:
 
     p = w.people[n]
@@ -87,7 +137,7 @@ def consider(w: World, n: str, *, submit: Submit) -> None:
             and any(w.people[x].alive and w.people[x].guardian == q.name for x in p.children)
             and house
             and house.town == p.town
-            and housing.residents(w, q.home) < house.capacity
+            and housing.vacant(w, q.home, [n])
             and q.name in {house.owner, house.delegate}
             and q.labor > 0
             and q.name not in w.civic.imprisoned

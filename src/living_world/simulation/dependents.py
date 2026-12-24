@@ -8,7 +8,7 @@ from ..domain.participation import Delivery
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access
 from ..domain.state import DAY, CarePlan, H, Task, World
-from . import appeals, errands, journeys, kin, meals, needs, production
+from . import appeals, errands, journeys, kin, meals, migration, needs, production
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -380,5 +380,7 @@ def rounds(w: World, *, submit: Submit) -> None:
                 break
     for n in present:
         p = w.people[n]
+        if p.guardian and p.age < 18 and p.home != w.people[p.guardian].home:
+            migration.reunite(w, n, submit=submit)
         if p.guardian and p.age < 18 and (w.at % DAY == H or p.age < 6):
             kin._dependent(w, n, w.day - p.born, submit=submit)

@@ -108,6 +108,11 @@ def test_adoptive_ties_and_guardians() -> None:
     assert refused.people[child.name].guardian == "Iona" and refused.society.adoptions == 0
     b.trust = 11
     _accept(w, "Alys", "Iona", "adopt", child.name)
+    assert child.guardian == "Alys" and child.home == w.people["Iona"].home
+    # The new carer is a resident. Obtain the delegate's agreement before moving in.
+    assert complete_activity(w, "Alys", "send", child.name, "Ruan", 1)
+    assert child.home == w.people["Iona"].home and w.society.lodging[child.name].consent
+    assert complete_activity(w, "Alys", "send", child.name, "Ruan", 1)
     assert child.guardian == "Alys" and child.home == w.people["Alys"].home
     assert kin.related(w, child.name, "Alys")
     assert child.parents == ["Iona", "Ewan", "Alys"]

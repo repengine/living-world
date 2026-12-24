@@ -118,6 +118,7 @@ class Identity(Memory):
     prior_work: str = ""
     household_since: int = 0
     former_home: str = ""
+    former_host: str = ""
     former_town: str = ""
     seeking_home: str = ""
     next_move: int = 0
@@ -174,6 +175,7 @@ class Offer(Record):
 
 
 class Lodging(Record):
+    continuing: bool = False
     site: str = ""
     host: str
     home: str

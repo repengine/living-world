@@ -19,6 +19,7 @@ from . import (
     freight,
     housing,
     kin,
+    lodging,
     occupation,
     politics,
     production,
@@ -322,6 +323,8 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Local routes": directions.describe(w, n),
         "My household": [
             p.home,
+            *([f"Earlier home · {p.former_home} in {p.former_town}"] if p.former_home else []),
+            *lodging.notes(w, n),
             *(f"Parent · {k}" for k in p.parents),
             *(f"Child · {k}" for k in p.known_children),
             *([f"Partner · {p.known_partner}"] if p.known_partner else []),
@@ -438,7 +441,7 @@ def suggestions(w: World) -> list[str]:
         if n not in w.civic.army.party + w.civic.army.defenders:
             return ["parley", "enlist" if p.town == w.civic.army.town else "defend"]
         return ["parley", "defend", "flee"]
-    out = []
+    out = lodging.options(w, n)
     if n in w.suspended:
         out.extend(["resume", "cancel"])
     if n in w.civic.applications:
@@ -984,6 +987,10 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
                     .strip()
                 )
                 break
+    if mapped == "decline" and tail == "lodging":
+        return Task(actor=n, verb="host", item="decline", target=target)
+    if mapped == "send" and target and tail == "home":
+        return Task(actor=n, verb="send", item=target, target=n)
     if mapped == "salvage" and " for " in tail:
         tail, key = tail.split(" for ", 1)
         if key not in names:

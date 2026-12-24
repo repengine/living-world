@@ -23,7 +23,7 @@ from .making import Design, Workshop
 from .participation import Attendance, Basis, Delivery
 from .resources import Batch, Consignment, Economy, Parcel, Quote, Settlement, WaterClaim
 from .ties import Identity, Society
-from .ways import Directions, Party, Permission, Way
+from .ways import Directions, Move, Party, Permission, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
 DATA = ROOT / "settings/greyhaven"
@@ -317,6 +317,7 @@ class WorkOrder(Record):
 
 
 class Task(Record):
+    move: Move | None = None
     loads: list[Consignment] = []
     parcel: Parcel | None = None
     water: WaterClaim | None = None
@@ -546,7 +547,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 48
+    version: int = 49
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

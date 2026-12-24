@@ -20,7 +20,13 @@ def household(w: World, n: str, h: Lodging, companion: str = "") -> Party:
             raise Invalid("Your companion needs a separate invitation.")
         consents[companion] = other.consent
     invitation = Invitation(
-        host=h.host, home=h.home, site=h.site, guest=n, consent=consents, escort=companion
+        host=h.host,
+        home=h.home,
+        site=h.site,
+        guest=n,
+        consent=consents,
+        escort=companion,
+        continuing=h.continuing,
     )
     group = Party(
         leader=leader,
@@ -88,6 +94,8 @@ def check(w: World, group: Party, *, initial: bool = False, admitting: bool = Fa
         raise Invalid("The invited people have changed.")
     if bed.guardian and (w.people[h.guest].guardian != n or w.people[h.guest].age >= ADULT):
         raise Invalid("The guardian can no longer authorize this move.")
+    if h.continuing != bed.continuing or h.continuing and (not bed.guardian or p.home != h.home):
+        raise Invalid("The agreement to live with the guardian has changed.")
     if h.escort and not housing.accepts(w, h.escort, n, continuing=not initial):
         raise Invalid("Your companion must agree to leave with you.")
     for k, acceptance in h.consent.items():
@@ -109,7 +117,7 @@ def check(w: World, group: Party, *, initial: bool = False, admitting: bool = Fa
     for k in bed.companions:
         if k in w.society.lodging or w.people[k].guardian != h.guest or w.people[k].age >= ADULT:
             raise Invalid("Resolve the changed arrangements for dependents first.")
-    if not housing.room(w, bed, len(group.guests), returning=bed.host == h.guest):
+    if not housing.room(w, bed, group.guests, returning=bed.host == h.guest):
         raise Invalid("The host cannot accommodate the party.")
     if any(
         q.alive
@@ -123,7 +131,11 @@ def check(w: World, group: Party, *, initial: bool = False, admitting: bool = Fa
         home = w.economy.homes[h.home]
         if p.town != home.town or p.site != home.site or home.site != h.site:
             raise Invalid("The agreed residence is not here.")
-        if bed.guardian and (not together(w, n, h.host) or not housing.adult(w, h.host)):
+        if (
+            bed.guardian
+            and not h.continuing
+            and (not together(w, n, h.host) or not housing.adult(w, h.host))
+        ):
             raise Invalid("The new guardian must receive the dependent in person.")
 
 

@@ -244,13 +244,12 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "simulation.payroll._credit": "simulation.payroll",
     "simulation.payroll._record": "simulation.payroll",
     "simulation.payroll.commission": "simulation.publicworks.complete",
+    "simulation.residence._retained": "simulation.residence.complete",
     "simulation.residence._departure": "simulation.residence.complete",
     "simulation.residence.admit": "simulation.residence.complete",
     "simulation.residence._arrival": "simulation.residence.complete simulation.residence.returns",
     "simulation.residence.returns": "simulation.kin.daily simulation.clock.advance",
-    "simulation.housing.change_home": (
-        "simulation.residence.admit simulation.residence.complete simulation.kin.join simulation.kin._guardian"
-    ),
+    "simulation.housing.change_home": "simulation.residence.admit simulation.residence.complete",
     "simulation.housing.register": (
         "simulation.housing.change_home simulation.economy.initialize simulation.kin._birth simulation.play.enter"
     ),
