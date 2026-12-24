@@ -60,9 +60,11 @@ def test_merchants_consent_and_transfer() -> None:
     with pytest.raises(Invalid):
         freight.mandate(w, "Bess", True)
     clock.advance(w, DAY + H)
-    if w.stopping and w.at < DAY + H:
-        play.step(w, Command(kind="wait", until=DAY + H, text="continue"), disabled)
-    assert e.deliveries["boards"] == 36
+    assert w.stopping and w.at == 19 * H and "Before midnight" in w.stop_reason
+    play.step(w, Command(kind="wait", until=DAY + H, text="continue"), disabled)
+    assert w.stopping and w.at == DAY and "boards" not in e.deliveries
+    play.step(w, Command(kind="wait", until=DAY + H, text="continue"), disabled)
+    assert w.at == DAY + H and e.deliveries["boards"] == 36
     freight.handover(w, OTHER, "", w.serial)
     assert not freight.active(w, OTHER)
     assert not e.markets[OTHER].quoted_demand
