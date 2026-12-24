@@ -226,3 +226,23 @@ resumption and completion. Delay cannot turn consent to one proposal into
 consent to a new one. The [handoff rule](../src/living_world/simulation/handoffs.py)
 records actual receipt and social response. [Access records](../src/living_world/simulation/access.py)
 separate a person's visit to the stall, deliveries and later consumption.
+
+## Attributing work to its participants
+
+A [receipt](../src/living_world/simulation/outcomes.py) records the immediate
+request behind attendance. The [reader](../src/living_world/research/evidence.py)
+separates a declaration, a person's own work, actual participation in someone
+else's activity and later linked effects. A previous association can explain
+a second lesson. Only the new request can initiate its attendance.
+
+[Prices](../src/living_world/simulation/prices.py) come from the board a
+person can inspect here or the last one they saw. Each side can have different
+evidence. A [tender](../src/living_world/domain/participation.py) lets a
+buyer propose precise terms. Delivery still requires both people and goods.
+
+[Equipment](../src/living_world/domain/resources.py) can have a fixed site,
+be carried or await collection at an estate deposit. [Reach](../src/living_world/domain/presence.py)
+and permission are separate. Patching another person's carried implement
+requires their presence at handover. [Succession](../src/living_world/simulation/custody.py)
+changes title while the property stays where it was. Collection uses the same
+limited load as other property in the deposit.

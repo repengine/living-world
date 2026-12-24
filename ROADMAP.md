@@ -105,7 +105,9 @@ and generation of new regions in Phase 18.
 - [x] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
 - [x] Preserve the identity of a response across scheduling, travel, suspension and completion. Prevent an earlier order from accepting a different proposal, debt, application or measure.
-- [ ] Compare participant time, authority and attribution on published receipts. Exercise interruption and redistribution through ordinary play.
+- [x] Compare participant time, authority and attribution on published receipts. Exercise interruption and redistribution through ordinary play.
+- [x] Bind the counterparty’s own evidence and both tenders in a barter. Compare fixed and carried equipment, inheritance and later collection. Keep recorded work distinct from the subsequent transfer and use of its product.
+- [ ] Check the decision to continue after a lesson separately from completing the hour. Check portable equipment against the load allowed on departure.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 - [x] Enforce [ownership and reference boundaries](docs/ownership.md) in CI. Pin the observed violations and reproduce route disagreements with nearby controls. Track remaining work with `make compliance`.

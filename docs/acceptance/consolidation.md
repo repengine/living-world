@@ -1785,3 +1785,57 @@ The 12 new checks and 308 related checks passed. A boundary regression
 then showed that the source scanner missed list append. After extending
 its mutation checks, the 99 ownership and reply checks passed. These are
 scripted comparisons of authority, not evidence of autonomous negotiation.
+
+### Participation and trade at c7b1a99 and ab797f9 · worlds 52–53
+
+Seed 42, offline. The world 50 build bf9da7b passed `make ci` with 978
+tests, 95.34% overall and 94.77% consolidated coverage, both automated
+browser routes and restart. A subsequent check exposed a misleading
+attribution. Two hours of practice could be credited as three by following
+the older association into another request. [Role comparisons](../../tests/test_attribution.py)
+follow the pupil through both lessons. An interruption after 3,599 seconds
+of the second lesson leaves the first intact. In the other household Ari's
+five minutes filing an application precede Hugh's two minutes accepting
+or declining it. Neither signature is a paid shift. An earlier dispatch
+test also conflated Mira's authorization with work. It now checks the
+declaration and the four separate two-hour dispatches.
+
+[Trade comparisons](../../tests/test_trading.py) gave two people away from
+a board different personal knowledge of the price of wool. A price change
+elsewhere did not reach them until a visit. The seller then rejected
+the old exchange ratio. A direct or ordered trade at the fields or harbor
+held both tenders and occupied both people for five minutes. Six focused
+and 205 related checks passed. This is mechanical evidence for voluntary
+barter at stated terms. It does not establish negotiation.
+
+### Equipment at 0b7ef20 and ordinary play at 1a1100a · world 54
+
+Seed 42, offline. On ab797f9 Ewan arrived without his nets and Jon could
+patch Dain's carried tools from the next site. A [workspace comparison](../../tests/test_equipment.py)
+now follows Bess's fixed tools at the yard and Ewan's nets at the harbor.
+A market order, travel, four hours on site, return and actual payment
+took 270 and 275 minutes respectively. With only a second left, the load
+still awaited handover and no wage was recorded. The initial change
+exposed tests relying on repair at a distance or changing a person's town
+without a journey. Jon now returns to the square. Kit takes the road, and Iona
+[collects the estate](../../tests/test_communities_authority.py) after
+work. [A second death](../../tests/test_custody.py) can change the heir
+during retrieval without moving or duplicating the equipment.
+
+[Player branches](../../tests/test_undertakings.py) leave Willa's plot
+one second before the end, fail to resume elsewhere and return. Only
+finishing produces crop progress. Cancelling charges the work already
+done. [A delivery](../../tests/test_errands.py) separates the buyer,
+receiver and diner. With two portions accepted Una eats a third from
+the pantry. Following refusal Fara keeps both portions and Una eats
+three from the pantry. These 27 agreement and errand checks use ordinary
+commands or controlled starts. They do not establish the breadth of
+available help. The review of 1a1100a also found that cancelling an initial
+lesson a second early could leave a counted apprenticeship, and that a
+crossing could omit portable tools from the load.
+
+On 0b7ef20, `make ci` passed 1,017 Python checks (95.39% overall,
+94.85% consolidated) and the browser restart. The visitor's 82nd
+revision showed a dated price at a distance but lost the directions for
+checking it. The existing price guidance assertion correctly failed.
+Keep the phase open.
