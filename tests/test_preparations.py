@@ -18,6 +18,8 @@ PARTY = {"Iona", "Kit", "Effie"}
 def beginning() -> World:
     w = opening(42, layout="districts")
     p = w.people["Iona"]
+    # She has two days of food for herself, no seventh portion for travel.
+    accounts.transfer(w, p.name, "outside", "food", p.inventory["food"] - 6)
     p.thirst = 2
     p.contacts["May"] = 0
     w.at = DAY - 1
@@ -26,6 +28,9 @@ def beginning() -> World:
 
 def test_acquisition_costs_an_extra_trip_before_anyone_else_is_reserved(tmp_path: Path) -> None:
     w = beginning()
+    # A prior shortfall gives Kit a reason to seek help of his own while
+    # Iona is away. No appointment with either person is prearranged.
+    w.people["Kit"].hunger = 3
     db = Ledger(tmp_path)
     db.start("empty", w)
     n = "Iona"
@@ -39,7 +44,8 @@ def test_acquisition_costs_an_extra_trip_before_anyone_else_is_reserved(tmp_path
     assert all(not setting_out.people[k].inventory["food"] for k in PARTY)
     start = setting_out.journeys[n]
     assert not start.party and not setting_out.tasks[n].holds
-    assert setting_out.tasks["Kit"].verb == "request"
+    assert setting_out.tasks["Kit"].verb == "request" and setting_out.tasks["Kit"].item == "food"
+    assert setting_out.tasks["Kit"].target != n
     for k, minute in [("Kit", 85), ("Effie", 86)]:
         meeting = setting_out.people[k].deliveries[n]
         assert meeting.at == DEPARTURE + minute * 60
@@ -72,9 +78,12 @@ def test_acquisition_costs_an_extra_trip_before_anyone_else_is_reserved(tmp_path
     assert all(walking.tasks[k].walking and walking.people[k].inventory["food"] == 1 for k in PARTY)
     crossing = at(188 * 60)
     assert PARTY <= crossing.travel.keys()
-    assert all(
-        crossing.economy.eaten[k] == 1 and crossing.people[k].inventory["food"] == 0 for k in PARTY
-    )
+    for k in PARTY:
+        t = crossing.travel[k].stopover
+        assert t and not crossing.economy.eaten.get(k) and t.holds == {k: {"food": 1}}
+        assert not crossing.people[k].inventory["food"]
+    fed = at(203 * 60)
+    assert all(fed.economy.eaten[k] == 1 and fed.people[k].inventory["food"] == 0 for k in PARTY)
     rev, settled = db.run("empty", Command(kind="advance", until=DEPARTURE + 10 * H))
     assert all(
         settled.people[k].home == invite.home and settled.people[k].site == invite.site for k in PARTY

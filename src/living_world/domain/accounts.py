@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid
@@ -57,6 +58,8 @@ def free_water(w: World, town: str) -> int:
 def free_jar(w: World, n: str) -> int:
     # The donor cannot consume the same water while a handoff is pending.
     trip = w.tasks.get(n)
+    if (crossing := w.travel.get(n)) and crossing.stopover and crossing.stopover.due > w.at:
+        trip = crossing.stopover
     pending = trip.water.shared if trip and trip.water else 0
     if trip and trip.batch:
         pending += trip.batch.carried_water
@@ -214,10 +217,17 @@ def claims(t: Task) -> dict[str, dict[str, int]]:
     return goods
 
 
+def reservations(w: World) -> Iterator[Task]:
+    yield from w.tasks.values()
+    for trip in w.travel.values():
+        if trip.stopover:
+            yield trip.stopover
+
+
 def possessed(w: World, owner: str) -> dict[str, int]:
     """Goods still belonging to this store, including inputs pledged to pending operations."""
     goods = inventory(w, owner).copy()
-    for t in w.tasks.values():
+    for t in reservations(w):
         for item, qty in claims(t).get(owner, {}).items():
             if item != "coins":
                 increase(goods, item, qty)
@@ -229,7 +239,7 @@ def totals(w: World) -> dict[str, int]:
     for p in w.people.values():
         stock.update(p.inventory)
     reserved = 0
-    for t in w.tasks.values():
+    for t in reservations(w):
         for goods in claims(t).values():
             for item, amount in goods.items():
                 if item == "coins":

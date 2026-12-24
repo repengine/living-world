@@ -175,7 +175,10 @@ def test_legal_order_crosses_only_while_authorized_and_preserves_actual_cost(tmp
     _, departing = db.run("line", Command(kind="wait", until=301))
     trip = departing.travel["Ada"]
     assert trip.started == 300 and trip.due == 21900
-    assert not departing.orders and departing.economy.eaten["Ada"] == 1
+    assert not departing.orders and not departing.economy.eaten.get("Ada")
+    assert trip.stopover and trip.stopover.holds == {"Ada": {"food": 1}} and trip.stopover.due == 1200
+    _, fed = db.run("line", Command(kind="wait", until=1200))
+    assert fed.economy.eaten["Ada"] == 1 and not fed.travel["Ada"].stopover
     assert readiness(departing, "Ada", "travel Alderwick")[0] == "unavailable"
     rev, after = db.run("line", Command(kind="wait", until=trip.due))
     assert db.replay("line") == rev and after.people["Ada"].town == "Alderwick"

@@ -58,7 +58,11 @@ def test_an_invited_household_walks_to_the_pass_and_on_to_the_door(tmp_path: Pat
         and crossing.travel[k].agreement == trip.source
         for k in FAMILY
     )
-    assert all(crossing.economy.eaten[k] == 1 for k in FAMILY)
+    for k in FAMILY:
+        meal = crossing.travel[k].stopover
+        assert meal and meal.holds == {k: {"food": 1}} and not crossing.economy.eaten.get(k)
+    fed = advance(crossing.at + 900)
+    assert all(fed.economy.eaten[k] == 1 for k in FAMILY)
     entry = crossing.travel[n].due
     gate = advance(entry)
     assert {gate.people[k].site for k in FAMILY} == {"Yard"}

@@ -156,7 +156,7 @@ def bind(w: World, t: Task) -> int:
     source = w.emit(
         issuer,
         "meal available",
-        f"{n} may collect {t.units} portions at the stalls.",
+        f"{n} may collect {t.units} " + ("portion" if t.units == 1 else "portions") + " at the stalls.",
         audience=[issuer, n],
         causes=[decision, m.meal_offer if donated else 0, t.cause, t.decision],
         changes={"public": public, "donated": donated},

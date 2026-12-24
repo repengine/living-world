@@ -42,13 +42,16 @@ def test_approach_crossing_and_arrival_share_a_purpose_across_frames(
         db.run("attempt", Command(kind="order", text="in 5 minutes, " + action))
         rev, road = db.run("attempt", Command(kind="wait", until=start + 1900))
         assert n in road.travel and road.people[n].site == "Fields"
-        assert road.economy.eaten[n] == 1 and road.travel[n].started == start + 1800
+        meal = road.travel[n].stopover
+        assert meal and meal.holds == {n: {"food": 1}} and meal.due == start + 2700
+        assert not road.economy.eaten.get(n) and road.travel[n].started == start + 1800
         assert db.replay("attempt") == rev
         number, state = intervention(db.history("attempt", limit=1000), n, start)
         assert number == road.journeys[n].source and state == "pending"
         rev, done = db.run("attempt", Command(kind="wait", until=road.travel[n].due))
     else:
         rev, done = db.run("attempt", Command(kind="action", text=action))
+    assert done.economy.eaten[n] == 1
     assert done.at == start + 1800 + 6 * H and n not in done.journeys
     assert any(other != n and trip.started < done.at for other, trip in done.journeys.items())
     assert (done.people[n].town, done.people[n].site) == ("Alderwick", "Inn")
@@ -63,7 +66,9 @@ def test_approach_crossing_and_arrival_share_a_purpose_across_frames(
     assert len(receipts) == 1 and receipts[0].elapsed == 1800 + 6 * H
 
 
-@pytest.mark.parametrize("end", ["blocked", "cancel", "turn", "death"])
+@pytest.mark.parametrize(
+    "end", ["blocked", "cancel", "turn", "death", "turn after eating", "death after eating"]
+)
 def test_crossing_must_survive_arrival_at_the_road_and_the_whole_pass(end: str) -> None:
     w = separated()
     n = "Jon"
@@ -77,16 +82,17 @@ def test_crossing_must_survive_arrival_at_the_road_and_the_whole_pass(end: str) 
     elif end == "cancel":
         activities.stop(w, n)
     else:
-        clock.advance(w, 1900)
-        if end == "turn":
+        elapsed = 900 if end.endswith("after eating") else 100
+        clock.advance(w, 1800 + elapsed)
+        if end.startswith("turn"):
             clock.turn_back(w, n)
-            clock.advance(w, 2000)
+            clock.advance(w, 1800 + 2 * elapsed)
         else:
             kin.death(w, n, "illness")
     assert n not in w.journeys and n not in w.travel
     assert execution(w.events, task.cause) == ("blocked" if end == "blocked" else "interrupted")
     assert w.people[n].town == "Greyhaven"
-    assert w.economy.eaten.get(n, 0) == int(end in {"death", "turn"})
+    assert w.economy.eaten.get(n, 0) == int(end.endswith("after eating"))
     w.check()
 
 

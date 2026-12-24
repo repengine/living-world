@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.presence import asleep, at_service, present
-from ..domain.state import DAY, H, Invalid, Stop, Task, World, draw
+from ..domain.state import DAY, Crossing, H, Invalid, Stop, Task, World, draw
 from ..domain.ways import Party
 from . import (
     activities,
@@ -64,7 +64,7 @@ def travel(
     journey: int = 0,
     cause: int = 0,
     decision: int = 0,
-) -> Task:
+) -> Crossing:
     """Validate everyone at the crossing before spending a single travel portion."""
     group = parties.current(w, Task(actor=n, verb="travel", item=town, journey=journey))
     if group:
@@ -77,7 +77,7 @@ def travel(
     hours = passage.duration(w, n) // H
     for traveler in people:
         p = w.people[traveler]
-        t = Task(
+        t = Crossing(
             actor=traveler,
             verb="travel",
             town=p.town,
@@ -97,8 +97,11 @@ def travel(
             causes=[cause, decision, journey],
             engagement=t.engagement(),
         )
-        provision.depart(w, traveler)
         w.travel[traveler] = t
+        w.economy.travelers[traveler] = t.cause
+        t.stopover = passage.refreshment(w, t)
+        if t.stopover:
+            begin(w, t.stopover)
     return w.travel[n]
 
 
@@ -107,7 +110,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
     if t.verb not in timing.POSTURES:
         t.require_completion(w)
     p = w.people[n]
-    if not p.alive or n in w.travel or (p.away and t.verb != "return"):
+    if not p.alive or (n in w.travel and not w.during_crossing(t)) or (p.away and t.verb != "return"):
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition", "rest"}:
         raise Invalid("You are still in custody.")
@@ -250,6 +253,8 @@ def turn_back(w: World, n: str, *, cause: int = 0) -> None:
     ]
     for k in party:
         leg = w.travel[k]
+        if leg.stopover:
+            occupation.stop(w, k, source=leg.cause)
         elapsed = w.at - leg.started
         leg.due = w.at + elapsed
         leg.interrupted = w.emit(
@@ -295,7 +300,8 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
     n = t.actor
     if n not in w.people:
         raise Invalid("Choose a resident.")
-    if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
+    on_road = w.during_crossing(t)
+    if (n in w.tasks and not activities.responding(w, t)) or (n in w.travel and not on_road):
         raise Invalid("Finish the current activity first.")
     if t.travel_to:
         replies.identify(w, t, delayed=True)
@@ -364,7 +370,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         directions.learn(w, n)
     # A nested activity can be the answer to this very request. An older
     # agreement may also be a cause, but cannot own every later session.
-    t.trigger = w.cause
+    t.trigger = w.travel[n].cause if on_road else w.cause
     t.started = w.at
     t.due = w.at + seconds
     if t.verb in timing.POSTURES:
@@ -387,8 +393,9 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
     if not seconds:
         _execute(w, t, ask)
         return
-    w.tasks[n] = t
-    attendance.join(w, t)
+    if not on_road:
+        w.tasks[n] = t
+        attendance.join(w, t)
 
 
 def schedule(w: World, t: Task, delay: int, words: str) -> None:
@@ -663,7 +670,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 collection,
                 *(a.due - H for a in w.appeals.values() if not a.dispatched and w.at < a.due - H),
                 *(m.due for m in w.society.notices if m.due > w.at),
-                *(t.due for t in w.travel.values()),
+                *(t.stopover.due if t.stopover else t.due for t in w.travel.values()),
                 *(p.return_at for p in w.people.values() if p.return_at > w.at),
                 *c.imprisoned.values(),
                 *debt_times,
@@ -685,8 +692,15 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         # Expiration precedes arrivals, work, hearings and the new day's roster.
         politics.release(w)
         for n in sorted(w.travel.copy()):
-            if n in w.travel and w.travel[n].due == at:
-                _arrival(w, n)
+            if leg := w.travel.get(n):
+                stop = leg.stopover
+                if stop and stop.due == at:
+                    _execute(w, stop, ask)
+                    leg.stopover = passage.refreshment(w, leg, after=stop.verb)
+                    if leg.stopover:
+                        begin(w, leg.stopover)
+                if leg.due == at:
+                    _arrival(w, n)
         if at == midnight or any(lot.due == at for lot in w.economy.freight):
             freight.receive(w)
         rounds = sorted(

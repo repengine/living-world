@@ -44,7 +44,15 @@ def stop(
 ) -> Task:
     if suspend and n in w.suspended:
         raise Invalid("Finish your earlier interrupted task or cancel this one.")
-    if paused or n not in w.tasks:
+    if not paused and (leg := w.travel.get(n)) and leg.stopover:
+        if suspend:
+            raise Invalid("Cancel this stop or turn back. A stop cannot outlast the crossing.")
+        task = leg.stopover
+        leg.stopover = None
+        release(w, task)
+        account_time(w, task, final=True)
+        task.due -= w.at
+    elif paused or n not in w.tasks:
         if suspend or n not in w.suspended:
             raise Invalid("Nothing is in progress.")
         task = w.suspended.pop(n)

@@ -95,7 +95,7 @@ def eat(w: World, t: Task) -> None:
     event = w.emit(
         n,
         "meal",
-        f"{n} ate {t.units} portions.",
+        f"{n} ate {t.units} " + ("portion." if t.units == 1 else "portions."),
         changes={"food": -t.units, "pantry": shared},
         causes=list(b.requests),
     )

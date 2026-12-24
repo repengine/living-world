@@ -1,6 +1,6 @@
 """Finite supplies and the standing rights that govern withdrawals."""
 
-from ..domain.accounts import consume, free_cistern, free_jar, free_water, increase, spring_water
+from ..domain.accounts import free_cistern, free_jar, free_water, increase, spring_water
 from ..domain.resources import Resource
 from ..domain.state import Invalid, Task, World
 from . import households
@@ -91,28 +91,6 @@ def from_store(w: World, n: str) -> bool:
         e.cisterns[source] -= 1
     e.consumed_water += 1
     return True
-
-
-def depart(w: World, n: str) -> None:
-    """Credit the travel portion and drink to the next settlement of needs."""
-    e = w.economy
-    p = w.people[n]
-    food = int(p.inventory.get("food", 0) > 0 and e.eaten.get(n, 0) < 4)
-    if food:
-        consume(w, n, "food", food)
-        increase(e.eaten, n, food)
-    drink = 0
-    if not e.drink_credit.get(n):
-        if from_store(w, n):
-            drink = 1
-        if drink:
-            e.drink_credit[n] = 1
-    e.travelers[n] = w.emit(
-        n,
-        "travel stores",
-        f"{n} left with {food} portion and {drink} drink for the road.",
-        changes={"food": food, "drink": drink},
-    )
 
 
 def claims(w: World, town: str) -> int:

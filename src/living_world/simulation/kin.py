@@ -588,6 +588,8 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     from .occupation import stop
 
     # End every claim on an estate before physically distributing it.
+    if (crossing := w.travel.get(n)) and crossing.stopover:
+        stop(w, n, reason=f"The death of {n} ended the stop.", source=cause)
     for agenda in (w.tasks, w.suspended):
         for worker, t in list(agenda.items()):
             if worker not in agenda or t.verb == "attend":

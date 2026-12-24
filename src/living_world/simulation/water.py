@@ -252,6 +252,7 @@ def perform(w: World, t: Task) -> None:
         or p.away
         or not p.alive
         or n in w.travel
+        and not w.during_crossing(t)
         or n in w.civic.imprisoned
         or (verb not in {"drink", "carry", "conserve"} and not can_work(w, n))
     ):

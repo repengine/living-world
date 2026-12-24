@@ -231,7 +231,11 @@ def test_departure_blockade_and_a_move() -> None:
         complete_activity(w, "Iona", "leave", "", units=12)
     with pytest.raises(Invalid):
         complete_activity(w, "Kit", "leave", "", units=12)
+    packed = p.inventory["food"]
+    exported = w.economy.stock["outside"].get("food", 0)
     assert complete_activity(w, p.name, "leave", "", "", 7)
+    assert p.inventory["food"] == packed - 1 and w.economy.stock["outside"]["food"] == exported + 1
+    assert not w.economy.eaten.get(p.name) and totals(w) == cash
     assert p.away and p.name not in w.living()
     w.blocked["outside"] = 8
     _day(w, 7)
@@ -248,8 +252,9 @@ def test_departure_blockade_and_a_move() -> None:
     assert p.town == w.towns[1]
     assert complete_activity(w, p.name, "migrate", "", "", 1)
     assert p.former_home == "Salt steps" and p.former_town == w.towns[0]
-    assert p.home in w.economy.homes and w.economy.consumed["food"] == 2
-    assert totals(w) == cash | {"food": cash["food"] - 2}
+    assert p.home in w.economy.homes and w.economy.consumed["food"] == 1
+    assert p.inventory["food"] == packed - 2 and w.economy.eaten[p.name] == 1
+    assert totals(w) == cash | {"food": cash["food"] - 1}
     w.check()
 
 

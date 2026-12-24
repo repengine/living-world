@@ -17,6 +17,7 @@ from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
 from living_world.domain.presence import at_home, at_service, capable_adult, together
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
+from living_world.research.evidence import attempts_at
 from living_world.research.evidence import execution as execution
 from living_world.research.interventions import readiness
 from living_world.simulation import appeals, decisions, freight, kin, offices, play, politics, water
@@ -409,9 +410,7 @@ def intervention(events: list[Event], resident: str, at: int) -> tuple[int, str]
     if len(routes) == 1:
         number = routes[0].number
         return number, execution(events, number)
-    attempts = [
-        e for e in events if e.kind in {"attempt", "journey"} and e.actor == resident and e.at == at
-    ]
+    attempts = attempts_at(events, resident, at)
     refusals = [e for e in events if e.kind == "declined" and e.counterparty == resident and e.at == at]
     if not attempts and len(refusals) == 1:
         return 0, execution(events, refusals[0].number)

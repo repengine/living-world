@@ -184,7 +184,12 @@ def scene(w: World) -> str:
         due = f" Your expected return is {timestamp(p.return_at)}." if p.return_at else ""
         return "You are beyond the region." + due + " You can return early."
     if n in w.travel:
-        return f"You're on the road to {w.travel[n].destination}. You expect to arrive at {timestamp(w.travel[n].due)}."
+        crossing = w.travel[n]
+        note = f"You're on the road to {crossing.destination}. You expect to arrive at {timestamp(crossing.due)}."
+        if stop := crossing.stopover:
+            activity = "eating a packed portion" if stop.verb == "eat" else "drinking from your jar"
+            note += f" You are {activity} until {timestamp(stop.due)}. Use ‘cancel’ to skip the rest of this stop."
+        return note
     if asleep(w, n):
         return f"You are midway through a rest, asleep until {timestamp(w.tasks[n].due)}. Interrupt to wake up and finish later, or cancel."
     if walking(w, n):

@@ -518,6 +518,47 @@ class Task(Record):
     follow_target: str = ""
 
 
+class Crossing(Task):
+    """One crossing occupies the traveler. A stop on it can have its own receipt."""
+
+    stopover: Task | None = None
+
+    def valid_stop(self, at: int, serial: int) -> bool:
+        task = self.stopover
+        if not task:
+            return True
+        if (
+            self.interrupted
+            or (task.actor, task.town, task.origin) != (self.actor, self.town, self.origin)
+            or not self.started <= task.started <= at < task.due <= self.due
+            or not self.cause < task.cause <= serial
+            or task.trigger != self.cause
+            or task.journey
+            or task.agreement
+            or task.batch
+            or task.roles
+            or task.locks
+            or task.target
+            or task.units != 1
+            or task.follow
+            or task.routine
+            or task.effort
+            or task.water
+            or task.release
+            or task.quote
+            or task.rest
+        ):
+            return False
+        if task.verb == "eat":
+            return task.item == "food" and not task.proof and task.valid_serving()
+        return (
+            task.verb == "drink"
+            and task.item == "water"
+            and task.proof == self.actor
+            and not task.holds
+        )
+
+
 class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
@@ -639,7 +680,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 65
+    version: int = 66
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -663,7 +704,7 @@ class World(Record):
     blocked: dict[str, int] = {}
     # A crossing occupies the traveler until arrival. Its origin, party,
     # evidence and timeline stay together even when reversed.
-    travel: dict[str, Task] = {}
+    travel: dict[str, Crossing] = {}
     tasks: dict[str, Task] = {}
     journeys: dict[str, Journey] = {}
     revisit: list[Revisit] = []
@@ -673,6 +714,10 @@ class World(Record):
     player: str = ""
     routines: bool = False
     provisions: bool = False
+
+    def during_crossing(self, t: Task) -> bool:
+        trip = self.travel.get(t.actor)
+        return bool(trip and trip.stopover is t and t.verb in {"eat", "drink"})
 
     def manages_needs(self, n: str) -> bool:
         return n != self.player or self.routines or self.provisions
@@ -931,6 +976,7 @@ class World(Record):
                 or self.people[n].away
                 or self.people[n].town != t.town
                 or self.people[n].site != t.origin
+                or not t.valid_stop(self.at, self.serial)
                 or t.item not in self.towns
                 or t.item == t.town
                 or not 0 <= t.started <= self.at < t.due

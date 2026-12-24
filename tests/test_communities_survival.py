@@ -248,6 +248,8 @@ def test_no_teleporting_household_aid_and_no_drink_from_origin_in_transit() -> N
     w.at = 20 * H
     spring(w, 2)
     clock.travel(w, "Jon", "Alderwick")
+    assert not w.economy.eaten.get("Jon")
+    clock.advance(w, w.at + 900)
     assert water.available(w, T) == 2 and w.economy.eaten["Jon"] == 1
     provision.nourish(w, "Jon")
     assert water.available(w, T) == 2 and w.economy.exposures["Jon"].traveler

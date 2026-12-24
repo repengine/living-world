@@ -2,7 +2,7 @@
 
 from ..domain.presence import at_service
 from ..domain.resources import PACK
-from ..domain.state import H, Invalid, Task, World
+from ..domain.state import Crossing, H, Invalid, Task, World
 from . import outcomes
 
 
@@ -47,6 +47,17 @@ def check(w: World, n: str, town: str, *, departure: bool = True) -> None:
         raise Invalid("Reach the road entrance before setting out.")
 
 
+def refreshment(w: World, leg: Crossing, *, after: str = "") -> Task | None:
+    """A rest stop fits inside the pass time. Only personal, packed stores come along."""
+    n = leg.actor
+    e = w.economy
+    if not after and e.eaten.get(n, 0) < 4:
+        return Task(actor=n, verb="eat", item="food", cause=leg.cause)
+    if after != "drink" and not e.drink_credit.get(n) and e.jar.get(n, 0):
+        return Task(actor=n, verb="drink", item="water", cause=leg.cause)
+    return None
+
+
 def close(w: World, n: str, *, loss: int = 0) -> Task:
     """End the same accepted crossing after arrival, reversal or death."""
     t = w.travel[n]
@@ -56,6 +67,8 @@ def close(w: World, n: str, *, loss: int = 0) -> Task:
             raise Invalid("The traveler is still alive.")
     elif w.at != t.due or not p.alive:
         raise Invalid("The traveler is not due yet.")
+    if t.stopover:
+        raise Invalid("A stop is still in progress.")
     dest = t.destination
     del w.travel[n]
     first = len(w.events)

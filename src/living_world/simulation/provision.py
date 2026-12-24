@@ -8,7 +8,6 @@ from ..domain.resources import Batch
 from ..domain.state import World
 from . import needs, payroll, production, survival, water
 from .access import ledger, settle
-from .sources import depart as depart
 
 
 def relief_limit(w: World, town: str) -> int:

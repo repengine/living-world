@@ -278,9 +278,14 @@ def complete(w: World, t: Task) -> Party | None:
         _arrival(w, n)
         return None
     if verb == "leave":
-        from .sources import depart
+        from ..domain.accounts import transfer
 
-        depart(w, n)
+        # The booked passage takes the reserved ration out of the region.
+        # We cannot witness an intake beyond the border.
+        transfer(w, n, "outside", "food", 1)
+        w.emit(
+            n, "travel stores", f"{n} took one packed portion out of the region.", changes={"food": -1}
+        )
         p.labor = 0
         p.away = True
         p.return_at = w.at + days * DAY

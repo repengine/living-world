@@ -7,6 +7,20 @@ from ..domain.state import Event, Resolution
 BLOCKED = {"obstacle", "blocked", "missed order"}
 
 
+def attempts_at(events: list[Event], actor: str, at: int) -> list[Event]:
+    """An operation inside another attempt is not a second intervention."""
+    roots = []
+    started: set[int] = set()
+    for e in events:
+        if e.actor != actor or e.at != at or e.kind not in {"attempt", "journey"}:
+            continue
+        parent = e.engagement.trigger if e.engagement else 0
+        if parent not in started or parent not in e.causes:
+            roots.append(e)
+        started.add(e.number)
+    return roots
+
+
 def execution(events: list[Event], number: int) -> str:
     """Scope execution to a single attempt. A downstream failure is a separate question."""
     for event in events:

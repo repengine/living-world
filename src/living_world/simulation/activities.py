@@ -65,6 +65,7 @@ def _available(w: World, t: Task, *, inviting: bool = False) -> None:
         and t.verb != "return"
         or (t.actor in w.tasks and not responding(w, t))
         or t.actor in w.travel
+        and not w.during_crossing(t)
         or t.actor in w.civic.imprisoned
         and t.verb not in {"resist", "yield", "petition", "rest"}
     ):

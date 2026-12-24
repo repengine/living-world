@@ -258,7 +258,7 @@ def verify_water(w: World) -> None:
     ):
         raise Invalid("Unbalanced drinking stores")
     seen: set[str] = set()
-    for t in w.tasks.values():
+    for t in accounts.reservations(w):
         if t.obstacle:
             continue
         if t.verb == "drink" and (
