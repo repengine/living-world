@@ -224,9 +224,10 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] Separate an encounter's actual parties from a wider audience. Verify a bystander's later memory and access to the record.
 - [x] Check visual and audible signals, privacy, sleep, a blocked approach, the hearing board and the archive against the observer's actual location.
 - [x] Separate witnessing a birth, death or inheritance from receiving a later notice. Link the right to file a competing claim to receipt of the terms.
-- [ ] Trace the carrier from a real address through changes of residence and unavailable approaches. Compare ordinary mail, an institutional notice and a request for accommodation.
-- [ ] `5A.2` Determine who can see, hear or receive a report using position, distance, channel, travel time and barriers.
-- [ ] `5A.3` Handle failed delivery, interception, forwarding and delayed arrival. Remove automatic witness status for absent account holders.
+- [x] Trace the carrier from a real address through changes of residence and unavailable approaches. Compare ordinary mail, an institutional notice and a request for accommodation.
+- [x] Relocate the sorting desk and compare a reply with an attempt to renew a friendship. Count actual invitations, letters and craft trials separately from their results.
+- [x] `5A.2` Determine who can see, hear or receive a report using position, distance, channel, travel time and barriers.
+- [x] `5A.3` Handle failed delivery, interception, forwarding and delayed arrival. Remove automatic witness status for absent account holders.
 - [ ] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.
 - [ ] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
 - [ ] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
@@ -234,7 +235,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 ### Integration
 
-- [ ] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
+- [x] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
 - [ ] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
 - [ ] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
 - [ ] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
@@ -243,7 +244,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 - [x] `5C.5` Count one shift once after ten days away. Preserve independent review of a betrayal in the controlled history.
 - [ ] `5C.6` Rebuild a compact memory after correction. Check that recent repetitions cannot displace a relevant contrary episode or convert copies into corroboration. Compare a second independent witness.
-- [ ] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
+- [x] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
 - [ ] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
 - [ ] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
 

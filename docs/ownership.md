@@ -245,3 +245,12 @@ owns the visibility of filings and office records. [Biography](../src/living_wor
 applies family news after observation or delivery. Kin handles material
 succession and checks whether a claimant can act. A later notice does
 not settle a second estate.
+
+[Postal service](../src/living_world/simulation/postage.py) owns charges,
+approaches and the address register. [Correspondence](../src/living_world/simulation/correspondence.py)
+makes deliveries and keeps receipts. [Personal letter writing](../src/living_world/simulation/letterwriting.py)
+uses the same journey and scheduling owners as other visits.
+[Personal development](../src/living_world/domain/development.py)
+records attempts from the actual events. Selecting an experiment in
+the planner or leaving for a desk can no longer count as an attempt
+at the underlying personal aim.

@@ -2830,3 +2830,45 @@ government and inheritance. Lint, strict typing and the TypeScript
 check passed. These establish the compared channels, with no claims
 about real local inference, full interpersonal interpretation or
 human play. The earlier Phase 4 CI run covers only the earlier rules.
+
+### Phase 5 — Physical delivery and the sources of personal attempts
+
+- d79682a, world 111. In the districts layout an ordinary letter had
+  reached a resident despite the closed Harbor approach. [Carrier
+  comparisons](../../tests/test_carrier_routes.py) allow exactly 17
+  minutes to reach the recipient or one second less. A private permit
+  cannot serve for the post. A paid lodging request and its answer
+  can be delayed on opposite sides of the pass.
+- 1e9bc3c, world 112. A letter addressed to Greyhaven previously had
+  no way to follow a resident. [Forwarding](../../tests/test_forwarding.py)
+  compares Ruan visiting Alderwick with registering a new home there.
+  Alys keeps the original address. The recipient receives a forwarding
+  record after a further day. Kept a closed pass after arrival, expiry,
+  a separate return and a damaged leg as controls. Registration with a
+  permanent move is a setting assumption. Short stays confer no authority.
+- 62f78d0, world 113. In the seed 36 comparison Bess can intercept
+  the letter at hour two. In the ordinary history Ruan receives it at
+  seven, decides independently at fourteen, pays a coin and finishes
+  at fifteen. Alys receives the answer at twenty-one. Lower sociability
+  produced refusal after receipt. Interception left no decision to make.
+  Replayed all three. A second letter can arrive during writing.
+  A separate trial moves the post to Harbor after forty days of separation.
+  Alys sets out for a friend under both conditions and discovers whether
+  the pass is closed at the desk. A failed attempt to reach a service
+  cannot count as an unanswered letter. A first pass through the
+  implementation exposed another writer of the previous attempt count
+  in the craft planner. [Two bakers](../../tests/test_development.py)
+  now distinguish the trial, a useful failure and learning. 48 focused
+  checks passed after both corrections.
+- 0c4a814, world 114. In districts, Iona could see a gift but missed
+  the same handoff when requested. [Witness comparisons](../../tests/test_reach.py)
+  now include each and a repayment. Blocking sight removes the glimpse.
+  A bystander learns neither quantity nor debt. 41 related checks passed,
+  including HTTP, private observations and restoration. Strict typing
+  passed over 339 files and the ownership check reported no exceptions.
+
+The service is a scheduled route abstraction. It does not give a carrier
+a simulated personal agenda. One pending thread per correspondent can
+prompt a reply. The comparisons establish offline choice under controlled
+circumstances. They do not establish the truth of the words or how a
+recipient weighs contradictory claims. Continue 5B–D before phase review.

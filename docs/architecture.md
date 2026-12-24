@@ -653,3 +653,23 @@ notice. Bereavement, recognition of a child and competing claims must
 use the recipient's own evidence. Passage of title can precede knowledge
 of the distribution. Personal knowledge of an estate is retained with
 the event that supplied the terms.
+
+[Route search](../src/living_world/simulation/routes.py) accepts the
+traveler's known ways or the carrier's public network. [Postage](../src/living_world/simulation/postage.py)
+checks the time available for collection, the crossing and the final approach.
+A sealed circular can reach any serving town. A personal letter goes to
+the town on its envelope. Changing registered residence files an address
+change with the current and former desks. Only a received form can redirect
+an addressed bag. Every forwarding leg has its own departure and evidence.
+The deadline and seal stay with the letter. A reply, return or lodging answer
+has its own transport time. No trip gives the sender a live location.
+
+[Letter writing](../src/living_world/simulation/letterwriting.py)
+considers the recipient's correspondence and the cost of getting to a desk.
+An intended reply still needs a journey, an available service and a paid
+hour of work. A second letter received during writing remains unanswered.
+An actual invitation, posting or experiment can be a personal attempt.
+Progress requires separate evidence of a meeting, answer or skill change.
+A visible transfer between participants can leave a sighting without
+revealing the contents of a parcel, a debt or a private agreement. An
+account entry alone does not place a donor beside a beneficiary.
