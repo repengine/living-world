@@ -882,3 +882,14 @@ departure, an overnight load and a delayed player command restored with
 a live reservation. 163 selected checks passed. Arrival at the wrong
 address, handling of later collections, other officials' authority and
 measurement of effects remain under review.
+
+### Phase 3 — Displacing a creditor's time
+
+The first full check at `8cd84f6` exposed two water-only controls that
+advanced the date past an open cargo shift. Disable ordinary trade in
+those controls and verify that the skipped interval is idle. A third
+failure was informative. In the 11-day seed 42 journal Harri could not
+pay Odo while Odo was loading, then succeeded on a later decision. Ewan
+could pay Mira. The measurement test now follows both histories by
+person, links the first refusal of access to the occupied creditor and
+separates it from the eventual payment. These three focused cases pass.

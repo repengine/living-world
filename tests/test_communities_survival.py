@@ -37,6 +37,9 @@ def spring(w: World, qty: int) -> None:
 
 def next_day(w: World) -> None:
     # Isolate the one-hour trip between the morning and midday shift boundaries.
+    # No merchant loading shifts may span the omitted overnight period.
+    w.economy.markets[T].suspended = True
+    assert not w.tasks
     w.at = w.day * DAY + 8 * H
     for p in w.people.values():
         if p.alive:

@@ -77,11 +77,20 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_p
     assert len(next(e for e in decisions if e.actor == "Kit").changes) > 2
     assert any(e.kind == "learned" and e.actor == "Kit" and e.skill == "repair" for e in events)
     sample = panel(db, "base", 200)
-    for case in ["inspect the survey", "repay a creditor", "try improving bake"]:
-        row = next(r for r in sample if r["choice"] == case)
+    for actor, case in [
+        ("Giles", "inspect the survey"),
+        ("Ewan", "repay a creditor"),
+        ("Alys", "try improving bake"),
+    ]:
+        row = next(r for r in sample if r["actor"] == actor and r["choice"] == case)
         assert row["performance"] == "completed" and row["activities"]
     assert row["learned"] and row["fulfilled"] and row["outcomes"]
     assert isinstance(row["outcome"], list) and "method" not in row["outcome"]
+    other = [r for r in sample if r["actor"] == "Harri" and r["choice"] == "repay a creditor"]
+    assert other[0]["performance"] == "blocked" and not other[0]["activities"]
+    assert other[-1]["performance"] == "completed" and "repayment" in other[-1]["outcome"]
+    early = next(x for x in events if x.number == other[0]["id"])
+    assert any(x.actor == "Odo" and x.kind == "attempt" and x.at <= early.at < x.until for x in events)
 
 
 def test_reading_an_exclusive_record_rechecks_custody_and_releases_on_failure() -> None:
