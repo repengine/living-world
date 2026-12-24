@@ -86,6 +86,10 @@ def _current(p: Person, at: int, topic: str, context: Cues | None) -> Cues:
             cues.associate("", person, concern.event)
     for feeling in p.development.feeling(at // DAY):
         cues.events.add(feeling.event)
+    if context:
+        for issue, prior in p.development.outlook.items():
+            if prior.confidence and any(skill in _terms(issue) for skill in cues.skills):
+                cues.events.add(prior.event)
     for aim in p.development.aims.values():
         if aim.stage == "active":
             cues.associate(aim.subject, aim.subject, aim.latest)

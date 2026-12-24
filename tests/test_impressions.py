@@ -71,3 +71,34 @@ def test_different_days_and_opposite_outcomes_survive_consolidation() -> None:
     impression.evidence.append(impression.evidence[0])
     with pytest.raises(Invalid, match="repeated"):
         w.check()
+
+
+def test_personal_influence_cannot_be_borrowed_or_published() -> None:
+    w = opening()
+    source = encounter(w, "arrival", 1)
+    issue = "using the river"
+    view = w.people["Hale"].development.outlook[issue]
+    effect = view.influence(issue, w.day)
+    assert effect.sources == [source] and effect.immediate and not effect.lasting
+    with pytest.raises(Invalid, match="private comparison"):
+        w.emit("Hale", "consider", "A boat.", changes={"river": 5}, influences={"river": [effect]})
+    with pytest.raises(Invalid, match="own expectation"):
+        w.emit(
+            "Ruan",
+            "consider",
+            "A boat.",
+            audience=[],
+            changes={"river": 5},
+            influences={"river": [effect]},
+        )
+    effect.immediate += 1
+    with pytest.raises(Invalid, match="own expectation"):
+        w.emit(
+            "Hale",
+            "consider",
+            "A boat.",
+            audience=[],
+            changes={"river": 5},
+            influences={"river": [effect]},
+        )
+    assert w.serial == source

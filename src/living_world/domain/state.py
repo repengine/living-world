@@ -19,6 +19,7 @@ from .calendar import H as H
 from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
 from .development import Development
+from .impressions import Influence
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import MEAL_MINUTES, Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
@@ -135,6 +136,7 @@ class Event(Record):
     journey_intent: JourneyIntent | None = None
     journey_result: JourneyResult | None = None
     choice: str = ""
+    influences: dict[str, list[Influence]] = {}
     skill: str = ""
     beneficiary: str = ""
     counterparty: str = ""
@@ -860,7 +862,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 133
+    version: int = 134
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1008,6 +1010,7 @@ class World(Record):
         journey_intent: JourneyIntent | None = None,
         settlements: list[Settlement] | None = None,
         choice: str = "",
+        influences: dict[str, list[Influence]] | None = None,
         channel: Channel = "observation",
         practice: str = "",
         skill: str = "",
@@ -1023,7 +1026,24 @@ class World(Record):
         ):
             site = self.people[actor].site
         seen = perception.audience(self, actor, place, audience, public, site)
-        sources = list(dict.fromkeys(i for i in [self.cause, *(causes or [])] if i))
+        prior = []
+        if influences:
+            if (
+                actor not in self.people
+                or seen
+                or signal
+                or not influences.keys() <= (changes or {}).keys()
+            ):
+                raise Invalid("Only a private comparison can record personal influences.")
+            for effects in influences.values():
+                for effect in effects:
+                    learned = self.people[actor].development.outlook.get(effect.issue)
+                    if not learned or effect != learned.influence(
+                        effect.issue, self.day, effect.factor
+                    ):
+                        raise Invalid("A choice must refer to the person's own expectation.")
+                    prior.extend(effect.sources)
+        sources = list(dict.fromkeys(i for i in [self.cause, *(causes or []), *prior] if i))
         if any(i > self.serial or i < 1 for i in sources):
             raise Invalid("Missing source or witness")
         self.serial += 1
@@ -1046,6 +1066,7 @@ class World(Record):
             journey_intent=journey_intent,
             settlements=settlements or [],
             choice=choice,
+            influences=influences or {},
             skill=skill or practice,
             beneficiary=beneficiary,
             counterparty=counterparty,

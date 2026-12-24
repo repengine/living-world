@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain import DAY, Invalid
 from ..domain.development import Ambition, end
+from ..domain.impressions import Influence
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
 from . import letterwriting, mandates, production
@@ -384,10 +385,27 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
         return
 
 
-def preferences(w: World, p: Person, options: dict[str, tuple[int, str]], role: str) -> None:
+def preferences(
+    w: World,
+    p: Person,
+    options: dict[str, tuple[int, str]],
+    role: str,
+    *,
+    influences: dict[str, list[Influence]] | None = None,
+) -> None:
     """Leave all ordinary fallback options. Personal aims change how they are valued."""
     d = p.development
     day = w.day
+
+    def weigh(job: str, issue: str, factor: int = 1) -> int:
+        prior = d.outlook.get(issue)
+        if not prior:
+            return 0
+        effect = prior.influence(issue, day, factor)
+        if influences is not None and effect.points:
+            influences.setdefault(job, []).append(effect)
+        return effect.points
+
     if a := d.active("independence"):
         options["own " + a.subject] = (
             37 + p.traits.get("independence", 50) // 4 + min(20, p.arrears),
@@ -399,8 +417,8 @@ def preferences(w: World, p: Person, options: dict[str, tuple[int, str]], role: 
         skill = job.removeprefix("own ")
         if skill == job:
             payer, _ = mandates.wage(w, p.name, skill)
-            conditions = d.inclination("pay from " + payer, day)
-            value += conditions * 2
+            conditions = weigh(job, "pay from " + payer, 2)
+            value += conditions
             if conditions < 0:
                 reason += ", though I have had trouble getting paid"
             if d.active("savings") or d.active("solvency"):
@@ -409,7 +427,7 @@ def preferences(w: World, p: Person, options: dict[str, tuple[int, str]], role: 
             value += 10 if d.priority == "mastery" and not a.obstacle else 5
             reason += ", a chance to " + a.wish
         if skill == role:
-            value += d.inclination("skill in " + role, day)
+            value += weigh(job, "skill in " + role)
         options[job] = (value, reason)
     if "rest" in options and (p.grief or d.settled_since >= 0 and p.coins >= 24):
         value, reason = options["rest"]

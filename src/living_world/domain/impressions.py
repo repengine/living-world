@@ -35,6 +35,20 @@ def _consolidate(items: list[Appraisal]) -> list[Appraisal]:
     return [items[i] for i in sorted(keep)]
 
 
+class Influence(Record):
+    """The contribution of one expectation to the value of an available option."""
+
+    issue: str
+    factor: int
+    sources: list[int]
+    lasting: int
+    immediate: int
+
+    @property
+    def points(self) -> int:
+        return self.lasting + self.immediate
+
+
 class Impression(Record):
     evidence: list[Appraisal] = []
     until: int = 0
@@ -69,15 +83,32 @@ class Impression(Record):
     def sources(self) -> list[int]:
         return [i.experience.event for i in self.evidence]
 
+    def _recent(self) -> list[Appraisal]:
+        days = list(dict.fromkeys(x.day for x in self.evidence))
+        if len(days) <= 12:
+            return self.evidence
+        return [x for x in self.evidence if x.day >= days[-12]]
+
+    def influence(self, issue: str, day: int, factor: int = 1) -> Influence:
+        learned = self.confidence
+        present = 3 * self.direction if day < self.until else 0
+        return Influence(
+            issue=issue,
+            factor=factor,
+            sources=[x.experience.event for x in self._recent()] if learned else [self.event],
+            lasting=learned * factor,
+            immediate=present * factor,
+        )
+
     @property
     def confidence(self) -> int:
         """Each day with consistent evidence reinforces once. A mixed day supports neither."""
         by_day: dict[int, set[int]] = {}
-        for item in self.evidence:
+        for item in self._recent():
             by_day.setdefault(item.day, set()).add(item.direction)
         unfinished = 0
         learned = 0
-        for signs in list(by_day.values())[-12:]:
+        for signs in by_day.values():
             unfinished += sum(signs)
             if abs(unfinished) >= 3:
                 learned += unfinished

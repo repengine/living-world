@@ -134,6 +134,13 @@ def reasons(p: Person, day: int) -> list[str]:
         *([f"Something I value is {d.values}."] if d.values else []),
         *(f"I feel {i.feeling} about {i.reason}." for i in d.feeling(day)[:2]),
         *(
+            f"From earlier experience with {issue}, I am "
+            + ("hopeful." if prior.confidence > 0 else "cautious.")
+            for issue, prior in sorted(
+                ((k, v) for k, v in d.outlook.items() if v.confidence), key=lambda pair: -pair[1].event
+            )[:2]
+        ),
+        *(
             f"I {'want' if a.stage == 'active' else 'have set aside a wish'} to {a.wish}."
             for a in d.aims.values()
         ),

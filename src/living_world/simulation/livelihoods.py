@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water
+from ..domain.impressions import Influence
 from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
@@ -258,7 +259,14 @@ def arrange_repair(w: World, n: str, *, submit: Submit) -> bool:
     return False
 
 
-def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[str, tuple[int, str]]:
+def alternatives(
+    w: World,
+    n: str,
+    board: list[Opening],
+    view: Outlook,
+    *,
+    influences: dict[str, list[Influence]] | None = None,
+) -> dict[str, tuple[int, str]]:
     """Only a worker's own means, household and the public notice affect their ranking."""
     p = w.people[n]
     role = production.intention(p)
@@ -298,7 +306,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
         results[k] = (job.urgency + ability + affinity + income, job.reason)
     if p.age >= 18 and role not in {"guard", "home"}:
         results.setdefault("service", (13 + duty + income, "earn a wage for local service"))
-    ambitions.preferences(w, p, results, role)
+    ambitions.preferences(w, p, results, role, influences=influences)
     return results
 
 
@@ -310,7 +318,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
 
     calendar = agenda.Agenda(w, n)
     r.conflicts = {}
-    offered = alternatives(w, n, board, view)
+    influences: dict[str, list[Influence]] = {}
+    offered = alternatives(w, n, board, view, influences=influences)
     evidence: set[int] = set()
     scores: dict[str, tuple[int, str]] = {}
     choices: dict[str, tuple[Batch, list[Stop]]] = {}
@@ -401,8 +410,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
             shift.authority if shift else 0,
             *sorted(evidence),
             p.development.source,
-            *[m.event for m in p.development.feeling(w.day)[:2]],
         ],
+        influences={k: influences[k] for k in ranked if k in influences},
         changes={k: scores[k][0] for k in ranked},
     )
     r.unavailable = unavailable

@@ -80,7 +80,7 @@ class Development(Record):
         a = self.outlook.get(issue)
         if not a:
             return 0
-        return a.confidence + (3 * a.direction if day < a.until else 0)
+        return a.influence(issue, day).points
 
     def check(self, w: World, n: str) -> None:
         serial, day = w.serial, w.day

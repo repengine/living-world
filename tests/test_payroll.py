@@ -300,3 +300,55 @@ def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiri
     else:
         assert not w.economy.wages.get(n) and w.economy.payables[shop][n] == claims
     w.check()
+
+
+@pytest.mark.parametrize("funded", [False, True])
+def test_a_worker_can_remember_missed_pay_when_weighing_different_work(
+    tmp_path: Path, funded: bool
+) -> None:
+    w = district()
+    shop = w.towns[0] + " market"
+    if not funded:
+        defund(w)
+    clock.block(w, "outside", 8)
+    db = Ledger(tmp_path)
+    db.start("work", w)
+    rev, end = db.run("work", Command(kind="advance", until=5 * DAY))
+    n = "Kit"
+    records = {e.number: e for e in end.events if e.actor == n}
+    today = [e for e in records.values() if 4 * DAY <= e.at < 5 * DAY]
+    [review] = [e for e in today if e.kind == "work decision"]
+    [shift] = [e for e in today if e.kind == "work"]
+    assert not review.audience and review.for_viewer("Iona") is None
+    assert "hearth" in review.changes
+    if funded:
+        assert "hearth" not in review.influences and review.choice == shift.skill == "hearth"
+        assert shift.beneficiary == shop and shift.changes["food"] > 0
+        [hand] = [e for e in today if e.kind == "load delivered"]
+        assert (
+            shift.number in hand.causes
+            and hand.resolution
+            and hand.resolution.decision == review.number
+        )
+        [wage] = [e for e in today if e.kind == "wage"]
+        assert shift.number in wage.causes and wage.changes["coins"] == wage.changes["earned"] > 0
+    else:
+        [prior] = review.influences["hearth"]
+        assert prior.issue == "pay from " + shop and prior.immediate < 0 and prior.lasting < 0
+        assert set(prior.sources) <= set(review.causes)
+        earlier = [records[event] for event in prior.sources]
+        assert len({e.at // DAY for e in earlier}) == 4
+        assert all(
+            e.kind == "wage" and not e.changes["coins"] and e.changes["earned"] > 0 for e in earlier
+        )
+        assert review.choice == "own fish" and "own fish" not in review.influences
+        # A local score comparison. The funded history also changes cash and available work.
+        assert (
+            review.changes["hearth"]
+            < review.changes["own fish"]
+            < review.changes["hearth"] - prior.lasting
+        )
+        assert shift.beneficiary == n and shift.skill == "fish" and shift.changes["fish"] > 0
+        assert shift.resolution and shift.resolution.decision == review.number
+        assert end.people[n].arrears > 0
+    assert Ledger(tmp_path).replay("work") == rev
