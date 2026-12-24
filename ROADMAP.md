@@ -95,7 +95,9 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Share the action start decision across ordinary play, orders, policy and disposable research controls. Separate permission, refusal, pending work and performance. Verify pass travel, real holds, interruption, replay and the in-transit population measure before reusing study evidence.
 - [ ] Carry the purpose of a multi-stop attempt through the approach, work and delivery. Measure terminal outcomes separately from intermediate walks.
 - [x] Separate the question and response protocol from the local process. Bind private replies to the actor and role, and keep fixed sampler receipts distinct.
-- [ ] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Review similar records, repeated blocks and cycles. Preserve independent measurements and the archived worker.
+- [x] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Preserve independent measurements and the archived worker.
+- [x] Separate access evidence from inventory. Test unseen, empty and stocked stalls and prior consumption.
+- [ ] Review similar records, repeated blocks and cycles. Keep scheduling authority and lower-level calculations independent.
 - [ ] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
 ## Phase 4 — Survival and access [Provisional]

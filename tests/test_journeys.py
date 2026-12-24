@@ -286,6 +286,8 @@ def test_unknown_stock_does_not_change_a_search_but_changes_what_is_bought_and_e
         accounts.consume(w, shop, "food", w.economy.stock[shop]["food"] - stock)
         db.start(line, w)
         _, leaving = db.run(line, Command(kind="advance", until=19 * H + 1))
+        at_home = leaving.economy.access[n]
+        assert at_home.market is None
         departures.append([(e.text, e.changes) for e in db.history(line) if e.actor == n])
         assert leaving.tasks[n].item == "Market" and leaving.people[n].coins == p.coins
         _, occupied = db.run(line, Command(kind="advance", until=20 * H + 1))
@@ -296,6 +298,9 @@ def test_unknown_stock_does_not_change_a_search_but_changes_what_is_bought_and_e
             assert occupied.tasks[n].verb == "move"
         rev, after = db.run(line, Command(kind="advance", until=DAY))
         assert not after.people[n].thirst and not after.revisit
+        seen = after.economy.exposures[n].access
+        assert seen and seen.market and seen.market.at == leaving.tasks[n].due
+        assert seen.market.site == "Market" and bool(seen.market.stock) == bool(stock)
         assert after.people[n].hunger == (0 if stock else 3)
         assert after.people[n].coins == p.coins - (3 if stock else 0)
         if stock:

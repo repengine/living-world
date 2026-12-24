@@ -175,3 +175,11 @@ The command `travel for work paid build` seeks an order and undertakes a
 feasible trip. `travel for work private gather` uses the traveler's known
 directions. Bring an interrupted load back to the market and use
 `deliver load` to deliver its contents or return unused supplies.
+
+**Recording access.** A trip can fail before the shopper sees a stall.
+The first sight of its offer records the site, time, price, free stock,
+funds, food in hand and prior consumption. Earlier transfers remain in
+the day's account. No visit is evidence about access, with no observation
+of the stalls. The diagnosis uses the day's actual requirement and
+intended ration. Empty shelves, unaffordable portions and displaced time
+are separate from the final amount missed.

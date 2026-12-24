@@ -5,13 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
-import zlib
 from collections import Counter, deque
 from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from living_world.application.journal import EVENTS, checksum
+from living_world.application import frames
 from living_world.application.library import JOURNAL
 from living_world.application.library import home as campaign_home
 from living_world.domain.state import DAY, Event, Invalid, World
@@ -332,13 +331,6 @@ def report(w: World, data: Evidence, proofs: set[int] | None = None) -> dict[str
     )
 
 
-def checkpoint(row: sqlite3.Row) -> World:
-    w = World.model_validate_json(zlib.decompress(row["state"]))
-    if row["hash"] != checksum(w, row["cmd"], row["events"], row["replies"]) or w.at != row["at"]:
-        raise Invalid(f"Invalid checkpoint {row['rev']}")
-    return w
-
-
 def audit(home: Path, line: str) -> dict[str, object]:
     """Open the saved journal read-only. Full offline replay is a separate acceptance check."""
     path = home / JOURNAL
@@ -351,19 +343,13 @@ def audit(home: Path, line: str) -> dict[str, object]:
             raise Invalid("Choose an existing founding line")
         if db.execute("SELECT 1 FROM pending WHERE line=?", (line,)).fetchone():
             raise Invalid("Wait for the pending advance to finish")
-        last = db.execute(
-            "SELECT * FROM frames WHERE line=? ORDER BY rev DESC LIMIT 1", (line,)
-        ).fetchone()
-        if not last:
-            raise Invalid("No community history")
-        w = checkpoint(last)
+        last = frames.read(db, line)
+        w = last.state
         ends = []
-        for rev, row in enumerate(
-            db.execute("SELECT rev,events FROM frames WHERE line=? ORDER BY rev", (line,))
-        ):
-            if row["rev"] != rev:
-                raise Invalid("Missing journal revision")
-            data.append(EVENTS.validate_json(zlib.decompress(row["events"])))
+        for frame in frames.series(db, line, through=last.revision):
+            data.append(frame.events())
+            if frame.state.serial != data.serial:
+                raise Invalid("Incorrect event count in source frame")
             ends.append(data.serial)
         proofs: set[int] = set()
         result = report(w, data, proofs)
@@ -372,16 +358,18 @@ def audit(home: Path, line: str) -> dict[str, object]:
             batch = {i for i in proofs if i <= end}
             if not batch:
                 continue
-            row = db.execute("SELECT * FROM frames WHERE line=? AND rev=?", (line, rev)).fetchone()
-            frame = checkpoint(row)
-            if frame.serial != end:
-                raise Invalid("Incorrect event count in source frame")
             checked.append(rev)
             proofs.difference_update(batch)
         if proofs:
             raise Invalid("Missing source frame")
     return (
-        dict(line=line, revision=last["rev"], checkpoint=last["hash"], verified_source_frames=checked)
+        dict(
+            line=line,
+            revision=last.revision,
+            checkpoint=last.digest,
+            verified_source_frames=checked,
+            verified_frames=len(ends),
+        )
         | result
     )
 

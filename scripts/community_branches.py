@@ -6,13 +6,12 @@ import argparse
 import csv
 import io
 import json
-import zlib
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from living_world.application import answers
-from living_world.application.journal import EVENTS, Ledger
+from living_world.application.journal import Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
@@ -377,13 +376,10 @@ class Matched:
         self.collect(a, parent, c.revision, c.at + max(days * DAY, 2 * H))
 
     def collect(self, a: Ledger, line: str, start: int = 0, end: int | None = None) -> None:
-        with a.connect() as db:
-            for row in db.execute(
-                "SELECT replies,at FROM frames WHERE line=? AND rev>? ORDER BY rev", (line, start)
-            ):
-                self.saved.update(answers.parse(row["replies"]))
-                if end is not None and row["at"] >= end:
-                    break
+        for frame in a.revisions(line, after=start):
+            self.saved.update(frame.replies())
+            if end is not None and frame.state.at >= end:
+                break
 
     def lookup(self, q: decisions.Question) -> answers.Receipt | None:
         return self.saved.get(q.key())
@@ -448,13 +444,8 @@ def branch(
             c.revision,
         ):
             raise Invalid("Study ancestry changed.")
-        saved = {
-            r["rev"]: Command.model_validate_json(r["cmd"])
-            for r in db.execute(
-                "SELECT rev, cmd FROM frames WHERE line=? AND rev>0 ORDER BY rev", (line,)
-            )
-        }
         pending = db.execute("SELECT rev, cmd FROM pending WHERE line=?", (line,)).fetchone()
+    saved = {frame.revision: frame.command() for frame in a.revisions(line, after=0)}
     if (
         origin
         and saved.get(1) != preview.advance
@@ -516,22 +507,12 @@ def branch(
             authorized = True
         elif expected.kind == "action":
             attempted = True
-            with a.connect() as db:
-                blob = db.execute(
-                    "SELECT events FROM frames WHERE line=? AND rev=?", (line, rev)
-                ).fetchone()[0]
-            attempt_id, result = intervention(
-                EVENTS.validate_json(zlib.decompress(blob)), c.resident, act_at
-            )
+            attempt_id, result = intervention(a.read(line, rev).events(), c.resident, act_at)
         elif not before < w.at <= expected.until:
             raise Invalid("Unmatched advance.")
         elif attempt_id and result == "pending":
             # A warning may have stopped the action command before the physical deadline.
-            with a.connect() as db:
-                blob = db.execute(
-                    "SELECT events FROM frames WHERE line=? AND rev=?", (line, rev)
-                ).fetchone()[0]
-            result = execution(EVENTS.validate_json(zlib.decompress(blob)), attempt_id)
+            result = execution(a.read(line, rev).events(), attempt_id)
     observations: dict[str, object] = {}
     row: dict[str, object] = {
         "arm": arm,

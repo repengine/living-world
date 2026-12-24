@@ -127,7 +127,8 @@ def test_last_portion_is_visible_to_only_the_first_customer(first: str) -> None:
     assert w.economy.food_line[T] == w.people[first].claim_order
     provision.settle_meals(w, T, names)
     a, b = (w.economy.exposures[k] for k in (first, second))
-    assert a.access and b.access and a.access.stock == 1 and b.access.stock == 0
+    assert a.access and b.access and a.access.market and b.access.market
+    assert a.access.market.stock == 1 and b.access.market.stock == 0
     assert a.eaten == 1 and b.eaten == 0
     assert "short ready stores" in a.limits and "empty ready stores" not in a.limits
     assert "empty ready stores" in b.limits
@@ -401,3 +402,34 @@ def test_a_pantry_report_distinguishes_spendable_food_from_the_protected_share()
     assert "food costs" not in play.inquiry(w, "What prices are posted?")
     assert "No correspondence" in play.inquiry(w, "What post has arrived?")
     w.check()
+
+
+def test_foregone_visit_is_not_evidence_about_remote_supply() -> None:
+    w = opening()
+    n = "Luz"
+    isolate(w, n)
+    w.services[T]["market"] = "Market"
+    assert w.economy.stock[S]["food"] > 0
+    provision.nourish(w, n)
+    report = w.economy.exposures[n]
+    assert report.missed and report.access and report.access.market is None
+    assert "market not visited" in report.limits
+    assert {"empty ready stores", "short ready stores", "unaffordable"}.isdisjoint(report.limits)
+
+
+@pytest.mark.parametrize("prior", [0, 1])
+def test_shortage_uses_the_recorded_requirement_and_prior_intake(
+    monkeypatch: pytest.MonkeyPatch, prior: int
+) -> None:
+    w = opening()
+    isolate(w, "Luz")
+    accounts.transfer(w, "outside", "Luz", "coins", 3)
+    accounts.consume(w, S, "food", w.economy.stock[S]["food"] - 3)
+    w.economy.eaten["Luz"] = prior
+    monkeypatch.setattr(provision, "requirement", lambda w, n: 4)
+    provision.nourish(w, "Luz")
+    report = w.economy.exposures["Luz"]
+    assert report.required == 4 and report.access and report.access.market
+    assert report.access.market.consumed == prior
+    for detail in ("short ready stores", "partly affordable"):
+        assert (detail in report.limits) == (prior == 0)

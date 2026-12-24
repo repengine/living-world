@@ -2,24 +2,20 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import time
-import zlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
-
-from ..domain import content_digest, digest
 from ..domain.inference import Unavailable
 from ..domain.state import DAY, Command, Conflict, Event, Invalid, World
 from ..infrastructure.database import SCHEMA
 from ..simulation import decisions
 from ..simulation.decisions import Ask, Question, Reply
-from . import answers
+from . import answers, frames
 from .answers import Receipt
+from .frames import checksum as checksum
 from .library import CATALOG, JOURNAL, Library
 
 EXTRA = """
@@ -34,13 +30,8 @@ CREATE TABLE IF NOT EXISTS submissions(line TEXT, rev INTEGER, key TEXT, role TE
 CREATE INDEX IF NOT EXISTS dispatches ON submissions(line,rev);
 CREATE INDEX IF NOT EXISTS chronological ON bounds(line,last);
 """
-EVENTS = TypeAdapter(list[Event])
 LOCAL_LIMIT = 12 * 3600
 BENCHMARKS = (1, 30, 365, 5 * 365)
-
-
-def checksum(w: World, cmd: str, events: bytes, replies: str) -> str:
-    return content_digest([digest(w), cmd, events.hex(), replies])
 
 
 @dataclass
@@ -106,12 +97,10 @@ class Ledger(Library):
         replies: dict[str, Receipt],
         elapsed: float,
     ) -> None:
-        events = zlib.compress(EVENTS.dump_json(w.events, exclude_defaults=True), 1)
-        samples = json.dumps({k: r.model_dump() for k, r in replies.items()}, sort_keys=True)
-        blob = zlib.compress(w.model_dump_json().encode(), 1)
+        blob, events, samples, proof = frames.encode(w, cmd, replies)
         db.execute(
             "INSERT INTO frames VALUES(?,?,?,?,?,?,?,?)",
-            (line, rev, w.at, blob, cmd, events, samples, checksum(w, cmd, events, samples)),
+            (line, rev, w.at, blob, cmd, events, samples, proof),
         )
         db.execute("INSERT INTO bounds VALUES(?,?,?)", (line, rev, w.serial))
         first: dict[str, int] = {}
@@ -135,26 +124,17 @@ class Ledger(Library):
             ),
         )
 
-    def load(self, line: str, rev: int | None = None) -> tuple[int, World]:
+    def read(self, line: str, rev: int | None = None) -> frames.Checkpoint:
         with self.connect() as db:
-            row = db.execute(
-                "SELECT * FROM frames WHERE line=? AND (? IS NULL OR rev=?) ORDER BY rev DESC LIMIT 1",
-                (line, rev, rev),
-            ).fetchone()
-        if not row:
-            raise Invalid("This revision does not exist.")
-        try:
-            w = World.model_validate_json(zlib.decompress(row["state"]))
-        except (ValidationError, zlib.error) as exc:
-            raise Invalid(
-                "Unreadable checkpoint. Older histories require their original engine."
-            ) from exc
-        if w.version != World.model_fields["version"].default:
-            raise Invalid("Unsupported community revision. Open this history with its original engine.")
-        w.check()
-        if row["hash"] != checksum(w, row["cmd"], row["events"], row["replies"]) or w.at != row["at"]:
-            raise Invalid("Checkpoint verification failed.")
-        return row["rev"], w
+            return frames.read(db, line, rev)
+
+    def revisions(self, line: str, *, after: int = -1) -> Iterator[frames.Checkpoint]:
+        with self.connect() as db:
+            yield from frames.series(db, line, after)
+
+    def load(self, line: str, rev: int | None = None) -> tuple[int, World]:
+        frame = self.read(line, rev)
+        return frame.revision, frame.state
 
     def checkpoint_at(self, line: str, at: int) -> int:
         with self.connect() as db:
@@ -214,18 +194,14 @@ class Ledger(Library):
             raise Invalid("Choose a history without a player.")
         if at == w.at:
             return Preview(base, w)
-        self.load(parent, base + 1)  # Verify the source frame before trusting its receipts.
-        with self.connect() as db:
-            row = db.execute(
-                "SELECT cmd,events,replies FROM frames WHERE line=? AND rev=?", (parent, base + 1)
-            ).fetchone()
-        cmd = Command.model_validate_json(row["cmd"])
+        source = self.read(parent, base + 1)
+        cmd = source.command()
         if cmd.kind != "advance" or cmd.until < at:
             raise Invalid("No autonomous interval covers this date.")
         cmd = cmd.model_copy(update={"until": at})
         used: dict[str, Receipt] = {}
-        step(w, cmd, _recorded(answers.parse(row["replies"]), used))
-        expected = [e for e in EVENTS.validate_json(zlib.decompress(row["events"])) if e.at <= at]
+        step(w, cmd, _recorded(source.replies(), used))
+        expected = [e for e in source.events() if e.at <= at]
         if w.at != at or w.events != expected:
             raise Invalid("The saved history does not match this date.")
         w.check()
@@ -256,19 +232,19 @@ class Ledger(Library):
             self._write(db, new, index, w, cmd.model_dump_json(), {}, 0)
         return index, w
 
-    def _frames(self, line: str, before: int | None, viewer: str) -> Iterator[bytes]:
+    def _frames(self, line: str, before: int | None, viewer: str) -> Iterator[frames.Checkpoint]:
         with self.connect() as db:
             cap = None
             while line:
                 for row in db.execute(
-                    """SELECT f.events FROM frames f JOIN bounds b ON f.line=b.line AND f.rev=b.rev
+                    """SELECT f.* FROM frames f JOIN bounds b ON f.line=b.line AND f.rev=b.rev
                      WHERE f.line=? AND (? IS NULL OR f.rev<=?)
                      AND (?='' OR EXISTS(SELECT 1 FROM witnesses x WHERE x.line=f.line AND x.rev=f.rev AND x.viewer=? AND (? IS NULL OR x.first<?)))
                      AND (? IS NULL OR f.rev=0 OR (SELECT last FROM bounds WHERE line=f.line AND rev=f.rev-1)<?)
                      ORDER BY f.rev DESC""",
                     (line, cap, cap, viewer, viewer, before, before, before, before),
                 ):
-                    yield row[0]
+                    yield frames.verify(row)
                 row = db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()
                 if not row:
                     raise Invalid("Unknown timeline")
@@ -279,7 +255,7 @@ class Ledger(Library):
     ) -> list[Event]:
         rows = []
         for block in self._frames(line, before, viewer):
-            for e in reversed(EVENTS.validate_json(zlib.decompress(block))):
+            for e in reversed(block.events()):
                 if (not viewer or viewer in e.audience) and (before is None or e.number < before):
                     rows.append(e)
                     if len(rows) >= limit:
@@ -574,30 +550,27 @@ class Ledger(Library):
             parent, base = db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()
             if parent and self.load(parent, base)[1] != w:
                 raise Invalid("The parent checkpoint differs.")
-            for row in db.execute("SELECT * FROM frames WHERE line=? AND rev>0 ORDER BY rev", (line,)):
-                if through is not None and rev >= through:
-                    break
-                saved = answers.parse(row["replies"])
-
+            for frame in frames.series(db, line, 0, through):
+                saved = frame.replies()
                 used: dict[str, Receipt] = {}
-                cmd = Command.model_validate_json(row["cmd"])
+                cmd = frame.command()
                 take = _recorded(saved, used)
                 if observe_day:
                     if (
                         cmd.kind != "advance"
                         or w.player
-                        or row["at"] != min(cmd.until, w.at + 30 * DAY)
-                        or row["at"] <= w.at
+                        or frame.state.at != min(cmd.until, w.at + 30 * DAY)
+                        or frame.state.at <= w.at
                     ):
                         raise Invalid("Daily observers require an autonomous history.")
                     events: list[Event] = []
-                    while w.at < row["at"]:
-                        end = min(row["at"], (w.day + 1) * DAY)
+                    while w.at < frame.state.at:
+                        end = min(frame.state.at, (w.day + 1) * DAY)
                         step(w, cmd.model_copy(update={"until": end}), take)
                         if observe_events:
                             observe_events(w.events)
                         if w.at % DAY == 0:
-                            observe_day(w, rev + int(w.at == row["at"]))
+                            observe_day(w, rev + int(w.at == frame.state.at))
                         events.extend(w.events)
                     w.events = events
                 else:
@@ -605,14 +578,7 @@ class Ledger(Library):
                     if observe_events:
                         observe_events(w.events)
                 rev += 1
-                if (
-                    used != saved
-                    or rev != row["rev"]
-                    or w.at != row["at"]
-                    or w.events != EVENTS.validate_json(zlib.decompress(row["events"]))
-                    or w.model_dump_json().encode() != zlib.decompress(row["state"])
-                    or row["hash"] != checksum(w, row["cmd"], row["events"], row["replies"])
-                ):
+                if used != saved or not frame.reproduced(w):
                     raise Invalid(f"Replay diverged at {rev}")
                 w.events = []
         return rev

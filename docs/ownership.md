@@ -38,3 +38,12 @@ The obsolete unclocked counterparty path was removed. The reserved name
 remains forbidden to prevent a new caller from reinstating that bypass.
 These structural checks complement the [route tests](../tests/test_convergence.py)
 for authenticated, elapsed action and the consequences of refusal.
+
+## Reading history
+
+Only the journal publication method calls the frame encoder. History,
+preview, lineage and matched comparisons read verified rows. Lineage
+uses the same codec with a read-only connection. The audit observes the
+replayed events. A series checks continuity within its range. Only a
+replay compares transitions with stored states. The archived worker
+keeps its isolated historical imports.

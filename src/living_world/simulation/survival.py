@@ -233,7 +233,9 @@ def tally(w: World, n: str, row: Exposure) -> None:
         group.missed_drinks += row.missed_drinks
 
 
-def limits(w: World, n: str, missed: int, dry: int, access: Access | None = None) -> list[str]:
+def limits(
+    w: World, n: str, required: int, intended: int, missed: int, dry: int, access: Access | None = None
+) -> list[str]:
     p = w.people[n]
     e = w.economy
     t = p.town
@@ -243,18 +245,22 @@ def limits(w: World, n: str, missed: int, dry: int, access: Access | None = None
             out.append("travel stores")
         elif not w.manages_needs(n):
             out.append("no meal order")
-        elif e.rations.get(n, 4) < (2 if p.age < 8 else 3):
+        elif intended < required:
             out.append("ration")
         else:
             if access:
-                if access.stock < 1:
-                    out.append("empty ready stores")
-                elif access.stock < max(0, (2 if p.age < 8 else 3) - access.private):
-                    out.append("short ready stores")
-                if access.funds < access.price:
-                    out.append("unaffordable")
-                elif access.funds < access.price * max(0, (2 if p.age < 8 else 3) - access.private):
-                    out.append("partly affordable")
+                seen = access.market
+                if seen is None:
+                    out.append("market not visited")
+                elif (short := required - seen.private - seen.consumed) > 0:
+                    if seen.stock < 1:
+                        out.append("empty ready stores")
+                    elif seen.stock < short:
+                        out.append("short ready stores")
+                    if seen.funds < seen.price:
+                        out.append("unaffordable")
+                    elif seen.funds < seen.price * short:
+                        out.append("partly affordable")
                 if not access.able:
                     out.append("unable to work")
                 out.extend(x for x in access.limits if x not in out)
@@ -292,7 +298,7 @@ def settle(
     food_risk = n in e.danger
     water_risk = n in e.dehydrated
     prior = e.exposures.get(n)
-    obstacles = limits(w, n, missed, dry, access) if missed or dry else []
+    obstacles = limits(w, n, required, intended, missed, dry, access) if missed or dry else []
     price = e.markets[p.town].prices["food"]
     row = Exposure(
         day=w.day,

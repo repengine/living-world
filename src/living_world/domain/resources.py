@@ -2,6 +2,8 @@
 
 from typing import Literal
 
+from pydantic import ConfigDict
+
 from ..domain import Record
 
 
@@ -252,13 +254,26 @@ class Parcel(Record):
         return self.held + self.purchased + self.earned + self.barter
 
 
-class Access(Record):
-    """Evidence at the person's turn and actual quantities obtained by channel."""
+class MarketVisit(Record):
+    """The offer observed at one actual stall, before this person's claim."""
 
+    model_config = ConfigDict(frozen=True)
+
+    town: str
+    site: str
+    at: int
     price: int
-    funds: int
     stock: int
+    funds: int
     private: int
+    consumed: int
+
+
+class Access(Record):
+    """First consideration, optional sight of a stall, and deliveries by channel."""
+
+    market: MarketVisit | None = None
+    funds: int
     willing: bool
     able: bool
     purchased: int = 0

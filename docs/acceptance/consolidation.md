@@ -1371,3 +1371,32 @@ inputs and stream cursors. Stand-ins verified pin mismatch, replay, actor
 separation and no second call. The review still identifies duplicated
 frame decoding, intake arithmetic, similar records and cycles. Phase 3
 remains active.
+
+### Verified histories and access evidence on f51a736 and this change · rules 37
+
+At 18139bd CI passed 824 tests, 95% aggregate and 94.41% consolidated
+coverage. Both browser branches replayed 112 revisions and the library
+restored after restart. At f51a736 the reference suite passed including
+the older Store soak, browsers and replay.
+
+Studies previously decoded rows with inconsistent checks. A damaged
+middle row can coexist with an intact final checkpoint. The journal,
+lineage inspector and registered controls now check the source actually
+read. Scans also reject missing revisions. An audit consumes replayed
+events. The isolated archived worker remains unchanged. The panel reads
+the shared totals record, requires every counter and independently
+reconciles its sums. It does not import the engine's diagnosis.
+
+One route to an empty stall began with a record of zero before the
+journey. The same zero occurred when a stocked stall was unreachable.
+An initial correction wrote into a mutable stock field and failed the
+ownership check. The replacement binds a distinct immutable observation
+only on reaching the stall. A requirement of four with three on offer
+and a prior portion differs from the same opportunity without prior intake.
+The control would be insensitive with an unmatched price or quantity.
+
+Offline, default 42 and individual fixture seeds. Strict compliance passed.
+145 selected checks passed, one deselected. No model or panel runs. This
+establishes specific provenance and retrieval properties. It leaves
+unresolved who can choose trips for other services and how loss of access
+changes the next decision.

@@ -206,6 +206,8 @@ OWNERS = (
     Owner("resolve", "14B", "mechanics.attempt", "mechanics simulation"),
 )
 CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
+    "application.frames.encode": PUBLICATION,
+    "application.frames.verify": "application.frames application.journal",
     "simulation.exchange.counterpart": "",
     "simulation.economy.perform": DELIVERY,
     "simulation.social.perform": DELIVERY,

@@ -2,11 +2,10 @@
 
 import argparse
 import json
-import zlib
 from collections import Counter
 from pathlib import Path
 
-from living_world.application.journal import EVENTS, Ledger
+from living_world.application.journal import Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain.state import Event
 from living_world.research.evidence import Trace, facts
@@ -15,11 +14,13 @@ from living_world.research.evidence import performance as performance
 
 def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict[str, object]]:
     trace = Trace()
-    ledger.replay(line)
-    with ledger.connect() as db:
-        for (raw,) in db.execute("SELECT events FROM frames WHERE line=? ORDER BY rev", (line,)):
-            for e in EVENTS.validate_json(zlib.decompress(raw)):
-                trace.record(e, mode)
+
+    def collect(events: list[Event]) -> None:
+        for event in events:
+            trace.record(event, mode)
+
+    collect(ledger.read(line, 0).events())
+    ledger.replay(line, observe_events=collect)
     choices = trace.choices
     effects = trace.effects
     ids = list(choices)

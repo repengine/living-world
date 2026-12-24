@@ -19,6 +19,8 @@ def book(w: World, n: str) -> Access:
     access = w.economy.access
     if n not in access:
         access[n] = provision.ledger(w, n)
+    else:
+        provision.observe_stall(w, n, access[n])
     return access[n]
 
 
@@ -227,6 +229,7 @@ def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
     price = w.economy.markets[town].prices["food"]
     if not production.can_work(w, n) or not at_service(w, n, "market") or n in w.suspended:
         return None
+    book(w, n)
     if not available(w, shop, "food"):
         return None
     # On a well stocked day keep a single portion for a journey after breakfast.
@@ -332,7 +335,8 @@ def rounds(w: World) -> None:
             short = provision.need(w, n)
             if not short:
                 if (
-                    not surplus
+                    not at_service(w, n, "market")
+                    or not surplus
                     or w.at % DAY != 19 * H
                     or p.inventory.get("food", 0) + e.eaten.get(n, 0) != provision.requirement(w, n)
                 ):

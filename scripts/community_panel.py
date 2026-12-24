@@ -6,7 +6,9 @@ import argparse
 import csv
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+
+from living_world.domain.resources import Totals
 
 TOWNS = ("Greyhaven", "Alderwick")
 ARMS = {
@@ -36,16 +38,6 @@ SEEDS = {
 }
 
 
-class Intake(BaseModel):
-    days: int
-    required: int
-    eaten: int
-    missed: int
-    drink_required: int
-    drank: int
-    missed_drinks: int
-
-
 class Trial(BaseModel):
     seed: int
     label: str = ""
@@ -67,7 +59,7 @@ class Trial(BaseModel):
     alerts: list[dict[str, int | str]] = []
     causes: dict[str, int] = {}
     months: dict[str, int] = {}
-    cohorts: dict[str, Intake] = {}
+    cohorts: dict[str, Totals] = {}
     seasonal: list[list[int]] = []
     digest: str = ""
     mode: str = ""
@@ -77,6 +69,13 @@ class Trial(BaseModel):
     tenure: int = 0
     unions: int = 0
     sources: dict[str, int] = {}
+
+    @field_validator("cohorts")
+    @classmethod
+    def complete_counters(cls, values: dict[str, Totals]) -> dict[str, Totals]:
+        if any(v.model_fields_set != Totals.model_fields.keys() for v in values.values()):
+            raise ValueError("Missing intake counter")
+        return values
 
     def row(self, arm: str) -> list[str | int | None]:
         info: list[str | int | None] = [arm, self.seed, self.days or self.day, self.error]
@@ -211,7 +210,7 @@ def main() -> None:
                 "arm",
                 "seed",
                 "group",
-                *Intake.model_fields,
+                *Totals.model_fields,
                 "missed_pct",
                 "missed_per_1000_days",
                 "dry_per_1000_days",

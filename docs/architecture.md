@@ -22,6 +22,12 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
   against stale or conflicting writes. The final receipt and checkpoint commit
   together. Recover elapsed work and costs. Reconstruct recorded decisions
   without a provider. Replaying a branch checks reproducibility.
+- [Checkpoint reads](../src/living_world/application/frames.py) verify the
+  state, rule version, clock and checksum binding command, replies and events
+  before use. A series also checks continuity of the selected revisions.
+  Replay additionally reconstructs commands and compares the actual replies
+  used, events and serialized state. An individual read cannot establish
+  continuity. The separate archived worker runs its own historical code.
 - [Coast](../src/living_world/settings/coast.py) builds the initial world.
   [World](../src/living_world/domain/state.py) holds people, accounts, material
   state, knowledge, ties, commitments, time and work. The roll assigns permanent
