@@ -2,8 +2,8 @@
 
 from ..domain.deliberation import Alternative, Discovery, Prospect, remind
 from ..domain.presence import at_service, witness
-from ..domain.state import DAY, Event, Invalid, Person, Stop, Task, World
-from . import itineraries, staffing, timing
+from ..domain.state import DAY, Event, Person, Stop, Task, World
+from . import approaches, staffing, timing
 from .attendance import free_until
 from .proposals import Opportunity
 
@@ -143,24 +143,14 @@ def visits(w: World, n: str) -> dict[str, Opportunity]:
             destination=post.service, review="personal", seconds=60 * timing.MINUTES[post.method]
         )
         deadline = free_until(w, n, post.until - 1)
-        grounds = basis(w, n, post.subject)
-        if option.score is not None:
-            try:
-                quote = itineraries.estimate(w, n, [visit], due=deadline, preview=True)
-                option.reason += (
-                    f" Last seen at {post.site}. The walk would take {quote.walking // 60} minutes."
-                )
-                option.score -= quote.cost
-                option.basis = sorted(set(option.basis).union(quote.sources))
-                grounds = repr((grounds, quote.path, quote.cost))
-                if p.considered.get(label) == grounds:
-                    option.score = None
-                    option.excluded = "already reviewed"
-            except Invalid as exc:
-                option.reason += " " + str(exc)
-                option.excluded = "unreachable"
-                option.score = None
-        result[label] = Opportunity(app, option, grounds, visit, deadline)
+        option.reason += f" Last seen at {post.site}."
+        proposal = approaches.assess(
+            w, app, option, [visit], by=deadline, grounds=basis(w, n, post.subject)
+        )
+        if option.score is not None and p.considered.get(label) == proposal.grounds:
+            option.score = None
+            option.excluded = "already reviewed"
+        result[label] = proposal
     return result
 
 

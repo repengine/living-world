@@ -20,7 +20,7 @@ class Opportunity:
     action: Task
     assessment: Alternative
     grounds: str
-    visit: Stop | None = None
+    stops: tuple[Stop, ...] = ()
     by: int = 0
 
 

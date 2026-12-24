@@ -18,7 +18,7 @@ from . import (
     politics,
     prices,
     production,
-    surveys,
+    remedies,
 )
 from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
@@ -141,7 +141,10 @@ def alternatives(
                     0, -p.reputation.get(k, 0)
                 )
                 break
-    res.update(relief_options(w, n))
+    remedies_seen = remedies.offers(w, n)
+    for label, proposal in remedies_seen.items():
+        if proposal.assessment.score is not None:
+            res[label] = proposal.assessment.score
     if w.blocked.get("road", 0) > w.day and w.civic.leaders[p.town]:
         res["petition for road repairs"] = p.traits.get("diligence", 40)
     for key, survey in w.civic.surveys.items():
@@ -161,7 +164,7 @@ def alternatives(
     ):
         res["arrange an inheritance"] = 40 + p.age // 2
     seen = discovery.applications(w, n)
-    offers = instruction.possibilities(w, n) | discovery.visits(w, n)
+    offers = remedies_seen | instruction.possibilities(w, n) | discovery.visits(w, n)
     if opportunities is not None:
         opportunities.update(offers)
     seen.update((choice, offer.assessment) for choice, offer in offers.items())
@@ -216,32 +219,9 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     def schedule(verb: str, item: str = "", target: str = "", units: int = 1) -> None:
         submit(w, Task(actor=n, verb=verb, item=item, target=target, units=units, decision=source))
 
-    if choice.startswith(("build ", "prospect ", "repair ")) or choice in {"carry water", "drink"}:
-        verb, _, item = choice.partition(" ")
-        submit(w, Task(actor=n, verb=verb, item=item, decision=source))
-    elif choice.startswith("buy parts and repair ") or choice == "buy a board for the waterworks":
-        repair = choice.startswith("buy parts")
-        item = "parts" if repair else "boards"
-        if not w.economy.stock[p.town + " market"].get(item):
-            return "The market has no " + item + " available."
-        purchase = Task(
-            actor=n, verb="buy", item=item, decision=source, limit=prices.estimate(w, n, item)
-        )
-        if repair:
-            journeys.sequence(
-                w,
-                n,
-                choice,
-                [purchase, Task(actor=n, verb="repair", item=choice.split()[-1])],
-                decision=source,
-                submit=submit,
-            )
-        else:
-            submit(w, purchase)
-    elif choice == "order six grain":
-        schedule("order", "grain", units=6)
-    elif choice.startswith("propose delegate "):
-        schedule("petition", "delegate", choice.removeprefix("propose delegate "))
+    if choice.startswith("buy parts and repair "):
+        actions = remedies.supplies(w, n, "repair", choice.split()[-1])
+        journeys.sequence(w, n, choice, actions, decision=source, submit=submit)
     elif choice.startswith("try stealing"):
         schedule("steal", "food", choice.removeprefix("try stealing a meal from "))
     elif choice.startswith("report "):
@@ -481,7 +461,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         question = q.key()
     if choice == "keep my present routine":
         for option in presented or ranked:
-            if option in opportunities:
+            if option in opportunities and opportunities[option].grounds:
                 p.considered[option] = opportunities[option].grounds
             elif reason := evidence(w, n, option):
                 p.considered[option] = reason
@@ -516,12 +496,12 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     w.cause = src
     try:
         if selected := opportunities.get(choice):
-            if selected.visit:
+            if selected.stops:
                 journeys.embark(
                     w,
                     n,
                     choice,
-                    [selected.visit],
+                    list(selected.stops),
                     decision=src,
                     due=selected.by,
                     ask=ask,
@@ -530,7 +510,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             else:
                 selected.action.decision = src
                 submit(w, selected.action, ask=ask)
-            p.considered[choice] = selected.grounds
+            if selected.grounds:
+                p.considered[choice] = selected.grounds
             f.obstacle = ""
         else:
             f.obstacle = implement(w, n, choice, submit=submit)
@@ -567,75 +548,12 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
 
 
 def relief_options(w: World, n: str) -> dict[str, int]:
-    """Act on witnessed conditions. No access to a neighbor's books."""
-    from . import water
-
-    p = w.people[n]
-    t = p.town
-    e = w.economy
-    c = w.civic
-    if not capable_adult(w, t, n):
-        return {}
-    pressure = p.hunger >= 3
-    dry = surveys.expected(w, n, "water") < e.markets[t].needs["food"] // 2
-    options: dict[str, int] = {}
-    upkeep = surveys.maintenance(w, n)
-    unfinished = any(job.method == "build" and job.contributed for job in upkeep.values())
-    if p.thirst or dry or unfinished:
-        if dry and not water.priority(w, t) and n != c.leaders[t]:
-            options["petition for water"] = 63 + min(20, 5 * p.thirst)
-        moves = water.water_options(w, n)
-        if (
-            p.labor >= 3
-            and not p.inventory.get("parts")
-            and at_service(w, n, "market")
-            and e.stock[t + " market"].get("parts")
-            and p.coins >= e.markets[t].prices["parts"] + 5
-        ):
-            for kind, job in upkeep.items():
-                if job.method == "repair":
-                    options["buy parts and repair " + kind] = 55 + p.traits.get("diligence", 50) // 4
-        for option in moves:
-            if option in {"carry water", "drink"} and (p.thirst or dry):
-                options[option] = 80 if p.thirst else 39
-            elif option.startswith(("prospect", "build", "repair")):
-                options[option] = 55 + p.traits.get("diligence", 50) // 4
-        if (
-            p.labor >= 2
-            and not p.inventory.get("boards")
-            and at_service(w, n, "market")
-            and p.coins > e.markets[t].prices["boards"] + 4
-        ):
-            if any(job.method == "build" for job in upkeep.values()):
-                options["buy a board for the waterworks"] = 58
-    if pressure:
-        empty = prices.sold_out(w, n, "food")
-        if not empty and c.leaders[t] and not politics.unfunded_relief(w, n):
-            if not any(o.person == n and o.subject == "relief" for o in c.hearings):
-                options["petition for relief"] = 40 + p.hunger * 5
-        if empty or not c.leaders[t]:
-            if (
-                p.labor
-                and p.coins >= freight.import_price("grain", 6) + c.toll.get(t, 0)
-                and not freight.assess(w, n, "grain", observer=n).pending
-            ):
-                options["order six grain"] = 74 + p.traits.get("independence", 50) // 4
-            if not c.service.get("grain " + t):
-                options["petition for grain"] = 73 + p.hunger
-                if c.leaders[t]:
-                    options["petition for purchase"] = 59 + p.hunger
-            merchant = e.markets[t].delegate
-            if not freight.active(w, t) or (p.hunger >= 8 and not c.service.get("grain " + t)):
-                options["petition for accounts"] = 58
-                willing = [
-                    k
-                    for k in p.contacts
-                    if k != merchant and can_address(w, n, k) and capable_adult(w, t, k)
-                ]
-                if willing:
-                    who = max(willing, key=lambda k: p.reputation.get(k, 0))
-                    options["propose delegate " + who] = 62 + p.hunger + p.reputation.get(who, 0) // 4
-    return options
+    """Eligible choices from the same assessment used for action."""
+    return {
+        label: a.assessment.score
+        for label, a in remedies.offers(w, n).items()
+        if a.assessment.score is not None
+    }
 
 
 def evidence(w: World, n: str, choice: str) -> str:
