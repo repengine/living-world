@@ -40,6 +40,7 @@ class Signal:
     visible: str
     words: str = ""
     volume: Volume = "private"
+    unidentified: str = ""
 
 
 class Observation(Record):
@@ -100,23 +101,48 @@ def boundary(w: World, town: str, here: str, there: str) -> Boundary | None:
     return sites[here].lines.get(there) or sites[there].lines.get(here)
 
 
+def visible(w: World, town: str, here: str, there: str) -> bool:
+    if here == there:
+        return True
+    line = boundary(w, town, here, there)
+    return bool(line and line.sight and line.metres <= w.reach.recognition)
+
+
 def _perceive(w: World, event: Event, there: str, signal: Signal) -> Observation | None:
     near = event.site == there
     line = None if near else boundary(w, event.town, event.site, there)
-    visible = near or bool(line and line.sight and line.metres <= w.reach.recognition)
+    seen = visible(w, event.town, event.site, there)
     hearing = w.reach.call if signal.volume == "projected" else w.reach.conversation
     audible = near or bool(line and line.sound and line.metres <= hearing)
     if signal.words and signal.volume != "private" and audible:
-        actor = event.actor if visible else ""
+        actor = event.actor if seen else ""
         line_text = f"{actor or 'Someone'} said, “{signal.words}”"
         return Observation(channel="sound", actor=actor, text=line_text, viewers=[])
-    if visible and signal.visible:
+    if seen and signal.visible:
         return Observation(channel="sight", actor=event.actor, text=signal.visible, viewers=[])
     return None
 
 
 def handoff(sender: str, recipient: str) -> Signal:
     return Signal(f"{sender} handed something to {recipient}.")
+
+
+def _glimpses(w: World, event: Event, signal: Signal) -> list[Observation]:
+    check = event.check
+    if not check:
+        raise Invalid("Uncertain recognition needs a recorded check.")
+    named = Observation(channel="sight", actor=event.actor, text=signal.visible, viewers=[])
+    partial = Observation(channel="sight", text=signal.unidentified, viewers=[])
+    for n, part in {**check.comparisons, event.counterparty: check}.items():
+        if not n or n in event.audience or not witness(w, n, event.town):
+            continue
+        if not visible(w, event.town, event.site, w.people[n].site):
+            continue
+        if part.result == "cost":
+            partial.viewers.append(n)
+        elif part.result == "setback":
+            named.viewers.append(n)
+    return [part for part in (named, partial) if part.viewers]
 
 
 def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
@@ -134,6 +160,8 @@ def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
         if not m or event.actor != m.sender or m.recipient not in event.met:
             return []
         signal = handoff(m.sender, m.recipient)
+    if signal.unidentified:
+        return _glimpses(w, event, signal)
     local: dict[str, Observation | None] = {}
     for n, p in w.people.items():
         if n in event.audience or not witness(w, n, event.town):

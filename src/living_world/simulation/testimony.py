@@ -73,7 +73,7 @@ def _receive(w: World, n: str, listener: str, a: Evidence, event: int) -> None:
     )
     # Two people who were there can testify separately. Further repetitions
     # keep the same source even when they return by a different route.
-    direct = a.via == "observation"
+    direct = a.via in {"observation", "sight", "sound"}
     received = Evidence(
         event=event,
         origin=event if direct else a.origin,

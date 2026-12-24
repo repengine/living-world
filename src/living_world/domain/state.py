@@ -144,6 +144,13 @@ class Event(Record):
     def for_viewer(self, n: str) -> Event | None:
         """A glimpse never discloses the settlement, the parties' private words or other viewers."""
         if n in self.audience:
+            if self.check and self.check.comparisons:
+                return self.model_copy(
+                    update={
+                        "observations": [],
+                        "check": self.check.model_copy(update={"comparisons": {}}),
+                    }
+                )
             return self if not self.observations else self.model_copy(update={"observations": []})
         for part in self.observations:
             if n in part.viewers:
@@ -152,7 +159,8 @@ class Event(Record):
                     at=self.at,
                     actor=part.actor,
                     town=self.town,
-                    site=self.site if part.actor else "",
+                    site=self.site if part.actor or part.channel == "sight" else "",
+                    urgent=self.urgent and self.counterparty == n,
                     kind="overheard" if part.channel == "sound" else "sighting",
                     text=part.text,
                     audience=[n],
@@ -834,7 +842,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 115
+    version: int = 116
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

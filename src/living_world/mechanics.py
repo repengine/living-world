@@ -32,28 +32,39 @@ def attempt(
     stakes: tuple[str, str, str],
     circumstance: int = 0,
     stream: str = "action",
+    *,
+    observers: dict[str, tuple[int, int]] | None = None,
 ) -> Check:
-    r = w.rules
-    adjust = max(-1, min(1, circumstance))
-    mod = max(r.min_modifier, min(r.max_modifier, rank - resistance + adjust))
-    inputs = {
-        "rank": rank,
-        "resistance": resistance,
-        "circumstance": adjust,
-        "cursor": w.streams.get(stream, 0),
-    }
-    dice = [draw(w, stream, r.sides) for _ in range(2)]
-    total = sum(dice) + mod
-    result = outcome(r, total)
-    return Check.model_validate(
-        dict(
-            expression=f"2d{r.sides}{mod:+}",
-            trigger=skill,
-            input=inputs,
-            seed=w.seed,
-            dice=dice,
-            total=total,
-            result=result,
-            delta=stakes[("success", "cost", "setback").index(result)],
+    """Resolve one attempt. Others can notice the very same draw under different conditions."""
+    cursor = w.streams.get(stream, 0)
+    dice = [draw(w, stream, w.rules.sides) for _ in range(2)]
+
+    def resolve(resistance: int, circumstance: int) -> Check:
+        r = w.rules
+        adjust = max(-1, min(1, circumstance))
+        mod = max(r.min_modifier, min(r.max_modifier, rank - resistance + adjust))
+        inputs = {
+            "rank": rank,
+            "resistance": resistance,
+            "circumstance": adjust,
+            "cursor": cursor,
+        }
+        total = sum(dice) + mod
+        result = outcome(r, total)
+        return Check.model_validate(
+            dict(
+                expression=f"2d{r.sides}{mod:+}",
+                trigger=skill,
+                input=inputs,
+                seed=w.seed,
+                dice=dice,
+                total=total,
+                result=result,
+                delta=stakes[("success", "cost", "setback").index(result)],
+            )
         )
-    )
+
+    result = resolve(resistance, circumstance)
+    if observers:
+        result.comparisons = {name: resolve(*parameters) for name, parameters in observers.items()}
+    return result

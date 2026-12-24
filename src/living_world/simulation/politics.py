@@ -6,7 +6,7 @@ from ..domain.accounts import consume, endow, transfer
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight, geography, mandates, notices, relationships, tenders, timing
+from . import concealment, freight, geography, mandates, notices, tenders, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
@@ -724,33 +724,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
         ):
             raise Invalid("That person is not here.")
         if verb == "steal":
-            transfer(w, target, n, item or "food", units)
-            from ..mechanics import attempt
-
-            check = attempt(
-                w,
-                "conceal a taking",
-                p.skills.get("stealth", 0),
-                w.people[target].skills.get("watch", 0),
-                ("The owner does not notice.", "The owner notices.", "The owner identifies the thief."),
-                int(target in w.tasks),
-                stream="theft:" + n,
-            )
-            observed = check.result != "success"
-            check.delta = f"{units} {item or 'food'} transferred. " + check.delta
-            e = w.emit(
-                n,
-                "theft",
-                f"{n} takes {units} {item} from {target}.",
-                audience=[n, target] if observed else [n],
-                counterparty=target,
-                check=check,
-                changes={item or "food": units},
-                urgent=observed and target == w.player and w.edition == "E2",
-            )
-            if observed:
-                c.suspicion.setdefault(target, {})[n] = e
-                relationships.react(w, target, n, "theft", e)
+            concealment.take(w, task)
             return
         evidence = 0
         if verb == "free":
@@ -759,9 +733,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
             del c.imprisoned[target]
             evidence = c.sentences.pop(target, 0)
         else:
-            evidence = fresh_evidence(w, n, target)
-            if not evidence:
-                raise Invalid("You lack new evidence for this allegation.")
+            evidence = task.agreement
             if verb != "arrest" and c.leaders[t]:
                 c.suspicion.setdefault(c.leaders[t], {})[target] = evidence
         source = w.emit(

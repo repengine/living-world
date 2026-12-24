@@ -64,6 +64,16 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         source = stay.source if stay and stay.host == n and not stay.due and not stay.consent else None
     elif verb in {"support", "oppose"}:
         source = next((o.source for o in w.civic.hearings if o.person == k and n in o.informed), None)
+    elif verb in {"arrest", "denounce"}:
+        from .politics import fresh_evidence
+
+        source = fresh_evidence(w, n, k)
+        if not source:
+            raise Invalid("You lack new evidence for this allegation.")
+    elif verb == "free":
+        source = w.civic.sentences.get(k)
+        if source is None:
+            raise Invalid("That person is not held.")
     elif verb == "repay":
         source = w.economy.loan_source.get(n, {}).get(k, 0) if p.debts.get(k) else None
     elif verb in {"forgive", "ask about harm"}:

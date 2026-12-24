@@ -100,7 +100,8 @@ def test_meeting_people_seeing_books_and_holding_office() -> None:
     event = next(e for e in w.events if e.kind == "theft")
     assert event.check and event.check.dice and event.check.input["cursor"] == 0
     assert event.check.seed == w.seed and event.changes == {"food": 1}
-    assert ("Ada" in event.audience) == (event.check.result != "success")
+    assert ("Ada" in event.audience) == (event.check.result == "setback")
+    assert bool(event.for_viewer("Ada")) == (event.check.result != "success")
     w.check()
 
 

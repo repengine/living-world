@@ -46,6 +46,7 @@ class Check(Record):
     total: int
     result: Literal["success", "cost", "setback"]
     delta: str
+    comparisons: dict[str, Check] = {}
 
     def summary(self) -> dict[str, object]:
         return self.model_dump(include={"marker", "trigger", "total", "result", "delta"})

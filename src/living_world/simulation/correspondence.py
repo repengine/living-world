@@ -7,11 +7,12 @@ import re
 from ..domain import Invalid, development
 from ..domain.claims import Evidence, learn
 from ..domain.knowledge import History, remember
+from ..domain.perception import Signal
 from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import biography, postage
+from . import biography, concealment, postage
 
 
 def parse_letter(w: World, text: str, listener: str) -> Task | None:
@@ -154,6 +155,7 @@ def intercept(w: World, t: Task) -> None:
             "The clerk stops the attempt.",
         ),
         stream="post",
+        observers=concealment.observers(w, n),
     )
     identified = check.result != "success"
     witness = 0
@@ -176,6 +178,12 @@ def intercept(w: World, t: Task) -> None:
         f"{n} read a letter from {m.subject} to {m.recipient}. “{m.text}”",
         causes=[*m.evidence(), witness],
         check=None if identified else check,
+        signal=None
+        if identified
+        else Signal(
+            f"{n} slipped a letter out of the post.",
+            unidentified="Someone slipped a letter out of the post.",
+        ),
         changes={} if identified else {"hours": -1},
     )
     _file(w, n, m.subject, event, "letter intercepted", w.events[-1].text)
