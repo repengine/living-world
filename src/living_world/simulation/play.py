@@ -8,7 +8,7 @@ from ..domain.accounts import endow
 from ..domain.presence import together
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import activities, appeals, clock, economy, freight, kin, politics, social, water, ways
-from .decisions import Ask, Question, decide, speech
+from .decisions import Ask, Question, decide
 
 MATERIAL = {
     "carry",
@@ -933,12 +933,9 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         k = cmd.target
         if k not in nearby(w):
             raise Invalid("Choose someone who can hear you.")
-        event = w.emit(n, "speech", f"You say to {k}, “{text}”", audience=[k, n])
-        answer = speech(w, k, n, text, ask, observed=cmd.observed_reply)
-        e = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event])
-        social.react(w, n, k, "visit", e)
-        social.react(w, k, n, "visit", event)
-        clock.advance(w, w.at + 8 + len(text.split()) // 2, ask)
+        start(
+            w, Task(actor=n, verb="speak", target=k, words=text, observed_reply=cmd.observed_reply), ask
+        )
     elif cmd.kind == "action":
         if low == "turn back" and n in w.travel:
             clock.turn_back(w, n)

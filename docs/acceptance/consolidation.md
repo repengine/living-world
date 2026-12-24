@@ -722,3 +722,20 @@ does none of this. Serialized copies agree after the resumption and return.
 and withdrawal compare physical consequences. Recruitment currently uses
 eligibility and willingness thresholds. Independent evaluation of military
 aims, command and political consequences remains open. Phase 3 remains active.
+
+### Phase 3 — Spoken exchange
+
+Offline coast from `e06ea9e`, default seed, including a recorded stub.
+A conversation had taken time only after speech, reply and a positive visit
+reaction. Test a resident occupied with a nomination, another with interrupted
+speech and a nearby listener who is already resting. Neither occupied person
+can be drafted into an exchange. No interrupted exchange produces words, a
+reply or a personal inference call. Repeating an insult, a greeting or an
+indifferent observation records contact without earning trust. These controls
+prove the absence of automatic credit. They do not demonstrate understanding
+of hostility or kindness, which belongs to phase 9.
+
+48 focused execution, knowledge and world checks and 17 application and
+library checks passed. The lost-reply control now verifies the inherited
+nomination, completes it in player time and still replays the same number of
+accepted local answers. These are stubs. No live inference was used.

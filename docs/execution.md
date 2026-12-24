@@ -71,3 +71,9 @@ participant until a withdrawal or an actual exchange. A march uses ordinary
 travel. The destination recruits defenders at arrival. A change of posture
 cannot reach across the road. Withdrawal frees time, but survivors still
 need a passable return route.
+
+Spoken exchanges hold both participants for the brief interval that was
+formerly charged after the reply. The scheduler publishes the words and asks
+for a reply only if both are still there. Hearing words is evidence of
+contact. A separate, understood act is needed to establish a promise,
+reliability or aid. Storing the words does not establish their truth.

@@ -16,6 +16,7 @@ from . import kin, projects
 
 if TYPE_CHECKING:
     from ..domain.state import World
+    from .decisions import Ask
 
 
 def react(w: World, n: str, other: str, kind: str, event: int) -> None:
@@ -30,6 +31,13 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         return
     if b.first_day < 0:
         b.first_day = w.day
+    if kind == "conversation":
+        # Observation already retained the attributed words. Repetition cannot
+        # buy friendship or erase the evidence behind an earlier judgment.
+        if p.contacts.get(other, -1) < w.day:
+            b.familiarity = min(100, b.familiarity + 1)
+        p.contacts[other] = w.day
+        return
     routine = (
         kind in {"care", "aid", "repayment", "teaching"} and b.kind == kind and w.day - b.last_day < 7
     )
@@ -124,6 +132,21 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
 def check_pair(w: World, n: str, k: str) -> None:
     if not k or k not in w.people or not together(w, n, k) or k in w.civic.imprisoned:
         raise Invalid("The other person must be here and available")
+
+
+def speak(w: World, t: Task, ask: Ask) -> None:
+    """Words belong to the speaker. A listener may decline. Attendance proves contact alone."""
+    from .decisions import speech
+
+    n, k = t.actor, t.target
+    check_pair(w, n, k)
+    if t.participants != [k] or not t.words or k == w.player:
+        raise Invalid("An exchange needs two available people and their own words.")
+    event = w.emit(n, "speech", f"{n} says to {k}, “{t.words}”", audience=[k, n], counterparty=k)
+    answer = speech(w, k, n, t.words, ask, observed=t.observed_reply)
+    reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
+    react(w, k, n, "conversation", event)
+    react(w, n, k, "conversation", reply)
 
 
 def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:

@@ -62,13 +62,16 @@ def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
     w.emit(n, "journey", f"{n} leaves for {town}. The road will take {hours} hours.", until=w.travel[n])
 
 
-def deliver(w: World, t: Task) -> None:
+def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     n = t.actor
     p = w.people[n]
     if not p.alive or n in w.travel or (p.away and t.verb != "return"):
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
+    if t.verb == "speak":
+        social.speak(w, t, ask)
+        return
     if t.verb == "repair road":
         from .publicworks import complete
 
@@ -283,7 +286,7 @@ def _start_order(w: World, t: Task) -> None:
         w.emit(n, "missed order", f"You could not begin {t.verb}. {exc}", causes=[t.cause], urgent=True)
 
 
-def _execute(w: World, t: Task) -> None:
+def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     prior = w.cause
     w.cause = t.cause
     attendees = [w.tasks.pop(k) for k in t.participants]
@@ -294,7 +297,7 @@ def _execute(w: World, t: Task) -> None:
         activities.validate(w, t)
         if t.limit and t.verb == "buy" and w.economy.markets[t.town].prices[t.item] > t.limit:
             raise Invalid("The posted price exceeds the amount set aside.")
-        deliver(w, t)
+        deliver(w, t, ask)
         completed = True
         activities.receipt(w, t, first, True)
         if t.follow:
@@ -525,7 +528,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 and w.tasks[n].due == at
                 and w.tasks[n].verb not in {"attend", "confrontation"}
             ):
-                _execute(w, w.tasks.pop(n))
+                _execute(w, w.tasks.pop(n), ask)
         if w.economy.loan_due and at in debt_times:
             exchange.defaults(w)
         if w.society.notices and at != midnight:

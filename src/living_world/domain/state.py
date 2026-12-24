@@ -239,6 +239,8 @@ class Task(Record):
     commission: WorkOrder | None = None
     actor: str
     verb: str
+    words: str = Field(default="", max_length=3000)
+    observed_reply: bool = False
     target: str = ""
     item: str = ""
     units: int = 1

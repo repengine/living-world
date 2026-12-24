@@ -95,14 +95,19 @@ def test_crash_retry_never_repeats_recorded_reply(tmp_path: Path) -> None:
     rev, w = a.run("a", None)
     assert calls.count(calls[0]) == 1 and calls[1] == calls[2] and w.day == 3
     assert a.usage("a")["calls"] == len(calls) - 1 and Ledger(tmp_path).replay("a") == rev
-    a.enter("a", "b", "Ewan")
+    _, entered = a.enter("a", "b", "Ewan")
+    assert entered.tasks["Ewan"].verb == "nominate"
+    with pytest.raises(Invalid, match="Interrupt"):
+        a.run("b", Command(kind="say", text="Who are you?", target="Mira"))
+    assert not a.pending("b") and not a.usage("b")["calls"]
+    a.run("b", Command(kind="wait", until=entered.tasks["Ewan"].due))
     for kind, text, target in [
         ("say", "Who are you?", "Mira"),
         ("say", "What?", "Mira"),
         ("action", "try something with that stuff", ""),
     ]:
         a.run("b", Command(kind=kind, text=text, target=target))
-    assert a.history("b")[-1].kind == "clarification" and a.replay("b") == 4
+    assert a.history("b")[-1].kind == "clarification" and a.replay("b") == 5
     assert a.usage("b")["input_tokens"] == 21
 
 

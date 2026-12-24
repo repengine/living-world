@@ -361,6 +361,12 @@ def _terms(w: World, t: Task) -> int:
 
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
+    if t.verb == "speak":
+        if not t.words.strip():
+            raise Invalid("Choose what to say.")
+        social.check_pair(w, n, t.target)
+        t.participants = [t.target]
+        return 8 + len(t.words.split()) // 2
     if t.verb == "contest":
         t.effort = 1
 

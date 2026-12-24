@@ -457,3 +457,40 @@ def test_road_closed_during_a_march_costs_the_whole_return_journey() -> None:
         assert not z.counters.get("blow")
         z.check()
     assert w.model_dump() == z.model_dump()
+
+
+@pytest.mark.parametrize("words", ["You are a fool.", "I see you.", "It is good to see you."])
+def test_uninterpreted_words_require_both_people_but_prove_contact_only(words: str) -> None:
+    from living_world.domain.ties import bond
+    from living_world.simulation.decisions import disabled
+
+    w = opening()
+    play.enter(w, "", "Tess")
+    n, k = w.player, "Mira"
+    b = bond(w.people[k], n)
+    t = Task(actor=n, verb="speak", target=k, words=words)
+    clock.begin(w, t)
+    assert w.tasks[k].due == t.due == 8 + len(words.split()) // 2
+    clock.advance(w, t.due - 1)
+    assert not w.counters.get("speech") and not w.replies
+    assert b.first_day == -1
+    separated = w.model_copy(deep=True)
+    activities.stop(separated, k)
+    clock.advance(separated, t.due)
+    assert not separated.replies and not separated.counters.get("reply")
+    assert not (separated.tasks.keys() & {k, n})
+    clock.advance(w, t.due)
+    spoken, heard = w.events[-2:]
+    assert spoken.resolution and spoken.resolution.participants == [n, k]
+    assert words in spoken.text and heard.kind == "reply" and spoken.number in heard.causes
+    assert set(heard.audience) == {n, k}
+    play.step(w, Command(kind="say", target=k, text=words), disabled)
+    assert b.first_day == 0 and b.familiarity == 1
+    assert not (b.affection or b.trust or b.shared or b.respect or w.people[k].reputation.get(n))
+    assert w.people[k].labor == 8 and w.people[n].labor == 8
+    assert not w.counters.get("visit")
+    clock.begin(w, Task(actor=k, verb="rest", units=1))
+    with pytest.raises(Invalid, match="unavailable"):
+        play.step(w, Command(kind="say", target=k, text=words), disabled)
+    assert w.tasks[k].verb == "rest" and w.counters["reply"] == 2
+    w.check()
