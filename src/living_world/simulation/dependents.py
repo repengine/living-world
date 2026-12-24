@@ -287,7 +287,12 @@ def rounds(w: World) -> None:
     present = [n for n in w.living() if n not in w.travel and n not in w.civic.imprisoned]
     for n in present:
         p = w.people[n]
-        if p.care_day == w.day or f"care:{n}" in w.economy.occupied:
+        if (
+            p.care_day == w.day
+            or n in w.tasks
+            or not w.manages_needs(n)
+            or f"care:{n}" in w.economy.occupied
+        ):
             continue
         if p.danger_since >= 0 or p.sick_until > w.day or (p.age >= 70 and (w.day - p.born) % 15 == 0):
             for helper in present:
@@ -297,7 +302,7 @@ def rounds(w: World) -> None:
                     or helper == w.player
                     or helper in w.suspended
                     or not production.can_work(w, helper)
-                    or q.town != p.town
+                    or not together(w, n, helper)
                     or (
                         not (q.home and q.home == p.home)
                         and helper not in p.parents
@@ -308,7 +313,12 @@ def rounds(w: World) -> None:
                     continue
                 if q.customs.get("care", 50) + q.reputation.get(n, 0) < 40:
                     continue
-                src = w.emit(
+                task = Task(actor=helper, verb="care", target=n)
+                try:
+                    kin.patient(w, task)
+                except Invalid:
+                    continue
+                task.cause = w.emit(
                     helper,
                     "nursing plan",
                     f"{helper} will look in on {n}.",
@@ -316,7 +326,7 @@ def rounds(w: World) -> None:
                     audience=[],
                     causes=[p.danger_event, p.illness_source, p.care_root],
                 )
-                begin(w, Task(actor=helper, verb="care", target=n, cause=src))
+                begin(w, task)
                 break
     for n in present:
         p = w.people[n]

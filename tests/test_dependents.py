@@ -167,18 +167,25 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
     else:
         w.player = "Fara"
     kin._seek(w, "Ruan")
+    assert "Ruan" not in w.society.lodging
+    clock.advance(w, 2 * H)
     p = w.people["Ruan"]
     if problem == "waiting":
         assert not w.society.lodging["Ruan"].consent and not p.lodging_retry
         return
     assert p.lodging_retry["Fara"] == (7 if problem == "unwilling" else 2)
-    assert w.events[-1].kind == ("lodging refused" if problem == "unwilling" else "lodging unavailable")
+    assert any(
+        e.kind == ("lodging refused" if problem == "unwilling" else "lodging unavailable")
+        and e.actor == "Fara"
+        for e in w.events
+    )
     assert "Bo" not in p.lodging_retry
     w.at = DAY
     kin._seek(w, "Ruan")
     assert len([e for e in w.events if e.kind == "route unavailable"]) == 1
     w.at = 2 * DAY
     kin._seek(w, "Ruan")
+    clock.advance(w, w.tasks["Ruan"].due)
     assert w.society.lodging["Ruan"].host == "Bo"
     assert w.society.lodging["Ruan"].due == 3
     w.check()
@@ -192,6 +199,10 @@ def test_real_nursing_requires_presence_at_the_end_of_the_hour() -> None:
     clock.advance(w, H)
     nurse = next(k for k, t in w.tasks.items() if t.verb == "care" and t.target == CHILD)
     assert p.sick_until == 5 and not p.care_root
+    assert w.tasks[CHILD].verb == "attend" and not w.tasks[CHILD].effort
+    with pytest.raises(Invalid):
+        clock.travel(w, CHILD, w.towns[1])
+    patient_labor = p.labor
     from living_world.simulation import activities
 
     with pytest.raises(Invalid, match="workspace"):
@@ -201,7 +212,7 @@ def test_real_nursing_requires_presence_at_the_end_of_the_hour() -> None:
     clock.advance(w, 2 * H)
     clock.advance(blocked, 2 * H)
     assert w.people[CHILD].sick_until == 4 and w.people[CHILD].health > 84
-    assert w.people[nurse].labor == 7 and p.care_hours == 1
+    assert w.people[nurse].labor == 7 and p.care_hours == 1 and p.labor == patient_labor
     assert not blocked.people[CHILD].care_root and blocked.people[CHILD].sick_until == 5
     assert not any(task.target == CHILD for task in w.tasks.values())
     w.check()
@@ -367,11 +378,14 @@ def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_fo
     clock.travel(road, n, road.towns[1])
     for branch in [w, road]:
         clock.advance(branch, 3 * DAY)
+        if branch is w:
+            assert n not in w.travel and w.tasks[n].holds[n] == {"food": 1}
+            clock.advance(w, w.tasks[n].due)
         assert n in branch.travel
         branch.check()
     e = w.economy
     assert not e.exposures[n].traveler and e.exposures[n].eaten == 3
-    assert w.departed[n] == 3 * DAY and e.eaten[n] == 1
+    assert w.departed[n] == 3 * DAY + H and e.eaten[n] == 1
     assert p.hunger == 0 and p.inventory["food"] == 0
     prior = road.economy.exposures[n]
     assert prior.traveler and prior.missed == 2 and prior.eaten == 1

@@ -71,7 +71,7 @@ def _available(w: World, t: Task) -> None:
     for k in t.participants:
         if not together(w, t.actor, k) or k in w.tasks or k in w.civic.imprisoned:
             raise Invalid("The other participant is unavailable.")
-        if t.effort and (w.people[k].health <= 15 or w.people[k].labor < t.effort - t.charged):
+        if t.share(k) and (w.people[k].health <= 15 or w.people[k].labor < t.share(k) - t.charged):
             raise Invalid("Leave enough time for all participants.")
 
 
@@ -88,10 +88,10 @@ def join(w: World, t: Task) -> None:
             started=t.started,
             due=t.due,
             elapsed=t.elapsed,
-            charged=t.charged,
+            charged=min(t.charged, t.share(k)),
             cause=t.cause,
             agreement=t.agreement,
-            effort=t.effort,
+            effort=t.share(k),
         )
 
 
@@ -164,7 +164,8 @@ def stop(
         if partial:
             for person in [n, *task.participants]:
                 p = w.people[person]
-                p.labor = max(0, p.labor - 1)
+                if task.share(person):
+                    p.labor = max(0, p.labor - 1)
             task.charged += 1
     else:
         if w.tasks[n].verb == "attend":
@@ -238,11 +239,6 @@ MINUTES = {
     "ship": 60,
     "explain": 15,
     "delay": 15,
-    "host": 60,
-    "shelter": 60,
-    "evacuate": 60,
-    "relocate": 60,
-    "send": 60,
     "resign": 60,
     "carry": 60,
     "fetch": 60,
@@ -284,9 +280,6 @@ MINUTES = {
     "threaten": 1,
     "raid": 1,
     "challenge": 5,
-    "leave": 1,
-    "migrate": 1,
-    "return": 1,
     "purchase": 60,
     "fulfill": 1,
 }
@@ -304,6 +297,7 @@ POSTURES = {
     "pursue",
 }
 DECLARATIONS = POSTURES | {
+    "host",
     "accept",
     "decline",
     "refuse",
@@ -348,6 +342,7 @@ def bind(w: World, t: Task) -> int:
         t.holds.clear()
         t.locks.clear()
         t.participants.clear()
+        t.passive.clear()
         t.effort = 0
     return duration
 
@@ -357,7 +352,12 @@ def _terms(w: World, t: Task) -> int:
     n = t.actor
     p = w.people[n]
     t.town = p.town
-    from . import exchange, instruction, making, ways
+    from . import exchange, instruction, kin, making, ways
+
+    if t.verb in kin.MOVES:
+        return kin.preparation(w, t, starting=True)
+    if t.verb == "contest":
+        t.effort = 1
 
     if t.verb == "rest":
         return t.units * H
@@ -435,6 +435,13 @@ def _terms(w: World, t: Task) -> int:
     if t.verb in {"supervise", "care"}:
         if t.target not in w.people or t.actor == t.target:
             raise Invalid("Choose a patient or dependent here.")
+        from .kin import patient
+
+        if f"care:{t.target}" in w.economy.occupied:
+            raise Invalid("Someone is using the required workspace.")
+        patient(w, t)
+        t.participants = [t.target]
+        t.passive = [t.target]
         hours = t.units if t.verb == "supervise" else 1
         t.batch = Batch(
             worker=n,
@@ -575,8 +582,15 @@ def validate(w: World, t: Task) -> None:
     if t.obstacle:
         raise Invalid(t.obstacle)
     _available(w, t)
-    from . import exchange, instruction
+    from . import exchange, instruction, kin
 
+    if t.verb in kin.MOVES:
+        kin.preparation(w, t)
+
+    if t.verb in {"care", "supervise"}:
+        from .kin import patient
+
+        patient(w, t)
     if t.verb == "employment":
         exchange.appointment(w, t)
     if t.quote:

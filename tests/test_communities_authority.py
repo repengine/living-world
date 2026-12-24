@@ -303,7 +303,22 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     with pytest.raises(Invalid, match="meal"):
         social.perform(empty, p.name, "evacuate", "", "Alys", 1)
     assert not empty.travel
-    social.perform(w, p.name, "evacuate", "", "Alys", 1)
+    from living_world.domain.state import Task
+
+    t = Task(actor=p.name, verb="evacuate", target="Alys")
+    clock.begin(w, t)
+    assert not w.travel and t.participants == ["Alys"] and not t.passive
+    assert w.tasks["Alys"].effort == 1 and t.holds == {"Ruan": {"food": 1}, "Alys": {"food": 1}}
+    denied = w.model_copy(deep=True)
+    denied.blocked["road"] = 3
+    revoked = w.model_copy(deep=True)
+    revoked.people["Alys"].reputation[p.name] = -90
+    for halted in (denied, revoked):
+        clock.advance(halted, t.due)
+        assert not halted.travel and halted.counters["blocked"]
+        assert halted.people["Alys"].inventory["food"] == w.people["Alys"].inventory["food"] + 1
+        halted.check()
+    clock.advance(w, t.due)
     assert set(w.travel) == {"Ruan", "Alys"}
     delayed = w.model_copy(deep=True)
     delayed.blocked["road"] = 3
@@ -332,12 +347,25 @@ def test_guardian_can_bring_dependents_but_cannot_abandon_them() -> None:
     p.thirst = 2
     p.contacts["May"] = 0
     kin.daily(w)
+    clock.advance(w, 2 * H)
     assert w.society.lodging["Iona"].host == "May"
     w.at = DAY
     kin.daily(w)
     w.at = 2 * DAY
     kin.daily(w)
-    assert {"Iona", "Kit", "Effie"} <= w.travel.keys()
+    party = {"Iona", "Kit", "Effie"}
+    assert party <= w.tasks.keys() and not w.travel
+    assert set(w.tasks["Iona"].passive) == {"Kit", "Effie"}
+    clock.advance(w, w.tasks["Iona"].due)
+    assert party <= w.travel.keys()
+    turned = w.model_copy(deep=True)
+    clock.advance(turned, turned.at + H)
+    clock.turn_back(turned, "Iona")
+    assert all(turned.travel[n] == turned.at + H for n in party)
+    clock.advance(turned, turned.at + H)
+    assert not turned.travel and not turned.company
+    assert all(turned.people[n].home != "Orchard house" for n in party)
+    turned.check()
     clock.advance(w, max(w.travel.values()))
     assert all(w.people[k].home == "Orchard house" for k in ("Iona", "Kit", "Effie"))
     assert w.people["Ewan"].home == "Lark cottage"
@@ -530,6 +558,8 @@ def test_posted_address_opens_a_route_without_promising_lodging() -> None:
         for day in (0, 1, 2):
             z.at = day * DAY
             kin.daily(z)
+            if "Ruan" in z.tasks:
+                clock.advance(z, z.tasks["Ruan"].due + H)
         z.check()
     assert "Ruan" in w.travel
     assert w.destinations["Ruan"] == "Alderwick"

@@ -260,6 +260,12 @@ class Task(Record):
     design: Design | None = None
     artifact: int = 0
     participants: list[str] = []
+    passive: list[str] = []
+
+    def share(self, n: str) -> int:
+        """Presence need not cost the recipient the caregiver's work hours."""
+        return 0 if n in self.passive else self.effort
+
     holds: dict[str, dict[str, int]] = {}
     locks: list[str] = []
     effort: int = 0
@@ -329,6 +335,7 @@ class World(Record):
     travel: dict[str, int] = {}
     destinations: dict[str, str] = {}
     departed: dict[str, int] = {}
+    company: dict[str, int] = {}
     tasks: dict[str, Task] = {}
     suspended: dict[str, Task] = {}
     watches: list[str] = []
@@ -524,6 +531,10 @@ class World(Record):
             or (self.civic.army is not None and self.civic.army.due <= self.at)
             or self.travel.keys() != self.destinations.keys()
             or self.travel.keys() != self.departed.keys()
+            or any(
+                n not in self.travel or not 0 < source <= self.serial
+                for n, source in self.company.items()
+            )
             or any(n not in self.people or self.destinations[n] not in self.towns for n in self.travel)
             or any(n not in self.travel or start > self.at for n, start in self.departed.items())
             or bool(self.tasks.keys() & self.travel.keys())

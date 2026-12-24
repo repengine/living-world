@@ -754,7 +754,7 @@ def _willing(w: World, a: Offer) -> bool:
     return p.traits.get("sociability", 50) + goodwill >= 20 and p.hunger < 3
 
 
-def _outstanding(w: World) -> None:
+def attend_offers(w: World, *, answers_only: bool = False) -> None:
     for a in list(w.society.offers):
         n, k = a.actor, a.target
         if not a.accepted:
@@ -780,6 +780,8 @@ def _outstanding(w: World) -> None:
                             cause=a.event,
                         ),
                     )
+            continue
+        if answers_only:
             continue
         if a.plot and not projects.eligibility(w, a):
             field = w.economy.fields.get(a.plot)
@@ -1069,7 +1071,7 @@ def daily(w: World) -> None:
     if w.society.last_social == w.day:
         return
     w.society.last_social = w.day
-    _outstanding(w)
+    attend_offers(w)
     circles: dict[str, list[str]] = {t: [] for t in w.towns}
     for n in w.living():
         if n not in w.travel and n not in w.civic.imprisoned:

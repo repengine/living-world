@@ -29,7 +29,16 @@ from . import (
 from .decisions import Ask, disabled
 
 
-def travel(w: World, n: str, town: str) -> None:
+def packed(w: World, n: str) -> bool:
+    """A single pack and a meal are required to cross the pass or leave the region."""
+    items = w.people[n].inventory
+    load = sum(items.values()) + sum(
+        x.holder == n and not x.installed for x in w.workshop.pieces.values()
+    )
+    return bool(items.get("food") and load <= 12)
+
+
+def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
     p = w.people[n]
     if (
         n in w.travel
@@ -41,8 +50,12 @@ def travel(w: World, n: str, town: str) -> None:
         raise Invalid("Choose a reachable destination across the pass.")
     if not p.alive or p.away or n in w.civic.imprisoned:
         raise Invalid("You cannot travel now.")
+    if not packed(w, n):
+        raise Invalid("Pack a meal and no more than twelve units before leaving.")
     hours = 6 + int(w.weather[p.town] in {"rain", "storm", "frost"}) * 2
     provision.depart(w, n)
+    if company:
+        w.company[n] = company
     w.departed[n] = w.at
     w.travel[n] = w.at + hours * H
     w.destinations[n] = town
@@ -172,17 +185,20 @@ def deliver(w: World, t: Task) -> None:
 def turn_back(w: World, n: str) -> None:
     if n not in w.travel or w.destinations[n] == w.people[n].town:
         raise Invalid("You are not on the outward journey.")
-    elapsed = w.at - w.departed[n]
-    w.destinations[n] = w.people[n].town
-    w.travel[n] = w.at + elapsed
-    w.emit(
-        n,
-        "return journey",
-        f"{n} turns back. Retracing the road will take {elapsed // 60} minutes.",
-        until=w.travel[n],
-    )
-    if not elapsed:
-        _arrival(w, n)
+    party = [k for k, source in w.company.items() if source == w.company.get(n)] or [n]
+    for k in party:
+        elapsed = w.at - w.departed[k]
+        w.destinations[k] = w.people[k].town
+        w.travel[k] = w.at + elapsed
+        w.emit(
+            k,
+            "return journey",
+            f"{k} turns back. Retracing the road will take {elapsed // 60} minutes.",
+            until=w.travel[k],
+            causes=[w.company.get(k, 0)],
+        )
+        if not elapsed:
+            _arrival(w, k)
 
 
 def _arrival(w: World, n: str) -> None:
@@ -192,6 +208,7 @@ def _arrival(w: World, n: str) -> None:
         w.emit(n, "delay", f"The road to {dest} is blocked. {n} must turn back.", urgent=True)
         turn_back(w, n)
         return
+    w.company.pop(n, None)
     del w.travel[n], w.destinations[n], w.departed[n]
     if dest == p.town:
         w.emit(n, "returned", f"{n} reaches {p.town} again.")
@@ -527,6 +544,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             survival.marker(w)
         elif at == collection:
             if at % DAY in {H, 14 * H}:
+                social.attend_offers(w, answers_only=True)
                 dependents.rounds(w)
                 if at % DAY == 14 * H:
                     correspondence.respond(w, ask)

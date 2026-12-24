@@ -4,7 +4,7 @@ import pytest
 
 from living_world.domain.accounts import totals
 from living_world.domain.invariants import check_kin
-from living_world.domain.state import DAY, YEAR, Invalid, World
+from living_world.domain.state import DAY, YEAR, H, Invalid, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
 from living_world.simulation import kin, social
@@ -245,11 +245,14 @@ def test_automatic_move_and_apprenticeship() -> None:
     p.born = -(25 * 360)
     p.contacts["Willa"] = 200
     _day(w, 240)
-    assert p.name not in w.travel
+    assert p.name not in w.travel and p.name not in w.society.lodging
+    advance(w, w.tasks[p.name].due + H)
     assert w.society.lodging[p.name].host == "Willa"
     _day(w, 241)
     assert w.society.lodging[p.name].consent
     _day(w, 242)
+    assert not p.seeking_home and p.name not in w.travel
+    advance(w, w.tasks[p.name].due)
     assert p.seeking_home and p.name in w.travel
     advance(w, w.travel[p.name])
     assert p.former_home == "Yard loft" and p.town == w.towns[1]
@@ -312,10 +315,13 @@ def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() ->
     w.player = ""
     p.labor = 2
     kin._migrate(w, q.name)
-    assert p.home == q.home and q.former_home == "Shrine quarters"
-    assert w.events[-2].kind == "offered lodging"
-    assert w.events[-2].number in w.events[-1].causes
+    assert p.home != q.home and w.tasks[q.name].verb == "relocate"
+    invite = next(e for e in w.events if e.kind == "offered lodging")
+    # The other parent is no longer free to care for the child.
     p.labor = 0
+    advance(w, w.tasks[q.name].due)
+    assert p.home == q.home and q.former_home == "Shrine quarters"
+    assert invite.number in w.events[q.formation - 1].causes
     before = q.labor
     child = w.people[p.children[0]]
     kin._dependent(w, child.name, 1)
@@ -357,6 +363,8 @@ def test_offline_away_route_and_unknown_claims() -> None:
     p.hunger = 2
     p.household_since = -181
     kin._migrate(w, p.name)
+    assert not p.away
+    advance(w, w.tasks[p.name].due)
     assert p.away
     _day(w, p.return_day)
     assert not p.away

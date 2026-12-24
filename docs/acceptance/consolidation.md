@@ -684,3 +684,23 @@ release outstanding claims. Ordinary wages can still be owed on credit.
 A further 26 timing and livelihood controls passed. The tests establish
 timing and accounting under particular terms. They do not establish why
 a person would seek or renew them. Household and bulk trade remain open.
+
+### Phase 3, household movement and attending care after f58b82f
+
+Before the change the lodging policy could obtain and use a bed immediately,
+a partner could change homes through an internal relationship check, and
+nothing occupied the patient during care. A lodging offer is now permission
+to move. Asking, preparing, moving and arriving have separate failure points.
+The party reserves travel portions before setting out. A person can refuse
+to travel, or a road can close during preparation. A patient or accompanying
+dependent is present without paying the caregiver's labor. Ordinary travel
+uses the same pack and meal rule as moving across the pass.
+
+In the first focused comparison, several fixtures skipped the new work.
+The supper comparison exposed a real conflict. Lodging requests displaced
+the only chance to answer a neighbor. Additional response opportunities
+at the care reviews let both branches reconsider. Only the pair without
+the affordable alternative actually shared a meal. The revised timing,
+household, personal, authority, survival and social checks passed (151
+offline, existing opening seeds, excluding the longer drought comparison).
+The shorter tests do not answer the seasonal return question.

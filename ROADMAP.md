@@ -50,6 +50,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Replace the generic duration fallback and separate public construction from a vote. Test competition for funds, withdrawal of supply permission and interruption.
 - [x] Bind tools, chosen materials and interruption progress for maintenance, salvage, trials and waterworks.
 - [x] Reserve both sides of trade, bind appointments and trace cancellation through release and payroll. Disallow unsolicited occupation by an invitation.
+- [x] Schedule household preparation and filing, reserve the party and displace work during care without charging the patient.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 
