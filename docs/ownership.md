@@ -284,3 +284,11 @@ distinguishes whose business a request concerns from who heard the answer.
 [Workshop](../src/living_world/simulation/workshop.py) binds and completes
 equipment work, salvage and trials. It uses production for skill development
 and delegates repair to tool care. Production never imports the workshop.
+
+
+[Conversation](../src/living_world/simulation/conversation.py) owns both
+addressed speech and exchanges. It rechecks reach and substantiates a
+claimed correction. Recollection owns the distinction between a dated
+source and an uncertain reconstruction. Notebook owns the choice to
+consult and the resulting private revision. Conversation owns the
+subsequent choice to tell someone and the physical act of speech.

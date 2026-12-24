@@ -235,7 +235,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
 - [x] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
 - [x] Give a person the opportunity to keep a dated record or rely on memory. Check what the writing actually substantiates.
-- [ ] `5D.1` Allow lost detail and mistaken recollection. Preserve the original episode when later evidence changes its meaning.
+- [x] `5D.1` Allow lost detail and mistaken recollection. Preserve the original episode when later evidence changes its meaning.
 
 ### Integration
 
@@ -243,7 +243,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] Compare alternative helpers at the later review. Check that a delivered part can change what the recipient actually uses, how long the repair takes and what it costs.
 - [x] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
 - [x] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
-- [ ] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
+- [x] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
 
 ### Behavioral acceptance
 
@@ -251,7 +251,9 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] `5C.6` Rebuild a compact memory after correction. Check that recent repetitions cannot displace a relevant contrary episode or convert copies into corroboration. Compare a second independent witness.
 - [x] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
 - [x] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
-- [ ] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
+- [x] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
+
+- [ ] Review the separate choices to remember, verify and disclose against a bystander's view and an interrupted return.
 
 ### Insufficient evidence
 

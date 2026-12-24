@@ -756,3 +756,27 @@ not mean missing a later one. Only someone who heard a promise can resent
 its breach. Only the requester, still authorized and able to reach the
 volunteer, can act on an explanation they heard to extend the deadline.
 Actual intake, supply and knowledge of the result remain separate.
+
+
+### Remembering an encounter
+
+The event and its personal interpretation keep their original dates.
+Reconstruction supplies the date someone can actually recall. Personal
+memory and significance extend the period of precision. A later meeting
+of the same people on another day, in the same place and activity,
+can supply a mistaken date. For handovers the kind and direction of
+transfer must match. Absence of a similar episode leaves a gap.
+
+A long separation or a question can prompt someone to mention a shared
+experience. Save the spoken account and any competing source privately.
+A writer may choose to spend a minute checking a contemporary record
+of that particular event. Bind the statement, the writer and the entry,
+then recheck on resumption and completion. Free notes carry no such proof.
+An owner who checked an entry may then weigh whether to tell the other person.
+That takes a separate opportunity. An addressed remark occupies the speaker
+alone. An exchange requires time from both people. Both use the same physical
+reach, word duration and hearing rules. No message supplies a player's reply.
+
+A trusted acquaintance asking about work may hear about a new kind of work
+personally performed since a shared encounter, and about an active intention
+to improve at it. Practice and an intention do not confer a job title.

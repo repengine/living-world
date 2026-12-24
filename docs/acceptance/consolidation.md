@@ -3025,3 +3025,48 @@ These are controlled executions and short independent choices. The six
 encounters per acquaintance, twelve days with evidence and once-daily
 opportunity to write are modeling choices. Return after a long absence,
 source confusion, correction and the next independent action remain open.
+
+
+### A return after one working season
+
+- Worlds 137–140 at 83aa297, 5882560, b96a0be and 45fa180. Default coast seed 42. In independent
+  offline control histories the same transfer remembered after eleven
+  days retained its day. With eighty days of distance and two similar
+  transfers, the older episode acquired the later date in speech. A
+  different item or location left the day uncertain. The isolated date
+  jumps test the retrieval mechanism only. A stub could decline to
+  answer. Free writing supplied no proof.
+- [Notebook review](../../tests/test_notebook_review.py) took one minute
+  including thirty seconds on either side of an interruption and reload.
+  Loss of the source stopped resumption and invalidated pending work.
+  A resident could keep an answer private or try to correct it.
+  A substituted message could not use that authorization. [One-way
+  speech](../../tests/test_private_speech.py) preserved the listener's work
+  with either an immediate or a standing instruction.
+- [Return](../../tests/test_return.py) ran one settlement through an
+  actual 91-day absence. The open question was whether other experiences
+  over the season would displace the evidence, duplicate either meeting
+  or prevent later correction. Alys gave Ruan one portion, then two
+  the next day. Ruan chose to write after the first encounter. He
+  accepted different work during the absence. His account of it on
+  reunion traced back to his own choice among alternatives and an
+  executed shift. His title alone had previously hidden this change.
+  A greeting prompted him to place the first handover on day two.
+  He chose to check his notebook and then to tell Alys the correct day.
+  A branch in which Alys walked away preserved the private correction
+  without communicating it. Both branches replayed. Three viewpoints on
+  Bess's record of a pledge kept the entry private to her. An initial
+  isolated check found that an agreement without a bond did not prompt
+  recall. The interval now uses shared episodes too.
+- 171 focused checks passed across 22 suites in the separate working copy.
+  Strict typing covered 371 files and the ownership review found no
+  exceptions. The earlier full check on 7fc855d passed 1,536
+  tests in 1,723.37 seconds. Coverage reached 95.71% overall and 95.44%
+  in the runtime. Two branches restored and the visitor and resident
+  browser runs replayed 158 and 151 commands respectively.
+
+Date precision here depends on importance, elapsed time and memory aptitude.
+Only a similar later episode can supply a mistaken date. The correction
+demonstrated here is a resident checking their own earlier writing.
+It does not show general comprehension of free-form speech, the full
+development of a relationship or the later playable-season gate.
