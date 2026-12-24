@@ -85,12 +85,11 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         source = (
             concern.event if concern else bond.remembered_harm if bond and bond.resentment else None
         )
-    elif verb in {"gossip", "correct", "accuse"}:
-        if not t.item or t.item not in w.people or t.item in {n, k}:
-            raise Invalid("Name a third person as the subject")
-        if verb == "accuse":
+    elif verb in testimony.VERBS:
+        if verb in {"accuse", "deny"}:
+            testimony.assertion(w, t)
             return
-        source = testimony.select(w, n, k, t.item, verb, t.agreement).reference
+        source = testimony.reference(w, t).reference
     else:
         return
     if (t.anchored or t.agreement) and source != t.agreement:

@@ -12,6 +12,13 @@ from .calendar import timestamp
 Channel = Literal["sight", "sound", "observation", "notice", "letter", "report", "account", "inference"]
 
 
+class Assertion(Record):
+    """The speaker's instruction. The listener receives only the public position."""
+
+    issue: str = Field(min_length=1, max_length=48, pattern=r"^[a-z]+(?: [a-z]+)*$")
+    intent: Literal["state", "invent", "admit"] = "state"
+
+
 class Occasion(Record):
     """What is said to have happened, where and when. No hidden occurrence key."""
 
@@ -80,6 +87,7 @@ class Evidence(Record):
     kind: str = ""
     transferable: bool = False
     invented: bool = False
+    admitted: bool = False
     passed: dict[str, int] = {}
     updated: dict[str, int] = {}
 
@@ -118,6 +126,7 @@ class Evidence(Record):
                 and self.occasion.action == self.kind
             )
             and (not self.withdrawn or self.event < self.withdrawn <= serial)
+            and (not self.admitted or self.invented and self.withdrawn)
             and self.updated.keys() <= self.passed.keys()
             and all(self.event <= event <= serial for event in self.passed.values())
             and all(
@@ -198,9 +207,13 @@ class Belief(Record):
             if e.supports and e.transferable and e.via in {"report", "letter", "inference"}
         )
         weight = indirect * yes // max(1, yes + no) // 12
-        self.influence = (
-            -weight if self.issue in {"harm", "theft", "betrayal", "lie", "tampering"} else weight
-        )
+        if self.issue in {"harm", "theft", "betrayal", "lie", "tampering"}:
+            self.influence = -weight
+        elif self.issue in {"aid", "care", "teaching", "repayment", "kept"}:
+            self.influence = weight
+        else:
+            # An unfamiliar activity carries no automatic moral judgment.
+            self.influence = 0
 
     def add(self, e: Evidence) -> bool:
         if e.invented:

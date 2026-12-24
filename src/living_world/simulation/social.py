@@ -344,10 +344,8 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
             kin.bequeath(w, n, target)
         elif verb == "separate":
             kin.separate(w, n, target)
-        elif verb in {"gossip", "accuse", "correct"}:
-            testimony.tell(w, n, target, item, verb, t.agreement)
-        elif verb == "deny":
-            testimony.dispute(w, n, target, item)
+        elif verb in testimony.VERBS:
+            testimony.tell(w, t)
         elif verb == "forgive":
             if target not in p.bonds or not p.bonds[target].resentment:
                 raise Invalid("No outstanding resentment")
@@ -559,10 +557,20 @@ def _dispatch(w: World, a: Offer, person: str, *, submit: Submit) -> None:
             )
 
 
-def _start(w: World, n: str, verb: str, item: str, target: str, units: int, *, submit: Submit) -> None:
+def _start(
+    w: World,
+    n: str,
+    verb: str,
+    item: str,
+    target: str,
+    units: int,
+    *,
+    submit: Submit,
+    reference: int = 0,
+) -> None:
 
     try:
-        submit(w, Task(actor=n, verb=verb, item=item, target=target, units=units))
+        submit(w, Task(actor=n, verb=verb, item=item, target=target, units=units, agreement=reference))
     except Invalid as exc:
         w.emit(n, "obstacle", f"I could not {verb} with {target}. {exc}")
 
@@ -712,10 +720,7 @@ def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
                 or w.day - r.day > 60
             ):
                 continue
-            try:
-                _start(w, n, "gossip", r.subject, k, 1, submit=submit)
-            except Invalid:
-                continue
+            _start(w, n, "gossip", r.subject, k, 1, submit=submit, reference=r.reference)
             return
     if (
         p.age >= ADULT

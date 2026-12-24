@@ -17,7 +17,7 @@ from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
-from .claims import Channel, Occasion
+from .claims import Assertion, Channel, Occasion
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
@@ -401,6 +401,7 @@ class Task(Record):
     collected: int = Field(default=0, ge=0)
     actor: str
     verb: str
+    assertion: Assertion | None = None
     words: str = Field(default="", max_length=3000)
     volume: perception.Volume = "private"
     observed_reply: bool = False
@@ -844,7 +845,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 120
+    version: int = 121
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

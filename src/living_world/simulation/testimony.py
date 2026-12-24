@@ -1,15 +1,35 @@
 """Transmission and correction. Only received accounts can change a listener's view."""
 
 from ..domain import Invalid
-from ..domain.claims import Evidence, Relay, learn, withdraw
+from ..domain.claims import Assertion, Evidence, Relay, learn, withdraw
 from ..domain.knowledge import remember
-from ..domain.state import World
+from ..domain.state import Task, World
 from .relationships import react
+
+VERBS = frozenset({"accuse", "deny", "correct", "gossip"})
+
+
+def assertion(w: World, t: Task) -> Assertion:
+    if t.verb == "deny" and not t.item:
+        t.item = t.actor
+    if t.item not in w.people or t.item == t.target or (t.item == t.actor and t.verb == "accuse"):
+        raise Invalid("Name a third person as the subject")
+    terms = t.assertion or Assertion(issue="theft")
+    if terms.intent == "admit" or terms.intent == "invent" and t.verb != "accuse":
+        raise Invalid("The intended assertion and its terms disagree.")
+    return terms
+
+
+def reference(w: World, t: Task) -> Evidence:
+    terms = t.assertion
+    if terms and (terms.intent == "invent" or terms.intent == "admit" and t.verb != "correct"):
+        raise Invalid("Choose a statement you actually made.")
+    return select(w, t.actor, t.target, t.item, t.verb, t.agreement, terms)
 
 
 def eligible(e: Evidence, listener: str, verb: str) -> bool:
     if verb == "correct":
-        return listener in e.passed and not e.withdrawn and e.invented
+        return listener in e.passed and not e.withdrawn
     if e.withdrawn:
         return listener in e.passed and listener not in e.updated
     return (
@@ -19,31 +39,43 @@ def eligible(e: Evidence, listener: str, verb: str) -> bool:
     )
 
 
-def select(w: World, n: str, listener: str, subject: str, verb: str, reference: int = 0) -> Evidence:
+def select(
+    w: World,
+    n: str,
+    listener: str,
+    subject: str,
+    verb: str,
+    reference: int = 0,
+    terms: Assertion | None = None,
+) -> Evidence:
     """Use only the speaker's memory of the matter and any previous disclosure."""
     for e in reversed(w.people[n].reports.values()):
         if (
             (not reference or reference == e.reference)
             and e.subject == subject
+            and (verb != "correct" or e.origin in w.people[n].assertions)
+            and (not terms or terms.issue == e.kind and (terms.intent != "admit" or e.invented))
             and eligible(e, listener, verb)
         ):
             return e
     raise Invalid("No such report available to pass on")
 
 
-def _amend(w: World, n: str, listener: str, a: Evidence) -> None:
+def _amend(w: World, n: str, listener: str, a: Evidence, admit: bool) -> None:
     p, q = w.people[n], w.people[listener]
     if not a.withdrawn:
+        action = "admitted inventing" if admit else "withdrew"
         admission = w.emit(
             n,
             "retraction",
-            f"{n} admitted inventing the accusation against {a.subject}.",
+            f"{n} {action} the statement about {a.kind} by {a.subject}.",
             counterparty=listener,
             audience=[n, listener],
             causes=[a.origin],
             channel="report",
         )
         withdraw(p, a, admission, [])
+        a.admitted = admit
     prior = q.reports.get(a.origin)
     text = f"{n} told {listener} that the claim of {a.kind} by {a.subject} was withdrawn."
     event = w.emit(
@@ -59,8 +91,8 @@ def _amend(w: World, n: str, listener: str, a: Evidence) -> None:
     if prior and not prior.withdrawn:
         step = Relay(event=event, at=w.at, speaker=n, listener=listener, via="report", confidence=100)
         withdraw(q, prior, event, [*a.correction, step])
-        if a.invented:
-            react(w, listener, n, "lie", event)
+        if a.origin in p.assertions:
+            react(w, listener, n, "lie" if a.admitted else "retraction", event)
     remember(q, w.at, event, "correction", text, n, via="report", source=n)
 
 
@@ -103,32 +135,47 @@ def _receive(w: World, n: str, listener: str, a: Evidence, event: int) -> None:
     remember(q, w.at, event, "report", statement, n, via="report", source=n)
 
 
-def tell(w: World, n: str, listener: str, subject: str, verb: str, reference: int) -> None:
-    if verb == "accuse":
-        # The unsupported allegation is the speaker's assertion. Its listener
-        # has no access to the intention or a supposed underlying event.
-        text = f"{n} alleged that {subject} had stolen something."
-        event = w.emit(
-            n, "allegation", text, counterparty=listener, audience=[n, listener], channel="report"
-        )
-        a = Evidence(
-            subject=subject,
-            kind="theft",
-            event=event,
-            origin=event,
-            at=w.at,
-            author=n,
-            via="report",
-            statement=text,
-            confidence=65,
-            invented=True,
-            transferable=True,
-        )
-        w.people[n].assertions[event] = a
+def _declare(w: World, t: Task) -> Evidence:
+    terms = assertion(w, t)
+    n, listener, subject = t.actor, t.target, t.item
+    supports = t.verb != "deny"
+    verb = "alleged" if supports else "disputed"
+    text = f"{n} {verb} {terms.issue} by {subject}."
+    event = w.emit(
+        n,
+        "allegation" if supports else "denial",
+        text,
+        counterparty=listener,
+        audience=[n, listener],
+        channel="report",
+    )
+    a = Evidence(
+        subject=subject,
+        kind=terms.issue,
+        event=event,
+        origin=event,
+        at=w.at,
+        author=n,
+        via="report",
+        statement=text,
+        confidence=65,
+        invented=terms.intent == "invent",
+        supports=supports,
+        transferable=True,
+    )
+    w.people[n].assertions[event] = a
+    return a
+
+
+def tell(w: World, t: Task) -> None:
+    n, listener = t.actor, t.target
+    if t.verb in {"accuse", "deny"}:
+        a = _declare(w, t)
+        event = a.event
     else:
-        a = select(w, n, listener, subject, verb, reference)
-        if verb == "correct" or a.withdrawn:
-            _amend(w, n, listener, a)
+        a = reference(w, t)
+        if t.verb == "correct" or a.withdrawn:
+            _amend(w, n, listener, a, bool(t.assertion and t.assertion.intent == "admit"))
             return
         event = w.emit(
             n,
@@ -140,35 +187,3 @@ def tell(w: World, n: str, listener: str, subject: str, verb: str, reference: in
             channel="report",
         )
     _receive(w, n, listener, a, event)
-
-
-def dispute(w: World, n: str, listener: str, subject: str) -> None:
-    subject = subject or n
-    if subject not in w.people:
-        raise Invalid("Name a person whose conduct you mean to defend.")
-    q = w.people[listener]
-    text = f"{n} disputes the accusation against {subject}."
-    event = w.emit(n, "denial", text, counterparty=listener, audience=[n, listener], channel="report")
-    trust = q.bonds[n].trust if n in q.bonds else 0
-    confidence = max(10, min(90, 45 + trust // 2))
-    step = Relay(
-        event=event, at=w.at, speaker=n, listener=listener, via="report", confidence=confidence
-    )
-    learn(
-        q,
-        subject,
-        "theft",
-        Evidence(
-            event=event,
-            origin=event,
-            at=w.at,
-            author=n,
-            via="report",
-            statement=text,
-            supports=False,
-            confidence=confidence,
-            transferable=True,
-            route=[step],
-        ),
-    )
-    remember(q, w.at, event, "denial", text, n, via="report", source=n)

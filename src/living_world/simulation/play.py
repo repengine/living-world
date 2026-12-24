@@ -50,6 +50,7 @@ from . import (
     residence,
     social,
     staffing,
+    statements,
     stays,
     tenders,
     water,
@@ -445,6 +446,12 @@ def notebook(w: World) -> dict[str, list[str]]:
             + "."
             for b in p.beliefs.values()
             if b.status == "contested"
+        ],
+        "Accounts I have given": [
+            r.statement
+            + (" I invented that account." if r.invented else "")
+            + (" I withdrew it." if r.withdrawn else "")
+            for r in list(p.assertions.values())[-8:]
         ],
         "What I have heard": [
             r.statement + (" That account was corrected." if r.corrected else "")
@@ -866,6 +873,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
+    if statement := statements.parse(w, low, listener):
+        return statement
     if stay := stays.parse(w, n, low):
         return stay
     if quotation := bargains.parse(w, n, low):

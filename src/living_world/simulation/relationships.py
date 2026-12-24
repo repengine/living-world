@@ -65,6 +65,9 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         b.remembered_harm = event
         if b.hostility_since < 0:
             b.hostility_since = w.day
+    elif kind == "retraction":
+        # Reconsider reliance on unsupported assurances without assuming malice.
+        weight = -(1 + loyalty)
     elif kind == "impeded":
         # The observer saw an attempt. A disappointed dependent may blame necessity
         # or still hold a grudge. They do not automatically infer a betrayal.
