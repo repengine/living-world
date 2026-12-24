@@ -1496,3 +1496,21 @@ ownership checks. The dedicated 38 route checks also passed. The strict
 source scan has no exceptions. It still identifies a 36-module cycle.
 The full CI run on 9ae71f3 has already signaled failures in longer
 comparisons. Keep the phase open pending diagnosis.
+
+### Separating the clock on bf09375 and this change · rules 39
+
+The remaining calls back into the clock were crossing requests by a
+group or after an engagement, and closure on death. Submitting travel
+now reaches the same admission check. A false loss and an arrival one
+second too early each preserve the digest. Seed 42 offline. The affected
+selection passed 255 checks, two deselected. The passage and ownership
+selection passed 60 including new rejection cases. The scanner still
+finds 32 mutually dependent rule modules. A group still has to find
+its own way to the gate and on to a bed.
+
+Full CI on 9ae71f3 stopped at 850 passed and four failed. Coverage was
+95.27% overall. An observation counted shared water claims against the
+spring alone, a resident died of hunger in a blockade comparison, a
+standing order interrupted the approach to a road and a seven-day
+experiment did not occur after moving the inn. No subsequent browser
+or coverage gate was inferred. Diagnose those histories separately.

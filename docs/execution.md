@@ -428,3 +428,8 @@ The clock calls a policy with its own start operation. For example, a
 teacher can submit practice in response to a pupil's request and a traveler
 can submit the next step after arrival. Both face the same checks as a
 new command. No scheduling callback goes into a checkpoint or a prompt.
+
+Opening a claim and ending it have different dependencies. The end of a
+task needs its accepted terms, elapsed time, disposition and the resources
+and people to release. No further deliberation is necessary to cancel.
+Only an arrival due now or an actual death can retire the passage record.

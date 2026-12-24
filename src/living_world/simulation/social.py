@@ -670,10 +670,10 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
     n, verb, item, target = t.actor, t.verb, t.item, t.target
     p = w.people[n]
     if verb in {"host", "shelter", "evacuate", "send", "relocate"}:
-        kin.lodging(w, n, verb, item, target)
+        kin.lodging(w, n, verb, item, target, submit=submit)
         return
     if verb in {"migrate", "leave", "return"}:
-        kin.move(w, n, verb, item, t.units)
+        kin.move(w, n, verb, item, t.units, submit=submit)
     elif verb == "contest":
         kin.contest(w, n, target)
     else:

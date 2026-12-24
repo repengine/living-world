@@ -171,7 +171,7 @@ def contribute(w: World, a: Offer, b: Batch | None, charged: int, n: str) -> str
 def settle(w: World, a: Offer, *, success: bool = False) -> dict[str, int]:
     """Divide completed output or release actual deposits on lapse or death."""
     if not success and a.accepted:
-        from .activities import stop
+        from .occupation import stop
 
         for agenda in (w.tasks, w.suspended):
             for person in (a.actor, a.target):

@@ -176,4 +176,10 @@ unchanged. The protocol offers no access to binding, delivery or time.
 [Source accounting](../src/living_world/simulation/sources.py) separates
 withdrawals and rights from production and collection policies. Private
 decision evidence does not import planning or water operations.
-Direct crossing, loss and peer rule dependencies still need separation.
+The [occupation rules](../src/living_world/simulation/occupation.py)
+release participants and claims and charge spent time. [Timing](../src/living_world/simulation/timing.py)
+owns the durations of simple actions. [Outcome rules](../src/living_world/simulation/outcomes.py)
+attach the receipt, record cancellation and close the wider purpose.
+A pass crossing starts through the clock, including for a party. The
+passage owner closes a crossing only when due or after death. These
+parts no longer participate in the peer rule cycle.

@@ -113,3 +113,22 @@ def test_approach_to_work_can_end_in_refusal_or_actual_delivery(revoked: bool) -
     else:
         assert not w.economy.wages.get(n) and n not in w.economy.loads
     w.check()
+
+
+def test_neither_arrival_nor_loss_can_be_claimed_by_a_live_traveler_before_due() -> None:
+    from living_world.domain import digest
+    from living_world.simulation import passage
+
+    w = opening()
+    clock.begin(w, Task(actor="Jon", verb="travel", item="Alderwick"))
+    trip = w.travel["Jon"]
+    clock.advance(w, trip.due - 1)
+    before = digest(w)
+    for loss in (0, trip.cause):
+        with pytest.raises(Invalid):
+            passage.close(w, "Jon", loss=loss)
+        assert digest(w) == before
+    clock.advance(w, trip.due)
+    assert w.people["Jon"].town == "Alderwick" and "Jon" not in w.travel
+    assert sum(bool(e.resolution and e.resolution.attempt == trip.cause) for e in w.events) == 1
+    w.check()

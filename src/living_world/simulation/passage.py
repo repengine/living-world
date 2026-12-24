@@ -1,7 +1,8 @@
 """Portable loads and physical access to an inter-settlement crossing."""
 
 from ..domain.presence import at_service
-from ..domain.state import H, Invalid, World
+from ..domain.state import H, Invalid, Task, World
+from . import outcomes
 
 PACK = 12
 
@@ -36,3 +37,33 @@ def check(w: World, n: str, town: str, *, departure: bool = True) -> None:
         raise Invalid(f"Pack a meal and no more than {PACK} units before leaving.")
     if departure and not at_service(w, n, "crossing"):
         raise Invalid("Reach the road entrance before setting out.")
+
+
+def close(w: World, n: str, *, loss: int = 0) -> Task:
+    """End the same accepted crossing after arrival, reversal or death."""
+    t = w.travel[n]
+    p = w.people[n]
+    if loss:
+        if p.alive or not 0 < loss <= w.serial:
+            raise Invalid("The traveler is still alive.")
+    elif w.at != t.due or not p.alive:
+        raise Invalid("The traveler is not due yet.")
+    dest = t.destination
+    del w.travel[n]
+    first = len(w.events)
+    if loss:
+        w.emit(
+            n, "interrupted journey", f"{n} never reached {dest}.", audience=[], causes=[t.cause, loss]
+        )
+    elif t.interrupted:
+        w.emit(n, "returned", f"{n} reaches {p.town} again.", causes=[t.cause, t.interrupted])
+    else:
+        p.town = dest
+        p.site = w.services[dest]["crossing"]
+        w.emit(n, "arrived", f"{n} reaches {dest}.", public=True, causes=[t.cause])
+    interrupted = bool(loss or t.interrupted)
+    outcomes.receipt(w, t, first, not interrupted, interrupted=interrupted)
+
+    if interrupted and t.journey:
+        outcomes.conclude(w, n, "The crossing was interrupted.", w.serial, cancelled=True)
+    return t

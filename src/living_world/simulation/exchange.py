@@ -7,6 +7,7 @@ from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import at_service, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
+from .outcomes import lapse
 from .production import TASKS, can_work, plan, produce
 from .proposals import Submit
 from .social import react
@@ -478,17 +479,6 @@ def complete(w: World, t: Task) -> None:
         from .social import give
 
         give(w, n, target, t.item, units)
-
-
-def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str) -> None:
-    w.emit(
-        n,
-        "lapsed contract",
-        f"{skill} for {employer} could not go ahead. {reason}",
-        audience=[employer, n],
-        causes=[source],
-        urgent=w.player in {employer, n},
-    )
 
 
 def contracts(w: World, *, submit: Submit) -> None:

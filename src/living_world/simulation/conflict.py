@@ -7,6 +7,7 @@ from ..domain.presence import present, together
 from ..domain.state import Expedition, H, Invalid, Task, World, draw
 from ..mechanics import attempt
 from . import passage
+from .proposals import Submit
 from .staffing import member
 
 
@@ -32,7 +33,7 @@ def corps(w: World, town: str, site: str = "") -> list[str]:
 
 
 def _release(w: World, a: Expedition) -> None:
-    from .activities import account_time
+    from .occupation import account_time
 
     for n in a.party + a.defenders:
         if n in w.tasks and w.tasks[n].verb == "confrontation":
@@ -44,7 +45,7 @@ def _occupy(w: World, a: Expedition) -> None:
     """One clock for work and encounters. A participant can only change posture."""
     if a.phase == "march":
         return
-    from .activities import stop
+    from .occupation import stop
 
     for n in a.party + a.defenders:
         if (
@@ -122,9 +123,7 @@ def begin(w: World, n: str, opponent: str, raid: bool) -> None:
     _occupy(w, c.army)
 
 
-def finish(w: World, a: Expedition, text: str) -> None:
-    from .clock import travel
-
+def finish(w: World, a: Expedition, text: str, *, submit: Submit) -> None:
     _release(w, a)
     w.emit(
         a.commander,
@@ -141,7 +140,7 @@ def finish(w: World, a: Expedition, text: str) -> None:
         for name in a.party:
             if name != w.player and present(w, name, a.opponent) and name not in w.civic.imprisoned:
                 try:
-                    travel(w, name, a.town)
+                    submit(w, Task(actor=name, verb="travel", item=a.town))
                 except Invalid as exc:
                     w.emit(
                         name, "stranded", f"{name} cannot return to {a.town}. {exc}", causes=[a.cause]
@@ -157,23 +156,23 @@ def in_reach(w: World, n: str, a: Expedition) -> bool:
     return present(w, n, place, a.site) and (a.objective == "raid" or n in a.party + a.defenders)
 
 
-def combat(w: World, a: Expedition) -> None:
+def combat(w: World, a: Expedition, *, submit: Submit) -> None:
     if w.at != a.due:
         raise Invalid("Wait for the next exchange.")
     _release(w, a)
-    _exchange(w, a)
+    _exchange(w, a, submit=submit)
     if w.civic.army:
         _occupy(w, a)
 
 
-def _exchange(w: World, a: Expedition) -> None:
-    from . import clock, kin, social
+def _exchange(w: World, a: Expedition, *, submit: Submit) -> None:
+    from . import kin, social
 
     raid = a.objective == "raid"
     place = a.opponent if a.phase in {"march", "engaged"} else a.town
     if a.phase == "march":
         if a.commander in w.travel or not present(w, a.commander, place):
-            finish(w, a, "The column cannot reach its destination.")
+            finish(w, a, "The column cannot reach its destination.", submit=submit)
             return
         a.site = w.people[a.commander].site
         a.phase = "engaged"
@@ -197,7 +196,7 @@ def _exchange(w: World, a: Expedition) -> None:
     for group in (a.party, a.defenders):
         group[:] = [k for k in group if in_reach(w, k, a)]
     if a.commander not in a.party or (not a.defenders and (not raid or a.phase == "engaged")):
-        finish(w, a, "The confrontation ends when one side withdraws.")
+        finish(w, a, "The confrontation ends when one side withdraws.", submit=submit)
         return
     if raid and a.phase == "muster":
         for k in list(a.party):
@@ -214,10 +213,10 @@ def _exchange(w: World, a: Expedition) -> None:
                     causes=[a.cause],
                 )
         if len(a.party) < 2 or a.commander not in a.party or w.blocked.get("road", 0) > w.day:
-            finish(w, a, "Without a route or provisions the expedition breaks up.")
+            finish(w, a, "Without a route or provisions the expedition breaks up.", submit=submit)
             return
         for k in a.party:
-            clock.travel(w, k, a.opponent, company=a.origin)
+            submit(w, Task(actor=k, verb="travel", item=a.opponent, agreement=a.origin))
         a.phase = "march"
         a.due = w.travel[a.commander].due
         a.cause = w.emit(
@@ -247,7 +246,7 @@ def _exchange(w: World, a: Expedition) -> None:
             a.rounds += 1
             a.due = w.at + (2 * H if raid else 12)
             if a.rounds >= 6:
-                finish(w, a, "The fighters draw apart.")
+                finish(w, a, "The fighters draw apart.", submit=submit)
             return
         n = volunteers[draw(w, "attack", len(volunteers)) - 1]
         k = defenders[draw(w, "defence", len(defenders)) - 1]
@@ -312,11 +311,14 @@ def _exchange(w: World, a: Expedition) -> None:
                 w.blocked["road"] = w.day + 3
                 w.civic.mandate[a.opponent] = max(0, w.civic.mandate[a.opponent] - 10)
         finish(
-            w, a, "The sides separate. Wounds remain and the survivors can account for what happened."
+            w,
+            a,
+            "The sides separate. Wounds remain and the survivors can account for what happened.",
+            submit=submit,
         )
 
 
-def incident(w: World, n: str, verb: str, target: str) -> None:
+def incident(w: World, n: str, verb: str, target: str, *, submit: Submit) -> None:
     a = w.civic.army
     if not a or not in_reach(w, n, a):
         raise Invalid("No conflict is within reach.")
@@ -325,11 +327,11 @@ def incident(w: World, n: str, verb: str, target: str) -> None:
             raise Invalid("You are not in the fight.")
         a.withdrawn.append(n)
         if n in w.tasks and w.tasks[n].verb == "confrontation":
-            from .activities import account_time
+            from .occupation import account_time
 
             account_time(w, w.tasks.pop(n), final=True)
         if n == a.commander or a.objective == "fight":
-            finish(w, a, f"{n} leaves the confrontation.")
+            finish(w, a, f"{n} leaves the confrontation.", submit=submit)
             return
     elif verb == "parley":
         if not a.defenders or a.phase == "muster" and a.objective == "raid":
@@ -357,7 +359,7 @@ def incident(w: World, n: str, verb: str, target: str) -> None:
             causes=[a.cause],
         )
         if check.result == "success":
-            finish(w, a, "Negotiation ends the confrontation.")
+            finish(w, a, "Negotiation ends the confrontation.", submit=submit)
         elif check.result == "cost":
             a.due += H
             _occupy(w, a)

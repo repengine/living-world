@@ -223,9 +223,9 @@ def test_departure_blockade_and_a_move() -> None:
     p = w.people["Ruan"]
     cash = totals(w)
     with pytest.raises(Invalid):
-        kin.move(w, "Iona", "leave", "", 12)
+        kin.move(w, "Iona", "leave", "", 12, submit=clock.begin)
     with pytest.raises(Invalid):
-        kin.move(w, "Kit", "leave", "", 12)
+        kin.move(w, "Kit", "leave", "", 12, submit=clock.begin)
     assert complete_activity(w, p.name, "leave", "", "", 7)
     assert p.away and p.name not in w.living()
     w.blocked["outside"] = 8
@@ -236,7 +236,7 @@ def test_departure_blockade_and_a_move() -> None:
     _day(w, 8)
     assert not p.away and w.society.arrivals == 1
     with pytest.raises(Invalid):
-        kin.move(w, p.name, "migrate", "Reed farm", 1)
+        kin.move(w, p.name, "migrate", "Reed farm", 1, submit=clock.begin)
     w.player = p.name
     travel(w, p.name, w.towns[1])
     advance(w, w.travel[p.name].due)
@@ -357,7 +357,7 @@ def test_unclaimed_estate_and_unsupported_minor() -> None:
         kin.bequeath(w, "Effie", "Iona")
     w.check()
     w = opening(both=False)
-    kin.move(w, "Hale", "migrate", "", 1)
+    kin.move(w, "Hale", "migrate", "", 1, submit=clock.begin)
     town = w.towns[0]
     food = w.people["Hale"].inventory["food"]
     initial = w.economy.stock[town + " market"]["food"]

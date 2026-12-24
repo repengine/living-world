@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
 
 from ..domain.presence import enough_effort
-from ..domain.state import H, Inquiry, Invalid, Journey, JourneyResult, Stop, Task, World
+from ..domain.state import H, Inquiry, Invalid, Journey, Stop, Task, World
 from . import directions
 from .decisions import Ask, disabled
+from .outcomes import conclude, finish_journey
 from .proposals import Submit
 
 
@@ -68,67 +68,6 @@ def estimate(
     )
 
 
-def _finish(
-    w: World,
-    n: str,
-    j: Journey,
-    status: Literal["completed", "blocked", "declined", "interrupted"],
-    last: int,
-    reason: str = "",
-) -> None:
-    if j.result:
-        return
-    j.result = JourneyResult(
-        journey=j.source, decision=j.decision, elapsed=w.at - j.started, status=status, last=last
-    )
-    kind = {
-        "completed": "journey completed",
-        "blocked": "journey impeded",
-        "declined": "journey declined",
-        "interrupted": "journey ended",
-    }[status]
-    w.emit(
-        n,
-        kind,
-        f"{n} finished the journey to {j.purpose}."
-        if status == "completed"
-        else f"{n} stopped trying to {j.purpose}. {reason}",
-        audience=[] if status == "completed" else [n],
-        causes=[j.source, j.decision, last],
-        urgent=status in {"blocked", "declined"} and n == w.player,
-    )
-    w.events[-1].journey_result = j.result
-
-
-def conclude(
-    w: World, n: str, reason: str, source: int, *, cancelled: bool = False, declined: bool = False
-) -> None:
-    j = w.journeys.pop(n)
-    if j.result:
-        return
-    p = w.people[n]
-    if not cancelled:
-        if p.focus and p.focus.source == j.decision:
-            p.focus.status = "blocked"
-            p.focus.obstacle = reason
-            p.focus.next_review = w.day + 1
-        for stop in j.intended():
-            if not stop.task:
-                continue
-            task = stop.task
-            if task.routine and task.verb == "work":
-                p.routine.blocked = reason
-            if task.verb == "fetch":
-                for client in task.clients:
-                    if not w.economy.drink_credit.get(client):
-                        w.economy.water_limits[client] = reason
-            if task.target in w.care_plans and w.care_plans[task.target].carer == n:
-                w.care_plans[task.target].obstacle = reason
-    _finish(
-        w, n, j, "interrupted" if cancelled else "declined" if declined else "blocked", source, reason
-    )
-
-
 def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, submit: Submit) -> bool:
     """Rebuild each leg from personal evidence. Bind the proposed action only upon arrival."""
 
@@ -137,7 +76,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
     while j.stops:
         stop = j.stops[0]
         if stop.optional and all(s.optional for s in j.stops):
-            _finish(w, n, j, "completed", source)
+            finish_journey(w, n, j, "completed", source)
         try:
             if j.town != p.town:
                 raise Invalid("I have left the settlement.")
@@ -176,7 +115,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                     from .visits import arrive
 
                     w.journeys.pop(n)
-                    _finish(w, n, j, "completed", source)
+                    finish_journey(w, n, j, "completed", source)
                     arrive(w, n, stop, source, j.decision, ask, submit=submit)
                     return True
                 if stop.task is None:
@@ -213,7 +152,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
             conclude(w, n, str(exc), source)
             return False
     w.journeys.pop(n)
-    _finish(w, n, j, "completed", source)
+    finish_journey(w, n, j, "completed", source)
     if inquiry := j.inquiry:
         # Recompute the real cost, proximity, access and alternatives after reading
         # the sign. The first decision authorized only the search.
@@ -316,15 +255,11 @@ def advance(
     source: int,
     ask: Ask,
     *,
-    interrupted: bool = False,
     submit: Submit,
 ) -> None:
     n = t.actor
     j = w.journeys.get(n)
     if not j or not t.journey or j.source != t.journey:
-        return
-    if interrupted:
-        conclude(w, n, "The crossing was interrupted.", source, cancelled=True)
         return
     if n == w.player and not (j.directed or w.routines or j.household and w.provisions):
         conclude(w, n, "You have control of the next step.", source, cancelled=True)

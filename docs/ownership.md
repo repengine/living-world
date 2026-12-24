@@ -59,3 +59,9 @@ entry and isolated interventions still use that entry point directly.
 The scan checks syntax and known aliases. Review indirect references,
 constructed arguments and effects separately. The withdrawal writer moved
 with its definition to `simulation.sources.withdraw`.
+
+A group also submits travel through the ordinary start. Only that entry
+can issue the crossing. The passage owner closes the crossing on a
+call from the clock or the death rule. Workspace release, reserve
+changes and outcome publication each have explicit callers. The tests
+include a simulated family rule attempting to exercise those powers.

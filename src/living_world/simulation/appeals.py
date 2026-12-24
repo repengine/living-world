@@ -241,7 +241,7 @@ def delivery(w: World, t: Task, *, starting: bool = False) -> int:
 
 
 def explanation(w: World, t: Task, *, starting: bool = False) -> None:
-    from .activities import MINUTES
+    from .timing import MINUTES
 
     a = w.appeals.get(t.target)
     remaining = MINUTES[t.verb] * 60 if starting else t.due if w.suspended.get(t.actor) is t else 0

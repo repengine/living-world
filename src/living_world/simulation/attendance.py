@@ -96,7 +96,7 @@ def join(w: World, t: Task) -> None:
 
 def convene(w: World, t: Task) -> None:
     """Completion at the same instant frees a participant before a new stage begins."""
-    from .activities import account_time, stop
+    from .occupation import account_time, stop
 
     incoming = [
         (k, r)

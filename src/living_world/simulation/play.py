@@ -16,6 +16,7 @@ from . import (
     economy,
     freight,
     kin,
+    occupation,
     politics,
     production,
     provision,
@@ -1104,7 +1105,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         elif low in {"interrupt", "cancel"}:
             if n in w.tasks and w.tasks[n].verb == "confrontation":
                 raise Invalid("Withdraw, yield or flee to leave the confrontation.")
-            activities.stop(w, n, suspend=low == "interrupt")
+            occupation.stop(w, n, suspend=low == "interrupt")
         elif low == "resume":
             task = activities.resume(w, n)
             clock.advance(w, task.due, ask)

@@ -5,17 +5,15 @@ from __future__ import annotations
 from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
 from ..domain.resources import Batch
-from ..domain.state import H, Resolution, Task, World
-from . import attendance, carriage, freight, production, provision, social
-
-
-def _places(t: Task) -> list[str]:
-    return t.locks + (t.batch.places() if t.batch else [])
+from ..domain.state import H, Task, World
+from . import attendance, carriage, freight, occupation, production, provision, social
+from .occupation import stop as stop
+from .timing import DECLARATIONS, MINUTES, POSTURES
 
 
 def reserve(w: World, t: Task) -> None:
     """Test the complete set before taking anything. Holds remain on the balance sheet."""
-    places = _places(t)
+    places = occupation.places(t)
     if len(places) != len(set(places)) or any(k in w.economy.occupied for k in places):
         raise Invalid("Someone is using the required workspace.")
     if t.batch and not production.supplied(w, t.batch):
@@ -35,14 +33,6 @@ def reserve(w: World, t: Task) -> None:
             set_aside(w, owner, item, qty)
     for key in places:
         w.economy.occupied[key] = t.actor
-
-
-def release(w: World, t: Task) -> None:
-    for owner, items in claims(t).items():
-        for item, qty in items.items():
-            set_aside(w, owner, item, -qty)
-    for key in _places(t):
-        del w.economy.occupied[key]
 
 
 def responding(w: World, t: Task) -> bool:
@@ -69,152 +59,6 @@ def _available(w: World, t: Task, *, inviting: bool = False) -> None:
     attendance.available(w, t, inviting=inviting or w.suspended.get(t.actor) is t)
 
 
-def separate(w: World, t: Task, *, final: bool = True) -> None:
-    for k in t.participants:
-        partner = w.tasks.pop(k)
-        account_time(w, partner, final=final)
-
-
-def account_time(w: World, task: Task, *, final: bool = False) -> None:
-    """Charge elapsed effort, preserving the unspent part when a task is paused."""
-    elapsed = w.at - task.started
-    if task.verb == "move":
-        p = w.people[task.actor]
-        hours, p.on_foot = divmod(p.on_foot + elapsed, H)
-        p.labor = max(0, p.labor - hours)
-    task.elapsed += elapsed
-    task.started = w.at
-    if task.effort:
-        spent = min(task.effort, (task.elapsed + (H - 1 if final else 0)) // H)
-        p = w.people[task.actor]
-        p.labor = max(0, p.labor - (spent - task.charged))
-        task.charged = spent
-
-
-def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool = False) -> None:
-    """Attach actual output references to the historical frame, never to a character's view."""
-    if first == len(w.events):
-        w.emit(t.actor, "finished", f"{t.actor} completed {t.verb}.", audience=[])
-    history = w.events[first:]
-    receipt = Resolution(
-        operation=t.verb,
-        decision=t.decision,
-        attempt=t.cause,
-        journey=t.journey,
-        participants=[t.actor, *t.participants],
-        elapsed=t.elapsed + w.at - t.started,
-        attended={
-            k: t.elapsed + w.at - t.started - role.after
-            for k, role in t.roles.items()
-            if role.state == "present"
-        },
-        completed=completed,
-        interrupted=interrupted,
-        results=[
-            row.number
-            for row in history
-            if (t.cause in row.causes or row.number == history[0].number)
-            and row.kind not in {"attempt", "resumed"}
-        ],
-    )
-    history[0].resolution = receipt
-
-
-def abandon(w: World, t: Task, why: str) -> None:
-    """Release promised capacity without erasing earned wages or recording a second failure."""
-    if t.commission:
-        key = "contract " + t.commission.station
-        if w.civic.service.get(key) == t.commission.mandate:
-            del w.civic.service[key]
-    if t.verb == "fetch":
-        for k in t.clients:
-            w.economy.water_limits[k] = "carrier unavailable"
-    if t.verb == "employment":
-        from .exchange import lapse
-
-        lapse(w, t.actor, t.target, t.item, t.agreement, why)
-    elif t.verb == "work" and (b := t.batch) and b.payer:
-        h = w.economy.hiring.get(b.payer)
-        if h and h.author == b.employer and h.signed == b.authority:
-            h.committed -= b.wage
-    p = w.people[t.actor]
-    if (
-        t.verb in {"provide", "redeem", "prepare", "seek meals"}
-        and (plan := w.care_plans.get(t.target))
-        and plan.carer == t.actor
-    ):
-        plan.obstacle = why
-    if t.decision and p.focus and p.focus.source == t.decision:
-        p.focus.status = "blocked"
-        p.focus.obstacle = why
-        p.focus.next_review = w.day + 1
-    if t.routine:
-        p.routine.blocked = why
-
-
-def stop(
-    w: World, n: str, *, suspend: bool = False, paused: bool = False, reason: str = "", source: int = 0
-) -> Task:
-    if suspend and n in w.suspended:
-        raise Invalid("Finish your earlier interrupted task or cancel this one.")
-    if paused or n not in w.tasks:
-        if suspend or n not in w.suspended:
-            raise Invalid("Nothing is in progress.")
-        task = w.suspended.pop(n)
-        task.started = w.at
-        # Charge a final incomplete hour once, never the intervening idle time.
-        partial = int(bool(task.effort and task.elapsed % H and task.charged < task.effort))
-        if partial:
-            for person in [n, *task.participants]:
-                p = w.people[person]
-                if task.share(person):
-                    p.labor = max(0, p.labor - 1)
-            task.charged += 1
-    else:
-        if w.tasks[n].verb == "attend":
-            if suspend:
-                raise Invalid("You can leave the appointment with cancel, or wait until free.")
-            lead = w.tasks[w.tasks[n].target]
-            if lead.roles[n].optional:
-                attendee = w.tasks.pop(n)
-                account_time(w, attendee, final=True)
-                lead.roles[n].state = "missed"
-                w.emit(
-                    n,
-                    "interruption",
-                    reason or f"{n} left the handoff.",
-                    causes=[source, lead.cause],
-                    audience=[n, lead.actor],
-                )
-                return attendee
-            n = lead.actor
-        task = w.tasks.pop(n)
-        separate(w, task, final=not suspend)
-        release(w, task)
-        account_time(w, task, final=not suspend)
-        task.due -= w.at
-    first = len(w.events)
-    description = reason or f"{n} {'paused' if suspend else 'cancelled'} {task.verb}."
-    task.interrupted = w.emit(
-        n,
-        "interruption",
-        description,
-        causes=[source, task.cause, task.interrupted],
-        audience=[n, *task.participants],
-        urgent=bool(reason),
-    )
-    receipt(w, task, first, False, interrupted=True)
-    if suspend:
-        w.suspended[n] = task
-    else:
-        abandon(w, task, description)
-        if task.journey:
-            from .journeys import conclude
-
-            conclude(w, n, description, task.interrupted, cancelled=True)
-    return task
-
-
 def resume(w: World, n: str) -> Task:
     if n in w.travel or n in w.tasks or n not in w.suspended or n in w.civic.imprisoned:
         raise Invalid("No interrupted work is available.")
@@ -233,93 +77,6 @@ def resume(w: World, n: str) -> Task:
     )
     attendance.join(w, t)
     return t
-
-
-# Time for the operation, independent of the caller. Batches, routes and
-# projects quote their own durations below. Unrecognized operations fail closed.
-MINUTES = {
-    "apply": 5,
-    "appoint": 2,
-    "reject": 2,
-    "inspect": 15,
-    "donate": 1,
-    "lend": 5,
-    "barter": 5,
-    "hire": 10,
-    "will": 10,
-    "steal": 2,
-    "denounce": 2,
-    "nominate": 5,
-    "ask about harm": 60,
-    "forgive": 5,
-    "write": 60,
-    "intercept": 60,
-    "buy": 60,
-    "sell": 60,
-    "store": 60,
-    "retrieve": 60,
-    "explain": 15,
-    "resign": 60,
-    "seek meals": 5,
-    "support": 2,
-    "oppose": 2,
-    "petition": 5,
-    "visit": 2,
-    "gather": 2,
-    "project": 10,
-    "pledge": 5,
-    "family": 15,
-    "partner": 15,
-    "separate": 15,
-    "contest": 60,
-    "correct": 5,
-    "deny": 5,
-    "accuse": 5,
-    "gossip": 5,
-    "adopt": 30,
-    "request": 5,
-    "record": 1,
-    "drink": 1,
-    "eat": 15,
-    "divert": 1,
-    "mint": 60,
-    "retire": 5,
-    "audit": 15,
-    "arrest": 1,
-    "free": 1,
-    "threaten": 1,
-    "raid": 1,
-    "challenge": 5,
-}
-POSTURES = {
-    "strike",
-    "defend",
-    "yield",
-    "desert",
-    "flee",
-    "withdraw",
-    "parley",
-    "enlist",
-    "stand",
-    "resist",
-    "pursue",
-}
-DECLARATIONS = POSTURES | {
-    "study",
-    "withdrawal",
-    "quit",
-    "host",
-    "accept",
-    "decline",
-    "refuse",
-    "volunteer",
-    "delay",
-    "conserve",
-    "ration",
-    "tax",
-    "toll",
-    "reserve",
-}
 
 
 def bind(w: World, t: Task) -> int:
@@ -356,7 +113,7 @@ def bind(w: World, t: Task) -> int:
 
                 accept(w, t.batch)
         except Invalid:
-            release(w, t)
+            occupation.release(w, t)
             raise
     else:
         t.batch = None

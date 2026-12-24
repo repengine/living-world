@@ -480,7 +480,7 @@ def test_road_closed_during_a_march_costs_the_whole_return_journey() -> None:
     arrival = a.due
     assert all(w.travel[n].due == arrival and n not in w.tasks for n in a.party)
     with pytest.raises(Invalid):
-        conflict.incident(w, "Hugh", "parley", "")
+        conflict.incident(w, "Hugh", "parley", "", submit=clock.begin)
     clock.block(w, "road", 2)
     clock.advance(w, arrival)
     assert not w.civic.army and not w.counters.get("alarm")

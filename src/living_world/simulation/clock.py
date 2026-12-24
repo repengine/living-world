@@ -10,6 +10,7 @@ from . import (
     appeals,
     attendance,
     carriage,
+    conflict,
     correspondence,
     dependents,
     directions,
@@ -21,6 +22,8 @@ from . import (
     livelihoods,
     making,
     meals,
+    occupation,
+    outcomes,
     passage,
     plans,
     politics,
@@ -31,6 +34,7 @@ from . import (
     social,
     staffing,
     survival,
+    timing,
     water,
     ways,
 )
@@ -76,7 +80,7 @@ def travel(
 
 def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     n = t.actor
-    if t.verb not in activities.POSTURES:
+    if t.verb not in timing.POSTURES:
         t.require_completion(w)
     p = w.people[n]
     if not p.alive or n in w.travel or (p.away and t.verb != "return"):
@@ -127,7 +131,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         making.deliver(w, t)
     elif t.verb == "move":
         ways.arrive(w, t)
-        activities.account_time(w, t, final=True)
+        occupation.account_time(w, t, final=True)
     elif t.verb in ways.PERMISSIONS:
         ways.decide(w, t)
     elif t.verb == "express":
@@ -204,7 +208,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
             livelihoods.perform_shift(w, t)
             return
         if t.verb in politics.VERBS:
-            politics.perform(w, t)
+            politics.perform(w, t, submit=begin)
             return
         if t.verb in appeals.VERBS:
             appeals.act(w, t, submit=begin)
@@ -238,12 +242,11 @@ def turn_back(w: World, n: str, *, cause: int = 0) -> None:
             _arrival(w, k)
 
 
-def _arrival(w: World, n: str, *, loss: int = 0) -> None:
+def _arrival(w: World, n: str) -> None:
     """Arrival, reversal and death each close exactly one accepted crossing."""
-    p = w.people[n]
     t = w.travel[n]
     dest = t.destination
-    if not loss and not t.interrupted and w.blocked.get("road", 0) > w.day:
+    if not t.interrupted and w.blocked.get("road", 0) > w.day:
         src = w.emit(
             n,
             "delay",
@@ -253,26 +256,10 @@ def _arrival(w: World, n: str, *, loss: int = 0) -> None:
         )
         turn_back(w, n, cause=src)
         return
-    del w.travel[n]
-    first = len(w.events)
-    if loss:
-        w.emit(
-            n, "interrupted journey", f"{n} never reached {dest}.", audience=[], causes=[t.cause, loss]
-        )
-    elif t.interrupted:
-        w.emit(n, "returned", f"{n} reaches {p.town} again.", causes=[t.cause, t.interrupted])
-    else:
-        p.town = dest
-        p.site = w.services[dest]["crossing"]
-        w.emit(n, "arrived", f"{n} reaches {dest}.", public=True, causes=[t.cause])
-    interrupted = bool(loss or t.interrupted)
-    activities.receipt(w, t, first, not interrupted, interrupted=interrupted)
-    if t.journey:
-        journeys.advance(
-            w, t, not interrupted, w.serial, disabled, interrupted=interrupted, submit=begin
-        )
-    if not loss:
-        kin.arrive(w, n)
+    passage.close(w, n)
+    if t.journey and not t.interrupted:
+        journeys.advance(w, t, True, w.serial, disabled, submit=begin)
+    kin.arrive(w, n)
 
 
 def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
@@ -300,7 +287,9 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
             )
             t.cause = j.source
             return
-        trip = travel(w, n, t.item, cause=t.cause, decision=t.decision, journey=t.journey)
+        trip = travel(
+            w, n, t.item, company=t.agreement, cause=t.cause, decision=t.decision, journey=t.journey
+        )
         t.cause, t.due = trip.cause, trip.due
         return
     if t.verb == "work" and t.travel_for_work:
@@ -337,11 +326,11 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
         directions.learn(w, n)
     t.started = w.at
     t.due = w.at + seconds
-    if t.verb in activities.POSTURES:
+    if t.verb in timing.POSTURES:
         # Movement in a fight is resolved by the exchanges on the combat clock.
         first = len(w.events)
         deliver(w, t)
-        activities.receipt(w, t, first, True)
+        outcomes.receipt(w, t, first, True)
         return
     t.cause = w.emit(
         n,
@@ -391,7 +380,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     prior = w.cause
     w.cause = t.cause
     attendees = [w.tasks.pop(k) for k in t.participants]
-    activities.release(w, t)
+    occupation.release(w, t)
     first = len(w.events)
     completed = False
     try:
@@ -400,7 +389,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             raise Invalid("The posted price exceeds the amount set aside.")
         deliver(w, t, ask)
         completed = True
-        activities.receipt(w, t, first, True)
+        outcomes.receipt(w, t, first, True)
         if t.follow:
             begin(
                 w,
@@ -428,7 +417,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             focus.status = "blocked"
             focus.next_review = w.day + 1
         if not completed:
-            activities.account_time(w, t, final=True)
+            occupation.account_time(w, t, final=True)
         event = w.emit(
             t.actor,
             "blocked",
@@ -438,16 +427,16 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             causes=[t.decision],
         )
         if not completed:
-            activities.receipt(w, t, first, False)
+            outcomes.receipt(w, t, first, False)
         if not completed:
-            activities.abandon(w, t, str(exc))
+            outcomes.abandon(w, t, str(exc))
         if t.agreement and t.verb == "contribute":
             offer = social.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:
                 offer.impediments[t.actor] = event
     finally:
         for attendee in attendees:
-            activities.account_time(w, attendee, final=True)
+            occupation.account_time(w, attendee, final=True)
         w.cause = prior
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         directions.learn(w, t.actor)
@@ -529,7 +518,7 @@ def _day(w: World, ask: Ask) -> None:
                 until=(w.day + 2) * DAY,
             )
     for task in w.tasks.values():
-        activities.account_time(w, task)
+        occupation.account_time(w, task)
     survival.marker(w, close=True)
     for p in w.people.values():
         if p.alive:
@@ -660,7 +649,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if c.applications:
             staffing.reviews(w, ask, submit=begin)
         if at != midnight:
-            kin.returns(w)
+            kin.returns(w, submit=begin)
         if w.economy.loan_due and at in debt_times:
             exchange.defaults(w, submit=begin)
         if w.society.notices and at != midnight:
@@ -679,7 +668,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             elif politics.closing(case) == at:
                 politics.statements(w, case, ask, submit=begin)
         if c.army and c.army.due == at:
-            politics.combat(w, c.army)
+            conflict.combat(w, c.army, submit=begin)
         if w.revisit:
             from .visits import reconsider
 

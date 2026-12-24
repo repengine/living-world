@@ -622,7 +622,7 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     p.pregnancy = None
     p.return_at = 0
     w.society.lodging.pop(n, None)
-    from .activities import stop
+    from .occupation import stop
 
     # End every claim on an estate before physically distributing it.
     for agenda in (w.tasks, w.suspended):
@@ -693,9 +693,9 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     leave_load(w, n, event)
     _estate(w, n, event, kin)
     if n in w.travel:
-        from .clock import _arrival
+        from .passage import close
 
-        _arrival(w, n, loss=event)
+        close(w, n, loss=event)
     w.suspended.pop(n, None)
     if w.society.inn_register.get(p.town) == n:
         del w.society.inn_register[p.town]
@@ -1193,9 +1193,7 @@ def _party(w: World, n: str, h: Lodging, companion: str = "") -> tuple[list[str]
     return party, guests, remote
 
 
-def _depart(w: World, n: str, h: Lodging, companion: str = "") -> None:
-    from .clock import travel
-
+def _depart(w: World, n: str, h: Lodging, companion: str = "", *, submit: Submit) -> None:
     party, guests, remote = _party(w, n, h, companion)
     if remote:
         from .passage import check
@@ -1212,7 +1210,10 @@ def _depart(w: World, n: str, h: Lodging, companion: str = "") -> None:
         if k == leader:
             guest.labor -= 1
         if remote:
-            travel(w, k, h.town, company=h.consent if len(party) > 1 else 0)
+            submit(
+                w,
+                Task(actor=k, verb="travel", item=h.town, agreement=h.consent if len(party) > 1 else 0),
+            )
         else:
             arrive(w, k)
     w.emit(
@@ -1282,17 +1283,17 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
     return H
 
 
-def relocate(w: World, n: str, host: str, source: int = 0) -> None:
+def relocate(w: World, n: str, host: str, source: int = 0, *, submit: Submit) -> None:
     h = w.society.lodging.get(n)
     if h is None:
         _ask_bed(w, n, host, source=source)
         return
     if h.host != host or h.guardian:
         raise Invalid("Name the host who offered you a bed.")
-    _depart(w, n, h)
+    _depart(w, n, h, submit=submit)
 
 
-def lodging(w: World, n: str, verb: str, item: str, target: str) -> None:
+def lodging(w: World, n: str, verb: str, item: str, target: str, *, submit: Submit) -> None:
     if verb == "shelter":
         _ask_bed(w, n, target)
     elif verb == "host":
@@ -1305,16 +1306,16 @@ def lodging(w: World, n: str, verb: str, item: str, target: str) -> None:
         if h is None:
             _ask_bed(w, item, target, n)
         elif h.host == target and h.guardian == n and w.people[item].guardian == n:
-            _depart(w, item, h)
+            _depart(w, item, h, submit=submit)
         else:
             raise Invalid("No matching agreement with that guardian.")
     elif verb == "evacuate":
         h = w.society.lodging.get(n)
         if not h or not target:
             raise Invalid("Both travelers need invitations.")
-        _depart(w, n, h, target)
+        _depart(w, n, h, target, submit=submit)
     else:
-        relocate(w, n, target)
+        relocate(w, n, target, submit=submit)
 
 
 def _seek(w: World, n: str, *, submit: Submit) -> None:
@@ -1370,7 +1371,7 @@ def _seek(w: World, n: str, *, submit: Submit) -> None:
     )
 
 
-def move(w: World, n: str, verb: str, item: str, days: int) -> None:
+def move(w: World, n: str, verb: str, item: str, days: int, *, submit: Submit) -> None:
     p = w.people[n]
     if verb == "return" and not p.away:
         if p.former_home not in w.economy.homes or not _adult(w, n):
@@ -1384,12 +1385,12 @@ def move(w: World, n: str, verb: str, item: str, days: int) -> None:
                 host=n, home=p.former_home, town=former.town, source=src, consent=src, expires=w.day + 7
             )
             try:
-                _depart(w, n, w.society.lodging[n])
+                _depart(w, n, w.society.lodging[n], submit=submit)
             except Invalid:
                 del w.society.lodging[n]
                 raise
         elif former.delegate:
-            relocate(w, n, former.delegate)
+            relocate(w, n, former.delegate, submit=submit)
         else:
             raise Invalid("No one can offer lodging there.")
         return
@@ -1605,24 +1606,24 @@ def _illness(w: World, n: str, age_days: int) -> None:
         p.danger_since, p.danger_event = w.day, p.illness_source
 
 
-def returns(w: World) -> None:
+def returns(w: World, *, submit: Submit) -> None:
     """A journey agreed at departure ends on its own clock, after any closure."""
     if w.blocked.get("outside", 0) > w.day:
         return
     for n, p in w.people.items():
         if p.return_at and p.away and p.alive and n not in w.tasks and w.at >= p.return_at:
             if n in w.suspended and w.suspended[n].verb == "return":
-                from .activities import stop
+                from .occupation import stop
 
                 stop(w, n, paused=True, reason="The scheduled passage has arrived.")
-            move(w, n, "return", "", 1)
+            move(w, n, "return", "", 1, submit=submit)
 
 
 def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
     if w.society.last_kin == w.day:
         return
     w.society.last_kin = w.day
-    returns(w)
+    returns(w, submit=submit)
     _deliver_lodging(w)
     from .correspondence import deliver
 

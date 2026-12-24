@@ -204,7 +204,12 @@ OWNERS = (
     Owner("exchange", "11C", "simulation.exchange.complete", DELIVERY),
     Owner("trade", "11C", "simulation.exchange.trade", DELIVERY),
     Owner("shift", "10C", "simulation.livelihoods.perform_shift", DELIVERY),
-    Owner("reserve", "11D", "domain.accounts.set_aside", "simulation.activities"),
+    Owner(
+        "reserve",
+        "11D",
+        "domain.accounts.set_aside",
+        "simulation.activities.reserve simulation.occupation.release",
+    ),
     Owner("transfer", "11D", "domain.accounts.transfer", RULES + " scripts.community_grain.scenario"),
     Owner("consume", "4A", "domain.accounts.consume", RULES + " scripts.community_grain.scenario"),
     Owner("draw", "14B", "mechanics.draw", "mechanics simulation"),
@@ -213,8 +218,11 @@ OWNERS = (
 CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "application.frames.encode": PUBLICATION,
     "application.frames.verify": "application.frames application.journal",
-    "simulation.clock.travel": "simulation.clock.begin simulation.kin._depart simulation.conflict.finish simulation.conflict._exchange",
+    "simulation.passage.close": "simulation.clock._arrival simulation.kin.death",
+    "simulation.clock.travel": "simulation.clock.begin",
     "simulation.exchange.counterpart": "",
+    "simulation.outcomes.receipt": "simulation.clock.begin simulation.clock._execute simulation.passage.close simulation.occupation.stop",
+    "simulation.occupation.release": "simulation.activities.bind simulation.occupation.stop simulation.clock._execute",
     "simulation.economy.perform": DELIVERY,
     "simulation.social.perform": DELIVERY,
     "simulation.appeals.act": DELIVERY,
@@ -232,12 +240,12 @@ WRITERS = {
     "at": "simulation.clock.advance scripts.community_testimony.fixture",
     "tasks": (
         "simulation.clock.begin simulation.clock._execute simulation.clock.advance"
-        " simulation.activities.separate simulation.activities.stop simulation.activities.resume"
+        " simulation.occupation.separate simulation.occupation.stop simulation.activities.resume"
         " simulation.attendance.join simulation.conflict._release simulation.conflict._occupy"
         " simulation.conflict.incident"
     ),
-    "travel": "simulation.clock.travel simulation.clock.turn_back simulation.clock._arrival",
-    "occupied": "simulation.activities.reserve simulation.activities.release",
+    "travel": "simulation.clock.travel simulation.clock.turn_back simulation.passage.close",
+    "occupied": "simulation.activities.reserve simulation.occupation.release",
     "streams": "mechanics.draw",
     "coins": FOUNDING,
     "treasury": "domain.accounts",

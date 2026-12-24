@@ -8,7 +8,6 @@ from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
 from . import freight
 from .conflict import begin as begin
-from .conflict import combat as combat
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
 from .decisions import Ask, disabled, weigh
@@ -271,7 +270,7 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("Go to the council's place of business.")
     if verb in {"support", "oppose"}:
         case = next((o for o in w.civic.orders if o.person == k and entitled(w, o, n)), None)
-        from .activities import MINUTES
+        from .timing import MINUTES
 
         remaining = MINUTES[verb] * 60 if starting else t.due if w.suspended.get(n) is t else 0
         if not case or t.agreement and case.source != t.agreement or w.at + remaining > case.due:
@@ -293,7 +292,7 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
 
 
 def closing(o: Hearing) -> int:
-    from .activities import MINUTES
+    from .timing import MINUTES
 
     return o.due - 60 * max(MINUTES["support"], MINUTES["oppose"])
 
@@ -751,8 +750,8 @@ def document(w: World, n: str, item: str) -> str:
     return owner
 
 
-def perform(w: World, task: Task) -> None:
-    from .activities import POSTURES
+def perform(w: World, task: Task, *, submit: Submit) -> None:
+    from .timing import POSTURES
 
     if task.verb not in POSTURES:
         task.require_completion(w)
@@ -933,7 +932,7 @@ def perform(w: World, task: Task) -> None:
     elif verb in {"threaten", "raid"}:
         begin(w, n, target or item, verb == "raid")
     else:
-        incident(w, n, verb, target)
+        incident(w, n, verb, target, submit=submit)
 
 
 def hold(w: World, n: str, source: int) -> None:
@@ -942,7 +941,7 @@ def hold(w: World, n: str, source: int) -> None:
     c.imprisoned[n] = w.at + DAY
     c.sentences[n] = source
     if n in w.tasks:
-        from .activities import stop
+        from .occupation import stop
 
         stop(w, n, reason=f"Custody stops {n}'s {w.tasks[n].verb}.", source=source)
 

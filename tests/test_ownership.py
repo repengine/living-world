@@ -391,3 +391,28 @@ def instance(*,submit):
         "simulation.policy.instance -> unowned submission",
         "research.helper.launch -> unowned submission",
     }
+
+
+def test_crossing_release_and_occupation_are_closed_only_by_their_owners() -> None:
+    index = tree(
+        **{
+            "simulation.passage": "def close(): ...",
+            "simulation.clock": "def travel(): ...",
+            "simulation.occupation": "def release(): ...",
+            "simulation.outcomes": "def receipt(): ...",
+            "simulation.kin": """
+from . import passage, clock, occupation, outcomes
+def death(): passage.close()
+def depart():
+    clock.travel()
+    passage.close()
+    occupation.release()
+    outcomes.receipt()
+""",
+            "simulation.activities": "def bind():\n from .occupation import release\n release()",
+        }
+    )
+    assert set(Audit(index).findings) == {
+        "simulation.kin.depart -> simulation." + target
+        for target in ("clock.travel", "passage.close", "occupation.release", "outcomes.receipt")
+    }
