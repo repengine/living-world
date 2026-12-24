@@ -23,6 +23,7 @@ from . import (
     dependents,
     dining,
     directions,
+    disclosures,
     drinking,
     economy,
     errands,
@@ -859,6 +860,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if at == collection and at != midnight:
             if at % DAY in {3 * H, 14 * H}:
                 attribution.review(w)
+                disclosures.discuss(w, ask, submit=begin)
             recovery.consider(w, submit=begin)
         if w.player and not w.people[w.player].alive:
             break

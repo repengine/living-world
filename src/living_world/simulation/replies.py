@@ -87,7 +87,7 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
             raise Invalid("Name a third person as the subject")
         if verb == "accuse":
             return
-        source = testimony.select(w, n, k, t.item, verb).event
+        source = testimony.select(w, n, k, t.item, verb, t.agreement).reference
     else:
         return
     if (t.anchored or t.agreement) and source != t.agreement:

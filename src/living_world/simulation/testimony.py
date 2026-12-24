@@ -19,10 +19,14 @@ def eligible(e: Evidence, listener: str, verb: str) -> bool:
     )
 
 
-def select(w: World, n: str, listener: str, subject: str, verb: str) -> Evidence:
+def select(w: World, n: str, listener: str, subject: str, verb: str, reference: int = 0) -> Evidence:
     """Use only the speaker's memory of the matter and any previous disclosure."""
     for e in reversed(w.people[n].reports.values()):
-        if e.subject == subject and eligible(e, listener, verb):
+        if (
+            (not reference or reference == e.reference)
+            and e.subject == subject
+            and eligible(e, listener, verb)
+        ):
             return e
     raise Invalid("No such report available to pass on")
 
@@ -99,7 +103,7 @@ def _receive(w: World, n: str, listener: str, a: Evidence, event: int) -> None:
     remember(q, w.at, event, "report", statement, n, via="report", source=n)
 
 
-def tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
+def tell(w: World, n: str, listener: str, subject: str, verb: str, reference: int) -> None:
     if verb == "accuse":
         # The unsupported allegation is the speaker's assertion. Its listener
         # has no access to the intention or a supposed underlying event.
@@ -122,7 +126,7 @@ def tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
         )
         w.people[n].assertions[event] = a
     else:
-        a = select(w, n, listener, subject, verb)
+        a = select(w, n, listener, subject, verb, reference)
         if verb == "correct" or a.withdrawn:
             _amend(w, n, listener, a)
             return

@@ -84,6 +84,10 @@ class Evidence(Record):
     updated: dict[str, int] = {}
 
     @property
+    def reference(self) -> int:
+        return self.withdrawn or self.event
+
+    @property
     def claimant(self) -> str:
         return self.route[0].speaker if self.route else self.author
 

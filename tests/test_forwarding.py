@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import through
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid
@@ -10,15 +11,6 @@ from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
 from living_world.simulation import ambitions, clock, correspondence, decisions, play
-
-
-def through(db: Ledger, line: str, until: int) -> tuple[int, World]:
-    revision, state = db.load(line)
-    while state.at < until:
-        before = state.at
-        revision, state = db.run(line, Command(kind="wait", until=until))
-        assert state.at > before
-    return revision, state
 
 
 @pytest.mark.parametrize("condition", ["intercepted", "replied", "declined"])

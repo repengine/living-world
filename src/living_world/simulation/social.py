@@ -345,7 +345,7 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
         elif verb == "separate":
             kin.separate(w, n, target)
         elif verb in {"gossip", "accuse", "correct"}:
-            testimony.tell(w, n, target, item, verb)
+            testimony.tell(w, n, target, item, verb, t.agreement)
         elif verb == "deny":
             testimony.dispute(w, n, target, item)
         elif verb == "forgive":
@@ -705,7 +705,8 @@ def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
     if p.traits.get("sociability", 50) > 45 and w.day - p.last_exchange < 30:
         for r in reversed(p.gossip):
             if (
-                k == r.subject
+                r.occasion
+                or k == r.subject
                 or not testimony.eligible(r, k, "gossip")
                 or (not r.withdrawn and r.confidence <= 25)
                 or w.day - r.day > 60
