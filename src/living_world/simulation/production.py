@@ -731,13 +731,16 @@ def produce(
     if skill in {"till", "fish", "chop", "graze", "gather", "haul"}:
         experience += " in " + weather
     changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}
+    visible = f"{n} did {skill} work."
+    if outputs:
+        visible += " They produced " + " and ".join(outputs) + "."
     source = w.emit(
         n,
         "work",
         f"{n} spent {hours} hours on {experience}.",
         changes=changes,
         practice=skill,
-        signal=Signal(f"{n} did {skill} work.", demonstration=skill),
+        signal=Signal(visible, demonstration=skill, products=tuple(outputs)),
         beneficiary=account,
     )
     if opening is not None:

@@ -47,6 +47,14 @@ class Memory(Understanding):
     losses: dict[str, int] = {}
     inheritances: dict[str, int] = {}
 
+    def example(self, n: str, history: History) -> None:
+        """A report can suggest a teacher. A demonstration can suggest trying the work."""
+        trades = self.examples.setdefault(n, {})
+        old = trades.get(history.skill)
+        if old and old.occurrence != "reply" and history.occurrence != "lesson":
+            return
+        trades[history.skill] = history
+
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
         for key, obligation in self.obligations.items():
@@ -303,7 +311,7 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                 p.last_observed = e.number
                 note = _retain(p, seen, seen.kind, seen.text, seen.actor)
                 if seen.actor and seen.skill and seen.kind == "sighting":
-                    p.examples.setdefault(seen.actor, {}).setdefault(seen.skill, note)
+                    p.example(seen.actor, note)
     if practice:
         worker = w.people[e.actor]
         if practice != e.skill or e.actor not in e.audience or e.changes.get("hours", 0) >= 0:
@@ -347,4 +355,4 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                 milestone=e.kind in SIGNIFICANT,
             )
             if other == speaker and experience.shared and e.skill and e.kind in {"lesson", "reply"}:
-                p.examples.setdefault(other, {})[e.skill] = experience
+                p.example(other, experience)

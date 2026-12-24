@@ -28,6 +28,9 @@ def founding(
         treasury=dict.fromkeys(towns, 1250),
         weather=dict.fromkeys(towns, "fair"),
     )
+    w.economy.familiar = TypeAdapter(list[str]).validate_json(
+        (DATA / "familiar.json").read_bytes(), strict=True
+    )
     w.economy.equipment = TypeAdapter(dict[str, Equipment]).validate_json(
         (DATA / "equipment.json").read_bytes(), strict=True
     )

@@ -5,7 +5,7 @@ from ..domain.accounts import increase, transfer
 from ..domain.presence import at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
-from . import access, cargo, mandates, needs, production
+from . import access, mandates, methods, needs, production
 from .handoffs import acknowledge
 from .proposals import Submit
 
@@ -54,18 +54,10 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
     )
 
 
-def local_batch(w: World, n: str, skill: str, *, planning: bool = False) -> Batch | None:
-    """Cooking and gathering here use the same tools, water and access as private work."""
-    b = production.plan(w, n, skill, n, anticipate=planning)
-    if not b or not b.outputs.get("food"):
-        return None
-    try:
-        cargo.prepare_water(w, b, routine=True)
-    except Invalid:
-        return None
-    if not production.workplace(w, b) or not production.sources(w, b, record=False):
-        return None
-    return b
+def local_batch(w: World, n: str, skill: str) -> Batch | None:
+    """Execution always requires a fresh quote at the actual workplace."""
+    b = production.plan(w, n, skill, n)
+    return b if b and b.outputs.get("food") and methods.here(w, b) else None
 
 
 def options(w: World, n: str, who: str, lack: int) -> dict[str, Batch]:
@@ -83,9 +75,10 @@ def options(w: World, n: str, who: str, lack: int) -> dict[str, Batch]:
     choices: dict[str, Batch] = {}
     if packing := offer(w, n, who, lack):
         choices["packing"] = packing
-    for skill in ("hearth", "roast", "gather"):
-        if batch := local_batch(w, n, skill, planning=True):
-            choices[skill] = batch
+    for prospect in methods.producing(w, n, "food"):
+        batch = prospect.batch
+        if methods.here(w, batch):
+            choices[batch.skill] = batch
     return {k: b for k, b in choices.items() if w.at % DAY + b.hours * H <= DAY}
 
 
@@ -103,8 +96,9 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) 
         amount = b.inputs["food"] if item == "packing" else b.outputs["food"]
         return (
             min(lack, amount) * 20
-            + int(item in {"hearth", "roast"}) * 8
-            + int(item == "packing") * 4
+            + int(bool(b.inputs and not b.employer)) * 8
+            + int(bool(b.employer)) * 4
+            - 4 * b.hours
             + p.skills.get(item, 0)
         )
 
@@ -116,7 +110,7 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) 
         f"{n} chose {method} to cover {who}'s shortfall of {lack} portions.",
         audience=[],
         choice=method,
-        causes=[cause, work.authority],
+        causes=[cause, work.authority, methods.familiar(w, n).get(method, 0)],
         changes={k: score(k) for k in choices},
     )
     submit(

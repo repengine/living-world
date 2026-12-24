@@ -56,24 +56,7 @@ def open_request(
     p = w.people[n]
     if n in w.appeals or n in w.travel or p.away or not p.alive or n in w.civic.imprisoned:
         raise Invalid("One local request at a time.")
-    if (
-        item
-        not in {
-            "food",
-            "coins",
-            "fuel",
-            "grain",
-            "parts",
-            "wood",
-            "flour",
-            "cloth",
-            "ore",
-            "scrap",
-            "water",
-        }
-        or amount <= 0
-    ):
-        raise Invalid("Name a tradable supply and a positive amount.")
+    outreach.supply(w, n, item, amount)
     if peer and not can_address(w, representative or n, peer):
         raise Invalid("You need a listener nearby.")
     author = representative or n

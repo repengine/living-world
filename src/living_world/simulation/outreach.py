@@ -81,7 +81,18 @@ def _available(w: World, a: Appeal) -> bool:
     return not a.contingent or not needs.satisfied(w, a.person, a.item)
 
 
+def supply(w: World, n: str, item: str, amount: int) -> None:
+    """The setting's traded goods can be requested even when a particular stall is empty."""
+    if (
+        amount <= 0
+        or item not in {"water", "coins"}
+        and item not in w.economy.markets[w.people[n].town].prices
+    ):
+        raise Invalid("Name a tradable supply and a positive amount.")
+
+
 def check(w: World, t: Task, *, starting: bool = False) -> Appeal | None:
+    supply(w, t.actor, t.item, t.units)
     if t.target and not can_address(w, t.actor, t.target):
         raise Invalid("You need a listener nearby.")
     a = active(w, t)

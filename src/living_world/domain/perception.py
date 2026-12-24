@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field
 
-from . import Invalid, Record
+from . import Invalid, Record, rations
 from .claims import Occasion
 from .presence import witness
 
@@ -45,6 +45,7 @@ class Signal:
     issue: str = ""
     affected: str = ""
     demonstration: str = ""
+    products: tuple[str, ...] = ()
 
     def occasion(self, at: int, town: str, site: str) -> Occasion | None:
         if not self.issue:
@@ -169,12 +170,23 @@ def _attending(w: World, n: str, worker: str, signal: Signal) -> bool:
     if n == w.player and w.watching("sighting", signal.visible):
         return True
     p = w.people[n]
-    if skill in p.examples.get(worker, {}):
+    if (old := p.examples.get(worker, {}).get(skill)) and old.occurrence != "reply":
         return False
     d = p.development
     if (aim := d.active("mastery")) and aim.subject == skill:
         return True
-    return bool(d.openings_to_learn(skill, p.skills.get(skill, 0), w.at))
+    if d.openings_to_learn(skill, p.skills.get(skill, 0), w.at):
+        return True
+    if not signal.products or n == w.player or p.skills.get(skill) or skill in w.economy.familiar:
+        return False
+    if "food" in signal.products and (p.hunger or rations.need(w, n)):
+        return True
+    if any(a.item in signal.products and a.may_answer(w.at) for a in p.requests.values()):
+        return True
+    return any(
+        a.terms.item in signal.products and a.terms.before > w.at and a.expects_action(n)
+        for a in p.obligations.values()
+    )
 
 
 def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
@@ -196,6 +208,10 @@ def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
         return _glimpses(w, event, signal)
     if signal.demonstration and (event.kind != "work" or event.skill != signal.demonstration):
         raise Invalid("Visible practice must match the activity.")
+    if signal.products and (
+        not signal.demonstration or any(event.changes.get(item, 0) <= 0 for item in signal.products)
+    ):
+        raise Invalid("A visible product needs matching output.")
     local: dict[str, Observation | None] = {}
     for n, p in w.people.items():
         if n in event.audience or not witness(w, n, event.town):

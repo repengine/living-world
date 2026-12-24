@@ -672,6 +672,7 @@ class Economy(Record):
     lapsed: dict[str, int] = {}
     experience: dict[str, dict[str, int]] = {}
     last_experience: dict[str, int] = {}
+    familiar: list[str] = []
     methods: dict[str, list[str]] = {}
     rations: dict[str, int] = {}
     danger: dict[str, int] = {}

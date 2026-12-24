@@ -1,0 +1,51 @@
+"""Find ways to meet a need from the person's own repertoire and material evidence."""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from ..domain import Invalid
+from ..domain.resources import Batch
+from ..domain.state import World
+from . import cargo, production
+
+
+@dataclass(frozen=True)
+class Prospect:
+    batch: Batch
+    evidence: tuple[int, ...]
+
+
+def familiar(w: World, n: str) -> dict[str, int]:
+    """A remembered example can justify a novice attempt. It cannot confer rank or tools."""
+    p = w.people[n]
+    known = dict.fromkeys(w.economy.familiar, 0)
+    for skill in sorted(p.skills):
+        if p.skills[skill]:
+            known.setdefault(skill, 0)
+    for group in p.examples.values():
+        for skill, note in group.items():
+            if note.occurrence not in {"lesson", "sighting"}:
+                continue
+            if skill not in known or note.event < known[skill]:
+                known[skill] = note.event
+    known.update(p.learned_from)
+    known.update((skill, work.latest) for skill, work in p.practice.items())
+    return {skill: known[skill] for skill in sorted(known) if skill in production.TASKS}
+
+
+def producing(w: World, n: str, item: str) -> Iterator[Prospect]:
+    """A quote may be wrong about a distant source. It confers no right to the stock."""
+    for skill, source in familiar(w, n).items():
+        evidence = {source} if source else set()
+        b = production.plan(w, n, skill, n, anticipate=True, evidence=evidence)
+        if b and b.outputs.get(item):
+            yield Prospect(b, tuple(sorted(evidence)))
+
+
+def here(w: World, b: Batch) -> bool:
+    """Bind water carried for this work, then verify access to every other requirement."""
+    try:
+        cargo.prepare_water(w, b, routine=True)
+    except Invalid:
+        return False
+    return production.workplace(w, b) and production.sources(w, b, record=False)
