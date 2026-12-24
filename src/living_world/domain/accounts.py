@@ -299,8 +299,7 @@ def verify(w: World) -> None:
                 raise Invalid("Conflicting reservations.")
             occupied[key] = n
         if task.verb == "fetch" and (
-            task.due - task.started + task.elapsed != H
-            or not 1 <= len(task.clients) <= 3
+            not 1 <= len(task.clients) <= 3
             or not task.clients.keys() <= w.people.keys()
             or min(task.clients.values()) < 0
         ):

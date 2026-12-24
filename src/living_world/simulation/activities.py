@@ -76,7 +76,12 @@ def separate(w: World, t: Task, *, final: bool = True) -> None:
 
 def account_time(w: World, task: Task, *, final: bool = False) -> None:
     """Charge elapsed effort, preserving the unspent part when a task is paused."""
-    task.elapsed += w.at - task.started
+    elapsed = w.at - task.started
+    if task.verb == "move":
+        p = w.people[task.actor]
+        hours, p.on_foot = divmod(p.on_foot + elapsed, H)
+        p.labor = max(0, p.labor - hours)
+    task.elapsed += elapsed
     task.started = w.at
     if task.effort:
         spent = min(task.effort, (task.elapsed + (H - 1 if final else 0)) // H)
@@ -201,6 +206,10 @@ def stop(
         w.suspended[n] = task
     else:
         abandon(w, task, description)
+        if task.journey:
+            from .journeys import conclude
+
+            conclude(w, n, description, task.interrupted, cancelled=True)
     return task
 
 

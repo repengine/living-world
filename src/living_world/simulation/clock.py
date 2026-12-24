@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ..domain.state import DAY, H, Invalid, Task, World, draw
+from ..domain.presence import at_service, present
+from ..domain.state import DAY, H, Invalid, Stop, Task, World, draw
 from . import (
     activities,
     ambitions,
@@ -13,6 +14,7 @@ from . import (
     economy,
     exchange,
     freight,
+    journeys,
     kin,
     livelihoods,
     making,
@@ -118,6 +120,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         making.deliver(w, t)
     elif t.verb == "move":
         ways.arrive(w, t)
+        activities.account_time(w, t, final=True)
     elif t.verb in ways.PERMISSIONS:
         ways.decide(w, t)
     elif t.verb == "express":
@@ -242,6 +245,19 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     n = t.actor
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
+    if t.verb == "move" and not t.journey:
+        route = w.ways[w.people[n].town].get(t.item)
+        if route and route.origins and w.people[n].site not in route.origins:
+            journeys.embark(
+                w,
+                n,
+                f"reach {t.item}",
+                [Stop(destination="site:" + t.item)],
+                decision=t.cause,
+                directed=n == w.player,
+                ask=ask,
+            )
+            return
     try:
         seconds = activities.bind(w, t)
     except attendance.Declined as exc:
@@ -361,6 +377,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             activities.account_time(w, attendee, final=True)
         w.cause = prior
+    if t.journey:
+        journeys.advance(w, t, completed, w.serial, ask)
 
 
 def outlook(w: World) -> dict[str, str]:
@@ -376,13 +394,13 @@ def outlook(w: World) -> dict[str, str]:
     stores = e.stock[t + " market"]
     notes: dict[str, str] = {}
     water = e.land[t].resources["water"]
-    if water.stock < water.limit // 4:
+    if at_service(w, n, "water") and water.stock < water.limit // 4:
         level = "dry" if not water.stock else "below a quarter"
         notes["water"] = (
             f"The spring is {level}. Fields and workshops compete with households for drinking water. Ask about water before the next day."
         )
     target = freight.grain_target(w, t)
-    if stores["grain"] < target:
+    if at_service(w, n, "market") and stores["grain"] < target:
         merchant = e.markets[t].delegate
         holder = f"{merchant} runs the market." if merchant else "The market has no delegate."
         level = (
@@ -396,16 +414,16 @@ def outlook(w: World) -> dict[str, str]:
             f"The grain stall is {level}. {holder} Flour may run short before new grain arrives. Ask about grain."
         )
     for item, minimum in (("food", 15), ("fuel", 2), ("parts", 1)):
-        if stores.get(item, 0) < minimum:
+        if at_service(w, n, "market") and stores.get(item, 0) < minimum:
             level = "empty" if not stores.get(item) else "almost bare"
             notes[item] = f"The market stall for {item} is {level}. The next delivery could take days."
-    if w.blocked.get("road", 0) > w.day:
+    if at_service(w, n, "crossing") and w.blocked.get("road", 0) > w.day:
         notes["road"] = "Carters are turning back from the pass. Deliveries may be late."
     return notes
 
 
 def _situation(w: World) -> None:
-    if not w.player or w.player in w.travel or w.people[w.player].away:
+    if not w.player or not present(w, w.player, w.people[w.player].town):
         return
     t = w.people[w.player].town
     current = outlook(w)
@@ -441,6 +459,7 @@ def _day(w: World, ask: Ask) -> None:
     survival.marker(w, close=True)
     for p in w.people.values():
         if p.alive:
+            p.on_foot = 0
             p.labor = 0 if p.name in w.civic.imprisoned else 8
             provision.fatigue(w, p.name)
     # Close consumption at the residence in which the day ended, before

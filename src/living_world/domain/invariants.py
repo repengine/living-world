@@ -278,7 +278,14 @@ def verify_water(w: World) -> None:
         ):
             raise Invalid("Invalid water reservation.")
         if t.verb == "fetch":
-            if c.draw != len(t.clients) or c.shared or c.recipient or seen.intersection(t.clients):
+            if (
+                c.draw + c.shared != len(t.clients)
+                or bool(c.shared) != (t.proof == "jar")
+                or c.recipient != (t.actor if t.proof == "bring" else "")
+                or c.recipient
+                and accounts.room(w, c.recipient) < 0
+                or seen.intersection(t.clients)
+            ):
                 raise Invalid("Invalid or duplicated drinking claim.")
             seen.update(t.clients)
         elif (
@@ -395,3 +402,34 @@ def check_economy(w: World) -> None:
         for x in e.freight
     ) or any(q < 0 for q in e.demand.values()):
         raise Invalid("Invalid outside order")
+
+
+def check_journeys(w: World) -> None:
+    for n, j in w.journeys.items():
+        if (
+            n not in w.people
+            or j.town != w.people[n].town
+            or not j.stops
+            or not 0 < j.source <= w.serial
+            or any(
+                a.task and (a.task.actor != n or a.task.journey or a.task.started or a.task.roles)
+                for a in j.stops
+            )
+            or sum(n in tasks and tasks[n].journey == j.source for tasks in (w.tasks, w.suspended)) != 1
+        ):
+            raise Invalid("The journey has lost its traveler or purpose.")
+    for tasks in (w.tasks, w.suspended):
+        if any(
+            t.journey and (n not in w.journeys or w.journeys[n].source != t.journey)
+            for n, t in tasks.items()
+        ):
+            raise Invalid("A leg has no journey.")
+    for p in w.people.values():
+        if any(
+            town not in w.ways
+            or not 0 < d.seen <= w.serial
+            or any(not 0 < source <= d.seen for source in d.sources.values())
+            or not d.destinations.keys() <= d.sources.keys()
+            for town, d in p.directions.items()
+        ):
+            raise Invalid("Missing directions or observation.")

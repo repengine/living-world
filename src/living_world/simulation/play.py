@@ -945,6 +945,11 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     return task
 
 
+def follow_route(w: World, n: str, ask: Ask) -> None:
+    while n in w.journeys and n in w.tasks and not w.stopping and w.people[n].alive:
+        clock.advance(w, w.tasks[n].due, ask)
+
+
 def start(w: World, t: Task, ask: Ask) -> None:
     n = w.player
     w.suggestion = ""
@@ -965,7 +970,9 @@ def start(w: World, t: Task, ask: Ask) -> None:
         clock.advance(w, w.travel[n], ask)
         return
     clock.begin(w, t, ask=ask)
-    if t.verb == "study" and n in w.tasks and w.tasks[n].verb == "attend":
+    if n in w.journeys and t.verb == "move":
+        follow_route(w, n, ask)
+    elif t.verb == "study" and n in w.tasks and w.tasks[n].verb == "attend":
         clock.advance(w, w.tasks[n].due, ask)
     elif t.verb == "strike" and w.civic.army:
         clock.advance(w, w.civic.army.due, ask)
@@ -1024,6 +1031,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             delay, body = text.split(",", 1)
             order = parse(w, body.strip(), cmd.target, ask)
             if order.verb not in {
+                "move",
                 "work",
                 "contribute",
                 "make",
@@ -1082,6 +1090,8 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         elif low == "resume":
             task = activities.resume(w, n)
             clock.advance(w, task.due, ask)
+            if task.journey:
+                follow_route(w, n, ask)
         else:
             parts = (
                 re.split(r"\s+(?:and )?then\s+", text, flags=re.I)

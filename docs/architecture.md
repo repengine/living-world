@@ -72,10 +72,15 @@ with ordinary validation, interruption, effort and receipts, then rotates
 the communal queue by the last claimant actually served. Homes and services
 have sites in the fresh coast setting. [Shelter](../src/living_world/simulation/shelter.py)
 checks actual presence for overnight protection, repair and witnesses even
-when a building changes condition out of sight. The setting still places
-all services together. That leaves discovery of other destinations, an
-independent decision to go there, transport between services and actual
-availability across sites unresolved. The recipient's role governs consent
+when a building changes condition out of sight.
+[Directions](../src/living_world/simulation/directions.py) separates last
+known addresses, posted paths and observed closures from actual access.
+[Journeys](../src/living_world/simulation/journeys.py) compares purposes,
+travel costs and alternatives. A journey holds proposed stops. The clock
+occupies a person for one leg or activity at a time. The water rounds
+exercise travel to a remote source and delivery back to the household.
+The default coast still places its services together. Work, services
+and supply routes need wider exercise. The recipient's role governs consent
 even when player control changes during the handoff. The loss of an
 optional participant leaves the rest of a round intact.
 

@@ -23,7 +23,9 @@ def describe(w: World, n: str) -> list[str]:
     p = w.people[n]
     if not present(w, n, p.town):
         return []
-    notes = []
+    from .directions import signs
+
+    notes = signs(w, n)
     for label, way in w.ways[p.town].items():
         if label == p.site or (way.origins and p.site not in way.origins):
             continue
@@ -232,6 +234,9 @@ def route(w: World, t: Task, *, starting: bool = False) -> Way:
         raise Invalid("You cannot travel now.")
     if not starting and t.limit != way.minutes:
         raise Invalid("The time needed for that walk has changed.")
+    remaining = way.minutes * 60 - t.elapsed
+    if p.health <= 15 or (p.on_foot + remaining) // H > p.labor:
+        raise Invalid("Not enough strength for this walk.")
     grant = authorized(w, n, "enter", t.item) if way.protected else 0
     if starting:
         t.origin = p.site

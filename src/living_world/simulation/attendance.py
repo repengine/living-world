@@ -50,7 +50,7 @@ def authorized(w: World, k: str, r: Attendance) -> bool:
 
 def schedule(w: World, t: Task, seconds: int) -> None:
     for k, r in t.roles.items():
-        if r.role != "recipient":
+        if r.role != "recipient" or r.state == "missed":
             continue
         if not authorized(w, k, r):
             raise Invalid("The recipient must agree first.")

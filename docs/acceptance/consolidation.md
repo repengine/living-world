@@ -1187,3 +1187,27 @@ the source one second before delivery leaves four hours spent and no
 fish. A walker cannot see or be contacted at either end. Passed 314 related
 cases, then all eleven site and passage controls and strict typing.
 These establish physical exclusions. Discovery and transport remain open.
+
+### Personal directions and carrying water · rules 30
+
+At ecd61df, make ci ran 733 tests. Two intake comparisons exposed
+off-site meal preparation chosen at Yard. A local preparation now needs
+a reachable facility. Both controls passed. A separate replay caught a
+second duration check that rejected a one-minute transfer from a carrier's
+jar. The water invariant owns the duration of each stage.
+
+On the redistributed seed 42 coast with no player, the first day produced
+29 journeys to Ford, 87 walking legs, delivery to a dependent and no missed
+drink. At 20 hours the carrier who serves two people reaches the water
+in 30 minutes, carries two drinks home after another hour, then serves the
+household in a minute. Six intervening states replay. Leaving before
+handover keeps the missed drink in the jar. Closing the first leg costs
+Kit 15 minutes, followed by a 35 minute detour and collection. Closing
+the final destination prevents collection. A changed address affects
+him when he reaches a new directory. A longer road separates the response
+of a thirsty resident from the same resident under less pressure.
+
+The direct and ordered walks are execution controls. The regular
+work opportunities and the need for supplies are still poorly connected
+to movement. Reviewed 149 short checks and nine journey cases. No inference,
+confirmation seeds or long histories used for these comparisons.

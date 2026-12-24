@@ -1,0 +1,206 @@
+"""What an individual has learned about getting to a place.
+
+Planning reads a personal map. Movement reads the world. A notice can
+advertise a workplace, never authorize entry or reserve a future supply.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from heapq import heappop, heappush
+
+from ..domain.presence import present
+from ..domain.state import DAY, Invalid, World
+from ..domain.ways import Directions, Way
+from . import geography, ways
+
+
+class Unknown(Invalid):
+    """No evidence about where the desired operation can take place."""
+
+
+class Inaccessible(Invalid):
+    """The known ways do not admit the traveler."""
+
+
+@dataclass(frozen=True)
+class Route:
+    legs: tuple[str, ...] = ()
+    seconds: int = 0
+    hazards: int = 0
+    evidence: tuple[int, ...] = ()
+
+
+def adjacent(origin: str, dest: str, way: Way) -> bool:
+    return origin != dest and (not way.origins or origin in way.origins)
+
+
+def visible(w: World, n: str) -> dict[str, str]:
+    """Listed sites and what can actually be seen. No remote occupants, tools or stocks."""
+    p = w.people[n]
+    town, site = p.town, p.site
+    if not present(w, n, town):
+        return {}
+    network = w.ways[town]
+    posted = network[site].directory
+    landmarks = w.services[town].copy()
+    landmarks.update(
+        {
+            "source:" + k: geography.address(w, town, "source:" + k)
+            for k in w.economy.land[town].resources
+        }
+    )
+    landmarks.update({"field:" + k: f.site for k, f in w.economy.fields.items() if f.town == town})
+    known = {
+        k: s
+        for k, s in landmarks.items()
+        if s == site or (posted and s in network and network[s].listed)
+    }
+    for k, a in w.economy.assets.items():
+        if a.site and a.town == town and a.site == site:
+            known["equipment:" + k] = site
+    home = w.economy.homes.get(p.home)
+    if home and home.town == town:
+        known["home:" + p.home] = home.site
+    return known
+
+
+def learn(w: World, n: str, *, encounter: str = "") -> Directions:
+    """Read a public directory or local signposts. Seeing a change supersedes the previous report."""
+    p = w.people[n]
+    town, site = p.town, p.site
+    if not present(w, n, town):
+        raise Inaccessible("You cannot check the local paths from here.")
+    chart = p.directions.get(town) or Directions()
+    network = w.ways[town]
+    posted = network[site].directory
+    locations = visible(w, n)
+    if encounter and present(w, encounter, town, site):
+        locations["person:" + encounter] = site
+    changed = {key: s for key, s in locations.items() if chart.destinations.get(key) != s}
+    missing = [
+        key
+        for key, s in chart.destinations.items()
+        if s == site and key not in locations and geography.address(w, town, key) != site
+    ]
+    paths = {}
+    for dest, way in network.items():
+        local = adjacent(site, dest, way) or dest == site
+        if not local and not (posted and way.listed):
+            continue
+        previous = chart.paths.get(dest)
+        # A distant sign gives directions, not news of a temporary closure.
+        closed = way.closed_until if local else previous.closed_until if previous else 0
+        if (
+            previous == way
+            or previous
+            and not local
+            and previous == way.model_copy(update={"closed_until": closed})
+        ):
+            continue
+        paths[dest] = way.model_copy(deep=True, update={"closed_until": closed})
+    if not changed and not paths and not missing and chart.seen:
+        return chart
+    gained = len(changed) + len(paths)
+    text = f"{n} checked directions at {site}."
+    if missing:
+        text += " A destination is no longer here."
+    src = w.emit(
+        n, "directions", text, changes={"learned": gained, "missing": len(missing)}, audience=[n]
+    )
+    chart.paths.update(paths)
+    chart.destinations.update(changed)
+    for key in missing:
+        chart.destinations.pop(key)
+    for key in [*changed, *missing, *("site:" + s for s in paths)]:
+        chart.sources[key] = src
+    chart.seen = src
+    p.directions[town] = chart
+    return chart
+
+
+def known(w: World, n: str, key: str) -> str:
+    p = w.people[n]
+    chart = p.directions.get(p.town)
+    if chart:
+        if key.startswith("site:") and key[5:] in chart.paths:
+            return key[5:]
+        if key in chart.destinations:
+            return chart.destinations[key]
+    raise Unknown("I have no directions to that destination.")
+
+
+def burden(w: World, n: str, seconds: int, hazards: int) -> int:
+    """Compare a journey with other uses of the same time and appetite for risk."""
+    p = w.people[n]
+    caution = 100 - p.traits.get("risk", 50)
+    exertion = 1 + int(p.health < 60 or p.sick_until > w.day)
+    return (seconds * exertion + 599) // 600 + hazards * (1 + caution // 10)
+
+
+def route(
+    w: World, n: str, key: str, *, origin: str = "", avoid: tuple[str, ...] = (), start: int = 0
+) -> Route:
+    """Least costly known walk. Equal costs use elapsed time, then the path name."""
+    p = w.people[n]
+    town = p.town
+    chart = p.directions.get(town)
+    target = known(w, n, key)
+    assert chart
+    origin = origin or p.site
+    if origin == target:
+        return Route(evidence=(chart.sources[key],))
+    # Keep non-dominated (time, risk) pairs. A longer safe walk can beat
+    # a shorter dangerous crossing, or arrive too late for its permission.
+    queue: list[tuple[int, int, tuple[str, ...], int, str]] = [(0, 0, (), 0, origin)]
+    visited: dict[str, list[tuple[int, int]]] = {}
+    while queue:
+        _, seconds, legs, hazards, here = heappop(queue)
+        if here == target:
+            sources = tuple(
+                dict.fromkeys([chart.sources[key], *(chart.sources["site:" + s] for s in legs)])
+            )
+            return Route(legs, seconds, hazards, sources)
+        prev = visited.setdefault(here, [])
+        if any(sec <= seconds and risk <= hazards for sec, risk in prev):
+            continue
+        prev.append((seconds, hazards))
+        for dest, way in chart.paths.items():
+            if dest in avoid or not adjacent(here, dest, way):
+                continue
+            when = (start or w.at) + seconds
+            if way.closed_until > when:
+                continue
+            elapsed = seconds + 60 * way.minutes
+            if way.protected:
+                try:
+                    grant = ways.authorized(w, n, "enter", dest)
+                except Invalid:
+                    continue
+                if grant and not any(
+                    g.source == grant and g.expires > when + 60 * way.minutes for g in w.permits
+                ):
+                    continue
+            if elapsed > DAY:
+                continue
+            risk = hazards + max(0, way.risk - min(way.risk // 2, p.skills.get(way.skill, 0)))
+            if any(sec <= elapsed and danger <= risk for sec, danger in visited.get(dest, ())):
+                continue
+            heappush(queue, (burden(w, n, elapsed, risk), elapsed, (*legs, dest), risk, dest))
+    raise Inaccessible(f"I know of no open way to {target}.")
+
+
+def signs(w: World, n: str) -> list[str]:
+    places = visible(w, n)
+    if not places:
+        return []
+    lines = []
+    by_site: dict[str, list[str]] = {}
+    for key, site in places.items():
+        what, _, label = key.partition(":")
+        if what == "field" and w.economy.fields[label].owner != n:
+            continue
+        by_site.setdefault(site, []).append(label or what)
+    for site, names in sorted(by_site.items()):
+        lines.append(f"{site} · " + ", ".join(dict.fromkeys(names)))
+    return lines

@@ -7,7 +7,7 @@ from ..domain.invariants import JAR as JAR
 from ..domain.invariants import PANTRY as PANTRY
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Batch, WaterClaim, Waterworks
-from ..domain.state import DAY, H, Invalid, Task, World
+from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..mechanics import attempt
 from .production import can_work, learn, withdraw
 
@@ -406,12 +406,7 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
     if t.verb == "fetch":
         if not t.cause or not 1 <= len(t.clients) <= JAR or not t.routine:
             raise Invalid("No authorized water trip.")
-        if (
-            not at_service(w, t.actor, "water")
-            or not can_work(w, t.actor)
-            or starting
-            and not w.manages_needs(t.actor)
-        ):
+        if starting and not w.manages_needs(t.actor):
             raise Invalid("The carrier cannot collect here.")
         if any(
             t.clients.keys() & other.clients.keys()
@@ -419,20 +414,39 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
             if other.verb == "fetch"
         ):
             raise Invalid("Water is already on its way.")
-        if starting and any(
-            k not in w.people or not w.manages_needs(k) or k != t.actor and not together(w, t.actor, k)
-            for k in t.clients
-        ):
-            raise Invalid("The drinkers must be here and expecting water.")
-        claim = WaterClaim(draw=len(t.clients))
-        if available(w, t.town) < claim.draw:
-            raise Invalid("The local sources cannot fill that order.")
+        if t.proof not in {"", "bring", "jar"} or any(k not in w.people for k in t.clients):
+            raise Invalid("The drinking round has no agreed method.")
+        if t.proof == "jar":
+            claim = WaterClaim(draw=0, shared=len(t.clients))
+            if free_jar(w, t.actor) < claim.shared:
+                raise Invalid("The carrier no longer has the water.")
+        else:
+            if not at_service(w, t.actor, "water") or not can_work(w, t.actor):
+                raise Invalid("The carrier cannot collect here.")
+            if t.proof == "bring":
+                if room(w, t.actor) < len(t.clients):
+                    raise Invalid("There is not enough room to carry that drinking water.")
+            elif starting and any(
+                not w.manages_needs(k) or k != t.actor and not together(w, t.actor, k)
+                for k in t.clients
+            ):
+                raise Invalid("The drinkers must be here and expecting water.")
+            claim = WaterClaim(draw=len(t.clients), recipient=t.actor if t.proof == "bring" else "")
+            if available(w, t.town) < claim.draw:
+                raise Invalid("The local sources cannot fill that order.")
     else:
         claim = carrying(w, t.actor, t.item, t.target, t.units)
     if starting:
         if t.verb == "fetch":
-            for k in t.clients:
-                t.receive(k, "provision", optional=True)
+            if t.proof != "bring":
+                for k in t.clients:
+                    t.receive(k, "provision", optional=True)
+                    if (
+                        k != t.actor
+                        and t.proof == "jar"
+                        and (not together(w, t.actor, k) or k in w.tasks or not w.manages_needs(k))
+                    ):
+                        t.roles[k].state = "missed"
         elif not claim.household:
             t.receive(
                 claim.recipient,
@@ -508,6 +522,13 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
     loads: dict[str, int] = {}
     trips: dict[str, dict[str, int]] = {}
     pending = {n for t in w.tasks.values() if t.verb == "fetch" for n in t.clients}
+    pending.update(
+        n
+        for j in w.journeys.values()
+        for stop in j.stops
+        if stop.task and stop.task.verb == "fetch"
+        for n in stop.task.clients
+    )
     for i, n in enumerate(queue[start:] + queue[:start]):
         p = w.people[n]
         if (
@@ -526,10 +547,8 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
         if from_store(w, n):
             e.drink_credit[n] = 1
             continue
-        if not at_service(w, n, "water"):
-            e.water_limits[n] = "away from the local source"
-            continue
-        if not left:
+        local = at_service(w, n, "water")
+        if local and not left:
             e.water_limits[n] = "empty source"
             continue
         k = n
@@ -538,9 +557,13 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
             if not k:
                 e.water_limits[n] = reason
                 continue
+        if not local and loads.get(k, 0) >= room(w, k):
+            e.water_limits[n] = "carrier jar full"
+            continue
         trips.setdefault(k, {})[n] = i
         increase(loads, k, 1)
-        left -= 1
+        if local:
+            left -= 1
     if not trips:
         return
     source = w.emit(
@@ -554,7 +577,37 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
         changes={"trips": len(trips), "claims": sum(loads.values())},
     )
     for k, clients in trips.items():
-        begin(w, Task(actor=k, verb="fetch", item="water", routine=True, clients=clients, cause=source))
+        t = Task(actor=k, verb="fetch", item="water", routine=True, clients=clients, cause=source)
+        if at_service(w, k, "water"):
+            begin(w, t)
+            continue
+        from . import journeys
+
+        p = w.people[k]
+        others = set(clients) - {k}
+        steps = [Stop(destination="water", task=t, seconds=H)]
+        if others:
+            t.proof = "bring"
+            steps.append(
+                Stop(
+                    destination="site:" + p.site, task=t.model_copy(update={"proof": "jar"}), seconds=60
+                )
+            )
+        steps.append(journeys.home(w, k))
+        why = journeys.consider(
+            w,
+            k,
+            "fetch drinking water",
+            steps,
+            decision=source,
+            household=True,
+            due=(w.day + 1) * DAY,
+            value=20 + min(40, p.thirst * 10) + int(bool(others)) * p.traits.get("loyalty", 50) // 5,
+            reason="I need a drink." if not others else "People here are waiting for me.",
+        )
+        if why:
+            for client in clients:
+                e.water_limits[client] = why
 
 
 def morning(w: World, names: list[str]) -> list[str]:
@@ -628,9 +681,23 @@ def rounds(w: World, early: bool) -> None:
 def fetch(w: World, t: Task) -> None:
     """Deliver a reserved round. A lost client cannot silently be replaced by someone else."""
     e, k = w.economy, t.actor
-    increase(e.work, "water", 1)
-    increase(e.trips, k, 1)
-    w.people[k].labor -= 1
+    drawing = t.proof != "jar"
+    if drawing:
+        increase(e.work, "water", 1)
+        increase(e.trips, k, 1)
+        w.people[k].labor -= 1
+    if t.proof == "bring":
+        count = len(t.clients)
+        collect(w, t.town, count)
+        increase(e.jar, k, count)
+        w.emit(
+            k,
+            "water collected",
+            f"{k} filled a jar to take back.",
+            changes={"hours": -1, "water": count},
+            audience=[k],
+        )
+        return
     served = []
     for n in sorted(t.clients, key=t.clients.__getitem__):
         if (
@@ -642,14 +709,17 @@ def fetch(w: World, t: Task) -> None:
             continue
         served.append(n)
     if served:
-        collect(w, t.town, len(served))
+        if drawing:
+            collect(w, t.town, len(served))
+        else:
+            e.jar[k] -= len(served)
         e.consumed_water += len(served)
     source = w.emit(
         k,
-        "collection",
-        f"{k} collected {len(served)} of {len(t.clients)} drinks.",
+        "collection" if drawing else "drinks delivered",
+        f"{k} {'collected' if drawing else 'brought'} {len(served)} of {len(t.clients)} drinks.",
         audience=[k],
-        changes={"hours": -1, "water": len(served), "missed": len(t.clients) - len(served)},
+        changes={"hours": -int(drawing), "water": len(served), "missed": len(t.clients) - len(served)},
     )
     for n in served:
         e.drink_credit[n] = 1

@@ -24,6 +24,15 @@ class Way(Record):
     description: str = ""
 
 
+class Directions(Record):
+    """A resident's last information. A reported address can be out of date."""
+
+    paths: dict[str, Way] = {}
+    destinations: dict[str, str] = {}
+    sources: dict[str, int] = {}
+    seen: int = 0
+
+
 class Permission(Record):
     use: Literal["enter", "mend"]
     person: str

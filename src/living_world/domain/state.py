@@ -18,7 +18,7 @@ from .making import Design, Workshop
 from .participation import Attendance, Basis
 from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
 from .ties import Identity, Society
-from .ways import Permission, Way
+from .ways import Directions, Permission, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
 H = 3600
@@ -128,6 +128,8 @@ class Person(Identity):
     age: int = 25
     home: str = ""
     site: str = "Square"
+    directions: dict[str, Directions] = {}
+    on_foot: int = Field(default=0, ge=0, lt=H)
     work: str = "traveler"
     preferred_trade: str = ""
     preference_source: int = 0
@@ -308,6 +310,7 @@ class Task(Record):
     started: int = 0
     cause: int = 0
     scheduled: bool = False
+    journey: int = 0
     work_for: Literal["", "private", "paid", "voluntary"] = ""
     routine: bool = False
     town: str = ""
@@ -371,6 +374,29 @@ class Task(Record):
     follow_target: str = ""
 
 
+class Stop(Record):
+    """A believed destination and an unbound proposal. Holds start on arrival."""
+
+    destination: str
+    task: Task | None = None
+    seconds: int = Field(default=0, ge=0)
+    optional: bool = False
+
+
+class Journey(Record):
+    town: str
+    purpose: str
+    source: int
+    decision: int = 0
+    stops: list[Stop] = Field(min_length=1)
+    expected: list[str] = []
+    due: int = 0
+    unwilling: list[str] = []
+    directed: bool = False
+    household: bool = False
+    reconsiderations: int = 0
+
+
 class CarePlan(Record):
     carer: str
     ward: str
@@ -409,7 +435,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 29
+    version: int = 30
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -435,6 +461,7 @@ class World(Record):
     departed: dict[str, int] = {}
     company: dict[str, int] = {}
     tasks: dict[str, Task] = {}
+    journeys: dict[str, Journey] = {}
     suspended: dict[str, Task] = {}
     watches: list[str] = []
     orders: list[Task] = []
@@ -703,5 +730,8 @@ class World(Record):
         ):
             raise Invalid("Inconsistent community checkpoint")
         self.workshop.check(self)
+        from .invariants import check_journeys
+
+        check_journeys(self)
         check_economy(self)
         check_kin(self)

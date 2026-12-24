@@ -5,7 +5,7 @@ from ..domain.accounts import increase, transfer
 from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
-from . import livelihoods, production, provision
+from . import geography, livelihoods, production, provision
 
 
 def forecast(w: World, n: str) -> int:
@@ -81,7 +81,11 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0) -> bool:
         options["packing"] = offer_in_kind
     for skill in ("hearth", "roast", "gather"):
         b = production.plan(w, n, skill, n)
-        if b and (not b.raw.get("water") or b.raw["water"] <= livelihoods.forecast(w, town).water):
+        if (
+            b
+            and geography.at_workplace(w, b)
+            and (not b.raw.get("water") or b.raw["water"] <= livelihoods.forecast(w, town).water)
+        ):
             options[skill] = b
     if not options:
         return False

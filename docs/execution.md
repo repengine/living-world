@@ -296,3 +296,24 @@ brought together. The physical checks cannot acquire materials or arrange
 a trip. Town membership alone does not establish observation. An active
 walker sees neither endpoint. After a failed crossing the walker returns
 to the departure site.
+
+## Intending to travel
+
+The departure decision uses observations, including a directory where
+one is present. A listed service reveals a destination. It does not
+reveal the current balance, the occupants or a distant temporary closure.
+The least costly known route takes account of duration, ability, risk and
+the expiry of a pass. A willingness decision compares the purpose and the
+whole trip with staying. Missing information, lack of access and choosing
+to stay have distinct records. A revised sign or a setback can change the
+route. A failed risky crossing cannot be retried for a better draw in
+the same journey.
+
+Direct and ordered commands and personal journeys all make each crossing
+on the ordinary clock. Whole hours on foot count against working time,
+including fractions accumulated across walks and pauses. An address does
+not reserve goods in advance. A remote collection for other people first
+fills a jar. Handover of the water already held occupies the recipient
+at the destination. Losing contact or closing the return route leaves
+the water with its carrier. Entering an autonomous journey leaves the
+next voluntary step to the player.
