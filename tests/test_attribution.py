@@ -44,7 +44,21 @@ def test_filing_the_application_does_not_perform_the_signers_work(
     w.people["Hugh"].reputation["Ari"] = reputation
     db = Ledger(tmp_path)
     db.start("town", w)
-    _, before = db.run("town", Command(kind="advance", until=DAY + 419))
+    # Waking at the desk can reveal the vacancy before tomorrow's review.
+    _, applying = db.run("town", Command(kind="advance", until=21 * H + 15 * 60))
+    form = applying.tasks["Ari"]
+    assert form.verb == "apply" and form.started == applying.at and form.due == applying.at + 300
+    choice = applying.current_event(form.decision)
+    assert choice and choice.choice == "apply for watch"
+    [notice] = [e for e in applying.events if e.actor == "Ari" and e.kind == "notice read"]
+    assert notice.number in choice.causes and notice.at < choice.at
+    assert "Ari" not in applying.civic.applications
+    _, filed_at = db.run("town", Command(kind="advance", until=form.due))
+    reply = filed_at.tasks["Hugh"]
+    paper = filed_at.civic.applications["Ari"]
+    assert paper.received == paper.event and reply.agreement == paper.event
+    assert reply.started == form.due and reply.due == form.due + 120
+    _, before = db.run("town", Command(kind="advance", until=reply.due - 1))
     applicant = decision(db, "Ari", "decision")
     [filed] = receipts(applicant, "activities")
     assert filed["operation"] == "apply" and filed["elapsed"] == 300
@@ -52,7 +66,7 @@ def test_filing_the_application_does_not_perform_the_signers_work(
     office = decision(db, "Hugh", "recruitment decision")
     assert office["performance"] == "pending" and not office["activities"]
     assert not applicant["pending"] and not applicant["other_activities"]
-    rev, after = db.run("town", Command(kind="advance", until=DAY + 420))
+    _, after = db.run("town", Command(kind="advance", until=reply.due))
     applicant = decision(db, "Ari", "decision")
     office = decision(db, "Hugh", "recruitment decision")
     [signed] = receipts(office, "activities")
@@ -71,6 +85,11 @@ def test_filing_the_application_does_not_perform_the_signers_work(
         e.actor == "Ari" and e.skill == "guard" and e.kind == "work"
         for e in db.history("town", limit=after.serial)
     )
+    rev, tomorrow = db.run("town", Command(kind="advance", until=DAY + 420))
+    assert decision(db, "Hugh", "recruitment decision")["activities"] == [signed]
+    assert "Ari" not in tomorrow.civic.applications
+    assert tomorrow.economy.days_worked.get("Ari") == after.economy.days_worked.get("Ari")
+    assert tomorrow.economy.wages.get("Ari") == after.economy.wages.get("Ari")
     assert Ledger(tmp_path).replay("town") == rev
 
 
