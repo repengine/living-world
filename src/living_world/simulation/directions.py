@@ -12,7 +12,7 @@ from heapq import heappop, heappush
 from ..domain.accounts import unclaimed
 from ..domain.presence import present
 from ..domain.state import DAY, Invalid, World
-from ..domain.ways import Directions, SupplyReport, Way
+from ..domain.ways import Directions, SupplyReport
 from . import geography, prices, sources, ways
 
 
@@ -30,10 +30,6 @@ class Route:
     seconds: int = 0
     hazards: int = 0
     evidence: tuple[int, ...] = ()
-
-
-def adjacent(origin: str, dest: str, way: Way) -> bool:
-    return origin != dest and (not way.origins or origin in way.origins)
 
 
 def visible(w: World, n: str) -> dict[str, str]:
@@ -99,7 +95,7 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     ]
     paths = {}
     for dest, way in network.items():
-        local = adjacent(site, dest, way) or dest == site
+        local = ways.adjacent(site, dest, way) or dest == site
         if not local and not (posted and way.listed):
             continue
         previous = chart.paths.get(dest)
@@ -278,7 +274,7 @@ def route(
             continue
         prev.append((seconds, hazards))
         for dest, way in chart.paths.items():
-            if dest in avoid or not adjacent(here, dest, way):
+            if dest in avoid or not ways.adjacent(here, dest, way):
                 continue
             when = (start or w.at) + seconds
             if way.closed_until > when:
@@ -304,6 +300,20 @@ def route(
                 continue
             heappush(queue, (burden(w, n, elapsed, risk), elapsed, (*legs, dest), risk, dest))
     raise Inaccessible(f"I know of no open way to {target}.")
+
+
+def verify(w: World, n: str, key: str, chart: Directions, plan: Route, origin: str, when: int) -> None:
+    """Physical coverage can exclude a stale route without informing the traveler."""
+    town = w.people[n].town
+    for dest in plan.legs:
+        link = ways.leg(w, town, origin, dest, when)
+        remembered = chart.paths[dest]
+        if link.minutes != remembered.minutes or link.protected != remembered.protected:
+            raise Invalid("The terms of the walk changed.")
+        origin = dest
+        when += link.minutes * 60
+    if geography.address(w, town, key) != origin:
+        raise Invalid("The destination has moved.")
 
 
 def departure(w: World, n: str, destination: str, by: int) -> tuple[int, Route]:
@@ -366,7 +376,12 @@ def known_sites(w: World, n: str) -> list[str]:
     sites = set(chart.paths) if chart else set()
     network = w.ways[p.town]
     for dest, way in network.items():
-        if dest == p.site or adjacent(p.site, dest, way) or network[p.site].directory and way.listed:
+        if (
+            dest == p.site
+            or ways.adjacent(p.site, dest, way)
+            or network[p.site].directory
+            and way.listed
+        ):
             sites.add(dest)
     return sorted(sites)
 

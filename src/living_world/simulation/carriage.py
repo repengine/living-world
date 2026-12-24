@@ -13,6 +13,7 @@ from ..domain.accounts import close_store, free_jar, increase, inventory, record
 from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Stop, Task, World
+from ..domain.ways import Directions
 from . import (
     attendance,
     directions,
@@ -234,33 +235,46 @@ def deliver(w: World, t: Task) -> None:
         payroll.wage(w, b, load.performance)
 
 
-def route(w: World, b: Batch, *, routine: bool, decision: int = 0) -> list[Stop]:
+def water_trip(w: World, b: Batch, site: str, chart: Directions) -> bool:
+    return bool(b.raw.get("water") and directions.known(w, b.worker, "water", chart) != site)
+
+
+def route(
+    w: World,
+    b: Batch,
+    *,
+    routine: bool,
+    decision: int = 0,
+    chart: Directions | None = None,
+    committed: frozenset[str] = frozenset(),
+) -> list[Stop]:
     """Compose collection, carriage, production and return from the chosen method."""
     n = b.worker
     p = w.people[n]
     public = b.account == b.town + " market"
     if n in w.economy.loads:
         raise Invalid("Deliver or return the pending load first.")
-    directions.learn(w, n)
+    chart = chart or directions.learn(w, n)
     refs = [key for key in geography.facilities(w, b) if key != "source:water"]
     ref = refs[0] if refs else "market" if public else "site:" + p.site
-    site = directions.known(w, n, ref)
-    if any(directions.known(w, n, key) != site for key in refs[1:]):
+    site = directions.known(w, n, ref, chart)
+    if any(directions.known(w, n, key, chart) != site for key in refs[1:]):
         raise Invalid("The fixed facilities are in different places.")
     steps = []
     basis: Literal["paid", "voluntary", "private"] = (
         "paid" if b.payer else "voluntary" if public else "private"
     )
     water = b.raw.get("water", 0)
-    remote_water = water and directions.known(w, n, "water") != site
+    remote_water = water_trip(w, b, site, chart)
     if public:
-        cart(w, b)
+        transport_key = cart(w, b, committed=committed)
         steps.append(
             Stop(
                 destination="market",
                 task=Task(
                     actor=n,
                     verb=ISSUE,
+                    cart=transport_key,
                     item=b.skill,
                     target=b.plot,
                     work_for=basis,

@@ -407,6 +407,13 @@ class Totals(Record):
 
 
 class KitchenStep(Record):
+    """Begin includes collection. Finish includes bringing the output to the market."""
+
+    processed: int
+    walking: int
+    effort: int
+    cart: str
+    drawn: int
     worker: str
     skill: str
     station: str

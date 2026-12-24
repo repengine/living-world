@@ -6,7 +6,9 @@ from ..domain.resources import PACK, Batch, Load
 from ..domain.state import Invalid, Task, World
 
 
-def cart(w: World, town: str, size: int, *, partial: bool = False) -> str:
+def cart(
+    w: World, town: str, size: int, *, partial: bool = False, committed: frozenset[str] = frozenset()
+) -> str:
     """Take the smallest suitable cart. A divisible pickup may take a smaller load."""
     if size <= PACK:
         return ""
@@ -14,7 +16,10 @@ def cart(w: World, town: str, size: int, *, partial: bool = False) -> str:
     options = sorted(
         (capacity, key)
         for key, capacity in w.economy.markets[town].carts.items()
-        if capacity > PACK and key not in used and key not in w.economy.occupied
+        if capacity > PACK
+        and key not in used
+        and key not in w.economy.occupied
+        and key not in committed
     )
     for capacity, key in options:
         if capacity >= size:

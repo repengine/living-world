@@ -201,16 +201,28 @@ def decide(w: World, t: Task) -> None:
 PERMISSIONS = {a + " " + b for a in ("request", "grant", "revoke") for b in ("passage", "repairs")}
 
 
+def adjacent(origin: str, dest: str, way: Way) -> bool:
+    return origin != dest and (not way.origins or origin in way.origins)
+
+
+def leg(w: World, town: str, origin: str, destination: str, when: int) -> Way:
+    """The actual link at departure, independently of the traveler's map."""
+    way = w.ways[town].get(destination)
+    if destination == origin:
+        raise Invalid("You are already at this destination.")
+    if not way or not adjacent(origin, destination, way):
+        raise Invalid("No such route from here.")
+    if way.closed_until > when:
+        raise Invalid("The route is closed.")
+    return way
+
+
 def route(w: World, t: Task, *, starting: bool = False) -> Way:
     n = t.actor
     p = w.people[n]
-    way = w.ways[p.town].get(t.item)
-    if t.item == p.site:
-        raise Invalid("You are already at this destination.")
-    if not way or (way.origins and p.site not in way.origins) or (t.origin and t.origin != p.site):
+    way = leg(w, p.town, p.site, t.item, w.at)
+    if t.origin and t.origin != p.site:
         raise Invalid("No such route from here.")
-    if way.closed_until > w.at:
-        raise Invalid("The route is closed.")
     if n in w.civic.imprisoned or not present(w, n, p.town):
         raise Invalid("You cannot travel now.")
     if not starting and t.limit != way.minutes:

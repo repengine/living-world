@@ -18,8 +18,8 @@ def volume(w: World, b: Batch) -> int:
     return max(outbound, result)
 
 
-def cart(w: World, b: Batch) -> str:
-    return transport.cart(w, b.town, volume(w, b))
+def cart(w: World, b: Batch, *, committed: frozenset[str] = frozenset()) -> str:
+    return transport.cart(w, b.town, volume(w, b), committed=committed)
 
 
 def attached(w: World, b: Batch) -> bool:

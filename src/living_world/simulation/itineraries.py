@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from ..domain.presence import enough_effort
 from ..domain.state import H, Stop, World
+from ..domain.ways import Directions
 from . import directions
 
 
@@ -20,6 +21,7 @@ class Estimate:
     effort: int
     sources: tuple[int, ...]
     meetings: tuple[tuple[str, str, str, int, str], ...] = ()
+    completions: tuple[int, ...] = ()
 
 
 def home(w: World, n: str) -> Stop:
@@ -37,13 +39,15 @@ def estimate(
     avoid: tuple[str, ...] = (),
     companions: tuple[str, ...] = (),
     preview: bool = False,
+    verify: Directions | None = None,
 ) -> Estimate:
     p = w.people[n]
-    chart = directions.preview(w, n) if preview else None
+    chart = verify or (directions.preview(w, n) if preview else None)
     current = after.site if after else p.site
     path = list(after.path) if after else []
     evidence = list(after.sources) if after else []
     meetings = list(after.meetings) if after else []
+    ends = list(after.completions) if after else []
     walking = after.walking if after else 0
     duration = max(earliest - w.at, after.duration if after else 0)
     hazards = after.hazards if after else 0
@@ -64,6 +68,8 @@ def estimate(
             if stop.optional:
                 continue
             raise
+        if verify:
+            directions.verify(w, n, stop.destination, verify, way, current, w.at + duration)
         if due and w.at + duration + way.seconds + stop.seconds > due:
             if stop.optional:
                 continue
@@ -82,6 +88,7 @@ def estimate(
             for k in stop.recipients:
                 meetings.append((k, stop.task.handoff_item, current, w.at + duration, stop.task.verb))
         duration += stop.seconds
+        ends.append(w.at + duration)
         hazards += way.hazards
         path.extend(way.legs)
         evidence.extend(src for src in way.evidence if src)
@@ -95,6 +102,7 @@ def estimate(
         work + (p.on_foot + walking) // H,
         tuple(dict.fromkeys(evidence)),
         tuple(meetings),
+        tuple(ends),
     )
 
 

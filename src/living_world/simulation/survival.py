@@ -2,10 +2,10 @@
 
 from ..domain import development
 from ..domain.accounts import increase
-from ..domain.presence import can_work, tool_here
-from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
+from ..domain.presence import can_work
+from ..domain.resources import Access, Exposure, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import mandates, needs, production, shifts, sources, timing, water
+from . import kitchen, mandates, needs, sources, timing, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -38,7 +38,8 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
 
     e = w.economy
     shop = town + " market"
-    deadline = (w.day + 1) * DAY if until is None else until
+    midnight = (w.day + 1) * DAY
+    deadline = midnight if until is None else min(midnight, until)
     held: dict[str, int] = {}
     promised = 0
     for task in w.tasks.values():
@@ -72,82 +73,10 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
     if sources.priority(w, town):
         wet = max(0, wet - sources.claims(w, town))
     process_water = wet
-    # This is one possible use of the available labor. No intent is inferred.
-    # Wait for milled flour to arrive before quoting a dependent batch.
-    stock = inv.copy()
-    planned: list[KitchenStep] = []
-    millers = cooks = 0
     payroll = mandates.authority(w, town)
     remaining = payroll.limit - payroll.committed if payroll else 0
-    occupied = set(e.occupied)
-    flour_ready = w.at
-    ordered = sorted(
-        workers,
-        key=lambda p: (
-            production.trade(p.work) != "grind",
-            production.trade(p.work) != "bake",
-            p.claim_order,
-        ),
-    )
-    for index, person in enumerate(ordered):
-        hours = min(person.labor, max(0, deadline - w.at) // H)
-        role = production.trade(person.work)
-        tool = e.assets.get(e.tools.get(person.name, ""))
-        usable = bool(
-            tool
-            and tool.owner == person.name
-            and tool_here(w, person.name, tool)
-            and tool.condition
-            and e.tools[person.name] not in occupied
-        )
-        millers += int(hours >= production.labor_cost("grind", 0, not (usable and role == "grind")))
-        cooks += int(hours >= production.labor_cost("hearth", 0, False))
-        if not remaining or not (stock["fuel"] or stock.get("straw", 0) >= 2) or not hours:
-            continue
-        methods: tuple[str, ...] = ("bake", "hearth", "roast")
-        if (
-            index + 1 < len(ordered)
-            and role == "grind"
-            and not stock["flour"] + stock["fish"]
-            and deadline - w.at >= 6 * H
-        ):
-            methods = ("grind", *methods)
-        for method in methods:
-            b = production.plan(w, person.name, method, shop, projected=stock)
-            if not b or b.station in occupied or b.hours > hours or b.raw.get("water", 0) > wet:
-                continue
-            if not shifts.offer(w, b) or b.wage > remaining:
-                continue
-            start = flour_ready if "flour" in b.inputs else w.at
-            finish = start + b.hours * H
-            if finish > deadline:
-                continue
-            if b.station:
-                occupied.add(b.station)
-            supplies = b.supplies()[shop]
-            wet -= b.raw.get("water", 0)
-            remaining -= b.wage
-            for k, v in supplies.items():
-                stock[k] -= v
-            for k, v in b.outputs.items():
-                stock[k] += v
-            if "flour" in b.outputs:
-                flour_ready = finish
-            planned.append(
-                KitchenStep(
-                    worker=person.name,
-                    skill=method,
-                    begin=start,
-                    finish=finish,
-                    station=b.station,
-                    inputs=supplies,
-                    outputs=b.outputs,
-                    water=b.raw.get("water", 0),
-                    wage=b.wage,
-                )
-            )
-            break
-    processed = stock["food"] - inv["food"]
+    planned, millers, cooks = kitchen.coverage(w, town, workers, deadline, wet, remaining)
+    processed = sum(step.outputs.get("food", 0) for step in planned)
     limits = []
     if not payroll:
         limits.append("no hiring authority")
