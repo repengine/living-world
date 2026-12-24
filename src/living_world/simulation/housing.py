@@ -121,7 +121,6 @@ def register(w: World, n: str, town: str, home: str) -> None:
         build(w, home, n)
     e.pledge.setdefault(n, p.traits.get("independence", 50) < 90)
     e.donate.setdefault(n, p.traits.get("empathy", 50) + p.traits.get("loyalty", 50) >= 65)
-    e.extra_shift.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("empathy", 50) >= 68)
     e.cultivate.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("ambition", 50) >= 55)
     if not p.claim_order:
         e.sequence += 1

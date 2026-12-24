@@ -746,7 +746,6 @@ class Economy(Record):
     water_limits: dict[str, str] = {}
     water_obstacles: dict[str, list[str]] = {}
     aid_source: dict[str, int] = {}
-    extra_shift: dict[str, bool] = {}
     donate: dict[str, bool] = {}
     cultivate: dict[str, bool] = {}
     sequence: int = 0

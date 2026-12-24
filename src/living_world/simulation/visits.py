@@ -6,6 +6,7 @@ from . import attendance, itineraries, journeys, needs, production, timing
 from .carriage import RETURN, work_stops
 from .decisions import Ask
 from .proposals import Submit
+from .work_options import rest_value
 
 
 def employment(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
@@ -17,7 +18,7 @@ def employment(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     diligence = p.traits.get("diligence", 50)
     income = 12 * int(p.coins < 9) + min(24, 4 * p.hunger)
     value = 22 + diligence // 5 + min(12, p.skills.get(role, 0) * 3) + income
-    reserve = 12 + max(0, p.arrears // 2) + (100 - diligence) // 6 + int(p.age >= 65) * 28
+    reserve = rest_value(p)
     former = r.outcome
     why = journeys.consider(
         w,

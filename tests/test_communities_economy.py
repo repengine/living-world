@@ -487,7 +487,8 @@ def test_check_rejects_impossible_checkpoints_and_balances() -> None:
         check_economy(w)
 
 
-def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
+@pytest.mark.parametrize("fresh", [True, False])
+def test_short_kitchen_recruits_leftover_hours_and_household_relief(fresh: bool) -> None:
     w = opening()
     e = w.economy
     n = "Mira"
@@ -499,9 +500,28 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     livelihoods.workday(w, COAST, residents, submit=clock.begin)
     clock.advance(w, max(t.due for t in w.tasks.values()))
     assert not e.stock[SHOP]["food"]
+    # The morning's harvest can hide both a change in grain and the
+    # choice of cooking method. Measure the new inputs after those shifts.
+    remaining = e.stock[SHOP]["grain"]
+    fish = e.stock[SHOP]["fish"]
+    assert fish > 0
+    if not fresh:
+        accounts.transfer(w, SHOP, "outside", "fish", fish)
     w.at = 17 * H
     livelihoods.workday(w, COAST, residents, submit=clock.begin)
-    assert w.tasks[n].item == "hearth" and not e.stock[SHOP]["food"]
+    [offer] = [a for a in w.events if a.actor == n and a.kind == "volunteer decision"]
+    choice = "roast" if fresh else "hearth"
+    task = w.tasks[n]
+    assert offer.choice == task.item == choice and task.decision == offer.number
+    assert offer.comparison and offer.comparison.outcome == "chose an alternative"
+    roast = offer.comparison.options["roast"]
+    assert bool(roast.excluded) != fresh
+    if fresh:
+        assert offer.changes["roast"] > offer.changes["hearth"]
+        assert e.stock[SHOP]["fish"] < fish
+    else:
+        assert e.stock[SHOP]["grain"] < remaining
+    assert task.due == 19 * H and not e.stock[SHOP]["food"]
     child = "Dain"
     p = w.people[child]
     p.home = ""
@@ -512,6 +532,8 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     if p.inventory.get("food"):
         accounts.consume(w, child, "food", p.inventory["food"])
     clock.advance(w, 19 * H + 15 * 60)
+    [receipt] = [a for a in w.events if a.actor == n and a.kind == "market contribution"]
+    assert receipt.at == task.due and receipt.changes["food"] > 0
     assert e.markets[COAST].fallback["second shift"]
     assert e.stock[SHOP]["grain"] < grain
     assert e.stock[SHOP]["food"] and w.people[n].labor < 8

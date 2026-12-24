@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..domain import DAY, Invalid
+from ..domain import DAY, Invalid, rations
 from ..domain.accounts import consume, spring_water
 from ..domain.deliberation import Alternative, Comparison
 from ..domain.impressions import Influence
@@ -16,7 +16,6 @@ from . import (
     ambitions,
     cargo,
     drinking,
-    geography,
     mandates,
     methods,
     production,
@@ -25,13 +24,14 @@ from . import (
     sources,
     timing,
     visits,
+    voluntary,
     water,
 )
 from .decisions import Ask, Question, decide, disabled, personal
 from .mandates import at_desk, authority, authorized, signer
 from .proposals import Submit
 from .shifts import deposited
-from .work_options import Proposals
+from .work_options import Proposals, rest_value
 
 HOURS = (6, 12, 17)
 
@@ -202,8 +202,13 @@ def postings(w: World, n: str) -> list[str]:
         return []
     p = w.people[n]
     view = forecast(w, p.town)
-    count = sum(w.people[k].town == p.town and k not in w.travel for k in w.living())
+    residents = [k for k in w.living() if w.people[k].town == p.town and k not in w.travel]
+    count = len(residents)
     lines = [f"{post.skill} · {post.reason}." for post in notice(w, p.town, count, view)]
+    if shortage := voluntary.shortage(
+        w, p.town, view.stock, sum(rations.requirement(w, k) for k in residents)
+    ):
+        lines.append(voluntary.request(shortage))
     if (role := production.intention(p)) != "home":
         reason = regular_offer(w, n, role, view)
         lines.insert(0, reason or f"The market is seeking regular {role} work.")
@@ -310,9 +315,8 @@ def alternatives(
     t = p.traits
     skill = p.skills.get(role, 0)
     income = 12 * int(p.coins < 9) + min(24, 4 * p.hunger)
-    wear = max(0, 60 - p.health) + max(0, p.arrears // 2)
     duty = t.get("diligence", 50) // 5 + t.get("loyalty", 50) // 9
-    rest = 12 + wear + (100 - t.get("diligence", 50)) // 6 + int(p.age >= 65) * 28
+    rest = rest_value(p)
     results = {"rest": (rest, "keep time for myself")}
     if p.hunger or p.coins < 3:
         excluded: dict[str, Alternative] = {}
@@ -487,6 +491,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled, *, s
                 w, Task(actor=author, verb="reserve", item="staff" if public else "payroll", units=30)
             )
     view = forecast(w, town)
+    provisions = sum(rations.requirement(w, k) for k in residents)
     for n in residents:
         p = w.people[n]
         if n == w.player and not w.routines or n in w.suspended or not can_work(w, n):
@@ -495,43 +500,12 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled, *, s
             visits.return_load(w, n, submit=submit)
             continue
         if e.days_worked.get(n) == w.day or p.routine.day == w.day:
-            if (
-                n != w.player
-                and w.at % DAY == 17 * H
-                and view.stock["food"] < 3 * len(residents)
-                and e.extra_shift.get(n)
-                and at_service(w, n, "market")
-                and p.labor >= 2
-                and authority(w, town)
-            ):
-                # Decide on an actual attainable second shift. No labor is drawn
-                # from someone who has declined or cannot reach the ingredients.
-                kind = "hearth" if view.water > 0 else "roast"
-                batch = production.plan(w, n, kind, town + " market")
-                if (
-                    batch
-                    and geography.at_workplace(w, batch)
-                    and batch.raw.get("water", 0) <= view.water
+            if w.at % DAY == HOURS[-1] * H and n != w.player and at_service(w, n, "market"):
+                demand = voluntary.shortage(w, town, view.stock, provisions)
+                if demand and (
+                    batch := voluntary.consider(w, n, demand, view.sufficient, ask, submit=submit)
                 ):
                     view.accept(batch)
-                    source = w.emit(
-                        n,
-                        "extra shift",
-                        f"{n} offers to cook another batch while food is short.",
-                        causes=[p.routine.outcome],
-                    )
-                    submit(
-                        w,
-                        Task(
-                            actor=n,
-                            verb="work",
-                            item=kind,
-                            work_for="voluntary",
-                            batch=batch,
-                            routine=True,
-                            decision=source,
-                        ),
-                    )
             continue
         if p.age < 18 and production.trade(p.work) == "home":
             continue

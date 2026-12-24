@@ -7,11 +7,17 @@ from ..domain import Invalid
 from ..domain.deliberation import Alternative
 from ..domain.expectations import Expectation
 from ..domain.resources import Batch
-from ..domain.state import DAY, Stop, Task, World
+from ..domain.state import DAY, Person, Stop, Task, World
 from . import agenda, carriage, geography, itineraries, methods, production, timing
 from .decisions import Ask
 from .proposals import Submit
 from .shifts import contribution, offer
+
+
+def rest_value(p: Person) -> int:
+    """The appeal of keeping time free, before accounting for other commitments."""
+    wear = max(0, 60 - p.health) + max(0, p.arrears // 2)
+    return 12 + wear + (100 - p.traits.get("diligence", 50)) // 6 + int(p.age >= 65) * 28
 
 
 @dataclass

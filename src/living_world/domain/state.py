@@ -866,7 +866,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 184
+    version: int = 185
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
