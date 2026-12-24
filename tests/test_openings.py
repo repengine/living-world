@@ -5,7 +5,7 @@ from test_opportunities import trade_post
 
 from living_world.domain.state import Command, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, decisions, discovery, plans, play, staffing
+from living_world.simulation import ambitions, clock, decisions, discovery, plans, play, staffing
 
 
 def initial(n: str, skill: str, site: str = "Square") -> World:
@@ -119,4 +119,57 @@ def test_expiry_of_an_uninteresting_notice_alone_cannot_trigger_unrelated_busine
         assert review and lost in review.causes and review.number != source
     else:
         assert (source, due) == (focus.source, focus.next_review)
+    w.check()
+
+
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize("wage", [0, 18, 22], ids=["incumbent stays", "opening", "higher pay"])
+def test_a_new_lead_can_compete_for_time_even_with_three_active_aims(full: bool, wage: int) -> None:
+    w = opening(day=7)
+    role = trade_post(w, "fish")
+    role.wage = wage or 18
+    role.members["Ewan"] = 0
+    n = "Ruan"
+    p = w.people[n]
+    if full:
+        p.debts["Mira"] = 3
+    ambitions.assess(w, n, decisions.disabled)
+    d = p.development
+    assert len(d.aims) == 2 + full and all(a.stage == "active" for a in d.aims.values())
+    first = d.source
+    play.enter(w, "Ewan", "")
+    if wage:
+        play.step(w, Command(kind="action", text="quit assistant"), decisions.disabled)
+    assert (n in w.reconsider) == bool(wage)
+    # Give the comparison without a resignation the same chance to act.
+    plans.review(w, n, decisions.disabled, submit=clock.begin)
+    task = w.tasks[n]
+    choice = w.current_event(task.decision)
+    assert choice and choice.comparison and first in choice.causes
+    seen = [r for r in d.discoveries.values() if r.offer.subject == role.name]
+    apply = "apply for assistant"
+    assert bool(seen) == (apply in choice.changes) == bool(wage)
+    if wage:
+        [read] = seen
+        assert read.offer == staffing.vacancy(w, role)
+        assert read.interested and read.source in choice.causes
+        assert read.source in choice.comparison.options[apply].basis
+        if full:
+            assert (choice.changes[apply] > choice.changes["repay a creditor"]) == (wage == 22)
+    assert task.started == w.at and n not in w.civic.applications
+    clock.advance(w, w.at + 420)
+    if full and wage != 22:
+        assert task.verb == "repay" and not p.debts
+        [paid] = [a for a in d.former if a.interest == "solvency"]
+        payment = w.current_event(paid.proof)
+        assert payment and payment.at == task.due and payment.changes["debt"] == -3
+        assert n not in role.members
+    elif wage:
+        assert choice.choice == apply and task.verb == "apply"
+        appointment = w.current_event(role.members[n])
+        assert appointment and appointment.actor != n and appointment.at > task.due
+        assert p.debts.get("Mira", 0) == 3 * full
+    else:
+        assert task.verb == "nominate" and role.members == {"Ewan": 0}
+        assert any(e.actor == n and e.kind == "petition" and e.at == task.due for e in w.events)
     w.check()
