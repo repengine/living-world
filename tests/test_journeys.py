@@ -306,7 +306,19 @@ def test_unknown_stock_does_not_change_a_search_but_changes_what_is_bought_and_e
         else:
             assert occupied.tasks[n].verb == "move"
         rev, after = db.run(line, Command(kind="advance", until=DAY))
-        assert not after.people[n].thirst and not after.revisit
+        assert not after.people[n].thirst
+        if stock:
+            assert not after.revisit
+        else:
+            # All earlier deferrals have closed. Only the missed meal gives
+            # rise to a new appointment to try the next day's market.
+            assert len(after.revisit) == 1
+            planned = after.revisit[0]
+            assert planned.actor == planned.person == n and planned.topic == "food"
+            assert planned.appointment and planned.appointment.destination == "market"
+            assert planned.due == DAY + 19 * H - 15 * 60
+            review = next(e for e in db.history(line, limit=after.serial) if e.number == planned.source)
+            assert review.at == DAY and after.economy.danger[n] in review.causes
         seen = after.economy.exposures[n].access
         assert seen and seen.market and seen.market.at == leaving.tasks[n].due
         assert seen.market.site == "Market" and bool(seen.market.stock) == bool(stock)
