@@ -107,6 +107,19 @@ def read(db: sqlite3.Connection, line: str, revision: int | None = None) -> Chec
     return verify(row)
 
 
+def ancestry(db: sqlite3.Connection, line: str) -> Iterator[tuple[str, int | None]]:
+    """Walk backwards, bounding each ancestor at the exact fork revision."""
+    seen: set[str] = set()
+    cap: int | None = None
+    while line:
+        row = db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()
+        if not row or line in seen:
+            raise Invalid("Unknown timeline or loop in branch ancestry.")
+        seen.add(line)
+        yield line, cap
+        line, cap = row
+
+
 def series(
     db: sqlite3.Connection, line: str, after: int = -1, through: int | None = None
 ) -> Iterator[Checkpoint]:

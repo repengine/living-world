@@ -19,8 +19,7 @@ def panel(ledger: Ledger, line: str, count: int, mode: str = "all") -> list[dict
         for event in events:
             trace.record(event, mode)
 
-    collect(ledger.read(line, 0).events())
-    ledger.replay(line, observe_events=collect)
+    ledger.trace(line, collect)
     choices = trace.choices
     effects = trace.effects
     ids = list(choices)

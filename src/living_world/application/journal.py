@@ -234,21 +234,26 @@ class Ledger(Library):
 
     def _frames(self, line: str, before: int | None, viewer: str) -> Iterator[frames.Checkpoint]:
         with self.connect() as db:
-            cap = None
-            while line:
+            for branch, cap in frames.ancestry(db, line):
                 for row in db.execute(
                     """SELECT f.* FROM frames f JOIN bounds b ON f.line=b.line AND f.rev=b.rev
                      WHERE f.line=? AND (? IS NULL OR f.rev<=?)
                      AND (?='' OR EXISTS(SELECT 1 FROM witnesses x WHERE x.line=f.line AND x.rev=f.rev AND x.viewer=? AND (? IS NULL OR x.first<?)))
                      AND (? IS NULL OR f.rev=0 OR (SELECT last FROM bounds WHERE line=f.line AND rev=f.rev-1)<?)
                      ORDER BY f.rev DESC""",
-                    (line, cap, cap, viewer, viewer, before, before, before, before),
+                    (branch, cap, cap, viewer, viewer, before, before, before, before),
                 ):
                     yield frames.verify(row)
-                row = db.execute("SELECT parent,base FROM lines WHERE name=?", (line,)).fetchone()
-                if not row:
-                    raise Invalid("Unknown timeline")
-                line, cap = row
+
+    def trace(self, line: str, observe: Callable[[list[Event]], None]) -> None:
+        """Replay one complete event stream including the chosen prefix of each ancestor."""
+        with self.connect() as db:
+            path = list(frames.ancestry(db, line))
+        if not path:
+            raise Invalid("Unknown timeline")
+        observe(self.read(path[-1][0], 0).events())
+        for name, cap in reversed(path):
+            self.replay(name, through=cap, observe_events=observe)
 
     def history(
         self, line: str, *, limit: int = 100, viewer: str = "", before: int | None = None

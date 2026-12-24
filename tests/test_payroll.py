@@ -24,14 +24,16 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
 ) -> None:
     w = district()
     shop = defund(w)
+    # Keep the missing export income explicit, even though the landing is now reachable.
+    clock.block(w, "outside", 8)
     db = Ledger(tmp_path)
     db.start("credit", w)
     n = "Ewan"
 
-    def shifts() -> list[dict[str, object]]:
+    def shifts(line: str = "credit") -> list[dict[str, object]]:
         return [
             row
-            for row in panel(Ledger(tmp_path), "credit", 1000, "all-choices")
+            for row in panel(Ledger(tmp_path), line, 1000, "all-choices")
             if row["mode"] == "work decision" and row["actor"] == n and row["choice"] == "fish"
         ]
 
@@ -60,9 +62,30 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     assert [(s.payer, s.coins, s.balance) for s in paid] == [(w.towns[0], 3, 0)]
     assert paid[0].performance not in prior.economy.payables[shop][n]
     assert list(prior.economy.payables[shop][n])[0] == source
-    _, after = db.run("credit", Command(kind="advance", until=7 * DAY))
+    # A sale settled just before this delivery changes which bills can be met.
+    # A sibling without that sale must not leak into the reconstructed history.
+    db.run("credit", Command(kind="advance", until=6 * DAY + 570 * 60))
+    db.enter("credit", "customer", visitor="Gwyn")
+    _, alone = db.run("credit", Command(kind="advance", until=7 * DAY))
+    assert alone.economy.wages[n] == 3 + 6 + 4 + 4 + 4
+    [partial] = [
+        s
+        for x in alone.events
+        if x.actor == n and x.kind == "paid arrears"
+        for s in x.settlements
+        if s.performance == source and s.balance
+    ]
+    assert (partial.coins, partial.balance) == (2, 4)
+    db.run("customer", Command(kind="action", text="walk to Market"))
+    _, after = db.run("customer", Command(kind="action", text="buy 13 grain"))
+    assert after.people["Gwyn"].inventory["grain"] == 13 and after.economy.cash[shop] == 36
+    while after.at < 7 * DAY:
+        last_time = after.at
+        _, after = db.run("customer", Command(kind="wait", until=7 * DAY))
+        assert last_time < after.at
+
     assert not after.economy.owed(shop, n) and after.economy.wages[n] == 3 + 6 + 4 + 4 + 4
-    reports = shifts()
+    reports = shifts("customer")
     assert reports[0]["id"] == order["id"] and reports[0]["activities"] == order["activities"]
     assert reports[0]["results"] == order["results"]
     records = []
@@ -188,6 +211,8 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_priv
 ) -> None:
     w = district()
     shop = defund(w)
+    # Keep the missing export income explicit, even though the landing is now reachable.
+    clock.block(w, "outside", 8)
     town = w.towns[0]
     w.economy.hiring[town].revoked = True
     db = Ledger(tmp_path)
@@ -247,3 +272,31 @@ def test_a_past_shortfall_changes_only_the_offers_from_the_same_employer() -> No
         assert ("trouble getting paid" in options["service"][1]) == (employer == shop)
         assert "trouble getting paid" in options["fish"][1]
         z.check()
+
+
+@pytest.mark.parametrize("town_hiring", [False, True])
+def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiring: bool) -> None:
+    w = district()
+    shop = defund(w)
+    n = "Ewan"
+    town = w.towns[0]
+    w.economy.hiring[town].revoked = not town_hiring
+    clock.advance(w, 2 * DAY)
+    claims = {k: b.model_copy() for k, b in w.economy.payables[shop][n].items()}
+    assert [charge.amount for charge in claims.values()] == [6, 4]
+    exports = [x for x in w.economy.freight if x.sender == shop and x.buyer == "outside"]
+    assert sum(x.paid for x in exports) == 26 and {x.agent for x in exports} == {"Mira"}
+    assert not w.economy.wages.get(n)
+    clock.advance(w, 5 * DAY)
+    assert w.economy.payables[shop][n] == claims
+    assert any(x.actor == n and x.choice == "own fish" for x in w.events)
+    clock.advance(w, 6 * DAY)
+    if town_hiring:
+        [paid] = [x for x in w.events if x.actor == n and x.kind == "paid arrears"]
+        assert [(s.payer, s.performance, s.coins, s.balance) for s in paid.settlements] == [
+            (shop, k, b.amount, 0) for k, b in claims.items()
+        ]
+        assert not w.economy.owed(shop, n) and w.economy.wages[n] == 6 + 4 + 5
+    else:
+        assert not w.economy.wages.get(n) and w.economy.payables[shop][n] == claims
+    w.check()

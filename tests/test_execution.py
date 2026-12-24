@@ -573,7 +573,17 @@ def test_one_owner_for_each_settlement_operation_and_one_validation_of_quantity(
 def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
     db.start("trading", inn_layout(False))
-    _, end = db.run("trading", Command(kind="advance", until=9 * DAY))
+    _, interim = db.run("trading", Command(kind="advance", until=9 * DAY))
+    assert interim.people["Tove"].skills["grind"] == 1
+    [trial_row] = [
+        r
+        for r in panel(db, "trading", interim.serial)
+        if r["actor"] == "Tove" and r["choice"] == "try improving grind"
+    ]
+    assert trial_row["performance"] == "completed" and not trial_row["learned"]
+    # Inspect both sides of the subsequent milling shift.
+    _, end = db.run("trading", Command(kind="advance", until=10 * DAY))
+    assert end.people["Tove"].skills["grind"] == 2
     events = db.history("trading", limit=end.serial)
     # The learner did not start out a miller. Trace practice, purchase and the test itself.
     early_skill = next(
@@ -592,7 +602,7 @@ def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tm
         for e in events
         if e.actor == "Tove" and e.kind == "learned" and e.skill == "grind" and e.number > trial.number
     )
-    assert trial.check and trial.check.result == "cost"
+    assert trial.at < interim.at < later.at and trial.check and trial.check.result == "cost"
     assert any(
         e.kind == "work" and e.number in later.causes and e.number > trial.number for e in events
     )
