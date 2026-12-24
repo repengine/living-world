@@ -217,3 +217,12 @@ for a personal order uses expected departure after an hour of handling.
 A household's stock is a separate question from the portions a member
 can withdraw. The inquiry and the physical withdrawal use the same
 protected reserve. Both reports exclude commitments already held.
+
+
+[Scripted controls](../src/living_world/research/interventions.py) describe
+what a research operator wants to try. They can select a method and actor,
+never a successful outcome. Reserve new work through the game clock. Check
+both arms of a registered choice on discarded entry states without running
+time forward. No answer or receipt on a discarded copy goes into history.
+A screened action can still become impossible before the proposed attempt
+or fail after starting. Keep each case in the comparison with that status.

@@ -5,9 +5,10 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from living_world.domain.state import DAY, World
+from living_world.domain.state import DAY, Task, World
+from living_world.research.interventions import submit
 from living_world.settings.coast import opening
-from living_world.simulation import clock, economy, politics, water
+from living_world.simulation import clock, economy, water
 
 
 def trace(w: World, t: str) -> dict[str, object]:
@@ -50,6 +51,48 @@ def trace(w: World, t: str) -> dict[str, object]:
     )
 
 
+def intervene(w: World, town: str, remedy: str) -> list[dict[str, object]]:
+    """A feasibility control deliberately selects the person and task. Costs and failures stand."""
+    actions = []
+
+    def assign(task: Task) -> None:
+        status = submit(w, task)
+        actions.append(
+            dict(control=remedy, actor=task.actor, operation=task.verb, at=w.at, status=status)
+        )
+
+    if remedy == "conserve":
+        for n in w.living():
+            p = w.people[n]
+            if p.town == town and p.age >= 18 and not w.economy.conserved.get(n):
+                assign(Task(actor=n, verb="conserve", item="water"))
+    elif remedy in {"priority", "open"}:
+        assign(
+            Task(
+                actor=w.civic.leaders[town],
+                verb="reserve",
+                item="water" if remedy == "priority" else "abolish",
+            )
+        )
+    else:
+        for kind in ("well", "cistern") if remedy == "both" else (remedy,):
+            names = [
+                n
+                for n in w.living()
+                if w.people[n].town == town
+                and w.people[n].age >= 18
+                and economy.can_work(w, n)
+                and w.people[n].labor >= water.PROJECT_HOURS + 1
+                and w.people[n].coins >= w.economy.markets[town].prices["parts"] + 5
+            ]
+            if not names:
+                actions.append(dict(control=kind, at=w.at, status="no candidate"))
+                continue
+            n = max(names, key=lambda k: w.people[k].skills.get("build", 0))
+            assign(Task(actor=n, verb="buy", item="parts", follow="repair", follow_item=kind))
+    return actions
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("seed", type=int)
@@ -61,42 +104,14 @@ def main() -> None:
     p.add_argument("--fix", choices=["well", "cistern", "priority", "open", "both", "conserve"])
     args = p.parse_args()
     w = World.model_validate_json(args.restore.read_bytes()) if args.restore else opening(args.seed)
-    if w.seed != args.seed or w.day > args.day:
+    w.check()
+    if w.player or w.local or w.seed != args.seed or w.day > args.day:
         raise ValueError("Mismatched checkpoint")
     t = args.town
     while w.day < args.end:
         if w.day == args.day and args.fix:
-            if args.fix == "conserve":
-                for person in w.living():
-                    resident = w.people[person]
-                    if (
-                        resident.town == t
-                        and economy.can_work(w, person)
-                        and resident.age >= 18
-                        and not w.economy.conserved.get(person)
-                    ):
-                        economy.perform(w, person, "conserve", "water", "", 1)
-                        print(json.dumps({"intervention": "conserve", "actor": person, "when": w.day}))
-            elif args.fix in {"priority", "open"}:
-                politics.reserve(w, w.civic.leaders[t], args.fix == "priority")
-            else:
-                for kind in ["well", "cistern"] if args.fix == "both" else [args.fix]:
-                    names = [
-                        n
-                        for n in w.living()
-                        if w.people[n].town == t
-                        and w.people[n].age >= 18
-                        and w.people[n].labor >= 3
-                        and w.people[n].coins >= w.economy.markets[t].prices["parts"] + 5
-                        and economy.can_work(w, n)
-                    ]
-                    if names and w.economy.stock[t + " market"]["parts"]:
-                        n = max(names, key=lambda k: w.people[k].skills.get("build", 0))
-                        economy.perform(w, n, "buy", "parts", "", 1)
-                        economy.perform(w, n, "repair", kind, "", 1)
-                        print(json.dumps({"intervention": kind, "actor": n, "when": w.day}))
-                    else:
-                        print(json.dumps({"failed": kind, "when": w.day}))
+            for assignment in intervene(w, t, args.fix):
+                print(json.dumps(assignment))
         clock.advance(w, (w.day + 1) * DAY)
         if w.day >= args.day:
             print(json.dumps(trace(w, args.town)), flush=True)

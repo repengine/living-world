@@ -15,9 +15,10 @@ from community_losses import Losses
 from living_world.application.journal import BENCHMARKS, Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, digest
-from living_world.domain.state import Command, World
+from living_world.domain.state import Command, Task, World
+from living_world.research.interventions import submit
 from living_world.settings.coast import opening
-from living_world.simulation import clock, decisions, freight, politics
+from living_world.simulation import clock, decisions, freight
 
 SEEDS = tuple(range(41, 61))
 HOLDOUT = (107, 233, 381, 613, 907, 1279)
@@ -75,8 +76,9 @@ def metrics(w: World) -> dict[str, object]:
     )
 
 
-def impose(w: World, condition: str) -> None:
+def impose(w: World, condition: str) -> Counter[str]:
     """Feasibility control only. Never invoked by the game or scored as voluntary."""
+    results: Counter[str] = Counter()
     for town in w.towns:
         e = w.economy
         m = e.markets[town]
@@ -88,15 +90,14 @@ def impose(w: World, condition: str) -> None:
             and e.land[town].resources["water"].stock < 2 * people
             and not w.civic.service.get("water " + town)
         ):
-            if chair in politics.local(w, town) and chair not in w.civic.imprisoned:
-                politics.reserve(w, chair, True)
+            results["priority " + submit(w, Task(actor=chair, verb="reserve", item="water"))] += 1
         if (
             condition in {"grain", "imposed"}
             and not w.civic.service.get("grain " + town)
             and e.stock[town + " market"]["grain"] < freight.grain_target(w, town)
         ):
-            if m.delegate in politics.local(w, town) and m.delegate not in w.civic.imprisoned:
-                freight.commission(w, m.delegate, True)
+            results["grain " + submit(w, Task(actor=m.delegate, verb="reserve", item="grain"))] += 1
+    return results
 
 
 def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
@@ -111,28 +112,16 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
         clock.block(w, "outside", days + 1)
         if label == "neither":
             clock.block(w, "road", days + 1)
-        for k in (
-            "parts",
-            "flour",
-            "food",
-            "grain",
-            "wood",
-            "ore",
-            "wool",
-            "fuel",
-            "fish",
-            "boards",
-            "cloth",
-            "scrap",
-        ):
+        for k in freight.BASE:
             if k != label and not (label == "both" and k in {"parts", "flour"}):
-                w.blocked[k] = days + 1
+                clock.block(w, k, days + 1)
+    imposed: Counter[str] = Counter()
     losses = Losses(w)
     try:
         annual = []
         while w.day < days:
             if label in {"priority", "grain", "imposed"}:
-                impose(w, label)
+                imposed.update(impose(w, label))
             clock.advance(w, (w.day + 1) * DAY)
             losses.observe(w)
             if not w.day % 90 or w.day == days:
@@ -148,7 +137,12 @@ def control(spec: tuple[int, int, bool, str]) -> dict[str, object]:
     return (
         metrics(w)
         | losses.report(w)
-        | dict(label=label, annual=annual, seconds=round(time.monotonic() - start, 3))
+        | dict(
+            label=label,
+            imposed=dict(imposed),
+            annual=annual,
+            seconds=round(time.monotonic() - start, 3),
+        )
     )
 
 

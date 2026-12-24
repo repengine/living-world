@@ -15,9 +15,10 @@ from living_world.application.journal import EVENTS, Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
-from living_world.domain.presence import together
+from living_world.domain.presence import at_home, at_service, together
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
 from living_world.research.evidence import execution as execution
+from living_world.research.interventions import readiness
 from living_world.simulation import appeals, decisions, freight, kin, play, politics, water
 
 FAMILIES = ("shortage", "access", "project", "authority", "household", "migration")
@@ -75,7 +76,9 @@ def openings(w: World, rev: int) -> list[Opportunity]:
 
         for n in politics.eligible(w, town):
             p = w.people[n]
-            if p.labor and w.economy.stock[shop]["grain"] < freight.grain_target(w, town):
+            if at_service(w, n, "market") and w.economy.stock[shop]["grain"] < freight.grain_target(
+                w, town
+            ):
                 if n == m.delegate:
                     if not w.civic.service.get("grain " + town):
                         add(n, n, "grain mandate", "shortage", 0, "reserve grain", "reserve trade")
@@ -83,7 +86,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
                     add(n, n, "grain relief", "shortage", 0, "purchase grain", "petition grain")
                 elif p.coins >= freight.import_price("grain", 10) + w.civic.toll.get(town, 0):
                     add(n, n, "personal order", "shortage", 0, "order 10 grain", "order 2 grain")
-            if p.labor and spring.stock < spring.limit // 4:
+            if at_service(w, n, "water") and p.labor and spring.stock < spring.limit // 4:
                 options = water.water_options(w, n)
                 if "carry water" in options:
                     add(n, n, "drinking water", "shortage", 0, "carry water", "conserve")
@@ -91,7 +94,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
                     if act.startswith(("build ", "repair ", "prospect ")):
                         add(n, n, act, "project", 0, act, "conserve")
             for o in w.civic.orders:
-                if o.town == town and n not in o.support + o.opposition:
+                if politics.entitled(w, o, n) and n in o.informed:
                     family = (
                         "authority"
                         if o.subject in {"delegate", "election", "complaint", "accounts"}
@@ -126,6 +129,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
             roof = w.economy.assets.get(p.home + " roof")
             if (
                 roof
+                and at_home(w, n)
                 and roof.town == town
                 and roof.condition <= 4
                 and p.labor >= 2
@@ -217,6 +221,9 @@ def register(
                 reason = "unwitnessed"
             elif not freight.present(world, c.town, c.resident):
                 reason = "unavailable adult"
+            elif c.resident in world.tasks:
+                reason = "occupied"
+                current.discard(state)
             else:
                 available.append(c)
                 continue
@@ -235,7 +242,9 @@ def register(
     actors: Counter[str] = Counter()
     dates: Counter[int] = Counter()
 
-    for _ in range(count):
+    # Screen only the candidates needed for this sample. Untested entries
+    # remain candidates, never evidence of an executable pair of choices.
+    while len(cases) < count:
         options = [o for o in available if o.occasion() not in chosen]
         if not options:
             break
@@ -254,6 +263,19 @@ def register(
                 o.resident,
             ),
         )
+        preview = a.preview(parent, c.at)
+        if preview.base != c.revision:
+            raise Invalid("The opportunity no longer matches its origin.")
+        screened = True
+        for label, action in (("timely", c.timely), ("different", c.different)):
+            status, reason = readiness(preview.state, c.resident, action)
+            if status != "ready":
+                excluded.append({"reason": f"{label} {status}: {reason}", **asdict(c)})
+                available.remove(c)
+                screened = False
+                break
+        if not screened:
+            continue
         cases.append(c)
         chosen.add(c.occasion())
         families[c.family] += 1
@@ -271,7 +293,8 @@ def register(
         requested=count,
         selected=[asdict(c) for c in cases],
         gaps=sorted(set(FAMILIES) - set(families)),
-        eligible=[asdict(c) for c in available],
+        eligible=[asdict(c) for c in cases],
+        unscreened=[asdict(c) for c in available if c not in cases],
         excluded=excluded,
     )
 
@@ -444,6 +467,7 @@ def branch(
     attempted = False
     result = "no intervention"
     attempt_id = 0
+    unavailable = ""
     targets = horizons(c.at, days)
     while True:
         expected: Command | None = None
@@ -451,6 +475,12 @@ def branch(
             expected = Command(kind="order", text="authorize routines")
         elif w.people[c.resident].alive:
             if action and not attempted and w.at == act_at:
+                status, reason = readiness(w, c.resident, action)
+                if status == "unavailable":
+                    unavailable = reason
+                    attempted = True
+                    result = "unavailable"
+                    continue
                 expected = Command(kind="action", text=action)
             else:
                 ends = [t for t in targets.values() if t > w.at]
@@ -505,6 +535,7 @@ def branch(
         "action": action if attempted else "",
         "observations": observations,
         "attempt": attempt_id or None,
+        "unavailable": unavailable,
         "outcome": result if attempted or not action else "died before attempt",
     }
     for label, end in targets.items():
@@ -600,7 +631,7 @@ def export_register(plan: dict[str, object]) -> str:
     rows.writerow(["selected", "screen", *fields])
     selected = plan["selected"]
     assert isinstance(selected, list)
-    for group in ("eligible", "excluded"):
+    for group in ("eligible", "unscreened", "excluded"):
         cases = plan[group]
         assert isinstance(cases, list)
         for case in cases:

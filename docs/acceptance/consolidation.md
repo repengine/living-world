@@ -1040,3 +1040,24 @@ cases passed. Offline Playwright with replay and unchanged parent passed
 reconstructed order 410, start 412, pause 413, resume 414 and completion 423
 for two hours of gathering and two portions. These are scripted player
 controls. No human play or independent discovery is inferred.
+
+
+### Research callers after a05accc · rules 23, seed 42
+
+A sibling search found direct purchasing and repair in the crisis diagnostic,
+unverified reserve declarations and new requests recorded as if already
+delivered by speech probes. The older archived reference runner only loads
+its own historical code and stays unchanged. Current diagnostics submit
+imposed activity through the scheduler. Questions about a scripted event
+require its receipt. A supplied recollection or appointment remains a
+fixture solely for an isolated reply. No inference was run.
+
+40 offline measurement cases passed and two further controls tested the
+entry screen. Before intervention the same person could deliver a portion
+or decline. One day later that delivery was unavailable, with no attempt
+number. Both branches replayed and the late arm resumed without a new
+action. In another control a buyer completed purchase after an hour.
+Stopping the repair then left the part with the buyer and the well broken.
+Finishing two hours later restored the well. The branch screen establishes
+that an investigator can start both proposed actions. It cannot establish
+that a resident considered either of them or that either would succeed.

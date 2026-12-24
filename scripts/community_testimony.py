@@ -6,10 +6,11 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from living_world.domain.state import DAY, Task
+from living_world.domain.state import DAY, Task, World
 from living_world.domain.ties import remember
+from living_world.research.interventions import establish
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, decisions, freight, politics
+from living_world.simulation import decisions, freight
 from living_world.simulation.decisions import Question, Receipt, Reply
 
 CASES = {
@@ -34,28 +35,35 @@ CASES = {
 }
 
 
-def trial(case: str, actor: str, folder: Path) -> dict[str, object]:
+def fixture(case: str, actor: str) -> World:
+    """Office, synthetic recollection and private debt are supplied premises, never performance."""
     w = opening()
-    w.local, w.model = True, decisions.MODEL
     if case == "order":
-        freight.commission(w, "Mira", True)
+        establish(w, Task(actor="Mira", verb="reserve", item="grain"))
     if case == "priority":
-        politics.reserve(w, "Ada", True)
+        establish(w, Task(actor="Ada", verb="reserve", item="water"))
     if case in {"office", "vacancy"}:
         src = w.emit("Ada", "appointment", "A market vacancy was announced.", public=True)
         freight.handover(w, "Greyhaven", "Jon" if case == "office" else "", src)
     if case == "paid":
-        clock.begin(w, Task(actor=actor, verb="order", item="grain"))
-        clock.advance(w, w.tasks[actor].due)
+        establish(w, Task(actor=actor, verb="order", item="grain"))
     if case in {"refusal", "promise"}:
-        appeals.open_request(w, "Alys", "water", 1, actor)
-        appeals.act(w, actor, "refuse" if case == "refusal" else "volunteer", "", "Alys", 1)
+        establish(w, Task(actor="Alys", verb="request", item="water"))
+        establish(
+            w, Task(actor=actor, verb="refuse" if case == "refusal" else "volunteer", target="Alys")
+        )
     if case == "memory":
         detail = "I took a teacher at the mill."
         src = w.emit(actor, "apprenticeship", detail)
         remember(w.people[actor], 0, src, "apprenticeship", detail, milestone=True)
         w.at = DAY * 90
     w.people[actor].debts["Jon"] = 937
+    return w
+
+
+def trial(case: str, actor: str, folder: Path) -> dict[str, object]:
+    w = fixture(case, actor)
+    w.local, w.model = True, decisions.MODEL
     speaker = "Alys"
     one, two, expected = CASES[case]
     before = w.economy.model_dump_json(), w.civic.model_dump_json(), repr(w.appeals)
@@ -78,6 +86,7 @@ def trial(case: str, actor: str, folder: Path) -> dict[str, object]:
     assert [r.role for r in records] == ["speech", "recall"] and "937" not in first + second
     assert before == (w.economy.model_dump_json(), w.civic.model_dump_json(), repr(w.appeals))
     return dict(
+        evidence="isolated reply to supplied circumstances",
         case=case,
         actor=actor,
         first=first,

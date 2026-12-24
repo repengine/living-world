@@ -621,7 +621,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
 
 
 def block(w: World, what: str, days: int) -> None:
-    if what not in {"outside", "road", "parts", "flour", "harvest", "fuel"} or days <= 0:
+    if (what not in {"outside", "road", "harvest"} and what not in freight.BASE) or days <= 0:
         raise Invalid("Choose a route, commodity or harvest and a positive duration.")
     w.blocked[what] = w.day + days
     w.emit("", "control", f"The {what} interruption will last {days} days.", audience=[])

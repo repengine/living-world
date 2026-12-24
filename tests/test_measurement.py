@@ -593,3 +593,125 @@ def test_a_causal_neighbor_is_not_a_receipt() -> None:
         performance(trace.choices[decision], [w.events[-1].model_copy(update={"actor": "Alys"})])
         == "unverified"
     )
+
+
+def test_an_imposed_remedy_is_an_attempt_not_a_completed_repair() -> None:
+    from community_crisis import intervene
+
+    from living_world.domain.resources import Waterworks
+    from living_world.research.evidence import execution
+    from living_world.simulation import activities
+
+    w = opening()
+    town = w.towns[0]
+    station = town + " well"
+    w.economy.projects[station] = Waterworks(
+        site="Square", owner="Jon", town=town, flow=8, remaining=0, source=0
+    )
+    (row,) = intervene(w, town, "well")
+    n = str(row["actor"])
+    buy = w.tasks[n]
+    assert row["status"] == "pending" and buy.verb == "buy" and buy.due == H
+    assert not w.economy.projects[station].condition
+    clock.advance(w, H)
+    repair = w.tasks[n]
+    assert repair.verb == "repair" and repair.due == 3 * H
+    assert execution(w.events, buy.cause) == "executed" and repair.decision == 0
+    assert not w.economy.projects[station].condition
+    cancel = w.model_copy(deep=True)
+    clock.advance(w, 3 * H)
+    activities.stop(cancel, n)
+    clock.advance(cancel, 3 * H)
+    assert execution(w.events, repair.cause) == "executed"
+    assert execution(cancel.events, repair.cause) == "interrupted"
+    assert w.economy.projects[station].condition and not cancel.economy.projects[station].condition
+    assert cancel.people[n].inventory["parts"] == w.people[n].inventory["parts"] + 1
+    assert w.people[n].labor == 5 and cancel.people[n].labor == 7
+    for z in (w, cancel):
+        z.check()
+
+
+def test_a_script_cannot_command_an_absent_or_occupied_official() -> None:
+    from community_crisis import intervene
+
+    from living_world.research.interventions import submit
+
+    w = opening()
+    town = w.towns[0]
+    chair = w.civic.leaders[town]
+    clock.begin(w, Task(actor=chair, verb="rest"))
+    assert intervene(w, town, "priority")[0]["status"] == "blocked"
+    assert not w.economy.water_until
+    w.services[town]["council"] = "Yard"
+    clock.advance(w, H)
+    assert intervene(w, town, "priority")[0]["status"] == "blocked"
+    w.people[chair].site = "Yard"
+    assert intervene(w, town, "priority")[0]["status"] == "executed"
+    assert w.economy.water_until[town]
+    assert submit(w, Task(actor="", verb="reserve", item="water")) == "vacant"
+    w.player = chair
+    with pytest.raises(Invalid, match="unentered"):
+        intervene(w, town, "open")
+    assert w.economy.water_until[town]
+
+
+def test_questions_about_scripted_evidence_require_an_actual_filing() -> None:
+    from community_testimony import fixture
+
+    from living_world.research.interventions import establish
+
+    for case in ("promise", "refusal"):
+        w = fixture(case, "Bess")
+        assert w.at == 300
+        a = w.appeals["Alys"]
+        assert ("Bess" in a.pledged) == (case == "promise")
+        assert ("Bess" in a.refused) == (case == "refusal")
+        assert not w.local and not w.counters.get("assistance")
+    assert fixture("paid", "Ruan").at == H
+    assert fixture("priority", "Vera").economy.water_until
+    assert fixture("order", "Ewan").civic.service.get("grain Greyhaven")
+    with pytest.raises(Invalid, match="prior evidence"):
+        establish(w, Task(actor="Bess", verb="request", item="cloth", target="absent"))
+
+
+def test_an_available_choice_can_be_lost_before_a_delayed_branch(tmp_path: Path) -> None:
+    from living_world.domain import digest
+    from living_world.research.interventions import readiness
+
+    w = opening()
+    n = "Ada"
+    accounts.endow(w, n, 0, {"food": 1})
+    clock.begin(w, Task(actor="Alys", verb="request", item="food"))
+    clock.advance(w, 300)
+    case = replace(
+        CASE,
+        at=w.at,
+        other="Alys",
+        source=w.appeals["Alys"].source,
+        timely="answer 1 food Alys",
+        different="refuse Alys",
+    )
+    before = digest(w)
+    assert readiness(w, n, case.timely) == readiness(w, n, case.different) == ("ready", "")
+    assert readiness(w, n, "reserve grain")[0] == "blocked"
+    assert digest(w) == before
+    a = history(tmp_path, w)
+    timely = branch(a, "base", "early", case, "timely", 1, False)
+    delayed = branch(a, "base", "late", case, "delayed", 1, False)
+    assert timely["outcome"] == "executed" and timely["attempt"]
+    assert delayed["outcome"] == "unavailable" and delayed["unavailable"] and not delayed["attempt"]
+    assert branch(a, "base", "late", case, "delayed", 1, True) == delayed
+    assert a.load("late")[1].at == DAY + case.at
+
+
+def test_a_witness_is_not_automatically_free_or_able_to_begin() -> None:
+    from living_world.research.interventions import readiness
+
+    w = opening()
+    n = "Bess"
+    clock.begin(w, Task(actor=n, verb="work", item="build"))
+    assert readiness(w, n, "buy 1 food")[0] == "unavailable"
+    assert readiness(w, "Ada", "buy 1 food")[0] == "ready"
+    w.people["Ada"].site = "Yard"
+    assert readiness(w, "Ada", "buy 1 food")[0] == "unavailable"
+    assert set(w.tasks) == {n} and not w.counters.get("purchase")

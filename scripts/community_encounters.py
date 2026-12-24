@@ -5,22 +5,24 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from living_world.domain.state import Task
+from living_world.research.interventions import establish
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, decisions
+from living_world.simulation import decisions
 from living_world.simulation.decisions import Question, Receipt, Reply
 
 
 def study(folder: Path, n: str, observed: bool = False) -> dict[str, object]:
     w = opening()
     w.model = decisions.MODEL
-    w.local = True
     p = w.people[n]
     speaker, hidden, source = [k for k in w.living() if k != n and w.people[k].town == p.town][:3]
-    appeals.open_request(w, hidden, "cloth", 8, source)
+    establish(w, Task(actor=hidden, verb="request", item="cloth", units=8, target=source))
     index = w.living().index(n)
     item = ("flour", "grain", "fuel", "parts")[index % 4] if observed else "wood"
     amount = 1 + index % 5 if observed else 2
-    appeals.open_request(w, speaker, item, amount, n)
+    establish(w, Task(actor=speaker, verb="request", item=item, units=amount, target=n))
+    w.local = True
     rows = []
 
     def ask(q: Question) -> Reply:
@@ -57,6 +59,7 @@ def study(folder: Path, n: str, observed: bool = False) -> dict[str, object]:
     )
     assert w.economy.model_dump_json() == orig and w.appeals[speaker].amount == amount
     return dict(
+        evidence="isolated reply to scripted request",
         person=n,
         work=p.work,
         one=one,
