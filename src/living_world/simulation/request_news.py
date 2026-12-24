@@ -5,6 +5,7 @@ from ..domain.knowledge import remember
 from ..domain.presence import can_address, free_listener, present, witness
 from ..domain.requests import RequestMemory, Terms
 from ..domain.state import Appeal, Revisit, Task, World, timestamp
+from . import attendance
 from .access import responsible
 
 
@@ -53,6 +54,19 @@ def receive(w: World, a: Appeal, source: int, helper: str = "") -> None:
         if n not in a.witnesses or n not in event.audience:
             continue
         p = w.people[n]
+        if event.kind == "explanation":
+            attendance.withdraw(w, helper, n, a.source, source)
+            w.revisit[:] = [
+                q
+                for q in w.revisit
+                if not (
+                    q.topic == "appeal"
+                    and q.person == a.person
+                    and q.actor == n
+                    and q.waiting_for == helper
+                    and q.source > a.source
+                )
+            ]
         if n == a.person:
             p.last_appeal = source
             if event.kind == "appeal" or (event.kind == "further request" and not a.heard(n, a.source)):

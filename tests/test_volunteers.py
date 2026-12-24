@@ -108,7 +108,20 @@ def test_the_helper_cannot_inspect_the_spring_from_a_farm() -> None:
     clock.advance(empty, empty.tasks[k].due)
     seen = directions.current_service(empty, k, "water")
     assert seen and seen.service == 0 and not directions.current_service(empty, n, "water")
-    assert k not in empty.journeys and not a.attempts
+    [failure] = [e for e in empty.events if e.actor == k and e.kind == "journey impeded"]
+    assert failure.journey_result and failure.journey_result.status == "blocked"
+    assert failure.journey_result.journey != empty.journeys[k].source
+    assert n not in failure.audience and not a.attempts and not a.blocked
+    notice = empty.people[n].deliveries[k]
+    assert empty.tasks[k].item == "Fields" and empty.tasks[k].due == empty.at + 22 * 60
+    clock.advance(empty, empty.tasks[k].due)
+    assert empty.tasks[k].verb == "explain" and not a.blocked
+    assert empty.people[n].deliveries[k] == notice
+    clock.advance(empty, empty.tasks[k].due)
+    assert empty.at < notice.at and a.heard(n, a.blocked[k]) and k not in empty.people[n].deliveries
+    assert not a.attempts and not empty.economy.jar.get(n)
+    [review] = [e for e in empty.events if e.kind == "help review" and e.actor == n]
+    assert a.blocked[k] in review.causes and review.at == empty.at
     clock.advance(empty, a.due)
     assert not empty.economy.drink_credit.get(n) and not empty.economy.jar.get(n)
     assert any(e.actor == n and e.kind == "reconsidered" and k in e.text for e in empty.events)
@@ -256,6 +269,15 @@ def test_after_a_missed_errand_only_a_reachable_contact_can_hear_another_request
     choices = [e for e in history if e.actor == n and e.kind == "help review"]
     if empty:
         [review] = choices
+        [missed] = [
+            e for e in history if e.actor == k and e.kind == "missed meeting" and e.at < expected
+        ]
+        assert n not in missed.audience and k in before.people[n].deliveries
+        assert any(
+            e.actor == n and e.kind == "attempt" and "rest" in e.text and e.at < missed.at < e.until
+            for e in history
+        )
+        assert not any(e.actor == k and e.kind == "explanation" for e in history)
         assert meeting.source in review.causes and review.at == expected
         assert review.choice == (other if rested == 2 else "")
         assert any(

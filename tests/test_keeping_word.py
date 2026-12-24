@@ -53,7 +53,11 @@ def test_leaving_for_work_need_not_break_a_promise(
     assert work.at < booking.due and work.site == depart.people[k].site != site
     assert depart.tasks[k].verb == "move" and n not in depart.tasks
     walk = depart.journeys[k]
-    assert walk.stops[0].meeting and walk.stops[0].meeting.promise == booking.source
+    assert (
+        walk.stops[0].meeting
+        and walk.stops[0].meeting.purpose == "promise"
+        and walk.stops[0].meeting.source == booking.source
+    )
     assert walk.due == a.due and depart.people[k].inventory[item] == 2
     while depart.tasks[k].verb == "move":
         _, depart = through(db, "home", depart.tasks[k].due)

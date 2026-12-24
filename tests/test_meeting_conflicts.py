@@ -22,10 +22,10 @@ def test_an_expected_meeting_can_be_worth_more_than_the_usual_shift(
     request = w.appeals[worker]
     clock.advance(w, request.dispatch_at)
     notice = w.people[worker].deliveries[carrier]
-    assert notice.request == request.source
+    assert notice.agreement == request.source
     assert notice.at > DAY + 6 * H and w.journeys[carrier].due == request.due
     invalid = w.model_copy(deep=True)
-    invalid.people[worker].deliveries[carrier].request = request.promises[carrier]
+    invalid.people[worker].deliveries[carrier].agreement = request.promises[carrier]
     with pytest.raises(Invalid):
         invalid.check()
     db = Ledger(tmp_path)

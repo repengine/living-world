@@ -66,7 +66,7 @@ def meetings(w: World, n: str) -> list[Commitment]:
         if due.item == "water":
             wanted = needs.need_to_travel(w, n, "drink")
         own = p.requests.get(n)
-        if own and due.request == own.source and own.pending(w.at):
+        if own and due.agreement == own.source and own.pending(w.at):
             # Use the value of the open balance. The promised quantity can still disappoint.
             price = max(1, prices.estimate(w, n, due.item))
             wanted = max(wanted, 5 * price * min(PACK, own.amount))

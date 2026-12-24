@@ -90,6 +90,7 @@ def report(w: World, c: CarePlan, source: int) -> None:
     c.report = MealReport(
         source=source,
         at=w.at,
+        hunger=w.people[c.ward].hunger,
         missing=c.missed if c.settled else needs.need(w, c.ward),
         received=c.delivered,
         consumed=c.eaten if c.settled else w.economy.eaten.get(c.ward, 0),

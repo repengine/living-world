@@ -704,7 +704,8 @@ class Meeting(Record):
     """A reason for seeking someone at a remembered site. No right to their time."""
 
     person: str
-    promise: int = Field(gt=0)
+    purpose: Literal["promise", "care"]
+    source: int = Field(gt=0)
 
 
 class Stop(Record):
@@ -818,6 +819,7 @@ class MealReport(Record):
     source: int
     at: int
     missing: int
+    hunger: int
     received: int
     consumed: int
 
@@ -846,7 +848,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 169
+    version: int = 170
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

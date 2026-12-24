@@ -5,6 +5,7 @@ from ..domain.state import DAY, Appointment, H, Meeting, Need, Revisit, Stop, Wo
 from . import (
     access,
     assistance,
+    attendance,
     commerce,
     contributions,
     dependents,
@@ -26,7 +27,10 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     n, stop = visit.actor, visit.stop
 
     if meeting := stop.meeting:
-        assistance.follow(w, n, meeting, visit.event, submit=submit, arrived=True)
+        if meeting.purpose == "promise":
+            assistance.follow(w, n, meeting, visit.event, submit=submit, arrived=True)
+        else:
+            dependents.returned(w, n, meeting, visit.event, ask, submit=submit)
         return
     if stop.review == "personal":
         # A review after the other arrivals can still lead to declining or looking elsewhere.
@@ -135,6 +139,50 @@ def setback(w: World, n: str, last: Stop, source: int, *, submit: Submit) -> Non
 
         last.sleep.tried.append(last.destination)
         recovery.choose(w, n, last.sleep, source, submit=submit)
+        return
+    p = w.people[n]
+    t = last.task
+    if (
+        not t
+        or not t.agreement
+        or t.collected
+        or n == w.player
+        or t.verb not in {"provide", "answer"}
+        or not last.destination.startswith("site:")
+    ):
+        return
+    k = t.target
+    site = last.destination.removeprefix("site:")
+    if p.site == site:
+        return
+    if t.verb == "provide":
+        plan = w.care_plans.get(k)
+        if not plan or plan.carer != n or plan.decision != t.agreement or not plan.report:
+            return
+        meeting = Meeting(person=k, purpose="care", source=plan.decision)
+        due = (plan.day + 1) * DAY
+        value = 40 + dependents.concern_for(w, n, plan.report.hunger)
+        stay = dependents.self_care(w, n)
+    else:
+        view = p.requests.get(k)
+        if not view or view.source != t.agreement or not view.promised or not view.may_answer(w.at):
+            return
+        meeting = Meeting(person=k, purpose="promise", source=view.promised)
+        due = view.due
+        value = assistance.interest(w, view, n)
+        stay = assistance.KEEP_TIME
+    journeys.consider(
+        w,
+        n,
+        f"check with {k} after the failed collection",
+        [attendance.meeting(site, meeting)],
+        value=value,
+        alternatives=stay,
+        decision=source,
+        due=due,
+        reason=f"We agreed to meet at {site}.",
+        submit=submit,
+    )
 
 
 def plan_ahead(w: World) -> None:
@@ -257,7 +305,9 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             _rounds(w, q)
             continue
         if q.topic == "promise":
-            assistance.follow(w, k, Meeting(person=n, promise=q.source), q.source, submit=submit)
+            assistance.follow(
+                w, k, Meeting(person=n, purpose="promise", source=q.source), q.source, submit=submit
+            )
             continue
         if q.topic == "appeal":
             from . import outreach

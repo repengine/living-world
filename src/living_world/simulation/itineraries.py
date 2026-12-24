@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain.presence import enough_effort
-from ..domain.state import H, Stop, World
+from ..domain.state import H, Stop, Task, World
 from ..domain.ways import Directions
 from . import directions
 
@@ -20,7 +20,7 @@ class Estimate:
     cost: int
     effort: int
     sources: tuple[int, ...]
-    meetings: tuple[tuple[str, str, str, int, str], ...] = ()
+    meetings: tuple[tuple[Task, str, str, int], ...] = ()
     completions: tuple[int, ...] = ()
 
 
@@ -86,7 +86,7 @@ def estimate(
         duration += way.seconds
         if stop.task:
             for k in stop.recipients:
-                meetings.append((k, stop.task.handoff_item, current, w.at + duration, stop.task.verb))
+                meetings.append((stop.task, k, current, w.at + duration))
         duration += stop.seconds
         ends.append(w.at + duration)
         hazards += way.hazards

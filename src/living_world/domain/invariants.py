@@ -814,7 +814,13 @@ def check_journeys(w: World) -> None:
                 and (
                     a.meeting.person not in w.people
                     or a.meeting.person == n
-                    or not 0 < a.meeting.promise <= w.serial
+                    or not 0 < a.meeting.source <= w.serial
+                    or (event := w.current_event(a.meeting.source))
+                    and (
+                        event.actor != n
+                        or event.kind
+                        != ("volunteer" if a.meeting.purpose == "promise" else "care decision")
+                    )
                     or not a.destination.startswith("site:")
                 )
                 or (a.review == "shelter") != (a.sleep is not None)

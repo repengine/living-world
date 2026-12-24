@@ -67,7 +67,7 @@ class ExpectedDelivery(Record):
     town: str
     site: str
     item: str
-    request: int = Field(default=0, ge=0)
+    agreement: int = Field(default=0, ge=0)
     at: int = Field(ge=0)
     source: int = Field(gt=0)
 
@@ -77,7 +77,7 @@ class ExpectedDelivery(Record):
             or carrier not in w.people
             or self.town not in w.ways
             or self.site not in w.ways[self.town]
-            or not self.request < self.source <= w.serial
+            or not self.agreement < self.source <= w.serial
         ):
             return False
         event = w.current_event(self.source)
@@ -88,5 +88,5 @@ class ExpectedDelivery(Record):
             and recipient in event.audience
             and event.site == self.site
             and event.town == self.town
-            and (not self.request or self.request in event.causes)
+            and (not self.agreement or self.agreement in event.causes)
         )

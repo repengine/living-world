@@ -5,7 +5,7 @@ from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_address, can_answer
 from ..domain.requests import Terms
 from ..domain.resources import JAR
-from ..domain.state import Appeal, H, Invalid, Meeting, Stop, Task, World
+from ..domain.state import Appeal, H, Invalid, Meeting, Task, World
 from . import attendance, directions, errands, journeys, needs, outreach, request_news, water
 from .proposals import Submit
 
@@ -99,10 +99,13 @@ def consider(w: World, a: Appeal, n: str, *, submit: Submit) -> int:
     return H
 
 
-def begin(w: World, a: Appeal, plan: errands.Offer, amount: int, *, submit: Submit) -> int:
+def begin(
+    w: World, a: Appeal, plan: errands.Offer, amount: int, *, after: int = 0, submit: Submit
+) -> int:
     t = plan.task
     t.limit_delivery(min(t.handoff_units, amount))
     if not t.delivery:
+        t.decision = after
         submit(w, t)
         return t.units if t.actor in w.tasks else 0
     purpose = f"make {t.handoff_item} by {t.item} work" if t.verb == "work" else f"{t.verb} {t.item}"
@@ -112,7 +115,7 @@ def begin(w: World, a: Appeal, plan: errands.Offer, amount: int, *, submit: Subm
         f"{t.actor} chose to {purpose} for {a.person}.",
         choice=t.verb,
         audience=[t.actor],
-        causes=[a.source, *plan.evidence],
+        causes=[a.source, after, *plan.evidence],
         changes={"amount": t.handoff_units, "time": plan.duration, "burden": plan.cost},
     )
     why = journeys.consider(
@@ -153,7 +156,7 @@ def invited(w: World, a: Appeal, k: str, *, submit: Submit) -> None:
         request_news.arrange(w, a, k, lead)
 
 
-def _respond(w: World, a: Appeal, listeners: list[str], *, submit: Submit) -> None:
+def _respond(w: World, a: Appeal, listeners: list[str], *, after: int = 0, submit: Submit) -> None:
     willing = []
     for n in listeners:
         if (
@@ -193,13 +196,23 @@ def _respond(w: World, a: Appeal, listeners: list[str], *, submit: Submit) -> No
             willing.append(((a.heard(listener, a.promises.get(n, 0)), trust, -plan.duration), n, plan))
         elif n in a.pledged and n not in a.blocked and n not in a.attempts and not plan:
             try:
-                submit(w, Task(actor=n, verb="explain", target=a.person, cause=a.source))
+                submit(
+                    w,
+                    Task(
+                        actor=n,
+                        verb="explain",
+                        target=a.person,
+                        cause=a.source,
+                        decision=after,
+                        agreement=a.source,
+                    ),
+                )
             except Invalid as exc:
                 w.emit(n, "blocked", f"{n} could not explain. {exc}", audience=[n], causes=[a.source])
     remaining = a.amount
     for _, n, candidate in sorted(willing, key=lambda case: case[0], reverse=True):
         try:
-            remaining -= begin(w, a, candidate, remaining, submit=submit)
+            remaining -= begin(w, a, candidate, remaining, after=after, submit=submit)
         except Invalid as exc:
             w.emit(n, "blocked", f"{n} could not set out. {exc}", audience=[n], causes=[a.source])
         if not remaining:
@@ -223,7 +236,7 @@ def follow(
         or not p.alive
         or not view
         or not view.may_answer(w.at)
-        or view.promised != meeting.promise
+        or view.promised != meeting.source
     ):
         return
     statement = view.statements[-1]
@@ -231,18 +244,13 @@ def follow(
         proposed = Task(actor=n, verb="answer", target=k, agreement=view.source)
         try:
             if not request_news.check_in(w, proposed, source):
-                _respond(w, w.appeals[k], [n], submit=submit)
+                _respond(w, w.appeals[k], [n], after=source, submit=submit)
             return
         except Invalid as exc:
             why = str(exc)
     elif not arrived and view.town == p.town and p.site != statement.site:
         # The person's last address comes from the encounter, not a live locator.
-        stop = Stop(
-            destination="site:" + statement.site,
-            review="meeting",
-            meeting=meeting,
-            seconds=attendance.HANDOFF,
-        )
+        stop = attendance.meeting(statement.site, meeting)
         journeys.consider(
             w,
             n,
@@ -250,7 +258,7 @@ def follow(
             [stop],
             value=interest(w, view, n),
             alternatives=KEEP_TIME,
-            decision=meeting.promise,
+            decision=meeting.source,
             due=view.due,
             reason=f"I heard the request at {statement.site}.",
             submit=submit,
@@ -258,4 +266,4 @@ def follow(
         return
     else:
         why = f"I could not reach {k} about the {view.item}."
-    w.emit(n, "missed meeting", why, audience=[n], causes=[meeting.promise, source, statement.event])
+    w.emit(n, "missed meeting", why, audience=[n], causes=[meeting.source, source, statement.event])

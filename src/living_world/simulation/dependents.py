@@ -4,10 +4,11 @@ from ..domain import Invalid
 from ..domain.accounts import available
 from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_work
-from ..domain.state import DAY, CarePlan, H, Task, World
+from ..domain.state import DAY, CarePlan, H, Meeting, Task, World
 from . import (
     access,
     appeals,
+    attendance,
     errands,
     households,
     journeys,
@@ -34,15 +35,22 @@ def surplus(w: World, n: str) -> int:
     return max(0, available(w, n, "food") - (needs.remaining(w, n) if w.people[n].hunger else 0))
 
 
+def concern_for(w: World, guardian: str, shortage: int) -> int:
+    p = w.people[guardian]
+    return p.customs.get("care", 50) // 3 + p.traits.get("empathy", 50) // 3 + min(50, shortage * 6)
+
+
+def self_care(w: World, guardian: str) -> int:
+    p = w.people[guardian]
+    return 12 + max(0, p.hunger * 5 + max(0, 50 - p.health))
+
+
 def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, errands.Offer]]:
     guardian, n = c.carer, c.ward
     p = w.people[guardian]
     child = w.people[n]
-    concern = (
-        p.customs.get("care", 50) // 3 + p.traits.get("empathy", 50) // 3 + min(50, child.hunger * 6)
-    )
-    duty = max(0, p.hunger * 5 + max(0, 50 - p.health))
-    scores = {"defer": 12 + duty}
+    concern = concern_for(w, guardian, child.hunger)
+    scores = {"defer": self_care(w, guardian)}
     m = w.economy.markets[p.town]
     seller = p.town + " market"
     stock = (
@@ -72,7 +80,7 @@ def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, errands.Of
     return scores, offers
 
 
-def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
+def decide_care(w: World, c: CarePlan, ask: Ask, *, after: int = 0, submit: Submit) -> None:
 
     guardian, n = c.carer, c.ward
     p = w.people[guardian]
@@ -90,7 +98,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
             "care unavailable",
             f"{guardian} found no way to help {n} in time.",
             audience=[guardian],
-            causes=[c.source, c.report.source if c.report else 0, c.decision],
+            causes=[c.source, c.report.source if c.report else 0, c.decision, after],
         )
         return
     previous = c.decision
@@ -132,6 +140,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
             c.source,
             c.report.source if c.report else 0,
             previous,
+            after,
             *(offers[choice].evidence if choice in offers else ()),
         ],
     )
@@ -219,7 +228,34 @@ def request(w: World, t: Task, *, submit: Submit) -> None:
     )
 
 
-def consider(w: World, n: str, ask: Ask, *, after: int = 0, submit: Submit) -> None:
+def returned(
+    w: World, guardian: str, meeting: Meeting, arrival: int, ask: Ask, *, submit: Submit
+) -> None:
+    """A failed errand is a reason to ask again, if the same people can still confer."""
+    c = access.active(w, meeting.person)
+    if not c or c.carer != guardian or c.decision != meeting.source or not access.contact(w, c):
+        w.emit(
+            guardian,
+            "missed meeting",
+            f"I could not reach {meeting.person} about the meal.",
+            audience=[guardian],
+            causes=[meeting.source, arrival],
+        )
+        return
+    seen = w.emit(
+        guardian,
+        "empty handed",
+        f"{guardian} returned to {meeting.person} without the expected meal.",
+        audience=[guardian, c.ward],
+        causes=[arrival, meeting.source],
+    )
+    attendance.withdraw(w, guardian, c.ward, meeting.source, seen)
+    consider(w, c.ward, ask, after=seen, setback=True, submit=submit)
+
+
+def consider(
+    w: World, n: str, ask: Ask, *, after: int = 0, setback: bool = False, submit: Submit
+) -> None:
     """Review on contact, or when a conflicting activity actually ends."""
     p = w.people[n]
     g = p.guardian
@@ -250,7 +286,7 @@ def consider(w: World, n: str, ask: Ask, *, after: int = 0, submit: Submit) -> N
         c = w.care_plans[n] = CarePlan(ward=n, carer=g, source=source, day=w.day, need=short)
         if heard:
             access.report(w, c, source)
-    elif c.attempts >= 2 or n in w.appeals or c.attempts and w.at % DAY < 16 * H:
+    elif c.attempts >= 2 or n in w.appeals or c.attempts and not setback and w.at % DAY < 16 * H:
         return
     busy = g if g in w.tasks else n if n in w.tasks else ""
     if busy:
@@ -260,7 +296,7 @@ def consider(w: World, n: str, ask: Ask, *, after: int = 0, submit: Submit) -> N
     if g == w.player or not access.contact(w, c):
         return
     try:
-        decide_care(w, c, ask, submit=submit)
+        decide_care(w, c, ask, after=after, submit=submit)
     except Invalid as exc:
         c.obstacle = str(exc)
         w.emit(

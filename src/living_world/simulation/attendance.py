@@ -3,7 +3,7 @@
 from ..domain.participation import Attendance, ExpectedDelivery
 from ..domain.presence import asleep, together
 from ..domain.requests import witnessed_intake
-from ..domain.state import DAY, H, Invalid, Revisit, Stop, Task, World, timestamp
+from ..domain.state import DAY, H, Invalid, Meeting, Revisit, Stop, Task, World, timestamp
 from . import timing
 
 # A hand-to-hand exchange takes this interval, including when it is the
@@ -115,6 +115,16 @@ def available(w: World, t: Task, *, inviting: bool = False) -> None:
             accept(w, t, k, r, inviting=inviting)
 
 
+def meeting(site: str, reason: Meeting) -> Stop:
+    """Allow time for an exchange. The appointment grants no rights to one."""
+    return Stop(
+        destination="site:" + site,
+        review="meeting",
+        meeting=reason,
+        seconds=HANDOFF,
+    )
+
+
 def handoff(site: str, offer: Task, *recipients: str) -> Stop:
     """Bind the proposed meeting to a leg of the carrier's own plan."""
     return Stop(
@@ -135,14 +145,16 @@ def timely_drink(w: World, n: str, at: int) -> bool:
     )
 
 
-def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int, *, verb: str) -> None:
+def expect(w: World, t: Task, k: str, site: str, at: int, source: int) -> None:
     """Only an intended recipient present for the arrangements can plan around them."""
+    n, verb, item = t.actor, t.verb, t.handoff_item
     if at <= w.at or not together(w, n, k) or w.people[k].site != site:
         return
     if asleep(w, k):
         return
     p = w.people[k]
     appeal = w.appeals.get(k) if verb == "answer" else None
+    agreement = appeal.source if appeal else t.agreement if verb == "provide" else 0
     heard = w.emit(
         n,
         "expected delivery",
@@ -150,10 +162,10 @@ def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int,
         audience=appeal.listeners(n) if appeal else [n, k],
         counterparty=k,
         until=at + HANDOFF,
-        causes=[source, appeal.source if appeal else 0],
+        causes=[source, agreement],
     )
     p.deliveries[n] = ExpectedDelivery(
-        town=p.town, site=site, item=item, at=at, source=heard, request=appeal.source if appeal else 0
+        town=p.town, site=site, item=item, at=at, source=heard, agreement=agreement
     )
     if (
         appeal
@@ -187,6 +199,19 @@ def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int,
         w.revisit.append(
             Revisit(actor=k, person=k, topic="drink", waiting_for=n, due=at + HANDOFF, source=heard)
         )
+
+
+def withdraw(w: World, n: str, k: str, agreement: int, source: int) -> None:
+    """Only a personally received correction supersedes an appointment."""
+    p = w.people[k]
+    event = w.current_event(source)
+    due = p.deliveries.get(n)
+    if not due or due.agreement != agreement or not event or k not in event.audience:
+        return
+    del p.deliveries[n]
+    for q in w.revisit:
+        if q.topic == "drink" and q.person == k and q.source == due.source:
+            q.due, q.source = w.at, source
 
 
 def expected(w: World, n: str) -> dict[str, ExpectedDelivery]:
@@ -225,16 +250,7 @@ def join(w: World, t: Task) -> None:
     """A participant's own elapsed time starts at their actual engagement."""
     for k, role in t.roles.items():
         if role.state == "expected":
-            expect(
-                w,
-                t.actor,
-                k,
-                t.handoff_item,
-                t.origin,
-                t.started + role.after - t.elapsed,
-                t.cause,
-                verb=t.verb,
-            )
+            expect(w, t, k, t.origin, t.started + role.after - t.elapsed, t.cause)
         elif role.role == "recipient" and role.state == "present":
             notice = w.people[k].deliveries.get(t.actor)
             if notice and notice.item == t.handoff_item:
