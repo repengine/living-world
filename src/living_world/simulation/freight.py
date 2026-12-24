@@ -157,7 +157,8 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
         raise Invalid("Leave enough working time for the entire consignment.")
     departure = (w.at + remaining) // DAY
     lanes: dict[str, int] = {}
-    demand: dict[str, int] = {}
+    offered: dict[str, int] = {}
+    ordered: dict[tuple[str, str], int] = {}
     for q in loads:
         if q.units <= 0 or q.item not in BASE or q.price <= 0 or q.buyer == q.seller:
             raise Invalid("An authorized buyer must offer a price for an actual load.")
@@ -172,9 +173,10 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
             raise Invalid(
                 f"No room on the route for this load. Space for {room} units remains. Check the next departure day."
             )
+        order = q.buyer, q.item
+        ordered[order] = ordered.get(order, 0) + q.units
         if q.buyer == "outside":
-            increase(demand, q.item, q.units)
-            if demand[q.item] + promised(w, q.buyer, q.item) > e.demand.get(q.item, 0):
+            if ordered[order] + promised(w, q.buyer, q.item) > e.demand.get(q.item, 0):
                 raise Invalid("The outside buyer will not take that much.")
         elif q.route == "road":
             remote = q.buyer.removesuffix(" market")
@@ -193,17 +195,24 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
                 if q.item == "grain"
                 else STAPLES.get(q.item, m.needs.get(q.item, 0) + ROAD_CAPACITY)
             )
-            if q.units + expected(w, remote, q.item) + e.stock[q.buyer].get(q.item, 0) > ceiling:
+            if ordered[order] + expected(w, remote, q.item) + e.stock[q.buyer].get(q.item, 0) > ceiling:
                 raise Invalid("The market will not buy that much.")
-            if q.seller == shop and (
-                q.units > m.quoted_demand.get(q.item, 0)
-                or q.units > e.markets[town].quoted_surplus.get(q.item, 0)
-            ):
-                raise Invalid("There is no matching signed bid.")
+            if q.seller == shop:
+                increase(offered, q.item, q.units)
+                if ordered[order] > m.quoted_demand.get(q.item, 0) or offered[q.item] > e.markets[
+                    town
+                ].quoted_surplus.get(q.item, 0):
+                    raise Invalid("There is no matching signed bid.")
         elif q.buyer == shop and q.item == "grain" and (t.agreement or t.verb == "purchase"):
-            if q.units + expected(w, town, "grain") + e.stock[shop]["grain"] > grain_target(w, town):
+            if ordered[order] + expected(w, town, "grain") + e.stock[shop]["grain"] > grain_target(
+                w, town
+            ):
                 raise Invalid("Part of the shortage has already been covered.")
     for owner, goods in _holds(loads).items():
+        if owner == shop and any(
+            amount > surplus(w, town, item) for item, amount in goods.items() if item != "coins"
+        ):
+            raise Invalid("The combined sales would draw on the local reserve.")
         if any(
             (cash(w, owner) if item == "coins" else inventory(w, owner).get(item, 0)) < amount
             for item, amount in goods.items()
@@ -602,6 +611,13 @@ def offers(w: World, t: Task) -> list[Consignment]:
 
     key = town + " market"
     stocks = e.stock[key]
+
+    def remaining(item: str, *, posted: bool = False) -> int:
+        offered = surplus(w, town, item)
+        if posted:
+            offered = min(offered, seller.quoted_surplus.get(item, 0))
+        return offered - sum(q.units for q in chosen if q.seller == key and q.item == item)
+
     # Carriers bring signed quantities, never the other town's books.
     seller = e.markets[town]
     for destination in w.towns:
@@ -614,16 +630,12 @@ def offers(w: World, t: Task) -> list[Consignment]:
             continue
         remote = destination + " market"
         for item in ("grain", "flour", "parts", "fuel"):
-            keep = (
-                max(grain_target(w, town), reserve_floor(w, town)) if item == "grain" else STAPLES[item]
-            )
             target = grain_target(w, destination) if item == "grain" else STAPLES[item]
             # Recheck both parties' limits when the offer is executed.
             qty = min(
-                seller.quoted_surplus.get(item, 0),
+                remaining(item, posted=True),
                 buyer.quoted_demand.get(item, 0),
                 room("road"),
-                stocks[item] - keep,
                 target - e.stock[remote][item] - expected(w, destination, item),
             )
             if qty > 0:
@@ -640,14 +652,7 @@ def offers(w: World, t: Task) -> list[Consignment]:
         ):
             consider("outside", key, item, qty, import_price(item, qty))
     for item, bid in BIDS.items():
-        keep = (
-            max(reserve_floor(w, town), grain_target(w, town))
-            if item == "grain"
-            else e.markets[town].needs[item]
-        )
-        qty = min(
-            room("outside"), stocks.get(item, 0) - keep, e.demand[item] - promised(w, "outside", item)
-        )
+        qty = min(room("outside"), remaining(item), e.demand[item] - promised(w, "outside", item))
         if qty > 0:
             consider(key, "outside", item, qty, qty * bid)
     return chosen
@@ -736,6 +741,14 @@ def reserve_floor(w: World, town: str) -> int:
     return people * (until + uncertainty)
 
 
+def surplus(w: World, town: str, item: str) -> int:
+    """One stock and one local reserve across every destination and transport route."""
+    keep = w.economy.markets[town].needs[item]
+    if item == "grain":
+        keep = max(grain_target(w, town), reserve_floor(w, town))
+    return max(0, w.economy.stock[town + " market"].get(item, 0) - keep)
+
+
 def publish(w: World, town: str) -> None:
     m = w.economy.markets[town]
     m.quoted_demand.clear()
@@ -750,9 +763,8 @@ def publish(w: World, town: str) -> None:
     for item, floor in STAPLES.items():
         target = grain_target(w, town) if item == "grain" else floor
         need = max(0, target - stock[item] - incoming(w, town, item))
-        m.quoted_demand[item] = min(36, need)
-        keep = max(target, reserve_floor(w, town)) if item == "grain" else floor
-        m.quoted_surplus[item] = min(36, max(0, stock[item] - keep))
+        m.quoted_demand[item] = min(ROAD_CAPACITY, need)
+        m.quoted_surplus[item] = min(ROAD_CAPACITY, surplus(w, town, item))
 
 
 def willing(w: World, town: str) -> bool:

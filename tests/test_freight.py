@@ -183,3 +183,59 @@ def test_player_can_see_remaining_slots_and_recheck_after_release_or_rollover() 
     assert "Space for" not in play.inquiry(w, "grain")
     assert not any(s.startswith("order ") for s in play.suggestions(w))
     w.check()
+
+
+@pytest.mark.parametrize("item", ["parts", "grain"])
+@pytest.mark.parametrize("loss", [0, 1])
+def test_road_and_outside_sales_share_one_local_reserve_until_departure(item: str, loss: int) -> None:
+    w = opening()
+    e = w.economy
+    buyer = w.towns[1]
+    destination = buyer + " market"
+    # A posted shortfall of one and a more eager outside buyer.
+    for town in w.towns:
+        shop = town + " market"
+        for product in ("flour", "fuel", "parts"):
+            target = e.markets[town].needs[product]
+            if product == item:
+                target += 3 if town == T else -1
+            accounts.make(w, shop, product, target - accounts.available(w, shop, product))
+    if item == "grain":
+        accounts.make(w, S, item, freight.reserve_floor(w, T) + 3 - accounts.available(w, S, item))
+        accounts.consume(
+            w,
+            destination,
+            item,
+            accounts.available(w, destination, item) - freight.grain_target(w, buyer) + 1,
+        )
+    for town in w.towns:
+        freight.publish(w, town)
+    w.at = DAY + 4 * H
+    # The harvest is now a day nearer. Recompute today's actual protection.
+    floor = freight.reserve_floor(w, T) if item == "grain" else e.markets[T].needs[item]
+    before = accounts.available(w, S, item)
+    cash = e.cash[S]
+    t = Task(actor="Mira", verb="dispatch")
+    clock.begin(w, t)
+    assert [(q.route, q.units) for q in t.loads if q.item == item] == [
+        ("road", 1),
+        ("outside", before - floor - 1),
+    ]
+    assert accounts.available(w, S, item) == floor and not e.freight
+    clock.advance(w, t.due - 1)
+    if loss:
+        accounts.consume(w, S, item, loss)
+    clock.advance(w, t.due)
+    sent = [lot for lot in e.freight if lot.item == item]
+    if loss:
+        assert not sent and e.cash[S] == cash
+        assert accounts.possessed(w, S)[item] == before - loss
+        assert any(
+            x.actor == "Mira" and x.kind == "blocked" and "local reserve" in x.text for x in w.events
+        )
+        assert e.markets[buyer].quoted_demand[item] == 1
+    else:
+        assert {lot.buyer: lot.units for lot in sent} == {destination: 1, "outside": before - floor - 1}
+        assert e.cash[S] > cash and accounts.possessed(w, S)[item] == floor
+        assert not e.markets[buyer].quoted_demand[item]
+    w.check()
