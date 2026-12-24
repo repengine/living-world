@@ -660,97 +660,98 @@ def water_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
 
 def market_review(w: World, ask: Ask, *, submit: Submit) -> None:
     """Every runtime sees the same turning points, with explicit jurisdiction."""
-    e = w.economy
     for town in w.towns:
         water_review(w, town, ask, submit=submit)
-        market = e.markets[town]
-        n = market.delegate
-        if n == w.player or n in w.tasks or not freight.authorized(w, town):
-            continue
-        shop = town + " market"
-        stock = e.stock[shop]
-        grain = stock["grain"]
-        target = freight.grain_target(w, town)
-        pending = freight.incoming(w, town, "grain")
-        if grain >= target or w.civic.service.get("grain " + town):
-            w.signatures.pop("supply assessment " + town, None)
-            continue
-        purse = e.cash[shop]
-        lane = e.land[town]
-        gap = max(0, target - grain - pending)
-        toll = w.civic.toll.get(town, 0)
-        cost = freight.import_price("grain", min(gap, lane.capacity)) + toll if gap else 0
-        pop = max(1, market.needs["food"] // 4)
-        ready = stock["food"]
-        inventory = grain + stock["flour"] + stock["fish"]
-        days = (ready + inventory * 3) // (3 * pop)
-        shift = e.before.get(town)
-        usable = shift.processable if shift and shift.day == w.day else 0
-        unmet = market.unmet.get("food", 0)
-        eta = min(
-            (
-                (x.due - w.at + DAY - 1) // DAY
-                for x in e.freight
-                if x.buyer == shop and x.item == "grain"
-            ),
-            default=-1,
-        )
-        urgent = days <= lane.travel_days + 4  # Next dispatch, storm delay and one processing day.
-        closed = freight.closed(w, "outside", "grain")
-        payroll = sum(e.arrears.get(shop, {}).values())
-        small = freight.import_price("grain", min(6, gap)) + toll if gap else 0
-        # Changes in danger and physical feasibility justify a fresh review.
-        sig = str(
-            (
-                n,
-                grain == 0,
-                purse >= cost,
-                purse >= small,
-                purse - cost >= payroll,
-                closed,
-                urgent,
-                days <= lane.travel_days,
-                not gap,
-                eta >= 0 and eta <= days,
-                ready == 0 and days == 0,
-                unmet > 0,
-                ready + usable < 3 * pop,
-            )
-        )
-        if w.signatures.get("supply assessment " + town) == sig:
-            continue
-        impending = (
-            "Waiting risks severe harm before the next delivery."
-            if urgent
-            else "There is time to reconsider."
-        )
-        facts = [
-            f"I manage {town}'s market for {pop} residents. We have {grain} grain against a reserve target of {target}.",
-            f"We have {ready} portions and sold {market.last.get('food', 0)} recently. With milling, fuel and water, supplies may last {ready // (3 * pop)} to {days} days. {impending}",
-            f"The market left {unmet} portions unfilled. Cooking could add about {usable} portions this shift before competing claims.",
-            f"{pending} grain already paid for. "
-            + (
-                f"Expected in {eta} days."
-                if eta >= 0
-                else "A lot is overdue."
-                if pending
-                else "No confirmed arrival."
-            ),
-            f"The market has {purse} coins and owes {payroll} in wages. Six measures or the remaining deficit cost {small}. The next full lot costs {cost}, leaving {purse - cost}.",
-            f"A standing order fills only the deficit for 30 days, at most {lane.capacity} daily, taking {lane.travel_days} to {lane.travel_days + 2} days in transit. Outside stock is uncertain. "
-            + ("The route is currently blocked." if closed else "The route is open."),
-            "Waiting preserves the present arrangements. No extra shipments will be ordered.",
-        ]
-        buy = freight.willing(w, town) and (urgent or purse - cost >= payroll)
-        source = official_choice(
-            w,
-            ask,
+        supply_review(w, town, ask, submit=submit)
+
+
+def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
+    """A review requires the appointed person's access to the sales records."""
+    e = w.economy
+    market = e.markets[town]
+    n = market.delegate
+    if n == w.player or n in w.tasks or not freight.authorized(w, town):
+        return
+    shop = town + " market"
+    stock = e.stock[shop]
+    grain = stock["grain"]
+    target = freight.grain_target(w, town)
+    pending = freight.expected(w, town, "grain")
+    if grain >= target or w.civic.service.get("grain " + town):
+        w.signatures.pop("supply assessment " + town, None)
+        return
+    purse = e.cash[shop]
+    lane = e.land[town]
+    gap = max(0, target - grain - pending)
+    toll = w.civic.toll.get(town, 0)
+    cost = freight.import_price("grain", min(gap, lane.capacity)) + toll if gap else 0
+    pop = max(1, market.needs["food"] // 4)
+    ready = stock["food"]
+    inventory = grain + stock["flour"] + stock["fish"]
+    days = (ready + inventory * 3) // (3 * pop)
+    shift = e.before.get(town)
+    usable = shift.processable if shift and shift.day == w.day else 0
+    unmet = market.unmet.get("food", 0)
+    eta = min(
+        ((x.due - w.at + DAY - 1) // DAY for x in e.freight if x.buyer == shop and x.item == "grain"),
+        default=-1,
+    )
+    urgent = days <= lane.travel_days + 4  # Next dispatch, storm delay and one processing day.
+    closed = freight.closed(w, "outside", "grain")
+    payroll = sum(e.arrears.get(shop, {}).values())
+    small = freight.import_price("grain", min(6, gap)) + toll if gap else 0
+    # Changes in danger and physical feasibility justify a fresh review.
+    sig = str(
+        (
             n,
-            "supply",
-            ["authorize outside grain purchases", "retain the usual arrangements"],
-            facts,
-            0 if buy else 1,
-            sig,
+            grain == 0,
+            purse >= cost,
+            purse >= small,
+            purse - cost >= payroll,
+            closed,
+            urgent,
+            days <= lane.travel_days,
+            not gap,
+            eta >= 0 and eta <= days,
+            ready == 0 and days == 0,
+            unmet > 0,
+            ready + usable < 3 * pop,
         )
-        if source > 0:
-            submit(w, Task(actor=n, verb="reserve", item="grain", decision=source))
+    )
+    if w.signatures.get("supply assessment " + town) == sig:
+        return
+    impending = (
+        "Waiting risks severe harm before the next delivery."
+        if urgent
+        else "There is time to reconsider."
+    )
+    facts = [
+        f"I manage {town}'s market for {pop} residents. We have {grain} grain against a reserve target of {target}.",
+        f"We have {ready} portions and sold {market.last.get('food', 0)} recently. With milling, fuel and water, supplies may last {ready // (3 * pop)} to {days} days. {impending}",
+        f"The market left {unmet} portions unfilled. Cooking could add about {usable} portions this shift before competing claims.",
+        f"{pending} grain already ordered or awaiting collection. "
+        + (
+            f"Expected in {eta} days."
+            if eta >= 0
+            else "A lot is overdue."
+            if pending
+            else "No confirmed arrival."
+        ),
+        f"The market has {purse} coins and owes {payroll} in wages. Six measures or the remaining deficit cost {small}. The next full lot costs {cost}, leaving {purse - cost}.",
+        f"A standing order fills only the deficit for 30 days, at most {lane.capacity} daily, taking {lane.travel_days} to {lane.travel_days + 2} days in transit. Outside stock is uncertain. "
+        + ("The route is currently blocked." if closed else "The route is open."),
+        "Waiting preserves the present arrangements. No extra shipments will be ordered.",
+    ]
+    buy = freight.willing(w, town) and (urgent or purse - cost >= payroll)
+    source = official_choice(
+        w,
+        ask,
+        n,
+        "supply",
+        ["authorize outside grain purchases", "retain the usual arrangements"],
+        facts,
+        0 if buy else 1,
+        sig,
+    )
+    if source > 0:
+        submit(w, Task(actor=n, verb="reserve", item="grain", decision=source))

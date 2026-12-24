@@ -54,8 +54,6 @@ def post(w: World, town: str, population: int) -> None:
     m.traded = {}
     m.unmet = m.unfilled
     m.unfilled = {}
-    if w.day % 4 == 0:
-        publish(w, town)
 
 
 def closed(w: World, route: str, item: str) -> bool:
@@ -123,7 +121,7 @@ def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
         raise Invalid("This order is already in that state.")
     expiry = w.day + 30
     text = (
-        "authorizes up to 30 daily grain purchases from the market purse, with one hour at the landing per load"
+        "authorizes up to 30 daily grain purchases from the market purse, including travel and one hour at the landing per 36 units"
         if enabled
         else "cancels future grain purchases"
     )
@@ -149,12 +147,12 @@ def _clear(w: World, key: str) -> None:
     del w.civic.service[key], w.civic.service["expiry " + key], w.signatures[key]
 
 
-def draw_grain(w: World, town: str, *, submit: Submit) -> None:
-    """A signed instruction buys only the shortfall. Existing lots stay in transit."""
+def standing(w: World, town: str) -> int:
+    """Close lapsed authority even if its signatory is nowhere near the shop."""
     key = "grain " + town
     source = w.civic.service.get(key)
     if not source:
-        return
+        return 0
     n = w.signatures[key]
     e = w.economy
     p = w.people[n]
@@ -177,7 +175,17 @@ def draw_grain(w: World, town: str, *, submit: Submit) -> None:
             causes=[source],
         )
         _clear(w, key)
+        return 0
+    return source
+
+
+def draw_grain(w: World, town: str, *, submit: Submit) -> None:
+    """A signed instruction buys only the shortfall. Existing lots stay in transit."""
+    source = standing(w, town)
+    if not source:
         return
+    n = w.signatures["grain " + town]
+    e = w.economy
     if not capable_adult(w, town, n):
         w.emit(
             n,
@@ -222,10 +230,15 @@ def orders(w: World, town: str, *, submit: Submit) -> None:
 
 
 def active(w: World, town: str) -> bool:
+    return mandated(w, town) and capable_adult(w, town, w.economy.markets[town].delegate)
+
+
+def mandated(w: World, town: str) -> bool:
+    """The charter can survive temporary absence. It does not put anyone on site."""
     market = w.economy.markets[town]
     n = market.delegate
     return (
-        capable_adult(w, town, n)
+        bool(n)
         and not market.suspended
         and (
             n != w.player
@@ -271,7 +284,7 @@ def mandate(w: World, n: str, enabled: bool) -> None:
     if m.delegate != n or not capable_adult(w, town, n) or not at_service(w, n, "market"):
         raise Invalid("Only the serving merchant may set the purchasing mandate.")
     text = (
-        "authorizes four-day purchases and sales within current offers, with one hour at the landing per load"
+        "authorizes four-day purchases and sales within current offers, including travel and one hour at the landing per 36 units"
         if enabled
         else "suspends routine trade"
     )
@@ -320,7 +333,7 @@ def publish(w: World, town: str) -> None:
     m.quoted_surplus.clear()
     m.quote_day = w.day
     m.quote_expiry = w.day + 4
-    if not active(w, town):
+    if not active(w, town) or not authorized(w, town):
         return
     if not m.mandate_author:
         m.mandate_author = m.delegate

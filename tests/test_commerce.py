@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, freight, shipping
+from living_world.simulation import activities, clock, freight, play, shipping
 
 TOWN, N, SHOP = "Greyhaven", "Mira", "Greyhaven market"
 
@@ -176,4 +176,69 @@ def test_market_will_not_pay_for_a_covered_order_after_loading_started() -> None
     clock.advance(w, end)
     assert not freight.incoming(w, TOWN, "flour") and w.economy.cash[SHOP] == cash
     assert any(e.actor == N and e.kind == "blocked" and "shortage" in e.text for e in w.events)
+    w.check()
+
+
+@pytest.mark.parametrize("change", ["walk", "delivery", "replaced", "moved", "closed", "cancelled"])
+def test_conflicting_activity_defers_inspection_not_a_preapproved_purchase(change: str) -> None:
+    w = opening()
+    w.at = DAY - 60
+    w.services[TOWN]["landing"] = "Harbor"
+    clock.begin(w, Task(actor=N, verb="move", item="Inn"))
+    clock.advance(w, DAY)
+    later = next(q for q in w.revisit if q.actor == N and q.topic == "trade")
+    assert later.due == w.tasks[N].due and not freight.expected(w, TOWN, "flour")
+    if change == "delivery":
+        accounts.transfer(w, "outside", SHOP, "flour", 100)
+    if change == "replaced":
+        freight.handover(w, TOWN, "Bess", w.serial)
+    clock.advance(w, later.due)
+    if change == "replaced":
+        assert N not in w.tasks
+    else:
+        assert w.tasks[N].item == "Square"
+        assert not freight.load(w, TOWN + " outside")
+        if change in {"moved", "closed"}:
+            w.services[TOWN]["market"] = "Mill"
+            if change == "closed":
+                w.ways[TOWN]["Mill"].closed_until = 2 * DAY
+        if change == "cancelled":
+            activities.stop(w, N)
+    clock.advance(w, DAY + 3 * H)
+    sent = {x.item: x.units for x in w.economy.freight if x.agent == N}
+    if change == "delivery":
+        assert "flour" not in sent and sent.get("parts")
+    elif change in {"cancelled", "replaced"}:
+        assert not sent and not any(x.actor == N and x.kind == "market visit" for x in w.events)
+    elif change == "closed":
+        assert not sent and w.people[N].site == "Square"
+        assert not any(x.kind == "market visit" and x.actor == N for x in w.events)
+    elif change == "moved":
+        visit = next(x for x in w.events if x.actor == N and x.kind == "market visit")
+        assert visit.at == DAY + 44 * 60 and visit.site == "Mill"
+        assert any(
+            x.actor == N and x.at == DAY + 29 * 60 and x.kind == "route revised" for x in w.events
+        )
+        assert sent == {"flour": 72}
+    else:
+        visit = next(x for x in w.events if x.actor == N and x.kind == "market visit")
+        assert visit.at > later.due and visit.site == "Square"
+        assert sent == {"flour": 72}
+    assert not any(q.actor == N and q.topic == "trade" for q in w.revisit)
+    w.check()
+
+
+def test_a_standing_mandate_discloses_the_journey_and_cannot_read_distant_books() -> None:
+    w = opening()
+    play.enter(w, N, "")
+    w.services[TOWN]["landing"] = "Harbor"
+    assert "carry goods to the landing" in play.inquiry(w, "trade")
+    assert "reserve trade" in play.suggestions(w)
+    clock.begin(w, Task(actor=N, verb="move", item="Harbor"))
+    clock.advance(w, w.tasks[N].due)
+    assert "reserve trade" not in play.suggestions(w)
+    assert "manage 4300 grain" not in play.inquiry(w, "trade")
+    assert "order 10 grain" in play.inquiry(w, "trade")
+    with pytest.raises(Invalid):
+        clock.begin(w, Task(actor=N, verb="reserve", item="trade"))
     w.check()

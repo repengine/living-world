@@ -4,6 +4,7 @@ from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
 from . import (
     access,
+    commerce,
     contributions,
     dependents,
     directions,
@@ -23,6 +24,12 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if stop.review == "trade":
+        if not at_service(w, n, "market"):
+            w.emit(n, "unfilled order", "The market has moved.", audience=[n], causes=[visit.event])
+            return
+        commerce.review(w, w.people[n].town, n, visit.event, ask, submit=submit)
+        return
     if stop.review == "relief":
         if not at_service(w, n, "market"):
             w.emit(
@@ -141,7 +148,7 @@ def plan_ahead(w: World) -> None:
 def approach(w: World, q: Revisit, *, submit: Submit) -> None:
     n = q.actor
     meeting = q.appointment
-    assert meeting and q.topic != "household" and q.topic != "care"
+    assert meeting and (q.topic == "drink" or q.topic == "food")
     if not present(w, n, meeting.town) or not w.manages_needs(n):
         why = "no longer available"
     elif at_service(w, n, meeting.destination):
@@ -192,6 +199,9 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             q.due = w.tasks[k].due
             continue
         w.revisit.remove(q)
+        if q.topic == "trade":
+            commerce.review(w, town, n, q.source, ask, submit=submit)
+            continue
         if q.topic == "care":
             dependents.consider(w, n, ask, after=q.source, submit=submit)
             continue

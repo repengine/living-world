@@ -1,9 +1,9 @@
 """A merchant can take dated tenders, and sometimes actual goods, to the landing."""
 
-from ..domain.presence import at_service
+from ..domain.presence import at_service, capable_adult
 from ..domain.state import DAY, Invalid, Stop, Task, World
-from . import attendance, carriage, freight, journeys, shipping, timing
-from .decisions import Ask
+from . import attendance, carriage, freight, journeys, plans, shipping, timing, visits
+from .decisions import Ask, disabled
 from .proposals import Submit
 
 
@@ -59,3 +59,79 @@ def arrange(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     if why:
         raise Invalid(why)
     t.cause = w.serial
+
+
+def review(
+    w: World, town: str, n: str = "", cause: int = 0, ask: Ask = disabled, *, submit: Submit
+) -> None:
+    """Book a fresh review of an opening missed during other work, never a late execution."""
+    m = w.economy.markets[town]
+    if n and m.delegate != n:
+        return
+    n = m.delegate
+    grain = freight.standing(w, town)
+    regular = freight.mandated(w, town) and w.day % 4 in {0, 1}
+    if not regular and not grain:
+        return
+    if n in w.suspended or n in w.travel:
+        return
+    if n in w.tasks:
+        visits.defer(w, n, "trade")
+        return
+    if not capable_adult(w, town, n):
+        if grain:
+            freight.draw_grain(w, town, submit=submit)
+        return
+    if n in w.economy.loads:
+        visits.return_load(w, n, submit=submit)
+        if n in w.tasks:
+            visits.defer(w, n, "trade")
+        return
+    if not at_service(w, n, "market"):
+        _visit(w, n, cause or grain or m.mandate_source, ask, submit=submit)
+        return
+    if cause:
+        previous = w.cause
+        w.cause = w.emit(
+            n, "market visit", f"{n} reviewed the market books.", causes=[cause], audience=[n]
+        )
+        try:
+            plans.supply_review(w, town, ask, submit=submit)
+        finally:
+            w.cause = previous
+    if regular and w.day % 4 == 0:
+        freight.publish(w, town)
+    freight.draw_grain(w, town, submit=submit)
+    if regular and w.day % 4 == 1:
+        if n in w.tasks:
+            visits.defer(w, n, "trade")
+        else:
+            freight.orders(w, town, submit=submit)
+
+
+def _visit(w: World, n: str, source: int, ask: Ask, *, submit: Submit) -> None:
+    """The books are not visible until the official reaches the shop."""
+    p = w.people[n]
+    stops = [Stop(destination="market", review="trade")]
+    purpose = "review today's orders"
+    due = (w.day + 1) * DAY
+    if n == w.player:
+        try:
+            journeys.embark(
+                w, n, purpose, stops, decision=source, directed=True, due=due, ask=ask, submit=submit
+            )
+        except Invalid as exc:
+            w.emit(n, "unfilled order", str(exc), audience=[n], causes=[source])
+    else:
+        journeys.consider(
+            w,
+            n,
+            purpose,
+            stops,
+            decision=source,
+            due=due,
+            ask=ask,
+            reason="I am responsible for checking the books before signing any orders.",
+            value=12 + p.traits.get("diligence", 50) // 5,
+            submit=submit,
+        )

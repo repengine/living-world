@@ -288,7 +288,7 @@ def _market(w: World, n: str) -> list[str]:
     until = w.civic.service.get("expiry grain " + town)
     if until:
         notes.append(f"A separate grain order runs through day {until} since founding.")
-    if n == delegate and capable_adult(w, town, n):
+    if n == delegate and freight.authorized(w, town) == n:
         trade = (
             "‘reserve suspend’ pauses new trade."
             if state == "active"
@@ -300,6 +300,10 @@ def _market(w: World, n: str) -> list[str]:
             else "‘reserve grain’ authorizes up to 30 daily purchases from the market purse. Leave one hour at the landing per 36 units."
         )
         notes.append("Use ‘read sales’ to review the last 32 individual sales slips here.")
+        if not at_service(w, n, "landing"):
+            notes.append(
+                "Both orders authorize trips to check the books here, carry goods to the landing and return. Travel takes additional time."
+            )
         amount = w.economy.stock[town + " market"]["grain"]
         notes.append(
             f"You manage {amount} grain against a reserve target of {freight.grain_target(w, town)}. {trade} {order} Use ‘reserve share’ to offer up to one meal in eight to people unable to pay, or ‘reserve hold’ to stop."
@@ -577,7 +581,7 @@ def suggestions(w: World) -> list[str]:
         if politics.entitled(w, o, n) and w.at <= politics.closing(o):
             out += ["support " + o.person, "oppose " + o.person]
     town = p.town
-    merchant = w.economy.markets[town].delegate == n and capable_adult(w, town, n)
+    merchant = freight.authorized(w, town) == n
     can_ask = n in offices.eligible(w, town) and not any(o.person == n for o in w.civic.hearings)
     if "grain" in clock.outlook(w):
         if not w.civic.service.get("grain " + town):

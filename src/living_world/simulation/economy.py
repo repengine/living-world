@@ -12,6 +12,7 @@ from ..domain.presence import asleep, can_work
 from ..domain.resources import Field, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
 from . import (
+    commerce,
     dining,
     freight,
     households,
@@ -119,6 +120,7 @@ def initialize(w: World) -> None:
     e.opening = totals(w)
     for town in w.towns:
         freight.post(w, town, sum(p.town == town for p in w.people.values()))
+        freight.publish(w, town)
 
 
 VERBS = water.VERBS | dining.MEALS | {"repair", "salvage", "experiment", "store", "retrieve", "ration"}
@@ -210,10 +212,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
     e.water_obstacles.clear()
     # Do not retroactively disqualify last night's diners by booking tomorrow's labor.
     for town in w.towns:
-        freight.draw_grain(w, town, submit=submit)
-    if w.day % 4 == 1:
-        for town in w.towns:
-            freight.orders(w, town, submit=submit)
+        commerce.review(w, town, submit=submit)
 
 
 def perform(w: World, t: Task) -> None:
