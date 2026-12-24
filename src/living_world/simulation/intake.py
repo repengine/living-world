@@ -1,7 +1,7 @@
 """Personal intake and time left to act. A known route is no promise of stock."""
 
 from ..domain.presence import at_service, can_work, present
-from ..domain.state import DAY, H, Invalid, World
+from ..domain.state import DAY, H, Invalid, Stop, World
 from . import attendance, dining, directions, exchange, itineraries, needs, sources, timing
 
 
@@ -92,17 +92,30 @@ def remedies(w: World, n: str) -> list[str]:
                 advice.append(
                     f"Try ‘{request}’ and eat what you receive. Allow {(duration + 59) // 60} minutes if you can buy it."
                 )
-        if (
-            (missing := needs.need(w, n))
-            and at_service(w, n, "market")
-            and left >= attendance.HANDOFF + eating
-            and w.economy.stock[p.town + " market"].get("food")
-        ):
-            minutes = (eating + attendance.HANDOFF + 59) // 60
-            advice.append(
-                f"Ask for relief with ‘claim {missing} food’. If approved, allow {minutes} minutes to collect and eat it."
-            )
+        if missing := needs.need(w, n) - dining.entitlement(w, n):
+            advice.extend(table(w, n, missing))
     return advice
+
+
+def table(w: World, n: str, missing: int) -> list[str]:
+    """A local stock observation can rule out a visit. A distant one is uncertain."""
+    local = at_service(w, n, "market")
+    if missing <= 0 or local and not w.economy.stock[w.people[n].town + " market"].get("food"):
+        return []
+    duration = attendance.HANDOFF + dining.DURATION
+    if duration > DAY - w.at % DAY:
+        return []
+    if not local:
+        try:
+            duration += itineraries.estimate(
+                w, n, [Stop(destination="market")], due=(w.day + 1) * DAY - duration
+            ).duration
+        except Invalid:
+            return []
+    request = ("" if local else "travel for ") + f"claim {missing} food"
+    return [
+        f"Ask for relief with ‘{request}’. If approved, allow {(duration + 59) // 60} minutes to reach the stalls, collect and eat it."
+    ]
 
 
 def reminder(w: World, n: str) -> str:

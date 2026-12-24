@@ -667,6 +667,8 @@ def inquiry(w: World, text: str) -> str:
             return directions.stalls(w, p.name, "for posted prices")
         lines = ", ".join(f"{k} costs {v} (sell for {board.bids[k]})" for k, v in board.prices.items())
         posting = f"at {board.site} · {timestamp(board.at)}. {lines}"
+        if board.empty:
+            posting += ". Sold out when observed — " + ", ".join(board.empty) + "."
         if at_service(w, p.name, "market"):
             return f"Current prices {posting}"
         advice = directions.stalls(w, p.name, "to check current prices")

@@ -1,7 +1,7 @@
 """Personal intake, shortfalls and the value of seeking supplies."""
 
 from ..domain.state import Need, World
-from . import households, sources
+from . import households, prices, sources
 
 
 def requirement(w: World, n: str) -> int:
@@ -31,11 +31,15 @@ def drink_value(w: World, n: str) -> int:
     return 20 + min(40, w.people[n].thirst * 10)
 
 
+def meal_value(w: World, n: str, need: int) -> int:
+    return 12 + need * 6 + w.people[n].hunger * 8 if need > 0 else 0
+
+
 def provision_value(w: World, n: str, need: int) -> int:
     p = w.people[n]
     if need <= 0 or not (p.coins or p.arrears or p.inventory.get("grain")):
         return 0
-    return 12 + need * 6 + p.hunger * 8
+    return 0 if prices.sold_out(w, n, "food") else meal_value(w, n, need)
 
 
 def need_to_travel(w: World, n: str, topic: Need) -> int:

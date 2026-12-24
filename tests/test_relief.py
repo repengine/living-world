@@ -244,3 +244,66 @@ def test_a_scheduled_player_claim_and_eating_are_separate_replayable_operations(
     assert any(e.kind == "meal available" and authorized.number in e.causes for e in history)
     assert db.replay("resident") == rev
     after.check()
+
+
+def traveler(posted: bool) -> World:
+    w = opening(42, False, layout="districts")
+    n = "Kit"
+    p = w.people[n]
+    p.home = ""
+    empty(w, n)
+    p.labor = 0
+    desk = w.economy.markets[p.town]
+    w.economy.donate[desk.delegate] = posted
+    w.at = 22 * H - 1
+    return w
+
+
+def test_a_person_without_money_can_look_for_relief_but_cannot_see_the_offer_from_home() -> None:
+    n = "Kit"
+    departed = []
+    for posted in (True, False):
+        w = traveler(posted)
+        p = w.people[n]
+        clock.advance(w, 22 * H)
+        assert w.tasks[n].verb == "move" and w.tasks[n].item == "Market"
+        departed.append([(e.text, e.changes) for e in w.events if e.actor == n])
+        assert not p.coins and not p.labor and not w.economy.access[n].market
+        clock.advance(w, w.tasks[n].due)
+        visit = w.economy.access[n]
+        assert visit.market and visit.inquiry and p.on_foot == 8 * 60 and p.site == "Market"
+        assert not p.inventory["food"] and not visit.public and not visit.donated
+        clock.advance(w, 23 * H)
+        if posted:
+            order = w.tasks[n]
+            assert order.verb == "claim" and order.release and order.release.donated == 3
+            source = next(e for e in w.events if e.number == order.release.approved)
+            assert visit.inquiry in source.causes and not p.inventory["food"]
+        else:
+            assert n not in w.tasks and "relief unavailable" in visit.limits
+        clock.advance(w, DAY)
+        e = w.economy.exposures[n]
+        assert (e.eaten, e.missed) == ((3, 0) if posted else (0, 3))
+        w.check()
+    assert departed[0] == departed[1]
+
+
+def test_player_can_follow_distant_relief_advice_with_just_enough_walking_time(tmp_path: Path) -> None:
+    n = "Kit"
+    w = traveler(True)
+    relief.open_table(w, w.towns[0])
+    db = Ledger(tmp_path)
+    db.start("remaining", w)
+    db.enter("remaining", "reach", n)
+    _, start = db.load("reach")
+    advice = intake.reminder(start, n)
+    assert "travel for claim 3 food" in advice and "24 minutes" in advice
+    late = start.model_copy(deep=True)
+    late.at = DAY - 24 * 60 + 1
+    assert "travel for claim" not in intake.reminder(late, n)
+    _, obtained = db.run("reach", Command(kind="action", text="travel for claim 3 food"))
+    assert obtained.at == start.at + 9 * 60 and obtained.people[n].inventory["food"] == 3
+    assert not obtained.economy.eaten.get(n)
+    rev, used = db.run("reach", Command(kind="action", text="eat 3"))
+    assert used.at == start.at + 24 * 60 and used.economy.eaten[n] == 3
+    assert db.replay("reach") == rev

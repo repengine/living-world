@@ -6,7 +6,7 @@ import pytest
 
 from living_world.application.journal import Ledger
 from living_world.domain import accounts
-from living_world.domain.state import Command, Invalid, Task, World
+from living_world.domain.state import DAY, Command, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import clock, decisions, play, prices
 
@@ -117,3 +117,23 @@ def test_terms_and_witnesses_cannot_be_invented_by_the_order_parser() -> None:
             act(w, text)
         assert not w.at and not w.tasks
     assert not w.people["Jon"].directions
+
+
+def test_empty_stalls_change_a_visitors_next_trip_but_are_not_a_permanent_fact(tmp_path: Path) -> None:
+    w = fields()
+    market = "Greyhaven market"
+    accounts.consume(w, market, "parts", accounts.available(w, market, "parts"))
+    db = Ledger(tmp_path)
+    db.start("origin", w)
+    db.enter("origin", "stock", actor="Jon")
+    _, visit = db.run("stock", Command(kind="action", text="walk to Market"))
+    assert prices.sold_out(visit, "Jon", "parts")
+    assert "parts" in play.inquiry(visit, "prices").split("Sold out when observed")[1]
+    accounts.make(visit, market, "parts", 1)
+    assert not prices.sold_out(visit, "Jon", "parts")
+    rev, away = db.run("stock", Command(kind="action", text="walk to Fields"))
+    assert Ledger(tmp_path).replay("stock") == rev
+    accounts.make(away, market, "parts", 1)
+    assert prices.sold_out(away, "Jon", "parts") and not prices.sold_out(away, "Vera", "parts")
+    away.at = DAY
+    assert not prices.sold_out(away, "Jon", "parts")

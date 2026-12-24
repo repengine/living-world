@@ -3,6 +3,7 @@
 from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
 from . import (
+    access,
     contributions,
     dependents,
     directions,
@@ -22,6 +23,25 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if stop.review == "relief":
+        if not at_service(w, n, "market"):
+            w.emit(
+                n,
+                "relief unavailable",
+                "The meal table has moved.",
+                audience=[n],
+                causes=[visit.event, visit.decision],
+            )
+            return
+        record = access.book(w, n)
+        record.inquiry = w.emit(
+            n,
+            "relief visit",
+            f"{n} reached the stalls to look for relief.",
+            audience=[n],
+            causes=[visit.event, visit.decision],
+        )
+        return
     if stop.review == "household":
         contributions.consider(w, n, arrival=visit.event, submit=submit)
         return

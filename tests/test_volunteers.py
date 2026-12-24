@@ -154,9 +154,22 @@ def test_the_same_undertaking_can_require_a_purchase(n: str, k: str, item: str) 
     clock.advance(w, w.at + 60)
     assert w.people[n].inventory[item] == qty and not w.people[k].inventory.get(item)
     assert n not in w.appeals and a.attempts[k]
-    clock.advance(w, DAY)
     if item == "food":
-        assert w.economy.exposures[n].eaten == 2 and w.economy.exposures[n].missed == 1
+        clerk = w.economy.markets[w.towns[0]].delegate
+        closed = w.model_copy(deep=True)
+        closed.economy.donate[clerk] = False
+        for branch in w, closed:
+            clock.advance(branch, 22 * H)
+            assert branch.economy.eaten[n] == 2 and not branch.people[n].coins
+            clock.advance(branch, DAY)
+        assert closed.economy.exposures[n].eaten == 2 and closed.economy.exposures[n].missed == 1
+        used = w.economy.exposures[n]
+        assert used.eaten == 3 and not used.missed and used.access and used.access.donated == 1
+        assert used.access.inquiry and used.access.inquiry in [
+            e.number for e in w.events if e.kind == "relief visit" and e.actor == n
+        ]
+    else:
+        clock.advance(w, DAY)
     w.check()
 
 

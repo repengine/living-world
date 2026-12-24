@@ -338,6 +338,7 @@ class Access(Record):
     donated: int = 0
     public_stock: int = 0
     public_funds: int = 0
+    inquiry: int = 0
     requests: list[int] = []
     limits: list[str] = []
 

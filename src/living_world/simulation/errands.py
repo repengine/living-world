@@ -42,7 +42,7 @@ def options(
     w: World, n: str, item: str, amount: int, delivery: Delivery, *, value: int, protected: int = 0
 ) -> dict[str, Offer]:
     """Compare what the carrier could obtain, without reserving another person's stock."""
-    if not can_work(w, n):
+    if not can_work(w, n) or item != "water" and prices.sold_out(w, n, item):
         return {}
     opportunities: dict[str, Offer] = {}
     calendar = agenda.Agenda(w, n)

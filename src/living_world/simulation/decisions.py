@@ -261,6 +261,7 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             for item in sorted(topic.intersection(board.prices)) or ["food"]:
                 notes.append(
                     f"At {timestamp(board.at)} I saw {item} posted at {board.site} for {board.prices[item]} coins."
+                    + (" It was sold out." if item in board.empty else "")
                 )
         else:
             notes.append("I have not seen any posted prices here.")

@@ -5,8 +5,20 @@ from dataclasses import dataclass
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Release
-from ..domain.state import DAY, Invalid, Task, World
-from . import access, attendance, dining, exchange, households, mandates, needs, provision
+from ..domain.state import DAY, H, Invalid, Stop, Task, World
+from . import (
+    access,
+    attendance,
+    dining,
+    exchange,
+    households,
+    journeys,
+    mandates,
+    needs,
+    prices,
+    provision,
+    timing,
+)
 from .proposals import Submit
 from .relationships import react
 
@@ -271,6 +283,42 @@ def pickup(w: World, t: Task) -> None:
     w.economy.relief_line[town] = w.people[n].claim_order
 
 
+def approach(w: World, *, submit: Submit) -> None:
+    """Look for a meal if earlier remedies failed. No one here knows the terms at a distance."""
+    today = w.day * DAY
+    by = today + timing.LAST_MEAL - attendance.HANDOFF
+    if not today + timing.MEALS[-2] * H <= w.at < by:
+        return
+    for n in w.living():
+        if (
+            at_service(w, n, "market")
+            or not needs.need(w, n)
+            or not dining.ready(w, n, before=attendance.HANDOFF)
+            or w.people[n].age < 12
+            or needs.assisted(w, n)
+            or prices.sold_out(w, n, "food")
+        ):
+            continue
+        missing = needs.need(w, n) - dining.entitlement(w, n)
+        if missing <= 0:
+            continue
+        if any(s.item == "food" for s in attendance.expected(w, n).values()):
+            continue
+        p = w.people[n]
+        journeys.consider(
+            w,
+            n,
+            "seek relief",
+            [Stop(destination="market", review="relief", seeks="food")],
+            value=needs.meal_value(w, n, missing),
+            due=by,
+            household=True,
+            decision=p.last_appeal,
+            reason="I am still short of food for today.",
+            submit=submit,
+        )
+
+
 def rounds(w: World, names: list[str], *, submit: Submit) -> None:
     """Present claimants queue for remaining need. Only collection changes priority."""
     tables: dict[str, dict[str, int]] = {}
@@ -292,7 +340,17 @@ def rounds(w: World, names: list[str], *, submit: Submit) -> None:
         offers = households.divide(w, claims, total, w.economy.relief_line.get(town, 0))
         for n, units in offers.items():
             try:
-                submit(w, Task(actor=n, verb="claim", item="food", units=units, routine=True))
+                submit(
+                    w,
+                    Task(
+                        actor=n,
+                        verb="claim",
+                        item="food",
+                        units=units,
+                        routine=True,
+                        cause=access.book(w, n).inquiry,
+                    ),
+                )
             except Invalid as exc:
                 w.emit(n, "relief unavailable", str(exc), audience=[n])
         for n, short in claims.items():

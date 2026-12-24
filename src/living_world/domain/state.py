@@ -606,7 +606,7 @@ class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
     destination: str
-    review: Literal["", "work", "provisions", "household"] = ""
+    review: Literal["", "work", "provisions", "household", "relief"] = ""
     seeks: Need | None = None
     task: Task | None = None
     seconds: int = Field(default=0, ge=0)
@@ -759,7 +759,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 75
+    version: int = 76
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

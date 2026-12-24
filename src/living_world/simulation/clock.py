@@ -796,6 +796,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 if timing.LAST_SHOP < at % DAY < timing.LAST_MEAL:
                     relief.rounds(w, w.living(), submit=begin)
                 dining.seat(w, w.living(), submit=begin)
+                relief.approach(w, submit=begin)
             elif at % DAY // H in timing.DRINKS:
                 drinking.rounds(w, at % DAY == timing.DRINKS[0] * H, submit=begin)
         elif at == shift:

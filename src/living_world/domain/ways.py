@@ -89,6 +89,7 @@ class PriceList(Record):
     at: int = Field(ge=0)
     prices: dict[str, int]
     bids: dict[str, int]
+    empty: list[str] = []
 
 
 class Directions(Record):
