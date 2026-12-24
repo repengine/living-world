@@ -10,7 +10,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World, timestamp
 from living_world.settings.coast import opening
-from living_world.simulation import activities, arrivals, clock, custody, play, preservation
+from living_world.simulation import activities, arrivals, clock, custody, play, preservation, tenders
 
 N = "Bess"
 
@@ -84,7 +84,14 @@ def test_cargo_is_not_redated_on_departure_delay_or_delivery(held: bool) -> None
     other = w.towns[1]
     shop = other + " market"
     accounts.endow(w, N, 0, {"fish": 1})
+    # The first notice expires before this cargo leaves. A fresh offer
+    # actually reaches the loading desk while the first fish is still edible.
+    w.at = 3 * DAY
+    tenders.publish(w, other)
     w.at = 4 * DAY + 8 * H
+    tenders.receive(w)
+    [bid] = tenders.known(w, w.people[N].town)
+    assert bid.town == other and bid.sent == 3 * DAY and bid.expires > w.at + H
     accounts.endow(w, N, 0, {"fish": 2})
     complete_activity(w, N, "ship", "fish", other, 3)
     [lot] = e.freight
@@ -190,3 +197,17 @@ def test_a_failed_work_trip_returns_only_the_surviving_inputs_and_no_payment(tmp
     assert not done.economy.wages.get(n) and done.economy.spoiled["fish"] == 3
     assert db.replay("carry") == revision
     done.check()
+
+
+def test_edible_cargo_cannot_leave_under_an_expired_notice() -> None:
+    w = opening()
+    initial = tenders.current(w, w.towns[1])
+    assert initial
+    w.at = initial.expires
+    accounts.endow(w, N, 0, {"fish": 2})
+    dates = w.economy.dates[N]["fish"].copy()
+    assert min(dates) > w.day
+    with pytest.raises(Invalid, match="current authorized buyer"):
+        clock.begin(w, Task(actor=N, verb="ship", item="fish", target=w.towns[1], units=2))
+    assert w.economy.dates[N]["fish"] == dates and not w.economy.freight
+    w.check()
