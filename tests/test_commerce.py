@@ -349,3 +349,71 @@ def test_a_quiet_trade_period_does_not_erase_demand_during_a_longer_replacement_
     freight.post(w, TOWN, w.population()[TOWN])
     assert not m.issues and freight.surplus(w, TOWN, item) == 4
     w.check()
+
+
+def test_a_private_booking_at_the_harbor_affects_loading_but_not_the_trip_from_the_market() -> None:
+    base = opening(layout="districts")
+    clock.advance(base, DAY - 1)
+    base.people["Jon"].site = "Harbor"
+    assert base.people[N].site == "Market"
+    proposals = []
+    for reserved in (0, 10):
+        w = base.model_copy(deep=True)
+        if reserved:
+            clock.begin(w, Task(actor="Jon", verb="order", item="grain", units=reserved))
+            assert N not in w.events[-1].audience
+        clock.advance(w, DAY)
+        decision = next(
+            e for e in w.events if e.at >= DAY and e.actor == N and e.kind == "journey considered"
+        )
+        assert decision.choice == "go" and "72 units" in decision.text
+        task = w.tasks[N]
+        assert task.verb == shipping.CONSIGN and task.holds[SHOP] == {"boards": 2}
+        proposals.append((decision.text, task.tenders))
+        clock.advance(w, task.due)
+        assert w.tasks[N].item == "Harbor" and w.economy.loads[N].manifest == {"boards": 2}
+        clock.advance(w, w.tasks[N].due)
+        booking = w.tasks[N]
+        assert booking.verb == "dispatch" and w.people[N].site == "Harbor"
+        assert sum(lot.units for lot in booking.loads) == 72 - reserved
+        assert freight.load(w, TOWN + " outside") == 72
+        clock.advance(w, DAY + 3 * H)
+        sent = {lot.item: lot.units for lot in w.economy.freight if lot.agent == N}
+        if reserved:
+            assert sent == {"flour": 62}
+            assert any(
+                e.kind == "load delivered" and e.actor == N and e.changes == {"boards": 2}
+                for e in w.events
+            )
+        else:
+            assert sent == {"flour": 63, "parts": 7, "boards": 2}
+        assert N not in w.economy.loads and w.people[N].site == "Market"
+        w.check()
+    assert proposals[0] == proposals[1]
+
+
+def test_a_chair_can_leave_the_hall_with_authority_but_no_current_count_of_grain() -> None:
+    for gap in (0, 16):
+        w = opening(layout="districts")
+        n = w.civic.leaders[TOWN]
+        w.people[n].site = "Hall"
+        w.player = n
+        w.at = 4 * H
+        funds = w.treasury[TOWN]
+        accounts.consume(
+            w, SHOP, "grain", accounts.available(w, SHOP, "grain") - freight.grain_target(w, TOWN) + gap
+        )
+        clock.begin(w, Task(actor=n, verb="purchase", item="grain", travel_to=True))
+        [stop] = w.journeys[n].stops
+        assert stop.task and stop.task.tenders[0].units == 72
+        while n in w.tasks and w.tasks[n].verb == "move":
+            clock.advance(w, w.tasks[n].due)
+        assert w.people[n].site == "Harbor" and w.at > 4 * H and accounts.owned_coins(w, TOWN) == funds
+        if gap:
+            assert w.tasks[n].loads[0].units == gap and w.tasks[n].holds[TOWN] == {"coins": 6}
+            clock.advance(w, w.tasks[n].due)
+            assert freight.incoming(w, TOWN, "grain") == 16 and w.treasury[TOWN] == funds - 6
+        else:
+            assert n not in w.tasks and not freight.expected(w, TOWN, "grain")
+            assert w.events[-1].kind == "journey impeded"
+        w.check()

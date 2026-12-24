@@ -110,10 +110,14 @@ def load(w: World, route: str, day: int | None = None) -> int:
     )
 
 
+def capacity(w: World, town: str, route: str) -> int:
+    """The published limit, before bookings for a particular departure."""
+    return w.economy.land[town].capacity if route == "outside" else ROAD_CAPACITY
+
+
 def space(w: World, town: str, route: str, departure: int) -> int:
-    """Public unclaimed carrying capacity for that route on the day it will be used."""
-    capacity = w.economy.land[town].capacity if route == "outside" else ROAD_CAPACITY
-    return max(0, capacity - load(w, town + " " + route, departure))
+    """Unclaimed room on the carrier's books at the landing."""
+    return max(0, capacity(w, town, route) - load(w, town + " " + route, departure))
 
 
 def private_space(w: World, town: str) -> int:
@@ -234,9 +238,11 @@ def draw_grain(w: World, town: str, *, submit: Submit) -> None:
         )
         return
     buyer = town + " market"
-    if e.markets[town].last_loading == w.day or grain_target(w, town) <= e.stock[buyer][
-        "grain"
-    ] + market_supply(w, town, "grain"):
+    if e.markets[town].last_loading == w.day:
+        return
+    if at_service(w, n, "market") and grain_target(w, town) <= e.stock[buyer]["grain"] + market_supply(
+        w, town, "grain"
+    ):
         return
 
     try:
@@ -529,11 +535,11 @@ def surplus(w: World, town: str, item: str, *, carried: int = 0) -> int:
 
 def willing(w: World, town: str) -> bool:
     e = w.economy
-    n = e.markets[town].delegate
+    n = authorized(w, town)
     shop = town + " market"
     return (
-        n != w.player
-        and capable_adult(w, town, n)
+        bool(n)
+        and n != w.player
         and not closed(w, "outside", "grain")
         and e.cash[shop] > w.civic.toll.get(town, 0)
         and e.stock[shop]["grain"] + market_supply(w, town, "grain") < grain_target(w, town)

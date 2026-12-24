@@ -16,6 +16,7 @@ from .freight import (
     STAPLES,
     active,
     assess,
+    capacity,
     closed,
     customary,
     expected,
@@ -207,15 +208,18 @@ def grain_request(w: World, t: Task, *, loading: bool) -> Consignment:
     authority(w, t)
     payer = town if t.verb == "purchase" else shop
     toll = 0 if payer == town else w.civic.toll.get(town, 0)
-    pending = (
-        expected(w, town, "grain") if loading else assess(w, shop, "grain", observer=t.actor).pending
-    )
-    amount = min(
-        grain_target(w, town) - w.economy.stock[shop]["grain"] - pending,
-        3 * (cash(w, payer) - toll),
-        w.economy.land[town].capacity,
-        w.people[t.actor].labor * ROAD_CAPACITY,
-    )
+    # A motion can authorize an attempt without conveying the stock count.
+    # At the landing the order can only shrink within the limit taken along.
+    amount = min(capacity(w, town, "outside"), w.people[t.actor].labor * ROAD_CAPACITY)
+    if loading or at_service(w, t.actor, "market"):
+        pending = (
+            expected(w, town, "grain")
+            if loading
+            else assess(w, shop, "grain", observer=t.actor).pending
+        )
+        amount = min(amount, grain_target(w, town) - w.economy.stock[shop]["grain"] - pending)
+    if loading or at_service(w, t.actor, "council" if payer == town else "market"):
+        amount = min(amount, 3 * (cash(w, payer) - toll))
     if loading:
         if t.tenders:
             earlier = t.tenders[0]
@@ -387,6 +391,9 @@ def room(w: World, t: Task, route: str, chosen: list[Consignment], limit: int) -
     maximum = min(limit, w.people[t.actor].labor * ROAD_CAPACITY - total)
     if maximum <= 0:
         return 0
+    if not at_service(w, t.actor, "landing"):
+        # At the shop only the published capacity and one's own proposed cargo are known.
+        return min(maximum, max(0, capacity(w, t.town, route) - same))
     # Work backwards across midnights. A shorter load can change the departure day.
     while maximum > 0:
         hours = (total + maximum + ROAD_CAPACITY - 1) // ROAD_CAPACITY
