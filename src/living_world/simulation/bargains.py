@@ -66,16 +66,8 @@ def limit(w: World, sale: Posting, request: Posting, item: str) -> Limit | None:
         and reply.units <= proposed.units
     ):
         return None
-    left = reply.units - market.filled.get(reply.source, 0)
+    left = reply.units - sum(market.filled.get(reply.source, {}).values())
     return Limit(min(units, left), answer.receipt, reply.source, reply.price) if left > 0 else None
-
-
-def _send(w: World, author: Posting, recipient: str, revision: Revision) -> None:
-    packet = Circular(
-        terms=author.model_copy(deep=True), destination=recipient, revision=revision, due=w.at + DAY
-    )
-    w.economy.markets[author.town].correspondence.append(packet)
-    w.economy.circulars.append(packet.model_copy(deep=True))
 
 
 def _check(w: World, author: Posting, expires: int) -> None:
@@ -130,7 +122,7 @@ def _counter(
         audience=[sale.author],
         counterparty=request.author,
     )
-    _send(
+    tenders.send(
         w,
         sale,
         request.town,
@@ -194,7 +186,7 @@ def _respond(w: World, request: Posting, letter: Circular, units: int, decision:
         audience=[who],
         counterparty=letter.terms.author,
     )
-    _send(
+    tenders.send(
         w,
         request,
         letter.terms.town,
@@ -299,6 +291,9 @@ def register(w: World, town: str) -> list[str]:
     for message in w.economy.markets[town].correspondence:
         line = message.revision
         if not line or message.expires <= w.at:
+            continue
+        if line.reply == "statement":
+            notes.append(f"Closing statement from {message.terms.town}. " + line.account())
             continue
         status = {
             "withdraw": "withdrew",

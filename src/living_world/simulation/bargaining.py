@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from ..domain.accounts import cash, inventory
-from ..domain.resources import Circular, Posting
+from ..domain.resources import Circular, Posting, TradeReview
 from ..domain.state import DAY, Task, World
 from . import bargains, directions, equipment, freight, recipes, tenders
 from .proposals import Submit
@@ -131,26 +131,70 @@ def _answer(w: World, own: Posting, message: Circular, *, submit: Submit) -> int
     return decision
 
 
-def letters(w: World, own: Posting, *, submit: Submit) -> tuple[int, ...]:
-    """A new assignment or a superseded posting cannot answer on the predecessor's behalf."""
-    town, n = own.town, own.author
+def _statement(w: World, n: str, message: Circular, trade: TradeReview) -> int:
+    """Check for an unfilled need on a different route. No assumption of remote stock."""
+    terms = message.revision
+    assert terms
+    town, item = w.people[n].town, terms.item
+    shop = town + " market"
     market = w.economy.markets[town]
-    receipts: list[int] = []
+    stock = inventory(w, shop).get(item, 0)
+    wanted = market.needs.get(item, 0) - stock - freight.expected(w, town, item)
+    short = max(0, min(terms.units - sum(terms.releases.values()), wanted))
+    coins = cash(w, shop) - sum(w.economy.arrears.get(shop, {}).values()) - w.civic.toll.get(town, 0)
+    regular = freight.routine_import(w, town, item) if trade.regular else 0
+    qty = min(max(short, regular), w.economy.land[town].capacity)
+    while qty and freight.import_price(item, qty) > coins:
+        qty -= 1
+    action = f"close the order for {item}"
+    reason = "The order or the present need is covered."
+    if short:
+        action = f"postpone replacing {item}"
+        if (
+            freight.closed(w, "outside", item)
+            or item not in freight.STAPLES
+            or not w.economy.land[town].capacity
+        ):
+            reason = "The outside route is unavailable."
+        elif not qty:
+            reason = "I cannot pay for the lot and meet wage claims."
+        else:
+            action = f"try another supplier for {qty} {item}"
+            reason = f"The outside quote is {freight.import_price(item, qty)} coins before toll. I will check at the landing."
+            trade.replacements[message.receipt] = qty
+    return choice(
+        w,
+        n,
+        action,
+        terms.account() + f" We have {stock} here. Our regular request is for {regular}. {reason}",
+        [message.receipt],
+        other=message.terms.author,
+    )
+
+
+def letters(w: World, town: str, trade: TradeReview, *, submit: Submit) -> None:
+    """A new assignment or a superseded posting cannot answer on the predecessor's behalf."""
+    market = w.economy.markets[town]
+    own = tenders.current(w, town)
+    n = market.delegate
     for message in pending(w, town):
         terms = message.revision
         assert terms
-        if n != w.player and message in bargains.outstanding(w, town) and w.at + DAY < message.expires:
+        if n == w.player:
+            continue
+        if terms.reply == "statement":
+            review = _statement(w, n, message, trade)
+        elif own and message in bargains.outstanding(w, town) and w.at + DAY < message.expires:
             review = _answer(w, own, message, submit=submit)
         else:
             legal = (
-                terms.reply == "accept"
+                own is not None
+                and terms.reply == "accept"
                 and terms.sale == own.source
                 and not freight.closed(w, "road", terms.item)
             )
             if legal:
-                receipts.append(message.receipt)
-            if n == w.player:
-                continue
+                trade.approvals.append(message.receipt)
             review = choice(
                 w,
                 n,
@@ -161,11 +205,10 @@ def letters(w: World, own: Posting, *, submit: Submit) -> tuple[int, ...]:
                     if legal
                     else "No current authorization to dispatch has reached me in time."
                 ),
-                [message.receipt, own.source],
+                [message.receipt, own.source if own else market.mandate_source],
                 other=message.terms.author,
             )
         market.considered[message.receipt] = review
-    return tuple(receipts)
 
 
 def sales(w: World, own: Posting, *, submit: Submit) -> int:
@@ -217,6 +260,11 @@ def sales(w: World, own: Posting, *, submit: Submit) -> int:
                 )
             elif offer:
                 sources.append(selected)
+    return combine(w, n, sources)
+
+
+def combine(w: World, n: str, sources: list[int]) -> int:
+    sources = [x for x in sources if x]
     if len(sources) > 1:
         return w.emit(
             n, "orders selected", f"{n} considered the combined load.", causes=sources, audience=[]

@@ -235,7 +235,7 @@ class Revision(Record):
     """An answer to one line of a particular pair of signed postings."""
 
     item: str
-    reply: Quotation
+    reply: Quotation | Literal["statement"]
     request: NonNegativeInt
     sale: NonNegativeInt
     units: PositiveInt
@@ -245,6 +245,12 @@ class Revision(Record):
     source: PositiveInt
     answers: NonNegativeInt = 0
     tariff: NonNegativeInt = 0
+    releases: dict[PositiveInt, PositiveInt] = {}
+
+    def account(self) -> str:
+        sent = sum(self.releases.values())
+        charge = sent * self.price + len(self.releases) * self.tariff
+        return f"{sent} of {self.units} {self.item} dispatched for {charge} coins including toll. {self.units - sent} unfilled."
 
 
 class Circular(Record):
@@ -272,7 +278,7 @@ class Market(Record):
     news: dict[str, Circular] = {}
     correspondence: list[Circular] = []
     considered: dict[int, int] = {}
-    filled: dict[int, int] = {}
+    filled: dict[PositiveInt, dict[PositiveInt, PositiveInt]] = {}
     production: list[ProductionEntry] = []
     issues: dict[int, dict[str, int]] = {}
     carts: dict[str, int] = {}
@@ -282,6 +288,7 @@ class Market(Record):
     mandate_author: str = ""
     standing_loads: int = 0
     last_loading: int = -1
+    trading_day: int = -1
     mandate_source: int = 0
     prices: dict[str, int] = {}
     unmet: dict[str, int] = {}
@@ -297,6 +304,14 @@ class Market(Record):
     casualties: int = 0
     fallback: dict[str, int] = {}
     last: dict[str, int] = {}
+
+
+class TradeReview(Record):
+    """Scope of today's trading visit. Individual letters cannot authorize unrelated work."""
+
+    regular: bool
+    approvals: list[PositiveInt] = []
+    replacements: dict[PositiveInt, PositiveInt] = {}
 
 
 class Consignment(Record):

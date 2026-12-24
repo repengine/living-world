@@ -227,3 +227,75 @@ def test_merchant_can_quote_on_their_own_branch_without_committing_another_purse
     assert after.economy.cash == w.economy.cash
     assert not db.load("source")[1].economy.markets[T].correspondence
     assert db.replay("quote") == rev
+
+
+def late_acknowledgment() -> World:
+    """A reply is in the mail. No regular trading round is due on delivery day."""
+    w = posted()
+    w.at = 3 * H
+    for town in w.towns:
+        tenders.publish(w, town)
+    w.at = DAY + 3 * H
+    tenders.receive(w)
+    clock.begin(
+        w,
+        Task(
+            actor="Mira",
+            verb="quote",
+            target=OTHER,
+            item="parts",
+            units=5,
+            limit=3,
+            quotation="counter",
+        ),
+    )
+    w.at = 2 * DAY + 3 * H
+    tenders.receive(w)
+    clock.begin(w, Task(actor="Odo", verb="quote", target=T, item="parts", units=5, quotation="accept"))
+    w.at = 3 * DAY + 2 * H
+    return w
+
+
+def test_a_midday_approval_waits_for_the_sellers_attention_before_loading() -> None:
+    w = late_acknowledgment()
+    free = w.at + 2 * H
+    clock.begin(w, Task(actor="Mira", verb="rest", units=2))
+    clock.advance(w, free - H)
+    m = w.economy.markets[T]
+    arrived = next(x for x in m.correspondence if x.receipt)
+    assert arrived.receipt and arrived.receipt not in m.considered
+    assert not w.economy.freight and w.tasks["Mira"].verb == "rest"
+    clock.advance(w, free)
+    booking = w.tasks["Mira"]
+    assert booking.verb == "dispatch" and booking.decision == m.considered[arrived.receipt]
+    assert booking.holds[B] == {"coins": 15} and booking.due == free + H
+    clock.advance(w, booking.due)
+    [consignment] = w.economy.freight
+    assert m.filled == {arrived.source: {consignment.source: 5}}
+    with pytest.raises(Invalid, match="Invalid use"):
+        m.filled[arrived.source][consignment.source] = 6
+        w.check()
+    m.filled[arrived.source][consignment.source] = 5
+    deadline = 4 * DAY + 3 * H
+    clock.advance(w, deadline - 1)
+    assert not any(e.kind == "trade statement" for e in w.events)
+    clock.advance(w, deadline + 1)
+    [statement] = [e for e in w.events if e.kind == "trade statement"]
+    assert statement.at == deadline and consignment.source in statement.causes
+    assert not m.filled
+    w.check()
+
+
+def test_the_buyer_learns_nothing_about_a_sellers_private_interruption_from_the_register() -> None:
+    w = late_acknowledgment()
+    w.civic.toll[T] = 2
+    clock.advance(w, 4 * DAY + 3 * H)
+    assert not w.economy.markets[T].filled
+    assert not any(e.kind == "dispatch" and e.movement and e.movement.item == "parts" for e in w.events)
+    assert not any("statement" in note for note in bargains.register(w, OTHER))
+    clock.advance(w, 5 * DAY + 3 * H)
+    [account] = [s for s in play._market(w, "Odo") if "Closing statement" in s]
+    assert "0 of 5 parts" in account and "0 coins" in account and "5 unfilled" in account
+    assert "changed" not in account and "Mira" not in account
+    assert not any("Closing statement" in s for s in play._market(w, "Harri"))
+    w.check()

@@ -20,6 +20,7 @@ from .freight import (
     grain_target,
     import_price,
     promised,
+    routine_import,
     space,
     surplus,
 )
@@ -274,14 +275,14 @@ def finish(w: World, t: Task) -> None:
             assert issuer and request
             issuer.surplus[q.item] -= q.units
             request.demand[q.item] -= q.units
-            if q.amendment:
-                used = w.economy.markets[t.town].filled
-                used[q.amendment] = used.get(q.amendment, 0) + q.units
-        _depart(w, t, q)
+        dispatched = _depart(w, t, q)
+        if q.amendment:
+            market = w.economy.markets[t.town]
+            market.filled.setdefault(q.amendment, {})[dispatched] = q.units
     w.people[t.actor].labor -= t.effort - t.charged
 
 
-def _depart(w: World, t: Task, q: Consignment) -> None:
+def _depart(w: World, t: Task, q: Consignment) -> int:
     agent, town, order = t.actor, t.town, t.agreement
     seller, buyer, payer, item, units, price, tariff = (
         q.seller,
@@ -365,6 +366,7 @@ def _depart(w: World, t: Task, q: Consignment) -> None:
             source=source,
         )
     )
+    return source
 
 
 def room(w: World, t: Task, route: str, chosen: list[Consignment], limit: int) -> int:
@@ -405,7 +407,6 @@ def propose(w: World, t: Task) -> None:
     t.proof = str(seller.mandate_source)
     authority(w, t)
     shop = town + " market"
-    stocks = e.stock[shop]
     cart = transport.cart(w, town, ROAD_CAPACITY * w.people[n].labor, partial=True)
     carrying = (
         seller.carts.get(cart, PACK)
@@ -450,21 +451,47 @@ def propose(w: World, t: Task) -> None:
             if source == shop:
                 carrying -= qty
 
+    limited = bool(t.trade and not t.trade.regular)
+    replaced: set[str] = set()
+    if t.trade:
+        for message in seller.correspondence:
+            statement = message.revision
+            quantity = t.trade.replacements.get(message.receipt)
+            if (
+                not quantity
+                or not statement
+                or statement.reply != "statement"
+                or message.expires <= w.at
+            ):
+                continue
+            if (
+                statement.item in replaced
+                or statement.item not in STAPLES
+                or message.receipt not in seller.considered
+            ):
+                continue
+            replaced.add(statement.item)
+            propose_lot(
+                "outside",
+                shop,
+                statement.item,
+                quantity,
+                agreed=bargains.Limit(quantity, message.receipt),
+            )
     if terms := tenders.current(w, town):
         for note in tenders.known(w, town):
             for item in note.demand:
                 if agreement := bargains.limit(w, terms, note, item):
-                    if t.receipts and agreement.receipt not in t.receipts:
+                    if limited and t.trade and agreement.receipt not in t.trade.approvals:
                         continue
                     propose_lot(shop, note.town + " market", item, agreement.units, note, agreement)
 
-    if t.receipts:
+    if limited:
         t.tenders = chosen
         return
-    for item, reserve in STAPLES.items():
-        supply = stocks[item] + expected(w, town, item)
-        if supply < reserve * 2 // 3 and (cash(w, shop) > 180 or not stocks[item]):
-            propose_lot("outside", shop, item, reserve - supply)
+    for item in STAPLES:
+        if item not in replaced:
+            propose_lot("outside", shop, item, routine_import(w, town, item))
     for item in BIDS:
         propose_lot(shop, "outside", item, e.demand.get(item, 0) - promised(w, "outside", item))
     t.tenders = chosen

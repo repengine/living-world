@@ -1,7 +1,7 @@
 """Signed market terms, the exchange courier and the copy available at each counter."""
 
 from ..domain.presence import at_service, capable_adult
-from ..domain.resources import Circular, Posting
+from ..domain.resources import Circular, Market, Posting, Revision
 from ..domain.state import DAY, Invalid, World
 from . import freight
 
@@ -76,10 +76,84 @@ def publish(w: World, town: str, *, founding: bool = False) -> None:
             )
 
 
-def receive(w: World) -> None:
+def send(w: World, author: Posting, recipient: str, revision: Revision) -> None:
+    packet = Circular(
+        terms=author.model_copy(deep=True), destination=recipient, revision=revision, due=w.at + DAY
+    )
+    w.economy.markets[author.town].correspondence.append(packet)
+    w.economy.circulars.append(packet.model_copy(deep=True))
+
+
+def boundary(w: World) -> int:
+    """Nightly clearance, each delivery, and any earlier closing of an agreed sale."""
+    return min(
+        [
+            (w.day + 1) * DAY,
+            *(letter.due for letter in w.economy.circulars if letter.due > w.at),
+            *(
+                letter.expires
+                for m in w.economy.markets.values()
+                for letter in m.correspondence
+                if letter.expires > w.at
+                and letter.receipt
+                and letter.revision
+                and letter.revision.reply == "accept"
+            ),
+        ]
+    )
+
+
+def _close(w: World, market: Market) -> None:
+    """Return a register extract. This reports dispatch, never delivery or its private cause."""
+    for approval in tuple(market.correspondence):
+        terms = approval.revision
+        if not approval.receipt or approval.expires > w.at or not terms or terms.reply != "accept":
+            continue
+        offer = next((x for x in market.correspondence if x.source == terms.answers), None)
+        if not offer or offer.terms.source != terms.sale:
+            raise Invalid("Accepted rates require the matching counteroffer.")
+        town = offer.terms.town
+        releases = market.filled.get(terms.source, {})
+        expires = w.at + freight.TRADE_PERIOD * DAY
+        source = w.emit(
+            "",
+            "trade statement",
+            f"{town} closed the order. {sum(releases.values())} of {terms.units} {terms.item} dispatched.",
+            town=town,
+            site=w.services[town]["market"],
+            channel="notice",
+            audience=[],
+            changes={"agreed": terms.units, "dispatched": sum(releases.values())},
+            causes=[approval.receipt, *releases],
+            until=expires,
+        )
+        send(
+            w,
+            offer.terms,
+            approval.terms.town,
+            Revision(
+                item=terms.item,
+                reply="statement",
+                request=terms.request,
+                sale=terms.sale,
+                units=terms.units,
+                price=terms.price,
+                tariff=terms.tariff,
+                releases=releases,
+                answers=terms.source,
+                sent=w.at,
+                expires=expires,
+                source=source,
+            ),
+        )
+
+
+def receive(w: World) -> list[str]:
     """A market receives the dated terms even if nobody is available to read them."""
     e = w.economy
+    wake: set[str] = set()
     for market in e.markets.values():
+        _close(w, market)
         market.correspondence = [letter for letter in market.correspondence if letter.expires > w.at]
         market.considered = {
             note.receipt: market.considered[note.receipt]
@@ -124,9 +198,11 @@ def receive(w: World) -> None:
             )
             if packet.revision:
                 e.markets[packet.destination].correspondence.append(packet)
+                wake.add(packet.destination)
             else:
                 desk[note.town] = packet
     e.circulars = pending
+    return sorted(wake)
 
 
 def current(w: World, town: str) -> Posting | None:

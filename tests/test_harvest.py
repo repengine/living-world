@@ -8,17 +8,19 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, Event, H, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, production
+from living_world.simulation import bargains, clock, production, tenders
 
 T = "Greyhaven"
 SHOP = T + " market"
 OTHER = "Alderwick market"
 
 
-def autumn(*, interrupted: bool = True, cookware: bool = True, flour: int = 612) -> World:
+def autumn(
+    *, interrupted: bool = True, cookware: bool = True, flour: int = 612, closure: int = 12
+) -> World:
     w = opening(day=272)
     e = w.economy
-    clock.block(w, "outside", 12)
+    clock.block(w, "outside", closure)
     if interrupted:
         clock.block(w, "harvest", 1)
     plot = e.fields["Jon plot"]
@@ -182,3 +184,67 @@ def test_purchase_does_not_compel_a_smith_to_ignore_the_food_shortage() -> None:
     assert any(e.kind == "work decision" and "gather" in e.text for e in choices)
     assert any(e.kind == "work" and e.changes.get("food", 0) > 0 for e in choices)
     assert not any(e.kind == "work" and e.changes.get("parts") for e in choices)
+
+
+@pytest.mark.parametrize("initial, released", [(540, 0), (600, 34), (612, 36)])
+def test_a_late_statement_can_prompt_a_separate_order_only_for_the_missing_amount(
+    initial: int, released: int
+) -> None:
+    w = autumn(flour=initial, closure=10)
+    clock.block(w, "grain", 12)
+    clock.advance(w, 280 * DAY + 3 * H)
+    accepted = find(w, "trade acceptance", "flour")
+    statement = find(w, "trade statement", "flour")
+    assert accepted.changes["units"] == 36
+    assert statement.at == 280 * DAY and statement.changes == {"dispatched": released, "agreed": 36}
+    shipments = [e for e in w.events if e.kind == "dispatch" and "flour" in e.text]
+    assert sum(e.changes["units"] for e in shipments) == released
+    assert sum(e.changes["price"] for e in shipments) == released * 2
+    assert all(x.number in statement.causes for x in shipments)
+    assert not statement.audience
+    # The road closes after dispatch. The closing letter has a life of its own.
+    clock.block(w, "road", 2)
+    clock.advance(w, 282 * DAY - 1)
+    assert not any("Closing statement" in s for s in bargains.register(w, T))
+    assert not any(e.kind == "trade circular" and statement.number in e.causes for e in w.events)
+    offset = len(w.events)
+    restored = World.model_validate_json(w.model_dump_json())
+    assert not restored.events
+    clock.advance(w, 282 * DAY)
+    receipt = next(e for e in w.events if e.kind == "trade circular" and statement.number in e.causes)
+    assert receipt.at == w.at
+    assert any(f"{released} of 36 flour" in s for s in bargains.register(w, T))
+    notice = next(e for e in w.events if e.kind == "trade decision" and receipt.number in e.causes)
+    assert notice.actor == "Mira" and not notice.audience
+    assert not any(x.sender == "outside" for x in w.economy.freight)
+    if released < 36:
+        order = w.tasks["Mira"]
+        assert order.verb == "dispatch" and order.decision == notice.number and order.due == w.at + H
+        assert order.holds["outside"] == {"flour": 36 - released}
+    clock.advance(w, 282 * DAY + H)
+    clock.advance(restored, w.at)
+    assert restored.model_dump() == w.model_dump()
+    assert restored.events == w.events[offset:] and restored.cause == w.cause == 0
+    tenders.receive(w)
+    assert find(w, "trade statement", "flour") == statement
+    actual = [x for x in w.economy.freight if x.sender == "outside" and x.buyer == SHOP]
+    if released == 36:
+        assert not actual and "close the order" in notice.text
+    else:
+        [lot] = actual
+        assert lot.units == 36 - released and lot.item == "flour" and lot.paid > 0
+        event = next(e for e in w.events if e.number == lot.source)
+        assert receipt.number in event.causes and event.at == receipt.at + H
+    w.check()
+
+
+def test_a_smaller_replacement_does_not_suppress_an_ordinary_restocking_request() -> None:
+    w = autumn(flour=600, closure=9)
+    clock.block(w, "grain", 12)
+    clock.advance(w, 281 * DAY + 6 * H)
+    assert find(w, "trade statement", "flour").changes["dispatched"] == 34
+    [lot] = [
+        x for x in w.economy.freight if x.sender == "outside" and x.buyer == SHOP and x.item == "flour"
+    ]
+    assert lot.units == w.economy.land[T].capacity == 72
+    w.check()

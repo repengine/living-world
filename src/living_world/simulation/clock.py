@@ -698,6 +698,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         )
         c = w.civic
         debt_times = exchange.due_events(w)
+        exchange_at = tenders.boundary(w)
         at = min(
             [
                 until,
@@ -716,7 +717,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *debt_times,
                 *(a.next_attendance() for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
-                *(packet.due for packet in w.economy.circulars if packet.due > w.at),
+                exchange_at,
                 *(min(a.expiry, a.reconsider) for a in c.applications.values()),
                 *(o.due for o in c.hearings),
                 *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
@@ -746,8 +747,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                     _arrival(w, n)
         if at == midnight or any(lot.due == at for lot in w.economy.freight):
             arrivals.receive(w)
-        if at == midnight or any(packet.due <= at for packet in w.economy.circulars):
-            tenders.receive(w)
+        mail = tenders.receive(w) if at == exchange_at else []
         rounds = sorted(
             (t for t in w.tasks.values() if t.due == at and t.verb == "fetch"),
             key=lambda trip: (trip.town, min(trip.clients.values()), w.people[trip.actor].claim_order),
@@ -800,6 +800,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             conflict.combat(w, c.army, submit=begin)
         if w.revisit:
             appointments.reconsider(w, ask, submit=begin)
+        if at != midnight:
+            for town in mail:
+                commerce.read_mail(w, town, ask, submit=begin)
         if at == midnight:
             _day(w, ask)
             survival.marker(w)

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from ..domain.accounts import cash
 from ..domain.presence import at_service, capable_adult
+from ..domain.resources import TradeReview
 from ..domain.state import DAY, H, Invalid, Task, World
 from . import custody
 from .proposals import Submit
@@ -232,8 +234,19 @@ def import_price(item: str, qty: int) -> int:
     return max(1, (qty * BASE[item] + 2) // 3)
 
 
+def routine_import(w: World, town: str, item: str) -> int:
+    """Ordinary restocking mandate. A second reason for buying the same input shares the gap."""
+    shop = town + " market"
+    reserve = STAPLES.get(item, 0)
+    held = w.economy.stock[shop].get(item, 0)
+    supply = held + expected(w, town, item)
+    if supply < reserve * 2 // 3 and (cash(w, shop) > 180 or not held):
+        return reserve - supply
+    return 0
+
+
 def orders(
-    w: World, town: str, *, submit: Submit, receipts: tuple[int, ...] = (), decision: int = 0
+    w: World, town: str, *, submit: Submit, trade: TradeReview | None = None, decision: int = 0
 ) -> None:
 
     n = authorized(w, town)
@@ -247,12 +260,12 @@ def orders(
                 verb="dispatch",
                 routine=True,
                 cause=w.economy.markets[town].mandate_source,
-                receipts=list(receipts),
+                trade=trade,
                 decision=decision,
             ),
         )
     except Invalid as exc:
-        w.emit(n, "unfilled order", str(exc), audience=[n])
+        w.emit(n, "unfilled order", str(exc), audience=[n], causes=[decision])
 
 
 def active(w: World, town: str) -> bool:

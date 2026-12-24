@@ -32,6 +32,7 @@ from .resources import (
     Release,
     Settlement,
     StockDates,
+    TradeReview,
     WaterClaim,
 )
 from .ties import Identity, Pickup, Society
@@ -346,7 +347,7 @@ class Task(Record):
     move: Move | None = None
     reserved_dates: StockDates = {}
     quotation: Quotation | None = None
-    receipts: list[int] = []
+    trade: TradeReview | None = None
     tenders: list[Consignment] = []
     loads: list[Consignment] = []
     parcel: Parcel | None = None
@@ -788,7 +789,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 92
+    version: int = 93
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

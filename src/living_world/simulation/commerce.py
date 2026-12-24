@@ -1,6 +1,7 @@
 """A merchant can take dated tenders, and sometimes actual goods, to the landing."""
 
 from ..domain.presence import at_service, capable_adult
+from ..domain.resources import TradeReview
 from ..domain.state import DAY, Invalid, Stop, Task, World
 from . import (
     attendance,
@@ -83,6 +84,7 @@ def review(
     grain = freight.standing(w, town)
     regular = (
         freight.mandated(w, town)
+        and m.trading_day != w.day
         and w.day % freight.TRADE_PERIOD in {0, 1}
         and freight.trading_routes(w, town)
     )
@@ -117,6 +119,7 @@ def review(
             w.cause = previous
     if regular and w.day % freight.TRADE_PERIOD == 0:
         tenders.publish(w, town)
+        m.trading_day = w.day
     freight.draw_grain(w, town, submit=submit)
     trading = regular and w.day % freight.TRADE_PERIOD == 1
     if not trading and not mail:
@@ -124,17 +127,23 @@ def review(
     if n in w.tasks:
         visits.defer(w, n, "trade")
         return
-    new: tuple[int, ...] = ()
-    decision = 0
-    if posting := tenders.current(w, town):
-        if mail:
-            new = bargaining.letters(w, posting, submit=submit)
-        if trading:
-            decision = bargaining.sales(w, posting, submit=submit)
-        elif new:
-            decision = m.considered[new[0]]
-    if trading or new:
-        freight.orders(w, town, submit=submit, receipts=() if trading else new, decision=decision)
+    trade = TradeReview(regular=trading)
+    if mail:
+        bargaining.letters(w, town, trade, submit=submit)
+    choices = [m.considered[source] for source in [*trade.approvals, *trade.replacements]]
+    if trading:
+        m.trading_day = w.day
+        if posting := tenders.current(w, town):
+            choices.append(bargaining.sales(w, posting, submit=submit))
+    if trading or choices:
+        decision = bargaining.combine(w, n, choices)
+        freight.orders(w, town, submit=submit, trade=trade, decision=decision)
+
+
+def read_mail(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
+    """A delivery can arrive between rounds. An occupied person may miss the deadline."""
+    if w.economy.markets[town].delegate != w.player and bargaining.pending(w, town):
+        review(w, town, ask=ask, submit=submit)
 
 
 def _visit(w: World, n: str, source: int, ask: Ask, *, submit: Submit) -> None:

@@ -447,13 +447,22 @@ def check_markets(w: World) -> None:
         revision = packet.revision
         if revision and (
             not packet.terms.sent <= revision.sent <= w.at
-            or revision.expires > packet.terms.expires
+            or revision.reply != "statement"
+            and revision.expires > packet.terms.expires
             or not max(revision.request, revision.sale, revision.answers) < revision.source <= w.serial
-            or (revision.reply in ("decline", "accept")) != bool(revision.answers)
+            or (revision.reply in ("decline", "accept", "statement")) != bool(revision.answers)
+            or revision.reply != "statement"
+            and revision.releases
+            or revision.units < sum(revision.releases.values())
+            or any(
+                not revision.answers < x < revision.source or qty <= 0
+                for x, qty in revision.releases.items()
+            )
             or not revision.item
             or revision.units <= 0
             or revision.price <= 0
-            or packet.terms.source != (revision.request if revision.answers else revision.sale)
+            or packet.terms.source
+            != (revision.request if revision.reply in ("decline", "accept") else revision.sale)
         ):
             raise Invalid("Invalid reply to market posting.")
 
@@ -475,7 +484,13 @@ def check_markets(w: World) -> None:
                     permitted[report.source] = report.revision.units
             elif report.terms.town != town or report.receipt or not report.revision:
                 raise Invalid("Invalid market letter.")
-        if any(not 0 < used <= permitted.get(key, 0) for key, used in market.filled.items()):
+        if any(
+            not 0 < sum(used.values()) <= permitted.get(key, 0)
+            or any(not key < x <= w.serial or qty <= 0 for x, qty in used.items())
+            for key, used in market.filled.items()
+        ) or len({x for used in market.filled.values() for x in used}) != sum(
+            len(used) for used in market.filled.values()
+        ):
             raise Invalid("Invalid use of a revised order.")
     for packet in w.economy.circulars:
         check_letter(packet)
