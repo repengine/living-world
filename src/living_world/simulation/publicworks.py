@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain.accounts import available, consume, transfer
-from ..domain.presence import at_service, present
+from ..domain.presence import at_service, capable_adult, present
 from ..domain.state import DAY, H, Invalid, Task, WorkOrder, World
 from . import freight, payroll, water
 from .decisions import Ask, weigh
@@ -35,7 +35,7 @@ def upkeep(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     """Discretionary spending requires a known defect and a present officeholder."""
     issuer = w.civic.leaders.get(town, "")
     if (
-        not freight.present(w, town, issuer)
+        not capable_adult(w, town, issuer)
         or issuer == w.player
         or issuer in w.tasks
         or not at_service(w, issuer, "council")
@@ -85,7 +85,7 @@ def commission(
     if (
         not 0 < mandate <= w.serial
         or w.civic.leaders.get(town) != issuer
-        or not freight.present(w, town, issuer)
+        or not capable_adult(w, town, issuer)
         or not at_service(w, issuer, "council")
     ):
         return "A serving chair must authorize the work."

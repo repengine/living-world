@@ -15,7 +15,7 @@ from living_world.application.journal import Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
-from living_world.domain.presence import at_home, at_service, together
+from living_world.domain.presence import at_home, at_service, capable_adult, together
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
 from living_world.research.evidence import execution as execution
 from living_world.research.interventions import readiness
@@ -219,7 +219,7 @@ def register(
                 )
             if c.source and c.resident not in witnessed[c.source]:
                 reason = "unwitnessed"
-            elif not freight.present(world, c.town, c.resident):
+            elif not capable_adult(world, c.town, c.resident):
                 reason = "unavailable adult"
             elif c.resident in world.tasks:
                 reason = "occupied"

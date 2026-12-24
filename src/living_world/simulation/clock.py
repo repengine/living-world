@@ -19,6 +19,7 @@ from . import (
     errands,
     exchange,
     freight,
+    geography,
     journeys,
     kin,
     livelihoods,
@@ -195,7 +196,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         if t.verb in {carriage.ISSUE, carriage.RETURN}:
             carriage.deliver(w, t)
             return None
-        if t.verb in freight.OPERATIONS:
+        if t.verb in geography.CONSIGNMENTS:
             freight.finish(w, t)
             return None
         if t.verb in procurement.ORDERS:
@@ -207,7 +208,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         if t.verb in {"buy", "sell"}:
             exchange.trade(w, t)
             return None
-        if t.verb in exchange.PARTIES:
+        if t.verb in geography.EXCHANGES:
             exchange.complete(w, t)
             return None
         if t.verb == "employment":
@@ -309,26 +310,19 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
             raise Invalid("A crossing with others needs an agreed journey.")
         if t.units != 1:
             raise Invalid("Choose one crossing at a time.")
-        if not at_service(w, n, "crossing") and not t.journey:
+        if not t.journey:
             passage.check(w, n, t.item, departure=False)
-            proposal = t.model_copy(update={"cause": 0, "due": 0})
-            j = journeys.embark(
-                w,
-                n,
-                f"cross to {t.item}",
-                [Stop(destination="crossing", task=proposal, seconds=passage.duration(w, n))],
-                decision=t.decision or t.cause,
-                directed=n == w.player,
-                ask=ask,
-                submit=begin,
-            )
-            t.cause = j.source
+    if t.verb == "work" and t.travel_to:
+        carriage.start(w, t, ask, submit=begin)
+        return
+    if not t.journey and (t.travel_to or t.verb in {"travel", "leave", "migrate"}):
+        if t.verb in {"leave", "migrate"}:
+            residence.check_departure(w, t)
+        if journeys.approach(w, t, ask, submit=begin):
             return
+    if t.verb == "travel":
         trip = travel(w, n, t.item, cause=t.cause, decision=t.decision, journey=t.journey)
         t.cause, t.due = trip.cause, trip.due
-        return
-    if t.verb == "work" and t.travel_for_work:
-        carriage.start(w, t, ask, submit=begin)
         return
     if t.verb == "move" and not t.journey:
         route = w.ways[w.people[n].town].get(t.item)
@@ -392,6 +386,7 @@ def _start_order(w: World, t: Task, ask: Ask) -> None:
         n != w.player
         or not p.alive
         or p.away
+        and t.verb != "return"
         or n in w.travel
         or n in w.tasks
         or n in w.civic.imprisoned

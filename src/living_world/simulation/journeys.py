@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from ..domain.presence import enough_effort
 from ..domain.state import H, Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
 from ..domain.ways import Party
-from . import directions, errands, housing, parties, passage
+from . import attendance, directions, errands, geography, housing, parties, passage, timing
 from .decisions import Ask, disabled
 from .outcomes import conclude, finish_journey
 from .proposals import Submit
@@ -94,6 +94,50 @@ def prospect(w: World, n: str, stops: list[Stop], *, due: int = 0) -> Estimate:
         return estimate(w, n, [Stop(destination="site:" + site)], due=due)
 
 
+def destination(w: World, t: Task) -> Stop:
+    """Estimate the visit before seeing local terms. No distant reservations."""
+    key = geography.venue(w, t)
+    if not key:
+        raise Invalid("There is no known destination for that activity.")
+    intent = t.model_copy(deep=True, update={"travel_to": False, "due": 0, "cause": 0})
+    effort = 0
+    seconds = timing.MINUTES.get(t.verb, 0) * 60
+    if t.verb == "travel":
+        seconds = passage.duration(w, t.actor)
+    elif t.verb in {"leave", "migrate", "redeem", "swap", "teach", "care", "carry", "supervise"}:
+        effort = t.units if t.verb == "supervise" else 1
+        seconds = effort * H
+    elif t.verb in {"give", "aid", "repay", "fulfill"}:
+        seconds = attendance.HANDOFF
+    elif t.verb in {"write", "intercept", "buy", "sell", "store", "retrieve"}:
+        effort = 1
+    return Stop(destination=key, task=intent, seconds=seconds, effort=effort)
+
+
+def approach(w: World, t: Task, ask: Ask, *, submit: Submit) -> bool:
+    """A directed attempt may authorize finding its venue. Staying local is still possible."""
+    n = t.actor
+    step = destination(w, t)
+    if step.destination.startswith("person:"):
+        directions.learn(w, n, encounter=t.target)
+        # Public directories cannot locate a particular person.
+        directions.known(w, n, step.destination)
+    if geography.address(w, w.people[n].town, step.destination) == w.people[n].site:
+        return False
+    trip = embark(
+        w,
+        n,
+        t.verb,
+        [step],
+        decision=t.decision or t.cause,
+        directed=n == w.player,
+        ask=ask,
+        submit=submit,
+    )
+    t.cause = trip.source
+    return True
+
+
 def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, submit: Submit) -> bool:
     """Rebuild each leg from personal evidence. Bind the proposed action only upon arrival."""
 
@@ -174,7 +218,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                 task = stop.task.model_copy(deep=True)
                 if task.verb in {"work", "fetch", "carry"}:
                     source = directions.inspect(w, n, source)
-                if task.travel_for_work:
+                if task.verb == "work" and task.travel_to:
                     # Only here can the traveler inspect the actual board. Expand
                     # the same purpose without declaring the approach a success.
                     from .carriage import work_stops

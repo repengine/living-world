@@ -13,6 +13,85 @@ from ..domain.presence import present
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Task, World
 
+FILINGS = {
+    "nominate",
+    "petition",
+    "challenge",
+    "denounce",
+    "support",
+    "oppose",
+    "audit",
+    "mint",
+    "retire",
+    "divert",
+    "resign",
+}
+
+
+ADDRESSED = {
+    "visit",
+    "gather",
+    "partner",
+    "family",
+    "project",
+    "pledge",
+    "adopt",
+    "gossip",
+    "separate",
+    "deny",
+    "accuse",
+    "correct",
+    "will",
+    "forgive",
+    "ask about harm",
+}
+
+CONSIGNMENTS = {"order", "purchase", "ship", "dispatch"}
+EXCHANGES = {"give", "aid", "barter", "hire", "teach", "lend", "repay"}
+
+BOOKS = {"market books", "sales", "sales slips"}
+
+
+def venue(w: World, t: Task) -> str:
+    """The place a method requires. Resolving its address is a separate question.
+
+    The same requirement constrains the walk, reservation and effect.
+    A conditional visit to another person requires a last sighting before
+    travel and the usual participation checks at the encounter.
+    """
+    verb = t.verb
+    if verb == "travel":
+        return "crossing"
+    if verb == "leave" or verb in CONSIGNMENTS:
+        return "landing"
+    if verb in {"write", "intercept"}:
+        return "post"
+    if verb == "reserve":
+        return "council" if t.item in {"water", "abolish", "staff", "freeze staff"} else "market"
+    if verb == "petition" and t.item == "supply":
+        return "market"
+    if verb in FILINGS or verb in {"tax", "toll"}:
+        return "council"
+    if (
+        verb in {"buy", "sell", "redeem", "swap", "donate", "pack"}
+        or verb == "inspect"
+        and t.item in BOOKS
+    ):
+        return "market"
+    if verb in {"store", "retrieve"}:
+        return "home:" + w.people[t.actor].home
+    if verb == "migrate":
+        return "home:" + t.item if t.item else "rooms"
+    if verb == "carry" and not t.target:
+        return "water"
+    if (
+        verb in ADDRESSED
+        or verb in EXCHANGES
+        or verb in {"care", "supervise", "fulfill", "speak", "study"}
+    ):
+        return "person:" + t.target if t.target else ""
+    return ""
+
 
 def address(w: World, town: str, key: str) -> str:
     """Resolve a public service or physical object in the current setting."""
@@ -69,6 +148,8 @@ def facilities(w: World, b: Batch) -> Iterator[str]:
 
 
 def requirements(w: World, t: Task) -> Iterator[str]:
+    if required := venue(w, t):
+        yield required
     if t.batch:
         yield from facilities(w, t.batch)
     for key in t.locks:
@@ -97,4 +178,7 @@ def check(w: World, t: Task) -> None:
     for key in requirements(w, t):
         site = address(w, t.town, key)
         if not site or not present(w, t.actor, t.town, site):
+            if key in w.services[t.town] and ":" not in key:
+                place = "sorting desk" if key == "post" else key
+                raise Invalid(f"The {place} is out of reach.")
             raise Invalid("The work needs local access to its site, people and materials.")

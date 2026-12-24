@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, increase, inventory, transfer
-from ..domain.presence import at_service
-from ..domain.presence import present as on_site
+from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Cargo, Consignment
 from ..domain.state import DAY, H, Invalid, Movement, Task, World
 from .proposals import Submit
@@ -64,7 +63,6 @@ def closed(w: World, route: str, item: str) -> bool:
     return max(w.blocked.get(item, 0), w.blocked.get(route, 0)) > w.day
 
 
-OPERATIONS = {"order", "purchase", "ship", "dispatch"}
 ROAD_CAPACITY = 36
 
 
@@ -135,7 +133,7 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
     e = w.economy
     town, n = t.town, t.actor
     shop = town + " market"
-    if not present(w, town, n) or n in w.tasks or not at_service(w, n, "landing"):
+    if not capable_adult(w, town, n) or n in w.tasks or not at_service(w, n, "landing"):
         raise Invalid("Visit the landing with time available for the consignment.")
     if t.verb == "purchase":
         if w.civic.leaders.get(town) != n or (n != w.player and not t.agreement):
@@ -376,7 +374,7 @@ def receive(w: World) -> None:
                 "cargo spoiled",
                 f"The {lot.item} consignment for {lot.buyer} spoiled en route.",
                 audience=[lot.agent]
-                if present(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
+                if capable_adult(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
                 else [],
                 town=lot.destination,
                 causes=[lot.source],
@@ -391,7 +389,8 @@ def receive(w: World) -> None:
                     "cargo held",
                     f"The {lot.item} shipment cannot pass.",
                     audience=[lot.agent]
-                    if present(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
+                    if capable_adult(w, lot.destination, lot.agent)
+                    and at_service(w, lot.agent, "landing")
                     else [],
                     town=lot.destination,
                     causes=[lot.source],
@@ -410,14 +409,14 @@ def receive(w: World) -> None:
             increase(e.deliveries, lot.item, lot.units)
             audience = (
                 [lot.agent]
-                if present(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
+                if capable_adult(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
                 else []
             )
             if owner in w.people:
                 audience.append(owner)
             if owner.endswith(" market"):
                 delegate = e.markets[lot.destination].delegate
-                if present(w, lot.destination, delegate) and at_service(w, delegate, "landing"):
+                if capable_adult(w, lot.destination, delegate) and at_service(w, delegate, "landing"):
                     audience.append(delegate)
             recipient = owner if owner in w.people or owner.endswith(" market") else "The local store"
             w.emit(
@@ -459,7 +458,7 @@ def receive(w: World) -> None:
 
 def authorized(w: World, town: str) -> str:
     n = w.economy.markets[town].delegate
-    return n if present(w, town, n) and at_service(w, n, "market") else ""
+    return n if capable_adult(w, town, n) and at_service(w, n, "market") else ""
 
 
 def grain_target(w: World, town: str) -> int:
@@ -472,7 +471,7 @@ def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
     town = p.town
     if (
         w.economy.markets[town].delegate != n
-        or not present(w, town, n)
+        or not capable_adult(w, town, n)
         or not at_service(w, n, "market")
     ):
         raise Invalid("Only the local merchant can sign a market order. Try ‘petition grain’.")
@@ -537,7 +536,7 @@ def draw_grain(w: World, town: str, *, submit: Submit) -> None:
         )
         _clear(w, key)
         return
-    if not present(w, town, n):
+    if not capable_adult(w, town, n):
         w.emit(
             n,
             "unfilled order",
@@ -654,18 +653,11 @@ def offers(w: World, t: Task) -> list[Consignment]:
     return chosen
 
 
-def present(w: World, town: str, n: str) -> bool:
-    p = w.people.get(n)
-    return bool(
-        p and on_site(w, n, town) and p.age >= 18 and n not in w.civic.imprisoned and p.health > 15
-    )
-
-
 def active(w: World, town: str) -> bool:
     market = w.economy.markets[town]
     n = market.delegate
     return (
-        present(w, town, n)
+        capable_adult(w, town, n)
         and not market.suspended
         and (
             n != w.player
@@ -680,7 +672,7 @@ def active(w: World, town: str) -> bool:
 
 def handover(w: World, town: str, delegate: str, source: int) -> None:
     m = w.economy.markets[town]
-    if delegate and not present(w, town, delegate):
+    if delegate and not capable_adult(w, town, delegate):
         raise Invalid("The delegate must be present and able to serve.")
     if w.civic.service.get("grain " + town):
         w.emit(
@@ -707,7 +699,7 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
 def mandate(w: World, n: str, enabled: bool) -> None:
     town = w.people[n].town
     m = w.economy.markets[town]
-    if m.delegate != n or not present(w, town, n) or not at_service(w, n, "market"):
+    if m.delegate != n or not capable_adult(w, town, n) or not at_service(w, n, "market"):
         raise Invalid("Only the serving merchant may set the purchasing mandate.")
     text = (
         "authorizes four-day purchases and sales within current offers, with one hour at the landing per load"
@@ -768,7 +760,7 @@ def willing(w: World, town: str) -> bool:
     shop = town + " market"
     return (
         n != w.player
-        and present(w, town, n)
+        and capable_adult(w, town, n)
         and not closed(w, "outside", "grain")
         and e.cash[shop] > w.civic.toll.get(town, 0)
         and e.stock[shop]["grain"] + incoming(w, town, "grain") < grain_target(w, town)

@@ -324,7 +324,7 @@ class Task(Record):
     commission: WorkOrder | None = None
     docket: Batch | None = None
     cart: str = ""
-    travel_for_work: bool = False
+    travel_to: bool = False
     delivery: Delivery | None = None
     collected: int = Field(default=0, ge=0)
     actor: str
@@ -546,7 +546,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 46
+    version: int = 47
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -744,7 +744,8 @@ class World(Record):
             or set(self.ways) != set(self.towns)
             or set(self.services) != set(self.towns)
             or any(
-                not {"water", "market", "landing", "council", "crossing", "post"} <= places.keys()
+                not {"water", "market", "landing", "council", "crossing", "post", "rooms"}
+                <= places.keys()
                 or not set(places.values()) <= self.ways[town].keys()
                 for town, places in self.services.items()
             )

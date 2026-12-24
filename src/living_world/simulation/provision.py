@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
-from ..domain.presence import at_home, at_service
+from ..domain.presence import at_home, at_service, capable_adult
 from ..domain.resources import Access, Batch, Home, MarketVisit
 from ..domain.state import DAY, Invalid, World
-from . import freight, needs, payroll, production, survival, water
+from . import needs, payroll, production, survival, water
 from .exchange import spot
 from .social import react
 from .sources import depart as depart
@@ -16,7 +16,7 @@ def relief_limit(w: World, town: str) -> int:
     """At most one perishable portion in eight. This competes with paid sales."""
     e = w.economy
     donor = e.markets[town].delegate
-    if not freight.present(w, town, donor) or not at_service(w, donor, "market"):
+    if not capable_adult(w, town, donor) or not at_service(w, donor, "market"):
         return 0
     explicit = w.signatures.get("meal offer " + town)
     if explicit is not None and explicit.lstrip("-") == donor:
@@ -125,7 +125,7 @@ def output(
 
 
 def eligible(w: World, n: str, town: str) -> bool:
-    return freight.present(w, town, n) and n not in w.tasks
+    return capable_adult(w, town, n) and n not in w.tasks
 
 
 def house(w: World, label: str, home: Home, members: list[str]) -> None:

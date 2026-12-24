@@ -6,12 +6,13 @@ import re
 
 from ..domain.accounts import endow
 from ..domain.participation import Delivery
-from ..domain.presence import at_home, at_service, together, walking
+from ..domain.presence import at_home, at_service, capable_adult, together, walking
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     activities,
     appeals,
     clock,
+    correspondence,
     custody,
     directions,
     economy,
@@ -25,6 +26,7 @@ from . import (
     residence,
     social,
     staffing,
+    timing,
     water,
     ways,
 )
@@ -256,7 +258,7 @@ def _market(w: World, n: str) -> list[str]:
     until = w.civic.service.get("expiry grain " + town)
     if until:
         notes.append(f"A separate grain order runs through day {until} since founding.")
-    if n == delegate and freight.present(w, town, n):
+    if n == delegate and capable_adult(w, town, n):
         trade = (
             "‘reserve suspend’ pauses new trade."
             if state == "active"
@@ -279,7 +281,7 @@ def _market(w: World, n: str) -> list[str]:
             notes.append(
                 "Request a hearing with ‘petition grain’, ‘petition accounts’ or ‘petition delegate NAME’. Others may oppose you."
             )
-    if freight.present(w, town, n) and at_service(w, n, "landing"):
+    if capable_adult(w, town, n) and at_service(w, n, "landing"):
         units = min(10, freight.private_space(w, town))
         if freight.closed(w, "outside", "grain"):
             return [*notes, "The outside grain route is closed."]
@@ -317,7 +319,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Local marks": making.see(w, n),
         "Belongings": [f"{p.coins} coins", *(f"{q} {k}" for k, q in sorted(p.inventory.items()) if q)],
-        "Local routes": ways.describe(w, n),
+        "Local routes": directions.describe(w, n),
         "My household": [
             p.home,
             *(f"Parent · {k}" for k in p.parents),
@@ -487,7 +489,7 @@ def suggestions(w: World) -> list[str]:
         if politics.entitled(w, o, n) and w.at <= politics.closing(o):
             out += ["support " + o.person, "oppose " + o.person]
     town = p.town
-    merchant = w.economy.markets[town].delegate == n and freight.present(w, town, n)
+    merchant = w.economy.markets[town].delegate == n and capable_adult(w, town, n)
     can_ask = n in politics.eligible(w, town) and not any(o.person == n for o in w.civic.orders)
     if "grain" in clock.outlook(w):
         if not w.civic.service.get("grain " + town):
@@ -499,7 +501,7 @@ def suggestions(w: World) -> list[str]:
         if (
             room
             and p.labor
-            and freight.present(w, town, n)
+            and capable_adult(w, town, n)
             and at_service(w, n, "landing")
             and not freight.closed(w, "outside", "grain")
             and p.coins >= freight.import_price("grain", room) + w.civic.toll.get(town, 0)
@@ -703,12 +705,34 @@ def _watch(text: str) -> str:
     return text
 
 
+TRAVEL_FOR = re.compile(r"(?:i (?:try to |want to )?)?travel for (.+)", re.I | re.S)
+
+
+def _action_parts(w: World, text: str, listener: str) -> list[str]:
+    """Delimit successive activities only outside a person's own written words."""
+    trip = TRAVEL_FOR.fullmatch(text)
+    body = trip[1].strip() if trip else text
+    if body.casefold().startswith("record ") or correspondence.parse_letter(w, body, listener):
+        return [text]
+    parts = re.split(r"\s+(?:and )?then\s+", text, flags=re.I)
+    if len(parts) > 3:
+        raise Invalid("Choose at most three consecutive actions.")
+    return [part.rstrip(",.") for part in parts]
+
+
 def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = True) -> Task:
     n = w.player
     p = w.people[n]
-    from .correspondence import parse_letter
-
-    if message := parse_letter(w, text, listener):
+    if trip := TRAVEL_FOR.fullmatch(text.strip()):
+        intent = trip[1].strip()
+        if not intent or TRAVEL_FOR.fullmatch(intent):
+            raise Invalid("Choose a single activity to travel for.")
+        job = parse(w, intent, listener, ask, interpret=False)
+        if job.delivery or job.verb in {"move", "travel", "clarify"}:
+            raise Invalid("Choose the intended activity.")
+        job.travel_to = True
+        return job
+    if message := correspondence.parse_letter(w, text, listener):
         return message
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
@@ -744,12 +768,6 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
             units=int(units),
             delivery=Delivery(recipient=k, method="give", budget=int(max_cost)),
         )
-    if low.startswith("travel for work "):
-        job = parse(w, low.removeprefix("travel for "), listener, ask, interpret=False)
-        if job.verb != "work":
-            raise Invalid("Choose the intended work.")
-        job.travel_for_work = True
-        return job
     if journey := ways.parse(w, low):
         return journey
     if low.startswith("record "):
@@ -1078,40 +1096,10 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         elif low.startswith("in ") and "," in text:
             delay, body = text.split(",", 1)
             order = parse(w, body.strip(), cmd.target, ask)
-            if order.verb not in {
-                "move",
-                "travel",
-                "deliver load",
-                "work",
-                "contribute",
-                "make",
-                "give object",
-                "answer",
-                "eat",
-                "drink",
-                "rest",
-                "repair",
-                "buy",
-                "fulfill",
-                "care",
-                "supervise",
-                "provide",
-                "pack",
-                "redeem",
-                "swap",
-                "give",
-                "aid",
-                "repay",
-                "inspect",
-                "teach",
-                "study",
-                "experiment",
-                "show method",
-                "write",
-                "order",
-                "ship",
-            }:
-                raise Invalid("Name familiar work, food, repairs, purchases or an explicit transfer.")
+            # Only a specific, confirmed intention can be delegated. Battle
+            # responses require the current encounter and its actual stakes.
+            if order.verb == "clarify" or order.verb in timing.POSTURES:
+                raise Invalid("Choose an explicit activity outside an immediate confrontation.")
             order.scheduled = True
             order.due = w.at + duration(delay[3:])
             order.cause = w.emit(n, "authorized", text, until=order.due)
@@ -1143,14 +1131,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             if task.journey:
                 follow_route(w, n, ask)
         else:
-            parts = (
-                re.split(r"\s+(?:and )?then\s+", text, flags=re.I)
-                if not low.startswith(("record ", "write ", "letter ", "send a letter", "send letter"))
-                else [text]
-            )
-            if len(parts) > 3:
-                raise Invalid("Choose at most three consecutive actions.")
-            tasks = [parse(w, part.rstrip(",."), cmd.target, ask) for part in parts]
+            tasks = [parse(w, part, cmd.target, ask) for part in _action_parts(w, text, cmd.target)]
             if len(tasks) > 1 and any(
                 t.verb not in {"work", "move", "rest", "eat", "repair", "travel", "buy"} for t in tasks
             ):

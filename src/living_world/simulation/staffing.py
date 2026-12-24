@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain import Invalid, content_digest
 from ..domain.accounts import cash
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Application, H, Post, Task, World
 from .decisions import Ask, weigh
 from .proposals import Submit
@@ -37,7 +37,6 @@ def service(r: Post) -> str:
 
 def opening(w: World, n: str, r: Post) -> tuple[str, int]:
     """Vacancies have a finite payroll, an accountable recipient and stated terms."""
-    from .freight import present
     from .livelihoods import authority
 
     payroll = authority(w, r.town, r.public)
@@ -46,7 +45,7 @@ def opening(w: World, n: str, r: Post) -> tuple[str, int]:
         raise Invalid("There is no funded post.")
     if len(r.members) >= r.capacity or n in r.members:
         raise Invalid("There is no vacant position.")
-    if not present(w, r.town, n) or w.people[n].skills.get(r.skill, 0) < r.minimum:
+    if not capable_adult(w, r.town, n) or w.people[n].skills.get(r.skill, 0) < r.minimum:
         raise Invalid("The posted requirements are not met.")
     if n == payroll.author:
         raise Invalid("An official cannot appoint themselves.")

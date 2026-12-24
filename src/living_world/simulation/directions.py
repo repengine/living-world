@@ -60,9 +60,9 @@ def visible(w: World, n: str) -> dict[str, str]:
     for k, a in w.economy.assets.items():
         if a.site and a.town == town and a.site == site:
             known["equipment:" + k] = site
-    home = w.economy.homes.get(p.home)
-    if home and home.town == town:
-        known["home:" + p.home] = home.site
+    for label, house in w.economy.homes.items():
+        if house.town == town and (label == p.home or n in {house.owner, house.delegate}):
+            known["home:" + label] = house.site
     return known
 
 
@@ -340,3 +340,30 @@ def signs(w: World, n: str) -> list[str]:
     for site, names in sorted(by_site.items()):
         lines.append(f"{site} · " + ", ".join(dict.fromkeys(names)))
     return lines
+
+
+def describe(w: World, n: str) -> list[str]:
+    p = w.people[n]
+    if not present(w, n, p.town):
+        return []
+
+    notes = signs(w, n)
+    for label, way in w.ways[p.town].items():
+        if label == p.site or (way.origins and p.site not in way.origins):
+            continue
+        directory = " A directory is posted here." if way.directory else ""
+        notes.append(f"{label} · {way.minutes} minutes.{directory} {way.description}".strip())
+        if way.closed_until > w.at:
+            notes.append(f"The route to {label} is closed.")
+        if way.protected:
+            notes.append(f"Request passage to {label} from the chair, {w.civic.leaders[p.town]}.")
+    for g in w.permits:
+        if g.person == n and g.town == p.town and ways.live(w, g):
+            notes.append(f"{g.authority} has given you permission to {g.use} {g.subject}.")
+    if (house := ways.inn(w, p.town)) and p.site == w.economy.homes[house].site:
+        roof = w.economy.assets.get(house + " roof")
+        if roof and not roof.condition:
+            notes.append(
+                f"Rain has come through at {house}. Ask {roof.owner} for permission before patching it."
+            )
+    return notes

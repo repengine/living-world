@@ -337,7 +337,7 @@ def work_stops(w: World, t: Task) -> list[Stop]:
     from .livelihoods import quote_shift
 
     n = t.actor
-    job = t.model_copy(update={"travel_for_work": False, "due": 0, "cause": 0})
+    job = t.model_copy(update={"travel_to": False, "due": 0, "cause": 0})
     b = quote_shift(w, job, planning=True)
     if not b:
         raise Invalid("The shift is unavailable.")
@@ -365,7 +365,7 @@ def start(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     else:
         steps = work_stops(w, t)
         if len(steps) == 1 and steps[0].destination == "site:" + w.people[n].site:
-            t.travel_for_work = False
+            t.travel_to = False
             submit(w, t, ask=ask)
             return
     trip = journeys.embark(

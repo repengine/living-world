@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid
 from living_world.domain.state import Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, play, ways
+from living_world.simulation import clock, directions, play
 from living_world.simulation.decisions import disabled
 
 
@@ -52,7 +52,7 @@ def test_guard_cannot_be_bypassed_through_another_verb_or_a_stale_permit() -> No
     assert w.events[-1].kind == "permission refused" and not w.permits
     w.people["Ada"].reputation.clear()
     do(w, "request passage to the Keep from Ada")
-    assert w.permits[0].authority == "Ada" and "permission" in ways.describe(w, "Kit")[-1]
+    assert w.permits[0].authority == "Ada" and "permission" in directions.describe(w, "Kit")[-1]
     clock.begin(w, play.parse(w, "go to Keep", "", disabled))
     clock.advance(w, w.at + 600)
     do(w, "interrupt")

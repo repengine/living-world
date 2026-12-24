@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from .calendar import H
 
+ADULT = 18
+
 if TYPE_CHECKING:
     from .state import Person, World
 
@@ -26,6 +28,13 @@ def in_town(w: World, n: str, town: str) -> bool:
 def present(w: World, n: str, town: str, site: str = "") -> bool:
     """An absent resident cannot be reached through their nominal address."""
     return in_town(w, n, town) and not walking(w, n) and (not site or w.people[n].site == site)
+
+
+def capable_adult(w: World, town: str, n: str) -> bool:
+    p = w.people.get(n)
+    return bool(
+        p and present(w, n, town) and p.age >= ADULT and n not in w.civic.imprisoned and p.health > 15
+    )
 
 
 def together(w: World, n: str, k: str) -> bool:

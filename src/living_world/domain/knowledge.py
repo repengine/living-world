@@ -8,6 +8,7 @@ from pydantic import Field
 
 from ..domain import DAY, Invalid, Record
 from .presence import present
+from .ways import Directions
 
 if TYPE_CHECKING:
     from .state import Event, World
@@ -347,6 +348,11 @@ def observe(w: World, e: Event, practice: str = "") -> None:
             continue
         if other and e.channel == "observation" and len(e.audience) == 2:
             p.addresses[other] = e.town
+            if e.site and present(w, n, e.town, e.site) and present(w, other, e.town, e.site):
+                chart = p.directions.setdefault(e.town, Directions())
+                place = "person:" + other
+                chart.destinations[place] = e.site
+                chart.sources[place] = chart.seen = e.number
         remember(
             p,
             e.at,

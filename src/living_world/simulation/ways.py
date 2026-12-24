@@ -6,11 +6,11 @@ import re
 from typing import Literal
 
 from ..domain import Check
-from ..domain.presence import enough_effort, present, together
+from ..domain.presence import capable_adult, enough_effort, present, together
 from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
-from . import freight, parties
+from . import parties
 
 
 def inn(w: World, town: str) -> str:
@@ -18,34 +18,6 @@ def inn(w: World, town: str) -> str:
     if keeper and (house := w.economy.homes.get(w.people[keeper].home)) and house.town == town:
         return w.people[keeper].home
     return ""
-
-
-def describe(w: World, n: str) -> list[str]:
-    p = w.people[n]
-    if not present(w, n, p.town):
-        return []
-    from .directions import signs
-
-    notes = signs(w, n)
-    for label, way in w.ways[p.town].items():
-        if label == p.site or (way.origins and p.site not in way.origins):
-            continue
-        directory = " A directory is posted here." if way.directory else ""
-        notes.append(f"{label} · {way.minutes} minutes.{directory} {way.description}".strip())
-        if way.closed_until > w.at:
-            notes.append(f"The route to {label} is closed.")
-        if way.protected:
-            notes.append(f"Request passage to {label} from the chair, {w.civic.leaders[p.town]}.")
-    for g in w.permits:
-        if g.person == n and g.town == p.town and live(w, g):
-            notes.append(f"{g.authority} has given you permission to {g.use} {g.subject}.")
-    if (house := inn(w, p.town)) and p.site == w.economy.homes[house].site:
-        roof = w.economy.assets.get(house + " roof")
-        if roof and not roof.condition:
-            notes.append(
-                f"Rain has come through at {house}. Ask {roof.owner} for permission before patching it."
-            )
-    return notes
 
 
 def parse(w: World, text: str) -> Task | None:
@@ -144,7 +116,7 @@ def decide(w: World, t: Task) -> None:
     n = actor if request else t.target
     if (
         not owner
-        or not freight.present(w, town, owner)
+        or not capable_adult(w, town, owner)
         or not n
         or n not in w.people
         or act != "revoke"

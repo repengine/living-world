@@ -56,10 +56,42 @@ MOVES = {"relocate", "shelter", "send", "evacuate", "migrate", "leave", "return"
 VERBS = MOVES | {"host", "admit"}
 
 
+def check_departure(w: World, t: Task) -> None:
+    n = t.actor
+    p = w.people[n]
+    if not housing.adult(w, n) or p.danger_since >= 0:
+        raise Invalid("Cannot relocate now")
+    if any(q.alive and q.guardian == n for q in w.people.values()):
+        raise Invalid("Arrange care and beds for dependents before departure.")
+    if t.verb == "leave":
+        if not 1 <= t.units <= YEAR or p.pregnancy or w.blocked.get("outside", 0) > w.day:
+            raise Invalid("Arrange care and an open route before departure")
+        if not passage.packed(w, n):
+            raise Invalid("Pack a meal and no more than twelve units before leaving.")
+    elif t.verb == "migrate":
+        home = t.item or n + "'s lodging in " + p.town
+        existing = w.economy.homes.get(home)
+        if (
+            home == p.home
+            or existing
+            and (
+                existing.town != p.town
+                or housing.residents(w, home) >= existing.capacity
+                or n not in {existing.owner, existing.delegate}
+                or ((roof := w.economy.assets.get(home + " roof")) and not roof.condition)
+            )
+            or not existing
+            and t.item
+        ):
+            raise Invalid("No right or room to join that household")
+
+
 def preparation(w: World, t: Task, *, starting: bool = False) -> int:
     """Bind the people, right to a bed and stores for the exact move proposed."""
     n, verb = t.actor, t.verb
     p = w.people[n]
+    if verb in {"leave", "migrate"}:
+        check_departure(w, t)
     member = t.item if verb == "send" else n
     bed = w.society.lodging.get(member)
     escort = t.target if verb == "evacuate" else ""
@@ -87,8 +119,7 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
                     raise Invalid("Each traveler needs a meal and a portable load.")
                 supplies = {person: {"food": 1} for person in party}
     elif verb == "leave":
-        if w.blocked.get("outside", 0) > w.day or not 1 <= t.units <= YEAR:
-            raise Invalid("Choose an open route and up to one year away.")
+        destination = w.services[p.town]["landing"]
         supplies[n] = {"food": 1}
     elif verb == "migrate":
         destination = t.item or n + "'s lodging in " + p.town
@@ -177,21 +208,9 @@ def complete(w: World, t: Task) -> Party | None:
             raise Invalid("No open way back")
         _arrival(w, n)
         return None
-    if not housing.adult(w, n) or p.danger_since >= 0:
-        raise Invalid("Cannot relocate now")
     if verb == "leave":
-        if (
-            not 1 <= days <= YEAR
-            or p.pregnancy
-            or w.blocked.get("outside", 0) > w.day
-            or any(q.alive and q.guardian == n for q in w.people.values())
-        ):
-            raise Invalid("Arrange care and an open route before departure")
-        from .passage import packed
         from .sources import depart
 
-        if not packed(w, n):
-            raise Invalid("Pack a meal and no more than twelve units before leaving.")
         depart(w, n)
         p.labor = 0
         p.away = True
@@ -205,22 +224,8 @@ def complete(w: World, t: Task) -> Party | None:
         )
         w.society.departures += 1
         return None
-    if any(q.alive and q.guardian == n for q in w.people.values()):
-        raise Invalid("Arrange beds for your dependents before changing households.")
-    home = item or n + "'s lodging in " + p.town
+    home = t.proof
     existing = w.economy.homes.get(home)
-    if (
-        home == p.home
-        or existing
-        and (
-            existing.town != p.town
-            or housing.residents(w, home) >= existing.capacity
-            or n not in {existing.owner, existing.delegate}
-        )
-        or not existing
-        and item
-    ):
-        raise Invalid("No right or room to join that household")
     if not existing:
         from ..domain.accounts import transfer
 

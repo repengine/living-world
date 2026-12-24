@@ -12,7 +12,7 @@ from ..domain.resources import Batch
 from ..domain.state import H, Task
 from ..domain.ties import Offer, Report, bond, bounded, remember
 from ..mechanics import draw
-from . import kin, projects
+from . import geography, kin, projects
 from .proposals import Submit
 
 if TYPE_CHECKING:
@@ -626,25 +626,7 @@ def _contribute(
     w.society.offers.remove(a)
 
 
-ADDRESSED = {
-    "visit",
-    "gather",
-    "partner",
-    "family",
-    "project",
-    "pledge",
-    "adopt",
-    "gossip",
-    "separate",
-    "deny",
-    "accuse",
-    "correct",
-    "will",
-    "forgive",
-    "ask about harm",
-}
-
-VERBS = ADDRESSED.union(
+VERBS = geography.ADDRESSED.union(
     {
         "accept",
         "decline",

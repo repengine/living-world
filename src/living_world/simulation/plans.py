@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.knowledge import recall
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import freight, politics, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
@@ -465,7 +465,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
     t = p.town
     e = w.economy
     c = w.civic
-    if not freight.present(w, t, n):
+    if not capable_adult(w, t, n):
         return {}
     pressure = p.hunger >= 3
     dry = e.land[t].resources["water"].stock < e.markets[t].needs["food"] // 2
@@ -518,7 +518,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
             merchant = e.markets[t].delegate
             if not freight.active(w, t) or (p.hunger >= 8 and not c.service.get("grain " + t)):
                 options["petition for accounts"] = 58
-                willing = [k for k in p.contacts if k != merchant and freight.present(w, t, k)]
+                willing = [k for k in p.contacts if k != merchant and capable_adult(w, t, k)]
                 if willing:
                     who = max(willing, key=lambda k: p.reputation.get(k, 0))
                     options["propose delegate " + who] = 62 + p.hunger + p.reputation.get(who, 0) // 4
@@ -627,7 +627,7 @@ def water_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     if (
         n == w.player
         or n in w.tasks
-        or not freight.present(w, town, n)
+        or not capable_adult(w, town, n)
         or not at_service(w, n, "council")
     ):
         return

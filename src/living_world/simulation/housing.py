@@ -1,6 +1,7 @@
 """Invitation authority, actual capacity and the end of a lodging agreement."""
 
-from ..domain.invariants import ADULT, related
+from ..domain.invariants import related
+from ..domain.presence import capable_adult
 from ..domain.resources import Asset, Home
 from ..domain.state import World
 from ..domain.ties import Lodging
@@ -16,12 +17,7 @@ def residents(w: World, home: str) -> int:
 def adult(w: World, n: str, *, continuing: bool = False) -> bool:
     return (
         n in w.people
-        and w.people[n].alive
-        and not w.people[n].away
-        and w.people[n].age >= ADULT
-        and n not in w.travel
-        and n not in w.civic.imprisoned
-        and w.people[n].health > 15
+        and capable_adult(w, w.people[n].town, n)
         and (continuing or w.people[n].labor > 0)
         and n not in w.tasks
     )

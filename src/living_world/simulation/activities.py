@@ -11,6 +11,7 @@ from . import (
     carriage,
     errands,
     freight,
+    geography,
     occupation,
     parties,
     production,
@@ -208,11 +209,11 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "teach":
         instruction.check(w, t, starting=True)
         return H
-    if t.verb in exchange.PARTIES:
+    if t.verb in geography.EXCHANGES:
         exchange.terms(w, t, starting=True)
         if t.target in t.roles and t.roles[t.target].role == "recipient":
             return attendance.HANDOFF
-    if t.verb in social.ADDRESSED:
+    if t.verb in geography.ADDRESSED:
         # Addressing someone does not obtain their time or imply assent.
         social.check_pair(w, n, t.target)
         social.bind_report(w, t, starting=True)
@@ -224,7 +225,7 @@ def _terms(w: World, t: Task) -> int:
         )
         t.holds = t.quote.holds()
         t.effort = 1
-    if t.verb in freight.OPERATIONS:
+    if t.verb in geography.CONSIGNMENTS:
         return freight.bind(w, t)
     if t.verb in {"store", "retrieve"}:
         t.proof = p.home
@@ -417,7 +418,7 @@ def validate(w: World, t: Task) -> None:
         from .kin import patient
 
         patient(w, t)
-    if t.verb in freight.OPERATIONS:
+    if t.verb in geography.CONSIGNMENTS:
         freight.validate(w, t, remaining=t.due if w.suspended.get(t.actor) is t else 0)
     if t.verb == "employment":
         exchange.appointment(w, t)
@@ -446,7 +447,7 @@ def validate(w: World, t: Task) -> None:
         authorize(w, t)
     if t.verb == "teach":
         instruction.check(w, t)
-    elif t.verb in exchange.PARTIES:
+    elif t.verb in geography.EXCHANGES:
         exchange.terms(w, t)
     if t.verb in making.ACTIONS:
         making.check(w, t)
@@ -472,7 +473,7 @@ def validate(w: World, t: Task) -> None:
             raise Invalid("The repair conditions changed.")
     if t.town and t.town != w.people[t.actor].town:
         raise Invalid("The work was arranged elsewhere.")
-    if t.verb in social.ADDRESSED or t.verb == "fulfill":
+    if t.verb in geography.ADDRESSED or t.verb == "fulfill":
         social.check_pair(w, t.actor, t.target)
         social.bind_report(w, t)
     if t.agreement and t.verb in {"contribute", "fulfill"}:

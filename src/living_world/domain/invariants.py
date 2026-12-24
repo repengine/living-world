@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 from . import Invalid, accounts
 from .calendar import H
+from .presence import ADULT as ADULT
 from .resources import JAR, PANTRY
 
 if TYPE_CHECKING:
     from .state import World
 
-ADULT = 18
 FAMILY = {"partner", "family", "adopt"}
 
 

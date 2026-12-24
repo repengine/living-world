@@ -9,7 +9,7 @@ from living_world.domain import Invalid
 from living_world.domain.state import Command, H, Stop, World
 from living_world.settings import layout
 from living_world.settings.coast import opening
-from living_world.simulation import clock, directions, exchange, journeys, play, ways
+from living_world.simulation import clock, directions, exchange, journeys, play
 
 
 def districts() -> World:
@@ -123,7 +123,7 @@ def test_hidden_location_cannot_leak_through_suggestions_inquiries_or_failed_tra
     town = w.people[n].town
     w.services[town]["market"] = "Hall"
     assert "Hall" not in directions.known_sites(w, n)
-    assert any("directory" in x for x in ways.describe(w, n))
+    assert any("directory" in x for x in directions.describe(w, n))
     assert "Hall" not in play.inquiry(w, "market prices")
     assert "Hall" not in str(play.notebook(w)["Market notices"])
     with pytest.raises(Invalid, match="directory"):

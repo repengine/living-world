@@ -94,7 +94,7 @@ def test_crossing_must_survive_arrival_at_the_road_and_the_whole_pass(end: str) 
 def test_approach_to_work_can_end_in_refusal_or_actual_delivery(revoked: bool) -> None:
     w = separated()
     n = "Bess"
-    job = Task(actor=n, verb="work", work_for="paid", item="build", travel_for_work=True)
+    job = Task(actor=n, verb="work", work_for="paid", item="build", travel_to=True)
     assert submit(w, job) == "pending"
     clock.advance(w, 850)
     if revoked:

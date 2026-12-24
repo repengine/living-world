@@ -13,8 +13,6 @@ from .production import TASKS, can_work, plan, produce
 from .proposals import Submit
 from .social import react
 
-PARTIES = {"give", "aid", "barter", "hire", "teach", "lend", "repay"}
-
 
 def quote(
     w: World, n: str, item: str, units: int, buy: bool, *, payer: str = "", budget: int | None = None

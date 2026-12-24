@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from ..domain.accounts import consume, endow, transfer
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight, timing
+from . import freight, geography, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
@@ -54,7 +54,7 @@ def local(w: World, town: str) -> list[str]:
 
 
 def eligible(w: World, town: str) -> list[str]:
-    return [n for n in w.living() if freight.present(w, town, n)]
+    return [n for n in w.living() if capable_adult(w, town, n)]
 
 
 def fresh_evidence(w: World, witness: str, suspect: str) -> int:
@@ -205,7 +205,7 @@ def nominate(w: World, n: str, candidate: str, subject: str = "") -> None:
         and (not subject or key == subject)
         and (n == c.custody.get(key) or p.skills.get(post.skill, 0) > 0)
     ]
-    if len(eligible_titles) != 1 or not freight.present(w, p.town, n):
+    if len(eligible_titles) != 1 or not capable_adult(w, p.town, n):
         raise Invalid("Identify a local concession you hold or work on.")
     key = eligible_titles[0]
     post = c.concessions[key]
@@ -222,25 +222,10 @@ def nominate(w: World, n: str, candidate: str, subject: str = "") -> None:
     petition(w, n, key, candidate)
 
 
-FILINGS = {
-    "nominate",
-    "petition",
-    "challenge",
-    "denounce",
-    "support",
-    "oppose",
-    "audit",
-    "mint",
-    "retire",
-    "divert",
-    "resign",
-}
-
-
 def entitled(w: World, o: Hearing, n: str) -> bool:
     return (
         n in o.informed
-        and freight.present(w, o.town, n)
+        and capable_adult(w, o.town, n)
         and at_service(w, n, "council")
         and n not in o.support + o.opposition
     )
@@ -255,12 +240,12 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
     if verb in {"arrest", "free", "mint", "retire", "divert"} and n != w.civic.leaders[town]:
         raise Invalid("The mandate belongs to someone else.")
     if verb == "reserve":
-        service = "council" if t.item in {"water", "abolish", "staff", "freeze staff"} else "market"
+        service = geography.venue(w, t)
         if not at_service(w, n, service):
             raise Invalid(f"Go to the {service}'s place of business.")
     if verb == "donate" and not at_service(w, n, "market"):
         raise Invalid("Visit the market to make a contribution.")
-    if verb not in FILINGS and verb not in {"tax", "toll"}:
+    if verb not in geography.FILINGS and verb not in {"tax", "toll"}:
         return
     if verb == "petition" and t.item == "supply":
         if not together(w, n, k) or k in w.tasks or k != freight.authorized(w, town):
@@ -280,7 +265,7 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
         recipient = w.civic.leaders[town]
         if (
             not recipient
-            or not freight.present(w, town, recipient)
+            or not capable_adult(w, town, recipient)
             or not at_service(w, recipient, "council")
             or not starting
             and t.proof != recipient
@@ -353,13 +338,13 @@ def testify(w: World, o: Hearing, n: str, agree: bool) -> None:
 def petition(w: World, n: str, subject: str, target: str) -> None:
     town = w.people[n].town
     c = w.civic
-    if not freight.present(w, town, n):
+    if not capable_adult(w, town, n):
         raise Invalid("A local adult in a position to attend must bring the claim.")
     merchant = _office(w, town, "delegate")
     # A direct approach can secure a voluntary order before the hearing. Public
     # motions remain available when consent was denied, missing, or withdrawn.
     if subject == "supply":
-        if target != merchant or merchant == n or not freight.present(w, town, merchant):
+        if target != merchant or merchant == n or not capable_adult(w, town, merchant):
             raise Invalid("Name the serving local market delegate.")
         key = "grain " + town
         if c.service.get(key):
@@ -734,7 +719,7 @@ def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
 
 
 def document(w: World, n: str, item: str) -> str:
-    if item in {"market books", "sales", "sales slips"}:
+    if item in geography.BOOKS:
         if freight.authorized(w, w.people[n].town) != n:
             raise Invalid("Only the serving delegate may consult the books.")
         return n
@@ -791,7 +776,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
         else:
             livelihoods.renew(w, t, n, days=units, public=public)
     elif verb == "reserve" and item in {"share", "hold"}:
-        if w.economy.markets[t].delegate != n or not freight.present(w, t, n):
+        if w.economy.markets[t].delegate != n or not capable_adult(w, t, n):
             raise Invalid("Only the serving delegate may offer market meals.")
         w.signatures["meal offer " + t] = n if item == "share" else "-" + n
         action = (
@@ -810,7 +795,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
         reserve(w, n, item == "water")
     elif verb == "nominate":
         nominate(w, n, target, item)
-    elif verb == "inspect" and item in {"market books", "sales", "sales slips"}:
+    elif verb == "inspect" and item in geography.BOOKS:
         from .exchange import books
 
         books(w, n)

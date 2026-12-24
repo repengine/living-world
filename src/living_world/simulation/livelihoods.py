@@ -6,10 +6,10 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water, transfer
-from ..domain.presence import at_service
+from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Stop, Task, World
-from . import ambitions, carriage, freight, geography, production, provision, sources, water
+from . import ambitions, carriage, geography, production, provision, sources, water
 from .decisions import Ask, Question, decide, disabled, personal
 from .proposals import Submit
 
@@ -43,7 +43,7 @@ def founding_terms(w: World, town: str, n: str, public: bool = False) -> None:
 def at_desk(w: World, town: str, n: str, public: bool) -> bool:
     return (
         signer(w, town, public) == n
-        and freight.present(w, town, n)
+        and capable_adult(w, town, n)
         and n not in w.tasks
         and at_service(w, n, "council" if public else "market")
     )
