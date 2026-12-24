@@ -5,8 +5,17 @@ from __future__ import annotations
 from ..domain.accounts import available, transfer
 from ..domain.presence import at_service, can_address, can_answer, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
-from ..domain.ties import remember
-from . import assistance, attendance, needs, outreach, politics, relationships, timing, water
+from . import (
+    assistance,
+    attendance,
+    needs,
+    outreach,
+    politics,
+    relationships,
+    request_news,
+    timing,
+    water,
+)
 from .access import responsible
 from .handoffs import acknowledge
 from .outreach import preferred as preferred
@@ -67,8 +76,9 @@ def open_request(
         raise Invalid("Name a tradable supply and a positive amount.")
     if peer and not can_address(w, representative or n, peer):
         raise Invalid("You need a listener nearby.")
-    if not addressed and not peer and n != w.player:
-        peer = preferred(w, representative or n, avoid=_unmet_contact(w, n, item))
+    author = representative or n
+    if not addressed and not peer and author != w.player:
+        peer = preferred(w, author, avoid=n if representative else _unmet_contact(w, n, item))
         if peer == n:
             peer = ""
     deadline = w.at + 18 * H
@@ -76,10 +86,9 @@ def open_request(
         "food": w.economy.danger.get(n, p.danger_event),
         "water": w.economy.dehydrated.get(n, 0),
     }.get(item, p.formation)
-    causes = [source, evidence, p.last_appeal]
-    if item == "food":
+    causes = [source] if representative else [source, evidence, p.last_appeal]
+    if not representative and item == "food":
         causes.append(politics.unfunded_relief(w, n))
-    author = representative or n
     if peer:
         causes.extend(outreach.reasons(w, author, peer))
     beneficiary = f" on behalf of {n}" if representative else ""
@@ -111,20 +120,9 @@ def open_request(
         peer=peer,
         contingent=contingent,
     )
-    w.next_appeal[n] = w.day + 7
-    p.last_appeal = src
-    p.appeal_item = item
-    p.appeal_pressure = max(p.hunger, p.thirst)
+    request_news.receive(w, w.appeals[n], src)
     if peer and peer != w.player:
         assistance.invited(w, w.appeals[n], peer, submit=submit)
-
-
-def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> None:
-    p = w.people[a.person]
-    p.last_appeal = event
-    if p.focus:
-        p.focus.next_review = w.day
-    remember(w, a.person, event, kind, w.events[-1].text, helper)
 
 
 def _obstacle(w: World, n: str, a: Appeal) -> str:
@@ -159,7 +157,7 @@ def _explain(w: World, n: str, a: Appeal) -> None:
     )
     a.blocked[n] = src
     a.causes.append(src)
-    _response(w, a, src, "explanation", n)
+    request_news.receive(w, a, src, n)
 
 
 def _delay(w: World, a: Appeal, n: str) -> None:
@@ -177,7 +175,7 @@ def _delay(w: World, a: Appeal, n: str) -> None:
         until=a.due,
     )
     a.causes.append(src)
-    _response(w, a, src, "extension", n)
+    request_news.receive(w, a, src, n)
 
 
 def delivery(w: World, t: Task, *, starting: bool = False) -> int:
@@ -273,6 +271,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             changes={a.item: quantity},
             causes=[a.source, *a.causes],
         )
+        request_news.receive(w, a, src, n)
         a.attempts[n] = src
         a.causes.append(src)
         acknowledge(w, n, target, a.item, quantity, src)
@@ -286,7 +285,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
                 audience=[k for k in a.witnesses if k == target or can_answer(w, a, k)],
                 causes=a.causes,
             )
-            _response(w, a, outcome, "resolved", n)
+            request_news.receive(w, a, outcome, n)
     elif verb == "refuse":
         a.refused.append(n)
         src = w.emit(
@@ -297,23 +296,22 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             causes=[a.source, *a.causes],
         )
         a.causes.append(src)
-        _response(w, a, src, "refusal", n)
+        request_news.receive(w, a, src, n)
         relationships.react(w, target, n, "betrayal" if n in a.pledged else "refusal", src)
         outreach.reconsider(w, a, src, submit=submit)
     else:
         if n in a.pledged:
             raise Invalid("Already promised.")
-        a.pledged.append(n)
-        a.causes.append(
-            w.emit(
-                n,
-                "volunteer",
-                f"{n} promises help before {timestamp(a.due)}.",
-                audience=a.listeners(n),
-                causes=[a.source],
-                until=a.due,
-            )
+        a.promises[n] = w.emit(
+            n,
+            "volunteer",
+            f"{n} promises help before {timestamp(a.due)}.",
+            audience=a.listeners(n),
+            causes=[a.source],
+            until=a.due,
         )
+        a.causes.append(a.promises[n])
+        request_news.receive(w, a, a.promises[n], n)
 
 
 def request_help(w: World, *, submit: Submit) -> None:
@@ -403,7 +401,7 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
             audience=a.informed,
             causes=[a.source, *a.causes, a.intake],
         )
-        _response(w, a, event, "request lapsed")
+        request_news.receive(w, a, event)
         return
     if (
         not a.revised
@@ -417,24 +415,28 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
                 submit(w, Task(actor=a.person, verb="delay", target=k, cause=a.blocked[k]))
                 return
     del w.appeals[a.person]
-    for k in a.pledged:
+    observers = request_news.present_parties(w, a)
+    for k, promise in a.promises.items():
         if k in a.refused or not w.people[k].alive or k in a.attempts:
             continue
         explained = k in a.blocked
+        aware = [n for n in observers if a.heard(n, promise)]
         src = w.emit(
             a.person,
             "missed delivery" if explained else "unkept word",
             f"{k} failed to bring the promised {a.item}.",
-            audience=[a.person, k] if can_answer(w, a, k) else [a.person],
-            causes=[a.source, *a.causes],
+            audience=aware,
+            causes=[a.source, promise, *a.causes],
         )
-        relationships.react(w, a.person, k, "impeded" if explained else "betrayal", src)
+        for n in aware:
+            knows_why = explained and a.heard(n, a.blocked[k])
+            relationships.react(w, n, k, "impeded" if knows_why else "betrayal", src)
         a.causes.append(src)
     src = w.emit(
         a.person,
         "unmet",
         f"{a.person} did not receive the remaining {a.amount} {a.item} requested.",
-        audience=[k for k in a.witnesses if k == a.person or can_answer(w, a, k)],
+        audience=observers,
         causes=[a.source, *a.causes],
     )
-    _response(w, a, src, "unmet", a.peer)
+    request_news.receive(w, a, src, a.peer)

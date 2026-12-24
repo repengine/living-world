@@ -811,7 +811,8 @@ class Appeal(Record):
     witnesses: list[str]
     peer: str = ""
     refused: list[str] = []
-    pledged: list[str] = []
+    promises: dict[str, int] = {}
+    received: dict[int, list[str]] = {}
     # A request for immediate relief lapses if the person has already eaten
     # or drunk. An ordinary request for supplies has no such condition.
     contingent: bool = False
@@ -827,6 +828,13 @@ class Appeal(Record):
     @property
     def author(self) -> str:
         return self.representative or self.person
+
+    @property
+    def pledged(self) -> list[str]:
+        return list(self.promises)
+
+    def heard(self, n: str, event: int) -> bool:
+        return n in self.received.get(event, ())
 
     def listeners(self, helper: str) -> list[str]:
         """The parties to this exchange, subject to actual presence and perception."""
@@ -848,7 +856,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 130
+    version: int = 131
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

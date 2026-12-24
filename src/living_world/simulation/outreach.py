@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..domain.judgments import grounds
 from ..domain.presence import can_address, present
 from ..domain.state import Appeal, Invalid, Task, World, timestamp
-from . import access, attendance, needs, timing
+from . import access, attendance, needs, request_news, timing
 from .proposals import Submit
 
 
@@ -118,9 +118,8 @@ def extend(w: World, a: Appeal, t: Task) -> None:
         until=a.due,
         urgent=True,
     )
-    a.witnesses.append(t.target)
     a.causes.append(event)
-    w.people[a.person].last_appeal = event
+    request_news.receive(w, a, event)
 
 
 def _shortfall(w: World, a: Appeal) -> int:
@@ -141,6 +140,8 @@ def reconsider(w: World, a: Appeal, source: int, *, submit: Submit, missed: str 
     if (
         n == w.player
         or n not in a.witnesses
+        or source in a.received
+        and not a.heard(n, source)
         or not a.peer
         or not _available(w, a)
         or n in w.tasks
@@ -158,6 +159,7 @@ def reconsider(w: World, a: Appeal, source: int, *, submit: Submit, missed: str 
             k
             for k in a.pledged
             if k != missed
+            and a.heard(n, a.promises[k])
             and k not in a.refused
             and k not in a.blocked
             and k not in a.attempts

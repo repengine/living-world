@@ -169,6 +169,16 @@ def check_kin(w: World) -> None:
             or any(not a.source < event <= w.serial for event in a.causes)
             or not set(a.witnesses) <= w.people.keys()
             or not 0 < a.source <= w.serial
+            or not a.heard(a.author, a.source)
+            or any(
+                index != a.source
+                and index not in a.causes
+                or not set(readers) <= w.people.keys()
+                or (e := w.current_event(index)) is not None
+                and e.audience != readers
+                for index, readers in a.received.items()
+            )
+            or any(not a.heard(k, src) for k, src in a.promises.items())
             or a.amount < 1
             or a.contingent
             and a.item not in {"water", "food"}
