@@ -425,8 +425,20 @@ class Stop(Record):
     optional: bool = False
 
 
+class Appointment(Record):
+    """A proposed presence at a known place and time. No reservation or authority."""
+
+    town: str
+    destination: str
+    by: int
+
+
+Need = Literal["drink", "food"]
+
+
 class Revisit(Record):
-    topic: Literal["drink", "food"]
+    topic: Need
+    appointment: Appointment | None = None
     person: str
     actor: str
     due: int
@@ -514,7 +526,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 41
+    version: int = 42
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

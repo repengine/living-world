@@ -453,9 +453,9 @@ def suggestions(w: World) -> list[str]:
     for c in w.care_plans.values():
         if c.carer == n and not c.settled and c.need > c.delivered and together(w, n, c.ward):
             out.append(f"provide {c.need - c.delivered} food {c.ward}")
-    from . import meals, provision
+    from . import meals, needs
 
-    if p.labor and (short := provision.need(w, n)):
+    if p.labor and (short := needs.need(w, n)):
         if (
             at_service(w, n, "market")
             and w.economy.arrears.get(p.town + " market", {}).get(n, 0)

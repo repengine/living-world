@@ -4,7 +4,7 @@ from ..domain import development
 from ..domain.accounts import increase
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import production, sources, water
+from . import needs, production, sources, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -24,7 +24,7 @@ def marker(w: World, *, close: bool = False) -> None:
 
 def stocktake(w: World, town: str, names: list[str], *, until: int | None = None) -> Stores:
     """One conservative market kitchen schedule, with no borrowing or future freight."""
-    from . import livelihoods, provision
+    from . import livelihoods
 
     e = w.economy
     shop = town + " market"
@@ -171,7 +171,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
         kitchen=planned,
         timely=(inv["food"] if w.at + H <= deadline else 0)
         + sum(step.outputs.get("food", 0) for step in planned if step.finish + H <= deadline),
-        intended=sum(e.rations.get(n, provision.requirement(w, n)) for n in names),
+        intended=sum(e.rations.get(n, needs.requirement(w, n)) for n in names),
         carried=sum(p.inventory.get("food", 0) for p in people),
         day=w.day,
         population=len(people),

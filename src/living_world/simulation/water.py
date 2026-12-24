@@ -9,7 +9,8 @@ from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..mechanics import attempt
-from . import attendance
+from . import attendance, timing
+from .needs import drink_value
 from .production import can_work, learn
 from .proposals import Submit
 from .sources import collect as collect
@@ -535,7 +536,7 @@ def distribute(
             decision=source,
             household=True,
             due=(w.day + 1) * DAY,
-            value=20 + min(40, p.thirst * 10) + int(bool(others)) * p.traits.get("loyalty", 50) // 5,
+            value=drink_value(w, k) + int(bool(others)) * p.traits.get("loyalty", 50) // 5,
             reason="I need a drink." if not others else "People here are waiting for me.",
             submit=submit,
         )
@@ -583,7 +584,7 @@ def before_work(w: World, town: str, names: list[str], *, submit: Submit) -> Non
 
 def retry(w: World, town: str, names: list[str], affected: list[str], *, submit: Submit) -> None:
     """Reopen the household round without bypassing those waiting for scarce water."""
-    if not affected or w.at % DAY < 20 * H and available(w, town) < len(names):
+    if not affected or w.at % DAY < timing.DRINKS[-1] * H and available(w, town) < len(names):
         return
     groups: dict[str, list[str]] = {}
     for n in names:

@@ -36,6 +36,7 @@ from . import (
     staffing,
     survival,
     timing,
+    visits,
     water,
     ways,
 )
@@ -568,6 +569,7 @@ def _day(w: World, ask: Ask) -> None:
             and p.focus.reviewed + 7 < w.day
         ):
             plans.review(w, n, ask, submit=begin)
+    visits.plan_ahead(w)
     if w.player:
         for agreement in w.society.offers:
             if (
@@ -600,11 +602,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
         )
         collection = next(
-            (
-                w.day * DAY + hour * H
-                for hour in (1, 3, 4, 5, 14, 16, 18, 19, 20, 21, 22, 23)
-                if w.at % DAY < hour * H
-            ),
+            (w.day * DAY + hour * H for hour in timing.ROUNDS if w.at % DAY < hour * H),
             midnight,
         )
         c = w.civic
@@ -693,9 +691,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if c.army and c.army.due == at:
             conflict.combat(w, c.army, submit=begin)
         if w.revisit:
-            from .visits import reconsider
-
-            reconsider(w, submit=begin)
+            visits.reconsider(w, submit=begin)
         if at == midnight:
             _day(w, ask)
             survival.marker(w)
@@ -722,10 +718,10 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             elif at % DAY == 18 * H:
                 if (w.day + 1) % 7 == 0:
                     procurement.weekly(w, submit=begin)
-            elif at % DAY // H in procurement.HOURS:
+            elif at % DAY // H in timing.MEALS:
                 procurement.rounds(w, submit=begin)
-            else:
-                water.rounds(w, at % DAY == 5 * H, submit=begin)
+            elif at % DAY // H in timing.DRINKS:
+                water.rounds(w, at % DAY == timing.DRINKS[0] * H, submit=begin)
         elif at == shift:
             if at % DAY == 6 * H:
                 exchange.contracts(w, submit=begin)

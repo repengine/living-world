@@ -950,7 +950,7 @@ def _accepts(w: World, k: str, n: str) -> bool:
     regard = q.reputation.get(n, 0) + (b.trust - b.resentment if b else 0)
     concern = q.traits.get("empathy", 50) + q.customs.get("care", 50) // 3
     kinship = 20 if related(w, k, n) or q.partner == n else 0
-    from .provision import requirement
+    from .needs import requirement
 
     pressure = q.thirst * 12 + q.hunger * 6 + max(0, requirement(w, k) - q.inventory.get("food", 0)) * 4
     return bool(_adult(w, k) and k != w.player and regard + concern + kinship >= 60 + pressure)

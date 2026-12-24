@@ -1,10 +1,8 @@
 """Seeking an opportunity and choosing among the offers actually seen are different decisions."""
 
-from typing import Literal
-
-from ..domain.presence import at_service
-from ..domain.state import DAY, H, Revisit, Stop, World
-from . import journeys
+from ..domain.presence import at_service, present
+from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
+from . import directions, journeys, needs, timing
 from .decisions import Ask
 from .proposals import Submit
 
@@ -50,15 +48,14 @@ def employment(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
 
 
 def supplies(w: World, n: str, need: int, *, submit: Submit) -> bool:
-    p = w.people[n]
-    if not need or not (p.coins or p.arrears or p.inventory.get("grain")):
+    if not (value := needs.provision_value(w, n, need)):
         return False
     why = journeys.consider(
         w,
         n,
         "look for provisions",
         [Stop(destination="market", review="provisions", seconds=H, effort=1)],
-        value=12 + need * 6 + p.hunger * 8,
+        value=value,
         due=(w.day + 1) * DAY,
         household=True,
         reason=f"I am short by {need} portions.",
@@ -71,7 +68,7 @@ def arrive(
     w: World, n: str, stop: Stop, arrival: int, decision: int, ask: Ask, *, submit: Submit
 ) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
-    from . import livelihoods, procurement, production, provision
+    from . import livelihoods, procurement, production
 
     p = w.people[n]
     town = p.town
@@ -88,7 +85,7 @@ def arrive(
     try:
         if at_service(w, n, "market") and production.can_work(w, n):
             if care:
-                missing = provision.need(w, n)
+                missing = needs.need(w, n)
                 if missing and (task := procurement.personal(w, n, missing, False)):
                     task.decision = source
                     journeys.with_return(w, task, "collect provisions", household=True, submit=submit)
@@ -114,7 +111,93 @@ def arrive(
         w.cause = prior
 
 
-def defer(w: World, person: str, topic: Literal["drink", "food"]) -> None:
+def plan_ahead(w: World) -> None:
+    """After going short, consider leaving in time for a regular collection."""
+    e = w.economy
+    schedules: tuple[tuple[Need, dict[str, int], str, tuple[int, ...]], ...] = (
+        ("drink", e.dehydrated, "water", timing.DRINKS),
+        ("food", e.danger, "market", timing.MEALS),
+    )
+    for topic, alerts, destination, rounds in schedules:
+        for n, alert in alerts.items():
+            p = w.people[n]
+            if (
+                not w.manages_needs(n)
+                or p.age < 12
+                or not present(w, n, p.town)
+                or n in w.civic.imprisoned
+                or at_service(w, n, destination)
+                or not needs.need_to_travel(w, n, topic)
+                or any(q.person == n and q.topic == topic for q in w.revisit)
+            ):
+                continue
+            directions.learn(w, n)
+            for hour in rounds:
+                by = w.day * DAY + hour * H
+                try:
+                    due, route = directions.departure(w, n, destination, by)
+                except (directions.Unknown, directions.Inaccessible):
+                    continue
+                if not route.seconds:
+                    break
+                source = w.emit(
+                    n,
+                    "appointment",
+                    f"{n} wants to arrive in time for the next {topic} collection.",
+                    audience=[n],
+                    until=due,
+                    causes=[alert, *route.evidence],
+                    changes={"walk": route.seconds, "arrival": by},
+                )
+                w.revisit.append(
+                    Revisit(
+                        person=n,
+                        actor=n,
+                        topic=topic,
+                        source=source,
+                        due=due,
+                        appointment=Appointment(town=p.town, destination=destination, by=by),
+                    )
+                )
+                break
+
+
+def approach(w: World, q: Revisit, *, submit: Submit) -> None:
+    n = q.actor
+    meeting = q.appointment
+    assert meeting
+    if not present(w, n, meeting.town) or not w.manages_needs(n):
+        why = "no longer available"
+    elif at_service(w, n, meeting.destination):
+        why = "already there"
+    elif not (value := needs.need_to_travel(w, n, q.topic)):
+        why = "no further need to travel"
+    else:
+        why = journeys.consider(
+            w,
+            n,
+            f"join the {q.topic} queue on time",
+            [Stop(destination=meeting.destination, effort=1)],
+            due=meeting.by,
+            decision=q.source,
+            household=True,
+            value=value,
+            reason="I went short before.",
+            seek=False,
+            submit=submit,
+        )
+        if not why:
+            return
+    w.emit(
+        n,
+        "appointment reviewed",
+        f"{n} did not leave for the {q.topic} round. {why}.",
+        audience=[n],
+        causes=[q.source],
+    )
+
+
+def defer(w: World, person: str, topic: Need) -> None:
     """A missed opportunity wakes a review when the conflicting activity is due."""
     p = w.people[person]
     actor = person if person in w.tasks or p.age >= 12 else p.guardian
@@ -136,12 +219,15 @@ def defer(w: World, person: str, topic: Literal["drink", "food"]) -> None:
 
 def reconsider(w: World, *, submit: Submit) -> None:
     """The prior deferral authorizes no new purchase, collection or participation."""
-    from ..domain.presence import present
-    from . import procurement, production, provision, water
+    from . import procurement, production, water
 
     queues: dict[str, dict[str, int]] = {}
     for q in sorted(w.revisit, key=lambda q: q.topic):
         if q.due > w.at:
+            continue
+        if q.appointment:
+            w.revisit.remove(q)
+            approach(w, q, submit=submit)
             continue
         n, k = q.person, q.actor
         p = w.people[n]
@@ -156,7 +242,7 @@ def reconsider(w: World, *, submit: Submit) -> None:
             continue
         if q.topic == "drink" and w.economy.drink_credit.get(n):
             continue
-        short = provision.need(w, n)
+        short = needs.need(w, n)
         if q.topic == "food" and not short:
             continue
         prior = w.cause

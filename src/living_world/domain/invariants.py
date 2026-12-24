@@ -451,6 +451,12 @@ def check_journeys(w: World) -> None:
         q.person not in w.people
         or q.actor not in w.people
         or q.due <= w.at
+        or q.appointment is not None
+        and (
+            q.appointment.town not in w.towns
+            or not q.appointment.destination
+            or q.due >= q.appointment.by
+        )
         or not 0 < q.source <= w.serial
         for q in w.revisit
     ) or len({(q.topic, q.person) for q in w.revisit}) != len(w.revisit):

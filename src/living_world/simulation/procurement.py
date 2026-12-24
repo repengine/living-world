@@ -7,12 +7,9 @@ from ..domain.accounts import available, increase, transfer
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access, Parcel
 from ..domain.state import DAY, H, Task, World
-from . import attendance, dependents, exchange, production, provision
+from . import attendance, dependents, exchange, needs, production, provision, timing
 from .proposals import Submit
 
-# Supplies can be collected after a shift or water round. A last review
-# leaves a full hour before the close of the day.
-HOURS = (19, 21, 22, 23)
 ORDERS = {"provide", "redeem", "provision", "swap"}
 
 
@@ -61,7 +58,7 @@ def bind(w: World, t: Task) -> int:
     parcel = t.parcel = Parcel(beneficiary=who)
     market = t.town + " market"
     e = w.economy
-    desired = min(t.units, provision.need(w, who)) if t.agreement else t.units
+    desired = min(t.units, needs.need(w, who)) if t.agreement else t.units
     if not desired:
         raise Invalid("The dependent already has today's meals.")
     can_collect = not t.collected and production.can_work(w, n) and at_service(w, n, "market")
@@ -82,7 +79,7 @@ def bind(w: World, t: Task) -> int:
         if who != n:
             keep = 0
             if t.routine and not t.collected:
-                keep = provision.requirement(w, n) if t.verb == "provision" or p.hunger else 0
+                keep = needs.requirement(w, n) if t.verb == "provision" or p.hunger else 0
             parcel.held = min(left, max(0, available(w, n, t.item) - keep))
             left -= parcel.held
         if left and can_collect:
@@ -113,7 +110,7 @@ def validate(w: World, t: Task) -> None:
         raise Invalid("The parcel is missing or addressed elsewhere.")
     who = parcel.beneficiary
     _authority(w, t, who)
-    if t.agreement and parcel.amount() > provision.need(w, who):
+    if t.agreement and parcel.amount() > needs.need(w, who):
         raise Invalid("Some of that need has already been met.")
     if t.effort and (not production.can_work(w, n) or not at_service(w, n, "market")):
         raise Invalid("Leave time to collect at the stall.")
@@ -271,7 +268,7 @@ def _neighbor(w: World, n: str, who: str, needed: int) -> Task | None:
     p = w.people[n]
     if p.age < 18 or p.health <= 15 or not together(w, n, who):
         return None
-    held = max(0, available(w, n, "food") - provision.requirement(w, n))
+    held = max(0, available(w, n, "food") - needs.requirement(w, n))
     buy = 0
     if production.can_work(w, n) and at_service(w, n, "market"):
         price = w.economy.markets[p.town].prices["food"]
@@ -332,13 +329,13 @@ def rounds(w: World, *, submit: Submit) -> None:
             if not w.manages_needs(n) or n in expected:
                 continue
             p = w.people[n]
-            short = provision.need(w, n)
+            short = needs.need(w, n)
             if not short:
                 if (
                     not at_service(w, n, "market")
                     or not surplus
-                    or w.at % DAY != 19 * H
-                    or p.inventory.get("food", 0) + e.eaten.get(n, 0) != provision.requirement(w, n)
+                    or w.at % DAY != timing.MEALS[0] * H
+                    or p.inventory.get("food", 0) + e.eaten.get(n, 0) != needs.requirement(w, n)
                 ):
                     continue
             home = at_home(w, n)
@@ -364,7 +361,13 @@ def rounds(w: World, *, submit: Submit) -> None:
                 with_return(w, task, "collect food", household=True, submit=submit)
                 expected.add(n)
                 continue
-            if short and w.at % DAY == 22 * H and home and n != w.player and n not in w.tasks:
+            if (
+                short
+                and w.at % DAY == timing.MEALS[-2] * H
+                and home
+                and n != w.player
+                and n not in w.tasks
+            ):
                 neighbors[n] = short
             if short and n in w.tasks and "occupied at collection" not in access.limits:
                 access.limits.append("occupied at collection")

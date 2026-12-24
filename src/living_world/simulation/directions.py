@@ -250,6 +250,22 @@ def route(
     raise Inaccessible(f"I know of no open way to {target}.")
 
 
+def departure(w: World, n: str, destination: str, by: int) -> tuple[int, Route]:
+    """Budget the actual walk backwards from a meeting, using only remembered paths."""
+    trip = route(w, n, destination)
+    when = by - trip.seconds
+    if when <= w.at:
+        raise Inaccessible("There is too little time left for the approach.")
+    # A remembered grant may expire before the meeting. A detour known
+    # now could still work, but needs its own departure time.
+    later = route(w, n, destination, start=when)
+    if later.legs != trip.legs:
+        when = by - later.seconds
+        if when <= w.at:
+            raise Inaccessible("There is too little time left for the detour.")
+    return when, later
+
+
 def directory(w: World, n: str) -> str:
     """Compare signboards personally known to be reachable. No look ahead at their contents."""
     p = w.people[n]

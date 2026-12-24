@@ -5,7 +5,7 @@ from ..domain.accounts import increase, transfer
 from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
-from . import geography, livelihoods, production, provision
+from . import geography, livelihoods, needs, production
 from .proposals import Submit
 
 
@@ -14,7 +14,7 @@ def forecast(w: World, n: str) -> int:
     person = w.people[n]
     town = person.town
     market = w.economy.markets[town]
-    short = provision.need(w, n)
+    short = needs.need(w, n)
     if not at_service(w, n, "market") or not production.can_work(w, n):
         return short
     affordable = min(w.economy.stock[town + " market"]["food"], person.coins // market.prices["food"])
@@ -199,5 +199,5 @@ def finish(w: World, t: Task) -> None:
 
 def evening(w: World, *, submit: Submit) -> None:
     for n in w.living():
-        if n != w.player and n not in w.travel and provision.need(w, n):
+        if n != w.player and n not in w.travel and needs.need(w, n):
             prepare(w, n, submit=submit)

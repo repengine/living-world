@@ -6,7 +6,7 @@ from ..domain.accounts import consume, endow, transfer
 from ..domain.presence import at_service, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight
+from . import freight, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
@@ -707,8 +707,8 @@ def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
     if bool(priority(w, town)) == enabled:
         return
     text = "reserves drinking water ahead of work" if enabled else "restores open access to the spring"
-    # The priority queue opens at five. Only unstarted rounds count.
-    first_day = w.day + int(w.at % DAY >= 5 * H)
+    # Only unstarted rounds count.
+    first_day = w.day + int(w.at % DAY >= timing.DRINKS[0] * H)
     until = first_day + 30 if enabled else 0
     cost = (
         f" Workshops may lose a shift. The chair can lift the order. It expires on day {until}."

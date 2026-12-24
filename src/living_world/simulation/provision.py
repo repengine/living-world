@@ -6,7 +6,7 @@ from ..domain.accounts import cash, consume, increase, transfer
 from ..domain.presence import at_home, at_service
 from ..domain.resources import Access, Batch, Home, MarketVisit
 from ..domain.state import DAY, Invalid, World
-from . import freight, production, survival, water
+from . import freight, needs, production, survival, water
 from .exchange import claim, spot
 from .social import react
 from .sources import depart as depart
@@ -379,15 +379,6 @@ def eat(w: World, n: str, units: int) -> None:
     w.emit(n, "meal", f"{n} ate {units} portions.", changes={"food": -units})
 
 
-def requirement(w: World, n: str) -> int:
-    return 2 if w.people[n].age < 8 else 3
-
-
-def need(w: World, n: str) -> int:
-    goal = w.economy.rations.get(n, requirement(w, n))
-    return max(0, goal - w.economy.eaten.get(n, 0) - w.people[n].inventory.get("food", 0))
-
-
 def settle_meals(w: World, town: str, names: list[str]) -> None:
     e = w.economy
     # The day just ended before this boundary's births.
@@ -400,7 +391,7 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
         book.willing = w.manages_needs(n)
         if n in w.travel or not book.willing:
             continue
-        short = need(w, n)
+        short = needs.need(w, n)
         if short:
             lack = private_recourse(w, n, short, book)
             if lack:
@@ -414,7 +405,7 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
     for n in names:
         p = w.people[n]
         book = records[n]
-        base = requirement(w, n)
+        base = needs.requirement(w, n)
         aim = e.rations.get(n, base)
         consumed = e.eaten.pop(n, 0)
         if book.willing:

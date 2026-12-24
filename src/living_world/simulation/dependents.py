@@ -8,7 +8,7 @@ from ..domain.participation import Delivery
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access
 from ..domain.state import DAY, CarePlan, H, Task, World
-from . import appeals, errands, journeys, kin, meals, production, provision
+from . import appeals, errands, journeys, kin, meals, needs, production
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -70,7 +70,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
     wallet = available(w, n, "coins")
     # Preserve enough to look after myself. Only the price on arrival can
     # show what this budget will actually buy.
-    margin = max(0, wallet - provision.need(w, n))
+    margin = max(0, wallet - needs.need(w, n))
     means = {
         "redeem": w.economy.arrears.get(p.town + " market", {}).get(n, 0),
         "swap": available(w, n, "grain"),
@@ -105,7 +105,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
 
 
 def surplus(w: World, n: str) -> int:
-    return max(0, available(w, n, "food") - (provision.requirement(w, n) if w.people[n].hunger else 0))
+    return max(0, available(w, n, "food") - (needs.requirement(w, n) if w.people[n].hunger else 0))
 
 
 def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
@@ -229,7 +229,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
                 routine=True,
                 verb="provide" if choice == "provide" else "redeem",
                 item="food",
-                units=min(c.need, provision.need(w, n)),
+                units=min(c.need, needs.need(w, n)),
                 target=n,
                 cause=c.decision,
                 agreement=c.decision,
@@ -246,7 +246,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
                 verb="seek meals",
                 item="food",
                 target=n,
-                units=provision.need(w, n),
+                units=needs.need(w, n),
                 cause=c.decision,
                 agreement=c.decision,
             ),
@@ -266,7 +266,7 @@ def check_request(w: World, t: Task) -> CarePlan:
         or t.target == w.player
         or t.target in w.appeals
         or t.item != "food"
-        or t.units > provision.need(w, t.target)
+        or t.units > needs.need(w, t.target)
     ):
         raise Invalid("The earlier care arrangement is unavailable.")
     return c
