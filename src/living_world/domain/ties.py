@@ -159,6 +159,31 @@ class Offer(Record):
     impediments: dict[str, int] = {}
     town: str = ""
 
+    def terms(self) -> str:
+        """What both parties were offered, without later progress or private reasons."""
+        n, k = self.actor, self.target
+        if self.kind == "pledge":
+            return f"{n} will bring {self.units} {self.item} to {k}."
+        if self.kind == "project":
+            if self.plot:
+                return (
+                    f"{n} and {k} will work at {self.plot}, for {self.beneficiary}, "
+                    f"on different days without pay. {n} goes first."
+                )
+            if self.item == "supper":
+                return f"{n} supplies one grain. {k} supplies one fuel and cooks. {n} gets one portion. {k} keeps the rest."
+            return (
+                f"{n} and {k} will each work one {self.item} shift and pool the output. "
+                f"Each gets half. Any odd unit goes to whoever contributed more of it, or {n} on a tie."
+            )
+        return {
+            "adopt": f"{n} asked {k} for permission to adopt {self.item}.",
+            "partner": f"{n} asked {k} to become partners.",
+            "family": f"{n} asked {k} to plan for a child.",
+            "gather": f"{n} invited {k} to join a gathering.",
+            "visit": f"{n} asked {k} for a visit.",
+        }[self.kind]
+
 
 class Stay(Record):
     """A personal right to sleep here, distinct from household membership."""

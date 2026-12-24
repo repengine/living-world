@@ -75,7 +75,13 @@ def test_a_pledge_can_be_paid_in_parts_but_only_on_its_own_terms(tmp_path: Path)
     _, p = db.run("pay", Command(kind="action", text="fulfill 1 coins Hale"))
     assert p.people["Hale"].coins == initial + 1 and not p.society.kept
     a = p.society.offers[0]
-    assert a.delivered == 1 and "1 of 3" in play.notebook(p)["Commitments"][0]
+    entry = play.notebook(p)["Commitments"][0]
+    assert a.delivered == 1 and "1 of 3" in entry and "Alys will bring 3 coins to Hale." in entry
+    for who, partner in (("Alys", "Hale"), ("Hale", "Alys")):
+        [m] = [m for m in p.people[who].episodes[partner] if m.event == a.accepted]
+        assert m.text.startswith("Hale accepted Alys's pledge proposal.")
+        assert "Alys will bring 3 coins to Hale." in m.text
+        assert "end of day 4" in m.text
     assert not p.people["Hale"].bonds.get("Alys")
     rev, p = db.run("pay", Command(kind="action", text="fulfill Hale"))
     assert p.people["Hale"].coins == initial + 3 and p.society.kept == 1
@@ -240,7 +246,10 @@ def test_a_player_can_leave_a_shared_plot_one_second_before_credit(
     db.start("farm", w)
     n = "Jori"
     _, entered = db.enter("farm", "shift", actor=n)
-    assert any("Willa plot, for Willa" in line for line in play.notebook(entered)["Commitments"])
+    assert any(
+        "Willa plot, for Willa" in line and "different days without pay" in line
+        for line in play.notebook(entered)["Commitments"]
+    )
     db.run("shift", Command(kind="order", text="in 1 minute, contribute Willa"))
     end = w.at + 60 + 2 * H
     _, early = db.run("shift", Command(kind="wait", until=end - 1))

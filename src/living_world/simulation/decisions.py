@@ -300,7 +300,7 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
     for offer in w.society.offers:
         if {n, speaker} == {offer.actor, offer.target}:
             state = "accepted" if offer.accepted else "still waiting for an answer"
-            notes.append(f"{offer.actor}'s {offer.kind} proposal to {offer.target} is {state}.")
+            notes.append(f"{offer.actor}'s {offer.kind} proposal is {state}. {offer.terms()}")
     for a in w.appeals.values():
         if speaker in a.witnesses and n in a.witnesses and n not in a.informed and a.town == p.town:
             notes.append(f"{a.person} has asked for {a.description()}.")

@@ -99,6 +99,8 @@ def test_a_shared_obligation_outlasts_repetition_but_is_not_a_bystanders_experie
         [most] = recall(p, w.at, context=situation(w, party), limit=1)
         assert most.event == accepted and most.kind == "agreement" and most.shared
         assert most.text in " ".join(decisions.personal(w, party))
+        assert most.text.startswith("Alys accepted Ruan's project proposal.")
+        assert "each work one gather shift" in most.text and "odd unit" in most.text
     assert accepted not in situation(w, "Nell").events
     assert not recall(w.people["Nell"], w.at, person=k, mutual=True)
     play.enter(w, n, "")

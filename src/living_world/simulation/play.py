@@ -458,9 +458,8 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "What I have heard": accounts_heard(p),
         "Commitments": [
-            f"{a.actor} and {a.target} · {a.kind} {a.item} · "
+            f"{a.terms()} "
             + (f"{a.delivered} of {a.units} delivered · " if a.kind == "pledge" else "")
-            + (f"at {a.plot}, for {a.beneficiary} · " if a.plot else "")
             + (
                 f"agreed, finish before {timestamp((a.due + 1) * DAY)}"
                 if a.accepted

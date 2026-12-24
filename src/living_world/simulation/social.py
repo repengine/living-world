@@ -65,56 +65,43 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
         or units != 1
     ):
         raise Invalid("Choose work that both participants can undertake")
-    terms = f"{units} {item}" if kind == "pledge" else item if kind in {"adopt", "project"} else ""
-    if kind == "project" and item == "supper":
-        if not p.inventory.get("grain"):
-            raise Invalid("You need grain to offer a shared supper")
-        terms = f"supper with one grain from {n}, one fuel and cooking by {k}, sharing the food"
+    if kind == "project" and item == "supper" and not p.inventory.get("grain"):
+        raise Invalid("You need grain to offer a shared supper")
     plot = owner = beneficiary = ""
     if kind == "project" and item == "till":
         selected = projects.field(w, n, k)
         if not selected:
             raise Invalid("Choose a planted field open to both volunteers.")
         plot, owner, beneficiary = selected
-        terms = f"successive unpaid days tending {plot} for {beneficiary}, {n} first"
-    elif kind == "project" and item != "supper":
-        terms = f"one {item} shift each, pooling and dividing the output equally"
-    request = {
-        "adopt": f"asked {k} for permission to adopt {item}",
-        "partner": f"asked {k} to become partners",
-        "family": f"asked {k} to plan for a child",
-        "pledge": f"offered to bring {terms} to {k} within three days of acceptance",
-        "project": f"proposed {terms} with {k} to be finished within three days of acceptance",
-        "gather": f"invited {k} to join a gathering",
-        "visit": f"asked {k} for a visit",
-    }[kind]
-    event = w.emit(
+    offer = Offer(
+        actor=n,
+        target=k,
+        kind=kind,
+        item=item,
+        units=units,
+        event=0,
+        expires=w.day + 4,
+        town=p.town,
+        site=p.site,
+        plot=plot,
+        landlord=owner,
+        beneficiary=beneficiary,
+    )
+    wording = offer.terms()
+    if kind in {"project", "pledge"}:
+        wording = f"{n} proposed the following to {k}. {wording} Finish by the end of the third day after acceptance."
+    offer.event = w.emit(
         n,
         "invitation",
-        f"{n} {request}. The offer lasts four days.",
+        wording + " The offer lasts four days.",
         audience=[n, k],
         counterparty=k,
         causes=[p.bonds[k].last if k in p.bonds else 0],
         urgent=True,
     )
     if kind in {"visit", "gather"}:
-        development.attempted(w, n, event)
-    w.society.offers.append(
-        Offer(
-            actor=n,
-            target=k,
-            kind=kind,
-            item=item,
-            units=units,
-            event=event,
-            expires=w.day + 4,
-            town=p.town,
-            site=p.site,
-            plot=plot,
-            landlord=owner,
-            beneficiary=beneficiary,
-        )
-    )
+        development.attempted(w, n, offer.event)
+    w.society.offers.append(offer)
 
 
 def _ready(w: World, n: str) -> bool:
@@ -153,12 +140,15 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
         raise Invalid("This was proposed for a different settlement")
     if accept and a.kind in FAMILY and not kin.eligible(w, k, n, a.kind, a.item):
         raise Invalid("Changed circumstances prevent this agreement")
-    suffix = " The work is due in three days." if accept and a.kind in {"project", "pledge"} else ""
     outcome = "accepted" if accept else "declined"
+    answer = f"{n} {outcome} {k}'s {a.kind} proposal."
+    if accept and a.kind in {"project", "pledge"}:
+        a.due = w.day + 3
+        answer += f" {a.terms()} Finish by the end of day {a.due + 1}."
     event = w.emit(
         n,
         outcome,
-        f"{n} {outcome} {k}'s {a.kind} proposal." + suffix,
+        answer,
         audience=[n, k],
         counterparty=k,
         causes=[a.event],
@@ -186,12 +176,11 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
                 causes=[event],
             )
     else:
-        a.due = w.day + 3
         if a.kind == "project" and not a.plot:
             a.store = f"joint store {a.event}"
             w.economy.stock[a.store] = {}
-        remember(w, k, event, "agreement", f"I owe {a.kind} {a.item} to {n}.", n)
-        remember(w, n, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
+        for party, other in ((k, n), (n, k)):
+            remember(w, party, event, "agreement", answer, other)
 
 
 def attendees(w: World, t: Task) -> int:
