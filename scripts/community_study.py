@@ -5,18 +5,12 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from living_world.application.answers import Receipt, usage
 from living_world.domain import content_digest
-from living_world.providers import Unavailable
+from living_world.domain.inference import Unavailable
+from living_world.research.samples import sample
 from living_world.settings.coast import founding
-from living_world.simulation.decisions import (
-    Question,
-    Receipt,
-    balance,
-    comparison,
-    personal,
-    request,
-    usage,
-)
+from living_world.simulation.decisions import Question, balance, comparison, personal
 
 # Opposite evidence for the same two options. Each objective is intentionally testable.
 CASES = [
@@ -185,19 +179,10 @@ def main() -> None:
     folder: Path = opt.out
     folder.mkdir(exist_ok=True)
 
-    def call(q: Question) -> Receipt:
-        path = folder / (q.key() + ".json")
-        if path.exists():
-            return Receipt.model_validate_json(path.read_bytes())
-        receipt = request(q)
-        with path.open("x") as fh:
-            fh.write(receipt.model_dump_json())
-        return receipt
-
     def run(row: tuple[str, Question, int]) -> tuple[str, bool, bool, Receipt | None]:
         label, q, expected = row
         try:
-            r = call(q)
+            r = sample(folder, q)
         except Unavailable:
             print("incomplete", q.key(), flush=True)
             return label, False, False, None
@@ -224,14 +209,14 @@ def main() -> None:
             return
 
         def dialogue(q: Question) -> tuple[Receipt, Receipt]:
-            first = call(q)
+            first = sample(folder, q)
             again = q.model_copy(
                 update={
                     "facts": q.facts + ["I just said " + first.answer(q).words],
                     "goal": "The visitor asks for the name of the town and the weather now.",
                 }
             )
-            second = call(again)
+            second = sample(folder, again)
             second.answer(again)
             return first, second
 

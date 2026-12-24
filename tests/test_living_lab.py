@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from living_world.domain import DAY, Invalid, digest
-from living_world.providers import Tokens, Unavailable
+from living_world.domain.inference import Unavailable
+from living_world.providers import Tokens
 from living_world.societies import meter
 from living_world.societies.living.__main__ import main
 from living_world.societies.living.engine import Day, Ledger

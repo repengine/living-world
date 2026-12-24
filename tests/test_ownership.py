@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from ownership import (
+    DEBT,
     ROOT,
     Audit,
     Owner,
@@ -26,7 +27,7 @@ def tree(**files: str) -> dict[str, Source]:
         path = ROOT / (name.replace(".", "/") + ".py")
         if layer == "scripts":
             path = path.relative_to(ROOT)
-        if layer in {"game", "institutions", "societies", "persistence"}:
+        if layer in {"campaign", "providers", "game", "institutions", "societies", "persistence"}:
             layer = "reference"
         result[name] = Source(path, ast.parse(code), layer)
     return result
@@ -37,6 +38,7 @@ def tree(**files: str) -> dict[str, Source]:
     [
         "import living_world.research.browser",
         "from .. import game",
+        "from ..campaign import World",
         "def leak():\n from ..institutions import civic as decide",
         "import living_world as lw\nlw.persistence.Store()",
         "from living_world import domain as d\nd.World()",
@@ -57,6 +59,7 @@ def test_player_boundaries(code: str) -> None:
             "research.browser": "",
             "scripts.community_audit": "",
             "game": "",
+            "campaign": "",
             "institutions": "",
             "domain": "",
             "providers": "",
@@ -186,10 +189,23 @@ def test_exceptions_expire_and_cannot_mask_another_occurrence() -> None:
 
 
 def test_inventory_and_consolidated_coverage_use_the_same_files() -> None:
+    assert not DEBT
     index = sources()
     earlier = references(Path("docs/ownership.md").read_text())
     files = set(active_files(index))
-    assert str(ROOT / "providers.py") in files
+    assert {ROOT / "campaign.py", ROOT / "providers.py"} <= earlier
+    assert index["providers"].layer == index["campaign"].layer == "reference"
+    assert {
+        str(ROOT / name)
+        for name in (
+            "domain/__init__.py",
+            "domain/inference.py",
+            "mechanics.py",
+            "application/answers.py",
+            "infrastructure/inference.py",
+            "simulation/decisions.py",
+        )
+    } <= files
     assert files == {str(p) for p in ROOT.rglob("*.py") if p not in earlier}
     with pytest.raises(ValueError, match="entry point"):
         check_entries(Path("Makefile").read_text().replace("browser.server:create", "api:app"))

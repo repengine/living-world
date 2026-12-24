@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from .domain import DAY, Invalid, Letter, Report, Turn, World, Wound
+from .campaign import Letter, Report, Turn, World, Wound
+from .domain import DAY, Invalid
 from .institutions import investments, monthly, policy, settle_estate
 from .mechanics import draw
 from .providers import Brain, Decision, Line

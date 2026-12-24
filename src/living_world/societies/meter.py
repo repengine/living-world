@@ -16,8 +16,9 @@ from typing import Literal
 from pydantic import Field, ValidationError
 
 from ..domain import Record
+from ..domain.inference import Unavailable
 from ..persistence import Database
-from ..providers import LIMIT, Tokens, Unavailable, codex
+from ..providers import LIMIT, Tokens, codex
 from .archive import reply
 from .minds import Task, perspective, thinking
 from .model import Memory, Proposal, Ruling, create

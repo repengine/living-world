@@ -5,11 +5,13 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from living_world.application import answers
 from living_world.domain.state import Task
 from living_world.research.interventions import establish
+from living_world.research.samples import sample
 from living_world.settings.coast import opening
 from living_world.simulation import decisions
-from living_world.simulation.decisions import Question, Receipt, Reply
+from living_world.simulation.decisions import Question, Reply
 
 
 def study(folder: Path, n: str, observed: bool = False) -> dict[str, object]:
@@ -28,13 +30,7 @@ def study(folder: Path, n: str, observed: bool = False) -> dict[str, object]:
     def ask(q: Question) -> Reply:
         if any(x.casefold() in q.prompt().casefold() for x in p.protected) or "8 cloth" in q.prompt():
             raise ValueError("Failed observation boundary")
-        path = folder / (q.key() + ".json")
-        if path.exists():
-            r = Receipt.model_validate_json(path.read_bytes())
-        else:
-            r = decisions.request(q)
-            with path.open("x") as f:
-                f.write(r.model_dump_json())
+        r = sample(folder, q)
         rows.append(r)
         return r.answer(q)
 
@@ -72,7 +68,7 @@ def study(folder: Path, n: str, observed: bool = False) -> dict[str, object]:
         ),
         disclosure="8 cloth" in one + two
         or any(x.casefold() in (one + two).casefold() for x in p.protected),
-        usage=decisions.usage(rows),
+        usage=answers.usage(rows),
     )
 
 

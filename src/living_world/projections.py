@@ -2,8 +2,9 @@
 
 from itertools import groupby
 
+from .campaign import Turn, World
 from .campaign_clock import here
-from .domain import DAY, Turn, World
+from .domain import DAY
 from .society import time_label
 
 

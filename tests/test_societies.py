@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 
 from living_world.domain import DAY, Invalid
+from living_world.domain.inference import Unavailable
 from living_world.persistence import Conflict
-from living_world.providers import Unavailable
 from living_world.societies.archive import Archive
 from living_world.societies.engine import Round
 from living_world.societies.minds import Task, fixture, perspective

@@ -12,11 +12,12 @@ from community_observations import Assistance, study
 from community_trials import control, metrics
 from operations import complete_activity
 
+from living_world.application import answers
 from living_world.application.journal import LOCAL_LIMIT, Ledger
 from living_world.domain import accounts
+from living_world.domain.inference import Unavailable
 from living_world.domain.state import DAY, Command, Event, H, Invalid, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
-from living_world.providers import Unavailable
 from living_world.settings.coast import opening
 from living_world.simulation import appeals, clock, decisions
 
@@ -233,11 +234,11 @@ def test_elapsed_limit_through_publication(tmp_path: Path, seconds: int) -> None
 def test_failure_spends_time_and_checks_before_next_request(tmp_path: Path) -> None:
     calls: list[str] = []
 
-    def provider(q: decisions.Question) -> decisions.Receipt:
+    def provider(q: decisions.Question) -> answers.Receipt:
         calls.append(q.key())
         if len(calls) == 1:
             raise Unavailable("offline")
-        return decisions.Receipt(
+        return answers.Receipt(
             role=q.role,
             actor=q.actor,
             sample=InferenceRecord(
@@ -302,8 +303,8 @@ def test_record_every_control_failure_and_prevent_remedy_confusion() -> None:
 def test_local_benchmark_offline(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     from community_trials import history as benchmark
 
-    def stub(q: decisions.Question) -> decisions.Receipt:
-        return decisions.Receipt(
+    def stub(q: decisions.Question) -> answers.Receipt:
+        return answers.Receipt(
             role=q.role,
             actor=q.actor,
             sample=InferenceRecord(

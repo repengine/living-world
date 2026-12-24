@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from ...domain import Invalid, digest
-from ...providers import Unavailable
+from ...domain.inference import Unavailable
 from .. import meter
 from ..archive import Journal
 from ..minds import Task

@@ -5,15 +5,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from living_world.application.answers import Receipt
 from living_world.application.journal import Ledger
 from living_world.browser import player
 from living_world.browser.server import create
 from living_world.domain import DAY, Conflict, Invalid, digest
+from living_world.domain.inference import Unavailable
 from living_world.domain.state import Command, Person
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
-from living_world.providers import Unavailable
 from living_world.settings.coast import opening
-from living_world.simulation.decisions import MODEL, Question, Receipt
+from living_world.simulation.decisions import MODEL, Question
 
 ORIGIN = {"origin": "http://testserver"}
 

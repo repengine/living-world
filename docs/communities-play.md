@@ -212,3 +212,13 @@ attempt counts as a turn when the story records it. An invalid submission,
 a stale tab or an entry form adds no turn. The trials exercise a planned
 route through the game. They cannot establish how convincing an unscripted
 conversation feels.
+
+### Private decisions in this build
+
+A private question binds its actor and role, protocol, prompt, allowed
+reply and seed. A fixed sampler comparison uses its own key. Keep earlier
+studies in their original build and folder. A `.pending` file in an
+isolated study blocks a second submission while the first is unresolved.
+Inspect it and the process record before taking any recovery action. Game
+branches continue to recover through the journal. Offline histories,
+governance and replay require no model.

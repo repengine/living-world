@@ -40,7 +40,8 @@ def test_lab(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_trial_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from living_world.providers import Tokens, Unavailable
+    from living_world.domain.inference import Unavailable
+    from living_world.providers import Tokens
     from living_world.societies import meter
     from living_world.societies.meter import Window
 

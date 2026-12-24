@@ -7,12 +7,12 @@ import json
 import re
 from typing import Literal
 
+from .campaign import Command, Letter, Report, Turn, World, resolve
 from .campaign_clock import advance, apprentice, here, injure, learn, observe, train
-from .domain import DAY, Command, Invalid, Letter, Record, Report, Turn, World
+from .domain import DAY, Invalid, Record
 from .domain.ways import crossing, expressive
 from .generation import expand
 from .institutions import civic, complete_project, contract, credit, crime, mediate, trial, witness
-from .mechanics import resolve
 from .providers import Brain, Line
 from .pursuits import visible_activity
 from .society import bond, personal_project
@@ -173,7 +173,7 @@ def endeavor(w: World, t: Turn, b: Brain, arg: str) -> None:
         if check.result == "setback":
             return
         if check.result == "cost":
-            from .domain import Wound
+            from .campaign import Wound
 
             w.pc.wounds.append(Wound(cause="A scraped hand", severity="minor", due=w.at + DAY))
     arrive(w, t, dest)

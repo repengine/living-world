@@ -12,7 +12,6 @@ LAYERS = {
     "": set(),
     "domain": {"domain", "mechanics"},
     "mechanics": {"domain"},
-    "providers": {"domain"},
     "infrastructure": {"domain", "infrastructure"},
     "simulation": {"simulation", "domain", "mechanics"},
     "settings": {"settings", "simulation", "domain"},
@@ -41,7 +40,6 @@ LAYERS = {
 SHARED = {
     "domain": set("DAY ROOT Record Check Rules Invalid Conflict digest content_digest".split()),
     "mechanics": {"attempt", "draw", "outcome", "Source"},
-    "providers": set(),
 }
 HISTORICAL = set(
     """community_reference life_confidence life_models_fit life_models_grounding
@@ -106,7 +104,7 @@ def sources() -> dict[str, Source]:
             if layer != "reference" and (
                 layer not in LAYERS
                 or layer == "scripts"
-                or (path.parent == ROOT and name not in {"", "providers", "mechanics"})
+                or (path.parent == ROOT and name not in {"", "mechanics"})
             ):
                 raise ValueError(f"Unclassified source: {path}")
         if name in result:
@@ -460,25 +458,8 @@ class Audit(ast.NodeVisitor):
     visit_Name = visit_Attribute
 
 
-# Each known edge occurs exactly once. Delete its entry as soon as the edge goes.
-DEBT = {
-    "mechanics -> legacy symbol living_world.domain.World",
-    "providers -> legacy symbol living_world.domain.ROLES",
-    *(
-        f"{name} -> forbidden dependency living_world.providers.Unavailable"
-        for name in (
-            "scripts.community_study",
-            "application.journal",
-            "browser",
-            "infrastructure.inference",
-            "simulation.decisions",
-        )
-    ),
-    *(
-        f"simulation.decisions -> forbidden dependency living_world.infrastructure.inference.{name}"
-        for name in ("STANDARD", "InferenceRecord", "Local")
-    ),
-}
+# The last ten mixed imports have been separated. No migration exceptions remain.
+DEBT: set[str] = set()
 
 
 def enforce(findings: dict[str, list[str]], expected: set[str], strict: bool) -> None:

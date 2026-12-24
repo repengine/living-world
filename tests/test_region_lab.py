@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from living_world.domain import Invalid
-from living_world.providers import Tokens, Unavailable
+from living_world.domain.inference import Unavailable
+from living_world.providers import Tokens
 from living_world.societies import meter
 from living_world.societies.region.__main__ import main
 from living_world.societies.region.engine import Regional

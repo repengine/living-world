@@ -10,9 +10,9 @@ from typing import Protocol, cast
 from pydantic import TypeAdapter
 
 from ..domain import Conflict, Invalid, content_digest, digest
+from ..domain.inference import Unavailable
 from ..infrastructure.database import SCHEMA as SCHEMA
 from ..infrastructure.database import Database
-from ..providers import Unavailable
 from .engine import Ask, Round
 from .minds import Task, fixture
 from .model import Command, Event, Proposal, Ruling, Society

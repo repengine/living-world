@@ -13,11 +13,13 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from ..domain import content_digest, digest
+from ..domain.inference import Unavailable
 from ..domain.state import DAY, Command, Conflict, Event, Invalid, World
 from ..infrastructure.database import SCHEMA
-from ..providers import Unavailable
 from ..simulation import decisions
-from ..simulation.decisions import Ask, Question, Receipt, Reply
+from ..simulation.decisions import Ask, Question, Reply
+from . import answers
+from .answers import Receipt
 from .library import CATALOG, JOURNAL, Library
 
 EXTRA = """
@@ -64,7 +66,7 @@ class Ledger(Library):
     def __init__(
         self,
         root: Path,
-        provider: Callable[[Question], Receipt] = decisions.request,
+        provider: Callable[[Question], Receipt] = answers.request,
         *,
         cached: Callable[[Question], Receipt | None] | None = None,
     ) -> None:
@@ -119,7 +121,7 @@ class Ledger(Library):
         db.executemany(
             "INSERT INTO witnesses VALUES(?,?,?,?)", ((line, rev, n, i) for n, i in first.items())
         )
-        cost = decisions.usage(list(replies.values()))
+        cost = answers.usage(list(replies.values()))
         db.execute(
             "INSERT INTO expenses VALUES(?,?,?,?,?,?,?)",
             (
@@ -222,7 +224,7 @@ class Ledger(Library):
             raise Invalid("No autonomous interval covers this date.")
         cmd = cmd.model_copy(update={"until": at})
         used: dict[str, Receipt] = {}
-        step(w, cmd, _recorded(decisions.parse(row["replies"]), used))
+        step(w, cmd, _recorded(answers.parse(row["replies"]), used))
         expected = [e for e in EVENTS.validate_json(zlib.decompress(row["events"])) if e.at <= at]
         if w.at != at or w.events != expected:
             raise Invalid("The saved history does not match this date.")
@@ -575,7 +577,7 @@ class Ledger(Library):
             for row in db.execute("SELECT * FROM frames WHERE line=? AND rev>0 ORDER BY rev", (line,)):
                 if through is not None and rev >= through:
                     break
-                saved = decisions.parse(row["replies"])
+                saved = answers.parse(row["replies"])
 
                 used: dict[str, Receipt] = {}
                 cmd = Command.model_validate_json(row["cmd"])

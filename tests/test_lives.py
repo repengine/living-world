@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from living_world.campaign import Command, Premise, Report, World
 from living_world.campaign_clock import actor_view
-from living_world.domain import Command, Invalid, Premise, Report, World
+from living_world.domain import Invalid
 from living_world.game import play
 from living_world.generation import compile_pack
 from living_world.persistence import Store, unpack
@@ -165,8 +166,8 @@ def test_market_crisis_and_apprentice(tmp_path: Path) -> None:
 
 
 def test_debts_and_estates(tmp_path: Path) -> None:
+    from living_world.campaign import Turn
     from living_world.campaign_clock import death
-    from living_world.domain import Turn
 
     life = Life(tmp_path)
     assert "declines" in life.act("loan 3", "Iria")

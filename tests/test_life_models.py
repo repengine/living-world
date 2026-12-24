@@ -8,9 +8,9 @@ from unittest.mock import Mock
 import pytest
 from pydantic import ValidationError
 
+from living_world.domain.inference import BUILD, Unavailable
 from living_world.infrastructure import inference
 from living_world.infrastructure.inference import InferenceRecord, Local, reply_schema
-from living_world.providers import Unavailable
 from living_world.societies.life import benchmark as bench
 from living_world.societies.life import training
 from living_world.societies.life.contracts import Reply, parse_reply
@@ -33,7 +33,7 @@ def test_local_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
     response.status = 200
     packet = dict(
         model=inference.STANDARD,
-        system_fingerprint=inference.BUILD,
+        system_fingerprint=BUILD,
         choices=[dict(message=dict(content=completion(1).text), finish_reason="stop")],
         usage=dict(prompt_tokens=70, completion_tokens=18, prompt_tokens_details=dict(cached_tokens=5)),
     )

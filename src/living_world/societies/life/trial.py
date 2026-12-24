@@ -5,8 +5,8 @@ from collections import Counter
 from pathlib import Path
 
 from ...domain import DAY, ROOT, Invalid
+from ...domain.inference import Unavailable
 from ...infrastructure.inference import Local
-from ...providers import Unavailable
 from .. import meter
 from ..minds import Task
 from ..model import Command, Proposal, Ruling

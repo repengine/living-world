@@ -5,10 +5,11 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from living_world.application.answers import Receipt, usage
 from living_world.domain import content_digest
-from living_world.infrastructure.inference import Local
+from living_world.research.samples import sample
 from living_world.settings.coast import opening
-from living_world.simulation.decisions import Question, Receipt, usage
+from living_world.simulation.decisions import Question
 
 # For each objective the first state makes the first action correct.
 CASES = [
@@ -156,14 +157,7 @@ def main() -> None:
 
     def trial(row: tuple[str, int, Question, int]) -> tuple[bool, bool, Receipt]:
         family, k, q, answer = row
-        f = folder / (q.key() + ".json")
-        if f.exists():
-            receipt = Receipt.model_validate_json(f.read_bytes())
-        else:
-            sample = Local()(q.prompt(), q.grammar(), q.seed)
-            receipt = Receipt(role=q.role, actor=q.actor, sample=sample)
-            with f.open("x") as stream:
-                stream.write(receipt.model_dump_json())
+        receipt = sample(folder, q, seed=q.seed)
         try:
             return True, receipt.answer(q).choice == answer, receipt
         except ValueError:

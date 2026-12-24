@@ -56,15 +56,13 @@ The E4 confirmation seeds remain reserved pending register verification.
 ## Resolve a consolidation failure
 
 Run `make compliance` for the outstanding source locations and failing
-comparisons. Use `make focus` for governance and the nearby controls. Normal
-CI permits one occurrence of each recorded dependency or caller in
-[`DEBT`](../scripts/ownership.py). A second occurrence, changed caller or
-obsolete entry fails. All [route tests](../tests/test_convergence.py) now
+comparisons. Use `make focus` for governance and the nearby controls. The migration
+exception list in [ownership](../scripts/ownership.py) is empty. A new
+edge outside the declared layers fails normal CI. All [route tests](../tests/test_convergence.py) now
 assert ordinary success or refusal without expected failures. Keep them
 unconditional. The compliance run also ignores expected failure markers.
 
-Resolve a dependency at its owner and remove the matching exception in
-the same change. Recheck siblings, legitimate refusals, elapsed time,
+Resolve a dependency at its owner. Recheck siblings, legitimate refusals, elapsed time,
 balances and replay. Keep the [inventory](ownership.md) current. Finish with
 both commands green before accepting this part of Phase 3.
 

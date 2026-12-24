@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 
 from living_world import providers
-from living_world.domain import Command, Invalid, Premise
+from living_world.campaign import Command, Premise
+from living_world.domain import Invalid
+from living_world.domain.inference import Unavailable
 from living_world.persistence import Conflict, Store
-from living_world.providers import Brain, Line, Unavailable
+from living_world.providers import Brain, Line
 
 ROUTE = "codex/small/low"
 CLIENT = r"""

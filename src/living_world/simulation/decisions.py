@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable
 from typing import Literal
@@ -10,12 +9,10 @@ from typing import Literal
 from pydantic import Field
 
 from ..domain import DAY, Record, content_digest
+from ..domain.inference import MODEL as MODEL
+from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
 from ..domain.state import World, timestamp
-from ..infrastructure.inference import STANDARD, InferenceRecord, Local
-from ..providers import Unavailable
-
-MODEL = "community-choice-2:" + Local().identity
 
 
 def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
@@ -107,7 +104,7 @@ class Question(Record):
         }
 
     def key(self) -> str:
-        return content_digest([MODEL, self.prompt(), self.seed, self.grammar()])
+        return content_digest([MODEL, self.role, self.actor, self.prompt(), self.seed, self.grammar()])
 
 
 class Reply(Record):
@@ -115,33 +112,7 @@ class Reply(Record):
     words: str = ""
 
 
-class Receipt(Record):
-    role: str
-    actor: str
-    sample: InferenceRecord
-
-    def answer(self, q: Question) -> Reply:
-        reply = Reply.model_validate_json(self.sample.text)
-        if (
-            self.actor != q.actor
-            or self.role != q.role
-            or self.sample.model != STANDARD
-            or not 1 <= reply.choice <= len(q.options)
-            or (q.role == "speech" or q.role == "interpret" and reply.choice == 2)
-            != bool(reply.words.strip())
-            or len(reply.words) > 160
-            and q.role == "interpret"
-        ):
-            raise ValueError("Invalid personal decision")
-        return reply
-
-
 Ask = Callable[[Question], Reply]
-
-
-def request(q: Question) -> Receipt:
-    sample = Local()(q.prompt(), q.grammar(), int(q.key()[:7], 16))
-    return Receipt(role=q.role, actor=q.actor, sample=sample)
 
 
 def disabled(q: Question) -> Reply:
@@ -423,19 +394,6 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bo
         )
     w.replies[n] = f"{speaker} said {words[:200]!r}. I said {line!r}."
     return line
-
-
-def usage(records: list[Receipt]) -> dict[str, int]:
-    return dict(
-        calls=len(records),
-        input_tokens=sum(r.sample.input_tokens for r in records),
-        output_tokens=sum(r.sample.output_tokens for r in records),
-        milliseconds=round(1000 * sum(r.sample.seconds for r in records)),
-    )
-
-
-def parse(body: str) -> dict[str, Receipt]:
-    return {k: Receipt.model_validate(v) for k, v in json.loads(body).items()}
 
 
 def weigh(

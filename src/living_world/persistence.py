@@ -9,13 +9,15 @@ import zlib
 from pathlib import Path
 from uuid import uuid4
 
-from .domain import Command, Invalid, Premise, Turn, World, content_digest, digest
+from .campaign import Command, Premise, Turn, World
 from .domain import Conflict as Conflict
+from .domain import Invalid, content_digest, digest
+from .domain.inference import Unavailable
 from .game import play, present
 from .generation import compile_pack
 from .infrastructure.database import Database as Database
 from .projections import record, scene
-from .providers import Brain, Line, Unavailable
+from .providers import Brain, Line
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY, title TEXT, parent TEXT, base INTEGER);

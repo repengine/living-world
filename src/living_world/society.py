@@ -2,7 +2,8 @@
 
 from pydantic import Field
 
-from .domain import DAY, Culture, Dispute, Invalid, Person, Record, Report, Turn, World
+from .campaign import Culture, Dispute, Person, Report, Turn, World
+from .domain import DAY, Invalid, Record
 from .mechanics import draw
 from .providers import Brain, Decision
 

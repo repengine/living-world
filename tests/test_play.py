@@ -8,11 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from living_world import api
+from living_world.campaign import Command, Letter, Premise, Turn, World, resolve
 from living_world.campaign_clock import actor_view, advance, death, injure, observe, train
-from living_world.domain import DAY, Command, Invalid, Letter, Premise, Turn, World
+from living_world.domain import DAY, Invalid
 from living_world.game import duration, play
 from living_world.generation import compile_pack
-from living_world.mechanics import draw, outcome
+from living_world.mechanics import attempt, draw, outcome
 from living_world.persistence import Conflict, Store
 from living_world.projections import record, scene
 from living_world.providers import Brain
@@ -682,3 +683,13 @@ def test_attempt_requires_a_reachable_unguarded_destination(w: World) -> None:
     t = act(w, "attempt cross the dangerous bridge to Anchor House")
     assert t.events[-1].kind == "Appointment"
     assert w.streams == before and w.pc.place == "Red Quay" and not w.pc.wounds
+
+
+def test_campaign_resolution_matches_shared_draws_and_cursor(w: World) -> None:
+    control = w.model_copy(deep=True)
+    stakes = ("clear", "cost", "miss")
+    for skill, rank in [("balance", 3), ("improvisation", 0)]:
+        w.pc.skills[skill] = rank
+        observed = resolve(w, skill, 2, stakes, -2)
+        assert observed == attempt(control, skill, rank, 2, stakes, -2)
+        assert control.streams == w.streams

@@ -6,8 +6,8 @@ import pytest
 from pydantic import ValidationError
 
 from living_world.domain import DAY, Invalid, digest
+from living_world.domain.inference import Unavailable
 from living_world.infrastructure.inference import InferenceRecord, Local
-from living_world.providers import Unavailable
 from living_world.societies.life import activities, play
 from living_world.societies.life.contracts import Intention, Opportunity, Reply, parse_reply
 from living_world.societies.life.engine import Clock, order, resolve

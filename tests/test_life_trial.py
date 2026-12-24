@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 
 from living_world.domain import DAY
+from living_world.domain.inference import Unavailable
 from living_world.infrastructure.inference import InferenceRecord, Local
-from living_world.providers import Tokens, Unavailable
+from living_world.providers import Tokens
 from living_world.societies import meter
 from living_world.societies.life.contracts import Reply
 from living_world.societies.life.journal import Ledger

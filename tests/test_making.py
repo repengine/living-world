@@ -5,13 +5,14 @@ from pathlib import Path
 
 import pytest
 
+from living_world.application.answers import Receipt
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, kin, making, play, shelter
-from living_world.simulation.decisions import MODEL, Question, Receipt, Reply, disabled
+from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 
 def act(w: World, text: str) -> None:

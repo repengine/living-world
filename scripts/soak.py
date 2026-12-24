@@ -5,8 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from living_world.campaign import Command, Premise, Turn
 from living_world.campaign_clock import advance, here
-from living_world.domain import DAY, Command, Premise, Turn
+from living_world.domain import DAY
 from living_world.generation import compile_pack
 from living_world.persistence import Store, unpack
 from living_world.providers import Brain

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from .domain import DAY, Person, Record, Turn, World
+from .campaign import Person, Turn, World
+from .domain import DAY, Record
 
 
 class DailyChoice(Record):

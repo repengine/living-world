@@ -12,8 +12,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from ..application.journal import Ledger
+from ..domain.inference import Unavailable
 from ..domain.state import DAY, Command, Conflict, H, Invalid, World, timestamp
-from ..providers import Unavailable
 from ..settings.coast import opening
 from ..simulation import decisions, play
 from .pages import ASSETS, LANDSCAPE, PAGE_SIZE, _app, _event, _html, _links, _options, _query

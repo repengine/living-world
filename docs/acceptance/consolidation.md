@@ -1344,3 +1344,30 @@ ten dependency edges. Ruff and strict mypy passed. Research must still
 distinguish an approach from a final performance for composite journeys,
 and departures need testing with a separate road entrance. Phase 3 stays
 open. No claims about E4 follow from these tests.
+
+### Separating the two runtimes on 18139bd and this change · rules 36
+
+The strict scan on rules 35 found ten edges. After moving the earlier
+records and skill adapter to campaign, provider transports serve only the
+earlier runtimes. The inventory lists these explicitly. They remain in
+the full suite and aggregate coverage. The active gate includes the shared
+records, decision identity, seeded mechanics, rules, local transport,
+application validation and research. There are no migration exceptions.
+
+An interpretation prompt can omit the actor. Two people can then have
+identical text but require different replies. Keys now include role and
+actor. The pinned model and default protocol remain the same. Isolated
+samples use one reservation and store, with a distinct namespace for a
+fixed sampler seed. A lost response leaves an unresolved claim and blocks
+a second submission. This is a safeguard, not evidence of recovery of a
+real local call. Preserve historical manifests under their original builds.
+
+Offline only, default 42, fixture seeds and two sampler controls including
+zero. Strict compliance passed with 37 comparisons and zero exceptions.
+121 focused checks and 98 selected application, reference and boundary
+checks passed. The sandboxed run stalled in the local test client and was
+restarted with local sockets. The reference adapter used identical dice,
+inputs and stream cursors. Stand-ins verified pin mismatch, replay, actor
+separation and no second call. The review still identifies duplicated
+frame decoding, intake arithmetic, similar records and cycles. Phase 3
+remains active.

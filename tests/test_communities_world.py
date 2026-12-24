@@ -4,14 +4,15 @@ from pathlib import Path
 import pytest
 from operations import complete_activity
 
+from living_world.application.answers import Receipt
 from living_world.application.journal import Ledger
+from living_world.domain.inference import Unavailable
 from living_world.domain.state import DAY, Command, Conflict, H, Invalid, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
-from living_world.providers import Unavailable
 from living_world.research.__main__ import main
 from living_world.settings.coast import opening
 from living_world.simulation import appeals, clock, decisions, kin, play
-from living_world.simulation.decisions import MODEL, Question, Receipt, Reply, disabled
+from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 
 def response(q: Question) -> Receipt:

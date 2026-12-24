@@ -3,7 +3,8 @@ from typing import NoReturn
 
 import pytest
 
-from living_world.providers import Tokens, Unavailable
+from living_world.domain.inference import Unavailable
+from living_world.providers import Tokens
 from living_world.societies.meter import Meter, Window, cases, credits
 from living_world.societies.minds import fixture
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from living_world.domain import DAY, Invalid, digest
-from living_world.providers import Unavailable
+from living_world.domain.inference import Unavailable
 from living_world.societies.minds import Task
 from living_world.societies.model import Command, create
 from living_world.societies.region.engine import Regional, Session

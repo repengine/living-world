@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from living_world.domain import DAY, Invalid, digest
-from living_world.providers import Unavailable
+from living_world.domain.inference import Unavailable
 from living_world.societies.living.economy import remit, rooms, transform
 from living_world.societies.living.engine import Day, Ledger
 from living_world.societies.living.minds import Private, Thought, exercise, recall, view

@@ -4,14 +4,15 @@ from pathlib import Path
 
 import pytest
 
+from living_world.application.answers import Receipt
 from living_world.application.journal import Ledger
 from living_world.domain import accounts
+from living_world.domain.inference import Unavailable
 from living_world.domain.state import DAY, Command, H, Invalid, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
-from living_world.providers import Unavailable
 from living_world.settings.coast import opening
 from living_world.simulation import clock, freight, play
-from living_world.simulation.decisions import MODEL, Question, Receipt, disabled
+from living_world.simulation.decisions import MODEL, Question, disabled
 
 
 def turn(w: World, text: str, kind: str = "action") -> None:

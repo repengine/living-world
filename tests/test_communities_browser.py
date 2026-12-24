@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from living_world import browser
 from living_world.application.journal import Ledger
 from living_world.domain import Check
+from living_world.domain.inference import Unavailable
 from living_world.domain.state import DAY, Command, Conflict, Event, Invalid, World
-from living_world.providers import Unavailable
 from living_world.research.browser import inspector
 from living_world.settings.coast import opening
 from living_world.simulation import clock, play
@@ -283,7 +283,8 @@ def test_absence_stops_observation_and_unfinished_world_stops_entry() -> None:
 
 
 def test_paused_speech_never_retries_on_read_or_substitutes_a_policy(tmp_path: Path) -> None:
-    from living_world.simulation.decisions import MODEL, Question, Receipt
+    from living_world.application.answers import Receipt
+    from living_world.simulation.decisions import MODEL, Question
 
     attempts: list[str] = []
 

@@ -10,8 +10,8 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse
 
 from ...domain import Invalid
+from ...domain.inference import Unavailable
 from ...persistence import Conflict
-from ...providers import Unavailable
 from ..archive import EVENTS
 from ..engine import Ask
 from ..model import Command, Event

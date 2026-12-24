@@ -117,8 +117,19 @@ destinations and regression cases. The [ownership check](../scripts/ownership.py
 ties publication, clock operations, reservations, transfers and seeded outcomes
 to concrete definitions and design obligations. Study scripts may inspect
 history and run the clock. The production browser cannot depend on research.
-The domain initializer, mechanics adapter and provider transports still mix
-earlier and shared code. The decisions module constructs local transport.
+The shared [domain](../src/living_world/domain/__init__.py) holds the base
+records and checks. The First Playable [campaign](../src/living_world/campaign.py)
+holds the earlier world and adapts its player to the same seeded attempt.
+Its earlier [provider transports](../src/living_world/providers.py) belong to
+the reference inventory. No active entry point may import either.
+
+The [decision rules](../src/living_world/simulation/decisions.py) accept a
+callable. The [model identity](../src/living_world/domain/inference.py) and
+unavailability signal require no running process. The
+[application](../src/living_world/application/answers.py) binds the pinned
+local transport on a request, and validates replies and costs on replay
+without constructing that transport. Isolated comparisons share a separate
+[receipt store](../src/living_world/research/samples.py).
 
 Only the clock can invoke an exchange against its due activity. A refusal
 before work begins records the requester separately from the respondent.

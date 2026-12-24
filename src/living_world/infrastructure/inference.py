@@ -7,18 +7,16 @@ from http.client import HTTPConnection, HTTPException
 from pydantic import Field
 
 from ..domain import Record, content_digest
-from ..providers import Unavailable
+from ..domain.inference import BUILD, LIMIT, STANDARD_WEIGHTS, Unavailable, identity
+from ..domain.inference import STANDARD as STANDARD
 
-BUILD = "b13642-b580dc116"
 SMALL = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
 LARGE = "Qwen3-8B-Q4_K_M.gguf"
-STANDARD = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
 WEIGHTS = {
     LARGE: "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
     SMALL: "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
-    STANDARD: "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+    STANDARD: STANDARD_WEIGHTS,
 }
-LIMIT = 192
 CHOICE_FIRST = (
     "Return only JSON with choice (one number), words (string), reason (private, under 90 characters)."
 )
@@ -86,9 +84,7 @@ class Local:
             return "llama.cpp:evidence:" + content_digest(
                 [BUILD, self.model, self.fingerprint, "private-json-v5", EVIDENCE_FIRST, LIMIT]
             )
-        return "llama.cpp:" + content_digest(
-            [BUILD, self.model, self.fingerprint, "private-json-v4", LIMIT]
-        )
+        return identity(self.model, self.fingerprint)
 
     @classmethod
     def restore(cls, port: int, identity: str) -> "Local":

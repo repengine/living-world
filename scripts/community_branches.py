@@ -11,6 +11,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from living_world.application import answers
 from living_world.application.journal import EVENTS, Ledger
 from living_world.application.library import home as campaign_home
 from living_world.domain import DAY, accounts, digest
@@ -372,7 +373,7 @@ class Matched:
     """Only exact input keys can qualify. The caller independently authorizes local misses."""
 
     def __init__(self, a: Ledger, parent: str, c: Opportunity, days: int) -> None:
-        self.saved: dict[str, decisions.Receipt] = {}
+        self.saved: dict[str, answers.Receipt] = {}
         self.collect(a, parent, c.revision, c.at + max(days * DAY, 2 * H))
 
     def collect(self, a: Ledger, line: str, start: int = 0, end: int | None = None) -> None:
@@ -380,15 +381,15 @@ class Matched:
             for row in db.execute(
                 "SELECT replies,at FROM frames WHERE line=? AND rev>? ORDER BY rev", (line, start)
             ):
-                self.saved.update(decisions.parse(row["replies"]))
+                self.saved.update(answers.parse(row["replies"]))
                 if end is not None and row["at"] >= end:
                     break
 
-    def lookup(self, q: decisions.Question) -> decisions.Receipt | None:
+    def lookup(self, q: decisions.Question) -> answers.Receipt | None:
         return self.saved.get(q.key())
 
-    def ask(self, q: decisions.Question) -> decisions.Receipt:
-        answer = decisions.request(q)
+    def ask(self, q: decisions.Question) -> answers.Receipt:
+        answer = answers.request(q)
         answer.answer(q)
         self.saved[q.key()] = answer
         return answer

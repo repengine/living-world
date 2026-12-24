@@ -4,7 +4,7 @@ import hashlib
 from random import Random
 from typing import Protocol
 
-from .domain import Check, Rules, World
+from .domain import Check, Rules
 
 
 class Source(Protocol):
@@ -22,12 +22,6 @@ def draw(w: Source, stream: str, sides: int) -> int:
 
 def outcome(r: Rules, total: int) -> str:
     return "success" if total >= r.success else "cost" if total >= r.mixed else "setback"
-
-
-def resolve(
-    w: World, skill: str, resistance: int, stakes: tuple[str, str, str], circumstance: int = 0
-) -> Check:
-    return attempt(w, skill, w.pc.skills.get(skill, 0), resistance, stakes, circumstance)
 
 
 def attempt(

@@ -14,15 +14,13 @@ from typing import TypeVar
 
 from pydantic import Field, ValidationError
 
-from .domain import ROLES, Invalid, Record, digest
+from .campaign import ROLES
+from .domain import Invalid, Record, digest
+from .domain.inference import Unavailable
 
 T = TypeVar("T", bound=Record)
 type Cache = Callable[[str, str | None], str | None]
 LIMIT = threading.BoundedSemaphore(4)
-
-
-class Unavailable(RuntimeError):
-    pass
 
 
 class Line(Record):
