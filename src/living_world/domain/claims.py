@@ -26,6 +26,28 @@ class Occasion(Record):
         return f"{self.action}{who} at {self.site} in {self.town}, {timestamp(self.minute * 60)}"
 
 
+class Lead(Record):
+    """A particular encounter that suggests someone had the opportunity."""
+
+    name: str
+    source: int
+    minute: int
+    shared: bool
+
+
+class Unknown(Record):
+    """A perception with a missing actor. A later theory cannot change what was seen."""
+
+    seen: int
+    occasion: Occasion
+    text: str
+    leads: list[Lead] = []
+    interpretation: int = 0
+    subject: str = ""
+    review: int = 0
+    revised: int = 0
+
+
 class Relay(Record):
     """A particular telling. A correction must travel, too."""
 
@@ -209,6 +231,7 @@ def bounded(value: int) -> int:
 class Understanding(Record):
     beliefs: dict[str, Belief] = {}
     assertions: dict[int, Evidence] = {}
+    unknown: dict[int, Unknown] = {}
     reputation: dict[str, int] = {}
     firsthand: dict[str, int] = {}
 
@@ -230,13 +253,13 @@ class Understanding(Record):
         weight = sum(b.influence for b in self.beliefs.values() if b.subject == subject)
         self.reputation[subject] = bounded(self.firsthand[subject] + weight)
 
-    def accounts(self, occasion: Occasion) -> list[Evidence]:
+    def accounts(self, occasion: Occasion, *, history: bool = False) -> list[Evidence]:
         return [
             e
             for b in self.beliefs.values()
             if b.issue == occasion.action
             for e in b.evidence
-            if e.occasion == occasion and not e.withdrawn
+            if e.occasion == occasion and (history or not e.withdrawn)
         ]
 
     def competing(self, view: Belief) -> tuple[Evidence, ...]:
@@ -266,6 +289,34 @@ class Understanding(Record):
                 self.appraise(view.subject)
 
     def check_sources(self, n: str, serial: int, at: int) -> None:
+        for incident, matter in self.unknown.items():
+            if (
+                incident != matter.seen
+                or not 0 < incident <= serial
+                or matter.occasion.minute * 60 > at
+                or any(
+                    x.name in {n, matter.occasion.affected}
+                    or not 0 < x.source < incident
+                    or x.minute > matter.occasion.minute
+                    for x in matter.leads
+                )
+                or (matter.interpretation and not incident < matter.interpretation <= serial)
+                or (matter.review and not matter.interpretation < matter.review <= serial)
+                or (matter.revised and not matter.interpretation < matter.revised <= serial)
+            ):
+                raise Invalid("Missing observation or reason for an inference.")
+            if matter.subject:
+                inferred = self.reports.get(matter.interpretation)
+                if (
+                    not inferred
+                    or inferred.author != n
+                    or inferred.via != "inference"
+                    or inferred.occasion != matter.occasion
+                    or inferred.subject != matter.subject
+                    or inferred.basis != incident
+                    or inferred.withdrawn != matter.revised
+                ):
+                    raise Invalid("Missing source of an identification.")
         for key, e in self.assertions.items():
             if key != e.origin or e.author != n or e.route or not e.transferable:
                 raise Invalid("Broken transmission history")

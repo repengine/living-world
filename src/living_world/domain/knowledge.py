@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..domain import DAY, Invalid, Record
-from .claims import Channel, Evidence, Understanding, learn
+from .claims import Channel, Evidence, Lead, Understanding, Unknown, learn
 from .ways import Directions
 
 if TYPE_CHECKING:
@@ -218,6 +218,29 @@ SIGNIFICANT = {
 }
 
 
+def _unidentified(p: Memory, n: str, view: Event) -> None:
+    """Capture possible leads from this observer's prior experiences only."""
+    occasion = view.occasion
+    if not occasion:
+        return
+    leads: dict[str, Lead] = {}
+    for m in reversed(p.memories):
+        if (
+            not m.other
+            or m.other in {n, occasion.affected}
+            or m.other in leads
+            or not (m.shared or m.via == "sight")
+            or m.site != occasion.site
+            or m.place != occasion.town
+            or m.at > view.at
+        ):
+            continue
+        leads[m.other] = Lead(name=m.other, source=m.event, minute=m.at // 60, shared=m.shared)
+    p.unknown[view.number] = Unknown(
+        seen=view.number, occasion=occasion, text=view.text, leads=list(leads.values())
+    )
+
+
 def observe(w: World, e: Event, practice: str = "") -> None:
     for part in e.observations:
         for n in part.viewers:
@@ -226,7 +249,9 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                 raise Invalid("An observation needs its own view.")
             p = w.people[n]
             if p.last_observed < e.number:
-                if seen.actor and seen.occasion:
+                if not seen.actor and seen.occasion:
+                    _unidentified(p, n, seen)
+                elif seen.actor and seen.occasion:
                     learn(
                         p,
                         seen.actor,

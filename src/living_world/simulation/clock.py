@@ -13,6 +13,7 @@ from . import (
     arrivals,
     assistance,
     attendance,
+    attribution,
     bargains,
     carriage,
     commerce,
@@ -856,6 +857,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 meals.evening(w, submit=begin)
             livelihoods.day(w, ask, submit=begin)
         if at == collection and at != midnight:
+            if at % DAY in {3 * H, 14 * H}:
+                attribution.review(w)
             recovery.consider(w, submit=begin)
         if w.player and not w.people[w.player].alive:
             break
