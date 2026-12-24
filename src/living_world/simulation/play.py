@@ -41,6 +41,7 @@ from . import (
     housing,
     intake,
     kin,
+    livelihoods,
     lodging,
     mandates,
     notices,
@@ -420,6 +421,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Water": [economy.water_view(w, n)] if p.alive else [],
         "Market notices": _market(w, n),
+        "Shifts requested": livelihoods.postings(w, n),
         "Expected deliveries": _deliveries(w, n),
         "Letters": [f"{timestamp(m.at)} · {m.text}" for m in p.mailbox],
         "Trades I know about": [

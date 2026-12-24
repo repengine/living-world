@@ -91,6 +91,10 @@ def test_the_resident_discovers_a_teacher_learns_and_reassesses_a_post(
         )
     else:
         assert shift.skill == "weave" and new.work == who.work and skill not in new.practice
+        missed = decision.comparison.options[skill]
+        assert missed.excluded == "No regular shift in repair is requested now." and missed.basis == [
+            appointment
+        ]
         assert decision.comparison.options[shift.skill].reason == "cloth is in demand"
     assert db.replay("seek") == rev
 

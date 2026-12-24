@@ -180,6 +180,35 @@ def regular(w: World, town: str, role: str, view: Outlook) -> bool:
     )
 
 
+def regular_offer(w: World, n: str, role: str, view: Outlook) -> str:
+    """Public terms at the board. A payroll mandate can outlast a particular call for labor."""
+    town = w.people[n].town
+    if not at_service(w, n, "market"):
+        raise Invalid("Check the demand for work at the market.")
+    if not authorized(w, n, role):
+        return "This work requires an appointment."
+    payer, _ = mandates.wage(w, n, role)
+    if not authority(w, town, payer == town):
+        return "There is no signed payroll for this shift."
+    if not regular(w, town, role, view):
+        return f"No regular shift in {role} is requested now."
+    return ""
+
+
+def postings(w: World, n: str) -> list[str]:
+    """Model and ordinary visitors can inspect the public part of the same demand."""
+    if not at_service(w, n, "market"):
+        return []
+    p = w.people[n]
+    view = forecast(w, p.town)
+    count = sum(w.people[k].town == p.town and k not in w.travel for k in w.living())
+    lines = [f"{post.skill} · {post.reason}." for post in notice(w, p.town, count, view)]
+    if (role := production.intention(p)) != "home":
+        reason = regular_offer(w, n, role, view)
+        lines.insert(0, reason or f"The market is seeking regular {role} work.")
+    return lines
+
+
 def lease_room(w: World, n: str) -> int:
     p = w.people[n]
     e = w.economy
@@ -270,6 +299,7 @@ def alternatives(
     view: Outlook,
     *,
     influences: dict[str, list[Influence]] | None = None,
+    screened: dict[str, Alternative] | None = None,
 ) -> dict[str, tuple[int, str]]:
     """Only a worker's own means, household and the public notice affect their ranking."""
     p = w.people[n]
@@ -286,14 +316,26 @@ def alternatives(
             20 + income + min(35, p.arrears),
             "secure a meal before risking another unpaid shift",
         )
-    public_role = mandates.wage(w, n, role)[0] == p.town
-    if (
-        authorized(w, n, role)
-        and authority(w, p.town, public_role)
-        and regular(w, p.town, role, view)
-        and (role != "guard" or p.arrears <= 10 or p.inventory.get("food", 0) >= 4)
-    ):
-        results[role] = (23 + duty + skill * 4 + income, "my usual work")
+    if role != "home":
+        obstacle = regular_offer(w, n, role, view)
+        if (
+            not obstacle
+            and (job_post := mandates.position(w, p.town, role))
+            and job_post.scope == "office"
+            and w.economy.owed(mandates.wage(w, n, role)[0], n) > 10
+            and p.inventory.get("food", 0) < 4
+        ):
+            obstacle = "I need food and have unpaid wages."
+        if not obstacle:
+            results[role] = (23 + duty + skill * 4 + income, "my usual work")
+        elif screened is not None:
+            screened[role] = Alternative(
+                reason="my usual work",
+                excluded=obstacle,
+                basis=[p.preference_source]
+                if p.preference_source and p.preferred_trade == role
+                else [],
+            )
     if n == w.player:
         return results
     if at_service(w, n, "market") and lease_room(w, n):
@@ -324,11 +366,11 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     if not at_service(w, n, "market"):
         raise Invalid("Work offers can only be inspected at the market.")
     influences: dict[str, list[Influence]] = {}
-    offered = alternatives(w, n, board, view, influences=influences)
     proposals = Proposals()
+    offered = alternatives(w, n, board, view, influences=influences, screened=proposals.options)
     role = production.intention(p)
     for job in board:
-        if job.skill not in offered:
+        if job.skill not in offered and job.skill not in proposals.options:
             proposals.options[job.skill] = Alternative(
                 reason=job.reason,
                 excluded="This work requires an appointment."

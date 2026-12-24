@@ -6,7 +6,7 @@ from settlements import district
 from living_world.domain import DAY, Invalid, accounts
 from living_world.domain.state import World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, livelihoods, production
+from living_world.simulation import clock, livelihoods, play, production
 from living_world.simulation.decisions import disabled
 
 
@@ -59,4 +59,27 @@ def test_missing_material_and_missing_appointment_are_different_reasons() -> Non
         assert option.score is None and reason in option.excluded
         assert skill not in review.changes and skill in p.routine.unavailable
         assert production.plan(w, n, skill, account) is None
+    w.check()
+
+
+def test_the_worker_and_visitor_read_the_same_public_demand_but_only_at_the_market() -> None:
+    w = opening()
+    n = "Ruan"
+    play.enter(w, n, "")
+    p = w.people[n]
+    town = p.town
+    shop = town + " market"
+    accounts.endow(w, shop, 0, {"fish": 50})
+    blocked = livelihoods.regular_offer(w, n, "fish", livelihoods.forecast(w, town))
+    assert blocked and blocked in play.notebook(w)["Shifts requested"]
+    assert "fish" not in livelihoods.alternatives(w, n, [], livelihoods.forecast(w, town))
+    p.site = "Yard"
+    assert not play.notebook(w)["Shifts requested"]
+    with pytest.raises(Invalid, match="market"):
+        livelihoods.regular_offer(w, n, "fish", livelihoods.forecast(w, town))
+    p.site = w.services[town]["market"]
+    accounts.transfer(w, shop, "outside", "fish", w.economy.stock[shop]["fish"])
+    assert "fish" in livelihoods.alternatives(w, n, [], livelihoods.forecast(w, town))
+    assert "seeking regular fish work" in str(play.notebook(w)["Shifts requested"])
+    assert not p.practice and not w.economy.wages
     w.check()

@@ -34,6 +34,10 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     _, supplied = db.run("supplied", Command(kind="advance", until=6 * DAY))
     ordinary = next(e for e in supplied.events if e.actor == n and e.kind == "work decision")
     assert ordinary.choice == "own fish" and "fish" not in ordinary.changes
+    assert (
+        ordinary.comparison
+        and ordinary.comparison.options["fish"].excluded == "No regular shift in fish is requested now."
+    )
     assert db.replay("supplied") == 2
     # Make the same two shifts available in both branches. Only living
     # money differs between the two choices under this demand.
