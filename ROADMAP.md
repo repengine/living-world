@@ -159,8 +159,8 @@ and generation of new regions in Phase 18.
 - [x] Let an occupied merchant revisit the books, carry local goods and recheck authority, demand and space when loading. Protect actual local use through the replacement delay.
 - [x] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
 - [x] Keep the age of actual stock through booking, expiry, processing, carriage, interrupted work and delivery. Reconstruct bills across a customer branch.
-- [ ] Reconcile the kitchen estimate with the journeys, equipment, other claims and time required to deliver usable meals.
-- [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
+- [x] Reconcile the kitchen estimate with the journeys, equipment, other claims and time required to deliver usable meals.
+- [x] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
 - [x] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
@@ -181,6 +181,8 @@ and generation of new regions in Phase 18.
 
 - [x] `4D.4` Retain the demonstrated dependent case linking partial relief, a guardian's decision, actual intake, lost work and an inaccessible remedy.
 - [x] `4D.5` Reconstruct the first missed meal from before the warning. Distinguish success, reasonable refusal, failed delivery and no feasible help with the new schedule.
+- [x] Check inheritance and changes of work against actual equipment. Follow a borrowed implement through competing claims, an interrupted shift and a return to its lender.
+- [ ] Keep research estimates out of commercial judgment. Trace local records, reports and the choices and rights of prospective trading partners separately.
 - [ ] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
 - [ ] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 

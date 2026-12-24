@@ -2384,3 +2384,44 @@ before leaving the shop.
   personal development checks and 27 carriage, receipt and spoilage
   checks. A comprehensive rerun is pending. Projection of feasible
   processing, harvest substitution and lodging remain open.
+
+
+### Phase 4 · Cost of reaching a workplace and returning equipment
+
+- Offline seed 42. The b25385f CI run exposed a change in which error
+  came first for an extra unaccounted meal. At 99f3ad9 the coin and
+  goods balance is checked before the batch dates. The unchanged
+  regression and twelve preservation cases passed, including detection
+  of a cargo purportedly made after dispatch. Strict typing identified
+  an indirect calendar import, corrected in f7a396a.
+- e5a02b7, world 86. The dispersed kitchen had been counting the
+  recipe's two hours alone. In the recorded player trip, cooking ended
+  at minute 211. At 226 the worker and goods had reached the market.
+  Actual receipt required another minute, and buying and eating could
+  finish at 302. A shorter window, missing directions, insufficient
+  effort and a failed leg each changed the estimate. Two concurrent
+  workers could not count one wagon twice. A miller and baker could
+  reuse it in sequence. The physical estimate left the observer's
+  remembered path unchanged. 94 focused checks and a further 35 after
+  sharing link and cart checks passed.
+- f7a396a, world 87. The original generic tool label let a change of
+  occupation silently change a tool's use. The comparison switches
+  the initial work of a cook and a shipwright. A second inherited
+  tool was unavailable before collection, usable after, and still
+  required access to water. Substitution during work blocked output
+  and released the supplies. 37 equipment, kitchen and preservation
+  checks passed.
+- 003d532, world 88. An unaided work review in a hungry market led
+  Alys to cook six portions with a pan or gather two without one.
+  No personal pan was taken automatically. A paused cook could sell
+  the pan and had to obtain another to finish. A different setting
+  required a basket to gather in the wood. This exposed a second
+  check of the shop instead of the actual load. After correction the
+  last basket travelled with the worker. Depleting the source stopped
+  the job, and the worker chose to return it at the next work review.
+  The tests also distinguish a loan from newly reported output,
+  and a cook's own pan from an inherited one on cancellation. 248
+  focused checks passed. The starts of the customer, inheritance and
+  basket mechanics were directed. The kitchen comparison is a physical
+  estimate. It does not demonstrate voluntary staffing, autonomous
+  procurement of missing equipment or sustained supply.

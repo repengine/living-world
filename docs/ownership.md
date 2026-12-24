@@ -167,3 +167,13 @@ settles storage losses and interrupts work that has lost its inputs.
 [Frames](../src/living_world/application/frames.py) supplies the same
 bounded ancestry to the history reader and event trace. [Journal](../src/living_world/application/journal.py)
 reconstructs the chosen prefix for the [decision audit](../scripts/community_audit.py).
+
+
+[Kitchen](../src/living_world/simulation/kitchen.py) estimates a
+sequence of batches for the survival record using the same material
+plans, equipment, cart capacities and journeys as execution.
+[Equipment](../src/living_world/simulation/equipment.py) selects
+tools and identifies reusable implements. The batch accounts for
+their title in addition to the supplies consumed. The physical
+[link](../src/living_world/simulation/ways.py) constrains both
+walks and the audit of a proposed itinerary.

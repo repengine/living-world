@@ -455,3 +455,28 @@ To attribute later settlement to earlier performance, a research trace
 replays the selected ancestry from its founding events. Each parent
 stops at the precise fork. Branch replay alone still checks only its
 own frames and agreement with the parent checkpoint.
+
+
+### Processing and usable output
+
+A stocktake is a conditional physical estimate. It uses the current
+hiring mandate and potential workers at the counter. It includes
+water collection, walking, effort, the return of borrowed equipment,
+delivery, purchase and time to eat. A stale map can disqualify a
+proposed route from the report without telling anyone of a closure.
+The schedule is conservative. It does not optimize every possible
+sequence, promise participation or predict all future interruptions.
+The existing supply review still draws on the physical estimate. It
+must instead use evidence available to the manager.
+
+[Equipment](../settings/greyhaven/equipment.json) identifies the type
+of tool a method can use. A job title is an opening circumstance.
+The owner can use other tools, including property actually collected
+from an estate. Some operations also require reusable goods. The
+[opening register](../settings/greyhaven/implements.json) supplies a
+pan to each founder of working age and twelve to each market. The
+market lends from its stock for its own jobs. Otherwise the worker
+brings the implement. Equipment is held with supplies and occupies
+space in both directions. Returning it neither creates output nor
+counts as consuming a material. Interruption releases a direct hold.
+Property already entrusted to a carrier still has to come back.
