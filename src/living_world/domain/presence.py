@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .calendar import H
+
 if TYPE_CHECKING:
-    from .state import World
+    from .state import Person, World
 
 
 def walking(w: World, n: str) -> bool:
@@ -42,3 +44,8 @@ def at_home(w: World, n: str) -> str:
     p = w.people[n]
     h = w.economy.homes.get(p.home)
     return p.home if h and present(w, n, h.town, h.site) else ""
+
+
+def enough_effort(p: Person, seconds: int, work: int = 0) -> bool:
+    """Walking accumulates across stops. Immediate transactions can need no exertion."""
+    return (not (seconds or work) or p.health > 15) and (p.on_foot + seconds) // H + work <= p.labor

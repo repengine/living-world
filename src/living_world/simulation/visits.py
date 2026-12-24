@@ -55,7 +55,7 @@ def supplies(w: World, n: str, need: int) -> bool:
         w,
         n,
         "look for provisions",
-        [Stop(destination="market", review="provisions", seconds=H)],
+        [Stop(destination="market", review="provisions", seconds=H, effort=1)],
         value=12 + need * 6 + p.hunger * 8,
         due=(w.day + 1) * DAY,
         household=True,

@@ -140,7 +140,7 @@ class Person(Identity):
     town: str
     age: int = 25
     home: str = ""
-    site: str = "Square"
+    site: str = ""
     directions: dict[str, Directions] = {}
     on_foot: int = Field(default=0, ge=0, lt=H)
     work: str = "traveler"
@@ -419,6 +419,7 @@ class Stop(Record):
     review: Literal["", "work", "provisions"] = ""
     task: Task | None = None
     seconds: int = Field(default=0, ge=0)
+    effort: int = Field(default=0, ge=0)
     optional: bool = False
 
 
@@ -428,6 +429,16 @@ class Revisit(Record):
     actor: str
     due: int
     source: int
+
+
+class Inquiry(Record):
+    """The reason to visit a directory, without claiming any future opportunity."""
+
+    purpose: str
+    stops: list[Stop] = Field(min_length=1)
+    value: int
+    alternatives: int
+    reason: str
 
 
 class Journey(Record):
@@ -444,6 +455,10 @@ class Journey(Record):
     directed: bool = False
     household: bool = False
     reconsiderations: int = 0
+    inquiry: Inquiry | None = None
+
+    def intended(self) -> list[Stop]:
+        return self.inquiry.stops if self.inquiry else self.stops
 
 
 class CarePlan(Record):
@@ -484,7 +499,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 38
+    version: int = 39
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -492,6 +507,7 @@ class World(Record):
     permits: list[Permission] = []
     edition: str = "E2"
     setting: str = "Greyhaven"
+    layout: str = ""
     roll: list[str] = []
     seed: int
     streams: dict[str, int] = {}

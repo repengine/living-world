@@ -466,7 +466,7 @@ def check_journeys(w: World) -> None:
             or not 0 < j.source <= w.serial
             or any(
                 a.task and (a.task.actor != n or a.task.journey or a.task.started or a.task.roles)
-                for a in j.stops
+                for a in j.stops + (j.inquiry.stops if j.inquiry else [])
             )
             or sum(
                 n in tasks and tasks[n].journey == j.source

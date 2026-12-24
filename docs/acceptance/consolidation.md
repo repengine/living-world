@@ -1444,3 +1444,35 @@ compliance passed with no exceptions. Processing orders and imposed
 comparisons proves execution only. A party now has to be at the entrance.
 Walking a family there and on to a host, group consent en route and
 dispersed services remain open.
+
+### Distributed work and finding directions on d21cb48 and this change · rules 39
+
+At 9aa6279 CI passed 834 tests with 95% aggregate and 94.34% consolidated
+coverage. Both automated branches replayed 112 revisions and the library
+restored after restart.
+
+Offline seed 42. Would people find their workplace when both towns put
+their homes, sources and services at separate addresses? In one day
+without a player 42 people worked, and 13 missed water. Residents at
+unlisted premises did not know how to reach the board even with a
+directory nearby. After separating the search from the trip it enabled,
+53 people worked and one missed water. May had spent 51 minutes walking.
+The next 11 minutes consumed her last hour of labor. A common estimate
+now exposes that obstacle before departure. Help and shared trips when
+a household member is already collecting still need review.
+
+Bess and Luz found the board at Market, Hal at Square. Their work took
+place at the yard, mill and forge respectively, followed by delivery and
+a separate return. Hal was still walking at 11. Relocating construction
+to Hall moved the activity and changed actual arrival time. A temporary
+closure delayed consideration until the next work opportunity.
+The original all-central control remains alongside a separate inn. The
+change altered who could fight, who experimented with baking and when
+the last carrier got home. The longer history also exceeded a fixed row
+limit. The tests now inspect all its events, preserve the initial
+expectations and separately check the different residents and times.
+
+217 focused comparisons passed, two deselected. The strict ownership
+check passed with the simulation cycle still flagged. The library browser
+restored both branches and took a newcomer from Harbor to Ford. These
+controls leave the institutional and household movement review open.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from ..domain.presence import present, together
+from ..domain.presence import enough_effort, present, together
 from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
@@ -29,7 +29,8 @@ def describe(w: World, n: str) -> list[str]:
     for label, way in w.ways[p.town].items():
         if label == p.site or (way.origins and p.site not in way.origins):
             continue
-        notes.append(f"{label} · {way.minutes} minutes. {way.description}".strip())
+        directory = " A directory is posted here." if way.directory else ""
+        notes.append(f"{label} · {way.minutes} minutes.{directory} {way.description}".strip())
         if way.closed_until > w.at:
             notes.append(f"The route to {label} is closed.")
         if way.protected:
@@ -37,7 +38,7 @@ def describe(w: World, n: str) -> list[str]:
     for g in w.permits:
         if g.person == n and g.town == p.town and live(w, g):
             notes.append(f"{g.authority} has given you permission to {g.use} {g.subject}.")
-    if p.site == "Inn" and (house := inn(w, p.town)):
+    if (house := inn(w, p.town)) and p.site == w.economy.homes[house].site:
         roof = w.economy.assets.get(house + " roof")
         if roof and not roof.condition:
             notes.append(
@@ -237,7 +238,7 @@ def route(w: World, t: Task, *, starting: bool = False) -> Way:
     if not starting and t.limit != way.minutes:
         raise Invalid("The time needed for that walk has changed.")
     remaining = way.minutes * 60 - t.elapsed
-    if p.health <= 15 or (p.on_foot + remaining) // H > p.labor:
+    if p.health <= 15 or not enough_effort(p, remaining):
         raise Invalid("Not enough strength for this walk.")
     grant = authorized(w, n, "enter", t.item) if way.protected else 0
     if starting:

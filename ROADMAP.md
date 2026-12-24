@@ -85,6 +85,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Separate seeking work or food from observing offers and accepting terms. Reconsider a missed collection after competing work and combat resolve at the same instant. Test hidden stock, withdrawal and intake.
 - [x] Let workers seek real orders, collect supplies, carry out a chosen method away from the stalls and deliver the result. Preserve separate titles, transport limits and evidence of depletion for the next decision.
 - [x] Bind pass departure to the actual road entrance, approach it from a second site and distinguish reversal, loss and arrival.
+- [x] Load service points, roads, homes, resources and fixed tools from setting data. Exercise directory discovery, changing costs, work, delivery and replay across two different districts.
 - [ ] Connect a shared approach and onward walk for groups. Recheck each traveler and the invitation, then separate admission from arrival.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.

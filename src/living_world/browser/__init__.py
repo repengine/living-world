@@ -15,6 +15,7 @@ from ..application.journal import Ledger
 from ..domain.inference import Unavailable
 from ..domain.state import DAY, Command, Conflict, H, Invalid, World, timestamp
 from ..settings.coast import opening
+from ..settings.layout import layouts
 from ..simulation import decisions, play
 from .pages import ASSETS, LANDSCAPE, PAGE_SIZE, _app, _event, _html, _links, _options, _query
 
@@ -282,6 +283,10 @@ def _library(a: Ledger, error: str = "") -> HTMLResponse:
         for b in a.shelf()
     )
     alert = f'<p class="error" role="alert">{escape(error)}</p>' if error else ""
+    settings = "".join(
+        f'<option value="{escape(key)}">{escape(chart.label)}</option>'
+        for key, chart in layouts().items()
+    )
     body = f"""<div class="frontispiece gold port">{LANDSCAPE}
 <div class="caption"><p class="kicker">Your library</p><h1>The Living World</h1>
 <p>Begin a history, then choose whose life to live.</p></div></div>{alert}
@@ -291,6 +296,8 @@ def _library(a: Ledger, error: str = "") -> HTMLResponse:
 <p>Meet the people of Greyhaven at the port and their neighbors in Alderwick. You can let time pass before joining them.</p>
 {_form(0, 0, "found")}<label>World title<input required maxlength="60" name="text"></label>
 <label>Seed<input type="number" name="seed" required min="0" max="2147483647" value="42"></label>
+<label>Settlement layout<select name="layout" aria-describedby="geography">{settings}</select></label>
+<p id="geography">With separate districts, travel between homes, workplaces and services takes time. Check local signs for directions.</p>
 <label>Decisions<select name="mode"><option value="policy">Offline policies</option><option value="local">Private local model</option></select></label>
 <p>Local play requires a running local provider. You can resume an interrupted decision.</p>
 <button>Create world</button></form></section></div>
@@ -417,7 +424,7 @@ def player(a: Ledger, line: str = "") -> FastAPI:
             seed = int(fields["seed"])
             if not 0 <= seed <= 2147483647:
                 raise Invalid("Choose a non-negative seed up to 2147483647.")
-            world = opening(seed)
+            world = opening(seed, layout=fields.get("layout", "compact"))
             if fields["mode"] == "local":
                 world.local, world.model = True, decisions.MODEL
             key = uuid4().hex

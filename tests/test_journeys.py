@@ -72,7 +72,16 @@ def test_unentered_household_learns_collects_and_returns_with_a_finite_load(tmp_
     assert after.economy.drink_credit[k] == after.economy.drink_credit[n] == 1
     assert after.economy.delivered_by[k] == n and after.people[n].labor == 7
     assert after.economy.collected == after.economy.consumed_water == 30
-    assert not after.journeys and not after.economy.jar[n]
+    assert not after.economy.jar[n] and n not in after.journeys
+    # Those living at the inn have a further walk after the same delivery.
+    assert after.journeys and all(
+        after.tasks[k].verb == "move"
+        and after.tasks[k].item == "Inn"
+        and after.economy.homes[after.people[k].home].site == "Inn"
+        for k in after.journeys
+    )
+    home = until(136)
+    assert not home.journeys and all(home.people[k].site == "Inn" for k in after.journeys)
     events = db.history("evening", limit=500)
     decision = next(e for e in events if e.actor == n and e.kind == "travel decision")
     assert source in decision.causes and decision.changes["walk"] == 45 * 60

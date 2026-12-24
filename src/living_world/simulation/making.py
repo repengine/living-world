@@ -223,7 +223,7 @@ def check(w: World, t: Task) -> None:
             "boards" if t.target == "board" else "slate", 0
         ):
             raise Invalid("Choose a surface you have.")
-        if t.target == "sand" and p.site not in {"Harbor", "Ford"}:
+        if t.target == "sand" and t.target not in w.ways[p.town][p.site].surfaces:
             raise Invalid("Look for sand near the water.")
         return
     if t.batch and not production.supplied(w, t.batch):

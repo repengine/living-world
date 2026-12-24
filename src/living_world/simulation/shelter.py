@@ -32,7 +32,7 @@ def roof_access(w: World, n: str, place: str) -> int:
     p = w.people[n]
     if home == at_home(w, n):
         return 0
-    if home != inn(w, p.town) or p.site != "Inn":
+    if not home or home != inn(w, p.town) or p.site != w.economy.homes[home].site:
         raise Invalid("Visit the inn to work on its roof.")
     return authorized(w, n, "mend", home)
 

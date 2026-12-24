@@ -4,52 +4,24 @@ from ..domain import ROOT, Rules
 from ..domain.development import Development
 from ..domain.state import DATA, TOWNS, Concession, Person, Post, Survey, World
 from ..domain.traits import Aptitude, Traits
-from ..domain.ways import Way
+from .layout import Layout, select
 
 
-def founding(seed: int = 42, both: bool = True) -> World:
+def founding(seed: int = 42, both: bool = True, *, layout: str | Layout = "compact") -> World:
     """Reuse only the audited names, profiles and household groupings of the old fixture."""
+    chart = select(layout) if isinstance(layout, str) else layout
     towns = list(TOWNS) if both else [TOWNS[0]]
     w = World(
         seed=seed,
+        layout=chart.label,
         towns=towns,
         rules=Rules.model_validate_json((ROOT / "rules/core.json").read_bytes()),
         treasury=dict.fromkeys(towns, 1250),
         weather=dict.fromkeys(towns, "fair"),
     )
     for town in towns:
-        w.services[town] = {
-            "water": "Square",
-            "landing": "Square",
-            "crossing": "Square",
-            "market": "Square",
-            "post": "Square",
-            "council": "Square",
-        }
-        w.ways[town] = {
-            name: Way()
-            for name in (
-                "Square",
-                "Harbor",
-                "Mill",
-                "Yard",
-                "Inn",
-                "Market",
-                "Ford",
-                "Fields",
-                "Forge",
-                "Hall",
-                "Wood",
-            )
-        }
-        w.ways[town]["Square"].directory = True
-        w.ways[town]["Keep"] = Way(
-            minutes=30,
-            protected=True,
-            approach="bridge",
-            risk=1,
-            description="A watchman checks passes at the narrow bridge. Several planks have split.",
-        )
+        w.services[town] = chart.towns[town].services.copy()
+        w.ways[town] = {name: way.model_copy(deep=True) for name, way in chart.ways.items()}
     homes = {
         n: line.split("|")[0]
         for line in (DATA / "homes.txt").read_text().splitlines()[1:]
@@ -68,6 +40,7 @@ def founding(seed: int = 42, both: bool = True) -> World:
                     name=n,
                     age=int(years),
                     home=homes[n],
+                    site=chart.towns[town].start(homes[n]),
                     work=job,
                     town=town,
                     voice=voice,
@@ -141,12 +114,15 @@ def authorities(w: World) -> None:
             w.people[debtor].debts[lender] = 15
 
 
-def opening(seed: int = 42, both: bool = True) -> World:
+def opening(seed: int = 42, both: bool = True, *, layout: str | Layout = "compact") -> World:
     from ..simulation import economy, kin
 
-    w = founding(seed, both)
+    chart = select(layout) if isinstance(layout, str) else layout
+    w = founding(seed, both, layout=chart)
     kin.initialize(w)
     economy.initialize(w)
     authorities(w)
+    for town in w.towns:
+        chart.towns[town].place(w, town)
     w.check()
     return w

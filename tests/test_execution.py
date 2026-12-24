@@ -14,12 +14,20 @@ from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, conflict, kin, play, politics
 
 
-def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("inn", "experimenter"), [("Square", "Alys"), ("Inn", "Tove")])
+def test_an_unentered_history_and_resident_commands_use_the_same_execution(
+    tmp_path: Path, inn: str, experimenter: str
+) -> None:
     db = Ledger(tmp_path)
-    db.start("base", opening(42))
+    # Reproduce the original centralized geography as well as the new separation.
+    initial = opening(42)
+    for label in initial.society.inn_register.values():
+        initial.economy.homes[initial.people[label].home].site = inn
+    db.start("base", initial)
     for day in (2, 11):
-        db.run("base", Command(kind="advance", until=day * DAY))
-    events = db.history("base", limit=5000)
+        _, end = db.run("base", Command(kind="advance", until=day * DAY))
+    events = db.history("base", limit=end.serial)
+    assert events[0].number == 1 and events[-1].number == end.serial
     cases = [
         ("Giles", 1, "inspect pasture", "document", 900, 0),
         ("Ewan", 2, "repay 15 Mira", "repayment", 60, 0),
@@ -83,11 +91,13 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_p
     assert learner["participated"] == instructor["activities"] and learner["learned"]
     assert learner["performance"] == "participated" and instructor["performance"] == "completed"
     assert not learner["activities"] and not instructor["learned"]
-    sample = panel(db, "base", 200)
+    # Check all decisions. More journeys must not displace the receipt being tested
+    # from a fixed-size research sample.
+    sample = panel(db, "base", end.serial)
     for actor, case in [
         ("Giles", "inspect the survey of pasture"),
         ("Ewan", "repay a creditor"),
-        ("Alys", "try improving bake"),
+        (experimenter, "try improving bake"),
     ]:
         row = next(r for r in sample if r["actor"] == actor and r["choice"] == case)
         assert row["performance"] == "completed" and row["activities"]

@@ -408,3 +408,16 @@ walk to the crossing, then attempt departure. A party must clear those
 checks for every member before anyone leaves. A successful pass crossing
 brings a person to the receiving settlement's road entrance. A family
 still needs physical access to the promised bed and the host's consent.
+
+### Physical layouts
+
+The library offers a central square and separate districts. The research
+command supports `--layout districts`. Neither bypasses a journey. For
+example, an arrival by sea can see a sign indicating a way to the market.
+A sign at a road junction can indicate a directory, without revealing
+the contents of that directory. Residents can spend time walking to
+read it and then decide what to do next. Past knowledge can be stale.
+A fresh walk or search uses the remaining labor, time, permissions and
+information at that point. It cannot borrow tomorrow's hours. An
+unaffordable return home after a delivery can leave the carrier at the
+market. Some household and official routines still assume proximity.

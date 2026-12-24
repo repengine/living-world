@@ -250,6 +250,55 @@ def route(
     raise Inaccessible(f"I know of no open way to {target}.")
 
 
+def directory(w: World, n: str) -> str:
+    """Compare signboards personally known to be reachable. No look ahead at their contents."""
+    p = w.people[n]
+    chart = p.directions.get(p.town)
+    if not chart or chart.paths.get(p.site) and chart.paths[p.site].directory:
+        return ""
+    candidates: list[tuple[int, int, str]] = []
+    for site, way in chart.paths.items():
+        if not way.directory:
+            continue
+        try:
+            path = route(w, n, "site:" + site)
+        except Invalid:
+            continue
+        if path.legs:
+            candidates.append((burden(w, n, path.seconds, path.hazards), path.seconds, site))
+    return min(candidates)[2] if candidates else ""
+
+
+def guidance(w: World, n: str, service: str) -> str:
+    """Only show a known service location or the next source of directions."""
+    here = visible(w, n)
+    if service in here:
+        return here[service]
+    try:
+        return known(w, n, service)
+    except Unknown:
+        return ""
+
+
+def stalls(w: World, n: str, purpose: str) -> str:
+    if site := guidance(w, n, "market"):
+        return f"Visit the stalls at {site} {purpose}."
+    return "Look for a directory to find the market."
+
+
+def known_sites(w: World, n: str) -> list[str]:
+    p = w.people[n]
+    if not present(w, n, p.town):
+        return []
+    chart = p.directions.get(p.town)
+    sites = set(chart.paths) if chart else set()
+    network = w.ways[p.town]
+    for dest, way in network.items():
+        if dest == p.site or adjacent(p.site, dest, way) or network[p.site].directory and way.listed:
+            sites.add(dest)
+    return sorted(sites)
+
+
 def signs(w: World, n: str) -> list[str]:
     places = visible(w, n)
     if not places:

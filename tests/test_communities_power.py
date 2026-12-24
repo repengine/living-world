@@ -317,8 +317,13 @@ def test_water_reserve_cost_and_consent() -> None:
 
 
 @pytest.mark.parametrize("choice", ["raid", "withdraw", "parley", "cut", "refuse"])
-def test_armed_column_alternatives_in_player_time(choice: str) -> None:
+@pytest.mark.parametrize("central", [True, False])
+def test_armed_column_alternatives_in_player_time(choice: str, central: bool) -> None:
     w = opening()
+    if central:
+        # Preserve the original control alongside the separate inn.
+        for home in w.economy.homes.values():
+            home.site = "Square"
     play.enter(w, "Hugh", "")
     if choice == "refuse":
         w.civic.mandate["Alderwick"] = 0
@@ -337,8 +342,11 @@ def test_armed_column_alternatives_in_player_time(choice: str) -> None:
     # Account for the wages of actual daytime workers in both towns.
     balances = {k: v + w.economy.payroll.get(k, 0) for k, v in w.treasury.items()}
     if choice in ("raid", "parley"):
-        assert {n for n in w.living() if w.people[n].health < 100} == {"Cato", "Fenn", "Sol"}
-        assert all(w.people[n].health == 85 for n in ("Cato", "Fenn", "Sol"))
+        wounded = {"Cato", "Fenn", "Sol"} if central else {"Nell", "Hale", "Maud", "Fenn"}
+        if not central and choice == "raid":
+            wounded.add("Linn")
+        assert {n for n in w.living() if w.people[n].health < 100} == wounded
+        assert all(w.people[n].health == 85 for n in wounded)
         if choice == "raid":
             assert w.blocked["road"] == 3 and balances == {"Greyhaven": 1242, "Alderwick": 1258}
         else:

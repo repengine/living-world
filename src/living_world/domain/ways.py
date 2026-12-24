@@ -12,6 +12,7 @@ from . import Invalid, Record
 
 
 class Way(Record):
+    surfaces: list[str] = []
     minutes: int = Field(default=15, ge=1, le=1440)
     origins: list[str] = []
     directory: bool = False

@@ -86,10 +86,16 @@ the communal queue by the last claimant actually served. Homes and services
 have sites in the fresh coast setting. [Shelter](../src/living_world/simulation/shelter.py)
 checks actual presence for overnight protection, repair and witnesses even
 when a building changes condition out of sight.
+[Layouts](../src/living_world/settings/layout.py) read [settlement data](../settings/greyhaven/locations.json) at founding. Services, fixed assets, land and residences
+can occupy different sites in each town. The browser and research CLI use
+the same constructor. No later rule selects on a layout label.
 [Directions](../src/living_world/simulation/directions.py) separates last
 known addresses, posted paths and observed closures from actual access.
 [Journeys](../src/living_world/simulation/journeys.py) compares purposes,
-travel costs and alternatives. A journey holds proposed stops. The clock
+travel costs and alternatives. A journey holds proposed stops. A person
+who lacks an address can choose a separate journey to a known directory,
+then consider the original purpose with the information learned there.
+Estimates include labor and the carried fraction of an hour on foot. The clock
 occupies a person for one leg or activity at a time. The water rounds
 exercise travel to a remote source and delivery back to the household.
 [Visits](../src/living_world/simulation/visits.py) calls a new local

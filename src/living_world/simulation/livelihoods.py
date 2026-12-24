@@ -558,9 +558,6 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
                 steps = carriage.route(w, b, routine=True)
                 steps.append(journeys.home(w, n))
                 trip = journeys.estimate(w, n, steps, due=(w.day + 1) * DAY)
-                effort = b.hours + sum(bool(stop.task and stop.task.verb == "carry") for stop in steps)
-                if effort + (p.on_foot + trip.walking) // H > p.labor:
-                    raise Invalid("The journey and work exceed available time.")
                 value -= trip.cost
                 explanation += f" with {trip.walking // 60} minutes of walking"
             except Invalid:

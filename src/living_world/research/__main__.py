@@ -11,6 +11,7 @@ from ..application.library import home
 from ..domain import digest
 from ..domain.state import DAY, Command, Invalid, World, timestamp
 from ..settings.coast import opening
+from ..settings.layout import layouts
 from ..simulation import decisions, economy
 from ..simulation.clock import block
 
@@ -49,6 +50,7 @@ def main(argv: list[str] | None = None) -> None:
     init = commands.add_parser("init")
     init.add_argument("--local", action="store_true")
     init.add_argument("--village", action="store_true")
+    init.add_argument("--layout", choices=list(layouts()), default="compact")
     init.add_argument("--seed", type=int, default=42)
     init.add_argument("--block", nargs=2, action="append", default=[])
     run = commands.add_parser("run")
@@ -78,7 +80,7 @@ def main(argv: list[str] | None = None) -> None:
     a = Ledger(c.home)
     line = c.line
     if c.op == "init":
-        w = opening(c.seed, not c.village)
+        w = opening(c.seed, not c.village, layout=c.layout)
         if c.local:
             w.local, w.model = True, decisions.MODEL
         for kind, days in c.block:

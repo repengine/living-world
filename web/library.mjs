@@ -140,6 +140,20 @@ try {
     }
     await link(p, "The first summer");
     assert.match(await read(p), /day 34/);
+    await link(p, "Library");
+    await p.getByLabel("World title").fill("Along the ford");
+    await p.getByLabel("Settlement layout").selectOption("districts");
+    await press(p, "Create world");
+    const visitor = p.locator("form").filter({
+      has: p.locator('input[value="visitor"]'),
+    });
+    await visitor.getByLabel("Your name").fill("Vale");
+    await visitor.getByLabel("New branch name").fill("Morning arrival");
+    await send(p, visitor.getByRole("button"));
+    assert.equal(await p.locator(".caption h1").textContent(), "Harbor");
+    await respond(p, "action", "walk to Ford");
+    assert.equal(await p.locator(".caption h1").textContent(), "Ford");
+    await fit(p);
   });
   assert.deepEqual(errors, []);
   console.log("Two campaign branches restored across a server restart.");

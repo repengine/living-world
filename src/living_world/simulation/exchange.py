@@ -92,7 +92,9 @@ def quote(w: World, n: str, item: str, units: int, buy: bool, *, payer: str = ""
     m = w.economy.markets[town]
     shop = town + " market"
     if not at_service(w, n, "market"):
-        raise Invalid(f"Visit the stalls at {w.services[town]['market']} first.")
+        from .directions import stalls
+
+        raise Invalid(stalls(w, n, "first"))
     if item not in m.prices or units <= 0:
         raise Invalid("No posted price for that order")
     price = m.prices[item] if buy else m.bids[item]

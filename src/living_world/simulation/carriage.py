@@ -296,6 +296,7 @@ def route(w: World, b: Batch, *, routine: bool, decision: int = 0) -> list[Stop]
                 destination="water",
                 task=Task(actor=n, verb="carry", item="water", units=qty),
                 seconds=H,
+                effort=1,
             )
         )
     steps.append(
@@ -311,6 +312,7 @@ def route(w: World, b: Batch, *, routine: bool, decision: int = 0) -> list[Stop]
                 decision=decision,
             ),
             seconds=b.hours * H,
+            effort=b.hours,
         )
     )
     if public:
@@ -330,7 +332,9 @@ def work_stops(w: World, t: Task) -> list[Stop]:
     if not b:
         raise Invalid("The shift is unavailable.")
     if geography.at_workplace(w, b):
-        return [Stop(destination="site:" + w.people[n].site, task=job, seconds=b.hours * H)]
+        return [
+            Stop(destination="site:" + w.people[n].site, task=job, seconds=b.hours * H, effort=b.hours)
+        ]
     return route(w, b, routine=t.routine, decision=t.decision)
 
 

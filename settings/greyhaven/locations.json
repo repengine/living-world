@@ -1,0 +1,259 @@
+{
+  "compact": {
+    "label": "Central square",
+    "ways": {
+      "Square": {
+        "directory": true
+      },
+      "Harbor": {
+        "surfaces": [
+          "sand"
+        ]
+      },
+      "Mill": {},
+      "Yard": {},
+      "Inn": {},
+      "Market": {},
+      "Ford": {
+        "surfaces": [
+          "sand"
+        ]
+      },
+      "Fields": {},
+      "Forge": {},
+      "Hall": {},
+      "Wood": {},
+      "Keep": {
+        "minutes": 30,
+        "protected": true,
+        "approach": "bridge",
+        "risk": 1,
+        "description": "A watchman checks passes at the narrow bridge. Several planks have split."
+      }
+    },
+    "towns": {
+      "Greyhaven": {
+        "services": {
+          "market": "Square",
+          "landing": "Square",
+          "post": "Square",
+          "council": "Square",
+          "crossing": "Square",
+          "water": "Square"
+        },
+        "assembly": "Square",
+        "homes": {
+          "Inn chambers": "Inn"
+        }
+      },
+      "Alderwick": {
+        "services": {
+          "market": "Square",
+          "landing": "Square",
+          "post": "Square",
+          "council": "Square",
+          "crossing": "Square",
+          "water": "Square"
+        },
+        "assembly": "Square",
+        "homes": {
+          "Old posting house": "Inn"
+        }
+      }
+    }
+  },
+  "districts": {
+    "label": "Separate districts",
+    "ways": {
+      "Square": {
+        "directory": true,
+        "minutes": 9,
+        "origins": [
+          "Market",
+          "Hall",
+          "Inn"
+        ]
+      },
+      "Harbor": {
+        "surfaces": [
+          "sand"
+        ],
+        "directory": true,
+        "minutes": 17,
+        "origins": [
+          "Market",
+          "Inn"
+        ]
+      },
+      "Mill": {
+        "minutes": 11,
+        "origins": [
+          "Market",
+          "Fields"
+        ]
+      },
+      "Yard": {
+        "minutes": 12,
+        "origins": [
+          "Market",
+          "Inn",
+          "Wood"
+        ]
+      },
+      "Inn": {
+        "directory": true,
+        "minutes": 12,
+        "origins": [
+          "Square",
+          "Yard",
+          "Harbor"
+        ]
+      },
+      "Market": {
+        "directory": true,
+        "minutes": 8,
+        "origins": [
+          "Square",
+          "Mill",
+          "Yard",
+          "Harbor",
+          "Ford",
+          "Forge"
+        ]
+      },
+      "Ford": {
+        "surfaces": [
+          "sand"
+        ],
+        "minutes": 18,
+        "origins": [
+          "Market",
+          "Fields"
+        ]
+      },
+      "Fields": {
+        "directory": true,
+        "minutes": 22,
+        "origins": [
+          "Mill",
+          "Ford",
+          "Wood"
+        ]
+      },
+      "Forge": {
+        "minutes": 10,
+        "origins": [
+          "Market",
+          "Hall"
+        ]
+      },
+      "Hall": {
+        "directory": true,
+        "minutes": 15,
+        "origins": [
+          "Square",
+          "Keep",
+          "Forge"
+        ]
+      },
+      "Wood": {
+        "minutes": 29,
+        "origins": [
+          "Fields",
+          "Yard"
+        ]
+      },
+      "Keep": {
+        "minutes": 30,
+        "protected": true,
+        "approach": "bridge",
+        "risk": 1,
+        "description": "A watchman checks passes at the narrow bridge. Several planks have split.",
+        "origins": [
+          "Hall"
+        ]
+      }
+    },
+    "towns": {
+      "Greyhaven": {
+        "services": {
+          "market": "Market",
+          "landing": "Harbor",
+          "post": "Inn",
+          "council": "Hall",
+          "crossing": "Fields",
+          "water": "Ford",
+          "work:build": "Yard",
+          "work:grind": "Mill",
+          "work:bake": "Mill",
+          "work:hearth": "Inn",
+          "work:roast": "Inn"
+        },
+        "homes": {
+          "Lark cottage": "Harbor",
+          "Salt steps": "Square",
+          "Slip house": "Yard",
+          "Yard loft": "Inn",
+          "South farm": "Fields",
+          "Mill lane": "Mill",
+          "Counting house": "Market",
+          "Inn chambers": "Inn",
+          "Shrine quarters": "Hall"
+        },
+        "fields": "Fields",
+        "resources": {
+          "fish": "Harbor",
+          "wood": "Wood",
+          "pasture": "Fields",
+          "herd": "Fields",
+          "ore": "Ford",
+          "wild": "Wood"
+        },
+        "equipment": {
+          "Luz millstone": "Mill"
+        }
+      },
+      "Alderwick": {
+        "services": {
+          "market": "Square",
+          "landing": "Ford",
+          "post": "Hall",
+          "council": "Inn",
+          "crossing": "Yard",
+          "water": "Mill",
+          "work:build": "Yard",
+          "work:forge": "Forge",
+          "work:weave": "Hall",
+          "work:grind": "Mill",
+          "work:bake": "Market",
+          "work:roast": "Market",
+          "work:hearth": "Market"
+        },
+        "homes": {
+          "West tower": "Hall",
+          "Barracks": "Yard",
+          "Granary house": "Square",
+          "Cloth row": "Hall",
+          "Old posting house": "Market",
+          "Reed farm": "Fields",
+          "Orchard house": "Fields",
+          "Smithy court": "Forge",
+          "Weaver cottage": "Inn",
+          "Court chambers": "Inn"
+        },
+        "fields": "Fields",
+        "resources": {
+          "fish": "Ford",
+          "wood": "Wood",
+          "pasture": "Fields",
+          "herd": "Fields",
+          "ore": "Wood",
+          "wild": "Fields"
+        },
+        "equipment": {
+          "Elin loom": "Hall"
+        }
+      }
+    }
+  }
+}

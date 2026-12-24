@@ -12,6 +12,7 @@ from . import (
     appeals,
     clock,
     custody,
+    directions,
     economy,
     freight,
     kin,
@@ -99,6 +100,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
                 name=n,
                 town=t,
                 home=f"{n}'s lodging",
+                site=w.services[t]["landing"],
                 goal="Find a place to live",
                 traits={k: 50 for k in next(iter(w.people.values())).traits},
             )
@@ -168,8 +170,8 @@ def scene(w: World) -> str:
     )
     text = f"{line} You are at the {p.site} in {p.town}. The weather is {w.weather[p.town]}."
     if (
-        p.site == "Inn"
-        and (inn := ways.inn(w, p.town))
+        (inn := ways.inn(w, p.town))
+        and p.site == w.economy.homes[inn].site
         and (roof := w.economy.assets.get(inn + " roof"))
     ):
         text += (
@@ -235,7 +237,7 @@ def _market(w: World, n: str) -> list[str]:
         return []
     town = p.town
     if not at_service(w, n, "market") and not at_service(w, n, "landing"):
-        return [f"Visit the stalls at {w.services[town]['market']} for market notices."]
+        return [directions.stalls(w, n, "for market notices")]
     m = w.economy.markets[town]
     delegate = m.delegate
     state = "active" if freight.active(w, town) else "suspended" if m.suspended else "paused"
@@ -453,7 +455,8 @@ def suggestions(w: World) -> list[str]:
 
     if p.labor and (short := provision.need(w, n)):
         if (
-            w.economy.arrears.get(p.town + " market", {}).get(n, 0)
+            at_service(w, n, "market")
+            and w.economy.arrears.get(p.town + " market", {}).get(n, 0)
             >= w.economy.markets[p.town].prices["food"]
         ):
             out.append(f"redeem {short} food")
@@ -483,7 +486,7 @@ def suggestions(w: World) -> list[str]:
     town = p.town
     merchant = w.economy.markets[town].delegate == n and freight.present(w, town, n)
     can_ask = n in politics.eligible(w, town) and not any(o.person == n for o in w.civic.orders)
-    if w.economy.stock[town + " market"]["grain"] < freight.grain_target(w, town):
+    if "grain" in clock.outlook(w):
         if not w.civic.service.get("grain " + town):
             if merchant:
                 out.insert(0, "reserve grain")
@@ -502,12 +505,13 @@ def suggestions(w: World) -> list[str]:
     if merchant and not freight.active(w, town):
         out.append("reserve trade")
     spring = w.economy.land[town].resources["water"]
-    if spring.stock < spring.limit // 4 and not water.priority(w, town):
+    low_water = at_service(w, n, "water") and spring.stock < spring.limit // 4
+    if low_water and not water.priority(w, town):
         if w.civic.leaders[town] == n and n in politics.eligible(w, town):
             out.append("reserve water")
         elif can_ask:
             out.append("petition water")
-    if p.thirst or spring.stock < spring.limit // 4:
+    if p.thirst or low_water:
         out.extend(economy.water_options(w, n))
     if p.hunger:
         out.append("eat" if p.inventory.get("food", 0) else "buy 1 food")
@@ -562,15 +566,16 @@ def inquiry(w: World, text: str) -> str:
         if p.away or p.name in w.travel:
             raise Invalid("You cannot see the stalls.")
         if not at_service(w, p.name, "market"):
-            return f"Visit the stalls at {w.services[p.town]['market']} for posted prices."
+            return directions.stalls(w, p.name, "for posted prices")
         return (
             ", ".join(f"{k} costs {v}" for k, v in w.economy.markets[p.town].prices.items())
             or "No prices posted yet."
         )
     if "water" in lower or "spring" in lower or "thirst" in lower:
         info = economy.water_view(w, w.player)
-        if p.away or p.name in w.travel:
-            return info
+        if not at_service(w, p.name, "water"):
+            site = directions.guidance(w, p.name, "water")
+            return info + (f" Check supplies at {site}." if site else "")
         spring = w.economy.land[p.town].resources["water"]
         rule = "Drinking water takes priority." if water.priority(w, p.town) else "Work draws first."
         if not water.priority(w, p.town) and p.name in politics.eligible(w, p.town):
@@ -793,7 +798,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
             goal=text,
             options=["clarify", "propose"],
             facts=[
-                f"At {p.site} in {p.town}. Places: {', '.join(w.ways[p.town])}.",
+                f"At {p.site} in {p.town}. Places: {', '.join(directions.known_sites(w, n))}.",
                 "People within reach: " + ", ".join(nearby(w)),
                 "Small object: PROCESS a NAME from MATERIAL and optionally FINISH it with MATERIAL.",
                 *[f"{op} from {' or '.join(profile.materials)}" for op, profile in PROCESSES.items()],

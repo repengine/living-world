@@ -542,7 +542,7 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
     pending.update(
         n
         for j in w.journeys.values()
-        for stop in j.stops
+        for stop in j.intended()
         if stop.task and stop.task.verb == "fetch"
         for n in stop.task.clients
     )
@@ -605,7 +605,7 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
 
         p = w.people[k]
         others = set(clients) - {k}
-        steps = [Stop(destination="water", task=t, seconds=H)]
+        steps = [Stop(destination="water", task=t, seconds=H, effort=1)]
         if others:
             t.proof = "bring"
             steps.append(

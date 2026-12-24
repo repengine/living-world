@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from ..domain.state import Invalid, Journey, JourneyResult, Stop, Task, World
+from ..domain.presence import enough_effort
+from ..domain.state import H, Inquiry, Invalid, Journey, JourneyResult, Stop, Task, World
 from . import directions
 from .decisions import Ask, disabled
 
@@ -16,6 +17,7 @@ class Estimate:
     walking: int
     duration: int
     cost: int
+    effort: int
     sources: tuple[int, ...]
 
 
@@ -26,10 +28,11 @@ def home(w: World, n: str) -> Stop:
 def estimate(
     w: World, n: str, stops: list[Stop], *, due: int = 0, avoid: tuple[str, ...] = ()
 ) -> Estimate:
-    current = w.people[n].site
+    p = w.people[n]
+    current = p.site
     path: list[str] = []
     evidence: list[int] = []
-    walking = duration = hazards = 0
+    walking = duration = hazards = work = 0
     for stop in stops:
         try:
             way = directions.route(
@@ -43,6 +46,11 @@ def estimate(
             if stop.optional:
                 continue
             raise directions.Inaccessible("There is too little time to arrive and finish.")
+        if not enough_effort(p, walking + way.seconds, work + stop.effort):
+            if stop.optional:
+                continue
+            raise directions.Inaccessible("Too little strength for the walk and the activity.")
+        work += stop.effort
         current = directions.known(w, n, stop.destination)
         walking += way.seconds
         duration += way.seconds + stop.seconds
@@ -54,6 +62,7 @@ def estimate(
         walking,
         duration,
         directions.burden(w, n, walking, hazards),
+        work + (p.on_foot + walking) // H,
         tuple(dict.fromkeys(evidence)),
     )
 
@@ -102,7 +111,7 @@ def conclude(
             p.focus.status = "blocked"
             p.focus.obstacle = reason
             p.focus.next_review = w.day + 1
-        for stop in j.stops:
+        for stop in j.intended():
             if not stop.task:
                 continue
             task = stop.task
@@ -136,6 +145,8 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
             route = directions.route(w, n, stop.destination, avoid=tuple(j.unwilling))
             if j.due and w.at + route.seconds + stop.seconds > j.due:
                 raise directions.Inaccessible("There is too little time left.")
+            if not enough_effort(p, route.seconds, stop.effort):
+                raise directions.Inaccessible("Too little strength to continue.")
             if review or list(route.legs) != j.expected[: len(route.legs)]:
                 # An unexpected closure or a changed notice can make the rest
                 # of the trip infeasible even if the first leg is still open.
@@ -203,6 +214,29 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
             return False
     w.journeys.pop(n)
     _finish(w, n, j, "completed", source)
+    if inquiry := j.inquiry:
+        # Recompute the real cost, proximity, access and alternatives after reading
+        # the sign. The first decision authorized only the search.
+        why = consider(
+            w,
+            n,
+            inquiry.purpose,
+            inquiry.stops,
+            value=inquiry.value,
+            alternatives=inquiry.alternatives,
+            reason=inquiry.reason,
+            due=j.due,
+            decision=w.serial,
+            household=j.household,
+            ask=ask,
+            seek=False,
+        )
+        if why:
+            for wanted in inquiry.stops:
+                if wanted.task and wanted.task.verb == "fetch":
+                    for client in wanted.task.clients:
+                        w.economy.water_limits[client] = why
+            return False
     return True
 
 
@@ -217,6 +251,7 @@ def embark(
     directed: bool = False,
     household: bool = False,
     ask: Ask = disabled,
+    inquiry: Inquiry | None = None,
 ) -> Journey:
     """Register the intended sequence, never future consent, tools or yields."""
     if n in w.journeys or n in w.tasks or n in w.travel or n in w.suspended:
@@ -246,13 +281,19 @@ def embark(
         "travel decision",
         f"{n} intends to {purpose}." + (" Via " + ", ".join(quote.path) + "." if quote.path else ""),
         causes=[decision, *quote.sources],
-        changes={"walk": quote.walking, "time": quote.duration, "burden": quote.cost},
+        changes={
+            "walk": quote.walking,
+            "time": quote.duration,
+            "burden": quote.cost,
+            "effort": quote.effort,
+        },
         until=w.at + quote.duration,
         audience=[n],
     )
     j = w.journeys[n] = Journey(
         town=w.people[n].town,
         started=w.at,
+        inquiry=inquiry,
         purpose=purpose,
         source=source,
         decision=decision,
@@ -309,6 +350,8 @@ def consider(
     ask: Ask = disabled,
     alternatives: int = 0,
     reason: str = "",
+    seek: bool = True,
+    inquiry: Inquiry | None = None,
 ) -> str:
     """Weigh a particular journey against staying. Absence of a route is not a refusal."""
     p = w.people[n]
@@ -329,6 +372,25 @@ def consider(
             audience=[n],
             causes=[decision, known.seen if known else 0],
         )
+        if seek and isinstance(exc, directions.Unknown) and (site := directions.directory(w, n)):
+            search = Inquiry(
+                purpose=purpose, stops=stops, value=value, alternatives=alternatives, reason=reason
+            )
+            return consider(
+                w,
+                n,
+                f"look for directions to {purpose}",
+                [Stop(destination="site:" + site)],
+                value=value,
+                due=due,
+                decision=w.serial,
+                household=household,
+                ask=ask,
+                alternatives=alternatives,
+                reason=f"There is a directory at {site}.",
+                seek=False,
+                inquiry=search,
+            )
         return why
     # Value, including duties to others, belongs to the person considering
     # this activity. Reserves, risk and travel time belong to the whole trip.
@@ -351,7 +413,9 @@ def consider(
     )
     if not depart:
         return "chose to stay"
-    journey = embark(w, n, purpose, stops, due=due, household=household, decision=review, ask=ask)
+    journey = embark(
+        w, n, purpose, stops, due=due, household=household, decision=review, ask=ask, inquiry=inquiry
+    )
     return "could not start" if journey.result and journey.result.status != "completed" else ""
 
 
