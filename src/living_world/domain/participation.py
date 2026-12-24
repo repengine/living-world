@@ -37,12 +37,20 @@ class Tender(Record):
     units: int | None = Field(default=None, gt=0)
 
 
+class Product(Record):
+    """What to bring back from a shift. The method and number of shifts are separate."""
+
+    item: str = Field(min_length=1)
+    units: int = Field(gt=0)
+
+
 class Delivery(Record):
     """A proposed handoff after collection. No rights over the recipient or supplier."""
 
     recipient: str = Field(min_length=1)
     method: Literal["give", "aid", "provide", "carry", "answer"]
     agreement: int = Field(default=0, ge=0)
+    product: Product | None = None
     budget: int = Field(default=0, ge=0)
     partial: bool = False
     deadline: int = Field(default=0, ge=0)

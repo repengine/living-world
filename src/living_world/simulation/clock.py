@@ -350,7 +350,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task,
         j = journeys.embark(
             w,
             n,
-            f"bring {t.item} to {t.delivery.recipient}",
+            f"bring {t.handoff_item} to {t.delivery.recipient}",
             steps,
             decision=t.decision or t.cause,
             directed=n == w.player,
@@ -556,7 +556,9 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         from .instruction import reconsider
 
         reconsider(w, w.events[first], ask)
-    result = w.events[first].number if t.journey and t.delivery and completed else w.serial
+    result = w.serial
+    if t.journey and t.delivery and completed:
+        result = errands.receipt(w, t, first)
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         if completed:
             for traveler in t.participants:

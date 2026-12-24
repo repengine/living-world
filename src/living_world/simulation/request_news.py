@@ -171,10 +171,10 @@ def check_in(w: World, t: Task, source: int) -> int:
         )
         a.causes.append(event)
         receive(w, a, event)
-        if t.delivery and t.units > a.amount:
+        if t.delivery and t.handoff_units > a.amount:
             if not t.delivery.partial:
                 return event
-            t.units = a.amount
+            t.limit_delivery(a.amount)
         return 0
     if not free_listener(w, n, k):
         raise Invalid("The recipient is unavailable here.")

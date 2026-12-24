@@ -604,8 +604,24 @@ class Task(Record):
         return self.effort if n == self.actor or self.roles[n].role == "worker" else 0
 
     @property
+    def handoff_units(self) -> int:
+        if self.delivery and self.delivery.product:
+            return self.delivery.product.units
+        return self.units
+
+    def limit_delivery(self, amount: int) -> None:
+        if not 0 < amount <= self.handoff_units:
+            raise Invalid("Only a smaller delivery can be substituted.")
+        if self.delivery and self.delivery.product:
+            self.delivery.product.units = amount
+        else:
+            self.units = amount
+
+    @property
     def handoff_item(self) -> str:
         """Recipients expect the result of the operation, independent of its method."""
+        if self.delivery and self.delivery.product:
+            return self.delivery.product.item
         if self.verb == "prepare":
             return "food"
         if self.verb == "salvage":
@@ -784,6 +800,7 @@ class Journey(Record):
             and plan.verb == leg.verb
             and plan.item == leg.item
             and plan.target == leg.target
+            and plan.work_for == leg.work_for
             and plan.delivery == leg.delivery
             and plan.collected == leg.collected
             and (plan.units == leg.units or leg.collected and 0 < leg.units <= plan.units)
@@ -829,7 +846,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 167
+    version: int = 168
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

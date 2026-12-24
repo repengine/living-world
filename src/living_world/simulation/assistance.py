@@ -83,14 +83,14 @@ def offer(w: World, a: Appeal, n: str) -> errands.Offer | None:
             w, n, a.item, desired, delivery, value=value - 5 * desired, protected=reserve(w, n, "coins")
         )
         options.extend(offers.values())
-    return max(options, key=lambda o: (o.task.units, o.score), default=None)
+    return max(options, key=lambda o: (o.task.handoff_units, o.score), default=None)
 
 
 def consider(w: World, a: Appeal, n: str, *, submit: Submit) -> int:
     """A voluntary promise sets an earlier review if collection and return will take time."""
     if a.person not in w.people[n].bonds or not (plan := offer(w, a, n)):
         return H
-    if plan.score >= 75 and plan.task.units >= a.amount:
+    if plan.score >= 75 and plan.task.handoff_units >= a.amount:
         submit(w, Task(actor=n, verb="volunteer", target=a.person, decision=a.source))
         if plan.task.delivery and n in a.pledged:
             return H + plan.duration - attendance.HANDOFF
@@ -101,31 +101,32 @@ def consider(w: World, a: Appeal, n: str, *, submit: Submit) -> int:
 
 def begin(w: World, a: Appeal, plan: errands.Offer, amount: int, *, submit: Submit) -> int:
     t = plan.task
-    t.units = min(t.units, amount)
+    t.limit_delivery(min(t.handoff_units, amount))
     if not t.delivery:
         submit(w, t)
         return t.units if t.actor in w.tasks else 0
+    purpose = f"make {t.handoff_item} by {t.item} work" if t.verb == "work" else f"{t.verb} {t.item}"
     t.decision = w.emit(
         t.actor,
         "supply decision",
-        f"{t.actor} chose to {t.verb} {t.item} for {a.person}.",
+        f"{t.actor} chose to {purpose} for {a.person}.",
         choice=t.verb,
         audience=[t.actor],
         causes=[a.source, *plan.evidence],
-        changes={"amount": t.units, "time": plan.duration, "burden": plan.cost},
+        changes={"amount": t.handoff_units, "time": plan.duration, "burden": plan.cost},
     )
     why = journeys.consider(
         w,
         t.actor,
-        f"bring {t.item} to {a.person}",
+        f"bring {t.handoff_item} to {a.person}",
         errands.stops(w, t),
         value=plan.value,
         decision=t.decision,
         due=t.delivery.deadline,
-        reason=f"{a.person} asked for {t.item}.",
+        reason=f"{a.person} asked for {t.handoff_item}.",
         submit=submit,
     )
-    return 0 if why else t.units
+    return 0 if why else t.handoff_units
 
 
 def dispatch(w: World, a: Appeal, *, submit: Submit) -> None:

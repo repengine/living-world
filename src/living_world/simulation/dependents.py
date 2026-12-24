@@ -24,7 +24,7 @@ from .proposals import Submit
 
 
 def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, errands.Offer]:
-    if at_service(w, c.carer, "market") or surplus(w, c.carer) >= c.short:
+    if surplus(w, c.carer) >= c.short:
         return {}
     intent = Delivery(method="provide", recipient=c.ward, partial=True, deadline=(w.day + 1) * DAY)
     return errands.options(w, c.carer, "food", c.short, intent, value=40 + concern)
@@ -128,7 +128,12 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
         audience=[],
         choice=choice,
         changes=choices,
-        causes=[c.source, c.report.source if c.report else 0, previous],
+        causes=[
+            c.source,
+            c.report.source if c.report else 0,
+            previous,
+            *(offers[choice].evidence if choice in offers else ()),
+        ],
     )
     c.obstacle = ""
     if choice in offers:
