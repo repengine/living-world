@@ -65,25 +65,40 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     # A sale settled just before this delivery changes which bills can be met.
     # A sibling without that sale must not leak into the reconstructed history.
     db.run("credit", Command(kind="advance", until=6 * DAY + 570 * 60))
-    db.enter("credit", "customer", visitor="Gwyn")
-    _, alone = db.run("credit", Command(kind="advance", until=7 * DAY))
-    assert alone.economy.wages[n] == 3 + 6 + 4 + 4 + 4
-    [partial] = [
-        s
-        for x in alone.events
-        if x.actor == n and x.kind == "paid arrears"
-        for s in x.settlements
-        if s.performance == source and s.balance
-    ]
-    assert (partial.coins, partial.balance) == (2, 4)
-    db.run("customer", Command(kind="action", text="walk to Market"))
-    _, after = db.run("customer", Command(kind="action", text="buy 13 grain"))
-    assert after.people["Gwyn"].inventory["grain"] == 13 and after.economy.cash[shop] == 36
-    while after.at < 7 * DAY:
-        last_time = after.at
-        _, after = db.run("customer", Command(kind="wait", until=7 * DAY))
-        assert last_time < after.at
 
+    def purchase(line: str, quantity: int) -> World:
+        db.enter("credit", line, visitor="Gwyn")
+        db.run(line, Command(kind="action", text="walk to Market"))
+        _, customer = db.run(line, Command(kind="action", text=f"buy {quantity} grain"))
+        assert customer.people["Gwyn"].inventory["grain"] == quantity
+        assert customer.economy.cash[shop] == 37 + quantity
+        while customer.at < 7 * DAY:
+            last_time = customer.at
+            _, customer = db.run(line, Command(kind="wait", until=7 * DAY))
+            assert last_time < customer.at
+        customer.check()
+        return customer
+
+    # Ewan is behind other suppliers in the queue. A small purchase covers
+    # part of his first catch. A larger one reaches the last catch instead.
+    small = purchase("small", 3)
+    [partial, residue] = [
+        (e.at, s.coins, s.balance)
+        for e in db.history("small", limit=small.serial)
+        if e.actor == n and e.kind == "paid arrears"
+        for s in e.settlements
+        if s.performance == source
+    ]
+    assert partial == (6 * DAY + 647 * 60, 2, 4) and residue == (7 * DAY, 4, 0)
+    assert small.economy.wages[n] == 3 + 6 + 4 + 4 + 4
+    after = purchase("customer", 16)
+    rev, alone = db.run("credit", Command(kind="advance", until=7 * DAY))
+    assert alone.economy.wages[n] == 3 + 6 + 4 + 4 + 4
+    [weekly] = [e for e in alone.events if e.actor == n and e.kind == "paid arrears"]
+    assert weekly.at == 7 * DAY and weekly.settlements[0].performance == source
+    assert [(s.coins, s.balance) for s in weekly.settlements] == [(6, 0), (4, 0), (4, 0), (4, 0)]
+    assert all(s.payer == shop for s in weekly.settlements)
+    assert "Gwyn" not in alone.people and Ledger(tmp_path).replay("credit") == rev
     assert not after.economy.owed(shop, n) and after.economy.wages[n] == 3 + 6 + 4 + 4 + 4
     reports = shifts("customer")
     assert reports[0]["id"] == order["id"] and reports[0]["activities"] == order["activities"]
@@ -325,22 +340,44 @@ def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiri
         assert not w.economy.owed(shop, n)
         [latest] = [e for e in w.events if e.actor == n and e.kind == "wage" and e.at >= 6 * DAY]
         [fresh] = latest.settlements
-        assert fresh.payer == shop and fresh.performance not in bills and fresh.coins == 5
-        assert w.economy.wages[n] == 3 + 6 + 4 + 4 + 5
+        assert fresh.payer == shop and fresh.performance not in bills and fresh.coins == 4
+        assert latest.changes == {"earned": 4, "coins": 4} and not fresh.balance
+        performed = w.current_event(fresh.performance)
+        assert performed and performed.skill == "fish" and performed.beneficiary == shop
+        assert any(
+            e.kind == "load delivered" and performed.number in e.causes and e.number < latest.number
+            for e in w.events
+        )
+        assert w.economy.wages[n] == 3 + 6 + 4 + 4 + 4
     else:
-        assert not w.economy.wages.get(n) and w.economy.owed(shop, n) == 12
-        [food] = [e for e in w.events if e.actor == n and e.kind == "payment in kind"]
-        [part] = food.settlements
-        assert (part.payer, part.performance, part.redeemed, part.balance) == (shop, first, 2, 4)
+        assert not w.economy.wages.get(n) and w.economy.owed(shop, n) == 8
+        first_food, later_food = [e for e in w.events if e.actor == n and e.kind == "payment in kind"]
+        [helped] = [e for e in w.events if e.actor == n and e.kind == "assistance" and e.at >= 6 * DAY]
+        assert helped.counterparty == "Iona" and helped.changes == {"food": 2}
+        assert first_food.number < helped.number < later_food.number
+        assert any(
+            e.kind == "attempt" and first_food.number in e.causes and e.number in helped.causes
+            for e in w.events
+        )
+        assert [first_food.changes["food"], later_food.changes["food"]] == [2, 1]
+        for food, value, left in ((first_food, 4, 2), (later_food, 2, 0)):
+            [part] = food.settlements
+            assert (part.payer, part.performance, part.redeemed, part.balance) == (
+                shop,
+                first,
+                value,
+                left,
+            )
+            assert part.stage == "redemption" and not part.coins
     clock.advance(w, 7 * DAY)
     [paid] = [x for x in w.events if x.actor == n and x.kind == "paid arrears"]
     assert [(s.payer, s.performance, s.coins, s.balance) for s in paid.settlements] == [
-        (shop, k, b.amount - (2 if k == first and not town_hiring else 0), 0) for k, b in bills.items()
+        (shop, k, b.amount, 0) for k, b in bills.items() if town_hiring or k != first
     ]
     if town_hiring:
         assert paid.number < latest.number
     else:
-        assert paid.at == 7 * DAY and w.economy.wages[n] == 12
+        assert paid.at == 7 * DAY and w.economy.wages[n] == 8
     assert not w.economy.owed(shop, n)
     w.check()
 
