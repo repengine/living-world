@@ -37,8 +37,8 @@ student must be free throughout a lesson.
 | Direct, interpreted and combined attempts | `play.parse/start`, `decisions.decide`, `making.parse`, `ways`, `play.command` speech, Direction and ordered work. Direct combat orders call delivery. | Parse only proposals. Confirm unfamiliar methods. Bind and recheck each stage separately after displacement. Keep speech local. No outcome, consent, tool or repeat authorization from prose. |
 | Standing work | `clock._start_order/begin/_execute/deliver`, `activities.bind/stop/resume`, expiry, `kin.death`, `politics.hold`. Some operations inherit a one-minute default. Only batches charge interrupted effort. | An order grants permission once. Recheck rights and context at start, resume and completion. Reserve named participants, sites, tools, materials and payments. Retain elapsed cost, release holds once on interruption or failure. |
 | Policy and local private judgment | `ambitions.assess/contact`, `plans.review/implement`, `reflection.review`, `livelihoods.choose`, `decisions`. Survey, debt, will, gift, petition, nomination, theft, report and imports can resolve directly. | A private choice or career interest is instant. Inspection needs the actual record. Reports and filings need communication. Separate a reported offense from adjudication. No appointment by personal preference. Follow up blocked or displaced plans. |
-| Exchange, defaults and paid work | `economy.perform`, `exchange.counterpart/repayment/defaults/contracts/finish/spot`, `provision.output`, `livelihoods`. Automatic repayment and market maintenance differ from direct work. | Check the exact creditor, amount, principal and contact. Hold offered property. Honor actual dates. Match batch, account, payer, wage, appointment and available payroll. A written obligation can expire during absence. |
-| Skill and production | `kin._apprentice`, `exchange.counterpart`, `making`, `production.plan/produce/mend/salvage/experiment`, `shelter.upkeep`, `water.project`. Teaching bypasses time, maintenance can replace material at delivery. | Separate a request, a willing teacher, attended instruction, practice and career choice. Reserve equipment and specific supplies for the quoted duration. No double use or feedback without participation. |
+| Exchange, defaults and paid work | `clock.deliver`, `exchange.complete/repayment/defaults/contracts/finish/spot`, `provision.output`, `livelihoods`. Automatic repayment and market maintenance differ from direct work. | Check the exact creditor, amount, principal and contact. Hold offered property. Honor actual dates. Match batch, account, payer, wage, appointment and available payroll. A written obligation can expire during absence. |
+| Skill and production | `instruction`, `making`, `production.plan/produce/mend/salvage/experiment`, `shelter.upkeep`, `water.project`. Review simultaneous instruction and maintenance after an interruption. | Separate a request, a willing teacher, attended instruction, practice and career choice. Reserve equipment and specific supplies for the quoted duration. No double use or feedback without participation. |
 | Household and neighbors | `kin._dependent/_seek/_migrate/daily`, `dependents`, `meals`, `shelter`, `water.rounds/arrivals`, `provision.house/settle_meals`. Household work, moves, aid, automatic sales and daily consumption overlap. | Separate intake of already held food, posted entitlements and transfers requiring a donor or collector. Test displaced care, preparation, assistance, lodging, accompaniment and access at intake. No household reach by registration alone. |
 | Requests, agreement and contact | `appeals.open_request/dispatch/act/settle`, `social._initiative/_outstanding/_response/_meet/_dispatch`, `projects`, `correspondence`. Initiative can give goods immediately. Acceptance can create completed recreation. | A response can be immediate to a present offer. Charge attendance, delivery, letter writing and interception. Test communication delays, expiry, exact contributions, refund and the owner's ability to collect. |
 | Freight and institutions | `plans.market_review/water_review`, `freight.commission/draw_grain/orders/dispatch/receive`, `politics.daily/perform/hearing/_road`. A vote can directly pay and execute road repair. | Distinguish valid mandate, dispatch, transit, arrival and collection. A ballot can authorize work only. A willing worker must secure time and timber and actually perform it. Limit records, public decisions and delegated spending by current jurisdiction. |
@@ -350,3 +350,20 @@ The worker can be wrong about recovery between visits. The estimate uses
 normal growth since the last observation. Neither distant claims nor hidden
 weather-dependent growth update that observation. A person seeking food
 or a job can still lack directions, transport, permission or enough time.
+
+## Completion authority
+
+A due task carries the original attempt. The clock releases reservations,
+rechecks terms and passes that same task to the resolver under its cause.
+A second entry through an economy or social command handler cannot perform
+the operation. A response to an appeal uses the reserved quantity, source
+and recipient. Giving, offering aid and carrying water still differ in
+their physical requirements. A direct transfer of dry goods needs the
+handoff alone. A collection from a spring first takes real hauling time.
+
+[Scripted mechanical checks](../tests/operations.py) now submit their
+requests to the scheduler and look for that specific receipt. Time spent
+asking a question, making a proposal or inspecting accounts may displace
+another appointment. Only a distinct decision such as consenting to an
+offer is immediate. A speaker intending to retract a report has to know
+the same outstanding claim throughout the exchange.

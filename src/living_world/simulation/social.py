@@ -149,11 +149,47 @@ def speak(w: World, t: Task, ask: Ask) -> None:
     react(w, n, k, "conversation", reply)
 
 
-def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
-    if not subject or subject not in w.people or subject in {listener, n}:
-        raise Invalid("Name a third person as the subject")
-    p, q = w.people[n], w.people[listener]
+def select_report(w: World, n: str, listener: str, subject: str, verb: str) -> Report:
+    """The speaker can select only a claim they remember and can still pass on."""
+    p = w.people[n]
     claims = [a for a in reversed(p.reports.values()) if a.subject == subject]
+    selected = next(
+        (
+            r
+            for r in claims
+            if (
+                listener in r.passed and not r.corrected and r.invented
+                if verb == "correct"
+                else (
+                    listener in r.passed and listener not in r.updated
+                    if r.corrected
+                    else listener not in r.passed
+                )
+            )
+        ),
+        None,
+    )
+    if selected is None:
+        raise Invalid("No such report available to pass on")
+    return selected
+
+
+def bind_report(w: World, t: Task, *, starting: bool = False) -> None:
+    if t.verb not in {"correct", "gossip", "accuse"}:
+        return
+    if not t.item or t.item not in w.people or t.item in {t.actor, t.target}:
+        raise Invalid("Name a third person as the subject")
+    if t.verb == "accuse":
+        return
+    known = select_report(w, t.actor, t.target, t.item, t.verb)
+    if starting:
+        t.agreement = known.heard
+    elif t.agreement != known.heard:
+        raise Invalid("The original report is no longer available.")
+
+
+def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
+    p, q = w.people[n], w.people[listener]
     if verb == "accuse":
         # A deliberate unsupported allegation. It never creates a theft or eyewitness.
         event = w.emit(
@@ -171,25 +207,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
         )
         p.hear(a)
     else:
-        selected = next(
-            (
-                r
-                for r in claims
-                if (
-                    listener in r.passed and not r.corrected and r.invented
-                    if verb == "correct"
-                    else (
-                        listener in r.passed and listener not in r.updated
-                        if r.corrected
-                        else listener not in r.passed
-                    )
-                )
-            ),
-            None,
-        )
-        if selected is None:
-            raise Invalid("No such report available to pass on")
-        a = selected
+        a = select_report(w, n, listener, subject, verb)
         if verb == "correct":
             if not any(r.origin == a.origin and not r.corrected for r in q.reports.values()):
                 raise Invalid("That accusation is no longer known")
@@ -620,7 +638,6 @@ ADDRESSED = {
 
 VERBS = ADDRESSED.union(
     {
-        "aid",
         "accept",
         "decline",
         "fulfill",
@@ -638,17 +655,10 @@ VERBS = ADDRESSED.union(
 ) - {"ask about harm"}
 
 
-def perform(
-    w: World,
-    n: str,
-    verb: str,
-    item: str,
-    target: str,
-    units: int,
-    *,
-    batch: Batch | None = None,
-    charged: int = 0,
-) -> bool:
+def perform(w: World, t: Task) -> bool:
+    t.require_completion(w)
+    n, verb, item, target, units = t.actor, t.verb, t.item, t.target, t.units
+    batch, charged = t.batch, t.charged
     if verb not in VERBS:
         return False
     p = w.people[n]
@@ -693,10 +703,6 @@ def perform(
             b.hostility_since = -1
             b.trust = bounded(b.trust + 3)
             b.last = event
-        elif verb == "aid":
-            from .exchange import counterpart
-
-            counterpart(w, n, verb, item or "food", target, units)
         elif verb in {"fulfill", "contribute"}:
             _contribute(w, n, target, verb, batch, charged, item, units)
         elif verb in {"accept", "decline"}:

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -11,7 +12,6 @@ from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
     clock,
-    economy,
     exchange,
     kin,
     livelihoods,
@@ -69,7 +69,7 @@ def test_early_and_late_withdrawal_retain_exact_terms() -> None:
     with pytest.raises(Invalid):
         livelihoods.revoke(w, TOWN, "Mira")
     with pytest.raises(Invalid):
-        economy.perform(before, "Bess", "work", "build", "", 1)
+        complete_activity(before, "Bess", "work", "build", "", 1)
     clock.begin(before, Task(actor="Bess", verb="work", item="build"))
     assert "Bess" not in before.tasks and before.at == w.at
     assert before.events[-1].kind == "blocked" and not before.economy.wages
@@ -111,7 +111,7 @@ def test_standing_payroll_cannot_be_signed_from_custody_and_lapses_at_handover()
 def test_employer_cannot_spend_materials_twice(end: str) -> None:
     w = opening()
     accounts.endow(w, "Jon", 20, {"grain": 3, "fuel": 1})
-    economy.perform(w, "Jon", "hire", "hearth", "Vera", 8)
+    complete_activity(w, "Jon", "hire", "hearth", "Vera", 8)
     w.at = DAY + 6 * H
     prior = accounts.totals(w)
     balance = w.people["Vera"].coins
@@ -150,7 +150,7 @@ def test_employer_cannot_spend_materials_twice(end: str) -> None:
 def test_entering_worker_retains_control_of_a_previously_agreed_shift() -> None:
     w = opening()
     accounts.endow(w, "Jon", 20, {"grain": 3, "fuel": 1})
-    economy.perform(w, "Jon", "hire", "hearth", "Vera", 8)
+    complete_activity(w, "Jon", "hire", "hearth", "Vera", 8)
     play.enter(w, "Vera", "")
     w.at = DAY + 6 * H
     exchange.contracts(w)
@@ -267,7 +267,7 @@ def test_a_prepared_batch_is_only_a_proposal(verb: str) -> None:
     owner = {"employment": boss, "work": SHOP, "prepare": n}[verb]
     accounts.endow(w, owner, 20, {"grain": 3, "fuel": 1})
     if verb == "employment":
-        economy.perform(w, boss, "hire", "hearth", n, 8)
+        complete_activity(w, boss, "hire", "hearth", n, 8)
         w.at = DAY + 6 * H
     b = production.plan(w, n, "hearth", owner)
     assert b

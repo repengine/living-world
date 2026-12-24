@@ -332,9 +332,9 @@ def project(w: World, t: Task) -> None:
     learn(w, n, "build", verb + " " + item, 2, cause=works.source)
 
 
-def perform(
-    w: World, n: str, verb: str, item: str, target: str, units: int, *, charged: int = 0
-) -> None:
+def perform(w: World, t: Task) -> None:
+    t.require_completion(w)
+    n, verb, item, units = t.actor, t.verb, t.item, t.units
     p = w.people[n]
     e = w.economy
     if (
@@ -361,34 +361,41 @@ def perform(
         action = "will skip" if e.conserved[n] else "will resume"
         w.emit(n, "conserve", f"{n} {action} watering the crops when it would draw from the spring.")
     elif verb == "carry":
-        claim = carrying(w, n, item, target, units)
-        jar = e.cisterns if claim.household else e.jar
-        if claim.draw:
-            collect(w, p.town, claim.draw)
-            p.labor -= 1
-            increase(e.work, "water", 1)
-            increase(e.trips, n, 1)
-        if claim.shared:
-            e.jar[n] -= claim.shared
-        name = claim.recipient
-        increase(jar, name, units)
-        witnesses = [k for k in w.living() if inside(w, k) == name] if claim.household else [n, name]
-        event = w.emit(
-            n,
-            "carry",
-            f"{n} filled a jar with {units} "
-            + ("measure" if units == 1 else "measures")
-            + ("." if n == name else f" for {name}."),
-            audience=witnesses,
-            changes={"water": units, "shared": claim.shared, "hours": -int(bool(claim.draw))},
-            movement=w.assistance(n, name, "water", units)
-            if not claim.household and n != name
-            else None,
-        )
-        if not claim.household:
-            e.aid_source[name] = event
+        handover(w, t)
     else:
-        project(w, Task(actor=n, verb=verb, item=item, charged=charged))
+        project(w, t)
+
+
+def handover(w: World, t: Task) -> None:
+    """Settle the single quoted draw and handoff, whether promised, requested or offered."""
+    t.require_completion(w)
+    n, units, claim = t.actor, t.units, t.water
+    if not claim or claim.draw + claim.shared != units:
+        raise Invalid("The carrier needs an agreed load.")
+    e, p = w.economy, w.people[n]
+    jar = e.cisterns if claim.household else e.jar
+    if claim.draw:
+        collect(w, p.town, claim.draw)
+        p.labor -= 1
+        increase(e.work, "water", 1)
+        increase(e.trips, n, 1)
+    if claim.shared:
+        e.jar[n] -= claim.shared
+    name = claim.recipient
+    increase(jar, name, units)
+    witnesses = [k for k in w.living() if inside(w, k) == name] if claim.household else [n, name]
+    event = w.emit(
+        n,
+        "carry",
+        f"{n} filled a jar with {units} "
+        + ("measure" if units == 1 else "measures")
+        + ("." if n == name else f" for {name}."),
+        audience=witnesses,
+        changes={"water": units, "shared": claim.shared, "hours": -int(bool(claim.draw))},
+        movement=w.assistance(n, name, "water", units) if not claim.household and n != name else None,
+    )
+    if not claim.household:
+        e.aid_source[name] = event
 
 
 def carrying(w: World, n: str, item: str, target: str, units: int) -> WaterClaim:

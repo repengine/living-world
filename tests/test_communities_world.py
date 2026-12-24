@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain.state import DAY, Command, Conflict, H, Invalid, World
@@ -323,11 +324,11 @@ def test_personal_speech_over_real_open_events() -> None:
     play.enter(w, "Hale", "")
     w.local = True
     w.model = MODEL
-    from living_world.simulation import politics, social
+    from living_world.simulation import politics
 
     politics.petition(w, "Mira", "road", "Ada")
     politics.petition(w, "Odo", "relief", "Hugh")
-    social.perform(w, "Hale", "visit", "", "Ewan", 1)
+    complete_activity(w, "Hale", "visit", "", "Ewan", 1)
     appeals.open_request(w, "Jon", "food", 2, "Mira")
     w.people["Ewan"].protected = ["a private name"]
 

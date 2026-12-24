@@ -246,6 +246,7 @@ def recheck(w: World, t: Task) -> None:
 
 def perform_shift(w: World, t: Task) -> None:
     """One delivery path identifies who receives the goods and who owes pay."""
+    t.require_completion(w)
     b = t.batch
     if not b:
         raise Invalid("This shift has no agreed method.")

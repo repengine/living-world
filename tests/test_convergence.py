@@ -11,7 +11,7 @@ from living_world.domain import Invalid, digest
 from living_world.domain.state import Command, Task, World
 from living_world.research.interventions import readiness, submit
 from living_world.settings.coast import opening
-from living_world.simulation import attendance, clock, economy
+from living_world.simulation import attendance, clock, economy, exchange, social
 
 
 class KnownGap(AssertionError):
@@ -33,7 +33,6 @@ def offer(method: str) -> Task:
     return Task(actor="Iona", verb=method, target="Effie", item="food", units=1)
 
 
-@pytest.mark.xfail(strict=True, raises=KnownGap, reason="Immediate gift bypasses occupied time")
 def test_occupied_gift_cannot_bypass_execution(tmp_path: Path) -> None:
     w = opening()
     clock.begin(w, Task(actor="Iona", verb="rest", units=1))
@@ -46,14 +45,10 @@ def test_occupied_gift_cannot_bypass_execution(tmp_path: Path) -> None:
     donor, recipient = food(w)
     tasks = w.model_copy(deep=True).tasks
     assert submit(w.model_copy(deep=True), offer("give")) == "blocked"
-    try:
-        economy.perform(w, "Iona", "give", "food", "Effie", 1)
-    except Invalid:
-        pass
+    with pytest.raises(Invalid, match="Only the clock"):
+        economy.perform(w, offer("give"))
     w.check()
     assert w.at == 0 and w.tasks == tasks and not any(e.resolution for e in w.events)
-    if food(w) == (donor - 1, recipient + 1):
-        raise KnownGap("Rest continued while the gift moved immediately without a receipt")
     assert food(w) == (donor, recipient)
 
 
@@ -169,3 +164,14 @@ def test_one_handoff_interval_controls_quotes_and_validation(
     assert not w.tasks and food(w) == (donor - 1, recipient + 1)
     assert any(e.resolution and e.resolution.attended == {"Effie": 90} for e in w.events)
     w.check()
+
+
+@pytest.mark.parametrize("method", ["give", "aid", "hire", "repay", "buy", "work"])
+def test_no_unbound_completion_even_with_a_free_actor(method: str) -> None:
+    w = opening()
+    before = digest(w)
+    task = offer(method)
+    for fn in (clock.deliver, exchange.complete, economy.perform, social.perform):
+        with pytest.raises(Invalid, match="Only the clock"):
+            fn(w, task)
+    assert digest(w) == before

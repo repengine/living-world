@@ -51,6 +51,12 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
 | Joint production | [Projects](../src/living_world/simulation/projects.py) quotes a named parcel or allocates output via a shared store. [Social](../src/living_world/simulation/social.py) links deposits and lapse to the offer. Contributions bind the agreed site. Batch inputs can belong to distinct accounts. [Account claims](../src/living_world/domain/accounts.py) are shared by reservation, release, verification of holdings and the balance sheet. Absent partners have title to goods left there. Meetings occupy each willing attendee after acceptance. | Who can reach that store and when? Did each contribution require the other's simultaneous presence? |
 | Production and methods | [Production](../src/living_world/simulation/production.py) verifies the learner, skill and source once per distinct experience. [Making](../src/living_world/simulation/making.py) and [method records](../src/living_world/domain/making.py) | Can an unfamiliar undertaking use the same access, resources, skills, risks and ownership as existing work? What changes for other people after delivery? |
 
+Only the clock dispatches the due task to material, social, civic and
+appeal handlers. The latter delivers requested water against the water
+claim already held. A recipient's refusal can end a proposal before an
+attempt. [The caller checks](../tests/test_ownership.py) restrict those
+completion operations even when a caller aliases the import.
+
 The [route inventory](execution.md) specifies the initial review and physical
 requirements. [Presence](../src/living_world/domain/presence.py) distinguishes
 site contact from town residence. A person on foot is inaccessible at

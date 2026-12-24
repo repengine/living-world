@@ -338,6 +338,18 @@ class Task(Record):
     roles: dict[str, Attendance] = {}
     handoff: int = Field(default=0, ge=0)
 
+    def require_completion(self, w: World) -> None:
+        """Material effects belong to the clock's active, due attempt."""
+        if (
+            not self.cause
+            or self.cause != w.cause
+            or self.due != w.at
+            or not self.origin
+            or self.actor in w.tasks
+            or self.obstacle
+        ):
+            raise Invalid("Only the clock can complete an activity after it falls due.")
+
     def involve(self, n: str, *, working: bool = True) -> None:
         if n in self.roles or n == self.actor:
             raise Invalid("Repeated participant.")
@@ -452,7 +464,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 33
+    version: int = 34
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

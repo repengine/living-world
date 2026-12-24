@@ -3,12 +3,13 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, attendance, clock, kin, play, social, water
+from living_world.simulation import activities, appeals, attendance, clock, kin, play, water
 
 
 def test_food_handoffs_share_permission_time_participation_and_effects(tmp_path: Path) -> None:
@@ -115,8 +116,8 @@ def test_a_promised_delivery_still_needs_a_free_recipient(method: str) -> None:
     w = opening()
     item = "coins"
     if method == "fulfill":
-        social.perform(w, n, "pledge", item, k, 1)
-        social.perform(w, k, "accept", "", n, 1)
+        complete_activity(w, n, "pledge", item, k, 1)
+        complete_activity(w, k, "accept", "", n, 1)
     elif method == "answer":
         appeals.open_request(w, k, item, 1, n)
     elif method == "carry":
@@ -125,7 +126,7 @@ def test_a_promised_delivery_still_needs_a_free_recipient(method: str) -> None:
         w.economy.jar[n] = 1
     t = Task(actor=n, target=k, verb=method, item=item)
     clock.begin(w, t)
-    assert w.tasks[k].target == n and t.due == 60
+    assert w.tasks[k].target == n and t.due == w.at + 60
     activities.stop(w, k)
     clock.begin(w, Task(actor=k, verb="rest"))
     with pytest.raises(Invalid):

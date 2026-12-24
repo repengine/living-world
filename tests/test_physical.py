@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid
@@ -22,7 +23,7 @@ def test_release_exactly_after_one_day(tmp_path: Path, hour: int) -> None:
     w.at = hour * H
     incident = w.emit("Ada", "theft", "Ada witnessed the loss.")
     w.civic.suspicion["Ada"] = {"Ruan": incident}
-    politics.perform(w, "Ada", "arrest", "", "Ruan", 1)
+    complete_activity(w, "Ada", "arrest", "", "Ruan", 1)
     deadline = w.at + DAY
     assert w.civic.imprisoned["Ruan"] == deadline
     db = Ledger(tmp_path)
@@ -117,13 +118,13 @@ def test_warning_does_not_cross_confrontations() -> None:
 
 
 def test_direct_joint_and_ordered_gathering_share_execution(tmp_path: Path) -> None:
-    from living_world.simulation import social
 
     db = Ledger(tmp_path)
     w = opening()
-    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
-    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    complete_activity(w, "Alys", "project", "gather", "Ruan", 1)
+    complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     agreement = w.society.offers[0]
+    assert w.at == 600
     db.start("root", w)
     result = {}
     for branch in ("direct", "joint", "ordered"):
@@ -131,14 +132,14 @@ def test_direct_joint_and_ordered_gathering_share_execution(tmp_path: Path) -> N
         text = "work gather" if branch == "direct" else "contribute Ruan"
         if branch == "ordered":
             db.run(branch, Command(kind="order", text="in 1 minute, " + text))
-            _, before = db.run(branch, Command(kind="wait", until=60 + 2 * H - 1))
+            _, before = db.run(branch, Command(kind="wait", until=w.at + 60 + 2 * H - 1))
             assert before.tasks["Alys"].agreement == agreement.accepted
             assert before.people["Alys"].inventory == w.people["Alys"].inventory
-            command = Command(kind="wait", until=60 + 2 * H)
+            command = Command(kind="wait", until=w.at + 60 + 2 * H)
         else:
             command = Command(kind="action", text=text)
         rev, after = Ledger(tmp_path).run(branch, command)
-        assert after.at == 2 * H + (60 if branch == "ordered" else 0)
+        assert after.at == w.at + 2 * H + (60 if branch == "ordered" else 0)
         assert db.replay(branch) == rev
         p = after.people["Alys"]
         held = after.economy.stock[after.society.offers[0].store].get("food", 0)
@@ -221,19 +222,19 @@ def test_material_hold_interrupt_cancel_and_release(tmp_path: Path) -> None:
 
 def test_changed_agreement_and_personal_water_timing() -> None:
     from living_world.domain.state import Task
-    from living_world.simulation import appeals, clock, social
+    from living_world.simulation import appeals, clock
 
     w = opening()
-    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
-    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    complete_activity(w, "Alys", "project", "gather", "Ruan", 1)
+    complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     t = Task(actor="Alys", verb="contribute", target="Ruan")
     clock.begin(w, t)
     from living_world.simulation.projects import settle
 
     old = w.society.offers.pop()
     settle(w, old)
-    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
-    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    complete_activity(w, "Alys", "project", "gather", "Ruan", 1)
+    complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     clock.advance(w, t.due)
     assert w.society.offers[0].accepted != old.accepted and not w.society.offers[0].contributions
     assert not w.economy.work and any(
@@ -269,12 +270,12 @@ def test_turn_back_retraces_only_the_road_already_travelled(tmp_path: Path) -> N
 
 def test_midnight_preserves_partial_effort_and_does_not_extend_the_agreement() -> None:
     from living_world.domain.state import Task
-    from living_world.simulation import clock, social
+    from living_world.simulation import clock
 
     w = opening()
     w.player = "Alys"
-    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
-    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    complete_activity(w, "Alys", "project", "gather", "Ruan", 1)
+    complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     project = w.society.offers[0]
     w.at = project.due * DAY + 23 * H
     w.stopping = 0

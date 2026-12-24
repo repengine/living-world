@@ -1,12 +1,13 @@
 """Matched authority, experience and mobility controls on a fresh map."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain import accounts
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, freight, kin, politics, social
+from living_world.simulation import appeals, clock, freight, kin, politics
 
 
 def request_round(w: World) -> None:
@@ -18,7 +19,7 @@ def request_round(w: World) -> None:
 
 def vote(w: World, n: str, subject: str, target: str = "") -> None:
     politics.petition(w, n, subject, target)
-    politics.perform(w, "Ruan", "support", "", n, 1)
+    complete_activity(w, "Ruan", "support", "", n, 1)
 
 
 @pytest.mark.parametrize("available", [True, False])
@@ -26,7 +27,7 @@ def test_conflicted_chair_cannot_block_a_witnessed_recall(available: bool) -> No
     w = opening()
     town = w.towns[0]
     w.civic.leaders[town] = "Mira"
-    politics.perform(w, "Alys", "challenge", "", "", 1)
+    complete_activity(w, "Alys", "challenge", "", "", 1)
     politics.petition(w, "Ruan", "election", "")
     assert len(w.civic.orders) == 1
     hearing = w.civic.orders[0]
@@ -45,7 +46,7 @@ def test_opposition_and_player_abstention_survive_replay() -> None:
     w.player = "Mira"
     town = w.towns[0]
     vote(w, "Alys", "election")
-    politics.perform(w, "Bess", "oppose", "", "Alys", 1)
+    complete_activity(w, "Bess", "oppose", "", "Alys", 1)
     objection = w.serial
     saved = World.model_validate_json(w.model_dump_json())
     for x in (w, saved):
@@ -75,10 +76,10 @@ def test_vacancy_and_unwilling_successor() -> None:
     politics.hearing(w, w.civic.orders[0])
     assert w.economy.markets[town].delegate == "Cato"
     assert "delegate Greyhaven" in w.people["Cato"].known_docs
-    assert politics.perform(w, "Cato", "resign", "delegate", "", 1)
+    assert complete_activity(w, "Cato", "resign", "delegate", "", 1)
     assert w.economy.markets[town].delegate != "Cato"
     with pytest.raises(Invalid):
-        politics.perform(w, "Cato", "resign", "delegate", "", 1)
+        complete_activity(w, "Cato", "resign", "delegate", "", 1)
 
 
 def test_paid_freight_and_estate_are_independent_of_eligibility() -> None:
@@ -113,7 +114,7 @@ def test_road_petition_rechecks_work_and_funds() -> None:
     w.blocked["road"] = 100
     politics.petition(w, "Alys", "road", "")
     with pytest.raises(Invalid):
-        politics.perform(w, "Effie", "support", "", "Alys", 1)
+        complete_activity(w, "Effie", "support", "", "Alys", 1)
     politics.petition(w, "Ruan", "road", "")
     idle = w.model_copy(deep=True)
     for p in idle.people.values():
@@ -149,7 +150,7 @@ def test_accounts_and_authorized_spending_are_distinct() -> None:
     w = opening()
     t = w.towns[0]
     shop = t + " market"
-    politics.perform(w, "Ada", "divert", "", "", 1)
+    complete_activity(w, "Ada", "divert", "", "", 1)
     vote(w, "Alys", "accounts")
     politics.hearing(w, w.civic.orders[0])
     assert w.civic.suspicion["Alys"]["Ada"]
@@ -165,7 +166,7 @@ def test_accounts_and_authorized_spending_are_distinct() -> None:
         assert z.economy.cash[shop] == other
         assert not z.economy.freight
         assert ("Ada" in z.tasks) == (z is w)
-        clock.advance(z, 2 * H)
+        clock.advance(z, z.at + 2 * H)
         assert bool(z.economy.freight) == (z is w)
         z.check()
 
@@ -199,15 +200,15 @@ def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
     w = opening()
     appeals.open_request(w, "Alys", "food", 2, "Ruan")
     w.player = "Ruan"
-    appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+    complete_activity(w, "Ruan", "volunteer", "", "Alys", 1)
     accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
     broken = w.model_copy(deep=True)
-    appeals.act(w, "Ruan", "explain", "", "Alys", 1)
+    complete_activity(w, "Ruan", "explain", "", "Alys", 1)
     clock.advance(w, 18 * H)
     assert w.appeals["Alys"].revised
     blocked = w.model_copy(deep=True)
     accounts.transfer(w, "Greyhaven market", "Ruan", "food", 2)
-    appeals.act(w, "Ruan", "answer", "food", "Alys", 2)
+    complete_activity(w, "Ruan", "answer", "food", "Alys", 2)
     clock.advance(broken, 18 * H)
     # Deliberately miss the extension, without running an intervening new day.
     blocked.at = blocked.appeals["Alys"].due
@@ -228,7 +229,7 @@ def test_unmet_request_reconsiders_new_danger_and_records_refusal() -> None:
     w = opening()
     p = w.people["Alys"]
     appeals.open_request(w, p.name, "coins", 1, "Ruan")
-    appeals.act(w, "Ruan", "refuse", "", p.name, 1)
+    complete_activity(w, "Ruan", "refuse", "", p.name, 1)
     refusal = w.serial
     clock.advance(w, 18 * H)
     assert refusal in w.events[-1].causes
@@ -236,7 +237,7 @@ def test_unmet_request_reconsiders_new_danger_and_records_refusal() -> None:
     p.thirst = 2
     request_round(w)
     assert w.appeals[p.name].item == "water" and failure in w.events[-1].causes
-    appeals.act(w, "Mira", "answer", "water", p.name, 1)
+    complete_activity(w, "Mira", "answer", "water", p.name, 1)
     assert w.economy.jar[p.name] == 1
     request_round(w)
     assert p.name not in w.appeals
@@ -250,11 +251,11 @@ def test_help_and_retracted_accusations_change_the_next_contact() -> None:
     bond(p, "Ruan").trust = 8
     bond(p, "Mira").trust = 6
     assert appeals.preferred(w, p.name) == "Ruan"
-    social.perform(w, "Bess", "accuse", "Ruan", p.name, 1)
+    complete_activity(w, "Bess", "accuse", "Ruan", p.name, 1)
     assert appeals.preferred(w, p.name) == "Mira"
-    social.perform(w, "Bess", "correct", "Ruan", p.name, 1)
+    complete_activity(w, "Bess", "correct", "Ruan", p.name, 1)
     assert appeals.preferred(w, p.name) == "Ruan"
-    social.perform(w, "Mira", "aid", "food", p.name, 1)
+    complete_activity(w, "Mira", "aid", "food", p.name, 1)
     assert appeals.preferred(w, p.name) == "Mira"
     prior = p.bonds["Mira"].last
     appeals.open_request(w, p.name, "food", 1)
@@ -290,15 +291,15 @@ def test_cross_town_estate_awaits_collection_and_successor() -> None:
 def test_lodging_refusal_and_player_consent() -> None:
     w = opening()
     w.player = "Jon"
-    social.perform(w, "Alys", "shelter", "", "Jon", 1)
+    complete_activity(w, "Alys", "shelter", "", "Jon", 1)
     with pytest.raises(Invalid):
         kin.relocate(w, "Alys", "Jon")
-    social.perform(w, "Jon", "host", "", "Alys", 1)
+    complete_activity(w, "Jon", "host", "", "Alys", 1)
     kin.relocate(w, "Alys", "Jon")
     assert w.people["Alys"].home == w.people["Jon"].home
     w.player = ""
     w.people["Mira"].hunger = 10
-    social.perform(w, "Alys", "shelter", "", "Mira", 1)
+    complete_activity(w, "Alys", "shelter", "", "Mira", 1)
     assert "Alys" not in w.society.lodging
     assert w.events[-1].kind == "lodging refused"
     w.check()
@@ -308,7 +309,7 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     w = opening()
     for k in ("Ruan", "Alys"):
         w.people[k].contacts["Willa"] = 0
-        social.perform(w, k, "shelter", "", "Willa", 1)
+        complete_activity(w, k, "shelter", "", "Willa", 1)
     w.at = DAY
     kin.daily(w)
     w.at = 2 * DAY
@@ -317,13 +318,13 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
     p.debts["Mira"] = 2
     w.blocked["road"] = 3
     with pytest.raises(Invalid, match="road"):
-        social.perform(w, p.name, "evacuate", "", "Alys", 1)
+        complete_activity(w, p.name, "evacuate", "", "Alys", 1)
     assert not w.travel
     w.blocked.clear()
     empty = w.model_copy(deep=True)
     accounts.consume(empty, "Alys", "food", empty.people["Alys"].inventory["food"])
     with pytest.raises(Invalid, match="meal"):
-        social.perform(empty, p.name, "evacuate", "", "Alys", 1)
+        complete_activity(empty, p.name, "evacuate", "", "Alys", 1)
     assert not empty.travel
     from living_world.domain.state import Task
 
@@ -357,7 +358,7 @@ def test_evacuate_pair_respects_provisions_road_time_and_return() -> None:
         assert not z.society.lodging
         z.check()
     p.labor = 8
-    social.perform(w, p.name, "return", "", "", 1)
+    complete_activity(w, p.name, "return", "", "", 1)
     clock.advance(w, w.travel[p.name])
     assert p.home == "Salt steps" and p.debts["Mira"] == 2
     w.check()
@@ -398,14 +399,14 @@ def test_guardian_can_bring_dependents_but_cannot_abandon_them() -> None:
 def test_guardianship_requires_an_actual_offer_and_an_eligible_guardian() -> None:
     w = opening()
     with pytest.raises(Invalid):
-        social.perform(w, "Iona", "send", "Effie", "Bess", 1)
+        complete_activity(w, "Iona", "send", "Effie", "Bess", 1)
     # The other parent has rented a room nearby. No change to the family tree.
     kin.move(w, "Ewan", "migrate", "", 1)
-    social.perform(w, "Iona", "send", "Effie", "Ewan", 1)
+    complete_activity(w, "Iona", "send", "Effie", "Ewan", 1)
     child = w.people["Effie"]
     assert child.guardian == "Iona"
     assert w.society.lodging["Effie"].consent
-    social.perform(w, "Iona", "send", "Effie", "Ewan", 1)
+    complete_activity(w, "Iona", "send", "Effie", "Ewan", 1)
     assert child.guardian == "Ewan" and child.home == w.people["Ewan"].home
     assert w.people["Kit"].guardian == "Iona"
     assert child.parents == ["Iona", "Ewan"]
@@ -429,22 +430,22 @@ def test_away_passage_is_not_a_free_escape_from_deprivation() -> None:
 def test_explicit_extension_is_bounded_and_authorized_by_requester() -> None:
     w = opening()
     w.player = "Alys"
-    appeals.act(w, "Alys", "request", "food", "Ruan", 1)
-    appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+    complete_activity(w, "Alys", "request", "food", "Ruan", 1)
+    complete_activity(w, "Ruan", "volunteer", "", "Alys", 1)
     with pytest.raises(Invalid):
-        appeals.act(w, "Ruan", "explain", "", "Alys", 1)
+        complete_activity(w, "Ruan", "explain", "", "Alys", 1)
     accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
     with pytest.raises(Invalid):
-        appeals.act(w, "Ruan", "answer", "", "Alys", 1)
-    appeals.act(w, "Ruan", "explain", "", "Alys", 1)
+        complete_activity(w, "Ruan", "answer", "", "Alys", 1)
+    complete_activity(w, "Ruan", "explain", "", "Alys", 1)
     with pytest.raises(Invalid):
-        appeals.act(w, "Ruan", "delay", "", "Alys", 1)
-    appeals.act(w, "Alys", "delay", "", "Ruan", 1)
-    assert w.appeals["Alys"].due == 30 * H
+        complete_activity(w, "Ruan", "delay", "", "Alys", 1)
+    complete_activity(w, "Alys", "delay", "", "Ruan", 1)
+    assert w.appeals["Alys"].due == 5 * 60 + 30 * H
     with pytest.raises(Invalid):
-        appeals.act(w, "Alys", "delay", "", "Ruan", 1)
+        complete_activity(w, "Alys", "delay", "", "Ruan", 1)
     with pytest.raises(Invalid):
-        appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+        complete_activity(w, "Ruan", "volunteer", "", "Alys", 1)
 
 
 def test_public_and_private_orders_use_only_their_authorized_purses() -> None:
@@ -452,9 +453,9 @@ def test_public_and_private_orders_use_only_their_authorized_purses() -> None:
     t = w.towns[0]
     key = t + " market"
     w.player = "Mira"
-    politics.perform(w, "Mira", "reserve", "trade", "", 1)
+    complete_activity(w, "Mira", "reserve", "trade", "", 1)
     assert freight.active(w, t)
-    politics.perform(w, "Mira", "reserve", "suspend", "", 1)
+    complete_activity(w, "Mira", "reserve", "suspend", "", 1)
     assert not freight.active(w, t)
     with pytest.raises(Invalid):
         clock.begin(w, Task(actor="Mira", verb="purchase", item="grain"))
@@ -479,7 +480,7 @@ def test_succession_hands_down_the_water_order_and_the_right_to_revoke() -> None
     expiry = w.economy.water_until[t]
     w.people["Ada"].health = 11
     with pytest.raises(Invalid):
-        politics.perform(w, "Ada", "tax", "", "", 3)
+        complete_activity(w, "Ada", "tax", "", "", 3)
     politics.daily(w)
     new = w.civic.leaders[t]
     assert new != "Ada" and "Ada" in w.people[new].readings["chair " + t]
@@ -499,7 +500,7 @@ def test_past_sponsor_or_current_delegate_cannot_confer_office_by_proxy() -> Non
     politics.hearing(w, w.civic.orders[0])
     assert w.economy.markets[t].delegate == "Mira"
     vote(w, "Alys", "delegate", "Cato")
-    politics.perform(w, "Mira", "resign", "delegate", "", 1)
+    complete_activity(w, "Mira", "resign", "delegate", "", 1)
     chosen = w.economy.markets[t].delegate
     politics.hearing(w, w.civic.orders[0])
     assert w.economy.markets[t].delegate == chosen
@@ -558,7 +559,7 @@ def test_rejected_help_does_not_reopen_on_identical_evidence() -> None:
     accounts.consume(w, p.name, "food", p.inventory["food"])
     bond(p, "Mira").trust = 30
     request_round(w)
-    appeals.act(w, "Mira", "refuse", "", p.name, 1)
+    complete_activity(w, "Mira", "refuse", "", p.name, 1)
     w.at = w.appeals[p.name].due
     appeals.settle(w, w.appeals[p.name])
     request_round(w)
@@ -620,13 +621,13 @@ def test_empty_mandate_does_not_spend_or_infer_a_player_vote() -> None:
     for n in politics.local(w, t):
         w.people[n].traits.update(ambition=0, diligence=0)
     w.player = "Cato"
-    politics.perform(w, "Mira", "resign", "delegate", "", 1)
+    complete_activity(w, "Mira", "resign", "delegate", "", 1)
     assert freight.authorized(w, t) == ""
     cash = w.economy.cash[t + " market"]
     freight.orders(w, t)
     assert w.economy.cash[t + " market"] == cash
     vote(w, "Alys", "delegate", "Cato")
-    politics.perform(w, "Cato", "support", "", "Alys", 1)
+    complete_activity(w, "Cato", "support", "", "Alys", 1)
     politics.hearing(w, w.civic.orders[0])
     assert freight.authorized(w, t) == "Cato" and not freight.active(w, t)
     w.check()

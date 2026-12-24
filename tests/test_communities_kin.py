@@ -1,22 +1,27 @@
 """The counterfactuals here move the clock only across family transitions."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain.accounts import totals
 from living_world.domain.invariants import check_kin
 from living_world.domain.state import DAY, YEAR, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import kin, social
+from living_world.simulation import kin
 from living_world.simulation.clock import advance, begin, travel
 
 
 def _accept(w: World, n: str, k: str, kind: str, item: str = "") -> None:
-    assert social.perform(w, n, kind, item, k, 1)
-    assert social.perform(w, k, "accept", "", n, 1)
+    assert complete_activity(w, n, kind, item, k, 1)
+    assert complete_activity(w, k, "accept", "", n, 1)
 
 
 def _day(w: World, day: int) -> None:
+    # Resolve actual appointments before isolating the slower family transitions.
+    if w.tasks:
+        advance(w, max(t.due for t in w.tasks.values()))
+    assert not w.tasks and w.at <= day * DAY
     w.at = day * DAY
     for p in w.people.values():
         if p.alive:
@@ -33,7 +38,7 @@ def test_family_consent_birth_and_next_generation() -> None:
     assert not kin.eligible(w, p.name, "Fara", "partner")
     assert kin.related(w, "Kit", "Effie")
     with pytest.raises(Invalid):
-        social.perform(w, p.name, "partner", "", "Kit", 1)
+        complete_activity(w, p.name, "partner", "", "Kit", 1)
     _accept(w, p.name, q.name, "partner")
     assert q.partner == p.name and p.partner == q.name
     _accept(w, p.name, q.name, "family")
@@ -78,14 +83,14 @@ def test_family_consent_birth_and_next_generation() -> None:
 
 def test_withdrawal_and_competing_partners() -> None:
     w = opening()
-    assert social.perform(w, "Alys", "partner", "", "Ruan", 1)
+    assert complete_activity(w, "Alys", "partner", "", "Ruan", 1)
     _accept(w, "Ruan", "Sela", "partner")
     with pytest.raises(Invalid):
-        social.perform(w, "Ruan", "accept", "", "Alys", 1)
+        complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     assert len(w.society.offers) == 1
-    social.perform(w, "Ruan", "decline", "", "Alys", 1)
+    complete_activity(w, "Ruan", "decline", "", "Alys", 1)
     assert not w.people["Alys"].partner
-    assert social.perform(w, "Sela", "separate", "", "Ruan", 1)
+    assert complete_activity(w, "Sela", "separate", "", "Ruan", 1)
     assert not w.people["Sela"].partner and not w.people["Ruan"].partner
     assert w.people["Sela"].court_after > 0
     with pytest.raises(Invalid):
@@ -98,8 +103,9 @@ def test_adoptive_ties_and_guardians() -> None:
     child = w.people["Effie"]
     b = bond(child, "Alys")
     b.trust = -1
-    _accept(w, "Alys", "Iona", "adopt", child.name)
-    assert child.guardian == "Iona" and w.society.adoptions == 0
+    refused = w.model_copy(deep=True)
+    _accept(refused, "Alys", "Iona", "adopt", child.name)
+    assert refused.people[child.name].guardian == "Iona" and refused.society.adoptions == 0
     b.trust = 11
     _accept(w, "Alys", "Iona", "adopt", child.name)
     assert child.guardian == "Alys" and child.home == w.people["Alys"].home
@@ -150,7 +156,7 @@ def test_will_creditors_dependents_and_succession() -> None:
     before = w.people["Mira"].coins
     original = q.coins
     cash = p.coins
-    social.perform(w, p.name, "will", "", q.name, 1)
+    complete_activity(w, p.name, "will", "", q.name, 1)
     assert p.will == q.name
     kin.death(w, p.name, "illness")
     assert not p.alive and not p.coins and not p.debts
@@ -198,7 +204,7 @@ def test_claim_hearing_and_transmission_delay() -> None:
     kin.death(w, "Iona", "old age")
     assert w.society.notices and not w.people["Kit"].grief
     assert all("Kit" not in e.audience for e in w.events if e.kind in {"death", "inheritance"})
-    assert social.perform(w, "Effie", "contest", "", "Iona", 1)
+    assert complete_activity(w, "Effie", "contest", "", "Iona", 1)
     before = w.people["Effie"].coins
     with pytest.raises(Invalid):
         kin.contest(w, "Effie", "Iona")
@@ -220,13 +226,13 @@ def test_departure_blockade_and_a_move() -> None:
         kin.move(w, "Iona", "leave", "", 12)
     with pytest.raises(Invalid):
         kin.move(w, "Kit", "leave", "", 12)
-    assert social.perform(w, p.name, "leave", "", "", 7)
+    assert complete_activity(w, p.name, "leave", "", "", 7)
     assert p.away and p.name not in w.living()
     w.blocked["outside"] = 8
     _day(w, 7)
     assert p.away
     with pytest.raises(Invalid):
-        social.perform(w, p.name, "return", "", "", 1)
+        complete_activity(w, p.name, "return", "", "", 1)
     _day(w, 8)
     assert not p.away and w.society.arrivals == 1
     with pytest.raises(Invalid):
@@ -235,7 +241,7 @@ def test_departure_blockade_and_a_move() -> None:
     travel(w, p.name, w.towns[1])
     advance(w, w.travel[p.name])
     assert p.town == w.towns[1]
-    assert social.perform(w, p.name, "migrate", "", "", 1)
+    assert complete_activity(w, p.name, "migrate", "", "", 1)
     assert p.former_home == "Salt steps" and p.former_town == w.towns[0]
     assert p.home in w.economy.homes and w.economy.consumed["food"] == 2
     assert totals(w) == cash | {"food": cash["food"] - 2}
@@ -299,7 +305,7 @@ def test_invalid_checkpoints() -> None:
     with pytest.raises(Invalid):
         check_kin(w)
     w.people["Alys"].gestates = True
-    social.perform(w, "Ewan", "visit", "", "Jon", 1)
+    complete_activity(w, "Ewan", "visit", "", "Jon", 1)
     w.society.offers.append(w.society.offers[0])
     with pytest.raises(Invalid):
         check_kin(w)

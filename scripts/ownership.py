@@ -211,6 +211,10 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "simulation.exchange.counterpart": "",
     "simulation.economy.perform": DELIVERY,
     "simulation.social.perform": DELIVERY,
+    "simulation.appeals.act": DELIVERY,
+    "simulation.politics.perform": DELIVERY,
+    "simulation.water.perform": "simulation.economy.perform",
+    "simulation.water.handover": "simulation.water.perform simulation.appeals.act",
     "domain.accounts._change": "domain.accounts",
     "domain.accounts.increase": RULES,
     "domain.accounts.endow": RULES,
@@ -474,12 +478,6 @@ DEBT = {
         f"simulation.decisions -> forbidden dependency living_world.infrastructure.inference.{name}"
         for name in ("STANDARD", "InferenceRecord", "Local")
     ),
-    "simulation.appeals.act -> simulation.economy.perform",
-    "simulation.economy.perform -> simulation.exchange.counterpart",
-    "simulation.economy.perform -> simulation.livelihoods.perform_shift",
-    "simulation.economy.perform -> simulation.exchange.trade",
-    "simulation.exchange.counterpart -> simulation.exchange.complete",
-    "simulation.social.perform -> simulation.exchange.counterpart",
 }
 
 

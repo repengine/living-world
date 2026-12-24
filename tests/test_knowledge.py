@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid
@@ -174,8 +175,8 @@ def test_letters_are_delayed_and_may_be_answered_without_creating_consent() -> N
 
 def test_repeated_hearsay_is_not_corroboration_and_disputes_remain_local() -> None:
     w = opening()
-    social.perform(w, "Alys", "accuse", "Sela", "Ruan", 1)
-    social.perform(w, "Ruan", "gossip", "Sela", "Hale", 1)
+    complete_activity(w, "Alys", "accuse", "Sela", "Ruan", 1)
+    complete_activity(w, "Ruan", "gossip", "Sela", "Hale", 1)
     p = w.people["Hale"]
     report = p.gossip[-1]
     belief = p.beliefs["Sela / theft"]
@@ -196,13 +197,13 @@ def test_repeated_hearsay_is_not_corroboration_and_disputes_remain_local() -> No
         ),
     )
     assert belief.confidence == score
-    social.perform(w, "Sela", "deny", "", "Hale", 1)
+    complete_activity(w, "Sela", "deny", "", "Hale", 1)
     assert belief.status == "contested" and belief.confidence < score
     assert w.people["Ruan"].beliefs["Sela / theft"].status != "contested"
-    social.perform(w, "Alys", "correct", "Sela", "Ruan", 1)
+    complete_activity(w, "Alys", "correct", "Sela", "Ruan", 1)
     assert w.people["Ruan"].beliefs["Sela / theft"].status == "withdrawn"
     assert belief.status == "contested"
-    social.perform(w, "Ruan", "gossip", "Sela", "Hale", 1)
+    complete_activity(w, "Ruan", "gossip", "Sela", "Hale", 1)
     assert p.beliefs["Sela / theft"].status == "doubted"
     assert not w.counters.get("theft") and not w.people["Nell"].beliefs
     w.check()
@@ -228,7 +229,7 @@ def test_an_earlier_betrayal_is_recalled_without_a_topic_and_changes_an_offer() 
     r = next(e for e in w.events if e.number == c.last_review)
     assert src in r.causes and not r.audience and r.at >= 7 * DAY
     assert reflection.reserve(w, n, k) == 30
-    social.perform(w, k, "project", "gather", n, 1)
+    complete_activity(w, k, "project", "gather", n, 1)
     offer = social.find(w, k, n)
     assert offer
     b = w.people[n].bonds[k]
@@ -237,7 +238,7 @@ def test_an_earlier_betrayal_is_recalled_without_a_topic_and_changes_an_offer() 
     w.people[n].reputation[k] = 0
     w.people[n].traits["curiosity"] = 100
     assert not social._willing(w, offer)
-    social.perform(w, n, "forgive", "", k, 1)
+    complete_activity(w, n, "forgive", "", k, 1)
     assert c.settled and not reflection.reserve(w, n, k)
     assert social._willing(w, offer)
 
@@ -283,8 +284,8 @@ def test_absent_parent_learns_about_birth_and_bereavement_when_news_arrives() ->
     w = opening()
     play.enter(w, "Ruan", "")
     for verb in ("partner", "family"):
-        social.perform(w, "Alys", verb, "", "Ruan", 1)
-        social.perform(w, "Ruan", "accept", "", "Alys", 1)
+        complete_activity(w, "Alys", verb, "", "Ruan", 1)
+        complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     r = w.people["Ruan"]
     r.town = w.towns[1]
     w.blocked["road"] = 290
@@ -309,16 +310,16 @@ def test_absent_parent_learns_about_birth_and_bereavement_when_news_arrives() ->
 def test_each_listener_can_receive_corrections_to_two_different_reports() -> None:
     w = opening()
     for _ in range(2):
-        social.perform(w, "Alys", "accuse", "Sela", "Ruan", 1)
-        social.perform(w, "Ruan", "gossip", "Sela", "Hale", 1)
-        social.perform(w, "Ruan", "gossip", "Sela", "Nell", 1)
+        complete_activity(w, "Alys", "accuse", "Sela", "Ruan", 1)
+        complete_activity(w, "Ruan", "gossip", "Sela", "Hale", 1)
+        complete_activity(w, "Ruan", "gossip", "Sela", "Nell", 1)
     for _ in range(2):
-        social.perform(w, "Alys", "correct", "Sela", "Ruan", 1)
+        complete_activity(w, "Alys", "correct", "Sela", "Ruan", 1)
     for listener in ("Hale", "Nell"):
         p = w.people[listener]
-        social.perform(w, "Ruan", "gossip", "Sela", listener, 1)
+        complete_activity(w, "Ruan", "gossip", "Sela", listener, 1)
         assert p.reputation["Sela"] < 0
-        social.perform(w, "Ruan", "gossip", "Sela", listener, 1)
+        complete_activity(w, "Ruan", "gossip", "Sela", listener, 1)
         assert p.reputation["Sela"] == 0
         assert all(r.corrected for r in p.reports.values() if r.subject == "Sela")
     w.check()

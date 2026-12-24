@@ -1,4 +1,5 @@
 import pytest
+from operations import complete_activity
 
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
@@ -8,7 +9,7 @@ from living_world.simulation.decisions import disabled
 
 
 def act(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
-    assert politics.perform(w, n, verb, item, target, units)
+    assert complete_activity(w, n, verb, item, target, units)
 
 
 def test_assent_and_competing_claims() -> None:
@@ -83,6 +84,8 @@ def test_power_finance_and_effects_of_ballots() -> None:
     clock.begin(w, Task(actor="Ada", verb="repair road"))
     clock.advance(w, w.at + 2 * H)
     assert w.blocked["road"] == w.day + 3
+    if "Mira" in w.tasks:
+        clock.advance(w, w.tasks["Mira"].due)
     act(w, "Mira", "challenge")
     w.people["Mira"].away = True
     politics.hearing(w, w.civic.orders[0])
@@ -116,21 +119,23 @@ def test_combat_is_a_choice_even_at_the_boundary() -> None:
     play.enter(w, "Mira", "")
     act(w, "Ewan", "threaten", target="Mira")
     assert "parley" in play.suggestions(w)
+    start = w.at
+    assert start == 60
     passive = w.model_copy(deep=True)
     for _ in range(3):
-        play.step(passive, Command(kind="wait", until=120), disabled)
+        play.step(passive, Command(kind="wait", until=start + 120), disabled)
     assert all(e.actor != "Mira" for e in passive.events if e.kind == "blow")
     with pytest.raises(Invalid):
         act(w, "Mira", "strike", target="Ada")
     act(w, "Mira", "defend")
     play.step(w, Command(kind="action", text="strike Ewan"), disabled)
     blow = w.events[-1]
-    assert blow.kind == "blow" and blow.actor == "Ewan" and w.at == 60
+    assert blow.kind == "blow" and blow.actor == "Ewan" and w.at == start + 60
     assert w.civic.army and w.civic.army.striker == "Mira"
-    play.step(w, Command(kind="wait", until=72), disabled)
+    play.step(w, Command(kind="wait", until=start + 72), disabled)
     blow = w.events[-1]
     assert blow.kind == "blow" and blow.actor == "Mira" and blow.check and "Ewan" in blow.text
-    assert w.at == 72
+    assert w.at == start + 72
     play.step(w, Command(kind="direction", text="I concede"), disabled)
     assert not w.civic.army
     with pytest.raises(Invalid):
@@ -418,7 +423,9 @@ def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: 
     politics.hearing(w, w.civic.orders[0])
     assert first in w.events[-2].causes and w.civic.adjudicated[first] == w.serial
     assert ("Ada" in w.civic.imprisoned) == backed
-    clock.advance(w, DAY + 8 * 60)
+    # Let the sentence and both auditors’ morning appointments finish.
+    clock.advance(w, DAY + 3 * H)
+    assert "Ada" not in w.civic.imprisoned
     w = World.model_validate_json(w.model_dump_json())
     for name in ("Mira", "Jon"):
         act(w, name, "audit")

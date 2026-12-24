@@ -10,6 +10,7 @@ from community_branches import ARMS, Opportunity, branch, export_register, regis
 from community_grain import scenario
 from community_observations import Assistance, study
 from community_trials import control, metrics
+from operations import complete_activity
 
 from living_world.application.journal import LOCAL_LIMIT, Ledger
 from living_world.domain import accounts
@@ -132,7 +133,7 @@ def test_request_and_delivery_have_one_transfer() -> None:
     assert w.people[n].home != w.people[k].home
     for item in ("water", "food"):
         appeals.open_request(w, n, item, 1, k)
-        appeals.act(w, k, "answer", item, n, 1)
+        complete_activity(w, k, "answer", item, n, 1)
     w.people[k].home = w.people[n].home
     study_log = Assistance()
     study_log.events(w.events)

@@ -3,13 +3,14 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin, play, politics, social, water
+from living_world.simulation import clock, kin, play, politics, water
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 CHILD = "Effie"
@@ -299,8 +300,8 @@ def test_player_preserves_fabric_on_cancel_and_cannot_spend_it_twice() -> None:
 def test_a_newborns_first_day_starts_at_birth_with_a_real_carrier(tmp_path: Path) -> None:
     w = opening()
     for verb in ("partner", "family"):
-        social.perform(w, "Alys", verb, "", "Ruan", 1)
-        social.perform(w, "Ruan", "accept", "", "Alys", 1)
+        complete_activity(w, "Alys", verb, "", "Ruan", 1)
+        complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     w.at = 279 * DAY + 23 * H
     db = Ledger(tmp_path)
     db.start("family", w)

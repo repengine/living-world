@@ -1,6 +1,7 @@
 """Physical and financial counterfactuals in fresh E-series worlds, entirely offline."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain import accounts
 from living_world.domain.invariants import check_economy
@@ -23,12 +24,7 @@ HALL = TOWN + " market"
 
 
 def do(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
-    if verb == "ship":
-        task = Task(actor=n, verb=verb, item=item, target=target, units=units)
-        clock.begin(w, task)
-        clock.advance(w, task.due)
-    else:
-        assert economy.perform(w, n, verb, item, target, units)
+    complete_activity(w, n, verb, item, target, units)
 
 
 def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
@@ -138,6 +134,7 @@ def test_specialists_complete_more_work_per_unit_and_others_can_substitute() -> 
     w.people[b].labor = 8
     assert not production.produce(w, b, "forge", b)
     assert not production.produce(w, b, "bogus", b)
+    w.player = b
     for task, good in [("mine", "ore"), ("chop", "wood"), ("gather", "food")]:
         w.people[b].labor = 8
         qty = accounts.available(w, b, good)
@@ -168,6 +165,7 @@ def test_tool_salvage_requires_owner_and_damages_donor_capacity() -> None:
     assert e.assets[second].maker == "Jon" and e.assets[second].source == e.assets[name].source
     with pytest.raises(Invalid):
         do(w, "Jon", "salvage", name, second)
+    w.player = "Vera"
     do(w, "Jon", "work", "till")
     assert e.markets[COAST].fallback["till"]
     tool = e.assets["Vera plough"]
@@ -228,8 +226,12 @@ def test_low_quality_growth_requires_different_problems_and_a_willing_student() 
     assert skill in w.economy.methods["Bess"]
     with pytest.raises(Invalid):
         do(w, "Bess", "experiment", skill)
+    # The learner accepted a morning shift during the teacher's trials.
+    assert w.tasks[n].verb == "work"
+    with pytest.raises(Invalid):
+        do(w, "Bess", "teach", skill, n)
+    clock.advance(w, w.tasks[n].due)
     p.skills[skill] = 2
-    from living_world.domain.state import Task
 
     clock.begin(w, Task(actor="Bess", verb="teach", item=skill, target=n))
     clock.advance(w, w.at + H)
@@ -259,7 +261,12 @@ def test_bilateral_terms_defaults_gifts_and_repayment() -> None:
     economy.transfer(w, b, "outside", "coins", w.people[b].coins)
     do(w, a, "lend", target=b, units=4)
     assert w.people[b].debts[a] == 4
-    w.at = 7 * DAY
+    due = w.economy.loan_due[b][a]
+    assert due == w.at + 7 * DAY
+    w.at = due - 1
+    exchange.defaults(w)
+    assert not w.economy.defaulted.get(b, {}).get(a)
+    w.at = due
     exchange.defaults(w)
     assert w.economy.defaulted[b][a]
     w.player = b
@@ -325,6 +332,7 @@ def test_worker_can_accept_meals_against_arrears_without_duplicate_pay() -> None
 def test_spot_trades_household_rights_prices_and_failed_orders() -> None:
     w = opening()
     n = "Vera"
+    w.player = n
     p = w.people[n]
     p.labor = 16
     do(w, n, "buy", "parts", units=5)
@@ -345,16 +353,16 @@ def test_spot_trades_household_rights_prices_and_failed_orders() -> None:
     w.civic.issued += 600
     freight.post(w, COAST, 30)
     assert w.economy.markets[COAST].prices["food"] == 2
-    assert not economy.perform(w, n, "other", "food", "", 1)
+    assert "other" not in economy.VERBS
+    with pytest.raises(Invalid):
+        complete_activity(w, n, "other", "food")
     with pytest.raises(Invalid):
         do(w, n, "work", units=0)
     with pytest.raises(Invalid):
         do(w, n, "work", "unknown")
     with pytest.raises(Invalid):
         do(w, n, "work", "guard")
-    w.departed[n] = w.at
-    w.travel[n] = w.at + 10
-    w.destinations[n] = TOWN
+    clock.travel(w, n, TOWN)
     with pytest.raises(Invalid):
         do(w, n, "work", "grind")
     w.check()

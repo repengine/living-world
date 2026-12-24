@@ -442,6 +442,7 @@ def _terms(w: World, t: Task) -> int:
     if t.verb in social.ADDRESSED:
         # Addressing someone does not obtain their time or imply assent.
         social.check_pair(w, n, t.target)
+        social.bind_report(w, t, starting=True)
         if t.verb == "ask about harm":
             t.effort = 1
     if t.verb in {"buy", "sell"}:
@@ -695,6 +696,7 @@ def validate(w: World, t: Task) -> None:
         raise Invalid("The work was arranged elsewhere.")
     if t.verb in social.ADDRESSED or t.verb == "fulfill":
         social.check_pair(w, t.actor, t.target)
+        social.bind_report(w, t)
     if t.agreement and t.verb in {"contribute", "fulfill"}:
         offer = social.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:

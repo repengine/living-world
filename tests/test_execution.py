@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from community_audit import panel
 from community_branches import execution
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -224,15 +225,16 @@ def test_communication_and_handoffs_require_reunion() -> None:
 
 
 def test_refusing_an_offer_is_immediate_but_an_unbound_action_never_gets_a_token_minute() -> None:
-    from living_world.simulation import social
 
     w = opening()
-    social.perform(w, "Ruan", "visit", "", "Alys", 1)
+    complete_activity(w, "Ruan", "visit", "", "Alys", 1)
     play.enter(w, "Alys", "")
     from living_world.simulation.decisions import disabled
 
+    requested = w.at
+    assert requested == 120
     play.start(w, Task(actor="Alys", verb="decline", target="Ruan"), disabled)
-    assert w.at == 0 and not w.tasks and not w.society.offers
+    assert w.at == requested and not w.tasks and not w.society.offers
     assert w.events[-1].kind == "declined"
     receipt = w.events[-1].resolution
     assert receipt and receipt.elapsed == 0

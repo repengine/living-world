@@ -9,7 +9,7 @@ from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
-from ..domain.resources import Batch, Field, Home, Market
+from ..domain.resources import Field, Home, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
 from . import exchange, freight, production, provision, shelter, survival, water
 from .production import can_work as can_work
@@ -160,22 +160,7 @@ def initialize(w: World) -> None:
         freight.post(w, town, sum(p.town == town for p in w.people.values()))
 
 
-VERBS = (
-    exchange.PARTIES
-    | water.VERBS
-    | {
-        "work",
-        "repair",
-        "salvage",
-        "experiment",
-        "buy",
-        "sell",
-        "store",
-        "retrieve",
-        "ration",
-        "eat",
-    }
-)
+VERBS = water.VERBS | {"repair", "salvage", "experiment", "store", "retrieve", "ration", "eat"}
 
 
 def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
@@ -276,17 +261,11 @@ def work_account(w: World, n: str, skill: str) -> str:
     return n
 
 
-def perform(
-    w: World,
-    n: str,
-    verb: str,
-    item: str,
-    target: str,
-    units: int,
-    *,
-    batch: Batch | None = None,
-    charged: int = 0,
-) -> bool:
+def perform(w: World, t: Task) -> bool:
+    """Settle a clock-authorized household or maintenance activity."""
+    t.require_completion(w)
+    n, verb, item, target, units = t.actor, t.verb, t.item, t.target, t.units
+    batch, charged = t.batch, t.charged
     if verb not in VERBS:
         return False
     if n not in w.people or type(units) is not int or units <= 0:
@@ -296,31 +275,14 @@ def perform(
     if not p.alive or p.away or n in w.travel:
         raise Invalid("The person is not here")
     if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
-        water.perform(w, n, verb, item, target, units, charged=charged)
+        water.perform(w, t)
         return True
     if verb == "eat":
         provision.eat(w, n, units)
         return True
-    if verb in exchange.PARTIES:
-        exchange.counterpart(w, n, verb, item, target, units)
-        return True
     if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")
-    if verb == "work":
-        from . import livelihoods
-
-        shift = Task(
-            actor=n, verb=verb, item=item, target=target, units=units, batch=batch, charged=charged
-        )
-        shift.batch = livelihoods.quote_shift(w, shift)
-        if not shift.batch:
-            raise Invalid(shift.obstacle)
-        if shift.batch.payer:
-            livelihoods.accept(w, shift.batch)
-        livelihoods.perform_shift(w, shift)
-    elif verb in {"buy", "sell"}:
-        exchange.trade(w, n, item, units, verb == "buy")
-    elif verb in {"store", "retrieve"}:
+    if verb in {"store", "retrieve"}:
         pantry = provision.pantry_account(w, n, verb, item, units)
         if verb == "retrieve":
             transfer(w, pantry, n, item, units)

@@ -73,6 +73,8 @@ def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
 
 def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     n = t.actor
+    if t.verb not in activities.POSTURES:
+        t.require_completion(w)
     p = w.people[n]
     if not p.alive or n in w.travel or (p.away and t.verb != "return"):
         raise Invalid("This action cannot be completed here.")
@@ -181,7 +183,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
             meals.finish(w, t)
             return
         if t.verb in {"buy", "sell"}:
-            exchange.trade(w, n, t.item, t.units, t.verb == "buy", t.quote)
+            exchange.trade(w, t)
             return
         if t.verb in exchange.PARTIES:
             exchange.complete(w, t)
@@ -198,12 +200,11 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "work":
             livelihoods.perform_shift(w, t)
             return
-        for fn in (appeals.act, politics.perform):
-            if fn(w, n, t.verb, t.item, t.target, t.units):
-                return
-        for method in (economy.perform, social.perform):
-            if method(w, n, t.verb, t.item, t.target, t.units, batch=t.batch, charged=t.charged):
-                return
+        if t.verb in politics.VERBS:
+            politics.perform(w, t)
+            return
+        if appeals.act(w, t) or economy.perform(w, t) or social.perform(w, t):
+            return
         raise Invalid("That method needs clarification.")
 
 
@@ -248,6 +249,8 @@ def _arrival(w: World, n: str) -> None:
 def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     """A standing instruction occupies exactly the same span as direct action."""
     n = t.actor
+    if n not in w.people:
+        raise Invalid("Choose a resident.")
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
     if t.verb == "work" and t.travel_for_work:

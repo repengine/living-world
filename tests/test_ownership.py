@@ -314,3 +314,27 @@ def read(flag):
     )
     warnings = review(index, Audit(index).graph)
     assert warnings == ["similar code: scripts.study:9, scripts.study:14"]
+
+
+@pytest.mark.parametrize(
+    "source,symbol",
+    [
+        ("appeals", "act"),
+        ("politics", "perform"),
+        ("economy", "perform"),
+        ("social", "perform"),
+        ("water", "perform"),
+        ("water", "handover"),
+        ("exchange", "complete"),
+        ("exchange", "trade"),
+        ("livelihoods", "perform_shift"),
+    ],
+)
+def test_routine_must_schedule_instead_of_applying_a_completion(source: str, symbol: str) -> None:
+    index = tree(
+        **{
+            "simulation." + source: "",
+            "simulation.routine": f"from .{source} import {symbol} as bypass\ndef run(w,t): bypass(w,t)",
+        }
+    )
+    assert set(Audit(index).findings) == {f"simulation.routine.run -> simulation.{source}.{symbol}"}

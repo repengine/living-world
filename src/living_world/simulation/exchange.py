@@ -192,10 +192,14 @@ def spot(
     return qty
 
 
-def trade(w: World, n: str, item: str, units: int, buy: bool, order: Quote | None = None) -> None:
+def trade(w: World, t: Task) -> None:
+    t.require_completion(w)
+    n = t.actor
+    if not t.quote or t.verb not in {"buy", "sell"}:
+        raise Invalid("No reserved trade.")
     if not can_work(w, n):
         raise Invalid("No available trading time")
-    spot(w, n, item, units, buy, order=order)
+    spot(w, n, t.item, t.units, t.verb == "buy", order=t.quote)
     w.people[n].labor -= 1
 
 
@@ -415,16 +419,8 @@ def terms(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("The exact terms of the exchange have changed.")
 
 
-def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
-    t = Task(actor=n, target=target, verb=verb, item=item, units=units)
-    from . import attendance
-
-    terms(w, t, starting=True)
-    attendance.available(w, t, inviting=True)
-    complete(w, t)
-
-
 def complete(w: World, t: Task) -> None:
+    t.require_completion(w)
     n, target, verb, item, units = t.actor, t.target, t.verb, t.item, t.units
     p, q = w.people[n], w.people[target]
     if verb == "repay":

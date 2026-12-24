@@ -1,6 +1,7 @@
 """Counterexamples from the adaptation audit. All interventions are explicit."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.settings.coast import opening
@@ -22,7 +23,7 @@ SHOP = T + " market"
 
 
 def act(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
-    assert economy.perform(w, n, verb, item, target, units)
+    assert complete_activity(w, n, verb, item, target, units)
 
 
 def spring(w: World, qty: int) -> None:
@@ -315,9 +316,15 @@ def test_cistern_harvests_only_rain_and_eventually_needs_repair() -> None:
     e = w.economy
     spring(w, 0)
     economy.endow(w, n, 0, {"boards": 3, "parts": 1})
-    for _ in range(3):
+    # Three separate construction days. Isolate the weather controls from natural rainfall.
+    for day in range(3):
+        assert not w.tasks
+        w.at = day * DAY + 6 * H
         act(w, n, "build", "cistern")
-        w.at += DAY
+        assert w.at == day * DAY + 8 * H
+        if day < 2:
+            with pytest.raises(Invalid, match="unavailable"):
+                act(w, n, "build", "cistern")
     job = e.projects[T + " cistern"]
     water.renewable(w, T)
     assert not water.available(w, T)
@@ -561,9 +568,17 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
 
 def test_stored_water_at_home_and_food_count_independently_of_spring() -> None:
     w = opening(42, False)
-    for n in sorted(w.living(), key=lambda k: production.can_work(w, k)):
-        actor = n if production.can_work(w, n) else w.people[n].guardian
-        act(w, actor, "carry", "water", n)
+    pending = sorted(w.living(), key=lambda k: production.can_work(w, k))
+    while pending:
+        for n in pending.copy():
+            actor = n if w.people[n].age >= 12 else w.people[n].guardian
+            if actor in w.tasks or n in w.tasks:
+                continue
+            clock.begin(w, Task(actor=actor, verb="carry", item="water", target=n))
+            pending.remove(n)
+        assert any(t.verb == "carry" for t in w.tasks.values())
+        clock.advance(w, w.at + H)
+    assert all(w.economy.jar[n] == 1 for n in w.living())
     spring(w, 0)
     next_day(w)
     e = w.economy

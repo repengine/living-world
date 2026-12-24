@@ -6,7 +6,7 @@ from ..domain.accounts import available, transfer
 from ..domain.presence import together
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import attendance, economy, politics, social, water
+from . import attendance, politics, social, water
 
 
 def present(w: World, a: Appeal, n: str) -> bool:
@@ -263,7 +263,9 @@ def check_request(w: World, t: Task) -> None:
         raise Invalid("You need a listener nearby.")
 
 
-def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
+def act(w: World, task: Task) -> bool:
+    task.require_completion(w)
+    n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
     if verb in {"request", "answer"} and units < 1:
         raise Invalid("State a positive quantity.")
     if verb == "request":
@@ -286,10 +288,9 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
     elif verb == "answer":
         if why := _obstacle(w, n, a):
             raise Invalid("Cannot deliver with " + why + ".")
-        quantity = min(a.amount, units)
+        quantity = units
         if a.item == "water":
-            quantity = min(quantity, water.JAR - w.economy.jar.get(target, 0))
-            economy.perform(w, n, "carry", "water", target, quantity)
+            water.handover(w, task)
             a.causes.append(w.serial)
         else:
             transfer(w, n, target, a.item, quantity)
@@ -444,11 +445,13 @@ def _consider(w: World, a: Appeal, k: str) -> None:
     p = w.people[k]
     if p.age < 14 or not present(w, a, k) or a.person not in p.bonds or _obstacle(w, k, a):
         return
+    from .clock import begin
+
     score, spare = _offer(w, a, k)
     if score >= 75 and spare >= a.amount:
-        act(w, k, "volunteer", "", a.person, 1)
+        begin(w, Task(actor=k, verb="volunteer", target=a.person, decision=a.source))
     elif score < 25 and spare > 0:
-        act(w, k, "refuse", "", a.person, 1)
+        begin(w, Task(actor=k, verb="refuse", target=a.person, decision=a.source))
 
 
 def dispatch(w: World, a: Appeal) -> None:

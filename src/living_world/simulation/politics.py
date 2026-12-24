@@ -751,7 +751,12 @@ def document(w: World, n: str, item: str) -> str:
     return owner
 
 
-def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
+def perform(w: World, task: Task) -> bool:
+    from .activities import POSTURES
+
+    if task.verb not in POSTURES:
+        task.require_completion(w)
+    n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
     if verb not in VERBS:
         return False
     from . import social

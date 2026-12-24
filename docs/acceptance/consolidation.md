@@ -1298,3 +1298,30 @@ the remaining minute and final receipt. These are mechanical comparisons
 with the interval changed only in memory. The normal interval remains
 one minute. Selected checks passed 39 with eight unrelated expected
 failures. The older direct dispatchers still need removal.
+
+### Completion authority on 03e166d and this change · rules 34
+
+Full CI on ffe4b65 passed 794 cases, with 11 expected failures, 95.15%
+overall and 94.46% consolidated coverage. Library restart, both browser
+lines and replay passed. That revision precedes the interval changes.
+
+A free actor and a resting donor could previously reach the same
+unclocked gift. Completion now needs the due task and the clock’s active
+attempt. Six caller exceptions were removed and enforcement extended to
+civic, appeal and water handlers. Requests for water settle one reserved
+load. The refusal and travel measurement discrepancies remain open.
+
+The first clocked pass over scripted controls produced 34 failures.
+Among them, a morning shift displaced learning, an earlier claim jumped
+past a childcare appointment, and direct institutional commands assumed
+no time passed before the filing. The changed comparisons measure from
+actual agreement, request, sentencing and transfer times. Matched child
+consent histories now start independently. Water carriers start concurrently
+where free. An attempted second retraction also exposed missing validation
+of a speaker's report before departure. That binding is checked at both ends.
+
+Offline, default seed 42 and the individual fixture seeds, no inference.
+333 selected checks passed, 14 deselected and seven expected failures.
+All 48 ownership tests passed. These are mechanical and integration
+controls. Tests imposing an activity only demonstrate its execution.
+Automatic supply and institutional routines still need review.

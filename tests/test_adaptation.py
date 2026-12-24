@@ -1,6 +1,7 @@
 """Cross-system checks from the preliminary Communities audit."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
@@ -298,13 +299,13 @@ def test_surplus_promise_requires_an_available_and_willing_delegate() -> None:
     w.player = n
     assert not provision.relief_limit(w, T)
     with pytest.raises(Invalid):
-        politics.perform(w, "Jon", "reserve", "share", "", 1)
-    politics.perform(w, n, "reserve", "share", "", 1)
+        complete_activity(w, "Jon", "reserve", "share", "", 1)
+    complete_activity(w, n, "reserve", "share", "", 1)
     assert provision.relief_limit(w, T) == 10
     w.civic.imprisoned[n] = DAY
     assert not provision.relief_limit(w, T)
     w.civic.imprisoned.clear()
-    politics.perform(w, n, "reserve", "hold", "", 1)
+    complete_activity(w, n, "reserve", "hold", "", 1)
     assert not provision.relief_limit(w, T)
     freight.handover(w, T, "Jon", w.serial)
     assert "meal offer " + T not in w.signatures
@@ -357,9 +358,9 @@ def test_spoken_answers_do_not_create_orders_or_reveal_another_conversation() ->
     assert "first" in ask("Is water given priority?")
     assert "cannot confirm" in ask("Did you promise to help?")
     appeals.open_request(w, "Alys", "water", 1, "Ruan")
-    appeals.act(w, "Ruan", "volunteer", "", "Alys", 1)
+    complete_activity(w, "Ruan", "volunteer", "", "Alys", 1)
     assert "promised" in ask("Did you promise to help?")
-    appeals.act(w, "Ruan", "refuse", "", "Alys", 1)
+    complete_activity(w, "Ruan", "refuse", "", "Alys", 1)
     assert "declined" in ask("Did you decline?")
     assert w.appeals["Alys"].amount == 1 and not w.economy.freight
     w.check()

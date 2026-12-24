@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -18,8 +19,8 @@ def fieldwork() -> World:
     f = w.economy.fields["Willa plot"]
     f.sown = 2
     f.rotation = 0
-    social.perform(w, "Jori", "project", "till", "Willa", 1)
-    social.perform(w, "Willa", "accept", "", "Jori", 1)
+    complete_activity(w, "Jori", "project", "till", "Willa", 1)
+    complete_activity(w, "Willa", "accept", "", "Jori", 1)
     return w
 
 
@@ -62,8 +63,8 @@ def test_ownership_cannot_change_during_the_job() -> None:
 
 def test_a_pledge_can_be_paid_in_parts_but_only_on_its_own_terms(tmp_path: Path) -> None:
     w = opening()
-    social.perform(w, "Alys", "pledge", "coins", "Hale", 3)
-    social.perform(w, "Hale", "accept", "", "Alys", 1)
+    complete_activity(w, "Alys", "pledge", "coins", "Hale", 3)
+    complete_activity(w, "Hale", "accept", "", "Alys", 1)
     db = Ledger(tmp_path)
     initial = w.people["Hale"].coins
     db.start("a", w)
@@ -85,8 +86,8 @@ def test_a_pledge_can_be_paid_in_parts_but_only_on_its_own_terms(tmp_path: Path)
 
 def test_unfinished_output_is_returned_before_the_estate_is_distributed() -> None:
     w = opening()
-    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
-    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    complete_activity(w, "Alys", "project", "gather", "Ruan", 1)
+    complete_activity(w, "Ruan", "accept", "", "Alys", 1)
     play.enter(w, "Alys", "")
     play.step(w, Command(kind="action", text="contribute Ruan"), disabled)
     store = w.society.offers[0].store
@@ -135,8 +136,8 @@ def test_sequential_collectors_can_leave_but_cannot_receive_their_share_at_a_dis
     w = opening()
     p, q = w.people["Ruan"], w.people["Alys"]
     initial = p.inventory["food"]
-    social.perform(w, p.name, "project", "gather", q.name, 1)
-    social.perform(w, q.name, "accept", "", p.name, 1)
+    complete_activity(w, p.name, "project", "gather", q.name, 1)
+    complete_activity(w, q.name, "accept", "", p.name, 1)
     for n, k in ((p, q), (q, p)):
         clock.begin(w, Task(actor=n.name, verb="contribute", target=k.name))
         clock.advance(w, w.at + 2 * H)
@@ -183,12 +184,13 @@ def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_
     shop = w.people[n].town + " market"
     accounts.transfer(w, shop, n, "grain", 1)
     accounts.transfer(w, shop, k, "fuel", 1)
-    social.perform(w, n, "project", "supper", k, 1)
-    social.perform(w, k, "accept", "", n, 1)
+    complete_activity(w, n, "project", "supper", k, 1)
+    complete_activity(w, k, "accept", "", n, 1)
     a = w.society.offers[0]
     w.people[k].labor = 2
+    agreed = w.at
     clock.begin(w, Task(actor=n, verb="contribute", target=k))
-    clock.advance(w, H)
+    clock.advance(w, agreed + H)
     b = w.tasks[k].batch
     assert b and b.supplies() == {k: {"fuel": 1}, a.store: {"grain": 1}}
     assert not accounts.available(w, a.store, "grain") and not accounts.available(w, k, "fuel")
@@ -199,7 +201,7 @@ def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_
     assert k not in death.tasks and accounts.available(death, k, "fuel") == 1
     assert a.store not in death.economy.stock and not death.society.kept
     death.check()
-    clock.advance(w, 2 * H)
+    clock.advance(w, agreed + 2 * H)
     activities.stop(w, k, suspend=True)
     assert w.people[k].labor == 1 and accounts.available(w, k, "fuel") == 1
     w.people[n].site = "Inn"
@@ -210,7 +212,7 @@ def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_
     db.start("paused", w)
     db.enter("paused", "cook", actor=k)
     rev, done = db.run("cook", Command(kind="action", text="resume"))
-    assert done.at == 3 * H and done.people[k].labor == 0
+    assert done.at == agreed + 3 * H and done.people[k].labor == 0
     assert done.society.kept == 1 and a.store not in done.economy.stock
     assert [accounts.available(done, p, "food") - accounts.available(w, p, "food") for p in (n, k)] == [
         1,

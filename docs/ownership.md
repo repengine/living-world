@@ -26,3 +26,12 @@ The older records in `domain/__init__.py`, the `mechanics.resolve` adapter and
 root provider transports still share files with active dependencies. Move them
 behind the reference boundary as their common contracts are extracted. Keep
 one implementation of seeded draws and resolution.
+
+## Consequential work
+
+The [caller tests](../tests/test_ownership.py) protect the authorized
+delivery path for economy, social, civic, appeal and water operations.
+The obsolete unclocked counterparty path was removed. The reserved name
+remains forbidden to prevent a new caller from reinstating that bypass.
+These structural checks complement the [route tests](../tests/test_convergence.py)
+for authenticated, elapsed action and the consequences of refusal.

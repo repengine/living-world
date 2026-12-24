@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts, development
@@ -241,12 +242,12 @@ def test_reply_or_actual_visit_needed_for_social_aim() -> None:
     assert task.verb == "visit" and task.due == w.at + 120
     clock.advance(w, task.due)
     assert a.attempts == 1 and not a.end
-    social.perform(w, k, "decline", "", p.name, 1)
+    complete_activity(w, k, "decline", "", p.name, 1)
     assert not a.proof
     w.at = 180 * DAY
     ambitions.contact(w, p.name)
     clock.advance(w, w.tasks[p.name].due)
-    social.perform(w, k, "accept", "", p.name, 1)
+    complete_activity(w, k, "accept", "", p.name, 1)
     assert p.development.aims["companionship"].stage == "active" and not a.proof
     assert w.tasks[k].due == w.tasks[p.name].due == w.at + H // 2
     clock.advance(w, w.tasks[k].due)
