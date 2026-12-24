@@ -174,3 +174,34 @@ def test_a_crowded_dry_home_in_another_settlement_changes_the_value_of_a_walk(
         assert p.recovery.asleep == p.recovery.disturbed == p.recovery.without_bed
         assert not p.recovery.outdoors
     w.check()
+
+
+def test_travel_time_decides_whether_the_host_can_still_receive_a_guest() -> None:
+    def arrive(minutes: int) -> World:
+        w = rainy(leak=False)
+        w.economy.homes[OTHER].offer = None
+        w.at = 16 * H - 1
+        host, guest = w.people["Fara"], w.people["Bess"]
+        for p in (host, guest):
+            p.recovery.observed = w.at
+        guest.recovery.debt = 2 * H
+        host.labor = 1
+        host.recovery.asleep = H
+        w.ways[TOWN]["Inn"].minutes = minutes
+        w.check()
+        clock.advance(w, 19 * H + 10 * 60)
+        w.check()
+        assert any(e.actor == "Fara" and e.at == 17 * H and "sets out" in e.text for e in w.events)
+        assert any(
+            e.actor == "Bess" and e.kind == "arrived" and e.at == 16 * H + minutes * 60
+            for e in w.events
+        )
+        return w
+
+    early, late = arrive(58), arrive(61)
+    assert any(e.actor == "Bess" and e.kind == "room let" and e.at < 17 * H for e in early.events)
+    assert not any(e.actor == "Bess" and e.kind == "room let" for e in late.events)
+    assert any(e.actor == "Bess" and e.kind == "journey impeded" for e in late.events)
+    a, b = early.people["Bess"], late.people["Bess"]
+    assert a.coins + 2 == b.coins
+    assert a.recovery.disturbed == 0 and b.recovery.disturbed >= 2 * H
