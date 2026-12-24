@@ -193,6 +193,8 @@ class Recollection(Record):
     uncertain: bool = False
     association: History | None = None
     reply: int = 0
+    entry: int = 0
+    checked: int = 0
 
     def date(self) -> str:
         if self.uncertain and not self.association:
@@ -211,6 +213,10 @@ class Recollection(Record):
             return f"{event} I can't place the day."
         return f"{event} I think it was {date}." if self.uncertain else f"{event} That was {date}."
 
+    def correction(self) -> str:
+        reason = "I mixed up two dates." if self.association else "I found the date."
+        return f"{reason} I checked my notebook. {Recollection(episode=self.episode).account()}"
+
     def check(self, w: World, n: str, other: str) -> None:
         m = self.episode
         m.check(w, n)
@@ -218,6 +224,25 @@ class Recollection(Record):
             second.check(w, n)
             if not self.uncertain or not _similar(m, second) or not m.event < second.event < self.reply:
                 raise Invalid("A mistaken date needs a distinct, similar encounter.")
+        if self.entry or self.checked:
+            entry = w.people[n].record.get(self.entry)
+            review = w.current_event(self.checked)
+            if (
+                not self.uncertain
+                or not m.event < self.entry < self.reply < self.checked <= w.serial
+                or entry
+                and (not entry.copy_of or entry.copy_of.event != m.event)
+                or review
+                and (
+                    not entry
+                    or review.kind != "checked note"
+                    or review.actor != n
+                    or review.audience != [n]
+                    or self.entry not in review.causes
+                    or self.reply not in review.causes
+                )
+            ):
+                raise Invalid("A correction needs a completed check of the original entry.")
         response = w.current_event(self.reply)
         if (
             not m.shared
@@ -237,6 +262,9 @@ class Recollection(Record):
 def reconstruct(p: Person, at: int, m: History) -> Recollection:
     """Importance and memory sustain detail longer. A familiar setting can also mislead."""
     span = 7 + p.development.faculties.memory + 4 * (m.weight - 1)
+    prior = p.recollections.get(m.other)
+    if prior and prior.checked and prior.episode.event == m.event:
+        return Recollection(episode=m)
     if at - m.at <= span * DAY:
         return Recollection(episode=m)
     associated = next(

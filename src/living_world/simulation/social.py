@@ -48,7 +48,12 @@ def speak(w: World, t: Task, ask: Ask) -> None:
         w, k, n, t.words, ask, observed=t.observed_reply, memory=memory.account() if memory else ""
     )
     reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
-    if memory and answer == memory.account():
+    previous = w.people[k].recollections.get(n)
+    if (
+        memory
+        and answer == memory.account()
+        and not (previous and previous.checked and previous.episode.event == memory.episode.event)
+    ):
         memory.reply = reply
         w.people[k].recollections[n] = memory
     react(w, k, n, "conversation", event)

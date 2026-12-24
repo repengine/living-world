@@ -56,6 +56,7 @@ MINUTES = {
     "adopt": 30,
     "request": 5,
     "record": 1,
+    "consult": 1,
     "drink": 1,
     "eat": MEAL_MINUTES,
     "divert": 1,

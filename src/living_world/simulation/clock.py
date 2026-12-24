@@ -200,6 +200,8 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         recovery.complete(w, t)
     elif t.verb == "record":
         journal.write(w, t)
+    elif t.verb == "consult":
+        journal.consult(w, t)
     else:
         if t.verb == "ask about harm":
             reflection.ask_about_harm(w, t)
@@ -530,6 +532,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         w.cause = prior
     if completed and t.verb in {"answer", "carry"}:
         drinking.received(w, t, submit=begin)
+    if completed and t.verb == "speak":
+        journal.reconsider(w, t, ask, submit=begin)
     if completed and t.verb == "teach":
         from .instruction import reconsider
 

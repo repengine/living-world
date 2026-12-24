@@ -2,7 +2,9 @@
 
 from ..domain import DAY, Invalid
 from ..domain.experience import History, Note
+from ..domain.knowledge import remember
 from ..domain.presence import can_work
+from ..domain.recollection import Recollection
 from ..domain.state import Person, Task, World
 from . import attendance, timing
 from .decisions import Ask, weigh
@@ -99,3 +101,98 @@ def consider(w: World, ask: Ask, *, submit: Submit) -> None:
         )
         if choice == "make an entry":
             submit(w, Task(actor=n, verb="record", agreement=m.event, proof=m.other, decision=decision))
+
+
+def _review(w: World, t: Task) -> Recollection:
+    p = w.people[t.actor]
+    story = p.recollections.get(t.proof)
+    note = p.record.get(t.citation)
+    if (
+        not story
+        or not story.uncertain
+        or story.checked
+        or story.reply != t.agreement
+        or not note
+        or not note.copy_of
+        or note.writer != t.actor
+        or not story.episode.event < t.citation < story.reply
+        or note.copy_of.event != story.episode.event
+    ):
+        raise Invalid("The entry must document the particular encounter I was unsure about.")
+    return story
+
+
+def validate(w: World, t: Task) -> None:
+    if t.verb == "record":
+        source(w, t)
+    elif t.verb == "consult":
+        _review(w, t)
+
+
+def consult(w: World, t: Task) -> None:
+    t.require_completion(w)
+    story = _review(w, t)
+    n = t.actor
+    text = story.correction()
+    event = w.emit(n, "checked note", text, causes=[story.reply, t.citation, t.decision])
+    story.entry = t.citation
+    story.checked = event
+    remember(w, n, event, "checked note", text)
+
+
+def reconsider(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
+    """An uncertain answer can prompt someone to spend time checking a dated entry."""
+    n, other = t.target, t.actor
+    p = w.people[n]
+    story = p.recollections.get(other)
+    if (
+        not story
+        or not story.uncertain
+        or story.checked
+        or story.reply <= t.cause
+        or n == w.player
+        or n in w.suspended
+        or n in w.journeys
+        or not can_work(w, n)
+    ):
+        return
+    index = next(
+        (
+            i
+            for i, note in p.record.items()
+            if note.copy_of and note.copy_of.event == story.episode.event
+        ),
+        0,
+    )
+    finish = w.at + 60 * timing.MINUTES["consult"]
+    if not index or attendance.free_until(w, n, finish) < finish:
+        return
+    choice, decision = weigh(
+        w,
+        n,
+        f"I was unsure of a date when I spoke to {other}. I could take a minute to look up the entry.",
+        {
+            "leave it there": p.traits.get("pride", 50) + 10 * (p.hunger + p.thirst),
+            "check the date": p.traits.get("diligence", 50) + p.traits.get("curiosity", 50) // 2,
+        },
+        ask,
+        kind="recall decision",
+        causes=(
+            story.reply,
+            story.episode.event,
+            story.association.event if story.association else 0,
+            index,
+        ),
+    )
+    if choice == "check the date":
+        submit(
+            w,
+            Task(
+                actor=n,
+                verb="consult",
+                agreement=story.reply,
+                citation=index,
+                proof=other,
+                decision=decision,
+            ),
+        )
