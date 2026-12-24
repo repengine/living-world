@@ -9,6 +9,7 @@ from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..mechanics import attempt
+from . import attendance
 from .production import can_work, learn, withdraw
 
 available = free_water
@@ -465,7 +466,7 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
         t.effort = int(bool(claim.draw))
     elif t.water != claim:
         raise Invalid("The source, recipient or agreed load has changed.")
-    return H if claim.draw else 60
+    return H if claim.draw else attendance.HANDOFF
 
 
 def able(w: World, n: str) -> bool:
@@ -602,7 +603,9 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
             t.proof = "bring"
             steps.append(
                 Stop(
-                    destination="site:" + p.site, task=t.model_copy(update={"proof": "jar"}), seconds=60
+                    destination="site:" + p.site,
+                    task=t.model_copy(update={"proof": "jar"}),
+                    seconds=attendance.HANDOFF,
                 )
             )
         steps.append(journeys.home(w, k))

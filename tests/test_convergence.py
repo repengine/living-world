@@ -153,21 +153,19 @@ def test_crisis_trace_uses_the_same_population_in_transit() -> None:
 
 
 @pytest.mark.parametrize("method", ["give", "aid", "provide"])
-@pytest.mark.xfail(
-    strict=True, raises=KnownGap, reason="Handoff quotes and validation repeat the duration"
-)
 def test_one_handoff_interval_controls_quotes_and_validation(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
     w = opening()
     monkeypatch.setattr(attendance, "HANDOFF", 90)
+    donor, recipient = food(w)
     task = offer(method)
-    try:
-        clock.begin(w, task)
-        assert task.due == w.tasks["Effie"].due == 90
-        w.check()
-    except Invalid as exc:
-        expected = "Allow time for the handoff." if method == "provide" else "Missing participant."
-        if str(exc) == expected:
-            raise KnownGap(f"{method} disagrees with a 90-second handoff: {exc}") from exc
-        raise
+    clock.begin(w, task)
+    assert task.due == w.tasks["Effie"].due == 90
+    w.check()
+    clock.advance(w, 89)
+    assert "Effie" in w.tasks and not any(e.resolution for e in w.events)
+    clock.advance(w, 90)
+    assert not w.tasks and food(w) == (donor - 1, recipient + 1)
+    assert any(e.resolution and e.resolution.attended == {"Effie": 90} for e in w.events)
+    w.check()

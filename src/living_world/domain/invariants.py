@@ -273,7 +273,9 @@ def verify_water(w: World) -> None:
             or c.draw + c.shared > JAR
             or not c.draw + c.shared
             or t.effort != int(bool(c.draw))
-            or t.due - t.started + t.elapsed != (H if c.draw else 60)
+            or not c.draw
+            and not t.handoff
+            or t.due - t.started + t.elapsed != (H if c.draw else t.handoff)
             or accounts.free_jar(w, t.actor) < 0
         ):
             raise Invalid("Invalid water reservation.")

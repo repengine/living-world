@@ -49,14 +49,19 @@ def authorized(w: World, k: str, r: Attendance) -> bool:
 
 
 def schedule(w: World, t: Task, seconds: int) -> None:
+    # Preserve the quoted interval across interruption, resume and replay.
+    if (t.water and not t.water.draw) or any(r.role == "recipient" for r in t.roles.values()):
+        t.handoff = HANDOFF
+    else:
+        t.handoff = 0
     for k, r in t.roles.items():
         if r.role != "recipient" or r.state == "missed":
             continue
         if not authorized(w, k, r):
             raise Invalid("The recipient must agree first.")
-        if seconds < HANDOFF:
+        if seconds < t.handoff:
             raise Invalid("Allow time for the handoff.")
-        r.after = seconds - HANDOFF
+        r.after = seconds - t.handoff
         if r.after:
             r.state = "expected"
 

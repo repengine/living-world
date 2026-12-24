@@ -60,7 +60,8 @@ resolves sites from the service, field, source, owner or equipment specified
 by the method. Initial access, resumption and delivery use that boundary. Tasks reserve participants, materials, coins, tools and records.
 [Attendance](../src/living_world/simulation/attendance.py) implements
 [roles](../src/living_world/domain/participation.py) with different entry
-times on the same clock. [Handoffs](../src/living_world/simulation/handoffs.py)
+times on the same clock. A task stores its quoted handoff interval. Validation
+checks the whole recipient window against that quote. [Handoffs](../src/living_world/simulation/handoffs.py)
 apply the consequences of actual receipt to the people, daily access record
 and care plan. The [control adapter](../src/living_world/research/interventions.py) submits imposed choices to ordinary scheduling and checks branch entry on disposable copies. The [research evidence reader](../src/living_world/research/evidence.py) separates an actor’s own work, attendance at another’s activity and other links. The scheduler records duration and event
 references on the first result in each completed or failed task. These receipts

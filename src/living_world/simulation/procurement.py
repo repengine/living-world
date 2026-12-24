@@ -7,7 +7,7 @@ from ..domain.accounts import available, increase, transfer
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access, Parcel
 from ..domain.state import DAY, H, Task, World
-from . import dependents, exchange, production, provision
+from . import attendance, dependents, exchange, production, provision
 
 # Supplies can be collected after a shift or water round. A last review
 # leaves a full hour before the close of the day.
@@ -100,7 +100,7 @@ def bind(w: World, t: Task) -> int:
     t.receive(who, "offer")
     t.effort = int(parcel.amount() > parcel.held)
     validate(w, t)
-    return H if t.effort else 60
+    return H if t.effort else attendance.HANDOFF
 
 
 def validate(w: World, t: Task) -> None:

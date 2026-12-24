@@ -275,6 +275,9 @@ effort, a patient spends only the time and a recipient attends the last
 minute of a local collection. This minute also covers the whole of a
 simple handoff. The same interval is required for a handmade item,
 provisions, performance of a pledge, help, a gift or a debt payment.
+The quote preserves this interval through pauses. Validation reads it
+from the bound activity, including when a water carrier already holds
+the full quantity. Collection time stays separate.
 
 The recipient of a spontaneous gift can decline. An established right,
 an answered request and a household provision instruction have different

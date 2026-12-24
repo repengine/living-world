@@ -336,6 +336,7 @@ class Task(Record):
     artifact: int = 0
     pieces: list[int] = []
     roles: dict[str, Attendance] = {}
+    handoff: int = Field(default=0, ge=0)
 
     def involve(self, n: str, *, working: bool = True) -> None:
         if n in self.roles or n == self.actor:
@@ -451,7 +452,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 32
+    version: int = 33
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

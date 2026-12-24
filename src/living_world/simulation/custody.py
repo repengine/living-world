@@ -6,6 +6,7 @@ from ..domain.accounts import available, close_store, open_store, transfer
 from ..domain.presence import at_service, present
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit
+from . import attendance
 
 
 def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
@@ -70,7 +71,7 @@ def bind(w: World, t: Task) -> int:
         t.holds = {key: load}
     if not load and not t.pieces:
         raise Invalid("There is nothing left to take.")
-    return 60
+    return attendance.HANDOFF
 
 
 def check(w: World, t: Task) -> None:

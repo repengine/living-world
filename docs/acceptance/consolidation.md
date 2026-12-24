@@ -1285,3 +1285,16 @@ little time. The subsequent 26 route and carriage checks passed.
 Both automated browser journeys reached revision 112 with replay.
 The browser used the compact setting. Other services, search after failed
 delivery, displacement and the ownership exceptions remain open.
+
+### Recipient time on ffe4b65 and this change · rules 33
+
+Changing the handoff interval to 90 seconds exposed a fixed duration
+in procurement, water, appeal responses and ledger validation. The
+simulation now quotes it once per handover. Three former expected
+failures now require successful delivery, no early effect and exactly
+90 seconds with the receiver. Two further seed 42 controls interrupt
+food and water handovers after 30 seconds, wait 100 seconds and verify
+the remaining minute and final receipt. These are mechanical comparisons
+with the interval changed only in memory. The normal interval remains
+one minute. Selected checks passed 39 with eight unrelated expected
+failures. The older direct dispatchers still need removal.

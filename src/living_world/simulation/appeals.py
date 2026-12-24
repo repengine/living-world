@@ -6,7 +6,7 @@ from ..domain.accounts import available, transfer
 from ..domain.presence import together
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import economy, politics, social, water
+from . import attendance, economy, politics, social, water
 
 
 def present(w: World, a: Appeal, n: str) -> bool:
@@ -226,7 +226,7 @@ def delivery(w: World, t: Task, *, starting: bool = False) -> int:
             t.units = min(t.units, water.room(w, t.target))
         duration = water.trip(w, t, starting=starting)
     else:
-        duration = 60
+        duration = attendance.HANDOFF
         if starting:
             t.holds = {t.actor: {t.item: t.units}}
             t.receive(t.target, "request")

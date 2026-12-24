@@ -290,7 +290,9 @@ def verify(w: World) -> None:
                 or r.role != "recipient"
                 and (r.after or r.state != "present" or r.optional)
                 or r.role == "recipient"
-                and r.after + 60 != task.due - task.started + task.elapsed
+                and (
+                    not task.handoff or r.after + task.handoff != task.due - task.started + task.elapsed
+                )
                 or r.state == "expected"
                 and task.started + r.after - task.elapsed <= w.at
                 or r.state == "present"

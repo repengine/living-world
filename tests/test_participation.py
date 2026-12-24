@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, kin, play, social, water
+from living_world.simulation import activities, appeals, attendance, clock, kin, play, social, water
 
 
 def test_food_handoffs_share_permission_time_participation_and_effects(tmp_path: Path) -> None:
@@ -197,4 +197,36 @@ def test_loss_of_optional_recipient_does_not_destroy_another_persons_delivery() 
     assert k not in w.tasks and n in w.tasks and w.tasks[n].roles[k].state == "missed"
     clock.advance(w, H)
     assert w.economy.drink_credit == {n: 1} and w.economy.consumed_water == 1
+    w.check()
+
+
+@pytest.mark.parametrize("item", ["food", "water"])
+def test_request_and_late_recipient_obey_one_interval_through_resume(
+    monkeypatch: pytest.MonkeyPatch, item: str
+) -> None:
+    monkeypatch.setattr(attendance, "HANDOFF", 90)
+    n, k = "Ewan", "Mira"
+    w = opening()
+    appeals.open_request(w, k, item, 1, n)
+    t = Task(actor=n, verb="answer", item=item, target=k)
+    clock.begin(w, t)
+    assert t.handoff == 90
+    if item == "water":
+        assert t.due == H and k not in w.tasks
+        clock.advance(w, H - 91)
+        assert k not in w.tasks
+        clock.advance(w, H - 90)
+    assert w.tasks[k].due - w.at == 90
+    clock.advance(w, w.at + 30)
+    activities.stop(w, n, suspend=True)
+    assert not w.tasks and k in w.appeals
+    clock.advance(w, w.at + 100)
+    activities.resume(w, n)
+    assert w.tasks[k].due - w.at == 60
+    w.check()
+    clock.advance(w, w.tasks[n].due)
+    assert k not in w.appeals
+    assert any(
+        e.resolution and e.resolution.completed and e.resolution.attended == {k: 90} for e in w.events
+    )
     w.check()
