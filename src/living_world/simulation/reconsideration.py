@@ -1,8 +1,9 @@
 """Revisit options made relevant by personal evidence after simultaneous work settles."""
 
+from ..domain.deliberation import remind
 from ..domain.presence import free_listener
 from ..domain.state import Event, World
-from . import plans
+from . import ambitions, plans
 from .decisions import Ask
 from .proposals import Submit
 from .workshop import TRIALS
@@ -19,7 +20,7 @@ def _example(w: World, person: str, example: Event) -> None:
         return
     target = d.active("mastery")
     if (target and target.subject == skill) or d.openings_to_learn(skill, p.skills.get(skill, 0), w.at):
-        w.reconsider[person] = example.number
+        remind(w, person, example.number)
 
 
 def _material(w: World, e: Event) -> None:
@@ -39,7 +40,7 @@ def _material(w: World, e: Event) -> None:
         return
     gain = e.movement.amount if e.movement and e.movement.item == needed else e.changes.get(needed, 0)
     if gain > 0 and p.inventory.get(needed, 0) == gain:
-        w.reconsider[recipient] = e.number
+        remind(w, recipient, e.number)
 
 
 def _changed(w: World, event: Event) -> None:
@@ -58,7 +59,7 @@ def _changed(w: World, event: Event) -> None:
             and lead.offer.minimum == p.skills.get(event.skill, 0)
             for lead in p.development.discoveries.values()
         ):
-            w.reconsider[event.actor] = event.number
+            remind(w, event.actor, event.number)
 
 
 def after(w: World, first: int, ask: Ask, *, submit: Submit) -> None:
@@ -80,13 +81,14 @@ def _contacts(w: World) -> None:
                 del focus.awaiting[label]
             elif free_listener(w, n, k):
                 del focus.awaiting[label]
-                w.reconsider[n] = w.emit(
+                source = w.emit(
                     n,
                     "opportunity",
                     f"I have a chance to speak to {k} here.",
                     causes=[focus.source],
                     audience=[n],
                 )
+                remind(w, n, source)
 
 
 def ready(w: World, ask: Ask, *, submit: Submit) -> None:
@@ -104,4 +106,8 @@ def ready(w: World, ask: Ask, *, submit: Submit) -> None:
             or n in w.civic.imprisoned
         ):
             continue
-        plans.review(w, n, ask, submit=submit, because=w.reconsider.pop(n))
+        pending = w.reconsider[n]
+        if pending.aims:
+            ambitions.assess(w, n, ask)
+        if pending.activities:
+            plans.review(w, n, ask, submit=submit)

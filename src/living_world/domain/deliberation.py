@@ -148,3 +148,42 @@ class Discovery(Record):
             )
         ):
             raise Invalid("A known opportunity must match a notice the person saw.")
+
+
+class PendingReview(Record):
+    """New evidence may affect what to do now, what to pursue longer term, or both."""
+
+    activities: list[int] = []
+    aims: list[int] = []
+
+    def check(self, w: World, n: str) -> None:
+        if n not in w.people or not (self.activities or self.aims):
+            raise Invalid("A pending review needs a person and a reason.")
+        for sources in (self.activities, self.aims):
+            if sources != sorted(set(sources)) or any(
+                not 0 < key <= w.serial or (event := w.current_event(key)) and not event.for_viewer(n)
+                for key in sources
+            ):
+                raise Invalid("A review needs the person's own evidence.")
+
+
+def remind(w: World, n: str, *sources: int, aims: bool = False) -> None:
+    """Keep all distinct reasons across simultaneous arrivals and occupied time."""
+    pending = w.reconsider.setdefault(n, PendingReview())
+    if aims:
+        pending.aims = sorted(set(pending.aims).union(sources))
+    else:
+        pending.activities = sorted(set(pending.activities).union(sources))
+    pending.check(w, n)
+
+
+def reasons_for_review(w: World, n: str, *, aims: bool = False) -> list[int]:
+    if not (pending := w.reconsider.get(n)):
+        return []
+    if aims:
+        sources, pending.aims = pending.aims, []
+    else:
+        sources, pending.activities = pending.activities, []
+    if not (pending.activities or pending.aims):
+        del w.reconsider[n]
+    return sources

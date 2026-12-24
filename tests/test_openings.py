@@ -37,7 +37,7 @@ def test_an_immediate_resignation_can_prompt_an_application_before_tomorrow(n: s
     p = w.people[n]
     key = staffing.vacancy(w, w.civic.posts[-1]).key()
     record = p.development.discoveries[key]
-    assert w.reconsider[n] == record.source and record.interested and record.at == w.at
+    assert w.reconsider[n].activities == [record.source] and record.interested and record.at == w.at
     assert n not in w.tasks and n not in w.civic.applications
     assert "Ewan" not in w.reconsider
     resumed = World.model_validate_json(w.model_dump_json())

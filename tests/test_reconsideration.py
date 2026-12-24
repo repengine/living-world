@@ -122,20 +122,26 @@ def test_notice_during_occupied_time_waits_for_the_actual_break_and_survives_res
     luz = next(e for e in w.events if e.actor == "Luz" and e.choice == "ask Tarn to teach me till")
     assert luz.number < w.people["Luz"].learned_from["till"] < w.civic.posts[-1].members["Luz"]
     n = "Sela"
-    seen = w.reconsider[n]
+    seen = w.reconsider[n].activities.copy()
+    assert seen == sorted(w.people[n].examples[k]["till"].event for k in ("Luz", "Jon", "Tarn"))
+    assert len(set(seen)) == 3
     work = w.tasks[n]
     assert work.verb == "work" and work.due > w.at
     other = w.model_copy(deep=True)
-    other.reconsider[n] = next(e.number for e in other.events if not e.audience and not e.observations)
+    other.reconsider[n].activities = [
+        next(e.number for e in other.events if not e.audience and not e.observations)
+    ]
     with pytest.raises(Invalid, match="own evidence"):
         other.check()
     z = World.model_validate_json(w.model_dump_json())
     clock.advance(w, work.due)
     clock.advance(z, work.due - 1)
-    assert z.reconsider[n] == seen and z.tasks[n].verb == "work"
+    assert z.reconsider[n].activities == seen and z.tasks[n].verb == "work"
     clock.advance(z, work.due)
     assert n not in z.reconsider and w.model_dump() == z.model_dump()
-    choices = [e for e in w.events if e.actor == n and seen in e.causes and e.kind == "decision"]
+    choices = [
+        e for e in w.events if e.actor == n and set(seen) <= set(e.causes) and e.kind == "decision"
+    ]
     assert (
         len(choices) == 1
         and choices[0].at == work.due

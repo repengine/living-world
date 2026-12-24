@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain.deliberation import Alternative, Comparison
+from ..domain.deliberation import Alternative, Comparison, reasons_for_review
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, can_address, capable_adult, free_listener, together
 from ..domain.recollection import situation
@@ -321,7 +321,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     return ""
 
 
-def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> None:
+def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     p = w.people[n]
     if (
         p.age < 18
@@ -336,7 +336,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> N
     ):
         return
     discovery.inspect(w, n)
-    because = because or w.reconsider.pop(n, 0)
+    because = reasons_for_review(w, n)
     f = p.focus
     priority = p.development.active(p.development.priority)
     aim = priority.wish if priority else p.goal or "keep the household secure"
@@ -504,7 +504,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> N
         "deliberation" if question else "decision",
         f"{n} weighed {', '.join(ranked)} and chose to {choice}. Priority was {f.aim}.",
         causes=[
-            because,
+            *because,
             f.source,
             p.development.source,
             politics.unfunded_relief(w, n) if p.hunger else 0,

@@ -20,7 +20,7 @@ from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
-from .deliberation import Comparison
+from .deliberation import Comparison, PendingReview
 from .development import Development
 from .employment import Application as Application
 from .employment import Post as Post
@@ -854,7 +854,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 176
+    version: int = 177
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -883,7 +883,7 @@ class World(Record):
     tasks: dict[str, Task] = {}
     journeys: dict[str, Journey] = {}
     revisit: list[Revisit] = []
-    reconsider: dict[str, int] = {}
+    reconsider: dict[str, PendingReview] = {}
     suspended: dict[str, Task] = {}
     watches: list[str] = []
     orders: list[Task] = []
@@ -1119,13 +1119,8 @@ class World(Record):
     def check(self) -> None:
         for applicant, paper in self.civic.applications.items():
             paper.check(self, applicant)
-        for person, occurrence in self.reconsider.items():
-            if (
-                person not in self.people
-                or not 0 < occurrence <= self.serial
-                or ((event := self.current_event(occurrence)) and not event.for_viewer(person))
-            ):
-                raise Invalid("A review needs the person's own evidence.")
+        for person, pending in self.reconsider.items():
+            pending.check(self, person)
 
         if (
             self.version != type(self).model_fields["version"].default

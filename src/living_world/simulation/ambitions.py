@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from ..domain import DAY, Invalid
-from ..domain.deliberation import Alternative, Comparison
+from ..domain.deliberation import Alternative, Comparison, reasons_for_review
 from ..domain.development import end
 from ..domain.impressions import Influence
 from ..domain.intentions import Ambition, Stage
@@ -311,11 +311,16 @@ def assess(w: World, n: str, ask: Ask) -> None:
         or n in w.tasks
     ):
         return
+    recent = reasons_for_review(w, n, aims=True)
     urgent = p.hunger >= 3 or p.thirst >= 2 or p.health < 40
     returning = any(a.stage == "suspended" and not a.paused(w.day) for a in d.aims.values())
-    if not returning and (d.reviewed == w.day or d.due > w.day and urgent == (d.choice == URGENT)):
+    if (
+        not recent
+        and not returning
+        and (d.reviewed == w.day or d.due > w.day and urgent == (d.choice == URGENT))
+    ):
         return
-    if d.reviewed < 0 and w.day < 1 + p.identity % 7 and not urgent and not d.trigger:
+    if not recent and d.reviewed < 0 and w.day < 1 + p.identity % 7 and not urgent and not d.trigger:
         return
     was = d.choice
     before = {k: a.stage for k, a in d.aims.items()}
@@ -411,6 +416,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
     )
     if (
         not local
+        and not recent
         and d.review == review
         and before == stages
         and d.trigger <= d.source
@@ -418,6 +424,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
     ):
         return
     evidence = [
+        *recent,
         d.source,
         d.trigger,
         p.formation,

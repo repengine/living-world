@@ -1,6 +1,6 @@
 """Take in currently public offers without looking through other people's eyes."""
 
-from ..domain.deliberation import Alternative, Discovery, Prospect
+from ..domain.deliberation import Alternative, Discovery, Prospect, remind
 from ..domain.presence import at_service, witness
 from ..domain.state import DAY, Event, Invalid, Person, Stop, Task, World
 from . import itineraries, staffing, timing
@@ -24,7 +24,7 @@ def _compare(w: World, n: str, notices: list[Prospect], *, alert: bool) -> list[
     p = w.people[n]
     known = p.development.discoveries
     visible = {post.key(): post for post in notices}
-    significant = 0
+    significant: list[int] = []
     for key, previous in known.items():
         offer = previous.offer
         if (
@@ -41,7 +41,7 @@ def _compare(w: World, n: str, notices: list[Prospect], *, alert: bool) -> list[
             causes=[previous.source],
         )
         if previous.interested and not staffing.incumbent(w, n, offer):
-            significant = previous.withdrawn
+            significant.append(previous.withdrawn)
     for key, actual in visible.items():
         prior = known.get(key)
         was_interested = bool(prior and prior.current(w.at) and prior.interested)
@@ -53,10 +53,10 @@ def _compare(w: World, n: str, notices: list[Prospect], *, alert: bool) -> list[
         if (
             fresh and (record.interested or was_interested) or record.interested and not was_interested
         ) and not staffing.incumbent(w, n, actual):
-            significant = record.source
+            significant.append(record.source)
     if significant and n not in w.civic.applications:
         if alert:
-            w.reconsider[n] = significant
+            remind(w, n, *significant)
         if p.focus:
             p.focus.next_review = w.day
     return [known[key] for key in visible]
@@ -207,7 +207,7 @@ def publish(w: World, before: Board, events: list[Event]) -> Board:
         if w.at % DAY == 0:
             for known in p.development.discoveries.values():
                 if known.interested and not known.withdrawn and known.offer.until == w.at and w.at:
-                    w.reconsider[n] = known.source
+                    remind(w, n, known.source)
         if (n not in visitors and (p.town, p.site) not in affected) or not witness(w, n):
             continue
         visible = staffing.notices(w, n, now.values())

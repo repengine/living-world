@@ -1,6 +1,7 @@
 """Personal reviews triggered by arrival, a missed round or an appointment."""
 
 from ..domain import rations
+from ..domain.deliberation import remind
 from ..domain.presence import at_service, can_work, present, witness
 from ..domain.state import DAY, Appointment, H, Meeting, Need, Revisit, Stop, World
 from . import (
@@ -35,13 +36,14 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
         return
     if stop.review == "personal":
         # A review after the other arrivals can still lead to declining or looking elsewhere.
-        w.reconsider[n] = w.emit(
+        source = w.emit(
             n,
             "inquiry",
             f"I came to check the terms at the {stop.destination}.",
             audience=[n],
             causes=[visit.event, visit.decision],
         )
+        remind(w, n, source)
         return
     if stop.review == "shelter":
         from . import recovery
