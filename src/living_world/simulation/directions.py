@@ -6,14 +6,14 @@ advertise a workplace, never authorize entry or reserve a future supply.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from heapq import heappop, heappush
+from dataclasses import replace
 
 from ..domain.accounts import unclaimed
 from ..domain.presence import present, witness
-from ..domain.state import DAY, Invalid, World
-from ..domain.ways import Directions, RoomReport, SupplyReport
+from ..domain.state import Invalid, World
+from ..domain.ways import Directions, RoomReport, SupplyReport, Way
 from . import accommodation, geography, notices, prices, sources, ways
+from .routes import Route, adjacent, search
 
 
 class Unknown(Invalid):
@@ -22,14 +22,6 @@ class Unknown(Invalid):
 
 class Inaccessible(Invalid):
     """The known ways do not admit the traveler."""
-
-
-@dataclass(frozen=True)
-class Route:
-    legs: tuple[str, ...] = ()
-    seconds: int = 0
-    hazards: int = 0
-    evidence: tuple[int, ...] = ()
 
 
 def visible(w: World, n: str) -> dict[str, str]:
@@ -133,7 +125,7 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     ]
     paths = {}
     for dest, way in network.items():
-        local = ways.adjacent(site, dest, way) or dest == site
+        local = adjacent(site, dest, way) or dest == site
         if not local and not (posted and way.listed):
             continue
         previous = chart.paths.get(dest)
@@ -331,50 +323,36 @@ def route(
     target = known(w, n, key, chart)
     assert chart
     origin = origin or p.site
-    if origin == target:
-        return Route(evidence=(chart.sources[key],))
-    # Keep non-dominated (time, risk) pairs. A longer safe walk can beat
-    # a shorter dangerous crossing, or arrive too late for its permission.
-    queue: list[tuple[int, int, tuple[str, ...], int, str]] = [(0, 0, (), 0, origin)]
-    visited: dict[str, list[tuple[int, int]]] = {}
-    while queue:
-        _, seconds, legs, hazards, here = heappop(queue)
-        if here == target:
-            sources = tuple(
-                dict.fromkeys([chart.sources[key], *(chart.sources["site:" + s] for s in legs)])
-            )
-            return Route(legs, seconds, hazards, sources)
-        prev = visited.setdefault(here, [])
-        if any(sec <= seconds and risk <= hazards for sec, risk in prev):
-            continue
-        prev.append((seconds, hazards))
-        for dest, way in chart.paths.items():
-            if dest in avoid or not ways.adjacent(here, dest, way):
-                continue
-            when = (start or w.at) + seconds
-            if way.closed_until > when:
-                continue
-            elapsed = seconds + 60 * way.minutes
-            if way.protected:
-                try:
-                    grants = [ways.authorized(w, person, "enter", dest) for person in (n, *companions)]
-                except Invalid:
-                    continue
-                if any(
-                    grant
-                    and not any(
-                        g.source == grant and g.expires > when + 60 * way.minutes for g in w.permits
-                    )
-                    for grant in grants
-                ):
-                    continue
-            if elapsed > DAY:
-                continue
-            risk = hazards + max(0, way.risk - min(way.risk // 2, p.skills.get(way.skill, 0)))
-            if any(sec <= elapsed and danger <= risk for sec, danger in visited.get(dest, ())):
-                continue
-            heappush(queue, (burden(w, n, elapsed, risk), elapsed, (*legs, dest), risk, dest))
-    raise Inaccessible(f"I know of no open way to {target}.")
+
+    def allowed(destination: str, until: int) -> bool:
+        try:
+            grants = [ways.authorized(w, person, "enter", destination) for person in (n, *companions)]
+        except Invalid:
+            return False
+        return all(
+            not grant or any(g.source == grant and g.expires > until for g in w.permits)
+            for grant in grants
+        )
+
+    def risk(way: Way) -> int:
+        return way.risk - min(way.risk // 2, p.skills.get(way.skill, 0))
+
+    found = search(
+        chart.paths,
+        origin,
+        target,
+        start or w.at,
+        avoid=avoid,
+        granted=allowed,
+        risk=risk,
+        value=lambda elapsed, hazards: burden(w, n, elapsed, hazards),
+    )
+    if not found:
+        raise Inaccessible(f"I know of no open way to {target}.")
+    sources = tuple(
+        dict.fromkeys([chart.sources[key], *(chart.sources["site:" + s] for s in found.legs)])
+    )
+    return replace(found, evidence=sources)
 
 
 def verify(w: World, n: str, key: str, chart: Directions, plan: Route, origin: str, when: int) -> None:
@@ -451,12 +429,7 @@ def known_sites(w: World, n: str) -> list[str]:
     sites = set(chart.paths) if chart else set()
     network = w.ways[p.town]
     for dest, way in network.items():
-        if (
-            dest == p.site
-            or ways.adjacent(p.site, dest, way)
-            or network[p.site].directory
-            and way.listed
-        ):
+        if dest == p.site or adjacent(p.site, dest, way) or network[p.site].directory and way.listed:
             sites.add(dest)
     return sorted(sites)
 

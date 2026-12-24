@@ -201,6 +201,7 @@ class Stay(Record):
 
 
 class Lodging(Record):
+    posted: int = 0
     return_town: str = ""
     request: int = 0
     continuing: bool = False

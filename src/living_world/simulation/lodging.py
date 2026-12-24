@@ -62,6 +62,7 @@ def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
     h.obstacle = (
         "declined" if capacity and not allowed else "" if allowed else "could not offer a place"
     )
+    h.posted = 0 if local else w.at
     h.due = 0 if local else postage.round_day(w, h.town, h.return_town)
     if local and h.declined:
         housing.close(w, n, h)
@@ -160,6 +161,7 @@ def ask(w: World, asker: str, move: Move, source: int) -> None:
         companions=children,
         expires=w.day + 7,
         due=due,
+        posted=w.at if remote else 0,
     )
     w.society.lodging[n] = h
     if not remote and k != w.player:
@@ -185,10 +187,10 @@ def deliver(w: World) -> None:
         if not h.due or w.day < h.due:
             continue
         if h.consent:
-            if not postage.reachable(w, actor, h.town, h.return_town):
+            if not postage.reachable(w, actor, h.town, h.return_town, h.posted):
                 continue
         else:
-            if not postage.reachable(w, k, h.return_town, h.town):
+            if not postage.reachable(w, k, h.return_town, h.town, h.posted):
                 continue
             if k != w.player and not housing.adult(w, k):
                 continue

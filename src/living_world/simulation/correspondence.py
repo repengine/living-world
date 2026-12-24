@@ -85,7 +85,7 @@ def post(w: World, t: Task) -> None:
     destination = t.proof
     postage.pay(w, n)
     p.labor -= 1
-    due = w.at + (6 * H if destination == p.town else DAY)
+    due = w.at + postage.transit(p.town, destination)
     text = f"To {k} in {destination} · “{t.item}”"
     event = w.emit(
         n,
@@ -205,7 +205,7 @@ def deliver(w: World) -> None:
             free = w.tasks[k].due
             m.due = min(free, m.expires) if m.expires else free
             continue
-        if not postage.reachable(w, k, m.town, m.address):
+        if not postage.reachable(w, k, m.town, m.address, m.posted):
             m.due = min(w.at + DAY, m.expires) if m.expires else w.at + DAY
             continue
         w.society.notices.remove(m)

@@ -1,8 +1,9 @@
 """What the writer can address and where a carrier can actually deliver."""
 
 from ..domain.accounts import transfer
-from ..domain.presence import asleep, at_service, can_work, crossing_time, present, together
+from ..domain.presence import at_service, can_work, crossing_time, together, witness
 from ..domain.state import DAY, H, Invalid, World
+from . import routes
 
 
 def address(w: World, n: str, k: str) -> str:
@@ -28,14 +29,48 @@ def address(w: World, n: str, k: str) -> str:
     raise Invalid("You need an address or a prior contact to send a letter.")
 
 
-def reachable(w: World, recipient: str, origin: str, destination: str) -> bool:
-    """A carrier uses the town on the envelope, even if the recipient moved."""
+def transit(origin: str, destination: str) -> int:
+    """The regular local round takes six hours. Across the pass there is a daily bag."""
+    return 6 * H if origin == destination else DAY
+
+
+def connection(w: World, origin: str, destination: str, posted: int, site: str = "") -> bool:
+    """Can a regular carrier reach the desk or a local stop on this round?
+
+    Check the actual paths within the elapsed interval. A round can wait for a link
+    to open. It cannot enter on a resident's private permit or borrow a later round.
+    """
+    if origin not in w.services or destination not in w.services or posted > w.at:
+        return False
+    start = max(posted, w.at - transit(origin, destination))
+    current = w.services[origin]["post"]
+
+    def arrival(town: str, here: str, there: str, at: int) -> int:
+        if at <= w.at:
+            leg = routes.search(w.ways[town], here, there, at, limit=w.at - at, wait=True)
+            if leg:
+                return at + leg.seconds
+        return w.at + 1
+
+    if origin != destination:
+        if w.blocked.get("road", 0) > w.day:
+            return False
+        depart = arrival(origin, current, w.services[origin]["crossing"], start)
+        start = arrival(
+            destination,
+            w.services[destination]["crossing"],
+            w.services[destination]["post"],
+            depart + crossing_time(w, origin),
+        )
+        current = w.services[destination]["post"]
+    return start <= w.at and (not site or arrival(destination, current, site, start) <= w.at)
+
+
+def reachable(w: World, recipient: str, origin: str, destination: str, posted: int) -> bool:
+    """An addressed bag goes to one town. A sealed official circular can reach any serving desk."""
     p = w.people[recipient]
-    return (
-        present(w, recipient, destination or p.town)
-        and not asleep(w, recipient)
-        and (origin == p.town or w.blocked.get("road", 0) <= w.day)
-    )
+    town = destination or p.town
+    return witness(w, recipient, town) and connection(w, origin, town, posted, p.site)
 
 
 def check_desk(w: World, n: str) -> None:
@@ -65,5 +100,5 @@ def pay(w: World, n: str, *, answer: bool = False) -> None:
 
 def round_day(w: World, origin: str, destination: str) -> int:
     """First nightly call on a return circuit after the carrier could reach the door."""
-    delay = 6 * H if origin == destination else crossing_time(w, origin)
+    delay = transit(origin, destination) if origin == destination else crossing_time(w, origin)
     return (w.at + delay + DAY - 1) // DAY

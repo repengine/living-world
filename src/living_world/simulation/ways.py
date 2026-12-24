@@ -11,6 +11,7 @@ from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
 from . import accommodation, parties
+from .routes import adjacent
 
 
 def inn(w: World, town: str) -> str:
@@ -200,10 +201,6 @@ def decide(w: World, t: Task) -> None:
 
 
 PERMISSIONS = {a + " " + b for a in ("request", "grant", "revoke") for b in ("passage", "repairs")}
-
-
-def adjacent(origin: str, dest: str, way: Way) -> bool:
-    return origin != dest and (not way.origins or origin in way.origins)
 
 
 def leg(w: World, town: str, origin: str, destination: str, when: int) -> Way:
