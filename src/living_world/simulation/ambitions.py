@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from ..domain import DAY, Invalid
-from ..domain.deliberation import Alternative, Comparison, reasons_for_review
+from ..domain.deliberation import Alternative, reasons_for_review
 from ..domain.development import end
 from ..domain.expectations import satisfying_work
 from ..domain.impressions import Influence
 from ..domain.intentions import Ambition, Stage
 from ..domain.perception import demand
 from ..domain.presence import can_work, free_listener, together
-from ..domain.state import H, Person, Task, World
-from . import letterwriting, mandates, methods, production, workshop
-from .attendance import free_until
+from ..domain.state import Person, Task, World
+from . import letterwriting, mandates, methods, priorities, production
 from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
 
@@ -171,6 +168,7 @@ def independent_work(w: World, p: Person, considered: dict[str, Alternative]) ->
         basis = sorted({*lead.evidence, *leads})
         if not lead.candidate(p.arrears):
             considered[name] = Alternative(
+                interest="independence",
                 reason=motive,
                 method=skill,
                 basis=basis,
@@ -191,12 +189,14 @@ def independent_work(w: World, p: Person, considered: dict[str, Alternative]) ->
         )
         purpose = " Someone has asked for what I can make." if leads else ""
         considered[name] = Alternative(
+            interest="independence",
             method=skill,
             reason=f"{motive} I have rank {b.rank} and expect a shift of {b.hours} hours.{purpose}",
             basis=basis,
         )
     for skill, option in excluded.items():
         option.method = skill
+        option.interest = "independence"
         option.reason = motive
         considered[description(skill)] = option
     if not proposals:
@@ -256,101 +256,6 @@ def obstacle(w: World, p: Person, a: Ambition) -> str:
     return ""
 
 
-def available_step(w: World, p: Person, a: Ambition) -> str:
-    """Conservative evidence. Interest alone grants neither time nor a willing partner."""
-    n = p.name
-    if a.next_step > w.day or not can_work(w, n) or n in w.journeys:
-        return ""
-    until = free_until(w, n, (w.day + 1) * DAY)
-    if a.interest == "mastery":
-        b = workshop.trial_batch(w, n, a.subject)
-        if b and w.at + b.hours * H <= until:
-            return "experiment"
-    elif a.interest == "independence":
-        b = production.plan(w, n, a.subject, n, anticipate=True)
-        if b and b.outputs and w.at + b.hours * H <= until and methods.here(w, b):
-            return "work"
-    return ""
-
-
-def comparison(
-    w: World,
-    p: Person,
-    goals: list[Ambition],
-    considered: dict[str, Alternative],
-    scores: dict[str, int],
-    routine: str,
-    urgent: bool,
-    judgment: Literal["local", "retained", "policy"],
-    satisfactory: list[int],
-) -> Comparison:
-    options = {k: v for k, v in considered.items() if v.excluded}
-    for a in goals:
-        evidence = [a.origin, a.latest, a.review_event]
-        if proposal := considered.get(a.wish):
-            evidence.extend(proposal.basis)
-        if a.interest in {"mastery", "independence"} and (work := p.practice.get(a.subject)):
-            evidence.append(work.latest)
-        if b := p.bonds.get(a.subject):
-            evidence.append(b.last)
-        options[a.wish] = Alternative(
-            reason=a.motive,
-            action=available_step(w, p, a) if a.interest in scores else "",
-            method=a.subject
-            if a.interest == "independence" or a.interest == "mastery" and a.interest in scores
-            else "",
-            basis=sorted(set(i for i in evidence if i)),
-            score=None if urgent else scores.get(a.interest),
-            excluded="urgent needs" if urgent else a.obstacle if a.interest not in scores else "",
-        )
-    options[routine] = Alternative(
-        method=production.intention(p) if satisfactory else "",
-        basis=satisfactory,
-        reason="I need relief."
-        if urgent
-        else f"I chose {production.intention(p)} over other work and got what I wanted on {len(satisfactory)} different days."
-        if satisfactory
-        else "Preserve time for my existing routine."
-        if goals
-        else "No other aim reached consideration.",
-        score=scores[""],
-    )
-    return Comparison(
-        satisfactions=satisfactory,
-        options=options,
-        choice=p.development.choice,
-        routine=routine,
-        urgent=urgent,
-        judgment=judgment,
-    )
-
-
-def priorities(
-    w: World, p: Person, eligible: list[Ambition], satisfactory: list[int]
-) -> dict[str, int]:
-    """Compare a new wish against current ones before limiting simultaneous pursuit."""
-    d = p.development
-    scores: dict[str, int] = {}
-    for a in eligible:
-        if a.paused(w.day):
-            continue
-        appeal = a.priority + 6 * int(a.interest == d.priority) + min(12, 4 * a.progress)
-        if a.interest == "solvency" and p.coins <= 5:
-            appeal -= 25
-        if a.interest == "companionship":
-            appeal += p.grief // 3
-        if a.interest == "mastery":
-            appeal += d.inclination("skill in " + a.subject, w.day) - 14 * int(bool(a.obstacle))
-        if a.interest == "savings":
-            appeal += max(0, 8 - p.coins) * 2
-        scores[a.interest] = appeal
-    quiet = 34 + (100 - p.traits.get("ambition", 50)) // 4 + int(p.age > 60) * 9
-    if p.health < 65 or p.grief:
-        quiet += 12
-    scores[""] = quiet + len(satisfactory) * (1 + (100 - p.traits.get("risk", 50)) // 25)
-    return scores
-
-
 def assess(w: World, n: str, ask: Ask) -> None:
     p = w.people[n]
     d = p.development
@@ -386,7 +291,11 @@ def assess(w: World, n: str, ask: Ask) -> None:
     proposed = sorted(new, key=lambda a: -a.priority)
     eligible = [*d.aims.values(), *proposed]
     satisfactory = satisfying_work(p, production.intention(p), w.day) if not urgent else []
-    scores = priorities(w, p, eligible, satisfactory)
+    steps: dict[str, priorities.Preparation] = {
+        a.interest: priorities.preparation(w, p, a) if not urgent else priorities.Preparation()
+        for a in eligible
+    }
+    scores = priorities.evaluate(w, p, eligible, satisfactory, steps)
     quiet = scores[""]
     ranked = sorted(scores, key=lambda key: -scores[key])
     winner = ranked[0] if not urgent else ""
@@ -398,6 +307,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
     key = repr(
         (
             sorted(labels.items()),
+            sorted(steps.items()),
+            bool(satisfactory),
             tuple(sorted(k for k in scores if scores[k] >= quiet)),
             p.coins < 6,
             p.arrears > 0,
@@ -410,7 +321,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
         and not urgent
         and len(ranked) > 1
         and key != d.local
-        and (abs(scores[winner] - scores[ranked[1]]) <= 8 or bool(was and proposed and d.aims))
+        and (priorities.contested(scores, steps, winner) or bool(was and proposed and d.aims))
     ):
         q = Question(
             role="judgment",
@@ -420,6 +331,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
                 f"I am {p.age} and work as a {p.work}. I have {p.coins} coins. I am owed {p.arrears}.",
                 *reasons(p, w.day),
                 *(a.motive for a in proposed),
+                *(plan.detail for plan in steps.values() if plan.detail),
+                *([priorities.satisfaction(p, satisfactory)] if satisfactory else []),
                 *(a.obstacle for a in d.aims.values() if a.obstacle),
             ],
             options=[labels[k] for k in ranked],
@@ -455,8 +368,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
             d.due = min(d.due, a.next_step)
         else:
             stages[a.interest] = "active" if a.interest in active[:3] else "deferred"
-    review = comparison(
-        w,
+    review = priorities.comparison(
+        steps,
         p,
         eligible,
         considered,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from .expectations import Expectation, satisfying_work
+from .intentions import Interest
 
 if TYPE_CHECKING:
     from .state import World
@@ -19,6 +20,7 @@ class Alternative(Record):
     reason: str
     contact: str = ""
     method: str = ""
+    interest: Interest | None = None
     # A practicable first action, separate from the attraction of a longer-term wish.
     action: str = ""
     basis: list[int] = []

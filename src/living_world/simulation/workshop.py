@@ -23,13 +23,18 @@ TRIALS = {
 }
 
 
+def trial_material(w: World, n: str, skill: str) -> str:
+    """A resident may know how to prepare a trial before having time to do it."""
+    if w.people[n].skills.get(skill, 0) < 1 or skill in w.economy.methods.get(n, []):
+        return ""
+    return TRIALS.get(skill, "")
+
+
 def sample(w: World, n: str, skill: str, charged: int = 0) -> str:
-    p = w.people[n]
-    known = w.economy.methods.get(n, [])
-    level = p.skills.get(skill, 0)
-    if skill not in TRIALS or skill in known or level < 1 or p.labor + charged < 3:
+    material = trial_material(w, n, skill)
+    if not material or w.people[n].labor + charged < 3:
         raise Invalid("Choose a familiar operation, a new trial and three available hours")
-    return TRIALS[skill]
+    return material
 
 
 def trial_batch(w: World, n: str, skill: str, *, reserve: int = 0) -> Batch | None:

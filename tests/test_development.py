@@ -193,6 +193,8 @@ def test_same_opportunity_different_private_judgment_and_priorities() -> None:
         calls.append(q)
         assert q.actor == n and len(q.options) == 3
         assert any("command" in x for x in q.facts)
+        assert any("lack cloth" in x and "price" in x for x in q.facts)
+        assert any("fish here" in x for x in q.facts)
         assert not any(x in q.prompt() for x in p.protected)
         return Reply(choice=1 + q.options.index(ambitions.QUIET))
 

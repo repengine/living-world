@@ -74,7 +74,11 @@ def enabled(w: World, n: str, gains: dict[str, int]) -> bool:
     review = p.development.review
     if not review:
         return False
-    blocked = {a.method for a in review.options.values() if a.method and a.excluded}
+    blocked = {
+        a.method
+        for a in review.options.values()
+        if a.interest == "independence" and a.method and a.excluded
+    }
     if not blocked:
         return False
     for lead in explore(w, n):

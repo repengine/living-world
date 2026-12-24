@@ -22,7 +22,7 @@ from . import (
 from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
 from .proposals import Opportunity, Submit
-from .workshop import TRIALS, trial_batch
+from .workshop import trial_batch, trial_material
 
 
 def motives(w: World, p: Person) -> dict[str, int]:
@@ -83,13 +83,10 @@ def alternatives(
         res["try improving " + craft] = needs["curiosity"] + p.aptitude.get(craft, 0) // 5
     if (
         goal
-        and goal.subject in TRIALS
         and goal.next_step <= w.day
         and not (p.hunger or p.thirst)
-        and p.skills.get(goal.subject, 0)
-        and goal.subject not in w.economy.methods.get(n, [])
+        and (material := trial_material(w, n, goal.subject))
     ):
-        material = TRIALS[goal.subject]
         price = prices.estimate(w, n, material)
         if trial_batch(w, n, goal.subject):
             res["try improving " + goal.subject] = goal.priority
@@ -261,7 +258,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     elif choice.startswith("buy a sample of "):
         trial = p.development.active("mastery")
         sample = choice.split()[-1]
-        if not trial or TRIALS.get(trial.subject) != sample:
+        if not trial or trial_material(w, n, trial.subject) != sample:
             return "I no longer plan this experiment."
         price = prices.estimate(w, n, sample)
         if not price:

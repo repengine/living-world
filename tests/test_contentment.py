@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import DAY, Invalid, accounts
@@ -119,4 +120,59 @@ def test_a_wish_and_two_good_shifts_without_a_ready_experiment_are_not_enough() 
             choice=r.choice,
         )
     assert p.development.review == r
+    w.check()
+
+
+@pytest.mark.parametrize("worker,skill,sample", [("Luz", "grind", "grain"), ("Corin", "chop", "wood")])
+@pytest.mark.parametrize("suitable", [True, False])
+def test_a_new_sample_allows_a_fresh_choice_without_assigning_an_aim(
+    worker: str, skill: str, sample: str, suitable: bool
+) -> None:
+    w = opening(42, False)
+    p = w.people[worker]
+    p.traits.update(risk=43, curiosity=74, ambition=32)
+    p.aptitude[skill] = 81
+    clock.advance(w, 2 * DAY)
+    d = p.development
+    first = d.source
+    old = d.review
+    assert old and old.choice == ambitions.QUIET and not old.content
+    assert not d.aims and d.due > w.day + 28
+    [wish] = old.scores.keys() - {old.routine}
+    assert old.options[wish].interest == "mastery" and old.options[wish].method == skill
+    assert sample in old.options[wish].reason and not old.options[wish].action
+
+    # Only the incoming gift is controlled. Neither the recipient's priority
+    # nor their choice of how to use the sample is supplied.
+    item = sample if suitable else "ore"
+    accounts.endow(w, "Iona", 0, {item: 1})
+    complete_activity(w, "Iona", "give", item, worker)
+    [delivery] = [
+        e for e in w.events if e.actor == "Iona" and e.kind == "aid" and e.counterparty == worker
+    ]
+    if not suitable:
+        assert d.source == first and not d.aims and p.inventory[item] == 1
+    else:
+        review = w.current_event(d.source)
+        assert review and review.comparison and review.at == delivery.at
+        assert {delivery.number, first} <= set(review.causes)
+        assert not review.for_viewer("Iona")
+        new = review.comparison
+        assert new.options[wish].action == "experiment"
+        assert (
+            new.scores[wish] > old.scores[wish] and new.scores[new.routine] == old.scores[old.routine]
+        )
+        if worker == "Corin":
+            assert new.content and new.choice == ambitions.QUIET
+            assert not d.aims and p.inventory[sample] == 1
+        else:
+            task = w.tasks[worker]
+            assert new.choice == wish and d.aims["mastery"].origin == review.number
+            assert task.verb == "experiment" and accounts.claims(task)[worker] == {item: 1}
+            activity = w.current_event(task.decision)
+            assert activity and {review.number, delivery.number} <= set(activity.causes)
+            clock.advance(w, task.due)
+            [trial] = [e for e in w.events if e.actor == worker and e.kind == "trial"]
+            assert trial.skill == skill and trial.changes[item] == -1
+            assert trial.at == delivery.at + 3 * H and not p.inventory[item]
     w.check()
