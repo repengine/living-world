@@ -151,10 +151,11 @@ and generation of new regions in Phase 18.
 - [x] Use dated observations to decide whether to leave early for a drink. Check scarcity on arrival.
 - [x] Distinguish a conditional request from an outstanding transfer. Retain the intended terms and settle only actual intake.
 - [x] Compare the actual payer and opportunity to practice when household spending competes with work.
-- [ ] Check what a distant volunteer knows about the source. Trace an appeal through a competing errand, independent intake and any outstanding promise.
+- [x] Check what a distant volunteer knows about the source. Trace an appeal through a competing errand, independent intake and any outstanding promise.
 - [x] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
+- [ ] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
 - [ ] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
 

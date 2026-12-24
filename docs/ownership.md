@@ -133,3 +133,11 @@ Access selects the relevant day for all statements about a care plan.
 of a contingent request on actual intake through dining or water.
 [Appeals](../src/living_world/simulation/appeals.py) owns its terms,
 witnesses and settlement. Receipt of goods alone cannot settle a need.
+
+[Assistance](../src/living_world/simulation/assistance.py) compares
+present means and the prospect of obtaining supplies. It shares
+[errands](../src/living_world/simulation/errands.py) with carer decisions.
+[Delivery orders](../src/living_world/simulation/delivery_orders.py)
+bind an explicit answer to the original request. A gift alone conveys
+no such intention. Suggestions and research openings use the same
+local estimate. A posted response still needs execution.

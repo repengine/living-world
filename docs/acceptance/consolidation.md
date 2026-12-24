@@ -2207,3 +2207,31 @@ old snapshot had depended on an arbitrary difference in the value of
 practice. Seven payroll checks and the revised intentions replay passed
 after that finding. Strict typing and ownership checks passed. The full
 run at bddad6d is pending. Phase 4 and E4 remain open.
+
+### Help across districts · 5411255, 31c0d79 · world 75
+
+Seed 42, offline. Withdrawing the market offer while a worker was on
+the way left town service available. The three histories require paid
+board production, a separate town payment of three for four hours,
+and neither work nor pay when both authorities were withdrawn.
+All eleven journey checks passed.
+
+At Fields the volunteer had to allow 18 minutes out, an hour at the
+Ford and 22 minutes back before meeting the requester. Emptying the
+distant source changed neither the initial promise nor the departure.
+Seeing it empty first changed the promise. In the failed journey only
+the traveler saw the source. The recipient reconsidered after a missed
+return. A successful handoff at 20:06 originally left a thirsty person
+with water in hand overnight. A separate one-minute drink now completes
+at 20:07. Interruption preserves the water and leaves intake open.
+
+Other residents independently chose to buy food and repair supplies.
+Canceling a purchase restored the money. One helper made a later
+purchase of three portions for herself. The successful food delivery
+left one missed portion. Separate player actions exercised both ways
+of answering. The first revision woke people for ordinary stored
+supplies regardless of need and mislabeled a sleeping person as an
+expired request. These cases and the reserved-water message were
+corrected. The focused rerun passed 458 checks. Strict typing and
+ownership checks passed. The timing estimate does not establish a
+replacement carer or the behavior of a host. Phase 4 and E4 remain open.

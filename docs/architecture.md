@@ -378,3 +378,10 @@ Work estimates use the employer responsible for each offer. Private and
 paid practice can both matter to a learner. An aim to produce for oneself
 still requires the right output. Settlement distinguishes town pay,
 pensions and the market's unpaid bills.
+
+A private request can lead to a collection trip. The witness estimates
+the walk, pickup, return and handoff from personal evidence. This sets
+the time to meet and reconsider. It grants no right to goods or another
+person's time. The local visit can expose a shortage. If the recipient
+hears an arrival estimate and waits in vain they can reconsider. Late
+water in hand gives the recipient a separate opportunity to drink.
