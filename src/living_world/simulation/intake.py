@@ -2,7 +2,7 @@
 
 from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, H, Invalid, Stop, World
-from . import attendance, dining, directions, exchange, itineraries, needs, sources, timing
+from . import attendance, dining, directions, exchange, itineraries, needs, parties, sources, timing
 
 
 def remaining(w: World, n: str) -> tuple[int, int]:
@@ -41,7 +41,9 @@ def _errand(w: World, n: str, service: str, follow: int) -> int:
     if at_service(w, n, service):
         return H + follow
     try:
-        trip = itineraries.estimate(w, n, [timing.labor(service, 1)], due=(w.day + 1) * DAY - follow)
+        trip = itineraries.estimate(
+            w, n, [timing.labor(service, 1)], preview=True, due=(w.day + 1) * DAY - follow
+        )
     except Invalid:
         return 0
     return trip.duration + follow
@@ -97,6 +99,21 @@ def remedies(w: World, n: str) -> list[str]:
     return advice
 
 
+def escort(w: World, n: str, ward: str) -> str:
+    if not parties.can_accompany(w, n, ward) or at_service(w, n, "market"):
+        return ""
+    by = (w.day + 1) * DAY - attendance.HANDOFF - dining.DURATION
+    if by <= w.at:
+        return ""
+    try:
+        trip = itineraries.estimate(
+            w, n, [Stop(destination="market")], preview=True, due=by, companions=(ward,)
+        )
+    except Invalid:
+        return ""
+    return f"accompany {ward} to {trip.site}"
+
+
 def table(w: World, n: str, missing: int) -> list[str]:
     """A local stock observation can rule out a visit. A distant one is uncertain."""
     local = at_service(w, n, "market")
@@ -108,7 +125,7 @@ def table(w: World, n: str, missing: int) -> list[str]:
     if not local:
         try:
             duration += itineraries.estimate(
-                w, n, [Stop(destination="market")], due=(w.day + 1) * DAY - duration
+                w, n, [Stop(destination="market")], preview=True, due=(w.day + 1) * DAY - duration
             ).duration
         except Invalid:
             return []

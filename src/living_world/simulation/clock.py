@@ -342,6 +342,27 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         trip = travel(w, n, t.item, cause=t.cause, decision=t.decision, journey=t.journey)
         t.cause, t.due = trip.cause, trip.due
         return
+    if t.verb == "accompany":
+        endpoint = "site:" + t.item
+        if t.journey or t.item == w.people[n].site or t.item not in directions.known_sites(w, n):
+            raise Invalid("Choose a different, known local destination.")
+        group = parties.escort(w, n, {t.target: t.cause}, endpoint)
+        if not group:
+            t.cause = w.serial
+            return
+        trip_plan = journeys.embark(
+            w,
+            n,
+            f"accompany {t.target} to {t.item}",
+            [Stop(destination=endpoint)],
+            party=group,
+            decision=group.source,
+            directed=n == w.player,
+            ask=ask,
+            submit=begin,
+        )
+        t.cause = trip_plan.source
+        return
     if t.verb == "move" and not t.journey:
         route = w.ways[w.people[n].town].get(t.item)
         if route and route.origins and w.people[n].site not in route.origins:

@@ -530,6 +530,8 @@ def suggestions(w: World) -> list[str]:
             and access.contact(w, c)
         ):
             out.append(f"provide {c.short} food {c.ward}")
+            if escort := intake.escort(w, n, c.ward):
+                out.append(escort)
     from . import meals, needs
 
     for k in nearby(w):

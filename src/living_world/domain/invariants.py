@@ -537,6 +537,15 @@ def check_journeys(w: World) -> None:
                 or len(set(members)) != len(members)
                 or not set(members) <= w.people.keys()
                 or j.party.destination not in w.towns
+                or j.party.local_stop
+                and (
+                    j.party.invitation
+                    or j.party.destination != j.town
+                    or not j.party.others
+                    or not j.stops
+                    or any(s.task for s in j.stops)
+                    or (j.inquiry.stops if j.inquiry else j.stops)[-1].destination != j.party.local_stop
+                )
                 or not active
                 or active.verb == "move"
                 and active.participants != j.party.others

@@ -52,10 +52,15 @@ def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -
         return
     if r.basis == "provision" and not w.manages_needs(k):
         raise Invalid("The recipient is not expecting a delivery.")
-    if r.basis in {"offer", "provision"}:
-        b = q.bonds.get(t.actor)
-        if q.reputation.get(t.actor, 0) < -5 or b and (b.resentment > b.trust or b.trust < 0):
-            raise Declined(k)
+    if r.basis in {"offer", "provision"} and not welcomes(w, k, t.actor):
+        raise Declined(k)
+
+
+def welcomes(w: World, recipient: str, proposer: str) -> bool:
+    """A person who distrusts this offer may also refuse the proposer's help in person."""
+    q = w.people[recipient]
+    b = q.bonds.get(proposer)
+    return q.reputation.get(proposer, 0) >= -5 and (not b or b.trust >= max(0, b.resentment))
 
 
 def authorized(w: World, k: str, r: Attendance) -> bool:

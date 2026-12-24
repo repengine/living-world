@@ -24,6 +24,12 @@ def parse(w: World, text: str) -> Task | None:
     n = w.player
     p = w.people[n]
     text = re.sub(r"^(?:attempt to |try to |attempt )", "", text)
+    if accompany := re.fullmatch(r"accompany ([\w -]+?) to (?:the )?([\w -]+)", text):
+        ward = _person(w, accompany[1])
+        place = next((k for k in w.ways[p.town] if k.casefold() == accompany[2]), "")
+        if not place:
+            raise Invalid("Name a local destination.")
+        return Task(actor=n, verb="accompany", target=ward, item=place)
     if dest := crossing(text, w.ways[p.town]):
         route = w.ways[p.town][dest]
         if (

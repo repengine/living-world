@@ -67,12 +67,23 @@ def visible(w: World, n: str) -> dict[str, str]:
 
 
 def learn(w: World, n: str, *, encounter: str = "") -> Directions:
+    return _read(w, n, encounter=encounter, remember=True)
+
+
+def preview(w: World, n: str) -> Directions:
+    """Show a possible route from visible signs without publishing an observation."""
+    return _read(w, n, encounter="", remember=False)
+
+
+def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     """Read a public directory or local signposts. Seeing a change supersedes the previous report."""
     p = w.people[n]
     town, site = p.town, p.site
     if not present(w, n, town):
         raise Inaccessible("You cannot check the local paths from here.")
     chart = p.directions.get(town) or Directions()
+    if not remember:
+        chart = chart.model_copy(deep=True)
     if board := prices.visible(w, n):
         chart.board = board
     network = w.ways[town]
@@ -108,9 +119,12 @@ def learn(w: World, n: str, *, encounter: str = "") -> Directions:
     text = f"{n} checked directions at {site}."
     if missing:
         text += " A destination is no longer here."
-    src = w.emit(
-        n, "directions", text, changes={"learned": gained, "missing": len(missing)}, audience=[n]
-    )
+    src = 0
+    if remember:
+        src = w.emit(
+            n, "directions", text, changes={"learned": gained, "missing": len(missing)}, audience=[n]
+        )
+        p.directions[town] = chart
     chart.paths.update(paths)
     chart.destinations.update(changed)
     for key in missing:
@@ -118,7 +132,6 @@ def learn(w: World, n: str, *, encounter: str = "") -> Directions:
     for key in [*changed, *missing, *("site:" + s for s in paths)]:
         chart.sources[key] = src
     chart.seen = src
-    p.directions[town] = chart
     return chart
 
 
@@ -210,9 +223,9 @@ def expected(w: World, n: str, resource: str, evidence: set[int] | None = None) 
     return min(pool.limit, last.available + (w.day - last.day) * pool.growth)
 
 
-def known(w: World, n: str, key: str) -> str:
+def known(w: World, n: str, key: str, chart: Directions | None = None) -> str:
     p = w.people[n]
-    chart = p.directions.get(p.town)
+    chart = chart or p.directions.get(p.town)
     if chart:
         if key.startswith("site:") and key[5:] in chart.paths:
             return key[5:]
@@ -238,12 +251,13 @@ def route(
     avoid: tuple[str, ...] = (),
     start: int = 0,
     companions: tuple[str, ...] = (),
+    chart: Directions | None = None,
 ) -> Route:
     """Least costly known walk. Equal costs use elapsed time, then the path name."""
     p = w.people[n]
     town = p.town
-    chart = p.directions.get(town)
-    target = known(w, n, key)
+    chart = chart or p.directions.get(town)
+    target = known(w, n, key, chart)
     assert chart
     origin = origin or p.site
     if origin == target:

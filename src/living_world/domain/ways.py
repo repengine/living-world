@@ -24,13 +24,14 @@ class Invitation(Record):
 
 
 class Party(Record):
-    """A group formed by specific invitations or a public muster."""
+    """A local escort, invited household or public muster for one journey."""
 
     leader: str
     others: list[str]
     source: int = Field(gt=0)
     destination: str
     invitation: Invitation | None = None
+    local_stop: str = ""
 
     @property
     def members(self) -> list[str]:

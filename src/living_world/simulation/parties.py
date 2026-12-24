@@ -5,7 +5,7 @@ from ..domain.presence import present, together
 from ..domain.state import Expedition, Invalid, Task, World
 from ..domain.ties import Lodging
 from ..domain.ways import Invitation, Party
-from . import housing
+from . import access, attendance, housing, needs
 
 
 def household(w: World, n: str, h: Lodging, companion: str = "") -> Party:
@@ -37,6 +37,56 @@ def household(w: World, n: str, h: Lodging, companion: str = "") -> Party:
     )
     check(w, group, initial=True)
     return group
+
+
+def can_accompany(w: World, guardian: str, ward: str) -> bool:
+    """Check availability before asking. A response cannot be inferred from availability."""
+    return (
+        ward != w.player
+        and access.responsible(w, guardian, ward)
+        and not needs.assisted(w, ward)
+        and ward not in w.tasks
+        and ward not in w.suspended
+        and ward not in w.journeys
+    )
+
+
+def escort(w: World, guardian: str, invitations: dict[str, int], destination: str) -> Party | None:
+    if (
+        not invitations
+        or not destination
+        or not all(can_accompany(w, guardian, k) for k in invitations)
+    ):
+        raise Invalid("A dependent must be here and able to walk with their guardian.")
+    wards = []
+    for k, cause in invitations.items():
+        if attendance.welcomes(w, k, guardian):
+            wards.append(k)
+        else:
+            w.emit(
+                k,
+                "declined",
+                f"{k} declined to walk with {guardian}.",
+                audience=[k, guardian],
+                counterparty=guardian,
+                causes=[cause],
+            )
+    if not wards:
+        return None
+    source = w.emit(
+        guardian,
+        "accompaniment",
+        f"{guardian} and {', '.join(wards)} agree to walk together.",
+        audience=[guardian, *wards],
+        causes=[invitations[k] for k in wards],
+    )
+    return Party(
+        leader=guardian,
+        others=wards,
+        source=source,
+        destination=w.people[guardian].town,
+        local_stop=destination,
+    )
 
 
 def column(a: Expedition) -> Party:
@@ -72,6 +122,16 @@ def check(w: World, group: Party, *, initial: bool = False, admitting: bool = Fa
         ):
             raise Invalid("A party member is unavailable.")
     h = group.invitation
+    if group.local_stop:
+        if (
+            h
+            or admitting
+            or group.destination != p.town
+            or not group.others
+            or not all(can_accompany(w, n, k) and attendance.welcomes(w, k, n) for k in group.others)
+        ):
+            raise Invalid("The agreement to walk together has changed.")
+        return
     if not h:
         a = w.civic.army
         if (

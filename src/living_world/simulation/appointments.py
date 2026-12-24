@@ -33,14 +33,15 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
                 causes=[visit.event, visit.decision],
             )
             return
-        record = access.book(w, n)
-        record.inquiry = w.emit(
-            n,
-            "relief visit",
-            f"{n} reached the stalls to look for relief.",
-            audience=[n],
-            causes=[visit.event, visit.decision],
-        )
+        for k in (n, *visit.companions):
+            if at_service(w, k, "market"):
+                access.book(w, k).inquiry = w.emit(
+                    k,
+                    "relief visit",
+                    f"{k} reached the stalls to look for relief.",
+                    audience=[k],
+                    causes=[visit.event, visit.decision],
+                )
         return
     if stop.review == "household":
         contributions.consider(w, n, arrival=visit.event, submit=submit)

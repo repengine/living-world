@@ -15,8 +15,10 @@ from . import (
     journeys,
     mandates,
     needs,
+    parties,
     prices,
     provision,
+    support,
     timing,
 )
 from .proposals import Submit
@@ -283,38 +285,86 @@ def pickup(w: World, t: Task) -> None:
     w.economy.relief_line[town] = w.people[n].claim_order
 
 
+def _short(w: World, n: str) -> int:
+    if (
+        at_service(w, n, "market")
+        or not needs.need(w, n)
+        or not dining.ready(w, n, before=attendance.HANDOFF)
+        or needs.assisted(w, n)
+        or any(s.item == "food" for s in attendance.expected(w, n).values())
+    ):
+        return 0
+    return max(0, needs.need(w, n) - dining.entitlement(w, n))
+
+
+def _company(w: World) -> dict[str, dict[str, int]]:
+    """Only a present carer can check whether a promise left someone hungry."""
+    going: dict[str, dict[str, int]] = {}
+    for k in sorted(w.care_plans):
+        c = access.active(w, k)
+        if not c or not access.contact(w, c) or not parties.can_accompany(w, c.carer, k):
+            continue
+        n = c.carer
+        if not (missing := _short(w, k)) or prices.sold_out(w, n, "food"):
+            continue
+        if not support.available(w, n, k, attendance.HANDOFF) or attendance.expected(w, n):
+            continue
+        report = access.check_in(w, c)
+        source = support.decide(
+            w,
+            n,
+            k,
+            "escort decision",
+            "walk together",
+            seconds=0,
+            urgent=True,
+            needed=missing,
+            causes=(report, c.decision, w.people[k].last_appeal),
+        )
+        if source:
+            going.setdefault(n, {})[k] = source
+    return going
+
+
 def approach(w: World, *, submit: Submit) -> None:
     """Look for a meal if earlier remedies failed. No one here knows the terms at a distance."""
     today = w.day * DAY
     by = today + timing.LAST_MEAL - attendance.HANDOFF
     if not today + timing.MEALS[-2] * H <= w.at < by:
         return
-    for n in w.living():
-        if (
-            at_service(w, n, "market")
-            or not needs.need(w, n)
-            or not dining.ready(w, n, before=attendance.HANDOFF)
-            or w.people[n].age < 12
-            or needs.assisted(w, n)
-            or prices.sold_out(w, n, "food")
-        ):
+    escorts = _company(w)
+    for n in dict.fromkeys([*escorts, *w.living()]):
+        if n in w.tasks or w.people[n].age < 12 or prices.sold_out(w, n, "food"):
             continue
-        missing = needs.need(w, n) - dining.entitlement(w, n)
-        if missing <= 0:
+        missing = _short(w, n)
+        wards = escorts.get(n, {})
+        if not (missing or wards):
             continue
-        if any(s.item == "food" for s in attendance.expected(w, n).values()):
+        value = needs.meal_value(w, n, missing)
+        reason = "I am still short of food for today."
+        decision = w.people[n].last_appeal
+        due = by
+        group = parties.escort(w, n, wards, "market") if wards else None
+        if not (group or missing):
             continue
-        p = w.people[n]
+        if group:
+            decision = group.source
+            reason = "We can look for a meal together."
+            for k in group.members:
+                due = attendance.free_until(w, k, due)
+                if k != n:
+                    value += needs.meal_value(w, k, _short(w, k))
         journeys.consider(
             w,
             n,
             "seek relief",
             [Stop(destination="market", review="relief", seeks="food")],
-            value=needs.meal_value(w, n, missing),
-            due=by,
+            value=value,
+            due=due,
             household=True,
-            decision=p.last_appeal,
-            reason="I am still short of food for today.",
+            decision=decision,
+            reason=reason,
+            party=group,
             submit=submit,
         )
 

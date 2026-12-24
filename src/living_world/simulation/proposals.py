@@ -20,6 +20,7 @@ class Arrival:
     stop: Stop
     event: int
     decision: int
+    companions: tuple[str, ...] = ()
 
 
 class Submit(Protocol):

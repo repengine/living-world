@@ -134,7 +134,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                         raise Invalid("A review must precede a fresh choice.")
                     w.journeys.pop(n)
                     finish_journey(w, n, j, "completed", source)
-                    submit(w, Arrival(n, stop, source, j.decision), ask=ask)
+                    submit(w, Arrival(n, stop, source, j.decision, companions), ask=ask)
                     return True
                 if stop.task is None:
                     j.stops.pop(0)
@@ -199,6 +199,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
             due=j.due,
             decision=w.serial,
             household=j.household,
+            party=j.party,
             ask=ask,
             seek=False,
             submit=submit,
@@ -242,8 +243,19 @@ def embark(
     if n in w.journeys or n in w.tasks or n in w.travel or n in w.suspended:
         raise Invalid("Finish or cancel the earlier activity first.")
     if party:
-        if party.leader != n or any(stop.review for stop in stops):
+        if party.leader != n or not party.local_stop and any(stop.review for stop in stops):
             raise Invalid("The company needs one agreed purpose.")
+        if party.local_stop:
+            purpose_stops = inquiry.stops if inquiry else stops
+            if (
+                len(purpose_stops) != 1
+                or purpose_stops[0].destination != party.local_stop
+                or purpose_stops[0].task
+                or onward
+                or inquiry
+                and stops != [Stop(destination="site:" + directions.directory(w, n))]
+            ):
+                raise Invalid("The escort agreed only to walk to one local destination.")
         parties.check(w, party)
     if onward and (
         not party
@@ -303,7 +315,7 @@ def embark(
         n,
         "travel decision",
         f"{n} intends to {purpose}." + (" Via " + ", ".join(quote.path) + "." if quote.path else ""),
-        causes=[decision, *quote.sources, *intent.decisions],
+        causes=[decision, party.source if party else 0, *quote.sources, *intent.decisions],
         journey_intent=intent,
         changes={
             "walk": quote.walking,
@@ -446,6 +458,7 @@ def consider(
     alternatives: int = 0,
     reason: str = "",
     seek: bool = True,
+    party: Party | None = None,
     inquiry: Inquiry | None = None,
     submit: Submit,
 ) -> str:
@@ -457,7 +470,8 @@ def consider(
         return "under player control"
     try:
         directions.learn(w, n)
-        plan = estimate(w, n, stops, due=due)
+        companions = tuple(party.others) if party else ()
+        plan = estimate(w, n, stops, due=due, companions=companions)
     except (directions.Inaccessible, directions.Unknown) as exc:
         why = str(exc)
         known = p.directions.get(p.town)
@@ -490,6 +504,7 @@ def consider(
                 reason=f"There is a directory at {site}.",
                 seek=False,
                 inquiry=search,
+                party=party,
                 submit=submit,
             )
         return why
@@ -538,6 +553,7 @@ def consider(
         decision=review,
         ask=ask,
         inquiry=inquiry,
+        party=party,
         submit=submit,
     )
     return "could not start" if journey.result and journey.result.status != "completed" else ""

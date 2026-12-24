@@ -36,8 +36,10 @@ def estimate(
     earliest: int = 0,
     avoid: tuple[str, ...] = (),
     companions: tuple[str, ...] = (),
+    preview: bool = False,
 ) -> Estimate:
     p = w.people[n]
+    chart = directions.preview(w, n) if preview else None
     current = after.site if after else p.site
     path = list(after.path) if after else []
     evidence = list(after.sources) if after else []
@@ -56,6 +58,7 @@ def estimate(
                 start=w.at + duration,
                 avoid=avoid,
                 companions=companions,
+                chart=chart,
             )
         except (directions.Unknown, directions.Inaccessible):
             if stop.optional:
@@ -72,7 +75,7 @@ def estimate(
                 continue
             raise directions.Inaccessible("Too little strength for the walk and the activity.")
         work += stop.effort
-        current = directions.known(w, n, stop.destination)
+        current = directions.known(w, n, stop.destination, chart)
         walking += way.seconds
         duration += way.seconds
         if stop.task:
@@ -81,7 +84,7 @@ def estimate(
         duration += stop.seconds
         hazards += way.hazards
         path.extend(way.legs)
-        evidence.extend(way.evidence)
+        evidence.extend(src for src in way.evidence if src)
     return Estimate(
         current,
         hazards,
