@@ -87,6 +87,7 @@ def stop(
         "interruption",
         description,
         causes=[source, task.cause, task.interrupted],
+        changes=task.rest.record() if task.rest else {},
         audience=[n, *task.participants],
         urgent=bool(reason),
     )

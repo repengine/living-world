@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain.presence import at_service, present
+from ..domain.presence import asleep, at_service, present
 from ..domain.state import DAY, H, Invalid, Stop, Task, World, draw
 from ..domain.ways import Party
 from . import (
@@ -34,6 +34,7 @@ from . import (
     politics,
     procurement,
     provision,
+    recovery,
     reflection,
     relationships,
     replies,
@@ -104,7 +105,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
     p = w.people[n]
     if not p.alive or n in w.travel or (p.away and t.verb != "return"):
         raise Invalid("This action cannot be completed here.")
-    if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
+    if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition", "rest"}:
         raise Invalid("You are still in custody.")
     if t.verb in residence.VERBS:
         return residence.complete(w, t)
@@ -169,10 +170,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
             ],
         )
     elif t.verb == "rest":
-        before = p.health
-        ceiling = max(before, 100 - w.economy.impairment.get(n, 0))
-        p.health = min(ceiling, before + min(t.units, 3))
-        w.emit(n, "rest", f"{n} rests for {t.units} hours.", changes={"health": p.health - before})
+        recovery.complete(w, t)
     elif t.verb == "record":
         p.record = (p.record + [t.item])[-40:]
         w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
@@ -550,7 +548,7 @@ def outlook(w: World) -> dict[str, str]:
 
 
 def _situation(w: World) -> None:
-    if not w.player or not present(w, w.player, w.people[w.player].town):
+    if not w.player or asleep(w, w.player) or not present(w, w.player, w.people[w.player].town):
         return
     t = w.people[w.player].town
     current = outlook(w)
@@ -592,6 +590,7 @@ def _day(w: World, ask: Ask) -> None:
     # Close consumption at the residence in which the day ended, before
     # a midnight lodging reply, return from absence or birth starts a new day.
     economy.daily(w, lambda sim: plans.market_review(sim, ask, submit=begin), submit=begin)
+    recovery.settle(w)
     kin.daily(w, ask, submit=begin)
     social.daily(w, submit=begin)
     appeals.request_help(w, submit=begin)
@@ -672,6 +671,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         )
         if at <= w.at:
             raise Invalid("Event did not advance the clock.")
+        recovery.elapse(w, at - w.at)
         w.at = at
         # Expiration precedes arrivals, work, hearings and the new day's roster.
         politics.release(w)
@@ -768,6 +768,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             if at % DAY == 17 * H:
                 meals.evening(w, submit=begin)
             livelihoods.day(w, ask, submit=begin)
+        if at == collection and at != midnight:
+            recovery.consider(w, submit=begin)
         if w.player and not w.people[w.player].alive:
             break
         _situation(w)

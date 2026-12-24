@@ -315,6 +315,7 @@ def settle(
         sheltered=p.clothing.sheltered,
         clothing=p.clothing.condition,
         cold_hours=p.clothing.fatigue,
+        rest=p.recovery.model_copy(),
         cared_hours=p.care_hours if p.care_day == w.day - 1 else 0,
         eaten=eaten,
         drink_required=1,

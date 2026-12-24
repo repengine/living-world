@@ -40,6 +40,12 @@ def test_acquisition_costs_an_extra_trip_before_anyone_else_is_reserved(tmp_path
     start = setting_out.journeys[n]
     assert not start.party and not setting_out.tasks[n].holds
     assert setting_out.tasks["Kit"].verb == "request"
+    for k, minute in [("Kit", 85), ("Effie", 86)]:
+        meeting = setting_out.people[k].deliveries[n]
+        assert meeting.at == DEPARTURE + minute * 60
+        assert meeting.site == setting_out.people[k].site and meeting.item == "food"
+        event = next(e for e in db.history("empty", viewer=k) if e.number == meeting.source)
+        assert set(event.audience) == {n, k} and start.source in event.causes
     cash = setting_out.people[n].coins
     at_stall = at(8 * 60)
     assert at_stall.tasks[n].verb == "buy" and at_stall.tasks[n].holds == {

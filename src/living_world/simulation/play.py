@@ -6,11 +6,12 @@ import re
 
 from ..domain.accounts import endow
 from ..domain.participation import Delivery, Tender
-from ..domain.presence import at_home, at_service, capable_adult, together, tool_here, walking
+from ..domain.presence import asleep, at_home, at_service, capable_adult, together, tool_here, walking
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     activities,
     appeals,
+    attendance,
     clock,
     correspondence,
     custody,
@@ -26,6 +27,7 @@ from . import (
     prices,
     production,
     provision,
+    recovery,
     relationships,
     residence,
     social,
@@ -169,6 +171,8 @@ def scene(w: World) -> str:
         return "You are beyond the region." + due + " You can return early."
     if n in w.travel:
         return f"You're on the road to {w.travel[n].destination}. You expect to arrive at {timestamp(w.travel[n].due)}."
+    if asleep(w, n):
+        return f"You are asleep until {timestamp(w.tasks[n].due)}. Cancel to wake up."
     if walking(w, n):
         trip = w.tasks[n]
         return f"You are on the way from {trip.origin} to {trip.item}. You expect to arrive at {timestamp(trip.due)}."
@@ -303,7 +307,7 @@ def _market(w: World, n: str) -> list[str]:
 
 def _deliveries(w: World, n: str) -> list[str]:
     p = w.people[n]
-    return list(p.expecting.values())
+    return [*p.expecting.values(), *attendance.announced(w, n)]
 
 
 def instruction(t: Task) -> str:
@@ -585,8 +589,11 @@ def inquiry(w: World, text: str) -> str:
         if not notices:
             raise Invalid("You cannot inspect the grain stores from here.")
         return " ".join([clock.outlook(w).get("grain", ""), *notices]).strip()
-    if "health" in lower or "hunger" in lower:
-        return f"You have missed {_deprivation(p)}. Your health is {p.health} out of 100. You have {p.labor} hours of work left today."
+    if "health" in lower or "hunger" in lower or "sleep" in lower or "fatigue" in lower:
+        return (
+            f"You have missed {_deprivation(p)}. Your health is {p.health} out of 100. You have {p.labor} hours of work left today. "
+            + recovery.describe(w, p.name)
+        )
     if "market" in lower or "price" in lower:
         if p.away or p.name in w.travel:
             raise Invalid("You cannot see the stalls.")
@@ -922,8 +929,6 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         if not 1 <= units <= 10000:
             raise Invalid("Use a positive quantity.")
         tail = (tail[: count.start()] + tail[count.end() :]).strip()
-    if mapped == "rest" and units > 24:
-        raise Invalid("Rest at most 24 hours at once.")
     if mapped == "move":
         if names.get(tail) in w.towns:
             mapped = "travel"

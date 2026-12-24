@@ -21,6 +21,7 @@ class Estimate:
     cost: int
     effort: int
     sources: tuple[int, ...]
+    meetings: tuple[tuple[str, str, str, int], ...] = ()
 
 
 def home(w: World, n: str) -> Stop:
@@ -40,6 +41,7 @@ def estimate(
     current = p.site
     path: list[str] = []
     evidence: list[int] = []
+    meetings: list[tuple[str, str, str, int]] = []
     walking = duration = hazards = work = 0
     for stop in stops:
         try:
@@ -69,7 +71,11 @@ def estimate(
         work += stop.effort
         current = directions.known(w, n, stop.destination)
         walking += way.seconds
-        duration += way.seconds + stop.seconds
+        duration += way.seconds
+        if stop.task:
+            for k in stop.recipients:
+                meetings.append((k, stop.task.item, current, w.at + duration))
+        duration += stop.seconds
         hazards += way.hazards
         path.extend(way.legs)
         evidence.extend(way.evidence)
@@ -80,6 +86,7 @@ def estimate(
         directions.burden(w, n, walking, hazards),
         work + (p.on_foot + walking) // H,
         tuple(dict.fromkeys(evidence)),
+        tuple(meetings),
     )
 
 
@@ -389,6 +396,8 @@ def embark(
         directed=directed,
         household=household,
     )
+    for k, item, site, at in quote.meetings:
+        attendance.expect(w, n, k, item, site, at, source)
     _select(w, n, source, ask, submit=submit)
     return j
 

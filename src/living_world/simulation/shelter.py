@@ -312,26 +312,27 @@ def upkeep(w: World, *, submit: Submit) -> None:
             garment.obstacle = ""
 
 
+def protected(w: World, n: str) -> bool:
+    from .making import covering
+
+    if n in w.civic.imprisoned:
+        return True
+    if not (home := at_home(w, n)):
+        return False
+    roof = w.economy.assets.get(home + " roof")
+    return not roof or bool(roof.condition or covering(w, home))
+
+
 def exposure(w: World) -> None:
     """Distinguish wear, the actual night's conditions and their effect on rest."""
     e = w.economy
-    covered = {x.installed for x in w.workshop.pieces.values() if x.installed}
     for n in w.living():
         p = w.people[n]
         if p.born_today(w.day):
             continue
         garment = p.clothing
         roof = e.assets.get(p.home + " roof")
-        home = e.homes.get(p.home)
-        sheltered = (
-            bool(
-                home
-                and at_home(w, n)
-                and (not roof or roof.condition or p.home in covered)
-                and n not in w.travel
-            )
-            or n in w.civic.imprisoned
-        )
+        sheltered = protected(w, n)
         sky = w.weather[p.town]
         before = garment.condition
         wear = 1 + int(n in w.travel or sky == "storm" or p.age < 3)

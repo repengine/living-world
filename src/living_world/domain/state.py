@@ -20,7 +20,8 @@ from .calendar import timestamp as timestamp
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
-from .participation import Attendance, Basis, Delivery, Role, Tender
+from .participation import Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
+from .recovery import Recovery, Rest
 from .resources import Batch, Consignment, Economy, Parcel, Quote, Settlement, WaterClaim
 from .ties import Identity, Society
 from .ways import Directions, Move, Party, Permission, Way
@@ -175,6 +176,7 @@ class Person(Identity):
     claim_order: int = 0
     considered: dict[str, str] = {}
     labor: int = 8
+    recovery: Recovery = Recovery()
     coins: int = 0
     arrears: int = 0
     debts: dict[str, int] = {}
@@ -183,6 +185,7 @@ class Person(Identity):
     goal: str = ""
     known_docs: list[str] = []
     readings: dict[str, str] = {}
+    deliveries: dict[str, ExpectedDelivery] = {}
     expecting: dict[int, str] = {}
     last_book: dict[str, int] = {}
     voice: str = ""
@@ -370,6 +373,7 @@ class Task(Record):
     artifact: int = 0
     pieces: list[int] = []
     equipment: list[str] = []
+    rest: Rest | None = None
     roles: dict[str, Attendance] = {}
     handoff: int = Field(default=0, ge=0)
 
@@ -387,6 +391,19 @@ class Task(Record):
             or self.obstacle
         ):
             raise Invalid("Only the clock can complete an activity after it falls due.")
+
+    def valid_rest(self, at: int, *, paused: bool = False) -> bool:
+        if self.verb != "rest":
+            return self.rest is None
+        if not self.rest or self.effort or self.roles or not 1 <= self.units <= 24:
+            return False
+        pending = self.due if paused else self.due - at
+        spent = self.elapsed if paused else self.elapsed + at - self.started
+        return (
+            spent + pending == self.units * H
+            and 0 <= self.rest.seconds <= (0 if paused else spent)
+            and (bool(self.rest.seconds) or not self.rest.healing)
+        )
 
     def engagement(self) -> Engagement:
         return Engagement(
@@ -459,6 +476,7 @@ class Stop(Record):
     seconds: int = Field(default=0, ge=0)
     effort: int = Field(default=0, ge=0)
     optional: bool = False
+    recipients: list[str] = []
 
 
 class Appointment(Record):
@@ -566,7 +584,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 55
+    version: int = 56
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -845,6 +863,7 @@ class World(Record):
                 or t.locks
                 or t.roles
                 or t.batch
+                or t.rest
                 for t in self.orders
             )
             or bool(self.tasks.keys() & self.travel.keys())
@@ -874,10 +893,15 @@ class World(Record):
                 or not 0 <= t.started <= self.at
                 or t.town != self.people[n].town
                 or not 0 < t.cause <= self.serial
+                or not t.valid_rest(self.at)
                 for n, t in self.tasks.items()
             )
             or any(
-                t.actor != n or not 0 < t.cause <= self.serial or t.due <= 0 or t.elapsed < 0
+                t.actor != n
+                or not 0 < t.cause <= self.serial
+                or t.due <= 0
+                or t.elapsed < 0
+                or not t.valid_rest(self.at, paused=True)
                 for n, t in self.suspended.items()
             )
             or any(
@@ -888,6 +912,11 @@ class World(Record):
                 or min(p.inventory.values(), default=0) < 0
                 or p.age < 0
                 or not 0 <= p.health <= 100
+                or not p.recovery.valid(self.serial)
+                or any(
+                    carrier == n or carrier not in self.people or notice.source > self.serial
+                    for carrier, notice in p.deliveries.items()
+                )
                 for n, p in self.people.items()
             )
         ):

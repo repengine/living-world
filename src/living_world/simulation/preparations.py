@@ -47,7 +47,7 @@ def depart(w: World, proposal: Task, invitation: Lodging | None = None, *, submi
     meeting = "site:" + p.site
     for k in wards:
         offer = Task(actor=n, verb="give", item="food", target=k)
-        stops.append(Stop(destination=meeting, task=offer, seconds=attendance.HANDOFF))
+        stops.append(attendance.handoff(p.site, offer))
     if invitation:
         stops.append(Stop(destination=meeting, task=proposal, seconds=H, effort=1))
     else:

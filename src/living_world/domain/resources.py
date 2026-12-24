@@ -2,9 +2,10 @@
 
 from typing import Literal
 
-from pydantic import ConfigDict
+from pydantic import ConfigDict, NonNegativeInt
 
 from ..domain import Record
+from .recovery import Recovery
 
 JAR = 3
 PANTRY = 8
@@ -345,6 +346,8 @@ class Exposure(Record):
     sheltered: bool = True
     clothing: int = 0
     cold_hours: int = 0
+    rest: Recovery | None = None
+    sleep_loss: NonNegativeInt = 0
     cared_hours: int = 0
     food_injury: int = 0
     water_injury: int = 0

@@ -34,3 +34,13 @@ class Delivery(Record):
     budget: int = Field(default=0, ge=0)
     partial: bool = False
     deadline: int = Field(default=0, ge=0)
+
+
+class ExpectedDelivery(Record):
+    """An estimate heard in person. It confers no right or obligation."""
+
+    town: str
+    site: str
+    item: str
+    at: int = Field(ge=0)
+    source: int = Field(gt=0)

@@ -13,6 +13,11 @@ if TYPE_CHECKING:
     from .state import Person, World
 
 
+def asleep(w: World, n: str) -> bool:
+    task = w.tasks.get(n)
+    return bool(task and task.rest)
+
+
 def walking(w: World, n: str) -> bool:
     # The origin remains the fallback if the walk fails. It is not the
     # walker's physical address while they are between places.

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from ..domain import DAY, Invalid, Record
-from .presence import present
+from .presence import asleep, present
 from .ways import Directions
 
 if TYPE_CHECKING:
@@ -212,7 +212,7 @@ def observed(w: World, n: str, event: int) -> bool:
 
 
 def witness(w: World, n: str, town: str, site: str = "") -> bool:
-    return present(w, n, town, site)
+    return not asleep(w, n) and present(w, n, town, site)
 
 
 def audience(

@@ -54,7 +54,7 @@ def stops(w: World, t: Task) -> list[Stop]:
     seconds = timing.MINUTES["buy"] * 60 if t.verb == "buy" else H
     return [
         Stop(destination=destination, task=first, seconds=seconds, effort=1),
-        Stop(destination="site:" + w.people[n].site, task=last, seconds=attendance.HANDOFF),
+        attendance.handoff(w.people[n].site, last),
     ]
 
 

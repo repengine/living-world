@@ -10,7 +10,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, housing, migration, play, politics, water
+from living_world.simulation import activities, clock, housing, migration, play, politics, water
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 CHILD = "Effie"
@@ -204,7 +204,6 @@ def test_real_nursing_requires_presence_at_the_end_of_the_hour() -> None:
     with pytest.raises(Invalid):
         clock.travel(w, CHILD, w.towns[1])
     patient_labor = p.labor
-    from living_world.simulation import activities
 
     with pytest.raises(Invalid, match="workspace"):
         clock.begin(w, Task(actor="Jon", verb="care", target=CHILD))
@@ -377,6 +376,12 @@ def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_fo
     road = w.model_copy(deep=True)
     accounts.consume(road, n, "food", 3)
     del road.society.lodging[n]
+    assert road.tasks[n].verb == "rest"
+    with pytest.raises(Invalid):
+        clock.travel(road, n, road.towns[1])
+    rested = road.people[n].recovery.asleep
+    activities.stop(road, n)
+    assert road.people[n].recovery.asleep == rested
     clock.travel(road, n, road.towns[1])
     for branch in [w, road]:
         clock.advance(branch, 3 * DAY)
@@ -412,7 +417,6 @@ def test_a_guardian_can_pass_held_food_after_work_but_cannot_make_a_market_run()
 
 
 def test_partial_supply_pins_the_food_payer_recipient_and_price() -> None:
-    from living_world.simulation import activities
 
     w = short()
     play.enter(w, G, "")
@@ -499,7 +503,6 @@ def test_unsupported_care_cannot_take_someone_out_of_circulation() -> None:
 
 
 def test_supervision_checks_the_duty_on_start_resume_and_delivery() -> None:
-    from living_world.simulation import activities
 
     w = opening()
     play.enter(w, G, "")
@@ -554,7 +557,6 @@ def test_a_home_can_lose_its_roof_in_the_absence_of_every_member() -> None:
 
 
 def test_a_suspended_mending_job_requires_the_same_person_and_duty() -> None:
-    from living_world.simulation import activities
 
     w = opening()
     p = w.people[G]

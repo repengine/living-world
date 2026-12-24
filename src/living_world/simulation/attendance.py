@@ -1,8 +1,8 @@
 """Occupancy and consent follow the participant's physical role in the work."""
 
-from ..domain.participation import Attendance
-from ..domain.presence import together
-from ..domain.state import Invalid, Task, World
+from ..domain.participation import Attendance, ExpectedDelivery
+from ..domain.presence import asleep, together
+from ..domain.state import Invalid, Stop, Task, World, timestamp
 
 # A hand-to-hand exchange takes this interval, including when it is the
 # final part of a longer collection. The recipient does no production.
@@ -72,8 +72,60 @@ def available(w: World, t: Task, *, inviting: bool = False) -> None:
             check(w, t, k, r, inviting=inviting)
 
 
+def handoff(site: str, offer: Task, *recipients: str) -> Stop:
+    """Bind the proposed meeting to a leg of the carrier's own plan."""
+    return Stop(
+        destination="site:" + site,
+        task=offer,
+        seconds=HANDOFF,
+        recipients=list(recipients) or [offer.target],
+    )
+
+
+def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int) -> None:
+    """Only an intended recipient present for the arrangements can plan around them."""
+    if at <= w.at or not together(w, n, k) or w.people[k].site != site:
+        return
+    if asleep(w, k):
+        return
+    p = w.people[k]
+    heard = w.emit(
+        n,
+        "expected delivery",
+        f"{k} expects {n} to bring {item} here around {timestamp(at)}.",
+        audience=[n, k],
+        counterparty=k,
+        until=at + HANDOFF,
+        causes=[source],
+    )
+    p.deliveries[n] = ExpectedDelivery(town=p.town, site=site, item=item, at=at, source=heard)
+
+
+def expected(w: World, n: str) -> dict[str, ExpectedDelivery]:
+    p = w.people[n]
+    return {
+        k: due
+        for k, due in p.deliveries.items()
+        if due.at + HANDOFF > w.at and (due.town, due.site) == (p.town, p.site)
+    }
+
+
+def announced(w: World, n: str) -> list[str]:
+    lines = []
+    for k, due in expected(w, n).items():
+        lines.append(f"You expect {k} to bring {due.item} here around {timestamp(due.at)}.")
+    return lines
+
+
 def join(w: World, t: Task) -> None:
     """A participant's own elapsed time starts at their actual engagement."""
+    for k, role in t.roles.items():
+        if role.state == "expected":
+            expect(w, t.actor, k, t.item, t.origin, t.started + role.after - t.elapsed, t.cause)
+        elif role.role == "recipient" and role.state == "present":
+            notice = w.people[k].deliveries.get(t.actor)
+            if notice and notice.item == t.item:
+                del w.people[k].deliveries[t.actor]
     for k in t.participants:
         if k in w.tasks:
             continue

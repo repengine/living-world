@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
+from ..domain.recovery import Rest
 from ..domain.resources import Batch
 from ..domain.state import H, Task, World
 from . import (
@@ -63,7 +64,7 @@ def _available(w: World, t: Task, *, inviting: bool = False) -> None:
         or (t.actor in w.tasks and not responding(w, t))
         or t.actor in w.travel
         or t.actor in w.civic.imprisoned
-        and t.verb not in {"resist", "yield", "petition"}
+        and t.verb not in {"resist", "yield", "petition", "rest"}
     ):
         raise Invalid("The actor is unavailable.")
     if t.town != p.town or t.origin != p.site:
@@ -97,7 +98,7 @@ def resume(w: World, n: str) -> Task:
 def bind(w: World, t: Task) -> int:
     if t.in_return and t.verb != "barter":
         raise Invalid("A counteroffer needs an exchange.")
-    if t.roles:
+    if t.rest is not None or t.roles:
         raise Invalid("The operation determines who can participate.")
     t.town, t.origin = w.people[t.actor].town, w.people[t.actor].site
     _available(w, t)
@@ -205,6 +206,9 @@ def _terms(w: World, t: Task) -> int:
 
         reserve_drink(w, t, starting=True)
     if t.verb == "rest":
+        if t.units > 24 or t.target or t.item:
+            raise Invalid("Choose up to 24 hours of rest for yourself.")
+        t.rest = Rest()
         return t.units * H
     if t.verb == "repair road" or t.commission:
         from .publicworks import quote

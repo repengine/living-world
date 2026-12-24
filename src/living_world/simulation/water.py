@@ -521,11 +521,7 @@ def distribute(
         if others:
             t.proof = "bring"
             steps.append(
-                Stop(
-                    destination="site:" + p.site,
-                    task=t.model_copy(update={"proof": "jar"}),
-                    seconds=attendance.HANDOFF,
-                )
+                attendance.handoff(p.site, t.model_copy(update={"proof": "jar"}), *sorted(others))
             )
         steps.append(journeys.home(w, k))
         why = journeys.consider(
