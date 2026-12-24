@@ -496,3 +496,27 @@ An agent bringing a shipment to the landing must still have both current
 signatures, the stock, capacity and authority to charge the particular
 buyer. A private shipment is an attempted sale against the purchasing
 mandate at the landing. Ordinary notice delivery entails no shipment.
+
+
+Market staff can change one line of two signed postings. A counteroffer
+identifies the goods, limit, unit price, toll and deadline. The other desk
+can authorize less or decline. Both signatures still need to hold on
+departure. The source register closes the order against departures and
+sends a dated statement, including zero released. Bookkeeping does not
+take a worker's shift. An unanswered letter is not a refusal. A late
+statement can prompt a fresh decision to seek a replacement. That visit
+still requires someone to reach the books, set aside funds, find space
+and load the goods. A commercial mandate covers its ordinary purchases.
+A reply alone cannot start unrelated business.
+
+An input counts as a possible substitute when the same material
+conversion used in production could meet a local shortage that existing
+stock cannot. Officers use their own water evidence. A possible batch
+predicts neither a worker's decision nor the actual yield. The regular
+outside catalogue, price rule, local reserves and courier route remain
+bounded. The settlement statement reports dispatch only.
+
+The browser shows the observer's own completed operations at the
+current instant within the last journal page even if a new errand has
+started. Five suggestions appear initially. Additional suggestions use
+a disclosure control. Free text remains available.

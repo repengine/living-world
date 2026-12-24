@@ -2454,3 +2454,61 @@ before leaving the shop.
   The clock and replay comparison and 78 other checks passed. Opening
   terms are starting circumstances. These checks do not demonstrate
   voluntary bargaining or a family eating a substitute.
+
+
+### Phase 4 · Agreed terms, a missing input and a second source
+
+Offline policy, seed 42, two founding settlements. No paid or local
+inference. The examples test a particular trading arrangement. The
+charter, route and price conventions are initial conditions.
+
+- aae6b46, world 91. A resident merchant could propose four parts at
+  three each without spending the buyer's money. A second comparison
+  authorized five of eight, spent 15 after loading, and rejected a
+  change of signer, terms or authority. A scripted reply establishes
+  the mechanism. The 157 focused checks included 17 on the registers.
+- 0a51c97, world 92. Start at midnight on elapsed day 272 with a
+  standing crop, scarce alternatives, the outside route closed and
+  612 flour at the other market. A one-day interruption lost four
+  strips. With the same demand and independently chosen counteroffer
+  Odo asked two per unit. Mira accepted 36 where a batch could make
+  needed food. With an intact 1,680-grain harvest or no pans she
+  declined. The paid 72 followed an hour of loading. A player with two
+  parts found no room on this road, but could ship on the branch with
+  the unusable kitchen. After delivery, 36 flour and actual fuel yielded
+  108 portions. Ruan bought and ate three. Prior harm persisted.
+  The next settlement recorded zero versus 82 missed portions among
+  those then in Greyhaven. This is one day's access, with no finding
+  about people who left, future winter survival or net benefit.
+- The second example reverses the markets. Without local timber,
+  scrap or cooking vessels, a fuel offer opened an opportunity to smelt
+  ore. Without ore the buyer declined. With more starting food Hal
+  worked four hours and produced six parts. With less he chose to
+  gather instead despite the delivery. The original 224 checks and
+  both transfer cases passed.
+- 15038bc. The full browser check on 47420bb had failed when a visitor
+  lacked the strength for the intended shift. Further inspection found
+  missing cookware, an absent interlocutor, an immediate errand hiding
+  the outcome and five other suggestions hiding a feasible trial.
+  Both automated journeys used supplies, time to rest and actual
+  availability. They verified a productive visiting shift, meals in
+  both places, the original interruption sequence, replies and replay.
+  Kestrel took 158 turns, Bess 151. Fifteen HTTP checks passed. These
+  are directed browser controls, with blocked attempts and unmet needs,
+  not human evaluation or a seasonal return. The full CI run on this
+  revision exposed another failure in the matched 33-day comparison.
+  The earlier pass at a40564a remains historical.
+- c475c60, world 93. The register previously gave a requester no news
+  of partial or failed dispatch. Opening supplier stocks of 540, 600
+  and 612 led to the same agreement for up to 36. The changed local
+  reserve allowed zero, 34 and 36 at departure. With the road closed
+  after the sale, no closing account reached the buyer until elapsed
+  day 282. With the outside route then open and grain unavailable the
+  three replacements were 36, two and zero. The restored state and
+  events after receipt matched. A first implementation let replacing two
+  displace a regular larger request. The combined order used the 72
+  available places on the ordinary trading day. A toll change stopped
+  a sale without transmitting the seller's private reasoning. A letter
+  arriving during rest waited for the seller. All 232 focused checks,
+  strict typing and 38 compliance cases passed. Keep the blockade
+  question and Phase 4 open.

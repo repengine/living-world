@@ -184,3 +184,12 @@ records net production at the point of receipt. [Tenders](../src/living_world/si
 owns the signed register, delivery of dated copies and the active term.
 [Shipping](../src/living_world/simulation/shipping.py) binds accepted
 consignments to the signatures and consumes the remaining offer on dispatch.
+
+
+[Recipes](../src/living_world/simulation/recipes.py) computes conversions
+for production and the merchant's assessment. [Bargaining](../src/living_world/simulation/bargaining.py)
+owns personal judgments at the desk. [Bargains](../src/living_world/simulation/bargains.py)
+validates proposals, answers and the remaining authority on a line.
+Tenders returns the dispatch account on the same courier service.
+[Commerce](../src/living_world/simulation/commerce.py) schedules reviews
+and visits. A price declaration does not release goods.
