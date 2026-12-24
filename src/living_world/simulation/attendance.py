@@ -209,7 +209,7 @@ def join(w: World, t: Task) -> None:
                 w,
                 t.actor,
                 k,
-                t.item,
+                t.handoff_item,
                 t.origin,
                 t.started + role.after - t.elapsed,
                 t.cause,
@@ -217,7 +217,7 @@ def join(w: World, t: Task) -> None:
             )
         elif role.role == "recipient" and role.state == "present":
             notice = w.people[k].deliveries.get(t.actor)
-            if notice and notice.item == t.item:
+            if notice and notice.item == t.handoff_item:
                 del w.people[k].deliveries[t.actor]
     for k in t.participants:
         if k in w.tasks:

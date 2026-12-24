@@ -532,6 +532,19 @@ class Task(Record):
         return self.effort if n == self.actor or self.roles[n].role == "worker" else 0
 
     @property
+    def handoff_item(self) -> str:
+        """Recipients expect the result of the operation, independent of its method."""
+        if self.verb == "prepare":
+            return "food"
+        if self.verb == "salvage":
+            return self.target
+        if self.verb in {"carry", "fetch"}:
+            return "water"
+        if self.verb == "repay":
+            return "coins"
+        return self.item
+
+    @property
     def walking(self) -> bool:
         return self.verb == "move" or self.verb == "attend" and self.attending == "move"
 
@@ -759,7 +772,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 78
+    version: int = 79
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

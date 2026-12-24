@@ -647,3 +647,57 @@ def test_absence_leaves_the_previous_report_intact_when_a_new_meal_is_due() -> N
     assert old == snapshot and w.economy.exposures[CHILD].eaten == 3
     assert not any(e.kind == "dependent meal" and old.source in e.causes for e in w.events)
     w.check()
+
+
+@pytest.mark.parametrize("others", [True, False])
+def test_a_covered_meal_frees_its_carer_for_paid_work_and_an_evening_purchase(others: bool) -> None:
+    cases = []
+    for covered in (False, True):
+        w = short(poor=True)
+        p = w.people[G]
+        p.labor = 4
+        if not others:
+            for k, q in w.people.items():
+                if k not in {G, CHILD} and q.home == p.home:
+                    q.away = True
+        if covered:
+            accounts.transfer(w, "outside", CHILD, "food", 3)
+        assert not w.player and not p.coins
+        clock.advance(w, 4 * H)
+        if not covered:
+            assert w.care_plans[CHILD].choice == "work for food"
+            assert w.tasks[G].item == "packing" and w.tasks[G].due == 6 * H
+            promised = w.people[CHILD].deliveries[G]
+            assert promised.item == "food" and promised.at == 6 * H - 60
+            assert not accounts.available(w, CHILD, "food") and not w.care_plans[CHILD].delivered
+        clock.advance(w, 6 * H)
+        assert G not in w.people[CHILD].deliveries and accounts.available(w, CHILD, "food") == 3
+        if covered:
+            assert w.tasks[G].verb == "work" and w.tasks[G].item == "till"
+        else:
+            assert p.labor == 2 and w.care_plans[CHILD].delivered == 3
+        clock.advance(w, 19 * H - 1)
+        assert p.coins == (3 if covered else 0)
+        wages = [e for e in w.events if e.actor == G and e.kind == "wage"]
+        assert len(wages) == int(covered)
+        clock.advance(w, 19 * H)
+        if covered:
+            purchase = w.tasks[G]
+            assert purchase.verb == "provision" and purchase.quote and purchase.quote.payer == G
+            assert purchase.quote.amount == 3 and p.coins == 0
+        clock.advance(w, 20 * H)
+        assert accounts.available(w, G, "food") == (3 if covered else 0)
+        clock.advance(w, DAY)
+        assert w.economy.exposures[CHILD].eaten == 3
+        x = w.economy.exposures[G]
+        assert x.access and x.access.market
+        assert x.access.market.funds == x.access.purchased == (3 if covered else 0)
+        w.check()
+        cases.append(x)
+    unpaid, paid = cases
+    assert paid.eaten == 3 and not paid.missed
+    assert unpaid.access
+    if others:
+        assert unpaid.eaten == unpaid.access.donated == 3
+    else:
+        assert not unpaid.eaten and unpaid.missed == 3
