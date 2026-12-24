@@ -41,6 +41,31 @@ def related(w: World, x: str, y: str) -> bool:
 
 def _valid_mail(w: World, m: Notice) -> bool:
     """Check the address, original deadline and chain of sealed forwarding legs."""
+    if m.reply_to or m.answers:
+        if m.kind != "letter" or not 0 < m.answers < m.reply_to < m.source:
+            return False
+        writer = w.people.get(m.subject)
+        if not writer:
+            return False
+        retained = writer.received(m.recipient, m.reply_to)
+        if retained and retained.posting != m.answers:
+            return False
+        question = w.current_event(m.reply_to)
+        if question and (
+            question.actor != m.subject
+            or question.kind != "letter received"
+            or question.counterparty != m.recipient
+            or m.answers not in question.causes
+        ):
+            return False
+        reply = w.current_event(m.source)
+        if reply and (
+            reply.actor != m.subject
+            or reply.counterparty != m.recipient
+            or reply.kind != "letter sent"
+            or m.reply_to not in reply.causes
+        ):
+            return False
     if m.account:
         sender = w.people.get(m.subject)
         if (

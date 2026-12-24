@@ -9,7 +9,7 @@ from pydantic import Field
 from ..domain import Record
 from .claims import Dispatch
 from .claims import bounded as bounded
-from .experience import History
+from .experience import Letter
 from .knowledge import Memory
 from .knowledge import remember as remember
 from .resources import RoomOffer
@@ -67,7 +67,7 @@ class Mentorship(Record):
 
 
 class Identity(Memory):
-    mailbox: list[History] = []
+    mailbox: list[Letter] = []
     awaiting: dict[str, int] = {}
     addresses: dict[str, str] = {}
     host_directory: dict[str, str] = {}
@@ -84,6 +84,11 @@ class Identity(Memory):
     raised_by: list[str] = []
     children: list[str] = []
     unannounced: list[str] = []
+
+    def received(self, other: str, number: int) -> Letter | None:
+        return next(
+            (m for m in self.mailbox if m.posting and m.event == number and m.other == other), None
+        )
 
     @property
     def known_children(self) -> list[str]:
@@ -265,6 +270,7 @@ class Notice(Record):
     address: str = ""
     expires: int = 0
     reply_to: int = 0
+    answers: int = 0
     account: Dispatch | None = None
     shipment: int = 0
     pickup: Pickup | None = None

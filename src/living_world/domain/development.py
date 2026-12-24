@@ -250,7 +250,7 @@ def progress(
     a = p.development.aims.get(interest)
     if n == w.player or not a or subject != a.subject or event <= max(a.origin, a.latest):
         return
-    if not (e := w.current_event(event)):
+    if not (e := w.current_event(event)) or e.at != w.at:
         raise Invalid("Use a current performance record.")
     if n not in e.audience:
         raise Invalid("No evidence of personal performance.")
@@ -265,7 +265,8 @@ def progress(
     if interest == "solvency" and (
         e.kind != "repayment"
         or e.actor != n
-        or subject not in e.audience
+        or e.counterparty != subject
+        or not {n, subject}.issubset(e.met)
         or e.changes.get("debt") != -amount
     ):
         raise Invalid("Only repayment reduces a personal debt.")
@@ -287,18 +288,14 @@ def progress(
         or amount != p.coins
     ):
         raise Invalid("Savings require received income.")
-    if interest == "companionship" and (
-        amount != 1
-        or (e.kind == "letter received" and e.counterparty != subject)
-        or (
-            e.kind != "letter received"
-            and (
-                subject not in e.audience
-                or e.kind not in {"visit", "gather", "conversation", "shared pastime"}
-            )
-        )
-    ):
-        raise Invalid("An invitation alone does not establish a meeting.")
+    if interest == "companionship":
+        letter = p.received(subject, event)
+        if letter and letter.answers and letter.answers not in a.attempt_sources:
+            return
+        exchange = letter and letter.answers and letter.answers in e.causes
+        meeting = e.kind in {"visit", "gather"} and {n, subject}.issubset(e.met)
+        if amount != 1 or not (exchange or meeting):
+            raise Invalid("The aim needs shared attendance or a reply to my letter.")
     a.latest = event
     a.receipts = [*a.receipts, event][-16:]
     a.obstacle = ""

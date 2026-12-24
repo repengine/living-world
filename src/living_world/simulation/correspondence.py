@@ -6,6 +6,7 @@ import re
 
 from ..domain import Invalid, development
 from ..domain.claims import Evidence, learn
+from ..domain.experience import Letter
 from ..domain.knowledge import remember
 from ..domain.perception import Signal
 from ..domain.presence import asleep, walking
@@ -21,7 +22,7 @@ def parse_letter(w: World, text: str, listener: str) -> Task | None:
         verb = "intercept"
         body = ""
     elif match := re.fullmatch(
-        r"(?:write(?: (?:a )?letter)?|(?:send (?:a )?)?letter)(?: to)?\s+([^,:]+?)\s*[,:]\s*(.+)",
+        r"(?:reply|write(?: (?:a )?letter)?|(?:send (?:a )?)?letter)(?: to)?\s+([^,:]+?)\s*[,:]\s*(.+)",
         text.strip(),
         re.I | re.S,
     ):
@@ -35,10 +36,17 @@ def parse_letter(w: World, text: str, listener: str) -> Task | None:
         raise Invalid("Name one intended recipient.")
     if len(body) > 500 or verb == "write" and not body:
         raise Invalid("Use one message of at most 500 characters.")
-    return Task(actor=w.player, verb=verb, item=body, target=who)
+    question = 0
+    if text.split(maxsplit=1)[0].casefold() == "reply":
+        question = w.people[w.player].awaiting.get(who, 0)
+        if not question:
+            raise Invalid("There is no unanswered letter from that person.")
+    return Task(actor=w.player, verb=verb, item=body, target=who, agreement=question)
 
 
-def _file(w: World, n: str, other: str, event: int, kind: str, text: str) -> None:
+def _file(
+    w: World, n: str, other: str, event: int, kind: str, text: str, *, received: Notice | None = None
+) -> None:
     p = w.people[n]
     entry = remember(
         w,
@@ -50,7 +58,13 @@ def _file(w: World, n: str, other: str, event: int, kind: str, text: str) -> Non
         source=other if kind == "letter received" else n,
         weight=3,
     )
-    p.mailbox = [*p.mailbox, entry][-24:]
+    letter = Letter(
+        **entry.model_dump(),
+        posting=received.source if received else 0,
+        answers=received.answers if received else 0,
+    )
+    letter.check(w, n)
+    p.mailbox = [*p.mailbox, letter][-24:]
 
 
 def desk(w: World, t: Task, *, starting: bool = False) -> None:
@@ -78,11 +92,7 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
     elif t.assertion:
         raise Invalid("No source for a written report.")
     if t.agreement and (
-        p.awaiting.get(k) != t.agreement
-        if starting
-        else not any(
-            m.event == t.agreement and m.other == k and m.kind == "letter received" for m in p.mailbox
-        )
+        not p.received(k, t.agreement) or starting and p.awaiting.get(k) != t.agreement
     ):
         raise Invalid("This message has already had a reply.")
 
@@ -91,6 +101,7 @@ def post(w: World, t: Task) -> None:
     n, k = t.actor, t.target
     p = w.people[n]
     account = testimony.reference(w, t) if t.citation else None
+    question = p.received(k, t.agreement) if t.agreement else None
     destination = t.proof
     postage.pay(w, n)
     p.labor -= 1
@@ -125,6 +136,7 @@ def post(w: World, t: Task) -> None:
             kind="letter",
             text=t.item,
             reply_to=t.agreement,
+            answers=question.posting if question else 0,
             account=packet,
         )
     )
@@ -197,7 +209,7 @@ def intercept(w: World, t: Task) -> None:
 
 
 def _read(w: World, n: str, m: Notice, event: int, kind: str, text: str) -> None:
-    _file(w, n, m.subject, event, kind, text)
+    _file(w, n, m.subject, event, kind, text, received=m if kind == "letter received" else None)
     if m.account:
         testimony.receive(w, m.subject, n, m.account, event, sent=m.source, posted=m.posted)
 
@@ -285,7 +297,7 @@ def deliver(w: World) -> None:
                 "letter received",
                 text,
                 channel="letter",
-                causes=m.evidence(),
+                causes=[*m.evidence(), m.answers],
                 urgent=True,
                 counterparty=m.subject,
             )
@@ -306,7 +318,7 @@ def deliver(w: World) -> None:
                     confidence=50,
                 ),
             )
-            if m.reply_to:
+            if m.answers:
                 development.progress(w, k, "companionship", m.subject, event, 1, "A reply reached me.")
             if not m.reply_to and not m.account:
                 p.awaiting[m.subject] = event

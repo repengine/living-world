@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from . import Invalid, Record
@@ -75,7 +76,13 @@ class Memory(Understanding):
             prior.check(w, n, prior.episode.other)
         for index, entry in person.record.items():
             entry.check(w, n, index)
-        for group in (self.memories, self.milestones, person.mailbox, *self.episodes.values()):
+        groups: tuple[Sequence[History], ...] = (
+            self.memories,
+            self.milestones,
+            person.mailbox,
+            *self.episodes.values(),
+        )
+        for group in groups:
             if len({m.event for m in group}) != len(group):
                 raise Invalid("A repeated reference cannot create an experience.")
             for m in group:

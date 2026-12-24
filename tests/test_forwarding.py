@@ -236,4 +236,5 @@ def test_another_question_arriving_during_writing_is_not_answered_retroactively(
     assert old.event == first and p.awaiting["Alys"] == new.event
     [reply] = [m for m in w.society.notices if m.kind == "letter"]
     assert reply.source == sent.event and reply.reply_to == first
+    assert reply.answers == old.posting and reply.answers != new.posting
     w.check()

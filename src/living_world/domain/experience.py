@@ -99,6 +99,40 @@ class History(Record):
                 raise Invalid("A memory cannot replace its observation.")
 
 
+class Letter(History):
+    """Keep the envelope apart from the recipient's interpretation of its words."""
+
+    posting: int = 0
+    answers: int = 0
+
+    def check(self, w: World, n: str) -> None:
+        super().check(w, n)
+        if self.occurrence != "letter received":
+            if self.posting or self.answers:
+                raise Invalid("Only a delivered letter can carry a reply.")
+            return
+        arrival = w.current_event(self.event)
+        if (
+            not 0 <= self.answers < self.posting < self.event
+            or arrival
+            and (
+                arrival.actor != n
+                or arrival.counterparty != self.other
+                or self.posting not in arrival.causes
+                or self.answers
+                and self.answers not in arrival.causes
+            )
+        ):
+            raise Invalid("The envelope must match the delivery.")
+        for number, writer, reader in [(self.posting, self.other, n), (self.answers, n, self.other)]:
+            if (
+                number
+                and (sent := w.current_event(number))
+                and (sent.kind != "letter sent" or sent.actor != writer or sent.counterparty != reader)
+            ):
+                raise Invalid("The original posting was between different correspondents.")
+
+
 def current(w: World, n: str, event: int) -> Event:
     """The perspective available to someone interpreting a new experience."""
     occurrence = w.current_event(event)

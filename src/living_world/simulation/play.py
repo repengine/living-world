@@ -424,7 +424,15 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Market notices": _market(w, n),
         "Shifts requested": livelihoods.postings(w, n),
         "Expected deliveries": _deliveries(w, n),
-        "Letters": [f"{timestamp(m.at)} · {m.text}" for m in p.mailbox],
+        "Letters": [
+            f"{timestamp(m.at)} · {m.text}"
+            + (
+                f" · Use ‘reply to {m.other}, your message’ to answer this letter."
+                if p.awaiting.get(m.other) == m.event
+                else ""
+            )
+            for m in p.mailbox
+        ],
         "Trades I know about": [
             *(f"At home I knew {k} for {skill}." for k, skill in p.household_trades.items()),
             *(
