@@ -27,7 +27,12 @@ def walking(w: World, n: str) -> bool:
 
 def can_address(w: World, n: str, k: str) -> bool:
     """A nearby listener can hear an approach without promising to engage."""
-    return together(w, n, k) and not asleep(w, n) and not asleep(w, k) and k not in w.civic.imprisoned
+    return (
+        n != k
+        and witness(w, n)
+        and witness(w, k, w.people[n].town, w.people[n].site)
+        and k not in w.civic.imprisoned
+    )
 
 
 def can_answer(w: World, a: Appeal, n: str) -> bool:
@@ -55,6 +60,12 @@ def present(w: World, n: str, town: str, site: str = "") -> bool:
     return in_town(w, n, town) and not walking(w, n) and (not site or w.people[n].site == site)
 
 
+def witness(w: World, n: str, town: str = "", site: str = "") -> bool:
+    """Being at a place is necessary but insufficient for inspecting it or responding."""
+    p = w.people.get(n)
+    return bool(p and present(w, n, town or p.town, site) and not asleep(w, n))
+
+
 def capable_adult(w: World, town: str, n: str) -> bool:
     p = w.people.get(n)
     return bool(
@@ -69,7 +80,7 @@ def together(w: World, n: str, k: str) -> bool:
 
 def tool_here(w: World, n: str, asset: Asset) -> bool:
     """A right to equipment is independent of being able to handle it."""
-    if not asset.original or asset.tool == "roof" or asset.depot:
+    if not witness(w, n) or not asset.original or asset.tool == "roof" or asset.depot:
         return False
     if asset.site:
         return present(w, n, asset.town, asset.site)
@@ -80,7 +91,7 @@ def at_service(w: World, n: str, service: str) -> bool:
     """Use a named service point in the current settlement, never a nominal home town."""
     p = w.people[n]
     site = w.services.get(p.town, {}).get(service)
-    return bool(site and present(w, n, p.town, site))
+    return bool(site and witness(w, n, p.town, site))
 
 
 def at_home(w: World, n: str) -> str:

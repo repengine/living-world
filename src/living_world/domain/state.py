@@ -691,7 +691,7 @@ class Appointment(Record):
 Need = Literal["drink", "food"]
 
 
-ReviewTopic = Need | Literal["household", "care", "trade", "appeal"]
+ReviewTopic = Need | Literal["household", "care", "trade", "appeal", "departures"]
 
 
 class Revisit(Record):
@@ -832,7 +832,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 107
+    version: int = 108
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

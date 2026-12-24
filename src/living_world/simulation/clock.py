@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain.presence import asleep, at_service, present
+from ..domain.presence import at_service, present, witness
 from ..domain.state import DAY, Crossing, H, Invalid, Stop, Task, World, draw
 from ..domain.ways import Party
 from . import (
@@ -560,11 +560,9 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
 def outlook(w: World) -> dict[str, str]:
     """What can be seen now. Exclude private stores, absent officials' plans and distant stock."""
     n = w.player
-    if not n or n in w.travel:
+    if not witness(w, n):
         return {}
     p = w.people[n]
-    if not p.alive or p.away:
-        return {}
     t = p.town
     e = w.economy
     stores = e.stock[t + " market"]
@@ -599,7 +597,7 @@ def outlook(w: World) -> dict[str, str]:
 
 
 def _situation(w: World) -> None:
-    if not w.player or asleep(w, w.player) or not present(w, w.player, w.people[w.player].town):
+    if not witness(w, w.player):
         return
     t = w.people[w.player].town
     current = outlook(w)

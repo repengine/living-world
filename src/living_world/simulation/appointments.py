@@ -1,6 +1,6 @@
 """Personal reviews triggered by arrival, a missed round or an appointment."""
 
-from ..domain.presence import at_service, can_work, present
+from ..domain.presence import at_service, can_work, present, witness
 from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
 from . import (
     access,
@@ -124,7 +124,12 @@ def setback(w: World, n: str, last: Stop, source: int, *, submit: Submit) -> Non
 
 
 def plan_ahead(w: World) -> None:
-    """After going short, consider leaving in time for a regular collection."""
+    """Open the new day's collection rounds to those who went short."""
+    _rounds(w)
+
+
+def _rounds(w: World, later: Revisit | None = None) -> None:
+    """At a review only the remaining rounds and the person's own sightings matter."""
     e = w.economy
     schedules: tuple[tuple[Need, dict[str, int], str, tuple[int, ...]], ...] = (
         ("drink", e.dehydrated, "water", timing.DRINKS),
@@ -132,13 +137,16 @@ def plan_ahead(w: World) -> None:
     )
     for topic, alerts, destination, rounds in schedules:
         for n, alert in alerts.items():
+            if later and later.person != n:
+                continue
             p = w.people[n]
+            if not w.manages_needs(n) or p.age < 12 or n in w.civic.imprisoned:
+                continue
+            if not witness(w, n):
+                visits.defer(w, n, "departures")
+                continue
             if (
-                not w.manages_needs(n)
-                or p.age < 12
-                or not present(w, n, p.town)
-                or n in w.civic.imprisoned
-                or at_service(w, n, destination)
+                at_service(w, n, destination)
                 or not needs.need_to_travel(w, n, topic)
                 or any(q.person == n and q.topic == topic for q in w.revisit)
             ):
@@ -158,7 +166,7 @@ def plan_ahead(w: World) -> None:
                     f"{n} wants to arrive in time for the next {topic} collection.",
                     audience=[n],
                     until=due,
-                    causes=[alert, *route.evidence],
+                    causes=[alert, *route.evidence, later.source if later else 0],
                     changes={"walk": route.seconds, "arrival": by},
                 )
                 w.revisit.append(
@@ -178,7 +186,10 @@ def approach(w: World, q: Revisit, *, submit: Submit) -> None:
     n = q.actor
     meeting = q.appointment
     assert meeting and (q.topic == "drink" or q.topic == "food")
-    if not present(w, n, meeting.town) or not w.manages_needs(n):
+    if not witness(w, n) and n in w.tasks and w.manages_needs(n):
+        visits.defer(w, n, "departures")
+        return
+    if not witness(w, n, meeting.town) or not w.manages_needs(n):
         why = "no longer available"
     elif at_service(w, n, meeting.destination):
         why = "already there"
@@ -228,6 +239,9 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             q.due = w.tasks[k].due
             continue
         w.revisit.remove(q)
+        if q.topic == "departures":
+            _rounds(w, q)
+            continue
         if q.topic == "appeal":
             from . import outreach
 

@@ -1,6 +1,6 @@
 """Seeking an opportunity and choosing among the offers actually seen are different decisions."""
 
-from ..domain.presence import at_service
+from ..domain.presence import at_service, witness
 from ..domain.state import DAY, H, Invalid, ReviewTopic, Revisit, Stop, Task, World
 from . import attendance, itineraries, journeys, needs, production, timing
 from .carriage import RETURN, work_stops
@@ -81,7 +81,7 @@ def defer(w: World, person: str, topic: ReviewTopic, *, occupied: str = "") -> N
         f"{actor} is occupied and must reconsider {topic} for {person} later.",
         causes=[t.cause],
         until=t.due,
-        audience=[] if topic == "care" else [actor],
+        audience=[] if topic == "care" or not witness(w, actor) else [actor],
     )
     w.revisit.append(Revisit(actor=actor, person=person, topic=topic, source=source, due=t.due))
 

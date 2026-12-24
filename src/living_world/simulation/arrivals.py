@@ -2,7 +2,7 @@
 
 from ..domain import lots
 from ..domain.accounts import increase
-from ..domain.perception import witness
+from ..domain.presence import witness
 from ..domain.resources import Cargo
 from ..domain.state import DAY, World
 from ..domain.ties import Notice, Pickup

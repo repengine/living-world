@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 
 from ..domain.accounts import unclaimed
-from ..domain.presence import present
+from ..domain.presence import present, witness
 from ..domain.state import DAY, Invalid, World
 from ..domain.ways import Directions, RoomReport, SupplyReport
 from . import accommodation, geography, prices, sources, ways
@@ -36,7 +36,7 @@ def visible(w: World, n: str) -> dict[str, str]:
     """Listed sites and what can actually be seen. No remote occupants, tools or stocks."""
     p = w.people[n]
     town, site = p.town, p.site
-    if not present(w, n, town):
+    if not witness(w, n, town):
         return {}
     network = w.ways[town]
     posted = network[site].directory
@@ -76,6 +76,9 @@ def learn(w: World, n: str, *, encounter: str = "") -> Directions:
 
 def preview(w: World, n: str) -> Directions:
     """Show a possible route from visible signs without publishing an observation."""
+    if not witness(w, n):
+        old = w.people[n].directions.get(w.people[n].town)
+        return old.model_copy(deep=True) if old else Directions()
     return _read(w, n, encounter="", remember=False)
 
 
@@ -110,7 +113,7 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     """Read a public directory or local signposts. Seeing a change supersedes the previous report."""
     p = w.people[n]
     town, site = p.town, p.site
-    if not present(w, n, town):
+    if not witness(w, n, town):
         raise Inaccessible("You cannot check the local paths from here.")
     chart = p.directions.get(town) or Directions()
     if not remember:
@@ -193,7 +196,7 @@ def inspect(w: World, n: str, source: int) -> int:
     p = w.people[n]
     town = p.town
     chart = p.directions.get(town)
-    if not chart or not present(w, n, town):
+    if not chart or not witness(w, n, town):
         return source
     amounts = {
         key: unclaimed(w, town, key)
@@ -260,7 +263,7 @@ def observe(w: World, n: str, source: int) -> int:
 def latest(w: World, n: str, resource: str) -> SupplyReport | None:
     """Read a source here or use a dated observation of the source the person knows."""
     town = w.people[n].town
-    if present(w, n, town, geography.address(w, town, "source:" + resource)):
+    if witness(w, n, town, geography.address(w, town, "source:" + resource)):
         observe(w, n, 0)
     return report(w, n, resource)
 
@@ -280,7 +283,7 @@ def expected(w: World, n: str, resource: str, evidence: set[int] | None = None) 
     p = w.people[n]
     town = p.town
     key = "source:" + resource
-    if present(w, n, town, geography.address(w, town, key)):
+    if witness(w, n, town, geography.address(w, town, key)):
         return unclaimed(w, town, resource)
     pool = w.economy.land[town].resources[resource]
     if not (last := report(w, n, resource)):
@@ -441,7 +444,7 @@ def stalls(w: World, n: str, purpose: str) -> str:
 
 def known_sites(w: World, n: str) -> list[str]:
     p = w.people[n]
-    if not present(w, n, p.town):
+    if not witness(w, n, p.town):
         return []
     chart = p.directions.get(p.town)
     sites = set(chart.paths) if chart else set()
@@ -475,7 +478,7 @@ def signs(w: World, n: str) -> list[str]:
 
 def describe(w: World, n: str) -> list[str]:
     p = w.people[n]
-    if not present(w, n, p.town):
+    if not witness(w, n, p.town):
         return []
 
     notes = signs(w, n)

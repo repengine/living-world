@@ -1,7 +1,7 @@
 """Physical access to shared supplies, protected meals and competing claims."""
 
 from ..domain.accounts import available, cash, increase, possessed, transfer
-from ..domain.presence import asleep, at_home, can_work, present
+from ..domain.presence import at_home, can_work, witness
 from ..domain.state import DAY, Invalid, World
 from . import custody
 
@@ -14,7 +14,7 @@ def members(w: World, home: str) -> list[str]:
 def table(w: World, n: str) -> str:
     """Membership conveys access to common goods here, never the goods of a housemate."""
     label = at_home(w, n)
-    if not label or n in w.civic.imprisoned or not w.economy.homes[label].pooled:
+    if not label or not witness(w, n) or n in w.civic.imprisoned or not w.economy.homes[label].pooled:
         return ""
     return label
 
@@ -93,7 +93,7 @@ def pantry_food(w: World, n: str) -> int | None:
 
 
 def rent_fund(w: World, n: str) -> str:
-    if at_home(w, n) and n not in w.civic.imprisoned and not table(w, n):
+    if witness(w, n) and at_home(w, n) and n not in w.civic.imprisoned and not table(w, n):
         return destination(w, n, "coins")
     return ""
 
@@ -176,11 +176,7 @@ def rents(w: World) -> None:
             f"{label} paid {paid} of {h.rent} rent.",
             town=h.town,
             site=h.site,
-            audience=[
-                k
-                for k in (n, owner)
-                if k in w.people and present(w, k, h.town, h.site) and not asleep(w, k)
-            ],
+            audience=[k for k in (n, owner) if witness(w, k, h.town, h.site)],
             changes={"paid": paid, "unpaid": due},
         )
         if due and owner in w.people:

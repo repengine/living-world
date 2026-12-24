@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from . import Invalid, Record
-from .presence import asleep, present
+from .presence import witness
 
 if TYPE_CHECKING:
     from .state import Event, World
@@ -47,10 +47,6 @@ class Observation(Record):
     actor: str = ""
     text: str
     viewers: list[str]
-
-
-def witness(w: World, n: str, town: str, site: str = "") -> bool:
-    return not asleep(w, n) and present(w, n, town, site)
 
 
 def audience(

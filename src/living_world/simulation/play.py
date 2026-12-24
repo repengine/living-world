@@ -17,6 +17,7 @@ from ..domain.presence import (
     together,
     tool_here,
     walking,
+    witness,
 )
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
@@ -165,7 +166,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
 
 def nearby(w: World) -> list[str]:
     n = w.player
-    return [k for k in w.living() if together(w, n, k)] if n else []
+    return [k for k in w.living() if together(w, n, k)] if witness(w, n) else []
 
 
 def listeners(w: World) -> list[str]:
@@ -738,7 +739,7 @@ def inquiry(w: World, text: str) -> str:
         return stays.notices(w, p.name)
     if "roof" in lower or "shelter" in lower:
         roof = w.economy.assets.get(p.home + " roof")
-        if not roof or not at_home(w, p.name):
+        if not roof or not witness(w, p.name) or not at_home(w, p.name):
             return "You cannot inspect your roof here."
         return f"The roof at {p.home} is at {roof.condition}/{roof.original}. To repair it use ‘repair roof’ with one board or two wood."
     if "tool" in lower:

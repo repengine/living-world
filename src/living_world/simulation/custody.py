@@ -10,8 +10,7 @@ from ..domain.accounts import (
     possessed,
     transfer,
 )
-from ..domain.perception import witness
-from ..domain.presence import at_service, present
+from ..domain.presence import at_service, witness
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit, Pickup
 from . import transport
@@ -38,7 +37,7 @@ def deposit(w: World, town: str, owner: str, source: int, site: str, *, held: bo
 def rent_account(w: World, town: str, actor: str, owner: str, *, premises: str = "") -> str:
     """At harvest the owner can be there. A standing charge stays at the premises."""
     site = premises or w.people[actor].site
-    if not premises and owner not in w.civic.imprisoned and present(w, owner, town, site):
+    if not premises and owner not in w.civic.imprisoned and witness(w, owner, town, site):
         return owner
     for name, store in w.society.deposits.items():
         if store.owner == owner and store.town == town and store.site == site:
@@ -93,7 +92,7 @@ def awaiting(w: World, town: str, item: str) -> int:
 
 
 def accessible(w: World, n: str, d: Deposit) -> bool:
-    return n not in w.civic.imprisoned and present(w, n, d.town, d.site) and claimant(w, d) == n
+    return n not in w.civic.imprisoned and witness(w, n, d.town, d.site) and claimant(w, d) == n
 
 
 def ready(w: World, n: str, source: int = 0) -> str:

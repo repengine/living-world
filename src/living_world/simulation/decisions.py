@@ -12,7 +12,7 @@ from ..domain import DAY, Record, content_digest
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
-from ..domain.presence import at_home
+from ..domain.presence import at_home, can_address, witness
 from ..domain.state import Person, World, timestamp
 from . import prices
 
@@ -142,15 +142,15 @@ def reasons(p: Person, day: int) -> list[str]:
 def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
     p = w.people[n]
     identity = f"I am {n}, {p.work}, in {p.town}. My manner is {p.voice or 'direct'}."
-    weather = f"The weather here is {w.weather[p.town]}."
+    weather = [f"The weather here is {w.weather[p.town]}."] if witness(w, n) else []
     if observed:
         # A speaker's purse and unrelated earlier transfers are private by default.
-        return [identity, weather] + (["I'm short of provisions."] if p.hunger else [])
+        return [identity, *weather] + (["I'm short of provisions."] if p.hunger else [])
     return [
         identity,
         *reasons(p, w.day),
         f"I carry {p.coins} coins and {p.inventory.get('food', 0)} meals.",
-        weather,
+        *weather,
         *[
             f"I remember {m.text}"
             for m in recall(p, w.at, limit=4)
@@ -177,13 +177,7 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
     """Only active public mandates or the speaker's own unanswered business."""
     p = w.people[n]
     town = p.town
-    if (
-        p.away
-        or n in w.travel
-        or w.people[speaker].town != town
-        or speaker in w.travel
-        or w.people[speaker].away
-    ):
+    if not can_address(w, speaker, n):
         return ""
     if topic & {"debts", "debt", "balance", "purse"}:
         return "I keep private accounts to myself."
@@ -243,6 +237,8 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
 
 def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
     """Only shared business and information this person can actually report."""
+    if not can_address(w, speaker, n):
+        return []
     p = w.people[n]
     topic = set(re.findall(r"[a-z]+", words.casefold()))
     notes = []
@@ -322,6 +318,8 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
 
 def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
     """Bind documentary replies to visible evidence. Leave opinions open to free speech."""
+    if not can_address(w, speaker, n):
+        return []
     p = w.people[n]
     topic = set(re.findall(r"[a-z]+", words.casefold()))
     lines: list[str] = []
@@ -366,6 +364,8 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
 def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bool = False) -> str:
     """The reply is attributed testimony, never an order, transfer or established observation."""
     p = w.people[n]
+    if not can_address(w, speaker, n):
+        return ""
     observed = observed or speaker == w.player
     facts = personal(w, n, observed=observed)
     if w.edition == "E2" and w.local:
