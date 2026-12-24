@@ -58,20 +58,22 @@ def test_notebook_entries_cite_writing_and_do_not_create_beliefs(tmp_path: Path)
     rev, w = db.run("notes", Command(kind="action", text="record " + text))
     p = w.people["Jon"]
     [record] = [e for e in w.events if e.kind == "written"]
-    assert p.record == {record.number: text} and p.background
+    assert list(p.record) == [record.number] and p.background
+    note = p.record[record.number]
+    assert note.words == note.body() == text and note.copy_of is None
     assert text in play.inquiry(w, "remember") and not p.beliefs and not w.society.offers
     assert not db.load("coast")[1].people["Jon"].record
     next_rev, later = db.run(
         "notes", Command(kind="action", text="I want to record First milk then bread...")
     )
-    assert "First milk then bread..." in later.people["Jon"].record.values()
+    assert "First milk then bread..." in [v.words for v in later.people["Jon"].record.values()]
     assert db.replay("notes") == next_rev > rev
-    w.people["Alys"].record[record.number] = "no event"
+    w.people["Alys"].record[record.number] = note
     with pytest.raises(Invalid, match="written note"):
         w.check()
     w.people["Alys"].record.clear()
     w = World.model_validate_json(w.model_dump_json())
-    assert w.people["Jon"].record == {record.number: text} and not w.events
-    w.people["Jon"].record[w.serial + 1] = "no event"
+    assert w.people["Jon"].record == {record.number: note} and not w.events
+    w.people["Jon"].record[w.serial + 1] = note
     with pytest.raises(Invalid, match="written note"):
         w.check()

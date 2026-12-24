@@ -40,13 +40,8 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
-        if any(
-            not 0 < event <= w.serial
-            or (act := w.current_event(event)) is not None
-            and (act.kind != "written" or act.actor != n)
-            for event in person.record
-        ):
-            raise Invalid("A written note must refer to the act of writing.")
+        for index, entry in person.record.items():
+            entry.check(w, n, index)
         for group in (self.memories, self.milestones, person.mailbox, *self.episodes.values()):
             if len({m.event for m in group}) != len(group):
                 raise Invalid("A repeated reference cannot create an experience.")

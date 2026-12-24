@@ -26,6 +26,7 @@ from . import (
     stays,
     workshop,
 )
+from . import notebook as journal
 from .occupation import stop as stop
 from .timing import DECLARATIONS, MINUTES, POSTURES, TRADE_HOURS
 
@@ -164,6 +165,8 @@ def _terms(w: World, t: Task) -> int:
     from .politics import procedure
 
     procedure(w, t, starting=True)
+    if t.verb == "record":
+        journal.source(w, t)
     if t.verb in carriage.HANDLING:
         return carriage.validate(w, t, starting=True)
     from . import staffing
@@ -412,6 +415,8 @@ def validate(w: World, t: Task) -> None:
     from .politics import procedure
 
     procedure(w, t)
+    if t.verb == "record":
+        journal.source(w, t)
     if t.verb in carriage.HANDLING:
         carriage.validate(w, t)
     from . import staffing

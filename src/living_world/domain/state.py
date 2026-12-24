@@ -19,6 +19,7 @@ from .calendar import H as H
 from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
 from .development import Development
+from .experience import Note
 from .impressions import Influence
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
@@ -250,7 +251,7 @@ class Person(Identity):
     needs: dict[str, int] = {}
     known: list[int] = []
     background: str = ""
-    record: dict[int, str] = {}
+    record: dict[int, Note] = {}
     protected: list[str] = []
     contacts: dict[str, int] = {}
 
@@ -862,7 +863,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 134
+    version: int = 135
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

@@ -60,6 +60,7 @@ from . import (
     ways,
     workshop,
 )
+from . import notebook as journal
 from .decisions import Ask, Question, decide
 
 MATERIAL = {
@@ -478,7 +479,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         + households.lease_terms(w, n),
         "Skills": [f"{k} · {v}" for k, v in p.skills.items()],
         "Memories": ([f"My recollection · {p.background}"] if p.background else [])
-        + [p.record[src] for src in sorted(p.record)]
+        + [p.record[src].body() for src in sorted(p.record)]
         + [m.text for m in p.milestones[-8:]],
         "What comes to mind": [
             f"{timestamp(m.at)} · {m.site or m.place} · {m.text}"
@@ -879,6 +880,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         return job
     if message := correspondence.parse_letter(w, text, listener):
         return message
+    if copy := re.fullmatch(r"copy last encounter with (.+?)\.?", text.strip(), re.I):
+        return journal.excerpt(w, n, copy[1])
     if note := PERSONAL_NOTE.fullmatch(text.strip()):
         return Task(actor=n, verb="record", item=note[1])
     text = text.strip().strip(".")

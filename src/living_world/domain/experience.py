@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import Invalid, Record
+from . import DAY, Invalid, Record
+from .calendar import timestamp
 from .claims import Channel
 
 if TYPE_CHECKING:
@@ -193,3 +194,47 @@ class Experience(Record):
                 raise Invalid("The earlier work must keep its place.")
             first = entry.start.event
             entry.check(w, n, skill)
+
+
+class Note(Record):
+    """Free words or a dated copy of a personal observation. Only the latter has a source."""
+
+    writer: str
+    at: int
+    words: str = ""
+    copy_of: History | None = None
+
+    def body(self) -> str:
+        if not (m := self.copy_of):
+            return self.words
+        return f"{timestamp(m.at)} at {m.site or m.place} · {m.original or m.text}"
+
+    def inscription(self) -> str:
+        return f"{self.writer} wrote “{self.body()}” in a personal notebook."
+
+    def check(self, w: World, n: str, event: int) -> None:
+        act = w.current_event(event)
+        if (
+            not 0 < event <= w.serial
+            or self.writer != n
+            or not 0 <= self.at <= w.at
+            or bool(self.words) == bool(self.copy_of)
+            or act
+            and (
+                act.kind != "written"
+                or act.actor != n
+                or act.at != self.at
+                or act.text != self.inscription()
+            )
+        ):
+            raise Invalid("A written note must refer to its own act of writing.")
+        if m := self.copy_of:
+            if (
+                m.event >= event
+                or not 0 <= self.at - m.at <= DAY
+                or m.via in {"sight", "sound", "inference"}
+                or act
+                and m.event not in act.causes
+            ):
+                raise Invalid("A dated entry needs a recent personal source.")
+            m.check(w, n)

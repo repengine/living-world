@@ -65,6 +65,7 @@ from . import (
     water,
     ways,
 )
+from . import notebook as journal
 from .decisions import Ask, disabled
 from .proposals import Arrival
 
@@ -198,10 +199,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
     elif t.verb == "rest":
         recovery.complete(w, t)
     elif t.verb == "record":
-        written = w.emit(n, "written", f"{n} wrote “{t.item}” in a personal notebook.")
-        p.record[written] = t.item
-        if len(p.record) > 40:
-            del p.record[min(p.record)]
+        journal.write(w, t)
     else:
         if t.verb == "ask about harm":
             reflection.ask_about_harm(w, t)
