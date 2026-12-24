@@ -1,6 +1,7 @@
 """Physical and financial counterfactuals in fresh E-series worlds, entirely offline."""
 
 import pytest
+from market_records import local_decisions
 from operations import complete_activity
 
 from living_world.domain import accounts
@@ -66,6 +67,30 @@ def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
     w.check()
 
 
+def first_postings(w: World, parts: bool, flour: bool) -> None:
+    issues = {e.actor: e for e in w.events if e.kind == "trade posting" and e.at == 4 * DAY}
+    assert set(issues) == {"Mira", "Odo"}
+    # Which outside shipments could each merchant count before the first arrivals?
+    for n, posting in issues.items():
+        shipments = [lot for lot in w.economy.freight if lot.agent == n]
+        prior = [lot for lot in shipments if lot.sender == "outside"]
+        exports = [lot for lot in shipments if lot.buyer == "outside"]
+        assert bool(exports) == flour
+        assert all(lot.source not in posting.causes for lot in exports)
+        assert posting.causes == [lot.source for lot in prior]
+        assert all(lot.due > posting.at for lot in prior)
+        assert all(lot.buyer == posting.town + " market" for lot in prior)
+        if not flour:
+            assert [(lot.item, lot.units) for lot in prior] == [("flour", 72 if n == "Mira" else 48)]
+        elif not parts and n == "Mira":
+            assert [(lot.item, lot.units) for lot in prior] == [("parts", 7)]
+        else:
+            assert not prior
+    assert issues["Mira"].changes["demand flour"] == (36 if flour else 0)
+    assert issues["Mira"].changes["demand parts"] == (0 if flour and not parts else 6)
+    assert issues["Odo"].changes["demand flour"] == 36
+
+
 def test_four_matched_33_day_blockades_shift_real_labor() -> None:
     worlds = {}
     stocks: dict[tuple[bool, bool], list[int]] = {}
@@ -82,6 +107,8 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
             opening_stock = sum(e.stock[t + " market"]["parts"] for t in w.towns)
             for day in range(1, 34):
                 clock.advance(w, day * DAY)
+                if day == 4:
+                    first_postings(w, parts, flour)
                 series.append(sum(w.economy.stock[t + " market"]["parts"] for t in w.towns))
                 # Count only receipts from outside. Shipping between towns cannot
                 # create a part, and a sale to an outside buyer removes one.
@@ -102,6 +129,21 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
                 )
             w.check()
             e = w.economy
+            choices = local_decisions(w)
+            offers = [x for x in choices if x.at == 5 * DAY and x.actor == "Odo" and "parts" in x.text]
+            if parts or flour:
+                assert not offers
+            else:
+                [refusal] = offers
+                assert refusal.choice == "retain our parts"
+                assert "6 parts" in refusal.text and "0 above the reserve" in refusal.text
+                assert any(
+                    x.actor == "Mira"
+                    and x.at == 6 * DAY
+                    and "parts" in x.text
+                    and x.choice == "leave this exchange unfilled"
+                    for x in choices
+                )
             worlds[parts, flour] = e
             assert e.hunger_deaths == 0
             for k, cut in (("parts", parts), ("flour", flour)):

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from market_records import local_decisions
 from operations import complete_activity
 
 from living_world.application.journal import Ledger
@@ -68,6 +69,34 @@ def competitor(tmp_path: Path, w: World, *, space: bool) -> None:
         assert db.replay("seller") == version
 
 
+def received_terms(w: World, offer: Event, answer: Event) -> Event:
+    choices = local_decisions(w)
+    [seller] = [x for x in choices if x.number in offer.causes]
+    [buyer] = [x for x in choices if x.number in answer.causes]
+    assert seller.actor == offer.actor and buyer.actor == answer.actor
+    assert seller.counterparty == buyer.actor and buyer.counterparty == seller.actor
+    assert (seller.at, buyer.at) == (offer.at, offer.at + DAY)
+    [notice] = [x for x in w.events if x.kind == "trade circular" and offer.number in x.causes]
+    assert notice.number in buyer.causes and notice.at == buyer.at
+    [request] = [x for x in w.events if x.kind == "trade posting" and x.number in buyer.causes]
+    assert request.actor == buyer.actor and request.at + DAY == seller.at
+    assert any(
+        x.number in seller.causes and request.number in x.causes and x.at == seller.at
+        for x in w.events
+        if x.kind == "trade circular"
+    )
+    assert any(
+        x.actor == seller.actor
+        and x.at == buyer.at + DAY
+        and answer.number in note.causes
+        and note.number in x.causes
+        for x in choices
+        for note in w.events
+        if note.kind == "trade circular"
+    )
+    return buyer
+
+
 def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another_shipment(
     tmp_path: Path,
 ) -> None:
@@ -79,8 +108,8 @@ def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another
     assert loss.actor == "Jon" and loss.changes["strips"] == -4 and not w.economy.last_harvest
     assert (offer.actor, answer.actor) == ("Odo", "Mira")
     assert offer.at + DAY == answer.at == w.at - DAY and answer.changes == {"price": 2, "units": 36}
-    reasoning = next(e for e in w.events if e.kind == "trade decision" and e.number in answer.causes)
-    assert "food" in reasoning.text and not reasoning.audience
+    reasoning = received_terms(w, offer, answer)
+    assert "food" in reasoning.text and "limit is 3 each" in reasoning.text and not reasoning.audience
     task = w.tasks["Odo"]
     assert task.verb == "dispatch" and task.due == w.at + H
     assert task.holds[SHOP] == {"coins": 72} and task.holds[OTHER] == {"flour": 36}
@@ -162,6 +191,8 @@ def test_a_working_harvest_or_an_unusable_kitchen_changes_the_buyers_answer(
     offer = find(w, "counteroffer", "flour")
     refusal = find(w, "trade refusal", "flour")
     assert offer.changes == {"price": 2, "units": 36} and refusal.actor == "Mira"
+    reason = received_terms(w, offer, refusal)
+    assert "limit is 1 each" in reason.text and "no new way" in reason.text
     assert not any(x.item == "flour" for x in w.economy.freight)
     if not interrupted:
         assert find(w, "harvest").changes["grain"] == 1680
@@ -206,7 +237,7 @@ def test_fuel_opens_an_unrelated_trade_only_if_there_is_something_to_smelt() -> 
     arrived = find(w, "delivery", "fuel")
     assert (offer.actor, approved.actor) == ("Mira", "Odo")
     assert arrived.changes["fuel"] == approved.changes["units"] == 36
-    basis = next(e for e in w.events if e.kind == "trade decision" and e.number in approved.causes)
+    basis = received_terms(w, offer, approved)
     assert "forge from ore" in basis.text
     forge = next(
         e for e in w.events if e.kind == "work" and e.actor == "Hal" and e.changes.get("parts")
