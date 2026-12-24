@@ -262,7 +262,9 @@ def test_visit_precedes_commitment_and_a_revoked_offer_changes_the_decision() ->
     assert n not in w.economy.days_worked and not w.economy.hiring[shop].committed
     changed = w.model_copy(deep=True)
     changed.economy.hiring[shop].revoked = True
-    for z in w, changed:
+    closed = changed.model_copy(deep=True)
+    closed.economy.hiring[p.town].revoked = True
+    for z in w, changed, closed:
         clock.advance(z, 6 * H + 15 * 60)
         r = z.people[n].routine
         assert r.search < r.reported < r.source
@@ -277,8 +279,17 @@ def test_visit_precedes_commitment_and_a_revoked_offer_changes_the_decision() ->
         e.kind == "work" and e.actor == n and e.site == "Market" and e.changes["boards"]
         for e in w.events
     )
-    assert not any(e.kind == "work" and e.actor == n for e in changed.events)
-    assert n not in changed.economy.wages
+    # A withdrawal only binds that employer. Follow the second choice all the way to pay.
+    assert changed.people[n].routine.choice == "service" and changed.economy.wages[n] == 3
+    [shift] = [e for e in changed.events if e.kind == "work" and e.actor == n]
+    assert shift.site == "Market" and shift.changes == {"hours": -4}
+    [payment] = [e for e in changed.events if e.kind == "wage" and e.actor == n]
+    [paid] = [s for s in payment.settlements if s.coins]
+    assert (paid.payer, paid.coins, paid.balance) == (p.town, 3, 0)
+    assert not changed.economy.hiring[shop].committed and not changed.economy.owed(shop, n)
+    assert not any(e.kind == "work" and e.actor == n for e in closed.events)
+    assert n not in closed.economy.wages
+    assert p.coins > changed.people[n].coins > closed.people[n].coins
 
 
 def test_unknown_stock_does_not_change_a_search_but_changes_what_is_bought_and_eaten(
