@@ -90,9 +90,27 @@ def test_player_permission_is_specific_and_the_other_party_can_decline() -> None
         clock.begin(
             w, Task(actor="Iona", verb="teach", item="repair", target="Kit", cause=request.number)
         )
-    teacher.site = "Yard"
+    # Outside the district there is no physical attempt. Even the instruction
+    # prepared in the teacher's presence must check again at its due time.
+    remote = w.model_copy(deep=True)
+    play.step(remote, Command(kind="order", text="in 1m, study repair Iona"), decisions.disabled)
+    remote.people["Iona"].site = "Yard"
+    before = remote.serial
+    with pytest.raises(Invalid, match="local access"):
+        play.step(remote, Command(kind="action", text="study repair Iona"), decisions.disabled)
+    assert remote.serial == before and not remote.at and not remote.tasks
+    play.step(remote, Command(kind="wait", until=60), decisions.disabled)
+    assert remote.events[-1].kind == "missed order" and "local access" in remote.events[-1].text
+    assert remote.counters["instruction request"] == 1 and not remote.economy.experience
+    assert not any("Iona" in e.audience for e in remote.events)
+    remote.check()
+
+    # Being at the right site still does not guarantee a hearing.
+    clock.begin(w, Task(actor="Iona", verb="rest"))
     play.step(w, Command(kind="action", text="study repair Iona"), decisions.disabled)
     assert w.events[-1].kind == "blocked" and w.counters["instruction request"] == 1
+    assert w.events[-1].audience == ["Kit"] and w.tasks["Iona"].rest
+    assert not w.at and not w.economy.experience
     w.check()
 
 
