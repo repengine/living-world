@@ -290,28 +290,7 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
     m.mandate_author = delegate
     m.mandate_source = source
     m.suspended = not delegate
-    m.quote_day = -1
-    m.quoted_demand.clear()
-    m.quoted_surplus.clear()
-
-
-def mandate(w: World, n: str, enabled: bool) -> None:
-    town = w.people[n].town
-    m = w.economy.markets[town]
-    if m.delegate != n or not capable_adult(w, town, n) or not at_service(w, n, "market"):
-        raise Invalid("Only the serving merchant may set the purchasing mandate.")
-    text = (
-        "authorizes four-day purchases and sales within current offers, including travel and one hour at the landing per 36 units"
-        if enabled
-        else "suspends routine trade"
-    )
-    m.mandate_source = w.emit(
-        n, "market mandate", f"{n} {text} in {town}.", public=True, causes=[m.mandate_source]
-    )
-    m.suspended = not enabled
-    m.mandate_author = n
-    w.signatures["trade " + town] = n if enabled else ""
-    publish(w, town)
+    m.posting = None
 
 
 def incoming(w: World, town: str, item: str) -> int:
@@ -357,24 +336,6 @@ def surplus(w: World, town: str, item: str, *, carried: int = 0) -> int:
     if item == "grain":
         keep = max(keep, grain_target(w, town), reserve_floor(w, town))
     return max(0, w.economy.stock[town + " market"].get(item, 0) + carried - keep)
-
-
-def publish(w: World, town: str) -> None:
-    m = w.economy.markets[town]
-    m.quoted_demand.clear()
-    m.quoted_surplus.clear()
-    m.quote_day = w.day
-    m.quote_expiry = w.day + TRADE_PERIOD
-    if not active(w, town) or not authorized(w, town):
-        return
-    if not m.mandate_author:
-        m.mandate_author = m.delegate
-    stock = w.economy.stock[town + " market"]
-    for item, floor in STAPLES.items():
-        target = grain_target(w, town) if item == "grain" else floor
-        need = max(0, target - stock[item] - expected(w, town, item))
-        m.quoted_demand[item] = min(ROAD_CAPACITY, need)
-        m.quoted_surplus[item] = min(ROAD_CAPACITY, surplus(w, town, item))
 
 
 def willing(w: World, town: str) -> bool:

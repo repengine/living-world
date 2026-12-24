@@ -46,6 +46,7 @@ from . import (
     residence,
     social,
     staffing,
+    tenders,
     water,
     ways,
 )
@@ -281,9 +282,15 @@ def _market(w: World, n: str) -> list[str]:
         f"{timestamp(w.at)} · {town}. Routine market trade is {state}. "
         + (f"{delegate} holds the mandate." if delegate else "The office is vacant.")
     ]
-    if m.quote_day >= 0 and w.day < m.quote_expiry and freight.active(w, town):
+    if posting := tenders.current(w, town):
         notes.append(
-            f"The posting expires at {timestamp(m.quote_expiry * DAY)}. It offers {m.quoted_surplus.get('grain', 0)} grain and seeks {m.quoted_demand.get('grain', 0)}."
+            f"The posting expires at {timestamp(posting.expires)}. " + tenders.describe(posting)
+        )
+    if at_service(w, n, "market"):
+        notes.extend(
+            f"From the road, sent {timestamp(note.sent)}, expires {timestamp(note.expires)}. "
+            + tenders.describe(note)
+            for note in tenders.known(w, town)
         )
     until = w.civic.service.get("expiry grain " + town)
     if until:

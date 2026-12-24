@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, freight
+from living_world.simulation import activities, clock, freight, tenders
 from living_world.simulation.decisions import disabled
 
 T = "Greyhaven"
@@ -83,7 +83,7 @@ def test_an_interrupted_freight_order_rechecks_the_actual_terms(interruption: st
     clock.advance(w, w.at + H - 1)
     assert not e.freight and e.cash[shop] < funds
     if interruption == "mandate":
-        freight.mandate(w, "Odo", False)
+        tenders.mandate(w, "Odo", False)
     elif interruption == "toll":
         w.civic.toll[T] = 3
     elif interruption == "route":
@@ -209,8 +209,9 @@ def test_road_and_outside_sales_share_one_local_reserve_until_departure(item: st
             accounts.available(w, destination, item) - freight.grain_target(w, buyer) + 1,
         )
     for town in w.towns:
-        freight.publish(w, town)
+        tenders.publish(w, town)
     w.at = DAY + 4 * H
+    tenders.receive(w)
     # The harvest is now a day nearer. Recompute today's actual protection.
     floor = freight.reserve_floor(w, T) if item == "grain" else e.markets[T].needs[item]
     before = accounts.available(w, S, item)
@@ -227,15 +228,17 @@ def test_road_and_outside_sales_share_one_local_reserve_until_departure(item: st
         accounts.consume(w, S, item, loss)
     clock.advance(w, t.due)
     sent = [lot for lot in e.freight if lot.item == item]
+    posting = e.markets[buyer].posting
+    assert posting
     if loss:
         assert not sent and e.cash[S] == cash
         assert accounts.possessed(w, S)[item] == before - loss
         assert any(
             x.actor == "Mira" and x.kind == "blocked" and "local reserve" in x.text for x in w.events
         )
-        assert e.markets[buyer].quoted_demand[item] == 1
+        assert posting.demand[item] == 1
     else:
         assert {lot.buyer: lot.units for lot in sent} == {destination: 1, "outside": before - floor - 1}
         assert e.cash[S] > cash and accounts.possessed(w, S)[item] == floor
-        assert not e.markets[buyer].quoted_demand[item]
+        assert not posting.demand[item]
     w.check()

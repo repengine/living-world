@@ -6,7 +6,7 @@ from ..domain.accounts import consume, endow, transfer
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight, geography, mandates, relationships, timing
+from . import freight, geography, mandates, relationships, tenders, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
@@ -655,7 +655,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
         )
         w.emit(n, "meal offer", f"{n} {action} in {t}.", public=True)
     elif verb == "reserve" and item in {"trade", "suspend"}:
-        freight.mandate(w, n, item == "trade")
+        tenders.mandate(w, n, item == "trade")
     elif verb == "reserve" and item in {"grain", "cancel"}:
         freight.commission(w, n, item == "grain")
     elif verb == "reserve":

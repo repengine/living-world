@@ -25,6 +25,7 @@ from . import (
     provision,
     shelter,
     survival,
+    tenders,
     water,
 )
 from .production import chart
@@ -129,7 +130,7 @@ def initialize(w: World) -> None:
     e.opening = totals(w)
     for town in w.towns:
         freight.post(w, town, sum(p.town == town for p in w.people.values()))
-        freight.publish(w, town)
+        tenders.publish(w, town, founding=True)
 
 
 VERBS = water.VERBS | dining.MEALS | {"repair", "salvage", "experiment", "store", "retrieve", "ration"}

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from . import DAY, Invalid, accounts
 from .calendar import H
 from .presence import ADULT as ADULT
-from .resources import JAR, PANTRY
+from .resources import JAR, PANTRY, Posting
 
 if TYPE_CHECKING:
     from .state import World
@@ -422,7 +422,48 @@ def check_loads(w: World) -> None:
             carts.add(load.cart)
 
 
+def check_markets(w: World) -> None:
+    def check(note: Posting) -> None:
+        if (
+            note.town not in w.towns
+            or note.author not in w.people
+            or not note.sent < note.expires
+            or note.sent > w.at
+            or not 0 <= note.mandate <= note.source <= w.serial
+            or any(qty < 0 for qty in (*note.demand.values(), *note.surplus.values()))
+            or not note.bids.keys() >= note.demand.keys() | note.surplus.keys()
+            or any(value <= 0 for value in note.bids.values())
+        ):
+            raise Invalid("Invalid market posting.")
+
+    for town, market in w.economy.markets.items():
+        if note := market.posting:
+            check(note)
+            if note.town != town:
+                raise Invalid("Wrong register for market posting.")
+        for issuer, report in market.news.items():
+            check(report.terms)
+            if (
+                report.destination != town
+                or report.terms.town != issuer
+                or issuer == town
+                or not report.terms.sent + DAY <= report.due <= w.at
+                or not report.terms.source < report.receipt <= w.serial
+            ):
+                raise Invalid("Invalid trade circular at market.")
+    for packet in w.economy.circulars:
+        check(packet.terms)
+        if (
+            packet.receipt
+            or packet.destination not in w.towns
+            or packet.destination == packet.terms.town
+            or not packet.terms.sent + DAY <= packet.due <= packet.terms.expires
+        ):
+            raise Invalid("Invalid trade circular in transit.")
+
+
 def check_economy(w: World) -> None:
+    check_markets(w)
     accounts.verify(w)
     check_loads(w)
     if any(

@@ -5,9 +5,9 @@ from __future__ import annotations
 from ..domain import lots
 from ..domain.accounts import cash, increase, inventory, transfer
 from ..domain.presence import at_service, capable_adult
-from ..domain.resources import PACK, Cargo, Consignment
+from ..domain.resources import PACK, Cargo, Consignment, Posting
 from ..domain.state import DAY, H, Invalid, Movement, Task, World
-from . import transport
+from . import tenders, transport
 from .freight import (
     BASE,
     BIDS,
@@ -28,13 +28,18 @@ CONSIGN = "collect consignment"
 
 
 def quote(
-    w: World, town: str, seller: str, buyer: str, item: str, units: int, price: int, payer: str = ""
+    w: World,
+    town: str,
+    seller: str,
+    buyer: str,
+    item: str,
+    units: int,
+    price: int,
+    payer: str = "",
+    *,
+    order: Posting | None = None,
+    offer: Posting | None = None,
 ) -> Consignment:
-    m = (
-        w.economy.markets[buyer.removesuffix(" market")]
-        if buyer.endswith(" market") and seller != "outside"
-        else None
-    )
     return Consignment(
         seller=seller,
         buyer=buyer,
@@ -43,9 +48,11 @@ def quote(
         units=units,
         price=price,
         tariff=0 if payer == town else w.civic.toll.get(town, 0),
-        recipient=m.delegate if m else "",
-        mandate=m.mandate_source if m else 0,
-        quote=m.quote_day if m else -1,
+        recipient=order.author if order else "",
+        mandate=order.mandate if order else 0,
+        receipt=w.economy.markets[town].news[order.town].receipt if order and offer else 0,
+        acceptance=order.source if order else -1,
+        offer=offer.source if offer else -1,
     )
 
 
@@ -80,6 +87,10 @@ def authority(w: World, t: Task) -> None:
                 raise Invalid("This grain mandate has ended.")
         elif not active(w, town) or str(e.markets[town].mandate_source) != t.proof:
             raise Invalid("The trading mandate has changed.")
+
+
+def matches(q: Consignment, note: Posting) -> bool:
+    return (q.acceptance, q.mandate, q.recipient) == (note.source, note.mandate, note.author)
 
 
 def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining: int) -> None:
@@ -120,15 +131,11 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
         elif q.route == "road":
             remote = q.buyer.removesuffix(" market")
             m = e.markets[remote]
-            if (
-                not active(w, remote)
-                or q.recipient != m.delegate
-                or q.mandate != m.mandate_source
-                or q.quote != m.quote_day
-                or not 0 <= q.quote
-                or departure > m.quote_expiry
-            ):
+            request = tenders.current(w, remote)
+            if not request or not matches(q, request) or w.at + remaining >= request.expires:
                 raise Invalid("The other market has no current authorized buyer.")
+            if q.payer != q.buyer:
+                raise Invalid("This bid cannot charge a different payer.")
             ceiling = (
                 grain_target(w, remote)
                 if q.item == "grain"
@@ -138,10 +145,18 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
                 raise Invalid("The market will not buy that much.")
             if q.seller == shop:
                 increase(offered, q.item, q.units)
-                if ordered[order] > m.quoted_demand.get(q.item, 0) or offered[q.item] > e.markets[
-                    town
-                ].quoted_surplus.get(q.item, 0):
+                terms = tenders.current(w, town)
+                if (
+                    not terms
+                    or q.offer != terms.source
+                    or w.at + remaining >= terms.expires
+                    or ordered[order] > request.demand.get(q.item, 0)
+                    or offered[q.item] > terms.surplus.get(q.item, 0)
+                    or q.price != _price(q.item, q.units, q.seller, q.buyer)
+                ):
                     raise Invalid("There is no matching signed bid.")
+            elif q.seller != n or q.price != request.bids.get(q.item, 0) * q.units:
+                raise Invalid("There is no matching private purchase.")
         elif q.buyer == shop:
             ceiling = (
                 grain_target(w, town) if (t.agreement or t.verb == "purchase") else STAPLES[q.item]
@@ -202,17 +217,20 @@ def grain_request(w: World, t: Task, *, loading: bool) -> Consignment:
 
 def bind(w: World, t: Task) -> int:
     town, n = t.town, t.actor
-    e = w.economy
     if t.verb == "ship":
+        request = None
         if t.target == "outside":
             buyer = t.target
             bid = BIDS.get(t.item, 0)
         elif t.target in w.towns and t.target != town:
             buyer = t.target + " market"
-            bid = e.markets[t.target].bids.get(t.item, 0)
+            request = tenders.current(w, t.target)
+            if not request:
+                raise Invalid("The other market has no current authorized buyer.")
+            bid = request.bids.get(t.item, 0)
         else:
             raise Invalid("Select another market or outside")
-        t.loads = [quote(w, town, n, buyer, t.item, t.units, bid * t.units)]
+        t.loads = [quote(w, town, n, buyer, t.item, t.units, bid * t.units, order=request)]
     elif t.verb == "order":
         if t.item != "grain" or not 1 <= t.units <= ROAD_CAPACITY:
             raise Invalid("Choose one private load of grain.")
@@ -244,8 +262,11 @@ def finish(w: World, t: Task) -> None:
         market.last_loading = w.day
     for q in t.loads:
         if q.route == "road" and t.verb == "dispatch":
-            w.economy.markets[t.town].quoted_surplus[q.item] -= q.units
-            w.economy.markets[q.buyer.removesuffix(" market")].quoted_demand[q.item] -= q.units
+            issuer = tenders.current(w, t.town)
+            request = tenders.current(w, q.buyer.removesuffix(" market"))
+            assert issuer and request
+            issuer.surplus[q.item] -= q.units
+            request.demand[q.item] -= q.units
         _depart(w, t, q)
     w.people[t.actor].labor -= t.effort - t.charged
 
@@ -302,7 +323,7 @@ def _depart(w: World, t: Task, q: Consignment) -> None:
             amount=units,
             destination=destination,
         ),
-        causes=[order],
+        causes=[order, *[ref for ref in (q.acceptance, q.offer, q.receipt) if ref > 0]],
         public=bool(order) or payer == town,
         town=town,
     )
@@ -383,7 +404,7 @@ def propose(w: World, t: Task) -> None:
     )
     chosen: list[Consignment] = []
 
-    def propose_lot(source: str, dest: str, item: str, qty: int) -> None:
+    def propose_lot(source: str, dest: str, item: str, qty: int, order: Posting | None = None) -> None:
         nonlocal carrying
         route = "outside" if "outside" in {source, dest} else "road"
         if qty <= 0 or closed(w, route, item):
@@ -395,21 +416,28 @@ def propose(w: World, t: Task) -> None:
             qty = min(remaining, carrying, qty)
         qty = room(w, t, route, chosen, qty)
         if qty > 0:
-            chosen.append(quote(w, town, source, dest, item, qty, _price(item, qty, source, dest)))
+            chosen.append(
+                quote(
+                    w,
+                    town,
+                    source,
+                    dest,
+                    item,
+                    qty,
+                    _price(item, qty, source, dest),
+                    order=order,
+                    offer=seller.posting if order else None,
+                )
+            )
             if source == shop:
                 carrying -= qty
 
-    # Signed bids give a ceiling. Other sellers may get there first.
-    for destination in w.towns:
-        buyer = e.markets[destination]
-        if destination == town or not all(
-            0 <= m.quote_day < w.day <= m.quote_expiry for m in (seller, buyer)
-        ):
-            continue
-        for item, bid in buyer.quoted_demand.items():
-            propose_lot(
-                shop, destination + " market", item, min(bid, seller.quoted_surplus.get(item, 0))
-            )
+    if terms := tenders.current(w, town):
+        for note in tenders.known(w, town):
+            for item, bid in note.demand.items():
+                propose_lot(
+                    shop, note.town + " market", item, min(bid, terms.surplus.get(item, 0)), note
+                )
 
     for item, reserve in STAPLES.items():
         supply = stocks[item] + expected(w, town, item)
@@ -453,19 +481,21 @@ def offers(w: World, t: Task) -> list[Consignment]:
                 demand = e.demand.get(item, 0) - promised(w, buyer, item)
             else:
                 target = buyer.removesuffix(" market")
-                m = e.markets[target]
-                ceiling = grain_target(w, target) if item == "grain" else STAPLES[item]
-                demand = min(
-                    m.quoted_demand.get(item, 0),
-                    e.markets[town].quoted_surplus.get(item, 0),
-                    ceiling - e.stock[buyer][item] - expected(w, target, item),
-                )
-                if (offer.quote, offer.mandate, offer.recipient) != (
-                    m.quote_day,
-                    m.mandate_source,
-                    m.delegate,
+                request = tenders.current(w, target)
+                terms = tenders.current(w, town)
+                if (
+                    not request
+                    or not matches(offer, request)
+                    or not terms
+                    or offer.offer != terms.source
                 ):
                     continue
+                ceiling = grain_target(w, target) if item == "grain" else STAPLES[item]
+                demand = min(
+                    request.demand.get(item, 0),
+                    terms.surplus.get(item, 0),
+                    ceiling - e.stock[buyer][item] - expected(w, target, item),
+                )
             carried = inventory(w, store).get(item, 0) if store else 0
             stock = min(
                 surplus(w, town, item, carried=carried), inventory(w, store or shop).get(item, 0)
@@ -486,10 +516,9 @@ def offers(w: World, t: Task) -> list[Consignment]:
             qty -= 1
         if qty <= 0:
             continue
-        q = quote(w, town, seller, buyer, item, qty, _price(item, qty, seller, buyer))
-        q.store = store
-        if q.tariff != offer.tariff:
-            continue
+        q = offer.model_copy(
+            update={"units": qty, "price": _price(item, qty, seller, buyer), "store": store}
+        )
         proposed = chosen + [q]
         try:
             _check(w, t, proposed, handling(proposed), remaining=handling(proposed) * H)

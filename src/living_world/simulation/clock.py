@@ -54,6 +54,7 @@ from . import (
     social,
     staffing,
     survival,
+    tenders,
     timing,
     visits,
     water,
@@ -711,6 +712,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *debt_times,
                 *(a.next_attendance() for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
+                *(packet.due for packet in w.economy.circulars if packet.due > w.at),
                 *(min(a.expiry, a.reconsider) for a in c.applications.values()),
                 *(o.due for o in c.hearings),
                 *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
@@ -740,6 +742,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                     _arrival(w, n)
         if at == midnight or any(lot.due == at for lot in w.economy.freight):
             arrivals.receive(w)
+        if at == midnight or any(packet.due <= at for packet in w.economy.circulars):
+            tenders.receive(w)
         rounds = sorted(
             (t for t in w.tasks.values() if t.due == at and t.verb == "fetch"),
             key=lambda trip: (trip.town, min(trip.clients.values()), w.people[trip.actor].claim_order),

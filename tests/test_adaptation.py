@@ -6,7 +6,7 @@ from operations import complete_activity
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import authorities, founding, opening
-from living_world.simulation import arrivals, clock, economy, freight, kin, play, politics
+from living_world.simulation import arrivals, clock, economy, freight, kin, play, politics, tenders
 from living_world.simulation.decisions import disabled
 
 
@@ -53,12 +53,12 @@ def test_merchants_consent_and_transfer() -> None:
     with pytest.raises(Invalid):
         dispatch(w, "Bess", OTHER, "boards", 36)
     assert e.cash[remote] == before
-    freight.mandate(w, "Odo", True)
+    tenders.mandate(w, "Odo", True)
     dispatch(w, "Bess", OTHER, "boards", 36)
-    freight.mandate(w, "Odo", False)
+    tenders.mandate(w, "Odo", False)
     assert e.cash[remote] == before - 72
     with pytest.raises(Invalid):
-        freight.mandate(w, "Bess", True)
+        tenders.mandate(w, "Bess", True)
     clock.advance(w, DAY + H)
     assert w.stopping and w.at == 19 * H and "Before midnight" in w.stop_reason
     play.step(w, Command(kind="wait", until=DAY + H, text="continue"), disabled)
@@ -67,7 +67,7 @@ def test_merchants_consent_and_transfer() -> None:
     assert w.at == DAY + H and e.deliveries["boards"] == 36
     freight.handover(w, OTHER, "", w.serial)
     assert not freight.active(w, OTHER)
-    assert not e.markets[OTHER].quoted_demand
+    assert e.markets[OTHER].posting is None
     w.check()
 
 
@@ -77,8 +77,9 @@ def test_prepaid_shipments_are_not_reordered() -> None:
     accounts.consume(w, S, "grain", e.stock[S]["grain"] - 460)
     accounts.endow(w, OTHER + " market", 0, {"grain": 1600})
     for town in w.towns:
-        freight.publish(w, town)
+        tenders.publish(w, town)
     w.at = DAY
+    tenders.receive(w)
     freight.orders(w, OTHER, submit=clock.begin)
     assert freight.incoming(w, T, "grain") == 0 and freight.expected(w, T, "grain") == 20
     freight.commission(w, "Mira", True)
@@ -219,7 +220,7 @@ def test_expired_or_unavailable_buyer_cannot_be_charged() -> None:
     with pytest.raises(Invalid):
         dispatch(w, "Bess", OTHER, "boards", 5)
     assert not w.economy.freight
-    freight.publish(w, OTHER)
+    tenders.publish(w, OTHER)
     dispatch(w, "Bess", OTHER, "boards", 5)
     assert len(w.economy.freight) == 1
     w.check()

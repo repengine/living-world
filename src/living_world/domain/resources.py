@@ -214,7 +214,30 @@ class ProductionEntry(Record):
     received: dict[str, PositiveInt]
 
 
+class Posting(Record):
+    """A signed offer at one market. Distributed copies outlive a change of mind."""
+
+    town: str
+    author: str
+    mandate: NonNegativeInt
+    source: NonNegativeInt
+    sent: NonNegativeInt
+    expires: PositiveInt
+    demand: dict[str, NonNegativeInt]
+    surplus: dict[str, NonNegativeInt]
+    bids: dict[str, PositiveInt]
+
+
+class Circular(Record):
+    destination: str
+    terms: Posting
+    due: PositiveInt
+    receipt: NonNegativeInt = 0
+
+
 class Market(Record):
+    posting: Posting | None = None
+    news: dict[str, Circular] = {}
     production: list[ProductionEntry] = []
     issues: dict[int, dict[str, int]] = {}
     carts: dict[str, int] = {}
@@ -225,10 +248,6 @@ class Market(Record):
     standing_loads: int = 0
     last_loading: int = -1
     mandate_source: int = 0
-    quote_day: int = -1
-    quoted_demand: dict[str, int] = {}
-    quoted_surplus: dict[str, int] = {}
-    quote_expiry: int = 0
     prices: dict[str, int] = {}
     unmet: dict[str, int] = {}
     unfilled: dict[str, int] = {}
@@ -258,7 +277,9 @@ class Consignment(Record):
     store: str = ""
     recipient: str = ""
     mandate: int = 0
-    quote: int = -1
+    receipt: NonNegativeInt = 0
+    acceptance: int = -1
+    offer: int = -1
 
     @property
     def route(self) -> str:
@@ -567,6 +588,7 @@ class Economy(Record):
     homes: dict[str, Home] = {}
     markets: dict[str, Market] = {}
     freight: list[Cargo] = []
+    circulars: list[Circular] = []
     demand: dict[str, int] = {}
     contracts: list[Lease] = []
     # payer -> current creditor -> performance event -> outstanding claim

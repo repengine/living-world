@@ -2,7 +2,7 @@
 
 from ..domain.presence import at_service, capable_adult
 from ..domain.state import DAY, Invalid, Stop, Task, World
-from . import attendance, carriage, freight, journeys, plans, shipping, timing, visits
+from . import attendance, carriage, freight, journeys, plans, shipping, tenders, timing, visits
 from .decisions import Ask, disabled
 from .proposals import Submit
 
@@ -104,7 +104,7 @@ def review(
         finally:
             w.cause = previous
     if regular and w.day % freight.TRADE_PERIOD == 0:
-        freight.publish(w, town)
+        tenders.publish(w, town)
     freight.draw_grain(w, town, submit=submit)
     if regular and w.day % freight.TRADE_PERIOD == 1:
         if n in w.tasks:
