@@ -657,7 +657,7 @@ class Appointment(Record):
 Need = Literal["drink", "food"]
 
 
-ReviewTopic = Need | Literal["household", "care", "trade"]
+ReviewTopic = Need | Literal["household", "care", "trade", "appeal"]
 
 
 class Revisit(Record):
@@ -775,6 +775,14 @@ class Appeal(Record):
     lead: int = Field(default=H, ge=H, lt=18 * H)
 
     @property
+    def author(self) -> str:
+        return self.representative or self.person
+
+    def listeners(self, helper: str) -> list[str]:
+        """The parties to this exchange, subject to actual presence and perception."""
+        return list(dict.fromkeys([self.person, self.author, helper]))
+
+    @property
     def dispatch_at(self) -> int:
         return self.due - self.lead
 
@@ -790,7 +798,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 102
+    version: int = 103
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

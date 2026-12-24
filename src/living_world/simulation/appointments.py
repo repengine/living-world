@@ -228,6 +228,13 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             q.due = w.tasks[k].due
             continue
         w.revisit.remove(q)
+        if q.topic == "appeal":
+            from . import outreach
+
+            a = w.appeals.get(n)
+            if a and a.source < q.source and q.waiting_for in a.witnesses:
+                outreach.reconsider(w, a, q.source, submit=submit)
+            continue
         if q.topic == "trade":
             commerce.review(w, town, n, q.source, ask, submit=submit)
             continue

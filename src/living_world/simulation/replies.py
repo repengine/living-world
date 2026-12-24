@@ -24,7 +24,12 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         t.proof = pool
         return
     source: int | None
-    if verb == "lodge":
+    if verb == "request":
+        from .outreach import active
+
+        current = active(w, t)
+        source = current.source if current else 0
+    elif verb == "lodge":
         if not t.room or t.room.offer.host != k:
             raise Invalid("Choose a room notice first.")
         source = t.room.offer.source

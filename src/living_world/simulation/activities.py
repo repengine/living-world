@@ -333,9 +333,9 @@ def _terms(w: World, t: Task) -> int:
 
         dependents.check_request(w, t)
     if t.verb == "request":
-        from .appeals import check_request
+        from . import outreach
 
-        check_request(w, t)
+        outreach.check(w, t, starting=True)
     if t.verb == "answer":
         from .appeals import delivery
 
@@ -526,9 +526,9 @@ def validate(w: World, t: Task) -> None:
 
         dependents.check_request(w, t)
     if t.verb == "request":
-        from .appeals import check_request
+        from . import outreach
 
-        check_request(w, t)
+        outreach.check(w, t)
     if t.verb == "answer":
         from .appeals import delivery
 

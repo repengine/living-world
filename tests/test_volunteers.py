@@ -11,7 +11,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, directions, play, production
+from living_world.simulation import activities, appeals, clock, directions, play, production, water
 from living_world.simulation.decisions import disabled
 
 
@@ -190,4 +190,120 @@ def test_answering_by_errand_is_explicit_and_preserves_the_identity_of_the_reque
     play.step(w, Command(kind="action", text=order), disabled)
     assert n not in w.appeals and w.counters["resolved"]
     assert w.at > H and w.people[k].site == w.people[n].site
+    w.check()
+
+
+def provision_options(rested: int) -> World:
+    w = visit("Bran", "Fara", "food")
+    other = w.people["Sela"]
+    bond(w.people["Bran"], "Sela").trust = 65
+    bond(other, "Bran").trust = 95
+    other.traits["empathy"] = 95
+    other.labor = 3
+    water.collect(w, other.town, 2)
+    w.economy.jar["Sela"] = 2
+    other.recovery.asleep = rested * H
+    other.recovery.observed = w.at
+    w.check()
+    return w
+
+
+@pytest.mark.parametrize("rested,empty", [(2, False), (2, True), (1, True)])
+def test_after_a_missed_errand_only_a_reachable_contact_can_hear_another_request(
+    tmp_path: Path, rested: int, empty: bool
+) -> None:
+    w = provision_options(rested)
+    n, k, other = "Bran", "Fara", "Sela"
+    clock.advance(w, 3 * H + 300)
+    a = w.appeals[n]
+    assert a.pledged == [k] and other not in a.witnesses
+    clock.advance(w, a.dispatch_at)
+    assert w.tasks[k].walking and k in w.people[n].deliveries
+    meeting = w.people[n].deliveries[k]
+    expected = meeting.at + 60
+    if empty:
+        market = a.town + " market"
+        accounts.transfer(w, market, "outside", "food", w.economy.stock[market]["food"])
+    db = Ledger(tmp_path)
+    db.start("visit", w)
+
+    def observe(at: int) -> World:
+        return db.run("visit", Command(kind="advance", until=at))[1]
+
+    before = observe(expected - 1)
+    assert other not in before.appeals[n].witnesses
+    assert not any(e.actor == n and e.kind == "help review" for e in db.history("visit"))
+    assert (k in before.journeys and before.journeys[k].source == w.journeys[k].source) != empty
+    on_time = observe(expected)
+    if not empty:
+        assert n not in on_time.appeals and on_time.people[n].inventory["food"] == 2
+    elif rested == 2:
+        assert on_time.tasks[n].verb == "request" and on_time.tasks[n].target == other
+        assert other not in on_time.appeals[n].witnesses
+        told = observe(expected + 300)
+        appeal = told.appeals[n]
+        assert other in appeal.witnesses and other in appeal.pledged
+        assert (appeal.amount, appeal.source, appeal.due) == (2, a.source, a.due)
+        assert not appeal.attempts and told.tasks[n].attending == "answer"
+        assert told.tasks[other].holds == {other: {"food": 2}}
+        delivered = observe(expected + 360)
+        assert n not in delivered.appeals and delivered.people[n].inventory["food"] == 2
+        assert not delivered.economy.eaten.get(n)
+    else:
+        assert on_time.tasks[other].rest and other not in on_time.appeals[n].witnesses
+    rev, end = db.run("visit", Command(kind="advance", until=22 * H))
+    history = db.history("visit", limit=end.serial)
+    choices = [e for e in history if e.actor == n and e.kind == "help review"]
+    if empty:
+        [review] = choices
+        assert meeting.source in review.causes and review.at == expected
+        assert review.choice == (other if rested == 2 else "")
+        assert any(
+            e.actor == k and e.kind == "journey impeded" and e.at < review.at and n not in e.audience
+            for e in history
+        )
+        assert not any(e.actor == k and e.kind == "assistance" for e in history)
+    else:
+        assert not choices
+    if rested == 2:
+        [hand] = [e for e in history if e.kind == "assistance" and n in e.audience]
+        assert hand.actor == (other if empty else k)
+        assert end.economy.eaten[n] == 2 and any(
+            e.actor == n and e.kind == "meal" and e.at > hand.at for e in history
+        )
+    else:
+        assert any(e.kind == "unmet" and e.actor == n and e.at == a.due for e in history)
+        assert not end.economy.eaten.get(n)
+    end.check()
+    assert db.replay("visit") == rev
+
+
+def test_an_explicit_refusal_can_prompt_a_different_person_to_supply_repair_materials() -> None:
+    n, k, other = "Jon", "Vera", "Fara"
+    w = visit(n, k, "parts")
+    p, q = w.people[n], w.people[other]
+    q.site = p.site
+    q.labor = 0
+    w.people[k].reputation[n] = -99
+    bond(p, other).trust = 65
+    bond(q, n).trust = 95
+    accounts.transfer(w, "outside", other, "parts", 3)
+    clock.advance(w, 3 * H + 300)
+    a = w.appeals[n]
+    original = a.source
+    assert a.refused == [k] and other not in a.witnesses
+    [refusal] = [e for e in w.events if e.actor == k and e.kind == "refusal"]
+    assert other not in refusal.audience
+    assert w.tasks[n].target == other and w.tasks[n].due == w.at + 300
+    assert w.tasks[n].agreement == original
+    clock.advance(w, w.tasks[n].due)
+    assert a.pledged == [other] and not a.attempts
+    [second] = [e for e in w.events if e.kind == "further request" and e.actor == n]
+    assert set(second.audience) == {n, other} and second.until == a.due
+    assert original in second.causes and other not in next(
+        e.audience for e in w.events if e.number == original
+    )
+    clock.advance(w, a.due)
+    assert n not in w.appeals and p.inventory["parts"] == 1 and q.inventory["parts"] == 2
+    assert list(a.attempts) == [other]
     w.check()

@@ -262,11 +262,14 @@ def test_unmet_request_reconsiders_new_danger_and_records_refusal() -> None:
     p = w.people["Alys"]
     appeals.open_request(w, p.name, "coins", 1, "Ruan", submit=clock.begin)
     complete_activity(w, "Ruan", "refuse", "", p.name, 1)
-    refusal = w.serial
+    [refusal] = [e.number for e in w.events if e.kind == "refusal" and e.actor == "Ruan"]
+    [review] = [e for e in w.events if e.kind == "help review" and e.actor == p.name]
+    assert refusal in review.causes and not review.choice
     clock.advance(w, 18 * H)
     failure = p.last_appeal
     unresolved = next(e for e in w.events if e.number == failure)
     assert unresolved.kind == "unmet" and unresolved.actor == p.name and refusal in unresolved.causes
+    assert review.number in unresolved.causes
     # Interrupt rest to test a renewed request and a different responder.
     for actor in [p.name, "Mira"]:
         assert w.tasks[actor].verb == "rest"

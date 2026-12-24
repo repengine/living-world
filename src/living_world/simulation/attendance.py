@@ -140,16 +140,35 @@ def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int,
     if asleep(w, k):
         return
     p = w.people[k]
+    appeal = w.appeals.get(k) if verb == "answer" else None
     heard = w.emit(
         n,
         "expected delivery",
         f"{k} expects {n} to bring {item} here around {timestamp(at)}.",
-        audience=[n, k],
+        audience=appeal.listeners(n) if appeal else [n, k],
         counterparty=k,
         until=at + HANDOFF,
         causes=[source],
     )
     p.deliveries[n] = ExpectedDelivery(town=p.town, site=site, item=item, at=at, source=heard)
+    if (
+        appeal
+        and appeal.author in w.events[-1].audience
+        and appeal.peer
+        and n in appeal.witnesses
+        and at + HANDOFF < appeal.due
+        and not any(q.topic == "appeal" and q.person == k for q in w.revisit)
+    ):
+        w.revisit.append(
+            Revisit(
+                actor=appeal.author,
+                person=k,
+                topic="appeal",
+                waiting_for=n,
+                due=at + HANDOFF,
+                source=heard,
+            )
+        )
     if (
         (
             verb == "fetch"

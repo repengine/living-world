@@ -6,34 +6,13 @@ from ..domain.accounts import available, transfer
 from ..domain.presence import at_service, can_address, can_answer, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import assistance, attendance, needs, politics, relationships, water
+from . import assistance, attendance, needs, outreach, politics, relationships, water
 from .access import responsible
 from .handoffs import acknowledge
+from .outreach import preferred as preferred
 from .proposals import Submit
 
 VERBS = {"request", "answer", "delay", "explain", "refuse", "volunteer"}
-
-
-def preferred(w: World, n: str, *, avoid: str = "") -> str:
-    """Return a known, credible supplier. Current stocks remain private."""
-    p = w.people[n]
-    from .reflection import reserve
-
-    options: dict[str, int] = {}
-    for k, b in p.bonds.items():
-        if k == avoid or not can_address(w, n, k) or w.people[k].age < 14:
-            continue
-        score = (
-            b.trust
-            + b.gratitude
-            + b.affection // 4
-            - b.resentment
-            + p.reputation.get(k, 0)
-            - reserve(w, n, k)
-        )
-        if score > 5 and (p.traits.get("pride", 50) > 55 or b.gratitude or score >= 25):
-            options[k] = score
-    return max(options, key=options.__getitem__) if options else ""
 
 
 def _unmet_contact(w: World, n: str, item: str) -> str:
@@ -139,8 +118,7 @@ def open_request(
     p.appeal_item = item
     p.appeal_pressure = max(p.hunger, p.thirst)
     if peer and peer != w.player:
-        request = w.appeals[n]
-        request.lead = assistance.consider(w, request, peer, submit=submit)
+        assistance.invited(w, w.appeals[n], peer, submit=submit)
 
 
 def _response(w: World, a: Appeal, event: int, kind: str, helper: str = "") -> None:
@@ -176,7 +154,7 @@ def _explain(w: World, n: str, a: Appeal) -> None:
         n,
         "explanation",
         f"{n} reported a delivery problem to {a.person} — {why}.",
-        audience=[a.person, n],
+        audience=a.listeners(n),
         causes=[a.source, *a.causes],
         urgent=a.person == w.player,
         until=a.due,
@@ -253,19 +231,16 @@ def explanation(w: World, t: Task, *, starting: bool = False) -> None:
     t.agreement = a.source
 
 
-def check_request(w: World, t: Task) -> None:
-    if t.actor in w.appeals:
-        raise Invalid("One local request at a time.")
-    if t.target and not can_address(w, t.actor, t.target):
-        raise Invalid("You need a listener nearby.")
-
-
 def act(w: World, task: Task, *, submit: Submit) -> None:
     task.require_completion(w)
     n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
     if verb not in VERBS:
         raise Invalid("Unknown request activity.")
     if verb == "request":
+        if existing := outreach.check(w, task):
+            outreach.extend(w, existing, task)
+            assistance.invited(w, existing, target, submit=submit)
+            return
         open_request(w, n, item, units, target, addressed=True, contingent=task.routine, submit=submit)
         return
     if verb == "delay" and n in w.appeals:
@@ -278,6 +253,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
         raise Invalid("That is not what was requested.")
     if verb == "explain":
         _explain(w, n, a)
+        outreach.reconsider(w, a, a.blocked[n], submit=submit)
     elif verb == "delay":
         raise Invalid("The person requesting help must grant an extension.")
     elif verb == "answer":
@@ -296,7 +272,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             f"{n} brings {target} {quantity} {a.item}.",
             # The carrier already recorded a water transfer. This is its acknowledgment.
             movement=None if a.item == "water" else w.assistance(n, target, a.item, quantity),
-            audience=[n, target],
+            audience=a.listeners(n),
             changes={a.item: quantity},
             causes=[a.source, *a.causes],
         )
@@ -305,6 +281,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
         acknowledge(w, n, target, a.item, quantity, src)
         if not a.amount:
             del w.appeals[target]
+            w.revisit[:] = [q for q in w.revisit if q.topic != "appeal" or q.person != target]
             outcome = w.emit(
                 target,
                 "resolved",
@@ -319,12 +296,13 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             n,
             "refusal",
             f"{n} declines to help {target}.",
-            audience=[n, target],
+            audience=a.listeners(n),
             causes=[a.source, *a.causes],
         )
         a.causes.append(src)
         _response(w, a, src, "refusal", n)
         relationships.react(w, target, n, "betrayal" if n in a.pledged else "refusal", src)
+        outreach.reconsider(w, a, src, submit=submit)
     else:
         if n in a.pledged:
             raise Invalid("Already promised.")
@@ -334,7 +312,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
                 n,
                 "volunteer",
                 f"{n} promises help before {timestamp(a.due)}.",
-                audience=[target, n],
+                audience=a.listeners(n),
                 causes=[a.source],
                 until=a.due,
             )

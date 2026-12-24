@@ -126,7 +126,11 @@ def check_kin(w: World) -> None:
         if (
             requester != a.person
             or requester not in w.people
-            or (a.representative or requester) not in a.witnesses
+            or a.author not in a.witnesses
+            or len(a.witnesses) != len(set(a.witnesses))
+            or (a.peer and a.peer not in a.witnesses)
+            or any(k not in a.witnesses for k in (*a.pledged, *a.refused, *a.attempts))
+            or any(not a.source < event <= w.serial for event in a.causes)
             or not set(a.witnesses) <= w.people.keys()
             or not 0 < a.source <= w.serial
             or a.amount < 1
@@ -645,10 +649,11 @@ def check_journeys(w: World) -> None:
         q.person not in w.people
         or q.actor not in w.people
         or q.due <= w.at
+        or (q.topic == "appeal" and not q.waiting_for)
         or q.waiting_for
         and (
             q.waiting_for not in w.people
-            or q.topic != "drink"
+            or q.topic not in {"drink", "appeal"}
             or q.waiting_for == q.person
             or q.appointment
         )
