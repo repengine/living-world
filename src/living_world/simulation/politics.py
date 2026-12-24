@@ -178,7 +178,7 @@ def statements(w: World, o: Hearing, ask: Ask, *, submit: Submit) -> None:
             },
             ask,
             kind="testimony decision",
-            causes=(o.source, evidence),
+            causes=(o.source, o.informed[n], evidence),
         )
         if choice != "abstain":
             submit(w, Task(actor=n, verb=choice, target=o.person, agreement=o.source, decision=event))
@@ -187,13 +187,15 @@ def statements(w: World, o: Hearing, ask: Ask, *, submit: Submit) -> None:
 def testify(w: World, o: Hearing, n: str, agree: bool) -> None:
     if not entitled(w, o, n) or w.at > o.due:
         raise Invalid("Only eligible local adults can add a new vote.")
+    if n not in o.informed:
+        notices.visit(w, n, w.cause)
     (o.support if agree else o.opposition).append(n)
     o.evidence.append(
         w.emit(
             n,
             "testimony",
             f"{n} {'supports' if agree else 'opposes'} {o.person}'s {o.subject} claim.",
-            causes=[o.source],
+            causes=[o.source, o.informed[n]],
             public=True,
         )
     )
@@ -318,7 +320,7 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
             subject=subject,
             due=due,
             source=source,
-            informed=list(w.events[-1].audience),
+            informed=dict.fromkeys(w.events[-1].audience, source),
             support=[n],
             incumbent=incumbent,
         )

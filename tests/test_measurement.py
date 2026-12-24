@@ -16,10 +16,10 @@ from living_world.application import answers
 from living_world.application.journal import LOCAL_LIMIT, Ledger
 from living_world.domain import accounts
 from living_world.domain.inference import Unavailable
-from living_world.domain.state import DAY, Command, Event, H, Invalid, Task, World
+from living_world.domain.state import DAY, YEAR, Command, Event, H, Invalid, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, decisions
+from living_world.simulation import appeals, biography, clock, decisions, kin
 
 NOW = "living_world.application.journal.time.monotonic"
 ISSUE = Command(kind="action", text="buy 1 food")
@@ -437,6 +437,10 @@ def test_register_relevant_sources_and_exclude_unwitnessed(tmp_path: Path) -> No
         )
     )
     appeals.open_request(w, "Ada", "food", 1, submit=clock.begin)
+    assert not any(c.kind == "estate" for c in openings(w, 0))
+    terms = w.emit("Kit", "inheritance", "Ada succeeded to Kit's estate.", audience=[n, "Ada"])
+    w.society.probate["Kit"].event = terms
+    biography.announce(w, "Kit", [n], terms, w.events[-1].text)
     kinds = {c.kind for c in openings(w, 0)}
     assert {"care", "roof", "move", "estate", "visit", "appeal food"} <= kinds
     assert horizons(90 * DAY, 365)["next season"] == 91 * DAY
@@ -733,3 +737,46 @@ def test_a_witness_is_not_automatically_free_or_able_to_begin() -> None:
     w.people["Ada"].site = "Yard"
     assert readiness(w, "Ada", "buy 1 food")[0] == "unavailable"
     assert set(w.tasks) == {n} and not w.counters.get("purchase")
+
+
+def distant_claimant() -> World:
+    w = opening()
+    p = w.people["Kit"]
+    p.age += 1
+    p.born -= YEAR
+    w.people["Iona"].site = "Inn"
+    kin.death(w, "Iona", "illness")
+    return w
+
+
+def test_census_verifies_the_receipt_without_counting_it_as_a_second_distribution(
+    tmp_path: Path,
+) -> None:
+    from community_branches import openings
+
+    w = distant_claimant()
+    n = "Kit"
+    distribution = w.society.probate["Iona"].event
+    assert n not in w.events[distribution - 1].audience
+    assert not any(c.kind == "estate" for c in openings(w, 0))
+    db = history(tmp_path, w)
+    _, later = db.run("base", Command(kind="advance", until=DAY))
+    receipt = later.people[n].inheritances["Iona"]
+    selected, _ = register(db, "base", 2, None)
+    [case] = [c for c in selected if c.kind == "estate"]
+    assert case.at == DAY and case.resident == n
+    assert case.source == distribution < case.knows_via() == receipt
+    assert case.occasion() == replace(case, resident="Effie", receipt=distribution).occasion()
+
+
+def test_a_witnessed_but_unrelated_notice_is_not_an_eligible_case(tmp_path: Path) -> None:
+    w = distant_claimant()
+    n = "Kit"
+    source = w.society.probate["Iona"].event
+    w.people[n].inheritances["Iona"] = w.emit(n, "notice", "Our market opens early.")
+    choices, report = register(history(tmp_path, w), "base", 1, None)
+    assert not choices
+    excluded = report["excluded"]
+    assert isinstance(excluded, list)
+    [row] = [dictionary(x) for x in excluded if dictionary(x)["kind"] == "estate"]
+    assert row["reason"] == "unwitnessed" and row["source"] == source

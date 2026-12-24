@@ -349,6 +349,12 @@ def check_kin(w: World) -> None:
             or not 0 < notice.source <= w.serial
         ):
             raise Invalid("Invalid family notice or postal route")
+    for hearing in w.civic.hearings:
+        if any(
+            reader not in w.people or not 0 < hearing.source <= receipt <= w.serial
+            for reader, receipt in hearing.informed.items()
+        ):
+            raise Invalid("A hearing needs the reader's own receipt.")
     for n, estate in w.society.probate.items():
         if (
             n not in w.people

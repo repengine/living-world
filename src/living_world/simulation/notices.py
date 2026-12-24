@@ -23,9 +23,9 @@ def visit(w: World, n: str, source: int) -> None:
     if not at_service(w, n, "council"):
         return
     for case in w.civic.hearings:
-        if case.town != w.people[n].town or n in case.informed or case.due <= w.at:
+        if case.town != w.people[n].town or n in case.informed or case.due < w.at:
             continue
-        w.emit(
+        case.informed[n] = w.emit(
             n,
             "posting",
             f"{n} read {case.person}'s request for a hearing about {case.subject}.",
@@ -33,7 +33,6 @@ def visit(w: World, n: str, source: int) -> None:
             channel="notice",
             until=case.due,
         )
-        case.informed.append(n)
 
 
 def accessible(w: World, n: str, key: str) -> bool:

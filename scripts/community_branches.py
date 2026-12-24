@@ -39,6 +39,10 @@ class Opportunity:
     other: str
     timely: str
     different: str
+    receipt: int = 0
+
+    def knows_via(self) -> int:
+        return self.receipt or self.source
 
     def occasion(self) -> tuple[int, str, str]:
         # One invitation/hearing/illness cannot qualify many times through other witnesses.
@@ -48,7 +52,17 @@ class Opportunity:
 def openings(w: World, rev: int) -> list[Opportunity]:
     result: list[Opportunity] = []
 
-    def add(n: str, k: str, kind: str, family: str, source: int, timely: str, other: str) -> None:
+    def add(
+        n: str,
+        k: str,
+        kind: str,
+        family: str,
+        source: int,
+        timely: str,
+        other: str,
+        *,
+        receipt: int = 0,
+    ) -> None:
         p = w.people[n]
         town = p.town
         role = (
@@ -62,7 +76,9 @@ def openings(w: World, rev: int) -> list[Opportunity]:
             if timely.startswith("support ")
             else "resident"
         )
-        result.append(Opportunity(rev, w.at, town, role, kind, family, source, n, k, timely, other))
+        result.append(
+            Opportunity(rev, w.at, town, role, kind, family, source, n, k, timely, other, receipt)
+        )
 
     claimants = {
         claimant
@@ -113,6 +129,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
                         o.source,
                         "support " + o.person,
                         "oppose " + o.person,
+                        receipt=o.informed[n],
                     )
             for k in p.parents + p.children + ([p.partner] if p.partner else []):
                 q = w.people[k]
@@ -151,6 +168,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
                         estate.event,
                         "contest " + claim,
                         "give 1 coins " + estate.heir,
+                        receipt=p.inheritances[claim],
                     )
     for a in w.society.offers:
         n, k = a.target, a.actor
@@ -188,15 +206,15 @@ def register(
         raise Invalid("Use an autonomous prefix and a positive case count.")
     available: list[Opportunity] = []
     excluded: list[dict[str, object]] = []
-    witnessed: dict[int, set[str]] = {}
+    received: dict[int, Event | None] = {}
     previous: set[tuple[str, str, str]] = set()
 
     def census(world: World, rev: int) -> None:
         current: set[tuple[str, str, str]] = set()
         options = openings(world, rev)
-        ids = {o.source for o in options if o.source and o.source not in witnessed}
+        ids = {o.knows_via() for o in options if o.knows_via() and o.knows_via() not in received}
         if ids:
-            witnessed.update((e.number, set(e.audience)) for e in world.events if e.number in ids)
+            received.update((e.number, e) for e in world.events if e.number in ids)
         for c in options:
             state = (c.resident, c.town, c.kind)
             if not c.source:
@@ -204,12 +222,16 @@ def register(
                 if state in previous:
                     # An uninterrupted run of the same observed condition is a single opening.
                     continue
-            if c.source and c.source not in witnessed:
-                rows = a.history(parent, before=c.source + 1, limit=1)
-                witnessed[c.source] = (
-                    set(rows[0].audience) if rows and rows[0].number == c.source else set()
-                )
-            if c.source and c.resident not in witnessed[c.source]:
+            receipt = c.knows_via()
+            if receipt and receipt not in received:
+                rows = a.history(parent, before=receipt + 1, limit=1)
+                received[receipt] = rows[0] if rows and rows[0].number == receipt else None
+            event = received.get(receipt)
+            if c.source and (
+                not event
+                or c.resident not in event.audience
+                or (receipt != c.source and c.source not in event.causes)
+            ):
                 reason = "unwitnessed"
             elif not capable_adult(world, c.town, c.resident):
                 reason = "unavailable adult"

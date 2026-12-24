@@ -81,6 +81,7 @@ def test_a_later_visit_distinguishes_public_notice_from_reading_a_record(tmp_pat
     assert "support Mira" in play.suggestions(now)
     assert "inspect " + key in play.suggestions(now) and key not in now.people[a].readings
     [seen] = [e for e in db.history("office", viewer=a) if e.kind == "posting"]
+    assert now.civic.hearings[0].informed[a] == seen.number
     assert case.source in seen.causes and seen.site == "Hall" and seen.at == now.at
     assert all(e.number != seen.number for e in db.history("office", viewer=b))
     rev, read = db.run("office", Command(kind="action", text="inspect " + key))
@@ -94,3 +95,22 @@ def test_a_later_visit_distinguishes_public_notice_from_reading_a_record(tmp_pat
     assert "inspect " + key not in play.suggestions(back)
     with pytest.raises(Invalid):
         clock.begin(back, Task(actor=a, verb="inspect", item=key))
+
+
+def test_a_filing_on_the_closing_minute_retains_its_actual_notice() -> None:
+    w = opening(layout="districts")
+    n = "Jon"
+    w.people[n].site = "Inn"
+    w.people["Mira"].site = "Hall"
+    politics.petition(w, "Mira", "road", "Ada")
+    hearing = w.civic.hearings[-1]
+    assert n not in hearing.informed
+    # Already in the office when available again, in time to file.
+    w.people[n].site = "Hall"
+    hearing.due = 120
+    clock.begin(w, Task(actor=n, verb="oppose", target="Mira"))
+    assert w.tasks[n].due == hearing.due
+    clock.advance(w, hearing.due)
+    seen = next(e for e in w.events if e.kind == "posting" and e.actor == n)
+    vote = next(e for e in w.events if e.kind == "testimony" and e.actor == n)
+    assert seen.number in vote.causes and hearing.source in seen.causes

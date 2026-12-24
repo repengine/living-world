@@ -6,7 +6,7 @@ event. Remembering it grants neither access nor an advance reservation.
 """
 
 from ..domain.state import Invalid, Task, World
-from . import bargains, households, relationships, staffing, testimony
+from . import bargains, households, notices, relationships, staffing, testimony
 
 
 def identify(w: World, t: Task, *, delayed: bool = False) -> None:
@@ -63,7 +63,10 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         stay = w.society.lodging.get(k)
         source = stay.source if stay and stay.host == n and not stay.due and not stay.consent else None
     elif verb in {"support", "oppose"}:
-        source = next((o.source for o in w.civic.hearings if o.person == k and n in o.informed), None)
+        source = next(
+            (o.source for o in w.civic.hearings if o.person == k and notices.hearing_known(w, n, o)),
+            None,
+        )
     elif verb in {"arrest", "denounce"}:
         from .politics import fresh_evidence
 
