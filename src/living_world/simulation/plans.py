@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+from ..domain.deliberation import Alternative, Comparison
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, can_address, capable_adult, together
 from ..domain.recollection import situation
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import directions, freight, journeys, mandates, offices, politics, prices, production, staffing
+from . import (
+    directions,
+    discovery,
+    freight,
+    journeys,
+    mandates,
+    offices,
+    politics,
+    prices,
+    production,
+    staffing,
+)
 from .decisions import Ask, Question, comparison, decide, reasons
 from .production import trade
 from .proposals import Submit
@@ -50,7 +62,7 @@ def motives(w: World, p: Person) -> dict[str, int]:
     }
 
 
-def alternatives(w: World, n: str) -> dict[str, int]:
+def alternatives(w: World, n: str, *, observed: dict[str, Alternative] | None = None) -> dict[str, int]:
     p = w.people[n]
     needs = p.needs
     res = {"keep my present routine": 25}
@@ -147,14 +159,13 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         and not p.will
     ):
         res["arrange an inheritance"] = 40 + p.age // 2
+    seen = discovery.applications(w, n)
+    if observed is not None:
+        observed.update(seen)
+    for option, a in seen.items():
+        if a.score is not None:
+            res[option] = a.score
     if p.age >= 18 and not p.arrears:
-        for post in staffing.board(w, n):
-            if (
-                post.skill in p.goal
-                or post.name in p.goal
-                or (p.traits.get("ambition", 50) >= 87 and p.coins < 8)
-            ):
-                res["apply for " + post.name] = p.traits.get("risk", 50) + post.wage * 2
         if skill := strongest(w, n):
             if (
                 skill != production.intention(p)
@@ -163,11 +174,13 @@ def alternatives(w: World, n: str) -> dict[str, int]:
                 res["use my strongest trade"] = 40 + needs["autonomy"]
     if p.age >= 18 and p.coins >= 35 and needs["belonging"] > 50:
         res["support a common table"] = p.traits.get("empathy", 50)
-    return {
-        k: v
-        for k, v in res.items()
-        if not (reason := evidence(w, n, k)) or p.considered.get(k) != reason
-    }
+    for option in list(res):
+        if (record := evidence(w, n, option)) and p.considered.get(option) == record:
+            del res[option]
+            if option in seen:
+                seen[option].score = None
+                seen[option].excluded = "already reviewed"
+    return res
 
 
 def strongest(w: World, n: str) -> str:
@@ -297,8 +310,19 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
 
 def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     p = w.people[n]
-    if p.age < 18 or n == w.player or n in w.tasks or n in w.travel or n in w.civic.imprisoned:
+    if (
+        p.age < 18
+        or n == w.player
+        or n in w.tasks
+        or n in w.travel
+        or n in w.civic.imprisoned
+        or n in w.suspended
+        or n in w.journeys
+        or p.away
+        or not p.alive
+    ):
         return
+    discovery.inspect(w, n)
     f = p.focus
     priority = p.development.active(p.development.priority)
     aim = priority.wish if priority else p.goal or "keep the household secure"
@@ -314,7 +338,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     ):
         return
     p.needs = motives(w, p)
-    options = alternatives(w, n)
+    observed: dict[str, Alternative] = {}
+    options = alternatives(w, n, observed=observed)
     d = p.development
     if (a := d.active("mastery")) and (trial := "try improving " + a.subject) in options:
         options[trial] += 12 + d.inclination("skill in " + a.subject, w.day)
@@ -343,6 +368,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             if p.thirst or p.hunger
             else (),
             tuple(evidence(w, n, k) for k in ranked),
+            tuple((label, a.basis, a.excluded, a.score) for label, a in observed.items()),
             tuple((a.interest, a.stage, min(3, a.attempts), bool(a.obstacle)) for a in d.aims.values()),
         )
     )
@@ -393,6 +419,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
                     else []
                 ),
                 *p.readings.values(),
+                *(a.reason for a in observed.values() if a.score is not None),
                 *reasons(p, w.day),
                 *(
                     [
@@ -434,6 +461,14 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             if reason := evidence(w, n, option):
                 p.considered[option] = reason
     f.chosen = choice
+    for action, value in options.items():
+        observed.setdefault(action, Alternative(reason=f.aim, score=value))
+    review = Comparison(
+        options=observed,
+        choice=choice,
+        routine="keep my present routine",
+        judgment="local" if question else "policy",
+    )
     src = w.emit(
         n,
         "deliberation" if question else "decision",
@@ -442,6 +477,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         changes=options,
         choice=choice,
         audience=[],
+        channel="inference",
+        comparison=review,
     )
     f.source = src
     saved = w.cause
@@ -565,6 +602,12 @@ def evidence(w: World, n: str, choice: str) -> str:
         return str(
             (
                 staffing.terms(role),
+                tuple(
+                    known.source
+                    for known in p.development.discoveries.values()
+                    if known.offer.subject == role.name and known.offer.town == p.town
+                ),
+                p.arrears // 5,
                 len(role.members),
                 p.skills.get(role.skill),
                 p.coins < 8,

@@ -25,6 +25,7 @@ from . import (
     dining,
     directions,
     disclosures,
+    discovery,
     drinking,
     economy,
     errands,
@@ -656,6 +657,16 @@ def _day(w: World, ask: Ask) -> None:
     for n in w.living():
         p = w.people[n]
         ambitions.assess(w, n, ask)
+        if (
+            n != w.player
+            and p.age >= 18
+            and p.focus
+            and p.focus.next_review > w.day
+            and n not in w.tasks
+            and n not in w.travel
+            and n not in w.civic.imprisoned
+        ):
+            discovery.inspect(w, n)
         if (
             p.focus is None
             or p.focus.next_review <= w.day
