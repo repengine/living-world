@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, social, water
+from living_world.simulation import activities, appeals, clock, kin, play, social, water
 
 
 def test_food_handoffs_share_permission_time_participation_and_effects(tmp_path: Path) -> None:
@@ -169,4 +169,32 @@ def test_a_recipient_can_leave_a_round_without_canceling_other_deliveries() -> N
     clock.advance(w, H)
     assert w.economy.drink_credit == {n: 1} and w.economy.consumed_water == 1
     assert w.people[n].labor == 7 and "Effie" not in w.tasks
+    w.check()
+
+
+def test_taking_control_preserves_an_accepted_drink_without_authorizing_a_second() -> None:
+    w = opening()
+    n, k = "Ruan", "Effie"
+    clock.begin(w, Task(actor=n, verb="carry", item="water", target=k))
+    clock.advance(w, H - 20)
+    assert w.tasks[k].target == n
+    play.enter(w, k, "")
+    clock.advance(w, H)
+    assert w.economy.jar[k] == 1
+    with pytest.raises(Invalid, match="agree"):
+        clock.begin(w, Task(actor=n, verb="carry", item="water", target=k))
+    w.check()
+
+
+def test_loss_of_optional_recipient_does_not_destroy_another_persons_delivery() -> None:
+    w = opening()
+    n, k = "Ruan", "Ewan"
+    source = w.emit(n, "collection plan", "I intend to bring water.")
+    clock.begin(w, Task(actor=n, verb="fetch", routine=True, cause=source, clients={n: 1, k: 2}))
+    clock.advance(w, H - 20)
+    assert w.tasks[k].target == n
+    kin.death(w, k, "illness")
+    assert k not in w.tasks and n in w.tasks and w.tasks[n].roles[k].state == "missed"
+    clock.advance(w, H)
+    assert w.economy.drink_credit == {n: 1} and w.economy.consumed_water == 1
     w.check()

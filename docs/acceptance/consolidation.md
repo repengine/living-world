@@ -1158,3 +1158,15 @@ the others. Checked 303 related cases with five longer histories excluded,
 then 91 cases including nine focused participation controls. Strict
 typing passed. No behavioral inference is drawn from these supplied
 offers. Movement to physically distinct workplaces remains open.
+
+### Cross-check after 6f959a4 · rules 28
+
+At 6f959a4, make ci passed 709 tests and failed on an invalid recovery fixture. Even after five harms
+the test required a hostile recipient to receive three unsolicited gifts.
+The new control checks that refusal preserves her outlook, then observes
+three partial repayments of an existing obligation on separate days. This
+demonstrates updating a judgment after observed performance. The fixture
+supplies the debt and choices. Review of the other recipients caught a
+duplicate consent test on water delivery and unconditional cancellation
+when a single recipient of a round died during the handoff. All eleven
+participation controls and the revised recovery control passed on seed 42.

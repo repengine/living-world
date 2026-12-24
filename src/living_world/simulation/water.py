@@ -387,13 +387,7 @@ def carrying(w: World, n: str, item: str, target: str, units: int) -> WaterClaim
     household = target == "home"
     name = inside(w, n) if household else target or n
     if not name or (
-        not household
-        and name != n
-        and (
-            not together(w, n, name)
-            or name in w.civic.imprisoned
-            or (name == w.player and not authorized_delivery(w, n, name, units))
-        )
+        not household and name != n and (not together(w, n, name) or name in w.civic.imprisoned)
     ):
         raise Invalid("The recipient is not available")
     if room(w, name, household) < units:

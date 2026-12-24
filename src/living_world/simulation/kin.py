@@ -628,15 +628,12 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         for worker, t in list(agenda.items()):
             if worker not in agenda or t.verb == "attend":
                 continue
-            if (
-                worker == n
-                or n in t.participants
-                or n in t.roles
-                and not t.roles[n].optional
-                or n in t.holds
-                or t.batch
-                and n in t.batch.supplies()
-            ):
+            if n in t.roles and t.roles[n].optional:
+                if agenda is w.tasks and n in t.participants:
+                    stop(w, n, reason=f"{n} died before the handoff.", source=cause)
+                t.roles[n].state = "missed"
+                continue
+            if worker == n or n in t.roles or n in t.holds or t.batch and n in t.batch.supplies():
                 stop(
                     w,
                     worker,

@@ -71,8 +71,9 @@ checks actual presence for overnight protection, repair and witnesses even
 when a building changes condition out of sight. The setting still places
 all services together. That leaves discovery of other destinations, an
 independent decision to go there, transport between services and actual
-availability across sites unresolved. Equivalent transfers also need a
-common rule about the recipient's role.
+availability across sites unresolved. The recipient's role governs consent
+even when player control changes during the handoff. The loss of an
+optional participant leaves the rest of a round intact.
 
 This is a starting map for phase 3. Include direct mutations, early exits,
 failures, cancellations and autonomous work outside the command path in the

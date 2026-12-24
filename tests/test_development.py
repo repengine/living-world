@@ -178,9 +178,20 @@ def test_personal_interpretation_respects_temperament_spaced_experience_and_reco
     w.at = 45 * DAY
     assert not p.development.feeling(w.day)
     assert p.development.inclination(issue, w.day) < 0 and not q.development.inclination(issue, w.day)
-    for _ in range(3):
+    # Pride and remembered harm can close the door to unsolicited gifts.
+    # Performance of an existing obligation is still possible.
+    w.people[k].debts[p.name] = 3
+    negative = p.development.outlook[issue].model_copy(deep=True)
+    clock.begin(w, Task(actor=k, verb="aid", item="food", target=p.name))
+    assert w.events[-1].kind == "declined" and not w.tasks
+    assert p.development.outlook[issue] == negative
+    before = p.coins
+    for payment in range(1, 4):
         w.at += 8 * DAY
-        social.perform(w, k, "aid", "food", p.name, 1)
+        clock.begin(w, Task(actor=k, verb="repay", units=1, target=p.name))
+        clock.advance(w, w.tasks[k].due)
+        assert p.coins == before + payment and w.events[-1].kind == "repayment"
+    assert p.name not in w.people[k].debts
     assert p.development.outlook[issue].confidence == 0
     assert p.development.inclination(issue, w.day) > 0
     assert [p.traits, q.traits] == originals

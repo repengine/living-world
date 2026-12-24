@@ -279,7 +279,7 @@ provisions, performance of a pledge, help, a gift or a debt payment.
 The recipient of a spontaneous gift can decline. An established right,
 an answered request and a household provision instruction have different
 sources of consent. Each still requires room in the recipient's schedule.
-A person can withdraw after taking control. When a delivery to one person
+A person can finish or withdraw after taking control. A death ends only the roles that require the deceased. When a delivery to one person
 cannot proceed, release the unspent claims. On a multi-person round a
 missed recipient leaves other handoffs intact. Payment for a purchase made
 on a recipient's behalf falls due on handover. This describes local
