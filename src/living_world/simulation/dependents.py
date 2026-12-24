@@ -8,6 +8,7 @@ from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_work, together
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import (
+    access,
     agenda,
     appeals,
     errands,
@@ -19,6 +20,7 @@ from . import (
     migration,
     needs,
     production,
+    visits,
 )
 from .access import responsible
 from .decisions import Ask, Question, decide
@@ -35,7 +37,7 @@ class Errand:
 def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
     n = c.carer
     p = w.people[n]
-    if at_service(w, n, "market") or not can_work(w, n) or surplus(w, n) >= c.need:
+    if at_service(w, n, "market") or not can_work(w, n) or surplus(w, n) >= c.short:
         return {}
     wallet = available(w, n, "coins")
     # Preserve enough to look after myself. Only the price on arrival can
@@ -55,7 +57,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
             actor=n,
             verb=verb,
             item="food",
-            units=min(c.need, qty),
+            units=min(c.short, qty),
             routine=True,
             delivery=Delivery(
                 method="provide",
@@ -101,14 +103,14 @@ def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
     free = surplus(w, guardian)
     supply = free + (min(stock, p.coins // unit) if unit else 0)
     if supply:
-        scores["provide"] = 40 + concern + 5 * min(c.need, supply)
+        scores["provide"] = 40 + concern + 5 * min(c.short, supply)
     if stock and w.economy.owed(seller, guardian) >= unit:
         scores["redeem earnings"] = 44 + concern
     if (
         p.labor >= 2
         and guardian == child.guardian
         and (
-            meals.offer(w, guardian, n, c.need)
+            meals.offer(w, guardian, n, c.short)
             or any(production.plan(w, guardian, k, guardian) for k in ("gather", "hearth", "roast"))
         )
     ):
@@ -137,6 +139,16 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
     choices, offers = options(w, c)
     ranked = sorted(choices, key=lambda k: -choices[k])
     c.options = ranked
+    if len(choices) == 1:
+        c.obstacle = "No practicable means of helping"
+        w.emit(
+            guardian,
+            "care unavailable",
+            f"{guardian} found no way to help {n} in time.",
+            audience=[guardian],
+            causes=[c.source, c.report.source if c.report else 0, c.decision],
+        )
+        return
     previous = c.decision
     difficult = len(ranked) > 1 and (
         q.hunger > 0 or p.hunger > 0 or choices[ranked[0]] - choices[ranked[1]] <= 5
@@ -151,7 +163,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
             actor=guardian,
             role="judgment",
             facts=[
-                f"I care for {n}. They lack {c.need} portions today. They have missed {q.hunger} portions net.",
+                f"I care for {n}. They lack {c.short} portions today. They have missed {q.hunger} portions net.",
                 f"I have {p.coins} coins, {p.inventory.get('food', 0)} portions and {p.labor} hours left. {price}",
                 "A handoff takes a minute, a request five minutes and collecting purchases or wages an hour. Work takes at least two hours. Help may fail.",
                 *([f"Earlier obstacle: {c.obstacle}"] if c.obstacle else []),
@@ -172,7 +184,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
         audience=[],
         choice=choice,
         changes=choices,
-        causes=[c.source, previous, c.delivery],
+        causes=[c.source, c.report.source if c.report else 0, previous],
     )
     c.obstacle = ""
     if choice in offers:
@@ -202,7 +214,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
                 routine=True,
                 verb="provide" if choice == "provide" else "redeem",
                 item="food",
-                units=min(c.need, needs.need(w, n)),
+                units=min(c.short, needs.need(w, n)),
                 target=n,
                 cause=c.decision,
                 agreement=c.decision,
@@ -252,47 +264,63 @@ def request(w: World, t: Task, *, submit: Submit) -> None:
     )
 
 
+def consider(w: World, n: str, ask: Ask, *, after: int = 0, submit: Submit) -> None:
+    """Review on contact, or when a conflicting activity actually ends."""
+    p = w.people[n]
+    g = p.guardian
+    if not g or n == w.player or not responsible(w, g, n):
+        return
+    c = w.care_plans.get(n)
+    current = c and not c.settled and c.day == w.day and c.carer == g
+    if current and c:
+        access.check_in(w, c, cause=after)
+    short = meals.forecast(w, n)
+    if short <= households.prospect(w, n):
+        return
+    if not current or not c:
+        from ..domain.presence import can_address
+
+        heard = can_address(w, n, g)
+        source = w.emit(
+            n,
+            "dependent need",
+            f"{n} may be short {short} portions today.",
+            audience=[g, n] if heard else [],
+            causes=[p.care_root, p.last_appeal, c.settled if c else 0, after],
+            urgent=g == w.player and heard,
+            until=(w.day + 1) * DAY,
+            changes={"need": short},
+            channel="report",
+        )
+        c = w.care_plans[n] = CarePlan(ward=n, carer=g, source=source, day=w.day, need=short)
+        if heard:
+            access.report(w, c, source)
+    elif c.attempts >= 2 or n in w.appeals or c.attempts and w.at % DAY < 16 * H:
+        return
+    busy = g if g in w.tasks else n if n in w.tasks else ""
+    if busy:
+        c.obstacle = "Already occupied"
+        visits.defer(w, n, "care", occupied=busy)
+        return
+    if g == w.player or not access.contact(w, c):
+        return
+    try:
+        decide_care(w, c, ask, submit=submit)
+    except Invalid as exc:
+        c.obstacle = str(exc)
+        w.emit(
+            g,
+            "blocked",
+            f"The care plan could not begin. {exc}",
+            audience=[g],
+            causes=[c.decision, c.source],
+        )
+
+
 def review(w: World, ask: Ask, *, submit: Submit) -> None:
-    """One early look and a chance to respond to a failed plan before the household eats."""
     for n in w.living():
-        p = w.people[n]
-        g = p.guardian
-        if not g or n == w.player or not responsible(w, g, n):
-            continue
-        if not (short := meals.forecast(w, n)):
-            continue
-        # A household right is separate from ability to spend the common
-        # fund or the intention of another household member to buy food.
-        if households.prospect(w, n) >= short:
-            continue
-        c = w.care_plans.get(n)
-        if not c or c.settled or c.day != w.day or c.carer != g:
-            source = w.emit(
-                g,
-                "dependent need",
-                f"{n} may be short {short} portions today.",
-                audience=[g, n],
-                causes=[p.care_root, p.last_appeal, c.settled if c else 0],
-                urgent=g == w.player,
-                until=(w.day + 1) * DAY,
-                changes={"need": short},
-            )
-            c = w.care_plans[n] = CarePlan(ward=n, carer=g, source=source, day=w.day, need=short)
-        elif c.attempts >= 2 or g in w.tasks or n in w.appeals or c.attempts and w.at % DAY < 16 * H:
-            continue
-        c.need = short
-        if g != w.player:
-            try:
-                decide_care(w, c, ask, submit=submit)
-            except Invalid as exc:
-                c.obstacle = str(exc)
-                w.emit(
-                    g,
-                    "blocked",
-                    f"The care plan could not begin. {exc}",
-                    audience=[g],
-                    causes=[c.decision, c.source],
-                )
+        if w.people[n].guardian:
+            consider(w, n, ask, submit=submit)
 
 
 def rounds(w: World, *, submit: Submit) -> None:

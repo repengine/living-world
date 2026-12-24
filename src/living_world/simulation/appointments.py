@@ -4,6 +4,7 @@ from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
 from . import (
     contributions,
+    dependents,
     directions,
     journeys,
     livelihoods,
@@ -119,7 +120,7 @@ def plan_ahead(w: World) -> None:
 def approach(w: World, q: Revisit, *, submit: Submit) -> None:
     n = q.actor
     meeting = q.appointment
-    assert meeting and q.topic != "household"
+    assert meeting and q.topic != "household" and q.topic != "care"
     if not present(w, n, meeting.town) or not w.manages_needs(n):
         why = "no longer available"
     elif at_service(w, n, meeting.destination):
@@ -151,7 +152,7 @@ def approach(w: World, q: Revisit, *, submit: Submit) -> None:
     )
 
 
-def reconsider(w: World, *, submit: Submit) -> None:
+def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
     """The prior deferral authorizes no new purchase, collection or participation."""
 
     queues: dict[str, dict[str, int]] = {}
@@ -169,6 +170,9 @@ def reconsider(w: World, *, submit: Submit) -> None:
             q.due = w.tasks[k].due
             continue
         w.revisit.remove(q)
+        if q.topic == "care":
+            dependents.consider(w, n, ask, after=q.source, submit=submit)
+            continue
         if not w.manages_needs(n) or not present(w, n, town) or k in w.tasks or k in w.suspended:
             continue
         if n != k and (p.guardian != k or not present(w, k, town, p.site)):

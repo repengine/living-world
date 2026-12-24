@@ -10,7 +10,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.participation import Delivery
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, play
+from living_world.simulation import access, clock, play
 from living_world.simulation.decisions import disabled
 
 
@@ -259,3 +259,83 @@ def test_a_guardian_can_see_whether_their_partial_purchase_reached_the_table(
     meal = next(e for e in db.history("bring", viewer=n) if e.kind == "dependent meal" and e.actor == k)
     assert "ate 3" in meal.text and (plan.delivery in meal.causes) is not decline
     assert Ledger(tmp_path).replay("bring") == rev
+
+
+@pytest.mark.parametrize("earlier", [1, 3])
+def test_an_absent_carer_does_not_know_about_an_intervening_gift(earlier: int) -> None:
+    # A controlled handoff, independent of the carer's travel decision.
+    w = household()
+    g, n, helper = "Fara", "Una", "Dain"
+    w.people[helper].site = "Inn"
+    clock.advance(w, 4 * H + 30 * 60)
+    c = w.care_plans[n]
+    assert c.report and c.report.source == c.source
+    clock.begin(w, Task(actor=helper, verb="give", target=n, item="food", units=earlier))
+    clock.advance(w, 5 * H + 29 * 60)
+    assert c.delivered == earlier and c.report.received == 0
+    assert w.people[g].inventory["food"] == 3 and w.people[g].labor == 7
+    assert not access.check_in(w, c)
+    previous = c.delivery
+    clock.advance(w, w.at + 60)
+    report = next(e for e in w.events if e.number == c.report.source)
+    assert report.kind == "meal update" and previous in report.causes
+    assert report.at == w.at and set(report.audience) == {n, g}
+    assert c.report.received == earlier and not c.report.consumed
+    if earlier == 3:
+        stop = next(
+            e
+            for e in w.events
+            if e.actor == g and e.journey_result and e.journey_result.status == "superseded"
+        )
+        assert stop.journey_result and stop.journey_result.last == report.number
+        assert not c.obstacle and c.delivery == previous and g not in w.tasks
+    else:
+        assert w.tasks[g].holds == {g: {"food": 3 - earlier}} and w.tasks[n].due == w.at + 60
+        clock.advance(w, w.at + 60)
+        assert c.delivery > previous
+    assert c.need == c.delivered == 3 and w.people[g].inventory["food"] == earlier
+    assert not w.economy.eaten.get(n)
+    w.check()
+
+
+def test_a_missed_warning_waits_for_the_conflicting_rest_to_end() -> None:
+    w = household()
+    g, n = "Fara", "Una"
+    clock.begin(w, Task(actor=g, verb="rest", units=1))
+    clock.advance(w, 4 * H)
+    c = w.care_plans[n]
+    assert not c.report and c.obstacle and not c.decision
+    assert not next(e.audience for e in w.events if e.number == c.source)
+    review = next(q for q in w.revisit if q.person == n and q.topic == "care")
+    assert review.due == w.tasks[g].due
+    clock.advance(w, review.due)
+    assert c.report and c.report.at == w.at and c.decision > c.report.source
+    heard = next(e for e in w.events if e.number == c.report.source)
+    assert review.source in heard.causes and c.report.source in next(
+        e.causes for e in w.events if e.number == c.decision
+    )
+    assert g in heard.audience and c.attempts == 1
+    w.check()
+
+
+def test_returning_to_the_same_address_does_not_reveal_a_missed_meal_report(tmp_path: Path) -> None:
+    db = Ledger(tmp_path)
+    g, n = "Fara", "Una"
+    db.start("home", household())
+    db.enter("home", "carer", actor=g)
+    db.run("carer", Command(kind="wait", until=4 * H))
+    db.run("carer", Command(kind="action", text="rest 21"))
+    rev, w = db.run("carer", Command(kind="wait", until=25 * H))
+    c = w.care_plans[n]
+    assert w.at == 25 * H and g not in w.tasks
+    assert c.report and c.settled and c.report.source != c.settled
+    assert c.eaten == 3 and not c.report.consumed
+    assert g not in next(
+        e.audience for e in db.history("carer", limit=w.serial) if e.number == c.settled
+    )
+    assert all(e.number != c.settled for e in db.history("carer", viewer=g, limit=w.serial))
+    assert "Ate 3" not in str(play.notebook(w)["Dependents"])
+    assert Ledger(tmp_path).replay("carer") == rev
+    c.report.source = c.settled
+    with pytest.raises(Invalid, match="report"):
+        w.check()

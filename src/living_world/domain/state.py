@@ -82,13 +82,16 @@ class JourneyIntent(Record):
     status: Literal["pending", "blocked", "declined"] = "pending"
 
 
+JourneyEnd = Literal["completed", "blocked", "declined", "interrupted", "superseded"]
+
+
 class JourneyResult(Record):
     """Status of the required stops, independent of any optional trip home."""
 
     journey: int
     decision: int
     elapsed: int
-    status: Literal["completed", "blocked", "declined", "interrupted"]
+    status: JourneyEnd
     last: int
 
 
@@ -583,7 +586,7 @@ class Appointment(Record):
 Need = Literal["drink", "food"]
 
 
-ReviewTopic = Need | Literal["household"]
+ReviewTopic = Need | Literal["household", "care"]
 
 
 class Revisit(Record):
@@ -642,12 +645,23 @@ class Journey(Record):
         return [*self.stops, self.onward] if self.onward else self.stops
 
 
+class MealReport(Record):
+    """What a carer has actually seen or heard, possibly before the last delivery."""
+
+    source: int
+    at: int
+    missing: int
+    received: int
+    consumed: int
+
+
 class CarePlan(Record):
     carer: str
     ward: str
     day: int
     need: int
     source: int
+    report: MealReport | None = None
     options: list[str] = []
     choice: str = ""
     decision: int = 0
@@ -658,6 +672,10 @@ class CarePlan(Record):
     eaten: int = 0
     missed: int = 0
     settled: int = 0
+
+    @property
+    def short(self) -> int:
+        return self.report.missing if self.report else self.need
 
 
 class Appeal(Record):
@@ -680,7 +698,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 66
+    version: int = 67
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

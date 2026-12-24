@@ -32,7 +32,7 @@ def acknowledge(
         if c and c.carer == n and not c.settled and not c.choice:
             c.choice = "provide"
             c.decision = w.cause or event
-        access.credit(w, k, units, event)
+        access.credit(w, k, units, event, n)
         w.economy.aid_source[k] = event
     if not partial:
         b = bond(w.people[n], k)

@@ -131,6 +131,10 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                     review = True
                     continue
                 task = stop.task.model_copy(deep=True)
+                if seen := errands.reconsider(w, task, source):
+                    w.journeys.pop(n)
+                    finish_journey(w, n, j, "superseded", seen, "No more portions are needed.")
+                    return False
                 if task.verb in {"work", "fetch", "carry"}:
                     source = directions.inspect(w, n, source)
                 if task.verb == "work" and task.travel_to:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import Invalid, accounts
+from . import DAY, Invalid, accounts
 from .calendar import H
 from .presence import ADULT as ADULT
 from .resources import JAR, PANTRY
@@ -135,6 +135,19 @@ def check_kin(w: World) -> None:
             )
         ):
             raise Invalid("Invalid dependent care history")
+        report = c.report
+        if report and (
+            not c.source <= report.source <= w.serial
+            or not c.day * DAY <= report.at <= min(w.at, (c.day + 1) * DAY)
+            or min(report.consumed, report.missing, report.received) < 0
+            or report.received > c.delivered
+            or c.settled
+            and report.source > c.settled
+            or c.settled
+            and report.source == c.settled
+            and report.consumed != c.eaten
+        ):
+            raise Invalid("Invalid report to the carer")
     pairs = set()
     if {s for s in w.economy.stock if s.startswith("joint store ")} != {
         o.store for o in w.society.offers if o.store

@@ -1,8 +1,6 @@
 """Consequences and receipts for an accepted attempt and for its wider purpose."""
 
-from typing import Literal
-
-from ..domain.state import Journey, JourneyResult, Resolution, Task, World
+from ..domain.state import Journey, JourneyEnd, JourneyResult, Resolution, Task, World
 from . import housing
 from .timing import DECLARATIONS
 
@@ -51,7 +49,7 @@ def finish_journey(
     w: World,
     n: str,
     j: Journey,
-    status: Literal["completed", "blocked", "declined", "interrupted"],
+    status: JourneyEnd,
     last: int,
     reason: str = "",
 ) -> None:
@@ -62,6 +60,7 @@ def finish_journey(
     )
     kind = {
         "completed": "journey completed",
+        "superseded": "journey superseded",
         "blocked": "journey impeded",
         "declined": "journey declined",
         "interrupted": "journey ended",

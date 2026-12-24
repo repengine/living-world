@@ -1,8 +1,9 @@
 """Observed access to food and the outcomes of care, independent of purchasing policy."""
 
-from ..domain.presence import ADULT, at_service, can_work, together
+from ..domain.presence import ADULT, at_service, can_address, can_work, together
 from ..domain.resources import Access, MarketVisit
-from ..domain.state import World
+from ..domain.state import CarePlan, MealReport, World
+from . import needs
 
 
 def observe_stall(w: World, n: str, record: Access) -> None:
@@ -42,24 +43,68 @@ def book(w: World, n: str) -> Access:
     return access[n]
 
 
+def duty(w: World, n: str, ward: str) -> bool:
+    """A guardian can still owe care while absent or occupied."""
+    q = w.people.get(ward)
+    return bool(q and n in w.people and q.age < ADULT and n == q.guardian)
+
+
 def responsible(w: World, n: str, ward: str) -> bool:
-    if n not in w.people or ward not in w.people or not together(w, n, ward):
-        return False
-    q = w.people[ward]
     return (
-        q.age < ADULT
-        and n == q.guardian
+        duty(w, n, ward)
+        and together(w, n, ward)
         and n not in w.civic.imprisoned
         and ward not in w.civic.imprisoned
     )
 
 
-def credit(w: World, ward: str, units: int, source: int) -> None:
+def contact(w: World, c: CarePlan) -> bool:
+    return responsible(w, c.carer, c.ward) and can_address(w, c.ward, c.carer)
+
+
+def report(w: World, c: CarePlan, source: int) -> None:
+    """Keep a snapshot. Later changes to the ward's stores cannot rewrite it."""
+    c.report = MealReport(
+        source=source,
+        at=w.at,
+        missing=c.missed if c.settled else needs.need(w, c.ward),
+        received=c.delivered,
+        consumed=c.eaten if c.settled else w.economy.eaten.get(c.ward, 0),
+    )
+
+
+def check_in(w: World, c: CarePlan, *, cause: int = 0) -> int:
+    """A fresh conversation can supersede an errand or reveal only partial help."""
+    if c.settled or not contact(w, c):
+        return 0
+    n = c.ward
+    short = needs.need(w, n)
+    consumed = w.economy.eaten.get(n, 0)
+    old = c.report
+    if old and (old.missing, old.received, old.consumed) == (short, c.delivered, consumed):
+        return old.source
+    src = w.emit(
+        n,
+        "meal update",
+        f"{n} has eaten {consumed} portions and still needs to obtain {short}.",
+        audience=[n, c.carer],
+        channel="report",
+        causes=[cause, c.source, c.delivery, old.source if old else 0, *book(w, n).requests],
+        changes={"eaten": consumed, "missing": short},
+        urgent=c.carer == w.player and short > 0,
+    )
+    report(w, c, src)
+    return src
+
+
+def credit(w: World, ward: str, units: int, source: int, donor: str) -> None:
     c = w.care_plans.get(ward)
     if c and not c.settled and c.day == w.day:
         c.delivery = source
         c.delivered += units
-        c.obstacle = ""
+        if donor == c.carer and contact(w, c):
+            c.obstacle = ""
+            report(w, c, source)
         w.economy.aid_source[ward] = source
 
 
@@ -68,7 +113,7 @@ def settle(w: World, ward: str, consumed: int, missed: int, book: Access) -> Non
     if not c or c.settled:
         return
     c.eaten, c.missed = consumed, missed
-    hears = responsible(w, c.carer, ward)
+    hears = contact(w, c)
     c.settled = w.emit(
         ward,
         "dependent meal",
@@ -79,6 +124,7 @@ def settle(w: World, ward: str, consumed: int, missed: int, book: Access) -> Non
     )
     book.requests.append(c.settled)
     if hears:
+        report(w, c, c.settled)
         p = w.people[c.carer]
         if missed and p.focus:
             p.focus.next_review = w.day

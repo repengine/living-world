@@ -754,7 +754,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if c.army and c.army.due == at:
             conflict.combat(w, c.army, submit=begin)
         if w.revisit:
-            appointments.reconsider(w, submit=begin)
+            appointments.reconsider(w, ask, submit=begin)
         if at == midnight:
             _day(w, ask)
             survival.marker(w)

@@ -19,6 +19,7 @@ from ..domain.presence import (
 )
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
+    access,
     activities,
     appeals,
     attendance,
@@ -394,10 +395,14 @@ def notebook(w: World) -> dict[str, list[str]]:
             for skill, a in p.practice.items()
         ],
         "Dependents": [
-            f"{c.ward} needed {c.need} portions. "
-            + (f"Ate {c.eaten}, missed {c.missed}." if c.settled else f"Received {c.delivered}.")
+            f"{timestamp(report.at)} · {c.ward} needed {c.need} portions. "
+            + (
+                f"Ate {report.consumed}, missed {report.missing}."
+                if report.source == c.settled
+                else f"Received {report.received}. Ate {report.consumed} so far."
+            )
             for c in w.care_plans.values()
-            if c.carer == n and together(w, n, c.ward)
+            if c.carer == n and (report := c.report)
         ],
         "Open requests": [
             f"{a.person} needs {a.amount} {a.item} by {timestamp(a.due)}."
@@ -514,8 +519,8 @@ def suggestions(w: World) -> list[str]:
         out.append("collect")
     out.extend("contest " + k for k in claims(w, n))
     for c in w.care_plans.values():
-        if c.carer == n and not c.settled and c.need > c.delivered and together(w, n, c.ward):
-            out.append(f"provide {c.need - c.delivered} food {c.ward}")
+        if c.carer == n and c.report and not c.settled and c.short and access.contact(w, c):
+            out.append(f"provide {c.short} food {c.ward}")
     from . import meals, needs
 
     if p.labor and (short := needs.need(w, n)):

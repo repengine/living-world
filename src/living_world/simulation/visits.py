@@ -66,10 +66,10 @@ def supplies(w: World, n: str, need: int, *, submit: Submit) -> bool:
     return not why
 
 
-def defer(w: World, person: str, topic: ReviewTopic) -> None:
+def defer(w: World, person: str, topic: ReviewTopic, *, occupied: str = "") -> None:
     """A missed opportunity wakes a review when the conflicting activity is due."""
     p = w.people[person]
-    actor = person if person in w.tasks or p.age >= 12 else p.guardian
+    actor = occupied or (person if person in w.tasks or p.age >= 12 else p.guardian)
     if actor not in w.tasks or any(q.person == person and q.topic == topic for q in w.revisit):
         return
     t = w.tasks[actor]
@@ -81,7 +81,7 @@ def defer(w: World, person: str, topic: ReviewTopic) -> None:
         f"{actor} is occupied and must reconsider {topic} for {person} later.",
         causes=[t.cause],
         until=t.due,
-        audience=[actor],
+        audience=[] if topic == "care" else [actor],
     )
     w.revisit.append(Revisit(actor=actor, person=person, topic=topic, source=source, due=t.due))
 

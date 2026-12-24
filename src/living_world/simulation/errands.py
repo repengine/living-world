@@ -4,7 +4,7 @@ from ..domain.accounts import room
 from ..domain.presence import together
 from ..domain.resources import PACK
 from ..domain.state import Invalid, Journey, Stop, Task, World
-from . import attendance, directions, timing
+from . import access, attendance, directions, timing
 
 
 def stops(w: World, t: Task) -> list[Stop]:
@@ -16,7 +16,7 @@ def stops(w: World, t: Task) -> list[Stop]:
     k = request.recipient
     if not together(w, n, k):
         raise Invalid("Agree where to meet before setting out.")
-    if request.method == "provide" and (t.item != "food" or w.people[k].guardian != n):
+    if request.method == "provide" and (t.item != "food" or not access.duty(w, n, k)):
         raise Invalid("Choose a dependent in your care.")
     if request.method == "answer" and (
         k not in w.appeals or w.appeals[k].source != request.agreement or w.appeals[k].item != t.item
@@ -77,7 +77,7 @@ def validate(w: World, t: Task) -> None:
     if delivery.method == "provide":
         c = w.care_plans.get(delivery.recipient)
         if (
-            w.people[delivery.recipient].guardian != t.actor
+            not access.duty(w, t.actor, delivery.recipient)
             or delivery.agreement
             and (not c or c.settled or c.carer != t.actor or c.decision != delivery.agreement)
         ):
@@ -115,3 +115,14 @@ def acquired(j: Journey, t: Task, event: int) -> None:
     assert last
     last.units = quantity(t)
     last.collected = event
+
+
+def reconsider(w: World, t: Task, source: int) -> int:
+    """After returning, inspect current need before proposing to hand anything over."""
+    if not t.collected or t.verb != "provide" or not t.agreement:
+        return 0
+    c = w.care_plans.get(t.target)
+    if not c or t.actor != c.carer or t.agreement != c.decision:
+        return 0
+    seen = access.check_in(w, c, cause=source)
+    return seen if seen and not c.short else 0
