@@ -220,3 +220,40 @@ def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_
         1,
     ]
     assert not accounts.available(done, k, "fuel") and db.replay("cook") == rev
+
+
+@pytest.mark.parametrize("finish", [True, False])
+def test_a_player_can_leave_a_shared_plot_one_second_before_credit(
+    tmp_path: Path, finish: bool
+) -> None:
+    db = Ledger(tmp_path)
+    w = fieldwork()
+    db.start("farm", w)
+    n = "Jori"
+    _, entered = db.enter("farm", "shift", actor=n)
+    assert any("Willa plot, for Willa" in line for line in play.notebook(entered)["Commitments"])
+    db.run("shift", Command(kind="order", text="in 1 minute, contribute Willa"))
+    end = w.at + 60 + 2 * H
+    _, early = db.run("shift", Command(kind="wait", until=end - 1))
+    assert early.tasks[n].due == end and "Willa plot" in early.economy.occupied
+    _, paused = db.run("shift", Command(kind="action", text="interrupt"))
+    assert "unfinished" in play.scene(paused)
+    assert paused.suspended[n].elapsed == 2 * H - 1 and "Willa plot" not in paused.economy.occupied
+    assert not paused.society.offers[0].contributions
+    db.run("shift", Command(kind="action", text="walk to Inn"))
+    with pytest.raises(Invalid, match="Return"):
+        db.run("shift", Command(kind="action", text="resume"))
+    _, back = db.run("shift", Command(kind="action", text="walk to Square"))
+    assert "resume" in play.suggestions(back)
+    rev, done = db.run("shift", Command(kind="action", text="resume" if finish else "cancel"))
+    assert done.at == back.at + int(finish) and done.people[n].labor == 6
+    assert done.economy.fields["Willa plot"].tended == int(finish)
+    assert (n in done.society.offers[0].contributions) is finish
+    assert not done.society.kept and "Willa plot" not in done.economy.occupied
+    effects = [e for e in db.history("shift", viewer=n) if e.kind == "contribution" and e.actor == n]
+    assert len(effects) == int(finish)
+    if finish:
+        assert "Willa plot" in effects[0].text
+    with pytest.raises(Invalid, match="Nothing"):
+        db.run("shift", Command(kind="action", text="interrupt"))
+    assert Ledger(tmp_path).replay("shift") == rev

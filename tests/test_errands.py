@@ -210,3 +210,48 @@ def test_a_person_with_enough_portions_does_not_seek_a_second_parcel() -> None:
     assert not any("at the stalls" in name for name in c.options)
     assert not w.journeys.get("Fara")
     w.check()
+
+
+@pytest.mark.parametrize(("ordered", "decline"), [(False, False), (True, False), (True, True)])
+def test_a_guardian_can_see_whether_their_partial_purchase_reached_the_table(
+    tmp_path: Path, ordered: bool, decline: bool
+) -> None:
+    db = Ledger(tmp_path)
+    n, k = "Fara", "Una"
+    w = household()
+    if decline:
+        w.people[k].reputation[n] = -10
+    db.start("home", w)
+    db.enter("home", "bring", actor=n)
+    _, warning = db.run("bring", Command(kind="wait", until=4 * H))
+    assert warning.care_plans[k].need == 3
+    words = "buy 2 food for Una up to 2 coins"
+    if ordered:
+        db.run("bring", Command(kind="order", text="in 1 minute, " + words))
+        _, after = db.run("bring", Command(kind="wait", until=4 * H + 92 * 60))
+    else:
+        _, after = db.run("bring", Command(kind="action", text=words))
+    qty = 0 if decline else 2
+    assert after.at == 4 * H + (90 + int(ordered) + int(not decline)) * 60
+    assert after.people[n].coins == w.people[n].coins - 2
+    assert after.people[n].inventory.get("food", 0) == 2 - qty
+    plan = after.care_plans[k]
+    assert plan.delivered == after.people[k].inventory["food"] == qty and not plan.eaten
+    story = db.history("bring", viewer=n)
+    pickup = next(e for e in story if e.kind == "purchase" and e.actor == n)
+    assert pickup.site == "Square" and pickup.resolution and pickup.resolution.elapsed == H
+    if decline:
+        assert any(e.kind == "declined" and k in e.text for e in story)
+        assert not plan.delivery
+    else:
+        gift = next(e for e in story if e.number == plan.delivery)
+        assert gift.site == "Inn" and gift.resolution and gift.resolution.attended == {k: 60}
+        assert gift.resolution.journey == pickup.resolution.journey
+    rev, night = db.run("bring", Command(kind="wait", until=DAY))
+    intake = night.economy.exposures[k]
+    assert intake.access
+    assert intake.eaten == 3 and intake.access.guardian == qty and intake.access.pantry == 3 - qty
+    assert not night.economy.exposures[n].eaten and night.people[n].inventory.get("food", 0) == 2 - qty
+    meal = next(e for e in db.history("bring", viewer=n) if e.kind == "dependent meal" and e.actor == k)
+    assert "ate 3" in meal.text and (plan.delivery in meal.causes) is not decline
+    assert Ledger(tmp_path).replay("bring") == rev
