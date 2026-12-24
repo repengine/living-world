@@ -50,7 +50,7 @@ def give(
     remaining: int = 0,
     initial: int = 0,
 ) -> int:
-    transfer(w, n, k, item, units)
+    receipt = transfer(w, n, k, item, units)
     text = f"{n} gave {k} {units} {item}." + (f" Still owed {remaining} {item}." if remaining else "")
     actor = bond(w.people[n], k)
     event = w.emit(
@@ -58,6 +58,7 @@ def give(
         "part delivery" if remaining else "pledge kept" if source else "aid",
         text,
         movement=w.assistance(n, k, item, units),
+        stock=(receipt,),
         audience=[n, k],
         counterparty=k,
         causes=[source, initial, actor.last],

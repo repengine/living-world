@@ -245,9 +245,9 @@ def perform(w: World, t: Task) -> None:
     if verb in {"store", "retrieve"}:
         pantry = households.pantry_account(w, n, verb, item, units)
         if verb == "retrieve":
-            transfer(w, pantry, n, item, units)
+            share = transfer(w, pantry, n, item, units)
         else:
-            transfer(w, n, pantry, item, units)
+            share = transfer(w, n, pantry, item, units)
         w.emit(
             n,
             "household store",
@@ -261,6 +261,7 @@ def perform(w: World, t: Task) -> None:
                 ],
             ],
             changes={item: units if verb == "retrieve" else -units},
+            stock=(share,),
         )
         p.labor -= 1
     elif verb == "ration":

@@ -113,7 +113,10 @@ def test_cargo_is_not_redated_on_departure_delay_or_delivery(held: bool) -> None
         arrivals.receive(w)
         assert not e.deliveries.get("fish") and e.spoiled["fish"] == 3
     else:
-        assert e.deliveries["fish"] == 2 and e.dates[shop]["fish"][9] == {0: 2}
+        delivery = next(x for x in w.events if x.kind == "delivery" and lot.source in x.causes)
+        assert e.deliveries["fish"] == 2 and e.dates[shop]["fish"][9] == {delivery.number: 2}
+        [flow] = delivery.stock
+        assert flow.expires == 9 and flow.units == 2 and flow.store == shop and flow.item == "fish"
     assert not e.freight
     arrivals.receive(w)
     assert e.deliveries.get("fish", 0) + e.spoiled["fish"] == 3

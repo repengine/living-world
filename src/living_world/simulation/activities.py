@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain import Invalid
-from ..domain.accounts import available, claims, set_aside
+from ..domain.accounts import claims, reservable, set_aside
 from ..domain.presence import check_pair
 from ..domain.recovery import Rest
 from ..domain.resources import Batch
@@ -45,7 +45,7 @@ def reserve(w: World, t: Task) -> None:
     holds = claims(t)
     for owner, items in holds.items():
         for item, qty in items.items():
-            if qty < 1 or qty > available(w, owner, item):
+            if qty < 1 or qty > reservable(w, t, owner, item):
                 raise Invalid(f"Insufficient {item} to set aside.")
     if t.batch and t.batch.skill == "till" and t.batch.raw.get("water") and w.weather[t.town] == "rain":
         t.batch.raw.pop("water")

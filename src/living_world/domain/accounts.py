@@ -139,6 +139,18 @@ def increase(table: dict[str, int], item: str, delta: int) -> None:
     table[item] = table.get(item, 0) + delta
 
 
+def selected(task: Task, owner: str, item: str) -> int:
+    return task.collected if task.actor == owner and item == task.item else 0
+
+
+def reservable(w: World, task: Task, owner: str, item: str) -> int:
+    """An errand can promise a particular batch even while older ingredients remain."""
+    receipt = selected(task, owner, item)
+    if receipt and lots.marked(w, item):
+        return sum(lots.quantities(lots.identified(w, owner, item, receipt)).values())
+    return available(w, owner, item)
+
+
 def set_aside(w: World, task: Task, owner: str, item: str, units: int) -> None:
     """Holds take specific goods. Release restores the original dates."""
     if units > available(w, owner, item):
@@ -146,7 +158,7 @@ def set_aside(w: World, task: Task, owner: str, item: str, units: int) -> None:
     if item == "coins":
         _change(w, owner, -units)
     elif units > 0:
-        if dates := lots.take(w, owner, item, units):
+        if dates := lots.take(w, owner, item, units, receipt=selected(task, owner, item)):
             task.reserved_dates.setdefault(owner, {})[item] = dates
     else:
         lots.put(w, owner, item, -units, task.reserved_dates.get(owner, {}).get(item, {}))
@@ -178,7 +190,9 @@ def record_issue(w: World, owner: str, item: str, units: int) -> None:
             increase(market.issues.setdefault(w.day, {}), item, units)
 
 
-def transfer(w: World, source: str, destination: str, item: str, units: int) -> lots.Flow | None:
+def transfer(
+    w: World, source: str, destination: str, item: str, units: int, *, receipt: int = 0
+) -> lots.Flow | None:
     """Both account lookups and the balance check precede any mutation."""
     if type(units) is not int or units <= 0 or source == destination or not item:
         raise Invalid("A transfer needs distinct accounts and a positive quantity")
@@ -190,7 +204,7 @@ def transfer(w: World, source: str, destination: str, item: str, units: int) -> 
         _change(w, destination, units)
     else:
         inventory(w, destination)
-        dates = lots.take(w, source, item, units)
+        dates = lots.take(w, source, item, units, receipt=receipt)
         received = lots.put(w, destination, item, units, dates)
         if destination in w.people:
             record_issue(w, source, item, units)

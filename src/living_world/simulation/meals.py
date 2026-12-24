@@ -162,9 +162,10 @@ def finish(w: World, t: Task) -> None:
         raise Invalid("No meal batch was reserved.")
     n, who = t.actor, t.target
     p = w.people[n]
+    supply = None
     if b.skill == "packing":
         units = b.inputs["food"]
-        transfer(w, b.account, who, "food", units)
+        supply = transfer(w, b.account, who, "food", units)
         p.labor -= b.hours - t.charged
         increase(w.economy.work, "packing", b.hours)
         increase(w.economy.markets[b.town].fallback, "labor for food", units)
@@ -176,6 +177,7 @@ def finish(w: World, t: Task) -> None:
             causes=[b.authority],
             changes={"food": units, "hours": -b.hours},
             practice=b.skill,
+            stock=(supply,) if n == who else (),
         )
     else:
         if not production.produce(w, n, b.skill, n, batch=b, charged=t.charged, routine=True):
@@ -183,13 +185,14 @@ def finish(w: World, t: Task) -> None:
         units = min(t.units, b.outputs["food"])
         result = p.routine.outcome
         if n != who:
-            transfer(w, n, who, "food", units)
+            supply = transfer(w, n, who, "food", units, receipt=result)
     if n != who:
         event = w.emit(
             n,
             "food aid",
             f"{n} provided {units} portions for {who}.",
             causes=[result],
+            stock=(supply,),
             counterparty=who,
             movement=w.assistance(n, who, "food", units),
             audience=[n, who],

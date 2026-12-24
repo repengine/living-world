@@ -238,11 +238,12 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
         if why := _obstacle(w, n, a):
             raise Invalid("Cannot deliver with " + why + ".")
         quantity = units
+        supply = None
         if a.item == "water":
             water.handover(w, task)
             a.causes.append(w.serial)
         else:
-            transfer(w, n, target, a.item, quantity)
+            supply = transfer(w, n, target, a.item, quantity)
         a.amount -= quantity
         src = w.emit(
             n,
@@ -253,6 +254,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             movement=None if a.item == "water" else w.assistance(n, target, a.item, quantity),
             audience=a.listeners(n),
             changes={a.item: quantity},
+            stock=(supply,),
             causes=[a.source, *a.causes],
         )
         request_news.receive(w, a, src, n)

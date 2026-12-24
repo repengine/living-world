@@ -251,7 +251,7 @@ def pickup(w: World, t: Task) -> None:
     m = w.economy.markets[town]
     b = access.book(w, n)
     if r.public and t.quote:
-        exchange.spot(w, n, "food", r.public, True, order=t.quote, routine=True)
+        public = exchange.spot(w, n, "food", r.public, True, order=t.quote, routine=True)
         cost = t.quote.price * r.public
         if r.signed:
             w.economy.relief_authority[town].committed += cost
@@ -264,10 +264,11 @@ def pickup(w: World, t: Task) -> None:
             audience=[n, r.official],
             causes=[r.approved, r.signed],
             changes={"food": r.public, "coins": -cost},
+            stock=(public,),
         )
         b.requests.append(event)
     if r.donated:
-        transfer(w, town + " market", n, "food", r.donated)
+        gift = transfer(w, town + " market", n, "food", r.donated)
         b.donated += r.donated
         m.throughput -= r.donated
         increase(m.fallback, "surplus relief", r.donated)
@@ -279,6 +280,7 @@ def pickup(w: World, t: Task) -> None:
             audience=[r.donor, n],
             causes=[r.approved],
             changes={"food": r.donated},
+            stock=(gift,),
         )
         b.requests.append(event)
         if r.donor != n:

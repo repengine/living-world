@@ -125,7 +125,15 @@ def put(w: World, owner: str, item: str, units: int, dates: Dates | None = None)
     return Flow(owner, item, received) if received else None
 
 
-def take(w: World, owner: str, item: str, units: int) -> Dates:
+def identified(w: World, owner: str, item: str, receipt: int) -> Dates:
+    return {
+        due: {receipt: batch[receipt]}
+        for due, batch in w.economy.dates.get(owner, {}).get(item, {}).items()
+        if receipt in batch
+    }
+
+
+def take(w: World, owner: str, item: str, units: int, *, receipt: int = 0) -> Dates:
     """A booked batch precedes other stock, then use the oldest and earliest received."""
     store = inventory(w, owner)
     if units <= 0 or units > store.get(item, 0):
@@ -138,7 +146,12 @@ def take(w: World, owner: str, item: str, units: int) -> Dates:
     if not _valid(w, row, store[item]):
         raise Invalid("Lost the dates of the goods.")
     # A different batch can arrive while the original is reserved, even on the same day.
-    priority = w.issuing.get(owner, {}).get(item, {})
+    if receipt:
+        priority = identified(w, owner, item, receipt)
+        if sum(quantities(priority).values()) < units:
+            raise Invalid("The specified supply is no longer here.")
+    else:
+        priority = w.issuing.get(owner, {}).get(item, {})
     moved: Dates = {}
     left = units
     for group in (priority, row):

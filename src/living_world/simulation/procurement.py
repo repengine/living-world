@@ -138,24 +138,25 @@ def supply(w: World, t: Task) -> None:
     e = w.economy
     shop = t.town + " market"
     b = book(w, who)
+    goods = []
     if t.quote:
         q = t.quote
-        exchange.spot(w, who, q.item, q.requested, True, order=q, routine=True)
+        goods.append(exchange.spot(w, who, q.item, q.requested, True, order=q, routine=True))
         if who == n:
             if q.payer == n:
                 b.purchased += q.amount
             else:
                 b.household += q.amount
     if parcel.held:
-        transfer(w, n, who, t.item, parcel.held)
+        goods.append(transfer(w, n, who, t.item, parcel.held))
     if parcel.barter:
         transfer(w, n, shop, "grain", parcel.barter)
-        transfer(w, shop, n, "food", parcel.barter)
+        goods.append(transfer(w, shop, n, "food", parcel.barter))
         increase(e.markets[t.town].fallback, "grain barter", parcel.barter)
         b.bartered += parcel.barter
     value = parcel.earned * parcel.price
     if parcel.earned:
-        transfer(w, shop, who, t.item, parcel.earned)
+        goods.append(transfer(w, shop, who, t.item, parcel.earned))
         increase(e.in_kind, n, parcel.earned)
         b.earned += parcel.earned
     p.labor -= t.effort
@@ -181,6 +182,7 @@ def supply(w: World, t: Task) -> None:
         counterparty=who if n != who else "",
         causes=[t.agreement, c.source if c else 0, *parcel.claims],
         settlements=payroll.settle(w, shop, n, parcel.claims, in_kind=True) if value else [],
+        stock=goods,
         movement=w.assistance(n, who, t.item, total) if n != who else None,
         changes={
             t.item: total,

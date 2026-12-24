@@ -22,7 +22,7 @@ def _receipt(w: World, lot: Cargo) -> None:
         owner = custody.deposit(w, town, owner, lot.source, site)
     if owner == town + " market" and site != w.services[town]["market"]:
         owner = custody.deposit(w, town, town, lot.source, site, held=True)
-    lots.put(w, owner, lot.item, lot.units, lot.dates)
+    goods = lots.put(w, owner, lot.item, lot.units, lot.dates)
     increase(w.economy.deliveries, lot.item, lot.units)
     d = w.society.deposits.get(owner)
     audience = [lot.agent] if _witness(w, lot, lot.agent) else []
@@ -44,6 +44,7 @@ def _receipt(w: World, lot: Cargo) -> None:
         audience=audience,
         causes=[lot.source],
         changes={lot.item: lot.units},
+        stock=(goods,),
     )
     _notify(w, lot, owner)
 

@@ -196,9 +196,10 @@ def deliver(w: World, t: Task) -> None:
             transport.pack(w, w.economy.loads[t.actor], {key: items})
         else:
             transport.entrust(w, t, {key: items}, t.cause, author=t.actor, authority=d.source)
+    received = []
     for item, count in goods.items():
         if item == "coins" or not offsite:
-            transfer(w, key, d.owner if item == "coins" else receiver, item, count)
+            received.append(transfer(w, key, d.owner if item == "coins" else receiver, item, count))
     for k in t.pieces:
         w.workshop.pieces[k].holder = receiver
     for name in t.equipment:
@@ -213,6 +214,7 @@ def deliver(w: World, t: Task) -> None:
         t.actor,
         "property collection" if d.owner == d.town else "estate collection",
         f"{t.actor} collected property held at {d.site} in {d.town} for {d.owner}.",
+        stock=received,
         changes=goods
         | ({"objects": len(t.pieces)} if t.pieces else {})
         | ({"equipment": len(t.equipment)} if t.equipment else {}),

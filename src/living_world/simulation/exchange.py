@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain import agreements, development
+from ..domain import agreements, development, lots
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.perception import handoff
 from ..domain.presence import at_service, can_work, together
@@ -82,7 +82,7 @@ def spot(
     payer: str = "",
     routine: bool = False,
     order: Quote | None = None,
-) -> int:
+) -> lots.Flow | None:
     """Settle a bound quote. Never expand it just because other stock arrived."""
     q = order or quote(w, n, item, units, buy, payer=payer)
     check_quote(w, q, n)
@@ -98,9 +98,10 @@ def spot(
         q.seller,
         q.buyer,
     )
+    received = None
     if qty:
         transfer(w, payer, seller, "coins", price * qty)
-        transfer(w, seller, buyer, item, qty)
+        received = transfer(w, seller, buyer, item, qty)
         increase(m.traded, item, qty)
         if not routine:
             from .freight import authorized
@@ -112,6 +113,7 @@ def spot(
                 "purchase" if buy else "sale",
                 line,
                 audience=[n, delegate] if delegate else [n],
+                stock=(received,),
                 changes={
                     "coins": (-1 if buy else 1) * qty * price,
                     item: qty if buy else -qty,
@@ -134,7 +136,7 @@ def spot(
         raise Invalid("No available stock or purchasing power")
     if buy and qty < affordable:
         increase(m.unfilled, item, affordable - qty)
-    return qty
+    return received
 
 
 def trade(w: World, t: Task) -> None:
@@ -429,8 +431,8 @@ def complete(w: World, t: Task) -> None:
         assert t.in_return
         offer, want = item, t.in_return.item
         received = t.holds[target][want]
-        transfer(w, n, target, offer, units)
-        transfer(w, target, n, want, received)
+        a = transfer(w, n, target, offer, units)
+        b = transfer(w, target, n, want, received)
         event = w.emit(
             n,
             "barter",
@@ -439,6 +441,7 @@ def complete(w: World, t: Task) -> None:
             signal=handoff(n, target),
             counterparty=target,
             changes={offer: -units, want: received},
+            stock=(a, b),
         )
         react(w, target, n, "kept", event)
     else:

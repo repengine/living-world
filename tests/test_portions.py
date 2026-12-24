@@ -3,11 +3,12 @@
 from pathlib import Path
 
 import pytest
+from settlements import household
 from test_preservation import N, no_meals
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
-from living_world.domain.state import Command, Task, World
+from living_world.domain.state import Command, H, Task, World
 from living_world.simulation import activities, clock
 
 
@@ -60,3 +61,43 @@ def test_a_single_receipt_cannot_back_two_claims_even_when_the_total_is_right() 
     batch[first] = batch.pop(second)
     with pytest.raises(Invalid, match="receipt"):
         w.check()
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_a_returning_carer_cannot_substitute_other_portions_for_an_identified_purchase(
+    missing: bool, tmp_path: Path
+) -> None:
+    w = household()
+    n, k = "Fara", "Una"
+    clock.advance(w, 4 * H + 76 * 60)
+    [buy] = [e for e in w.events if e.kind == "purchase" and e.actor == n]
+    assert w.tasks[n].item == "Inn"
+    assert sum(line.units for line in buy.stock if line.store == n) == 3
+    # Alter only the goods available on the return leg. The order and route are unaltered.
+    if missing:
+        accounts.consume(w, n, "food", 1)
+    accounts.endow(w, n, 0, {"food": 3})
+    db = Ledger(tmp_path)
+    db.start("visit", w)
+    _, arrived = db.run("visit", Command(kind="advance", until=w.tasks[n].due))
+    if missing:
+        assert n not in arrived.tasks and k not in arrived.tasks
+        assert arrived.economy.dates[n]["food"] == {5: {buy.number: 2, 0: 3}}
+    else:
+        assert arrived.tasks[n].reserved_dates[n]["food"] == {5: {buy.number: 3}}
+        assert arrived.economy.dates[n]["food"] == {5: {0: 3}}
+    rev, end = db.run("visit", Command(kind="advance", until=arrived.at + 60))
+    assert end.care_plans[k].delivered == end.people[k].inventory["food"] == (0 if missing else 3)
+    if not missing:
+        [gift] = [
+            e for e in db.history("visit", limit=end.serial) if e.kind == "food aid" and e.actor == n
+        ]
+        assert all(line.source == buy.number for line in gift.stock)
+        assert end.economy.dates[k]["food"] == {5: {gift.number: 3}}
+    else:
+        assert end.people[n].inventory["food"] == 5
+        assert any(
+            e.kind == "journey impeded" and e.actor == n for e in db.history("visit", limit=end.serial)
+        )
+    assert Ledger(tmp_path).replay("visit") == rev
+    end.check()

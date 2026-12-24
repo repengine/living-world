@@ -378,6 +378,19 @@ def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiri
         assert paid.number < latest.number
     else:
         assert paid.at == 7 * DAY and w.economy.wages[n] == 8
+        [meal] = [e for e in w.events if e.actor == n and e.kind == "meal" and e.at > later_food.at]
+        [bought] = [
+            e for e in w.events if e.actor == n and e.kind == "food collection" and e.at > first_food.at
+        ]
+        assert sum(line.units for line in helped.stock if line.source == first_food.number) == 2
+        assert all(line.store == "Iona" for line in helped.stock)
+        assert first_food.number not in meal.causes and {later_food.number, bought.number} <= set(
+            meal.causes
+        )
+        assert all(not line.store and line.item == "food" for line in meal.stock)
+        assert sum(line.units for line in meal.stock if line.source == bought.number) == 2
+        assert sum(line.units for line in meal.stock if line.source == later_food.number) == 1
+        assert sum(line.units for line in meal.stock) == w.economy.exposures[n].eaten == 3
     assert not w.economy.owed(shop, n)
     w.check()
 
