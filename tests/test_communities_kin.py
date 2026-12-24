@@ -8,7 +8,7 @@ from living_world.domain.invariants import check_kin
 from living_world.domain.state import DAY, YEAR, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin
+from living_world.simulation import clock, kin, migration
 from living_world.simulation.clock import advance, begin, travel
 
 
@@ -223,9 +223,9 @@ def test_departure_blockade_and_a_move() -> None:
     p = w.people["Ruan"]
     cash = totals(w)
     with pytest.raises(Invalid):
-        kin.move(w, "Iona", "leave", "", 12, submit=clock.begin)
+        complete_activity(w, "Iona", "leave", "", units=12)
     with pytest.raises(Invalid):
-        kin.move(w, "Kit", "leave", "", 12, submit=clock.begin)
+        complete_activity(w, "Kit", "leave", "", units=12)
     assert complete_activity(w, p.name, "leave", "", "", 7)
     assert p.away and p.name not in w.living()
     w.blocked["outside"] = 8
@@ -236,7 +236,7 @@ def test_departure_blockade_and_a_move() -> None:
     _day(w, 8)
     assert not p.away and w.society.arrivals == 1
     with pytest.raises(Invalid):
-        kin.move(w, p.name, "migrate", "Reed farm", 1, submit=clock.begin)
+        complete_activity(w, p.name, "migrate", "Reed farm", units=1)
     w.player = p.name
     travel(w, p.name, w.towns[1])
     advance(w, w.travel[p.name].due)
@@ -321,11 +321,11 @@ def test_a_parent_may_offer_a_home_but_the_player_never_moves_automatically() ->
     q.traits["loyalty"] = 100
     w.economy.homes[p.home].delegate = p.name
     w.player = q.name
-    kin._migrate(w, q.name, submit=clock.begin)
+    migration.consider(w, q.name, submit=clock.begin)
     assert p.home != q.home
     w.player = ""
     p.labor = 2
-    kin._migrate(w, q.name, submit=clock.begin)
+    migration.consider(w, q.name, submit=clock.begin)
     assert p.home != q.home and w.tasks[q.name].verb == "relocate"
     invite = next(e for e in w.events if e.kind == "offered lodging")
     # The other parent is no longer free to care for the child.
@@ -357,7 +357,7 @@ def test_unclaimed_estate_and_unsupported_minor() -> None:
         kin.bequeath(w, "Effie", "Iona")
     w.check()
     w = opening(both=False)
-    kin.move(w, "Hale", "migrate", "", 1, submit=clock.begin)
+    complete_activity(w, "Hale", "migrate", "", units=1)
     town = w.towns[0]
     food = w.people["Hale"].inventory["food"]
     initial = w.economy.stock[town + " market"]["food"]
@@ -373,7 +373,7 @@ def test_offline_away_route_and_unknown_claims() -> None:
     p.traits["independence"] = 100
     p.hunger = 2
     p.household_since = -181
-    kin._migrate(w, p.name, submit=clock.begin)
+    migration.consider(w, p.name, submit=clock.begin)
     assert not p.away
     advance(w, w.tasks[p.name].due)
     assert p.away

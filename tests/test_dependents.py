@@ -10,7 +10,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, housing, kin, play, politics, water
+from living_world.simulation import clock, housing, migration, play, politics, water
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 CHILD = "Effie"
@@ -167,7 +167,7 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
         f.reputation["Ruan"] = -90
     else:
         w.player = "Fara"
-    kin._seek(w, "Ruan", submit=clock.begin)
+    migration.seek(w, "Ruan", submit=clock.begin)
     assert "Ruan" not in w.society.lodging
     clock.advance(w, 2 * H)
     p = w.people["Ruan"]
@@ -182,10 +182,10 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
     )
     assert "Bo" not in p.lodging_retry
     w.at = DAY
-    kin._seek(w, "Ruan", submit=clock.begin)
+    migration.seek(w, "Ruan", submit=clock.begin)
     assert len([e for e in w.events if e.kind == "route unavailable"]) == 1
     w.at = 2 * DAY
-    kin._seek(w, "Ruan", submit=clock.begin)
+    migration.seek(w, "Ruan", submit=clock.begin)
     clock.advance(w, w.tasks["Ruan"].due)
     assert w.society.lodging["Ruan"].host == "Bo"
     assert w.society.lodging["Ruan"].due == 3
@@ -367,7 +367,7 @@ def test_an_exhausted_guardian_was_unavailable_and_cannot_be_counted_as_refusing
 def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_food() -> None:
     w = opening()
     n = "Ruan"
-    kin._ask_bed(w, n, "Bo")
+    complete_activity(w, n, "shelter", target="Bo")
     clock.advance(w, 2 * DAY + 23 * H)
     p = w.people[n]
     assert not w.society.lodging[n].due

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from ..domain.presence import enough_effort
 from ..domain.state import H, Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
 from ..domain.ways import Party
-from . import directions, errands, parties
+from . import directions, errands, housing, parties, passage
 from .decisions import Ask, disabled
 from .outcomes import conclude, finish_journey
 from .proposals import Submit
@@ -346,6 +346,51 @@ def embark(
     )
     _select(w, n, source, ask, submit=submit)
     return j
+
+
+def relocate(w: World, group: Party, decision: int, *, submit: Submit) -> None:
+    """Start the walk only after preparation has a receipt and everyone is released."""
+    terms = group.invitation
+    assert terms
+    leader = group.leader
+    remote = w.people[leader].town != group.destination
+    home = Stop(
+        destination="site:" + terms.site,
+        task=Task(actor=leader, verb="admit", item=terms.home, agreement=group.source),
+    )
+    stops = (
+        [
+            Stop(
+                destination="crossing",
+                task=Task(actor=leader, verb="travel", item=group.destination),
+                seconds=passage.duration(w, leader),
+            )
+        ]
+        if remote
+        else [home]
+    )
+    try:
+        embark(
+            w,
+            leader,
+            f"move to {terms.home}",
+            stops,
+            decision=decision,
+            directed=leader == w.player,
+            party=group,
+            onward=home if remote else None,
+            submit=submit,
+        )
+    except Invalid as exc:
+        housing.release(w, group)
+        w.emit(
+            leader,
+            "lodging unavailable",
+            f"The travelers cannot set out. {exc}",
+            audience=group.members,
+            causes=[decision],
+            urgent=True,
+        )
 
 
 def advance(

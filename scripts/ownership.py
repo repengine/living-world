@@ -201,6 +201,7 @@ OWNERS = (
         "execute", "10C", "simulation.clock._execute", "simulation.clock.begin simulation.clock.advance"
     ),
     Owner("deliver", "10C", DELIVERY, "simulation.clock.begin simulation.clock._execute"),
+    Owner("residence", "4E", "simulation.residence.complete", DELIVERY),
     Owner("exchange", "11C", "simulation.exchange.complete", DELIVERY),
     Owner("trade", "11C", "simulation.exchange.trade", DELIVERY),
     Owner(
@@ -243,6 +244,19 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "simulation.payroll._credit": "simulation.payroll",
     "simulation.payroll._record": "simulation.payroll",
     "simulation.payroll.commission": "simulation.publicworks.complete",
+    "simulation.residence._departure": "simulation.residence.complete",
+    "simulation.residence.admit": "simulation.residence.complete",
+    "simulation.residence._arrival": "simulation.residence.complete simulation.residence.returns",
+    "simulation.residence.returns": "simulation.kin.daily simulation.clock.advance",
+    "simulation.housing.change_home": (
+        "simulation.residence.admit simulation.residence.complete simulation.kin.join simulation.kin._guardian"
+    ),
+    "simulation.housing.register": (
+        "simulation.housing.change_home simulation.economy.initialize simulation.kin._birth simulation.play.enter"
+    ),
+    "simulation.lodging.ask": "simulation.residence.complete",
+    "simulation.lodging.decide": "simulation.residence.complete simulation.lodging.ask simulation.lodging.deliver",
+    "simulation.journeys.relocate": "simulation.clock._execute",
     "simulation.economy.perform": DELIVERY,
     "simulation.social.perform": DELIVERY,
     "simulation.appeals.act": DELIVERY,
@@ -255,7 +269,7 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "domain.accounts.make": RULES,
 }
 FOUNDING = "domain.accounts simulation.economy.initialize"
-STORES = FOUNDING + " simulation.economy.settle simulation.custody.deposit simulation.custody.deliver"
+STORES = FOUNDING + " simulation.housing.register simulation.custody.deposit simulation.custody.deliver"
 WRITERS = {
     "at": "simulation.clock.advance scripts.community_testimony.fixture",
     "tasks": (

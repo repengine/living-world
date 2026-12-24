@@ -16,11 +16,13 @@ from . import (
     directions,
     economy,
     freight,
+    housing,
     kin,
     occupation,
     politics,
     production,
     provision,
+    residence,
     social,
     staffing,
     water,
@@ -108,7 +110,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
             )
         )
         kin.enroll(w, n)
-        economy.settle(w, n, t, p.home)
+        housing.register(w, n, t, p.home)
         endow(w, n, 18, {"food": 6})
     else:
         n = actor
@@ -808,7 +810,11 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         "request",
         "refuse",
         "answer",
-    } | MATERIAL | social.VERBS | politics.VERBS | staffing.VERBS | {"move", "rest", "travel"}:
+    } | MATERIAL | social.VERBS | residence.VERBS | politics.VERBS | staffing.VERBS | {
+        "move",
+        "rest",
+        "travel",
+    }:
         if not w.local or not interpret:
             raise Invalid(
                 "Please describe the intended work, recipient or destination more specifically."
@@ -890,7 +896,9 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     if mapped == "ship" and tail.endswith(" outside"):
         target = "outside"
         tail = tail.removesuffix(" outside")
-    if (mapped == "repair" and tail.startswith("clothes")) or mapped in social.VERBS | {
+    if (
+        mapped == "repair" and tail.startswith("clothes")
+    ) or mapped in social.VERBS | residence.MOVES | {
         "care",
         "supervise",
         "carry",

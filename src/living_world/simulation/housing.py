@@ -1,10 +1,12 @@
 """Invitation authority, actual capacity and the end of a lodging agreement."""
 
 from ..domain.invariants import ADULT, related
+from ..domain.resources import Asset, Home
 from ..domain.state import World
 from ..domain.ties import Lodging
 from ..domain.ways import Party
 from . import needs
+from .biography import milestone
 
 
 def residents(w: World, home: str) -> int:
@@ -82,3 +84,53 @@ def release(w: World, party: Party) -> None:
         h = w.society.lodging.get(n)
         if h and h.moving and h.consent == terms.consent.get(n):
             close(w, n, h)
+
+
+def build(w: World, label: str, n: str) -> None:
+    if w.edition != "E2":
+        return
+    e = w.economy
+    home = e.homes[label]
+    rank = w.people[n].skills.get("build", 0)
+    life = 30 + rank * 5
+    e.assets[label + " roof"] = Asset(
+        town=home.town,
+        owner=home.owner,
+        tool="roof",
+        maker=n,
+        quality=rank,
+        original=life,
+        condition=12 + sum(map(ord, label)) % (life - 11),
+    )
+
+
+def register(w: World, n: str, town: str, home: str) -> None:
+    p = w.people[n]
+    e = w.economy
+    if home and home not in e.homes:
+        e.homes[home] = Home(town=town, site=p.site, delegate=n, owner=n)
+        e.cash[home + " pantry"] = 0
+        e.stock[home + " pantry"] = {}
+        build(w, home, n)
+    e.pledge.setdefault(n, p.traits.get("independence", 50) < 90)
+    e.donate.setdefault(n, p.traits.get("empathy", 50) + p.traits.get("loyalty", 50) >= 65)
+    e.extra_shift.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("empathy", 50) >= 68)
+    e.cultivate.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("ambition", 50) >= 55)
+    if not p.claim_order:
+        e.sequence += 1
+        p.claim_order = e.sequence
+    e.enrollment[n] = w.day
+
+
+def change_home(w: World, n: str, home: str, *, cause: int = 0) -> None:
+    p = w.people[n]
+    old = p.home
+    p.former_home, p.former_town = old, w.economy.homes[old].town if old in w.economy.homes else p.town
+    p.household_since = w.day
+    p.home = home
+    p.seeking_home = ""
+    register(w, n, p.town, home)
+    w.society.journeys += 1
+    p.formation = milestone(
+        w, n, "settled", f"{n} moved from {old} to {home} in {p.town}.", causes=[cause, p.formation]
+    )

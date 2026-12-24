@@ -650,14 +650,6 @@ VERBS = ADDRESSED.union(
         "decline",
         "fulfill",
         "contribute",
-        "migrate",
-        "host",
-        "shelter",
-        "evacuate",
-        "send",
-        "relocate",
-        "leave",
-        "return",
         "contest",
     }
 ) - {"ask about harm"}
@@ -669,12 +661,7 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
         raise Invalid("Unknown social activity.")
     n, verb, item, target = t.actor, t.verb, t.item, t.target
     p = w.people[n]
-    if verb in {"host", "shelter", "evacuate", "send", "relocate"}:
-        kin.lodging(w, n, verb, item, target, submit=submit)
-        return
-    if verb in {"migrate", "leave", "return"}:
-        kin.move(w, n, verb, item, t.units, submit=submit)
-    elif verb == "contest":
+    if verb == "contest":
         kin.contest(w, n, target)
     else:
         if verb != "contribute":

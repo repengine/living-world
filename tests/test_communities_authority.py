@@ -293,9 +293,9 @@ def test_lodging_refusal_and_player_consent() -> None:
     w.player = "Jon"
     complete_activity(w, "Alys", "shelter", "", "Jon", 1)
     with pytest.raises(Invalid):
-        kin.relocate(w, "Alys", "Jon", submit=clock.begin)
+        complete_activity(w, "Alys", "relocate", target="Jon")
     complete_activity(w, "Jon", "host", "", "Alys", 1)
-    kin.relocate(w, "Alys", "Jon", submit=clock.begin)
+    complete_activity(w, "Alys", "relocate", target="Jon")
     assert w.people["Alys"].home == w.people["Jon"].home
     w.player = ""
     w.people["Mira"].hunger = 10
@@ -410,7 +410,7 @@ def test_guardianship_requires_an_actual_offer_and_an_eligible_guardian() -> Non
     with pytest.raises(Invalid):
         complete_activity(w, "Iona", "send", "Effie", "Bess", 1)
     # The other parent has rented a room nearby. No change to the family tree.
-    kin.move(w, "Ewan", "migrate", "", 1, submit=clock.begin)
+    complete_activity(w, "Ewan", "migrate", "", units=1)
     complete_activity(w, "Iona", "send", "Effie", "Ewan", 1)
     child = w.people["Effie"]
     assert child.guardian == "Iona"
@@ -428,12 +428,12 @@ def test_away_passage_is_not_a_free_escape_from_deprivation() -> None:
     p.hunger = 18
     accounts.consume(w, p.name, "food", p.inventory["food"])
     with pytest.raises(Invalid):
-        kin.move(w, p.name, "leave", "", 7, submit=clock.begin)
+        complete_activity(w, p.name, "leave", "", units=7)
     assert p.name in w.living() and p.hunger == 18
     p.health = 11
     accounts.endow(w, p.name, 0, {"food": 1})
     with pytest.raises(Invalid):
-        kin.move(w, p.name, "leave", "", 7, submit=clock.begin)
+        complete_activity(w, p.name, "leave", "", units=7)
 
 
 def test_explicit_extension_is_bounded_and_authorized_by_requester() -> None:

@@ -6,7 +6,18 @@ from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
 from ..domain.resources import Batch
 from ..domain.state import H, Task, World
-from . import attendance, carriage, errands, freight, occupation, parties, production, provision, social
+from . import (
+    attendance,
+    carriage,
+    errands,
+    freight,
+    occupation,
+    parties,
+    production,
+    provision,
+    residence,
+    social,
+)
 from .occupation import stop as stop
 from .timing import DECLARATIONS, MINUTES, POSTURES
 
@@ -130,7 +141,7 @@ def _terms(w: World, t: Task) -> int:
     n = t.actor
     p = w.people[n]
     t.town = p.town
-    from . import exchange, instruction, kin, making, ways
+    from . import exchange, instruction, making, ways
     from .politics import procedure
 
     procedure(w, t, starting=True)
@@ -147,8 +158,8 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "admit":
         parties.admission(w, t)
         return 0
-    if t.verb in kin.MOVES:
-        return kin.preparation(w, t, starting=True)
+    if t.verb in residence.MOVES:
+        return residence.preparation(w, t, starting=True)
     if t.verb == "collect":
         from .custody import bind
 
@@ -369,7 +380,7 @@ def validate(w: World, t: Task) -> None:
 
     check_access(w, t)
     errands.validate(w, t)
-    from . import exchange, instruction, kin
+    from . import exchange, instruction
     from .politics import procedure
 
     procedure(w, t)
@@ -399,8 +410,8 @@ def validate(w: World, t: Task) -> None:
         check(w, t)
     if t.verb == "admit":
         parties.admission(w, t)
-    if t.verb in kin.MOVES:
-        kin.preparation(w, t)
+    if t.verb in residence.MOVES:
+        residence.preparation(w, t)
 
     if t.verb in {"care", "supervise"}:
         from .kin import patient

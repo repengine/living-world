@@ -650,12 +650,13 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
 
 
 def test_older_edition_omits_roofs_and_disallows_repair() -> None:
-    from living_world.simulation import shelter
 
     w = opening()
     w.edition = "E1"
     w.economy.assets = {k: x for k, x in w.economy.assets.items() if x.tool != "roof"}
-    shelter.build(w, "South farm", "Jon")
+    from living_world.simulation import housing
+
+    housing.build(w, "South farm", "Jon")
     with pytest.raises(Invalid):
         do(w, "Jon", "repair", "roof")
     clock.advance(w, 2 * DAY)

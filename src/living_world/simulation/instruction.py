@@ -6,6 +6,7 @@ from ..domain import Invalid
 from ..domain.presence import together
 from ..domain.state import H, Task, World
 from . import production
+from .biography import milestone
 from .decisions import Ask, disabled, weigh
 from .proposals import Submit
 
@@ -80,7 +81,6 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
 
 def lesson(w: World, t: Task) -> None:
     """Resolve a particular hour of practice together. Progress needs genuine novelty."""
-    from .kin import _record
     from .social import react
 
     check(w, t)
@@ -118,7 +118,7 @@ def lesson(w: World, t: Task) -> None:
         evidence = [
             e.number for e in w.events[start:] if e.actor == k and e.kind in {"learned", "method"}
         ]
-        q.formation = q.learned_from[skill] = _record(
+        q.formation = q.learned_from[skill] = milestone(
             w,
             k,
             "learned trade",
@@ -186,8 +186,6 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
 def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     """The pupil asks directly. A free qualified instructor still chooses a response."""
 
-    from .kin import _record
-
     n, k, skill = t.actor, t.target, t.item
     if (
         not together(w, n, k)
@@ -248,7 +246,7 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     # to a career or a continuing relationship.
     if n != w.player and not p.apprentice:
         p.apprentice, p.apprentice_since, p.study = k, w.day, skill
-        p.tutor_event = _record(
+        p.tutor_event = milestone(
             w,
             n,
             "apprenticeship",

@@ -6,11 +6,12 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
 from ..domain.presence import together as near
-from ..domain.state import DAY, YEAR, H, Stop, Task
-from ..domain.ties import Estate, Lodging, Notice, Offer, Pregnancy, bond, remember
+from ..domain.state import DAY, YEAR, H, Task
+from ..domain.ties import Estate, Notice, Offer, Pregnancy, bond, remember
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
-from . import housing, parties
+from . import housing, lodging, migration, residence
+from .biography import milestone
 from .decisions import Ask, disabled
 from .proposals import Submit
 
@@ -36,31 +37,6 @@ GESTATE = set(
 )
 NAMES = "Al Ar Bel Ber Cal Cas Dan Del Ed El Ev Fen Gem Han Il Is Kel Len Lin Lio Mar Mer Nel Ol Or Quin Ren Ros Sel Tal Tam Tor Val Wen".split()
 ENDINGS = "a an en er ia in is le ly on ra ren ri sa te va".split()
-
-
-def _record(
-    w: World,
-    n: str,
-    kind: str,
-    text: str,
-    other: str = "",
-    *,
-    audience: list[str] | None = None,
-    causes: list[int] | None = None,
-    urgent: bool = False,
-) -> int:
-    listeners = audience if audience is not None else [n, other] if other else [n]
-    event = w.emit(
-        n,
-        kind,
-        text,
-        audience=list(dict.fromkeys(listeners)),
-        causes=[i for i in causes or [] if i],
-        urgent=urgent,
-    )
-    for k in w.events[-1].audience:
-        remember(w.people[k], w.at, event, kind, text, other if k == n else n, milestone=True)
-    return event
 
 
 def _relate(w: World, child: str, parent: str, *, present: bool = True) -> None:
@@ -174,28 +150,12 @@ def eligible(w: World, n: str, other: str, kind: str, item: str = "") -> bool:
     return False
 
 
-def _move(w: World, n: str, home: str, *, cause: int = 0) -> None:
-    from . import economy
-
-    p = w.people[n]
-    old = p.home
-    p.former_home, p.former_town = old, w.economy.homes[old].town if old in w.economy.homes else p.town
-    p.household_since = w.day
-    p.home = home
-    p.seeking_home = ""
-    economy.settle(w, n, p.town, home)
-    w.society.journeys += 1
-    p.formation = _record(
-        w, n, "settled", f"{n} moved from {old} to {home} in {p.town}.", causes=[cause, p.formation]
-    )
-
-
 def join(w: World, a: Offer) -> None:
     """Caller validates that this exact proposal was heard and accepted."""
     n, k = a.actor, a.target
     p, q = w.people[n], w.people[k]
     if a.kind == "partner":
-        source = _record(
+        source = milestone(
             w,
             n,
             "partnership",
@@ -216,7 +176,7 @@ def join(w: World, a: Offer) -> None:
         gestating = _carrier(w, n, k)
         peer = k if gestating == n else n
         carrier = w.people[gestating]
-        source = _record(
+        source = milestone(
             w,
             gestating,
             "expecting",
@@ -232,7 +192,7 @@ def join(w: World, a: Offer) -> None:
         if child.age >= 8 and (
             n in child.bonds and child.bonds[n].trust < 0 or child.reputation.get(n, 0) < -10
         ):
-            _record(
+            milestone(
                 w,
                 child.name,
                 "declined guardianship",
@@ -245,7 +205,7 @@ def join(w: World, a: Offer) -> None:
         child.guardian = n
         if n not in child.raised_by:
             child.raised_by.append(n)
-        child.formation = _record(
+        child.formation = milestone(
             w,
             n,
             "adoption",
@@ -256,7 +216,7 @@ def join(w: World, a: Offer) -> None:
             urgent=True,
         )
         if child.home != p.home:
-            _move(w, a.item, p.home, cause=child.formation)
+            housing.change_home(w, a.item, p.home, cause=child.formation)
         w.society.adoptions += 1
 
 
@@ -265,7 +225,7 @@ def separate(w: World, n: str, k: str) -> None:
     if not k or p.partner != k:
         raise Invalid("No such partner")
     q = w.people[k]
-    source = _record(
+    source = milestone(
         w, n, "separation", f"{n} ended the partnership with {k}.", k, causes=[p.union], urgent=True
     )
     for person, peer in ((p, k), (q, n)):
@@ -300,7 +260,6 @@ def _child_name(w: World) -> str:
 
 def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
     from ..domain.state import Person
-    from . import economy
 
     p, q = w.people[n], w.people[pregnancy.other]
     name = _child_name(w)
@@ -349,11 +308,11 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
     p.pregnancy = None
     p.recover_until = w.day + 56
     p.labor = 0
-    economy.settle(w, name, p.town, p.home)
+    housing.register(w, name, p.town, p.home)
     audience = [name, n]
     if near(w, n, q.name):
         audience.append(q.name)
-    child.origin = child.formation = _record(
+    child.origin = child.formation = milestone(
         w,
         n,
         "birth",
@@ -388,7 +347,7 @@ def bequeath(w: World, n: str, k: str) -> None:
     if k not in w.people or p.age < ADULT or not near(w, n, k):
         raise Invalid("Name a living local heir in person")
     p.will = k
-    p.bequest = _record(
+    p.bequest = milestone(
         w, n, "will", f"{n} named {k} to inherit after debts.", k, causes=[p.bequest, p.estate_source]
     )
 
@@ -482,7 +441,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
     result = f"{heir or p.town} succeeded to {n}'s estate with {coin} coins and {debt} unpaid debt after paying {paid}."
     if heir != destination:
         result += f" Possessions await collection at {site} in {p.town}."
-    event = _record(
+    event = milestone(
         w,
         n,
         "inheritance",
@@ -528,7 +487,7 @@ def contest(w: World, n: str, k: str) -> None:
     w.people[n].labor -= 1
     e.contested_by = n
     e.ruling = "held"
-    e.event = _record(
+    e.event = milestone(
         w,
         n,
         "contested estate",
@@ -555,7 +514,7 @@ def _probate(w: World, k: str, e: Estate) -> None:
     if adjustment:
         economy.transfer(w, e.heir, n, "coins", adjustment)
     e.ruling = "adjusted" if adjustment else "upheld"
-    e.resolved = _record(
+    e.resolved = milestone(
         w,
         n,
         "estate ruling",
@@ -598,11 +557,11 @@ def _guardian(w: World, n: str) -> None:
         if p.guardian not in p.raised_by:
             p.raised_by.append(p.guardian)
         text = f"{p.guardian} took responsibility for {n}."
-        p.formation = _record(w, n, "guardian", text, p.guardian, causes=[p.formation], urgent=True)
+        p.formation = milestone(w, n, "guardian", text, p.guardian, causes=[p.formation], urgent=True)
         if n != w.player and (home := w.people[p.guardian].home) != p.home:
-            _move(w, n, home, cause=p.formation)
+            housing.change_home(w, n, home, cause=p.formation)
     elif former:
-        p.formation = _record(
+        p.formation = milestone(
             w, n, "unaccompanied", f"{n} has no guardian here.", causes=[p.formation], urgent=True
         )
 
@@ -869,7 +828,7 @@ def _by_example(w: World, n: str, k: str) -> None:
         adjustment = max(-4, min(4, example - value))
         if adjustment:
             p.customs[field] += adjustment
-            p.formation = _record(
+            p.formation = milestone(
                 w,
                 n,
                 "custom",
@@ -877,602 +836,6 @@ def _by_example(w: World, n: str, k: str) -> None:
                 k,
                 causes=[r.formation, p.care_root, p.formation],
             )
-
-
-def hosts(w: World, n: str) -> list[str]:
-    """Contacts, kin and the posted innkeepers are possible correspondents."""
-    p = w.people[n]
-    return sorted(
-        (
-            k
-            for k in dict.fromkeys(
-                [
-                    *p.parents,
-                    p.partner,
-                    *p.children,
-                    *p.bonds,
-                    *p.contacts,
-                    *w.society.inn_register.values(),
-                ]
-            )
-            if k
-            and k != n
-            and w.people[k].home != p.home
-            and w.people[k].age >= ADULT
-            and p.reputation.get(k, 0) >= -10
-        ),
-        key=lambda k: (
-            w.people[k].town == p.town,
-            k not in p.contacts and k not in p.bonds,
-            -p.reputation.get(k, 0),
-            k,
-        ),
-    )
-
-
-def _decide_lodging(w: World, n: str, h: Lodging, grant: bool) -> None:
-    k = h.host
-    requester = h.guardian or n
-    local = near(w, requester, k)
-    reserved = {
-        guest
-        for guest, other in w.society.lodging.items()
-        if other is not h
-        and other.home == h.home
-        and other.consent
-        and not other.declined
-        and other.expires > w.day
-    }
-    for guest in list(reserved):
-        reserved.update(w.society.lodging[guest].companions)
-    size = 1 + len(h.companions) + len(reserved)
-    capacity = housing.room(w, h, size)
-    allowed = grant and capacity and housing.adult(w, k)
-    if allowed:
-        h.site = w.economy.homes[h.home].site
-    h.consent = w.emit(
-        k,
-        "lodging offer" if allowed else "lodging refused" if capacity else "lodging unavailable",
-        f"{k} offers {n} a place at {h.home}."
-        if allowed
-        else (
-            f"{k} declined to host {n}."
-            if capacity
-            else f"{k} has no available place at {h.home} for {n}."
-        ),
-        audience=[k, requester] if local else [k],
-        causes=[h.source],
-        urgent=True,
-    )
-    h.declined = not allowed
-    h.obstacle = (
-        "declined" if capacity and not allowed else "" if allowed else "could not offer a place"
-    )
-    h.due = 0 if local else w.day + 1
-    if local and h.declined:
-        housing.close(w, n, h)
-
-
-def _request(w: World, n: str, k: str, guardian: str = "") -> bool:
-    asker = guardian or n
-    if (
-        not housing.adult(w, asker)
-        or not k
-        or k not in w.people
-        or k in {asker, n}
-        or n in w.society.lodging
-    ):
-        raise Invalid("Ask one host at a time.")
-    q = w.people[k]
-    p = w.people[asker]
-    if q.home == p.home or (not near(w, asker, k) and k not in hosts(w, asker)):
-        raise Invalid("Ask a nearby adult or write to a known correspondent.")
-    if not q.alive or q.away or q.age < ADULT or k in w.travel:
-        raise Invalid("A living adult must be available to consider the request.")
-    if guardian and (
-        n not in w.people
-        or w.people[n].guardian != guardian
-        or not near(w, n, guardian)
-        or n == w.player
-        or not (related(w, k, n) or related(w, k, guardian))
-    ):
-        raise Invalid("Only a guardian can arrange care with kin for a dependent here.")
-    if p.town != q.town and w.blocked.get("road", 0) > w.day:
-        raise Invalid("No open route to send the request.")
-    return not near(w, asker, k)
-
-
-def _ask_bed(w: World, n: str, k: str, guardian: str = "", source: int = 0) -> None:
-    remote = _request(w, n, k, guardian)
-    asker = guardian or n
-    q = w.people[k]
-    p = w.people[asker]
-    src = w.emit(
-        asker,
-        "lodging request",
-        f"{asker} asks {k} about shelter for {n}."
-        + (" The route notice lists the innkeeper." if k in w.society.inn_register.values() else ""),
-        audience=[asker] if remote else [asker, k],
-        causes=[source, p.about_move, p.formation, w.economy.injury.get(asker, 0)],
-        urgent=True,
-    )
-    p.labor -= 1
-    children = (
-        []
-        if guardian
-        else [r.name for r in w.people.values() if r.alive and r.guardian == n and near(w, n, r.name)]
-    )
-    h = Lodging(
-        host=k,
-        home=q.home,
-        town=q.town,
-        source=src,
-        guardian=guardian,
-        companions=children,
-        expires=w.day + 7,
-        due=w.day + 1 if remote else 0,
-    )
-    w.society.lodging[n] = h
-    if not remote and k != w.player:
-        if not housing.adult(w, k):
-            h.due = w.day + 1
-        else:
-            _decide_lodging(w, n, h, housing.accepts(w, k, asker))
-
-
-def _deliver_lodging(w: World) -> None:
-    for n, h in list(w.society.lodging.items()):
-        k = h.host
-        actor = h.guardian or n
-        if h.moving:
-            continue
-        if w.day >= h.expires or not w.people[actor].alive or not w.people[n].alive:
-            w.emit(
-                actor,
-                "lodging lapsed",
-                f"The request for {n}'s accommodation has lapsed.",
-                causes=[h.source, h.consent],
-            )
-            housing.close(w, n, h)
-            continue
-        if (
-            not h.due
-            or w.day < h.due
-            or (w.people[actor].town != h.town and w.blocked.get("road", 0) > w.day)
-        ):
-            continue
-        recipient = actor if h.consent else k
-        if not h.consent and k != w.player and not housing.adult(w, k):
-            continue
-        if not w.people[recipient].alive or w.people[recipient].away or recipient in w.travel:
-            continue
-        h.due = 0
-        if h.consent:
-            reply = h.obstacle if h.declined else "offered a bed"
-            h.consent = w.emit(
-                actor,
-                "lodging reply",
-                f"Word arrived that {k} {reply} for {n}.",
-                causes=[h.consent],
-                urgent=True,
-            )
-            if h.declined:
-                housing.close(w, n, h)
-        else:
-            h.source = w.emit(
-                k,
-                "lodging request",
-                f"A letter from {actor} requests a bed for {n}.",
-                causes=[h.source],
-                urgent=True,
-            )
-            if k != w.player:
-                _decide_lodging(w, n, h, housing.accepts(w, k, actor))
-
-
-def admit(w: World, t: Task) -> None:
-    """Record all admissions together, only after the last walk to the agreed home."""
-    t.require_completion(w)
-    group = parties.admission(w, t)
-    terms = group.invitation
-    assert terms
-    seat = w.society.lodging[terms.guest]
-    if seat.guardian:
-        ward = w.people[terms.guest]
-        ward.guardian = seat.host
-        if seat.host not in ward.raised_by:
-            ward.raised_by.append(seat.host)
-    housing.release(w, group)
-    for k in group.guests:
-        _move(w, k, seat.home, cause=terms.consent.get(k, group.source))
-
-
-def _depart(w: World, n: str, h: Lodging, companion: str = "", *, submit: Submit) -> None:
-    from . import journeys, passage
-
-    group = parties.household(w, n, h, companion)
-    terms = group.invitation
-    assert terms
-    leader = group.leader
-    remote = w.people[leader].town != h.town
-    if remote:
-        for k in group.members:
-            passage.check(w, k, h.town, departure=False)
-    for k in terms.consent:
-        w.society.lodging[k].moving = True
-    for k in group.guests:
-        w.people[k].seeking_home = h.town
-    w.people[leader].labor -= 1
-    decision = w.emit(
-        leader,
-        "migration",
-        f"{', '.join(group.members)} prepared to travel to {h.home} in {h.town}.",
-        audience=group.members,
-        causes=list(terms.consent.values()),
-        changes={"travelers": len(group.members)},
-    )
-    home = Stop(
-        destination="site:" + terms.site,
-        task=Task(actor=leader, verb="admit", item=terms.home, agreement=group.source),
-    )
-    stops = (
-        [
-            Stop(
-                destination="crossing",
-                task=Task(actor=leader, verb="travel", item=group.destination),
-                seconds=passage.duration(w, leader),
-            )
-        ]
-        if remote
-        else [home]
-    )
-    try:
-        journeys.embark(
-            w,
-            leader,
-            f"move to {h.home}",
-            stops,
-            decision=decision,
-            directed=leader == w.player,
-            party=group,
-            onward=home if remote else None,
-            submit=submit,
-        )
-    except Invalid as exc:
-        housing.release(w, group)
-        w.emit(
-            leader,
-            "lodging unavailable",
-            f"The travelers cannot set out. {exc}",
-            audience=group.members,
-            causes=[decision],
-            urgent=True,
-        )
-
-
-MOVES = {"relocate", "shelter", "send", "evacuate", "migrate", "leave", "return"}
-
-
-def preparation(w: World, t: Task, *, starting: bool = False) -> int:
-    """Bind the people, right to a bed and stores for the exact move proposed."""
-    n, verb = t.actor, t.verb
-    p = w.people[n]
-    member = t.item if verb == "send" else n
-    bed = w.society.lodging.get(member)
-    escort = t.target if verb == "evacuate" else ""
-    party = [n]
-    supplies: dict[str, dict[str, int]] = {}
-    consent = 0
-    destination = ""
-    if verb in {"shelter", "send", "evacuate", "relocate"}:
-        if verb == "shelter" or (not bed and not escort):
-            _request(w, member, t.target, n if member != n else "")
-            destination = w.people[t.target].home
-        else:
-            if not bed or (not escort and bed.host != t.target) or (bed.guardian or member) != n:
-                raise Invalid("Check the host's acceptance and the travel party.")
-            group = parties.household(w, member, bed, escort)
-            party = group.members
-            consent = bed.consent
-            destination = bed.home
-            if p.town != bed.town:
-                from .passage import packed
-
-                if w.blocked.get("road", 0) > w.day:
-                    raise Invalid("The road is closed.")
-                if not all(packed(w, k) for k in party):
-                    raise Invalid("Each traveler needs a meal and a portable load.")
-                supplies = {person: {"food": 1} for person in party}
-    elif verb == "leave":
-        if w.blocked.get("outside", 0) > w.day or not 1 <= t.units <= YEAR:
-            raise Invalid("Choose an open route and up to one year away.")
-        supplies[n] = {"food": 1}
-    elif verb == "migrate":
-        destination = t.item or n + "'s lodging in " + p.town
-        if not t.item and destination not in w.economy.homes:
-            supplies[n] = {"coins": 4}
-    elif verb == "return" and p.away:
-        if w.blocked.get("outside", 0) > w.day:
-            raise Invalid("No open way back")
-        consent = p.formation
-        destination = w.services[p.town]["landing"]
-    elif verb == "return" and not p.away:
-        destination = p.former_home
-        if destination in w.economy.homes and w.economy.homes[destination].town != p.town:
-            supplies[n] = {"food": 1}
-    if starting:
-        t.effort = int(not p.away)
-        t.proof = destination
-        t.agreement = consent
-        for k in party[1:]:
-            t.involve(k, working=k == escort)
-        t.holds = supplies
-    elif (t.proof, t.agreement, t.participants, t.holds) != (destination, consent, party[1:], supplies):
-        raise Invalid("The destination, party, supplies or permission changed.")
-    if verb == "return" and p.away and w.at < p.return_at:
-        return min(H, p.return_at - w.at)
-    return H
-
-
-def relocate(w: World, n: str, host: str, source: int = 0, *, submit: Submit) -> None:
-    h = w.society.lodging.get(n)
-    if h is None:
-        _ask_bed(w, n, host, source=source)
-        return
-    if h.host != host or h.guardian:
-        raise Invalid("Name the host who offered you a bed.")
-    _depart(w, n, h, submit=submit)
-
-
-def lodging(w: World, n: str, verb: str, item: str, target: str, *, submit: Submit) -> None:
-    if verb == "shelter":
-        _ask_bed(w, n, target)
-    elif verb == "host":
-        h = w.society.lodging.get(target)
-        if not h or h.host != n or h.due or h.consent or not housing.room(w, h, 1 + len(h.companions)):
-            raise Invalid("There must be room and a pending request from this guest.")
-        _decide_lodging(w, target, h, True)
-    elif verb == "send":
-        h = w.society.lodging.get(item)
-        if h is None:
-            _ask_bed(w, item, target, n)
-        elif h.host == target and h.guardian == n and w.people[item].guardian == n:
-            _depart(w, item, h, submit=submit)
-        else:
-            raise Invalid("No matching agreement with that guardian.")
-    elif verb == "evacuate":
-        h = w.society.lodging.get(n)
-        if not h or not target:
-            raise Invalid("Both travelers need invitations.")
-        _depart(w, n, h, target, submit=submit)
-    else:
-        relocate(w, n, target, submit=submit)
-
-
-def _seek(w: World, n: str, *, submit: Submit) -> None:
-    """A change in danger can bring a move forward. Familiar places can still be safer."""
-    p = w.people[n]
-
-    if p.next_move > w.day or not housing.adult(w, n) or n == w.player or n in w.suspended:
-        return
-    h = w.society.lodging.get(n)
-    p.next_move = w.day + 2
-    if h:
-        if h.consent and not h.due and not h.guardian and not h.declined:
-            try:
-                submit(w, Task(actor=n, verb="relocate", target=h.host, cause=h.consent))
-            except Invalid as exc:
-                p.about_move = w.emit(
-                    n, "journey delayed", f"{n} could not set out. {exc}", causes=[h.consent]
-                )
-        return
-    candidates = hosts(w, n)
-    closed_until = w.blocked.get("road", 0)
-    if closed_until > w.day and any(w.people[k].town != p.town for k in candidates):
-        if p.route_notice != closed_until:
-            p.about_move = w.emit(
-                n,
-                "route unavailable",
-                f"{n} cannot send a lodging request across the closed pass.",
-                causes=[p.about_move, p.last_appeal],
-            )
-            p.route_notice = closed_until
-        candidates = [k for k in candidates if w.people[k].town == p.town]
-    else:
-        p.route_notice = 0
-    for k in candidates:
-        if p.lodging_retry.get(k, 0) > w.day:
-            continue
-        try:
-            submit(w, Task(actor=n, verb="shelter", target=k, cause=p.lodging_evidence.get(k, 0)))
-            return
-        except Invalid as exc:
-            p.lodging_retry[k] = w.day + 2
-            p.lodging_evidence[k] = w.emit(
-                n, "contact unavailable", f"{n} could not reach {k}. {exc}", causes=[p.about_move]
-            )
-    p.about_move = w.emit(
-        n,
-        "no lodging",
-        f"{n} has no reachable invitation at present.",
-        causes=[p.last_appeal, p.formation, p.about_move, w.economy.injury.get(n, 0)],
-    )
-    p.next_move = min(
-        [w.day + 14, *[x for x in [closed_until, *p.lodging_retry.values()] if x > w.day]]
-    )
-
-
-def move(w: World, n: str, verb: str, item: str, days: int, *, submit: Submit) -> None:
-    p = w.people[n]
-    if verb == "return" and not p.away:
-        if p.former_home not in w.economy.homes or not housing.adult(w, n):
-            raise Invalid("There is no earlier home you can return to.")
-        former = w.economy.homes[p.former_home]
-        if former.owner == n or former.delegate == n:
-            if p.name in w.society.lodging or housing.residents(w, p.former_home) >= former.capacity:
-                raise Invalid("No vacant place in that home.")
-            src = w.emit(n, "return plan", f"{n} returns to a home they still hold at {p.former_home}.")
-            w.society.lodging[n] = Lodging(
-                host=n,
-                home=p.former_home,
-                town=former.town,
-                site=former.site,
-                source=src,
-                consent=src,
-                expires=w.day + 7,
-            )
-            try:
-                _depart(w, n, w.society.lodging[n], submit=submit)
-            except Invalid:
-                w.society.lodging.pop(n, None)
-                raise
-        elif former.delegate:
-            relocate(w, n, former.delegate, submit=submit)
-        else:
-            raise Invalid("No one can offer lodging there.")
-        return
-    if verb == "return":
-        if w.blocked.get("outside", 0) > w.day:
-            raise Invalid("No open way back")
-        p.away = False
-        p.return_at = 0
-        p.site = w.services[p.town]["landing"]
-        p.formation = _record(
-            w,
-            n,
-            "return",
-            f"{n} reached {p.site} in {p.town} from outside. Conditions away were unobserved.",
-            causes=[p.formation],
-        )
-        w.society.arrivals += 1
-        return
-    if not housing.adult(w, n) or p.danger_since >= 0:
-        raise Invalid("Cannot relocate now")
-    if verb == "leave":
-        if (
-            not 1 <= days <= YEAR
-            or p.pregnancy
-            or w.blocked.get("outside", 0) > w.day
-            or any(q.alive and q.guardian == n for q in w.people.values())
-        ):
-            raise Invalid("Arrange care and an open route before departure")
-        from .passage import packed
-        from .sources import depart
-
-        if not packed(w, n):
-            raise Invalid("Pack a meal and no more than twelve units before leaving.")
-        depart(w, n)
-        p.labor = 0
-        p.away = True
-        p.return_at = w.at + days * DAY
-        p.formation = _record(
-            w,
-            n,
-            "departure",
-            f"{n} left for {days} days outside the region. Conditions beyond the border are unknown.",
-            causes=[p.formation],
-        )
-        w.society.departures += 1
-        return
-    if any(q.alive and q.guardian == n for q in w.people.values()):
-        raise Invalid("Arrange beds for your dependents before changing households.")
-    home = item or n + "'s lodging in " + p.town
-    existing = w.economy.homes.get(home)
-    if (
-        home == p.home
-        or existing
-        and (
-            existing.town != p.town
-            or housing.residents(w, home) >= existing.capacity
-            or n not in {existing.owner, existing.delegate}
-        )
-        or not existing
-        and item
-    ):
-        raise Invalid("No right or room to join that household")
-    if not existing:
-        from ..domain.accounts import transfer
-
-        transfer(w, n, p.town, "coins", 4)
-        p.formation = w.emit(
-            n,
-            "lodging fee",
-            f"{n} rents an empty room in {p.town}.",
-            causes=[p.formation],
-            changes={"coins": -4},
-        )
-    p.labor -= 1
-    _move(w, n, home, cause=p.formation)
-
-
-def _migrate(w: World, n: str, *, submit: Submit) -> None:
-
-    p = w.people[n]
-    if not housing.adult(w, n) or n in w.suspended or n in w.society.lodging:
-        return
-    if p.partner and n != w.player and p.partner != w.player and near(w, n, p.partner):
-        q = w.people[p.partner]
-        # A parent may move to share the work of raising their own dependents.
-        # An existing lease or someone's access to a pooled pantry is not consent.
-        house = w.economy.homes.get(q.home)
-        host = q.bonds.get(n)
-        if (
-            p.home != q.home
-            and p.traits.get("loyalty", 50) >= 50
-            and p.formation
-            and not any(r.alive and r.guardian == n for r in w.people.values())
-            and any(w.people[x].alive and w.people[x].guardian == q.name for x in p.children)
-            and house
-            and house.town == p.town
-            and housing.residents(w, q.home) < house.capacity
-            and q.name in {house.owner, house.delegate}
-            and q.labor > 0
-            and q.name not in w.civic.imprisoned
-            and q.name not in w.tasks
-            and host
-            and host.trust >= 10
-            and host.resentment < 10
-        ):
-            invite = _record(
-                w,
-                q.name,
-                "offered lodging",
-                f"{q.name} offered {n} a place at {q.home} to share childcare.",
-                n,
-                causes=[q.formation, host.last],
-            )
-            w.society.lodging[n] = Lodging(
-                host=q.name,
-                home=q.home,
-                town=q.town,
-                site=house.site,
-                source=invite,
-                consent=invite,
-                expires=w.day + 7,
-            )
-            submit(w, Task(actor=n, verb="relocate", target=q.name, cause=invite))
-        return
-    if (
-        n == w.player
-        or p.known_partner
-        or p.pregnancy
-        or p.age < ADULT
-        or p.health < 45
-        or p.traits.get("independence", 50) < 50
-        or w.day < p.household_since + 180
-        or any(q.alive and q.guardian == n for q in w.people.values())
-    ):
-        return
-    pressured = p.hunger >= 2 or p.arrears >= 20 or sum(p.debts.values()) >= p.coins + 20
-    curious = p.age < 29 and p.traits.get("curiosity", 50) + p.traits.get("ambition", 50) > 125
-    if not (pressured or curious and draw(w, "relocation", 12) == 1):
-        return
-    from .passage import packed
-
-    if len(w.towns) > 1:
-        _seek(w, n, submit=submit)
-    elif w.blocked.get("outside", 0) <= w.day and packed(w, n):
-        submit(w, Task(actor=n, verb="leave", units=30 + draw(w, "season away", 60), cause=p.formation))
 
 
 def _illness(w: World, n: str, age_days: int) -> None:
@@ -1549,25 +912,12 @@ def _illness(w: World, n: str, age_days: int) -> None:
         p.danger_since, p.danger_event = w.day, p.illness_source
 
 
-def returns(w: World, *, submit: Submit) -> None:
-    """A journey agreed at departure ends on its own clock, after any closure."""
-    if w.blocked.get("outside", 0) > w.day:
-        return
-    for n, p in w.people.items():
-        if p.return_at and p.away and p.alive and n not in w.tasks and w.at >= p.return_at:
-            if n in w.suspended and w.suspended[n].verb == "return":
-                from .occupation import stop
-
-                stop(w, n, paused=True, reason="The scheduled passage has arrived.")
-            move(w, n, "return", "", 1, submit=submit)
-
-
 def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
     if w.society.last_kin == w.day:
         return
     w.society.last_kin = w.day
-    returns(w, submit=submit)
-    _deliver_lodging(w)
+    residence.returns(w)
+    lodging.deliver(w)
     from .correspondence import deliver
 
     deliver(w)
@@ -1602,7 +952,7 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
             p.tutor_event = 0
             if p.voice == "young":
                 p.voice = "outgoing" if p.traits.get("sociability", 50) > 60 else "reserved"
-            p.formation = _record(
+            p.formation = milestone(
                 w, n, "adulthood", f"{n} came of age as a {p.work}.", causes=[p.formation, p.origin]
             )
         if p.away:
@@ -1634,6 +984,6 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
 
                 consider(w, n, ask, submit=submit)
         elif (p.thirst >= 2 or p.hunger >= 4 or n in w.society.lodging) and p.labor:
-            _seek(w, n, submit=submit)
+            migration.seek(w, n, submit=submit)
         elif age_days % 120 == 0 and p.labor:
-            _migrate(w, n, submit=submit)
+            migration.consider(w, n, submit=submit)

@@ -8,33 +8,15 @@ from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
-from ..domain.resources import Field, Home, Market
+from ..domain.resources import Field, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
-from . import freight, payroll, production, provision, shelter, survival, water
+from . import freight, housing, payroll, production, provision, shelter, survival, water
 from .production import can_work as can_work
 from .production import chart, equip
 from .production import trade as trade
 from .proposals import Submit
 from .water import water_options as water_options
 from .water import water_view as water_view
-
-
-def settle(w: World, n: str, town: str, home: str) -> None:
-    p = w.people[n]
-    e = w.economy
-    if home and home not in e.homes:
-        e.homes[home] = Home(town=town, site=p.site, delegate=n, owner=n)
-        e.cash[home + " pantry"] = 0
-        e.stock[home + " pantry"] = {}
-        shelter.build(w, home, n)
-    e.pledge.setdefault(n, p.traits.get("independence", 50) < 90)
-    e.donate.setdefault(n, p.traits.get("empathy", 50) + p.traits.get("loyalty", 50) >= 65)
-    e.extra_shift.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("empathy", 50) >= 68)
-    e.cultivate.setdefault(n, p.traits.get("diligence", 50) + p.traits.get("ambition", 50) >= 55)
-    if not p.claim_order:
-        e.sequence += 1
-        p.claim_order = e.sequence
-    e.enrollment[n] = w.day
 
 
 def inherit(w: World, n: str, heir: str) -> None:
@@ -125,7 +107,7 @@ def initialize(w: World) -> None:
             )
         p.inventory["food"] = 3 + len(n) % 5
         p.coins = 3 + int(p.age >= 18) * (8 + sum(map(ord, n)) % 13)
-        settle(w, n, p.town, p.home)
+        housing.register(w, n, p.town, p.home)
         equip(w, n)
     for name, home in e.homes.items():
         _, members, style, rent, _venue = homes[name]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain.presence import at_service, present
 from ..domain.state import DAY, H, Invalid, Stop, Task, World, draw
+from ..domain.ways import Party
 from . import (
     activities,
     ambitions,
@@ -32,6 +33,7 @@ from . import (
     procurement,
     provision,
     reflection,
+    residence,
     shelter,
     social,
     staffing,
@@ -89,7 +91,7 @@ def travel(
     return w.travel[n]
 
 
-def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
+def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
     n = t.actor
     if t.verb not in timing.POSTURES:
         t.require_completion(w)
@@ -98,28 +100,27 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
-    if t.verb == "admit":
-        kin.admit(w, t)
-        return
+    if t.verb in residence.VERBS:
+        return residence.complete(w, t)
     if t.verb in staffing.VERBS:
         staffing.deliver(w, t, ask, submit=begin)
-        return
+        return None
     if t.verb == "study":
         from .instruction import request_lesson
 
         request_lesson(w, t, ask, submit=begin)
-        return
+        return None
     if t.verb == "collect":
         from .custody import deliver as collect
 
         collect(w, t)
-        return
+        return None
     if t.verb == "fetch":
         water.fetch(w, t)
-        return
+        return None
     if t.verb == "speak":
         social.speak(w, t, ask)
-        return
+        return None
     if t.verb == "repair road" or t.commission:
         from .publicworks import complete
 
@@ -172,7 +173,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
     else:
         if t.verb == "ask about harm":
             reflection.ask_about_harm(w, t)
-            return
+            return None
         if (
             t.verb == "forgive"
             and t.agreement
@@ -181,49 +182,49 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
             raise Invalid("Circumstances have changed.")
         if t.verb == "write":
             correspondence.post(w, t)
-            return
+            return None
         if t.verb == "intercept":
             correspondence.intercept(w, t)
-            return
+            return None
         if t.verb in {"supervise", "care"}:
             kin.care(w, t)
-            return
+            return None
         if t.verb == "seek meals":
             dependents.request(w, t, submit=begin)
-            return
+            return None
         if t.verb in {carriage.ISSUE, carriage.RETURN}:
             carriage.deliver(w, t)
-            return
+            return None
         if t.verb in freight.OPERATIONS:
             freight.finish(w, t)
-            return
+            return None
         if t.verb in procurement.ORDERS:
             procurement.supply(w, t)
-            return
+            return None
         if t.verb == "prepare":
             meals.finish(w, t)
-            return
+            return None
         if t.verb in {"buy", "sell"}:
             exchange.trade(w, t)
-            return
+            return None
         if t.verb in exchange.PARTIES:
             exchange.complete(w, t)
-            return
+            return None
         if t.verb == "employment":
             exchange.finish(w, t)
-            return
+            return None
         if t.routine and t.verb == "repair":
             livelihoods.maintenance(w, n, t)
-            return
+            return None
         if t.verb == "lease":
             livelihoods.lease(w, t)
-            return
+            return None
         if t.verb == "work":
             livelihoods.perform_shift(w, t)
-            return
+            return None
         if t.verb in politics.VERBS:
             politics.perform(w, t, submit=begin)
-            return
+            return None
         if t.verb in appeals.VERBS:
             appeals.act(w, t, submit=begin)
         elif t.verb in economy.VERBS:
@@ -232,6 +233,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
             social.perform(w, t, submit=begin)
         else:
             raise Invalid("That method needs clarification.")
+    return None
 
 
 def turn_back(w: World, n: str, *, cause: int = 0) -> None:
@@ -416,11 +418,12 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     occupation.release(w, t)
     first = len(w.events)
     completed = False
+    group = None
     try:
         activities.validate(w, t)
         if t.limit and t.verb == "buy" and w.economy.markets[t.town].prices[t.item] > t.limit:
             raise Invalid("The posted price exceeds the amount set aside.")
-        deliver(w, t, ask)
+        group = deliver(w, t, ask)
         completed = True
         outcomes.receipt(w, t, first, True)
         if t.follow:
@@ -471,6 +474,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
+    if group:
+        journeys.relocate(w, group, w.events[first].number, submit=begin)
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         for traveler in [t.actor, *t.participants]:
             if present(w, traveler, t.town):
@@ -688,7 +693,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if c.applications:
             staffing.reviews(w, ask, submit=begin)
         if at != midnight:
-            kin.returns(w, submit=begin)
+            residence.returns(w)
         if w.economy.loan_due and at in debt_times:
             exchange.defaults(w, submit=begin)
         if w.society.notices and at != midnight:

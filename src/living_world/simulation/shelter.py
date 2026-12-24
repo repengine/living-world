@@ -2,28 +2,10 @@
 
 from ..domain.accounts import consume, free_cistern, increase
 from ..domain.presence import at_home, at_service
-from ..domain.resources import Asset, Batch
+from ..domain.resources import Batch
 from ..domain.state import DAY, Invalid, Task, World
 from .production import can_work, learn
 from .proposals import Submit
-
-
-def build(w: World, label: str, n: str) -> None:
-    if w.edition != "E2":
-        return
-    e = w.economy
-    home = e.homes[label]
-    rank = w.people[n].skills.get("build", 0)
-    life = 30 + rank * 5
-    e.assets[label + " roof"] = Asset(
-        town=home.town,
-        owner=home.owner,
-        tool="roof",
-        maker=n,
-        quality=rank,
-        original=life,
-        condition=12 + sum(map(ord, label)) % (life - 11),
-    )
 
 
 def roof_access(w: World, n: str, place: str) -> int:
