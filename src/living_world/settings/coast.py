@@ -155,12 +155,22 @@ def opening(
     seed: int = 42, both: bool = True, *, layout: str | Layout = "compact", day: int = 0
 ) -> World:
     """Start on a calendar day before dating lives, contracts and perishable stock."""
-    from ..simulation import economy, kin
+    from ..simulation import economy, kin, production
 
     chart = select(layout) if isinstance(layout, str) else layout
     w = founding(seed, both, layout=chart, day=day)
     kin.initialize(w)
     economy.initialize(w)
+    for p in w.people.values():
+        p.household_trades = {
+            k: trade
+            for k, other in w.people.items()
+            if other.home == p.home
+            and other.town == p.town
+            and k != p.name
+            and other.age >= 18
+            and (trade := production.trade(other.work)) != "home"
+        }
     authorities(w)
     for town in w.towns:
         chart.towns[town].place(w, town)

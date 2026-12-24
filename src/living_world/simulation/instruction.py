@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..domain import Invalid
-from ..domain.presence import can_work, together
+from ..domain.deliberation import Alternative
+from ..domain.presence import can_address, can_work, together
 from ..domain.state import Event, H, Person, Task, World
 from ..domain.ties import Mentorship
 from . import production
@@ -133,53 +134,75 @@ def lesson(w: World, t: Task) -> None:
         )
 
 
-def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
-    """A novice can discover what someone practices without knowing their actual ability."""
+def examples(p: Person) -> dict[tuple[str, str], tuple[str, int]]:
+    """Possible teachers as this person knows them. No lookup of current jobs or levels."""
+    seen = {
+        (k, skill): (f"I know {skill} as {k}'s trade from home.", 0)
+        for k, skill in p.household_trades.items()
+    }
+    for k, trades in p.examples.items():
+        for skill, example in trades.items():
+            seen[k, skill] = (example.text, example.event)
+    if link := p.mentorship:
+        seen[link.teacher, link.skill] = (
+            f"{link.teacher} and I wanted to continue with {link.skill}.",
+            link.source,
+        )
+    return seen
 
+
+def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
+    """Look for an opportunity, leaving teaching ability and consent to the actual exchange."""
     p = w.people[n]
     if n == w.player or not can_work(w, n):
         return
-    link = p.mentorship
-    if link and w.day > link.last + 180 and not together(w, n, link.teacher):
-        p.mentorship = link = None
-    choices: dict[str, tuple[str, str]] = {}
+    if (link := p.mentorship) and w.day > link.last + 180 and not together(w, n, link.teacher):
+        p.mentorship = None
     pause = "keep my time free"
-    ratings = {pause: 40 + min(50, 10 * p.hunger + 20 * p.thirst)}
-    for k, r in w.people.items():
-        if not together(w, n, k) or r.age < 18 or k in w.civic.imprisoned:
-            continue
-        known = link if link and link.teacher == k else None
-        if k not in p.contacts and k not in p.bonds and r.home != p.home and not known:
-            continue
-        skill = known.skill if known else production.trade(r.work)
-        if skill == "home" or not willing(w, k, n, skill):
-            continue
-        if p.skills.get(skill, 0) >= production.potential(p.aptitude.get(skill, 50)):
-            continue
-        label = f"ask {k} to teach me {skill}"
-        choices[label] = (k, skill)
-        ratings[label] = (
-            p.aptitude.get(skill, 50) // 2
-            + p.traits.get("curiosity", 50) // 3
-            + int(k == p.guardian) * 20
-            + int(p.home == r.home) * 10
-            + int(known is not None) * 20
-            + p.reputation.get(k, 0) // 3
+    reasons = {
+        pause: Alternative(
+            reason="An hour of practice would take my time.",
+            score=40 + min(50, 10 * p.hunger + 20 * p.thirst),
         )
-    if not choices:
+    }
+    choices: dict[str, tuple[str, str]] = {}
+    for (k, skill), (reason, event) in examples(p).items():
+        if k in p.losses:
+            continue
+        option = Alternative(reason=reason, basis=[event] if event else [])
+        label = f"ask {k} to teach me {skill}"
+        reasons[label] = option
+        if not can_address(w, n, k) or k in w.tasks:
+            option.excluded = "unavailable"
+        elif not willing(w, k, n, skill):
+            option.excluded = "unwilling"
+        elif p.skills.get(skill, 0) >= production.potential(p.aptitude.get(skill, 50)):
+            option.excluded = "no further practice"
+        else:
+            choices[label] = k, skill
+            option.score = (
+                p.aptitude.get(skill, 50) // 2
+                + p.traits.get("curiosity", 50) // 3
+                + int(k == p.guardian) * 20
+                + int(p.household_trades.get(k) == skill) * 10
+                + int(bool(p.mentorship and p.mentorship.covers(k, skill))) * 20
+                + p.reputation.get(k, 0) // 3
+            )
+    if len(reasons) == 1:
         return
     choice, src = weigh(
         w,
         n,
-        "I can ask someone I know for an hour of instruction.",
-        ratings,
+        "I considered spending an hour on instruction.",
+        {label: a.score for label, a in reasons.items() if a.score is not None},
         ask,
         kind="study decision",
+        reasons_for=reasons,
+        routine=pause,
     )
-    if choice == pause:
-        return
-    k, skill = choices[choice]
-    submit(w, Task(actor=n, verb="study", target=k, item=skill, decision=src), ask=ask)
+    if choice != pause:
+        k, skill = choices[choice]
+        submit(w, Task(actor=n, verb="study", target=k, item=skill, decision=src), ask=ask)
 
 
 def free_time(p: Person) -> int:

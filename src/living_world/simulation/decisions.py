@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field
 
 from ..domain import DAY, Record, content_digest
+from ..domain.deliberation import Alternative, Comparison
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
@@ -38,12 +39,15 @@ def balance(stock: int, cost: int, reserve: int, unit: str) -> str:
     return f"Spending {cost} {unit} leaves {left} {unit}, {difference}."
 
 
+MAX_OPTIONS = 24
+
+
 class Question(Record):
     role: Literal["judgment", "speech", "interpret", "recall"]
     actor: str
     facts: list[str]
     goal: str
-    options: list[str] = Field(min_length=2, max_length=24)
+    options: list[str] = Field(min_length=2, max_length=MAX_OPTIONS)
     seed: int = 42
     legacy: bool = False
 
@@ -324,14 +328,14 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
 WORK = frozenset({"work", "job", "occupation", "profession", "livelihood"})
 
 
-def work_story(p: Person, speaker: str) -> str:
+def _work_account(p: Person, speaker: str) -> tuple[str, str]:
     """A title can stay the same while the work itself changes."""
     article = "an" if p.work[:1].lower() in "aeiou" else "a"
     line = f"I’m {article} {p.work}."
     meeting = next((m for m in p.episodes.get(speaker, ()) if m.shared), None)
     known = p.bonds.get(speaker)
     if not meeting or not known or known.trust <= known.resentment:
-        return line
+        return line, ""
     since = meeting.event
     mastery = p.development.active("mastery")
     relevant = max(
@@ -344,14 +348,29 @@ def work_story(p: Person, speaker: str) -> str:
         default="",
     )
     if not relevant:
-        return line
+        return line, ""
     example = p.practice[relevant].current.last
     more = f" I've also tried my hand at {relevant} work in {example.place}."
     if mastery and mastery.subject == relevant:
         more += " I'd like to get better at it."
     if any(s.casefold() in more.casefold() for s in p.protected):
-        return line
-    return line + more
+        return line, ""
+    return line + more, relevant
+
+
+def work_story(p: Person, speaker: str) -> str:
+    return _work_account(p, speaker)[0]
+
+
+def described_work(p: Person, speaker: str, answer: str) -> str:
+    """Attribute only a statement actually made. It is not a credential."""
+    from .production import trade
+
+    stated, detail = _work_account(p, speaker)
+    if stated != answer:
+        return ""
+    skill = detail or trade(p.work)
+    return skill if skill != "home" else ""
 
 
 def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
@@ -502,16 +521,28 @@ def weigh(
     *,
     kind: str,
     causes: tuple[int, ...] = (),
+    reasons_for: dict[str, Alternative] | None = None,
+    routine: str = "",
 ) -> tuple[str, int]:
     choice = max(options, key=options.__getitem__)
+    presented: list[str] = []
     if w.local and len(options) > 1:
+        presented = list(options)
+        if len(presented) > MAX_OPTIONS:
+            presented = sorted(presented, key=options.__getitem__, reverse=True)[:MAX_OPTIONS]
+            if routine and routine in options and routine not in presented:
+                presented[-1] = routine
         q = Question(
             actor=n,
             role="judgment",
             seed=w.seed,
-            options=list(options),
+            options=presented,
             goal=reason,
-            facts=[w.people[n].goal, f"I have {w.people[n].labor} hours left."],
+            facts=[
+                w.people[n].goal,
+                f"I have {w.people[n].labor} hours left.",
+                *(a.reason for key, a in (reasons_for or {}).items() if key in presented),
+            ],
         )
         choice = q.options[decide(w, ask, q).choice - 1]
     src = w.emit(
@@ -522,5 +553,15 @@ def weigh(
         audience=[],
         changes=options,
         choice=choice,
+        channel="inference" if reasons_for else "observation",
+        comparison=Comparison(
+            options=reasons_for,
+            choice=choice,
+            routine=routine,
+            presented=presented,
+            judgment="local" if presented else "policy",
+        )
+        if reasons_for
+        else None,
     )
     return choice, src

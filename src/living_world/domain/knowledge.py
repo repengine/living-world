@@ -35,6 +35,9 @@ class Memory(Understanding):
     recollections: dict[str, Recollection] = {}
     earlier_checks: dict[int, Recollection] = {}
     practice: dict[str, Experience] = {}
+    # A childhood acquaintance with a trade can outlast the job itself.
+    household_trades: dict[str, str] = {}
+    examples: dict[str, dict[str, History]] = {}
     concerns: dict[str, Concern] = {}
     last_observed: int = 0
     losses: dict[str, int] = {}
@@ -42,6 +45,22 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
+        for other, trades in self.examples.items():
+            for skill, example in trades.items():
+                example.check(w, n)
+                if (
+                    not skill
+                    or other not in w.people
+                    or n == other
+                    or example.source != other
+                    or example.other != other
+                    or example.skill != skill
+                    or not example.shared
+                    or example.occurrence not in {"lesson", "reply"}
+                    or (event := w.current_event(example.event))
+                    and event.actor != other
+                ):
+                    raise Invalid("A possible teacher needs a personal source.")
         for other, account in self.recollections.items():
             account.check(w, n, other)
         for source, prior in self.earlier_checks.items():
@@ -298,7 +317,7 @@ def observe(w: World, e: Event, practice: str = "") -> None:
             chart.sources[place] = chart.seen = e.number
         speaker = e.actor if n != e.actor and e.actor in w.people else ""
         for other in company or [speaker]:
-            _retain(
+            experience = _retain(
                 p,
                 e,
                 e.kind,
@@ -306,3 +325,5 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                 other,
                 milestone=e.kind in SIGNIFICANT,
             )
+            if other == speaker and experience.shared and e.skill and e.kind in {"lesson", "reply"}:
+                p.examples.setdefault(other, {})[e.skill] = experience

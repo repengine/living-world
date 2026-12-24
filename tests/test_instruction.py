@@ -123,18 +123,27 @@ def test_a_completed_lesson_is_separate_from_each_choice_to_continue(limited: st
     # A shipyard worker knows someone who fishes. Neither has an appointment.
     pupil = w.people["Bran"]
     teacher = w.people["Ewan"]
-    pupil.contacts[teacher.name] = 0
+    exchange = Task(
+        actor=pupil.name,
+        target=teacher.name,
+        verb="speak",
+        words="How do you make a living? What is your job?",
+    )
+    clock.begin(w, exchange)
+    clock.advance(w, exchange.due)
+    assert pupil.examples[teacher.name]["fish"].occurrence == "reply"
+    finish = w.at + H
     pupil.traits["curiosity"] = 50
     teacher.traits.update(empathy=77, diligence=77)
     if limited in w.people:
         w.people[limited].labor = 1
     instruction.consider(w, pupil.name, submit=clock.begin)
     assert w.tasks[teacher.name].item == "fish" and w.tasks[pupil.name].target == teacher.name
-    clock.advance(w, H - 1)
+    clock.advance(w, finish - 1)
     assert not pupil.mentorship and not w.society.mentorships
     if limited == "interrupt":
         activities.stop(w, pupil.name)
-    clock.advance(w, H)
+    clock.advance(w, finish)
     continued = [e for e in w.events if e.kind == "mentoring decision"]
     if limited == "interrupt":
         assert not continued and not pupil.mentorship and not w.counters.get("lesson")
