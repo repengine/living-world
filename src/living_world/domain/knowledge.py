@@ -33,6 +33,7 @@ class Memory(Understanding):
     milestones: list[History] = []
     episodes: dict[str, list[History]] = {}
     recollections: dict[str, Recollection] = {}
+    earlier_checks: dict[int, Recollection] = {}
     practice: dict[str, Experience] = {}
     concerns: dict[str, Concern] = {}
     last_observed: int = 0
@@ -43,6 +44,16 @@ class Memory(Understanding):
         person = w.people[n]
         for other, account in self.recollections.items():
             account.check(w, n, other)
+        for source, prior in self.earlier_checks.items():
+            current_story = self.recollections.get(prior.episode.other)
+            if (
+                not prior.checked
+                or prior.episode.event != source
+                or not current_story
+                or current_story.episode.event == source
+            ):
+                raise Invalid("A past verification must retain a distinct checked episode.")
+            prior.check(w, n, prior.episode.other)
         for index, entry in person.record.items():
             entry.check(w, n, index)
         for group in (self.memories, self.milestones, person.mailbox, *self.episodes.values()):

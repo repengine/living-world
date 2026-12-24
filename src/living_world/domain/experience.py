@@ -214,6 +214,9 @@ class Experience(Record):
             entry.check(w, n, skill)
 
 
+NOTE_LIMIT = 40
+
+
 class Note(Record):
     """Free words or a dated copy of a personal observation. Only the latter has a source."""
 

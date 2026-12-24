@@ -1,7 +1,7 @@
 """A person can write freely or make a contemporaneous copy of a particular episode."""
 
 from ..domain import DAY, Invalid
-from ..domain.experience import History, Note
+from ..domain.experience import NOTE_LIMIT, History, Note
 from ..domain.knowledge import remember
 from ..domain.presence import can_work
 from ..domain.recollection import Recollection
@@ -53,7 +53,7 @@ def write(w: World, t: Task) -> None:
     note = Note(writer=n, at=w.at, words=t.item, copy_of=m.model_copy(deep=True) if m else None)
     written = w.emit(n, "written", note.inscription(), causes=[t.agreement])
     record[written] = note
-    if len(record) > 40:
+    if len(record) > NOTE_LIMIT:
         del record[min(record)]
 
 
@@ -116,7 +116,7 @@ def _review(w: World, t: Task) -> Recollection:
         or not note.copy_of
         or note.writer != t.actor
         or not story.episode.event < t.citation < story.reply
-        or note.copy_of.event != story.episode.event
+        or not story.matches(note.copy_of)
     ):
         raise Invalid("The entry must document the particular encounter I was unsure about.")
     return story

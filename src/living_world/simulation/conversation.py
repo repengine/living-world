@@ -5,7 +5,7 @@ import re
 from ..domain import Invalid
 from ..domain.perception import Signal
 from ..domain.presence import can_address, check_pair
-from ..domain.recollection import Recollection
+from ..domain.recollection import Recollection, record_account
 from ..domain.state import Task, World
 from . import attendance
 from .decisions import Ask, reminisce, speech, weigh
@@ -85,14 +85,8 @@ def speak(w: World, t: Task, ask: Ask) -> None:
         w, k, n, t.words, ask, observed=t.observed_reply, memory=memory.account() if memory else ""
     )
     reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
-    previous = w.people[k].recollections.get(n)
-    if (
-        memory
-        and answer == memory.account()
-        and not (previous and previous.checked and previous.episode.event == memory.episode.event)
-    ):
-        memory.reply = reply
-        w.people[k].recollections[n] = memory
+    if memory and answer == memory.account():
+        record_account(w.people[k], n, memory, reply)
     react(w, k, n, "conversation", event)
     react(w, n, k, "conversation", reply)
 

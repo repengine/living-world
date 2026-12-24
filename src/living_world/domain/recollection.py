@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from . import DAY, Invalid, Record
 from .calendar import timestamp
-from .experience import History
+from .experience import NOTE_LIMIT, History
 
 if TYPE_CHECKING:
     from .state import Person, World
@@ -218,6 +218,21 @@ class Recollection(Record):
         reason = "I mixed up two dates." if self.association else "I found the date."
         return f"{reason} I checked my notebook. {Recollection(episode=self.episode).account()}"
 
+    def matches(self, copy: History) -> bool:
+        """The dated facts can be compared even after the meaning of a memory changes."""
+        m = self.episode
+        return (
+            m.event == copy.event
+            and m.at == copy.at
+            and m.occurrence == copy.occurrence
+            and m.other == copy.other
+            and m.place == copy.place
+            and m.site == copy.site
+            and m.exchange == copy.exchange
+            and m.shared == copy.shared
+            and m.skill == copy.skill
+        )
+
     def check(self, w: World, n: str, other: str) -> None:
         m = self.episode
         m.check(w, n)
@@ -226,19 +241,26 @@ class Recollection(Record):
             if not self.uncertain or not _similar(m, second) or not m.event < second.event < self.reply:
                 raise Invalid("A mistaken date needs a distinct, similar encounter.")
         if self.entry or self.checked:
-            entry = w.people[n].record.get(self.entry)
+            book = w.people[n].record
+            entry = book.get(self.entry)
+            expired = len(book) == NOTE_LIMIT and min(book) > self.entry
             review = w.current_event(self.checked)
+            writing = w.current_event(self.entry)
             if (
                 not self.uncertain
                 or not m.event < self.entry < self.reply < self.checked <= w.serial
+                or not entry
+                and not expired
                 or entry
-                and (not entry.copy_of or entry.copy_of.event != m.event)
+                and (not entry.copy_of or not self.matches(entry.copy_of))
+                or writing
+                and (writing.kind != "written" or writing.actor != n or m.event not in writing.causes)
                 or review
                 and (
-                    not entry
-                    or review.kind != "checked note"
+                    review.kind != "checked note"
                     or review.actor != n
                     or review.audience != [n]
+                    or review.text != self.correction()
                     or self.entry not in review.causes
                     or self.reply not in review.causes
                 )
@@ -274,11 +296,23 @@ class Recollection(Record):
             raise Invalid("A spoken recollection needs its own audience and source.")
 
 
+def record_account(p: Person, other: str, account: Recollection, reply: int) -> None:
+    """Changing the subject must not undo a privately verified date."""
+    subject = account.episode.event
+    previous = p.recollections.get(other)
+    if previous and previous.checked:
+        if previous.episode.event == subject:
+            return
+        p.earlier_checks[previous.episode.event] = previous
+    account.reply = reply
+    p.recollections[other] = p.earlier_checks.pop(subject, account)
+
+
 def reconstruct(p: Person, at: int, m: History) -> Recollection:
     """Importance and memory sustain detail longer. A familiar setting can also mislead."""
     span = 7 + p.development.faculties.memory + 4 * (m.weight - 1)
-    prior = p.recollections.get(m.other)
-    if prior and prior.checked and prior.episode.event == m.event:
+    prior = p.earlier_checks.get(m.event) or p.recollections.get(m.other)
+    if prior and prior.checked and prior.matches(m):
         return Recollection(episode=m)
     if at - m.at <= span * DAY:
         return Recollection(episode=m)
