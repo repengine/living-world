@@ -71,6 +71,12 @@ def check_kin(w: World) -> None:
                 k not in w.people or w.people[k].alive or not 0 < src <= w.serial
                 for k, src in p.losses.items()
             )
+            or any(
+                subject not in w.society.probate
+                or n not in w.society.probate[subject].claimants
+                or not 0 < src <= w.serial
+                for subject, src in p.inheritances.items()
+            )
             or n in p.parents
             or n in p.children
             or any(k == n or k not in w.people for k in p.raised_by)

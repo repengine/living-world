@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
-from ..domain.presence import can_work
+from ..domain.presence import can_address, can_work
 from ..domain.presence import together as near
 from ..domain.state import DAY, YEAR, H, Task
-from ..domain.ties import Estate, Notice, Offer, Pregnancy, bond, remember
+from ..domain.ties import Estate, Offer, Pregnancy, bond
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
 from . import households, housing, lodging, migration, payroll, residence, support
-from .biography import milestone, welcome
+from .biography import announce, milestone, welcome
 from .decisions import Ask, disabled
 from .proposals import Submit
 
@@ -289,7 +289,7 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
     )
     child = w.admit(child)
     _relate(w, name, n)
-    _relate(w, name, q.name, present=near(w, n, q.name))
+    _relate(w, name, q.name, present=False)
     p.pregnancy = None
     p.recover_until = w.day + 56
     p.labor = 0
@@ -307,8 +307,7 @@ def _birth(w: World, n: str, pregnancy: Pregnancy) -> None:
         causes=[pregnancy.event, p.origin, q.origin],
         urgent=True,
     )
-    if q.alive and q.name not in audience:
-        _notify(w, name, [q.name], child.origin, "birth", f"{name} was born in {p.town}.")
+    announce(w, name, [q.name], child.origin, f"{name} was born in {p.town}.")
     w.society.births += 1
 
 
@@ -335,37 +334,6 @@ def bequeath(w: World, n: str, k: str) -> None:
     p.bequest = milestone(
         w, n, "will", f"{n} named {k} to inherit after debts.", k, causes=[p.bequest, p.estate_source]
     )
-
-
-def _reachable(w: World, n: str, names: list[str]) -> list[str]:
-    if w.people[n].away or n in w.travel:
-        return []
-    return [
-        k
-        for k in names
-        if w.people[k].alive
-        and not w.people[k].away
-        and k not in w.travel
-        and w.people[k].town == w.people[n].town
-    ]
-
-
-def _notify(w: World, n: str, names: list[str], source: int, kind: str, text: str) -> None:
-    local = _reachable(w, n, names)
-    for k in names:
-        if k not in local:
-            w.society.notices.append(
-                Notice(
-                    recipient=k,
-                    subject=n,
-                    source=source,
-                    due=(w.day + 1) * DAY,
-                    town=w.people[n].town,
-                    posted=w.at,
-                    kind=kind,
-                    text=text,
-                )
-            )
 
 
 def inherit(w: World, n: str, heir: str) -> None:
@@ -449,10 +417,11 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
         n,
         "inheritance",
         result,
-        audience=[n, *_reachable(w, n, claimants)],
+        audience=[n, *claimants] if not p.away and n not in w.travel else [n],
         causes=[source, p.bequest, p.estate_source, p.formation],
         urgent=bool(heir and heir == w.player),
     )
+    announce(w, n, claimants, event, result)
     bequeath(w, n, heir, destination, site, event)
     for piece in w.workshop.pieces.values():
         if piece.owner == n:
@@ -461,34 +430,38 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
         if piece.holder == n:
             piece.holder = destination or p.town + " market"
             piece.source = event
-    _notify(w, n, claimants, event, "inheritance", result)
     for depot in w.society.deposits.values():
         if depot.owner == n:
             depot.owner = heir or depot.town
             depot.source = event
         elif depot.source == source:
             depot.source = event
-    if heir and heir == destination:
-        w.people[heir].formation = w.people[heir].estate_source = event
     w.society.probate[n] = Estate(
         event=event, heir=heir, at=w.day, claimants=claimants, debt=debt, coin=coin
     )
 
 
-def contest(w: World, n: str, k: str) -> None:
+def can_contest(w: World, n: str, k: str) -> bool:
+    """The person must know of the distribution and be able to reach the heir."""
     e = w.society.probate.get(k)
-    if (
-        not e
-        or n == e.heir
-        or n not in e.claimants
-        or w.day > e.at + 30
-        or e.contested_by
-        or not near(w, n, e.heir)
-    ):
+    return bool(
+        e
+        and k in w.people[n].inheritances
+        and n != e.heir
+        and n in e.claimants
+        and w.day <= e.at + 30
+        and not e.contested_by
+        and can_address(w, n, e.heir)
+    )
+
+
+def contest(w: World, n: str, k: str) -> None:
+    if not can_contest(w, n, k):
         raise Invalid("No outstanding competing claim here")
     if not w.people[n].labor or n in w.tasks or n in w.civic.imprisoned:
         raise Invalid("Time to file the claim is required.")
     w.people[n].labor -= 1
+    e = w.society.probate[k]
     e.contested_by = n
     e.ruling = "held"
     e.event = milestone(
@@ -497,7 +470,7 @@ def contest(w: World, n: str, k: str) -> None:
         "contested estate",
         f"{n} challenged {e.heir} over {k}'s estate. Their claim will be heard in three days.",
         e.heir,
-        causes=[e.event],
+        causes=[e.event, w.people[n].inheritances[k]],
         urgent=True,
     )
     e.review = w.day + 3
@@ -606,12 +579,11 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
                 )
     w.orders = [o for o in w.orders if o.actor != n]
     kin = _kin(w, n)
-    recipients = [n, *_reachable(w, n, kin)]
     event = w.emit(
         n,
         "death",
         f"{n} died of {reason}.",
-        audience=recipients,
+        audience=[n],
         public=not p.away and n not in w.travel,
         site=p.site if not p.away and n not in w.travel else "",
         causes=[
@@ -626,15 +598,7 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
         ],
         urgent=True,
     )
-    _notify(w, n, kin, event, "death", f"{n} died of {reason}.")
-    for k in recipients[1:]:
-        q = w.people[k]
-        if k != w.player:
-            development.interpret(
-                q, event, w.at, "bereavement", -1, "bereaved", f"I learned that {n} died.", lasting=True
-            )
-        q.grief = max(60, q.grief)
-        remember(q, w.at, event, "death", f"{n} died of {reason}.", n, milestone=True)
+    announce(w, n, kin, event, f"{n} died of {reason}.")
     if p.partner:
         q = w.people[p.partner]
         q.partner = ""
@@ -947,11 +911,13 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
                     and heir.age >= ADULT
                     and housing.adult(w, claimant)
                     and claimant not in w.suspended
-                    and near(w, claimant, estate.heir)
+                    and can_contest(w, claimant, k)
                     and (heir.hunger or heir.debts or heir.reputation.get(estate.heir, 0) < -10)
                     and heir.traits.get("pride", 50) >= 55
                 ):
-                    submit(w, Task(actor=claimant, verb="contest", target=k, cause=estate.event))
+                    submit(
+                        w, Task(actor=claimant, verb="contest", target=k, cause=heir.inheritances[k])
+                    )
                     break
     for n in sorted(w.people):
         p = w.people[n]

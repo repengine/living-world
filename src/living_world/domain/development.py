@@ -227,10 +227,9 @@ def progress(
     a = p.development.aims.get(interest)
     if n == w.player or not a or subject != a.subject or event <= max(a.origin, a.latest):
         return
-    if not w.events or not w.events[0].number <= event <= w.events[-1].number:
+    if not (e := w.current_event(event)):
         raise Invalid("Use a current performance record.")
-    e = w.events[event - w.events[0].number]
-    if n not in e.audience or e.number != event:
+    if n not in e.audience:
         raise Invalid("No evidence of personal performance.")
     if interest == "mastery" and (
         e.kind != "learned"

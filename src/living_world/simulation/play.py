@@ -262,19 +262,7 @@ def scene(w: World) -> str:
 
 
 def claims(w: World, n: str) -> list[str]:
-    p = w.people[n]
-    return [
-        k
-        for k, e in w.society.probate.items()
-        if e.heir
-        and n != e.heir
-        and n in e.claimants
-        and w.day <= e.at + 30
-        and not e.contested_by
-        and together(w, n, e.heir)
-        and p.town == w.people[k].town
-        and not any(x.recipient == n and x.subject == k for x in w.society.notices)
-    ]
+    return [k for k in w.people[n].inheritances if kin.can_contest(w, n, k)]
 
 
 def _market(w: World, n: str) -> list[str]:

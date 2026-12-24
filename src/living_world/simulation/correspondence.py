@@ -275,16 +275,7 @@ def deliver(w: World) -> None:
                 via="letter",
                 source=m.subject,
             )
-            if m.kind == "inheritance" and w.society.estates.get(m.subject) == k:
-                p.formation = p.estate_source = m.source
-            if m.kind == "birth":
-                biography.birth_notice(w, k, m.subject)
-            if m.kind == "death":
-                if k != w.player:
-                    development.interpret(
-                        p, event, w.at, "bereavement", -1, "bereaved", m.text, lasting=True
-                    )
-                p.grief = max(60, p.grief)
+            biography.learn_news(w, k, m.subject, m.kind, m.text, event)
 
 
 def respond(w: World, ask: Ask, *, submit: Submit) -> None:

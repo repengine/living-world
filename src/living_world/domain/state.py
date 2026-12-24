@@ -833,7 +833,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 109
+    version: int = 110
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -910,6 +910,14 @@ class World(Record):
     @property
     def season(self) -> str:
         return SEASONS[min(3, (self.day % YEAR) // 91)]
+
+    def current_event(self, number: int) -> Event | None:
+        """Look up a current occurrence without treating an old reference as new evidence."""
+        if self.events:
+            offset = number - self.events[0].number
+            if 0 <= offset < len(self.events) and self.events[offset].number == number:
+                return self.events[offset]
+        return None
 
     def living(self) -> list[str]:
         return sorted(n for n, p in self.people.items() if p.alive and not p.away)

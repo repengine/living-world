@@ -162,12 +162,10 @@ def learn(
 ) -> None:
     """Diminishing returns are bounded by novelty, aptitude and the source of feedback."""
     e = w.economy
-    if not w.events or not w.events[0].number <= cause <= w.events[-1].number:
+    if not (evidence := w.current_event(cause)):
         raise Invalid("Learning requires a current experience.")
-    evidence = w.events[cause - w.events[0].number]
     if (
-        evidence.number != cause
-        or evidence.skill != skill
+        evidence.skill != skill
         or n not in evidence.audience
         or (evidence.counterparty if evidence.kind == "lesson" else evidence.actor) != n
         or evidence.kind

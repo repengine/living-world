@@ -104,6 +104,7 @@ class Memory(Record):
     concerns: dict[str, Concern] = {}
     last_observed: int = 0
     losses: dict[str, int] = {}
+    inheritances: dict[str, int] = {}
 
 
 def remember(
@@ -208,12 +209,12 @@ def observed(w: World, n: str, event: int) -> bool:
     """Current events are contiguous. Across frames only retained evidence can be used."""
     if not event or n not in w.people:
         return False
-    if w.events:
-        offset = event - w.events[0].number
-        if 0 <= offset < len(w.events) and w.events[offset].number == event:
-            return n in w.events[offset].audience
+    if occurrence := w.current_event(event):
+        return n in occurrence.audience
     p = w.people[n]
-    return any(x.event == event for x in [*p.memories, *p.milestones])
+    return any(
+        x.event == event and x.via not in {"sight", "sound"} for x in [*p.memories, *p.milestones]
+    )
 
 
 # Daily business has a separate account. Keep changes and shared experiences legible.

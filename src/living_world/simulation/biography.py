@@ -1,7 +1,9 @@
 """Record shared life events for the people who experienced them."""
 
+from ..domain import DAY, Invalid, development
 from ..domain.state import Person, World
-from ..domain.ties import bond, remember
+from ..domain.ties import Notice, bond, remember
+from . import postage
 
 
 def milestone(
@@ -52,3 +54,43 @@ def birth_notice(w: World, n: str, child: str) -> None:
     if child in p.unannounced:
         p.unannounced.remove(child)
         welcome(p, child)
+
+
+def learn_news(w: World, recipient: str, subject: str, kind: str, text: str, source: int) -> None:
+    """An occurrence and a later report have the same significance but different sources."""
+    p = w.people[recipient]
+    if kind == "birth":
+        birth_notice(w, recipient, subject)
+    elif kind == "inheritance":
+        p.inheritances[subject] = source
+        if w.society.estates.get(subject) == recipient:
+            p.formation = p.estate_source = source
+    elif kind == "death":
+        if recipient != w.player:
+            development.interpret(p, source, w.at, "bereavement", -1, "bereaved", text, lasting=True)
+        p.grief = max(60, p.grief)
+
+
+def announce(w: World, subject: str, recipients: list[str], source: int, text: str) -> None:
+    """Follow the published audience, including at a birth or after the subject's death."""
+    if not (event := w.current_event(source)):
+        raise Invalid("Family news must follow its recorded occurrence.")
+    for k in dict.fromkeys(recipients):
+        person = w.people[k]
+        if not person.alive:
+            continue
+        if k in event.audience:
+            learn_news(w, k, subject, event.kind, text, event.number)
+            continue
+        w.society.notices.append(
+            Notice(
+                recipient=k,
+                subject=subject,
+                source=event.number,
+                due=postage.round_day(w, event.town, person.town) * DAY,
+                town=event.town,
+                posted=w.at,
+                kind=event.kind,
+                text=text,
+            )
+        )

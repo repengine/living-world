@@ -210,6 +210,10 @@ def _terms(w: World, t: Task) -> int:
         t.involve(t.target, working=False)
         return 8 + len(t.words.split()) // 2
     if t.verb == "contest":
+        from .kin import can_contest
+
+        if not can_contest(w, n, t.target):
+            raise Invalid("No outstanding competing claim here")
         t.effort = 1
 
     if t.verb in dining.MEALS:
