@@ -30,23 +30,38 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     def get(n: str, interest: str) -> development.Ambition:
         return next(a for a in w.people[n].development.former if a.interest == interest)
 
-    personal_work = get("Ruan", "independence")
-    ongoing = w.people["Ruan"].development.aims["mastery"]
-    assert personal_work.origin == ongoing.origin and ongoing.subject == personal_work.subject
-    assert ongoing.stage == "active" and not ongoing.proof
     events = {e.number: e for e in db.history("first", limit=w.serial)}
-    shifts = [events[i] for i in personal_work.receipts]
-    assert len(shifts) == 2 and all(
-        e.beneficiary == "Ruan" and e.skill == "fish" and e.kind == "work" and e.changes["hours"] < 0
-        for e in shifts
-    )
-    assert all(e.number in events[personal_work.end].causes for e in shifts)
-    assert any(
-        e.actor == "Ruan"
-        and e.beneficiary == "Greyhaven market"
-        and e.number not in personal_work.receipts
-        for e in events.values()
-    )
+    # The same goal with a different beneficiary. Work for the market and
+    # personal work both practice the skill. Only personal work pays into
+    # independence. Require an unfinished as well as a completed example.
+    for n, skill, count in (("Ruan", "fish", 1), ("Sol", "graze", 2)):
+        d = w.people[n].development
+        personal_work = d.aims["independence"] if count == 1 else get(n, "independence")
+        ongoing = d.aims["mastery"]
+        assert (
+            personal_work.origin == ongoing.origin and ongoing.subject == personal_work.subject == skill
+        )
+        assert ongoing.stage == "active" and not ongoing.proof
+        assignments = [
+            e
+            for e in events.values()
+            if e.number > personal_work.origin
+            and e.actor == n
+            and e.skill == skill
+            and e.kind == "work"
+            and e.changes["hours"] < 0
+        ]
+        assert any(e.beneficiary == "Greyhaven market" for e in assignments)
+        assert personal_work.receipts == [e.number for e in assignments if e.beneficiary == n]
+        assert len(personal_work.receipts) == count and personal_work.target == 2
+        if count == 1:
+            assert personal_work.stage == "active" and not personal_work.proof and not personal_work.end
+        else:
+            assert (
+                personal_work.stage == "fulfilled" and personal_work.proof == personal_work.receipts[-1]
+            )
+            assert all(i in events[personal_work.end].causes for i in personal_work.receipts)
+    personal_work = get("Sol", "independence")
     payment = get("Ewan", "solvency")
     assert payment.subject == "Mira" and payment.progress == payment.target == 15
     assert all(events[i].kind == "repayment" and "Mira" in events[i].audience for i in payment.receipts)
