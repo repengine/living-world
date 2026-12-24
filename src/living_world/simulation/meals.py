@@ -2,10 +2,10 @@
 
 from ..domain import Invalid
 from ..domain.accounts import increase, transfer
-from ..domain.presence import at_service, can_work, together
+from ..domain.presence import at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
-from . import geography, livelihoods, mandates, needs, production
+from . import access, cargo, mandates, needs, production
 from .handoffs import acknowledge
 from .proposals import Submit
 
@@ -31,7 +31,7 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
         not h
         or not short
         or not at_service(w, n, "market")
-        or (n != who and not together(w, n, who))
+        or (n != who and not access.responsible(w, n, who))
         or p.labor < 2
         or not can_work(w, n)
     ):
@@ -54,45 +54,52 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
     )
 
 
-def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) -> bool:
-    """One activity with costs, a named beneficiary, and no guarantee of success."""
+def local_batch(w: World, n: str, skill: str, *, planning: bool = False) -> Batch | None:
+    """Cooking and gathering here use the same tools, water and access as private work."""
+    b = production.plan(w, n, skill, n, anticipate=planning)
+    if not b or not b.outputs.get("food"):
+        return None
+    try:
+        cargo.prepare_water(w, b, routine=True)
+    except Invalid:
+        return None
+    if not production.workplace(w, b) or not production.sources(w, b, record=False):
+        return None
+    return b
 
-    who = who or n
+
+def options(w: World, n: str, who: str, lack: int) -> dict[str, Batch]:
+    """Compare local work before selecting it for oneself or a dependent."""
     if (
         n == w.player
         or who == w.player
         or n in w.suspended
+        or not lack
         or not can_work(w, n)
-        or w.people[n].labor < 2
-        or w.at % DAY > 22 * H
+        or who != n
+        and not access.responsible(w, n, who)
     ):
-        return False
+        return {}
+    choices: dict[str, Batch] = {}
+    if packing := offer(w, n, who, lack):
+        choices["packing"] = packing
+    for skill in ("hearth", "roast", "gather"):
+        if batch := local_batch(w, n, skill, planning=True):
+            choices[skill] = batch
+    return {k: b for k, b in choices.items() if w.at % DAY + b.hours * H <= DAY}
+
+
+def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) -> bool:
+    """One activity with costs, a named beneficiary, and no guarantee of success."""
+    who = who or n
     lack = forecast(w, who)
-    if not lack:
+    choices = options(w, n, who, lack)
+    if not choices:
         return False
     p = w.people[n]
-    # Household labor can support a dependent. A resident cooking for someone
-    # else keeps custody of the batch until the actual handover.
-    if who != n and (w.people[who].guardian != n or not together(w, n, who)):
-        return False
-    town = p.town
-    offer_in_kind = offer(w, n, who, lack)
-    options: dict[str, Batch] = {}
-    if offer_in_kind:
-        options["packing"] = offer_in_kind
-    for skill in ("hearth", "roast", "gather"):
-        b = production.plan(w, n, skill, n)
-        if (
-            b
-            and geography.at_workplace(w, b)
-            and (not b.raw.get("water") or b.raw["water"] <= livelihoods.forecast(w, town).water)
-        ):
-            options[skill] = b
-    if not options:
-        return False
 
     def score(item: str) -> int:
-        b = options[item]
+        b = choices[item]
         amount = b.inputs["food"] if item == "packing" else b.outputs["food"]
         return (
             min(lack, amount) * 20
@@ -101,8 +108,8 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) 
             + p.skills.get(item, 0)
         )
 
-    method = max(options, key=score)
-    work = options[method]
+    method = max(choices, key=score)
+    work = choices[method]
     event = w.emit(
         n,
         "meal plan",
@@ -110,7 +117,7 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) 
         audience=[],
         choice=method,
         causes=[cause, work.authority],
-        changes={k: score(k) for k in options},
+        changes={k: score(k) for k in choices},
     )
     submit(
         w, Task(actor=n, verb="prepare", item=method, target=who, units=lack, batch=work, cause=event)
@@ -127,8 +134,8 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("Choose a beneficiary.")
     q = w.people[who]
     if starting:
-        actual = offer(w, n, who, t.units) if t.item == "packing" else production.plan(w, n, t.item, n)
-        if not actual or (t.item != "packing" and not actual.outputs.get("food")) or b != actual:
+        actual = offer(w, n, who, t.units) if t.item == "packing" else local_batch(w, n, t.item)
+        if not actual or b != actual:
             raise Invalid("The preparation or food yield changed.")
         b = t.batch = actual
     if (
@@ -139,7 +146,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
         or q.away
         or not q.alive
         or who in w.travel
-        or (who != n and (q.guardian != n or not together(w, n, who) or who in w.civic.imprisoned))
+        or (who != n and not access.responsible(w, n, who))
     ):
         raise Invalid("The planned meal or recipient is unavailable.")
     if b.skill == "packing":

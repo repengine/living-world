@@ -15,7 +15,6 @@ from . import (
     meals,
     migration,
     needs,
-    production,
     support,
     visits,
 )
@@ -58,14 +57,7 @@ def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, errands.Of
         scores["provide"] = 40 + concern + 5 * min(c.short, supply)
     if stock and w.economy.owed(seller, guardian) >= unit:
         scores["redeem earnings"] = 44 + concern
-    if (
-        p.labor >= 2
-        and guardian == child.guardian
-        and (
-            meals.offer(w, guardian, n, c.short)
-            or any(production.plan(w, guardian, k, guardian) for k in ("gather", "hearth", "roast"))
-        )
-    ):
+    if meals.options(w, guardian, n, meals.forecast(w, n)):
         scores["work for food"] = 30 + concern + int(p.coins < unit) * 6
     offers = errands_for(w, c, concern)
     for label, offer in offers.items():

@@ -11,7 +11,6 @@ from typing import Literal
 
 from ..domain.accounts import (
     close_store,
-    free_jar,
     inventory,
     record_issue,
     record_output,
@@ -34,7 +33,7 @@ from . import (
     timing,
     transport,
 )
-from .cargo import cart, volume
+from .cargo import cart, spare_water, volume
 
 ISSUE = "collect supplies"
 RETURN = "deliver load"
@@ -294,10 +293,7 @@ def route(
                 seconds=attendance.HANDOFF,
             )
         )
-    spare = free_jar(w, n)
-    if routine and spare and not w.economy.drink_credit.get(n):
-        # A shift must not quietly spend the worker's intended drink.
-        spare -= 1
+    spare = spare_water(w, n, routine=routine)
     if remote_water and (qty := water - spare) > 0:
         if room(w, n) < qty:
             raise Invalid("Not enough space in the water jar.")

@@ -592,7 +592,7 @@ def quote(
     return batch
 
 
-def sources(w: World, b: Batch) -> bool:
+def sources(w: World, b: Batch, *, record: bool = True) -> bool:
     if any(unclaimed(w, b.town, k) < v for k, v in b.requires.items()):
         return False
     if any(unclaimed(w, b.town, k) < v for k, v in b.raw.items() if k != "water"):
@@ -609,7 +609,7 @@ def sources(w: World, b: Batch) -> bool:
         return b.carried_water == b.raw.get("water") and draw <= b.carried_water <= free_jar(
             w, b.worker
         )
-    return not draw or process_water(w, b.town, b.skill, draw)
+    return not draw or process_water(w, b.town, b.skill, draw, record=record)
 
 
 def workplace(w: World, b: Batch) -> bool:
@@ -760,7 +760,7 @@ def produce(
     return hours
 
 
-def process_water(w: World, town: str, method: str, amount: int) -> bool:
+def process_water(w: World, town: str, method: str, amount: int, *, record: bool = True) -> bool:
     # A commitment at the day boundary cannot run ahead of protected drinking.
     from .sources import available, claims, priority
 
@@ -768,7 +768,8 @@ def process_water(w: World, town: str, method: str, amount: int) -> bool:
     need = claims(w, town) if priority(w, town) else 0
     supply = available(w, town)
     if supply - need < amount or method not in {"hearth", "bake"} and spring_water(w, town) < amount:
-        increase(e.denied_work, town + " limited " + method, 1)
+        if record:
+            increase(e.denied_work, town + " limited " + method, 1)
         return False
     return True
 

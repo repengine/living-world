@@ -73,9 +73,15 @@ def unpack(w: World, t: Task) -> Batch:
     return b
 
 
-def prepare_water(w: World, b: Batch) -> None:
+def spare_water(w: World, n: str, *, routine: bool) -> int:
+    """Keep a drink for the worker when planning on their behalf."""
+    spare = free_jar(w, n)
+    return spare - int(bool(routine and spare and not w.economy.drink_credit.get(n)))
+
+
+def prepare_water(w: World, b: Batch, *, routine: bool = False) -> None:
     if (water := b.raw.get("water", 0)) and not at_service(w, b.worker, "water"):
-        if free_jar(w, b.worker) < water:
+        if spare_water(w, b.worker, routine=routine) < water:
             raise Invalid("Bring enough water to this workplace.")
         b.carried_water = water
 
