@@ -40,16 +40,16 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
     t = p.traits
     role = production.trade(p.work)
     result: list[Ambition] = []
-    if p.debts:
-        k = max(p.debts, key=p.debts.__getitem__)
+    if debts := p.known_debts:
+        k = max(debts, key=debts.__getitem__)
         result.append(
             Ambition(
                 interest="solvency",
                 subject=k,
-                target=p.debts[k],
-                wish=f"clear my debt of {p.debts[k]} coins to {k}",
+                target=debts[k],
+                wish=f"clear my debt of {debts[k]} coins to {k}",
                 motive=f"I owe {k} money.",
-                priority=42 + t.get("honesty", 50) // 3 + min(30, p.debts[k]),
+                priority=42 + t.get("honesty", 50) // 3 + min(30, debts[k]),
             )
         )
     reserve = 12 + min(12, 3 * len(p.known_children)) + int(w.season in {"winter", "autumn"}) * 6
@@ -221,7 +221,7 @@ def obstacle(w: World, p: Person, a: Ambition) -> str:
     if a.subject in p.losses:
         a.review_event = p.losses[a.subject]
         return f"I learned that {a.subject} died."
-    if a.interest == "solvency" and a.subject not in p.debts:
+    if a.interest == "solvency" and a.subject not in p.known_debts:
         return "The debt is no longer mine to settle."
     if a.interest == "companionship":
         b = p.bonds.get(a.subject)

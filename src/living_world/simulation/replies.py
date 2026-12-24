@@ -79,7 +79,7 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         if source is None:
             raise Invalid("That person is not held.")
     elif verb == "repay":
-        source = w.economy.loan_source.get(n, {}).get(k, 0) if p.debts.get(k) else None
+        source = w.economy.loan_source.get(n, {}).get(k, 0) if p.known_debts.get(k) else None
     elif verb in {"forgive", "ask about harm"}:
         concern = p.concerns.get(k)
         bond = p.bonds.get(k)

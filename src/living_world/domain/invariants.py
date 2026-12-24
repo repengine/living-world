@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import DAY, Invalid, accounts
+from . import DAY, Invalid, accounts, credit
 from .calendar import H
 from .presence import ADULT as ADULT
 from .resources import JAR, PANTRY, Circular, Posting
@@ -41,6 +41,20 @@ def related(w: World, x: str, y: str) -> bool:
 
 def _valid_mail(w: World, m: Notice) -> bool:
     """Check the address, original deadline and chain of sealed forwarding legs."""
+    if m.kind == "statement" or m.statement:
+        a = m.statement
+        return bool(
+            a
+            and m.kind == "statement"
+            and a.valid(w)
+            and a.change >= 0
+            and m.subject == a.creditor
+            and m.recipient == a.debtor
+            and a.issued == m.source
+            and m.text == a.words()
+            and m.collection in w.ways.get(m.town, {})
+            and not (m.address or m.relays or m.answers or m.reply_to or m.account or m.pickup)
+        )
     if m.reply_to or m.answers:
         if m.kind != "letter" or not 0 < m.answers < m.reply_to < m.source:
             return False
@@ -378,6 +392,7 @@ def check_kin(w: World) -> None:
             for k, address in entries.items()
         ):
             raise Invalid("Invalid forwarding registration.")
+    credit.reconcile(w)
     for notice in w.society.notices:
         if (
             notice.pickup

@@ -1,9 +1,9 @@
 """Physical access to shared supplies, protected meals and competing claims."""
 
-from ..domain.accounts import available, cash, increase, possessed, transfer
+from ..domain.accounts import available, cash, possessed, transfer
 from ..domain.presence import at_home, can_work, witness
 from ..domain.state import DAY, Invalid, World
-from . import custody
+from . import custody, loans
 
 
 def members(w: World, home: str) -> list[str]:
@@ -180,9 +180,7 @@ def rents(w: World) -> None:
             changes={"paid": paid, "unpaid": due},
         )
         if due and owner in w.people:
-            increase(w.people[n].debts, owner, due)
-            e.loan_due.setdefault(n, {}).setdefault(owner, w.at + 7 * DAY)
-            e.loan_source.setdefault(n, {}).setdefault(owner, source)
+            loans.post(w, n, owner, due, source, due=w.at + 7 * DAY)
 
 
 def lease_terms(w: World, n: str) -> list[str]:

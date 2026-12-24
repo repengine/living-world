@@ -45,7 +45,7 @@ def _offers(w: World, n: str) -> dict[str, tuple[Task, int]]:
             short = max(0, due + count - balance - promised)
     # Current hunger, outstanding debts and keeping a personal reserve matter
     # even if another resident would like this member to pay.
-    qty = min(short, max(0, p.coins - rations.need(w, n) - sum(p.debts.values())))
+    qty = min(short, max(0, p.coins - rations.need(w, n) - sum(p.known_debts.values())))
     if qty:
         rent = due > balance + promised and n == h.tenant
         value = p.traits.get("honesty", 50) + due if rent else willing

@@ -13,7 +13,7 @@ from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import biography, concealment, postage, testimony
+from . import biography, concealment, loans, postage, testimony
 
 
 def parse_letter(w: World, text: str, listener: str) -> Task | None:
@@ -262,7 +262,7 @@ def _arrives(w: World, m: Notice) -> bool:
         origin, sent = m.destination, m.at_desk
     if (not m.destination or w.people[k].town == m.destination) and (asleep(w, k) or walking(w, k)):
         next_round = w.tasks[k].due
-    elif postage.reachable(w, k, origin, m.destination, sent):
+    elif postage.reachable(w, k, origin, m.destination, sent, collection=m.collection):
         return True
     m.due = min(next_round, m.expires) if m.expires else next_round
     return False
@@ -329,6 +329,8 @@ def deliver(w: World) -> None:
                 k, "letter returned", m.text, channel="letter", causes=m.evidence(), urgent=True
             )
             _file(w, k, m.subject, event, "letter returned", m.text)
+        elif m.statement:
+            loans.receive(w, m.statement)
         elif m.kind == "consignment":
             event = w.emit(
                 k, "freight notice", m.text, channel="letter", causes=m.evidence(), urgent=True

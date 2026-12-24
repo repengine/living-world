@@ -351,7 +351,7 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
 def _family_interest(w: World, n: str) -> int:
     p = w.people[n]
     dependents = sum(x not in p.losses and w.people[x].age < ADULT for x in p.known_children)
-    concern = sum(p.debts.values()) - p.coins
+    concern = sum(p.known_debts.values()) - p.coins
     preference = (
         p.traits.get("loyalty", 50)
         + p.traits.get("empathy", 50)

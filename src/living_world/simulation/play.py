@@ -480,7 +480,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "What I have heard": accounts_heard(p),
         "Commitments": [entry.reminder() for entry in open_business(p, w.at)]
-        + [f"I owe {v} coins to {k}" for k, v in p.debts.items()]
+        + [f"I owe {v} coins to {k}" for k, v in p.known_debts.items()]
         + households.lease_terms(w, n),
         "Skills": [f"{k} · {v}" for k, v in p.skills.items()],
         "Memories": ([f"My recollection · {p.background}"] if p.background else [])

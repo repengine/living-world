@@ -76,6 +76,8 @@ def comparison(
             evidence.extend(proposal.basis)
         if a.interest in {"mastery", "independence"} and (work := p.practice.get(a.subject)):
             evidence.append(work.latest)
+        if a.interest == "solvency":
+            evidence.append(p.debt_receipt(a.subject))
         if b := p.bonds.get(a.subject):
             evidence.append(b.last)
         options[a.wish] = Alternative(

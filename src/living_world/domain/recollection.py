@@ -73,7 +73,7 @@ def _current(p: Person, at: int, topic: str, context: Cues | None) -> Cues:
         cues.events.update(context.events)
         cues.people.update(context.people)
         cues.skills.update(context.skills)
-    cues.people.update(k for k, due in p.debts.items() if due)
+    cues.people.update(k for k, due in p.known_debts.items() if due)
     if p.routine.last_skill:
         cues.skills.add(p.routine.last_skill)
     if p.mentorship:

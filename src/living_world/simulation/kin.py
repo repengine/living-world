@@ -12,7 +12,7 @@ from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Estate, Offer, Pregnancy, bond
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
-from . import households, housing, lodging, migration, payroll, residence, support
+from . import households, housing, loans, lodging, migration, payroll, residence, support
 from .biography import announce, milestone, welcome
 from .decisions import Ask, disabled
 from .proposals import Submit
@@ -368,32 +368,8 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
             x for x, r in w.people.items() if r.home == p.home and r.alive and r.age >= ADULT
         )
     heir = claimants[0] if claimants else ""
-    paid = debt = 0
-    for creditor, due in sorted(p.debts.items()):
-        repaid = min(p.coins, due)
-        if repaid:
-            transfer(w, n, deposit(w, p.town, creditor, source, site), "coins", repaid)
-            paid += repaid
-        if due > repaid and heir and creditor != heir:
-            debts = w.people[heir].debts
-            debts[creditor] = debts.get(creditor, 0) + due - repaid
-            debt += due - repaid
-    for ledger in (w.economy.loan_due, w.economy.loan_source, w.economy.defaulted):
-        own = ledger.pop(n, {})
-        for creditor, term in own.items():
-            if heir and creditor in w.people[heir].debts:
-                schedule = ledger.setdefault(heir, {})
-                schedule[creditor] = min(term, schedule.get(creditor, term))
-        for debtor, schedule in ledger.items():
-            if n in schedule:
-                term = schedule.pop(n)
-                if heir and debtor != heir:
-                    schedule[heir] = min(term, schedule.get(heir, term))
-    p.debts.clear()
-    for x, q in w.people.items():
-        if amount := q.debts.pop(n, 0):
-            if heir and x != heir:
-                q.debts[heir] = q.debts.get(heir, 0) + amount
+    settlement = loans.settle(w, n, heir, source, site)
+    debt, paid = settlement.debt, settlement.paid
     coin = p.coins
     possessed = (
         coin
@@ -421,6 +397,7 @@ def _estate(w: World, n: str, source: int, kin: list[str]) -> None:
         causes=[source, p.bequest, p.estate_source, p.formation],
         urgent=bool(heir and heir == w.player),
     )
+    settlement.publish(w, event)
     announce(w, n, claimants, event, result)
     bequeath(w, n, heir, destination, site, event)
     for piece in w.workshop.pieces.values():
@@ -913,7 +890,7 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
                     and housing.adult(w, claimant)
                     and claimant not in w.suspended
                     and can_contest(w, claimant, k)
-                    and (heir.hunger or heir.debts or heir.reputation.get(estate.heir, 0) < -10)
+                    and (heir.hunger or heir.known_debts or heir.reputation.get(estate.heir, 0) < -10)
                     and heir.traits.get("pride", 50) >= 55
                 ):
                     submit(

@@ -20,6 +20,7 @@ from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
+from .credit import Balance
 from .deliberation import Comparison, PendingReview
 from .development import Development
 from .employment import Application as Application
@@ -269,6 +270,8 @@ class Person(Identity):
     coins: int = 0
     arrears: int = 0
     debts: dict[str, int] = {}
+    balances: dict[str, Balance] = {}
+
     inventory: dict[str, int] = {}
     skills: dict[str, int] = {}
     goal: str = ""
@@ -288,6 +291,23 @@ class Person(Identity):
     record: dict[int, Note] = {}
     protected: list[str] = []
     contacts: dict[str, int] = {}
+
+    @property
+    def known_debts(self) -> dict[str, int]:
+        """Opening debts are known. A later charge needs a receipt or delivery."""
+        if not self.balances:
+            return self.debts
+        known = dict(self.debts)
+        for creditor, entry in self.balances.items():
+            if entry.amount:
+                known[creditor] = entry.amount
+            else:
+                known.pop(creditor, None)
+        return known
+
+    def debt_receipt(self, creditor: str) -> int:
+        entry = self.balances.get(creditor)
+        return entry.receipt if entry else 0
 
     def born_today(self, day: int) -> bool:
         return bool(self.origin and not self.age and self.born == day)
@@ -866,7 +886,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 186
+    version: int = 187
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

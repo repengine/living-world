@@ -143,7 +143,7 @@ def consider(w: World, n: str, *, submit: Submit) -> None:
         or any(q.alive and q.guardian == n for q in w.people.values())
     ):
         return
-    pressured = p.hunger >= 2 or p.arrears >= 20 or sum(p.debts.values()) >= p.coins + 20
+    pressured = p.hunger >= 2 or p.arrears >= 20 or sum(p.known_debts.values()) >= p.coins + 20
     curious = p.age < 29 and p.traits.get("curiosity", 50) + p.traits.get("ambition", 50) > 125
     if not (pressured or curious and draw(w, "relocation", 12) == 1):
         return

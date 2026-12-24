@@ -26,7 +26,7 @@ from .workshop import trial_batch, trial_material
 
 
 def motives(w: World, p: Person) -> dict[str, int]:
-    obligations = sum(p.debts.values())
+    obligations = sum(p.known_debts.values())
     contact = max(p.contacts.values(), default=p.household_since)
     income = p.inventory.get("food", 0)
     return {
@@ -94,7 +94,7 @@ def alternatives(
             not p.inventory.get(material, 0)
             and p.labor >= 1
             and price
-            and p.coins >= price + max(9, sum(p.debts.values()))
+            and p.coins >= price + max(9, sum(p.known_debts.values()))
             and not p.development.active("savings")
         ):
             res["buy a sample of " + material] = goal.priority - 5
@@ -106,7 +106,7 @@ def alternatives(
             res["invite a successor for " + key] = 60 + p.age // 3
         elif holder != n and p.age >= 18 and ("crew" in p.goal or not holder):
             res["seek command under " + key] = 55 + p.traits.get("ambition", 50) // 4
-    if needs["security"] and p.debts and p.coins > 5:
+    if needs["security"] and p.known_debts and p.coins > 5:
         res["repay a creditor"] = p.traits.get("honesty", 50) + p.coins // 3
     if p.arrears >= 15 and mandates.member(w, n, "guard"):
         res["seek civilian work"] = (
@@ -202,7 +202,8 @@ def strongest(w: World, n: str) -> str:
 
 def creditor(p: Person) -> str:
     debt = p.development.active("solvency")
-    return debt.subject if debt and debt.subject in p.debts else max(p.debts, key=p.debts.__getitem__)
+    known = p.known_debts
+    return debt.subject if debt and debt.subject in known else max(known, key=known.__getitem__)
 
 
 def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
@@ -272,7 +273,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         schedule("nominate", key, target=n if choice.startswith("seek") else "")
     elif choice == "repay a creditor":
         k = creditor(p)
-        amount = min(p.debts[k], p.coins - 5)
+        amount = min(p.known_debts[k], p.coins - 5)
         if not w.people[k].alive or not together(w, n, k) or amount < 1:
             return "The creditor is out of reach."
         schedule("repay", target=k, units=amount)
@@ -357,9 +358,9 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         k = creditor(p)
         if d.active("solvency"):
             options["repay a creditor"] += 14
-        loan = w.economy.loan_source.get(n, {}).get(k)
+        loan = p.debt_receipt(k)
         observed["repay a creditor"] = Alternative(
-            reason=f"I owe {k} {p.debts[k]} coins.",
+            reason=f"I owe {k} {p.known_debts[k]} coins.",
             contact=k,
             basis=[loan] if loan else [],
             score=options["repay a creditor"],
@@ -372,8 +373,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             p.town,
             p.work,
             bool(p.arrears),
-            p.coins >= sum(p.debts.values()) if p.debts else False,
-            bool(p.debts),
+            p.coins >= sum(p.known_debts.values()) if p.known_debts else False,
+            bool(p.known_debts),
             p.will,
             min(3, p.thirst),
             min(3, p.hunger // 3),
@@ -429,8 +430,8 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             goal=f"My priority is {f.aim}. Choose what to do.",
             facts=[
                 f"I am {p.age}, working as {p.work}. I have {p.coins} coins. I am owed {p.arrears}.",
-                f"I have {len(p.known_children)} children. I owe {sum(p.debts.values())} coins.",
-                comparison("My purse", p.coins, "My total debts", sum(p.debts.values())),
+                f"I have {len(p.known_children)} children. I owe {sum(p.known_debts.values())} coins.",
+                comparison("My purse", p.coins, "My total debts", sum(p.known_debts.values())),
                 comparison("Meals stored", p.inventory.get("food", 0), "One day's meals", 3),
                 f"My strongest present need is {max(p.needs, key=p.needs.__getitem__)}.",
                 *([f"Previous difficulty: {f.obstacle}"] if f.obstacle else []),
@@ -647,7 +648,7 @@ def evidence(w: World, n: str, choice: str) -> str:
                 p.known_partner,
                 p.health < 45,
                 p.home,
-                len(p.debts),
+                len(p.known_debts),
             )
         )
     if choice.startswith(("file a claim on ", "inspect the survey of ")):

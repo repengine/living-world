@@ -9,6 +9,7 @@ from pydantic import Field
 from ..domain import Record
 from .claims import Dispatch
 from .claims import bounded as bounded
+from .credit import Advice
 from .experience import Letter
 from .knowledge import Memory
 from .knowledge import remember as remember
@@ -272,6 +273,7 @@ class Notice(Record):
     reply_to: int = 0
     answers: int = 0
     account: Dispatch | None = None
+    statement: Advice | None = None
     shipment: int = 0
     pickup: Pickup | None = None
     attempted: list[str] = []

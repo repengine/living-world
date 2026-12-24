@@ -72,11 +72,16 @@ def connection(
     return reached if reached <= w.at else None
 
 
-def reachable(w: World, recipient: str, origin: str, destination: str, posted: int) -> bool:
+def reachable(
+    w: World, recipient: str, origin: str, destination: str, posted: int, *, collection: str = ""
+) -> bool:
     """An addressed bag goes to one town. A sealed official circular can reach any serving desk."""
     p = w.people[recipient]
     town = destination or p.town
-    return witness(w, recipient, town) and connection(w, origin, town, posted, p.site) is not None
+    return (
+        witness(w, recipient, town)
+        and connection(w, origin, town, posted, p.site, collection=collection) is not None
+    )
 
 
 def check_desk(w: World, n: str) -> None:
