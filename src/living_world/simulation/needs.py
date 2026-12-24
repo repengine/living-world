@@ -1,6 +1,7 @@
 """Personal intake, shortfalls and the value of seeking supplies."""
 
 from ..domain.accounts import available, free_jar
+from ..domain.requests import witnessed_intake
 from ..domain.state import Need, World
 from . import households, prices, sources
 
@@ -90,6 +91,6 @@ def intake(w: World, n: str, item: str, provider: str, event: int) -> None:
     if not satisfied(w, n, item):
         return
     a.intake = event
-    a.informed = [n]
+    witnessed_intake(w, a, n, event)
     if provider != n and provider in a.witnesses:
-        a.informed.append(provider)
+        witnessed_intake(w, a, provider, event)

@@ -28,6 +28,7 @@ from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import MEAL_MINUTES, Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
 from .recovery import Recovery, Rest, SleepSearch
+from .requests import Appeal as Appeal
 from .resources import (
     Batch,
     Consignment,
@@ -804,67 +805,8 @@ class CarePlan(Record):
         return self.report.missing if self.report else self.need
 
 
-class Appeal(Record):
-    representative: str = ""
-    person: str
-    item: str
-    amount: int
-    source: int
-    town: str
-    due: int
-    witnesses: list[str]
-    peer: str = ""
-    refusals: dict[str, int] = {}
-    promises: dict[str, int] = {}
-    received: dict[int, list[str]] = {}
-    # A request for immediate relief lapses if the person has already eaten
-    # or drunk. An ordinary request for supplies has no such condition.
-    contingent: bool = False
-    intake: int = 0
-    informed: list[str] = []
-    causes: list[int] = []
-    attempts: dict[str, int] = {}
-    blocked: dict[str, int] = {}
-    revised: bool = False
-    dispatched: bool = False
-    lead: int = Field(default=H, ge=H, lt=18 * H)
-
-    @property
-    def author(self) -> str:
-        return self.representative or self.person
-
-    @property
-    def refused(self) -> list[str]:
-        return list(self.refusals)
-
-    @property
-    def pledged(self) -> list[str]:
-        return list(self.promises)
-
-    def heard(self, n: str, event: int) -> bool:
-        return n in self.received.get(event, ())
-
-    def listeners(self, helper: str) -> list[str]:
-        """The parties to this exchange, subject to actual presence and perception."""
-        return list(dict.fromkeys([self.person, self.author, helper]))
-
-    @property
-    def dispatch_at(self) -> int:
-        return self.due - self.lead
-
-    @staticmethod
-    def terms(amount: int, item: str, contingent: bool) -> str:
-        condition = ""
-        if contingent:
-            condition = " if still needed for " + ("a drink" if item == "water" else "a meal")
-        return f"{amount} {item}{condition}"
-
-    def description(self) -> str:
-        return self.terms(self.amount, self.item, self.contingent)
-
-
 class World(Record):
-    version: int = 160
+    version: int = 161
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

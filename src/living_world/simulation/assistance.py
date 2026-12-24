@@ -5,7 +5,7 @@ from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_address, can_answer
 from ..domain.resources import JAR
 from ..domain.state import Appeal, H, Invalid, Task, World
-from . import attendance, directions, errands, journeys, needs, outreach, water
+from . import attendance, directions, errands, journeys, needs, outreach, request_news, water
 from .proposals import Submit
 
 
@@ -146,7 +146,7 @@ def invited(w: World, a: Appeal, k: str, *, submit: Submit) -> None:
         a.dispatched = True
         _respond(w, a, a.witnesses, submit=submit)
     else:
-        a.lead = max(a.lead, lead)
+        request_news.arrange(w, a, k, lead)
 
 
 def _respond(w: World, a: Appeal, listeners: list[str], *, submit: Submit) -> None:

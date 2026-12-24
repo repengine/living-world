@@ -104,6 +104,7 @@ def open_request(
         if peer
         else [author, *(k for k in w.living() if can_address(w, author, k))],
         channel="observation" if peer else "notice",
+        changes={item: amount},
         urgent=bool(peer),
         until=deadline,
         causes=causes,
@@ -277,7 +278,6 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
         acknowledge(w, n, target, a.item, quantity, src)
         if not a.amount:
             del w.appeals[target]
-            w.revisit[:] = [q for q in w.revisit if q.topic != "appeal" or q.person != target]
             outcome = w.emit(
                 target,
                 "resolved",
@@ -286,6 +286,11 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
                 causes=a.causes,
             )
             request_news.receive(w, a, outcome, n)
+            w.revisit[:] = [
+                q
+                for q in w.revisit
+                if q.topic != "appeal" or q.person != target or not a.heard(q.actor, outcome)
+            ]
     elif verb == "refuse":
         src = w.emit(
             n,

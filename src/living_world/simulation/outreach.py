@@ -114,6 +114,7 @@ def extend(w: World, a: Appeal, t: Task) -> None:
         "further request",
         f"{author} asks {t.target} for {a.description()}{guest} by {timestamp(a.due)}.",
         audience=a.listeners(t.target),
+        changes={a.item: a.amount},
         causes=[a.source, t.decision],
         until=a.due,
         urgent=True,

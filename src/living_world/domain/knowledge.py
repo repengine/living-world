@@ -10,6 +10,7 @@ from .claims import Evidence, Lead, Understanding, Unknown, learn
 from .experience import Experience, History, current
 from .recollection import Recollection, compact
 from .recollection import recall as recall
+from .requests import RequestMemory
 from .ways import Directions
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ class Concern(Record):
 
 
 class Memory(Understanding):
+    requests: dict[str, RequestMemory] = {}
     memories: list[History] = []
     milestones: list[History] = []
     episodes: dict[str, list[History]] = {}
@@ -46,6 +48,8 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
+        for beneficiary, request in self.requests.items():
+            request.check(w, n, beneficiary)
         for other, trades in self.examples.items():
             for skill, example in trades.items():
                 example.check(w, n)

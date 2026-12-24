@@ -2,6 +2,7 @@
 
 from ..domain.participation import Attendance, ExpectedDelivery
 from ..domain.presence import asleep, together
+from ..domain.requests import witnessed_intake
 from ..domain.state import DAY, H, Invalid, Revisit, Stop, Task, World, timestamp
 from . import timing
 
@@ -19,9 +20,7 @@ class Declined(Invalid):
         )
 
     def record(self, w: World, t: Task) -> int:
-        if self.intake and (a := w.appeals.get(self.person)) and t.actor not in a.informed:
-            a.informed.append(t.actor)
-        return w.emit(
+        source = w.emit(
             self.person,
             "unneeded delivery" if self.intake else "declined",
             str(self),
@@ -29,6 +28,9 @@ class Declined(Invalid):
             audience=[t.actor, self.person],
             causes=[t.cause, t.decision, self.intake],
         )
+        if self.intake and (a := w.appeals.get(self.person)) and a.intake == self.intake:
+            witnessed_intake(w, a, t.actor, source)
+        return source
 
 
 def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -> None:
@@ -204,12 +206,9 @@ def free_until(w: World, n: str, before: int) -> int:
             before = min(before, order.due)
     for due in expected(w, n).values():
         before = min(before, due.at)
-    for request in w.appeals.values():
-        if n not in request.witnesses or n in request.refused or n in request.informed:
-            continue
-        if n in request.pledged or n in {request.person, request.peer, request.representative}:
-            if not request.dispatched:
-                before = min(before, request.dispatch_at)
+    for request in w.people[n].requests.values():
+        if review := request.appointment(w.at):
+            before = min(before, review)
     return before
 
 

@@ -12,7 +12,6 @@ from ..domain.presence import (
     asleep,
     at_home,
     at_service,
-    can_answer,
     can_work,
     capable_adult,
     free_listener,
@@ -456,9 +455,9 @@ def notebook(w: World) -> dict[str, list[str]]:
             if c.carer == n and (report := c.report)
         ],
         "Open requests": [
-            f"{a.person} needs {a.description()} by {timestamp(a.due)}."
-            for a in w.appeals.values()
-            if n in a.witnesses and n not in a.informed and (n == a.person or can_answer(w, a, n))
+            f"{timestamp(a.learned_at)} · Last I heard, {a.person} needed {a.description()} by {timestamp(a.due)}."
+            for a in p.requests.values()
+            if a.pending(w.at)
         ],
         "Local hearings": [
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."

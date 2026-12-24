@@ -3,7 +3,8 @@
 from ..domain import Invalid
 from ..domain.knowledge import remember
 from ..domain.presence import can_address, free_listener, present, witness
-from ..domain.state import Appeal, Task, World
+from ..domain.requests import RequestMemory
+from ..domain.state import Appeal, Task, World, timestamp
 from .access import responsible
 
 
@@ -16,6 +17,14 @@ def receive(w: World, a: Appeal, source: int, helper: str = "") -> None:
     if event.kind == "further request":
         a.witnesses.extend(n for n in event.audience if n not in a.witnesses)
 
+    for listener in event.audience:
+        notes = w.people[listener].requests
+        view = notes.get(a.person)
+        if view and view.source == a.source:
+            view.update(event, listener)
+        elif event.kind in {"appeal", "further request"}:
+            notes[a.person] = RequestMemory.heard(a, event, listener)
+
     for n in dict.fromkeys([a.author, a.person]):
         if n not in a.witnesses or n not in event.audience:
             continue
@@ -26,13 +35,30 @@ def receive(w: World, a: Appeal, source: int, helper: str = "") -> None:
                 p.appeal_item = a.item
                 p.appeal_pressure = max(p.hunger, p.thirst)
                 w.next_appeal[n] = w.day + 7
-        if event.kind in {"appeal", "further request", "volunteer", "assistance"}:
+        if event.kind in {"appeal", "further request", "volunteer", "assistance", "delivery plan"}:
             continue
         if p.focus:
             p.focus.next_review = w.day
         kind = event.kind if n == a.person else "care request " + event.kind
         contact = "" if kind == "unmet" and not a.heard(n, a.source) else helper
         remember(w, n, source, kind, event.text, contact)
+
+
+def arrange(w: World, a: Appeal, helper: str, lead: int) -> None:
+    """A changed meeting requires a new estimate heard by the parties."""
+    if lead <= a.lead:
+        return
+    a.lead = lead
+    source = w.emit(
+        helper,
+        "delivery plan",
+        f"{helper} plans to start arranging the delivery at {timestamp(a.dispatch_at)}.",
+        audience=a.listeners(helper),
+        causes=[a.source, a.promises[helper]],
+        until=a.dispatch_at,
+    )
+    a.causes.append(source)
+    receive(w, a, source, helper)
 
 
 def present_parties(w: World, a: Appeal) -> list[str]:
@@ -79,12 +105,27 @@ def check_in(w: World, t: Task, source: int) -> int:
     """An absent or occupied recipient cannot explain what happened while away."""
     if not free_listener(w, t.actor, t.target):
         raise Invalid("The recipient is unavailable here.")
+    view = w.people[t.actor].requests.get(t.target)
     if (a := w.appeals.get(t.target)) and a.source == t.agreement:
+        if view and view.source == a.source and a.amount != view.amount:
+            event = w.emit(
+                t.actor,
+                "request balance",
+                f"{t.actor} checked the balance for {t.target}. {a.description()} remains.",
+                audience=[t.actor],
+                causes=[t.agreement, source],
+                changes={a.item: a.amount},
+            )
+            a.causes.append(event)
+            receive(w, a, event)
         return 0
-    return w.emit(
+    event = w.emit(
         t.actor,
         "request closed",
         f"{t.actor} found that {t.target}'s earlier request for {t.item} was no longer open.",
         audience=[t.actor],
         causes=[t.agreement, source],
     )
+    if view and view.source == t.agreement:
+        view.update(w.events[-1], t.actor)
+    return event
