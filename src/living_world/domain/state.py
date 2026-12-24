@@ -13,7 +13,7 @@ from ..mechanics import draw as draw
 from . import knowledge
 from .development import Development
 from .making import Design, Workshop
-from .resources import Batch, Economy, Quote, WaterClaim
+from .resources import Batch, Economy, Parcel, Quote, WaterClaim
 from .ties import Identity, Society
 from .ways import Permission, Way
 
@@ -235,6 +235,7 @@ class WorkOrder(Record):
 
 
 class Task(Record):
+    parcel: Parcel | None = None
     water: WaterClaim | None = None
     quote: Quote | None = None
     commission: WorkOrder | None = None

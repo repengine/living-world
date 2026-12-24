@@ -25,6 +25,8 @@ from .decisions import Ask, Question, decide
 MATERIAL = {
     "carry",
     "provide",
+    "pack",
+    "redeem",
     "drink",
     "conserve",
     "prospect",
@@ -390,6 +392,16 @@ def suggestions(w: World) -> list[str]:
     for c in w.care_plans.values():
         if c.carer == n and not c.settled and c.need > c.delivered and together(w, n, c.ward):
             out.append(f"provide {c.need - c.delivered} food {c.ward}")
+    from . import meals, provision
+
+    if p.labor and (short := provision.need(w, n)):
+        if (
+            w.economy.arrears.get(p.town + " market", {}).get(n, 0)
+            >= w.economy.markets[p.town].prices["food"]
+        ):
+            out.append(f"redeem {short} food")
+        if meals.offer(w, n, n, short):
+            out.append(f"pack {short} food")
     for request in w.appeals.values():
         if appeals.present(w, request, n) and n not in request.refused:
             out.extend(
@@ -690,7 +702,6 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
                 "Please describe the intended work, recipient or destination more specifically."
             )
         from ..domain.making import FINISHES, PROCESSES
-        from . import production
 
         prompt = Question(
             role="interpret",
@@ -770,6 +781,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     if (mapped == "repair" and tail.startswith("clothes")) or mapped in social.VERBS | {
         "carry",
         "provide",
+        "pack",
+        "redeem",
         "explain",
         "delay",
         "petition",
@@ -936,6 +949,8 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
                 "fulfill",
                 "care",
                 "provide",
+                "pack",
+                "redeem",
                 "give",
                 "repay",
                 "inspect",

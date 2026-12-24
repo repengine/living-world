@@ -11,6 +11,9 @@ Choose an adult with time, supplies and a suitable local partner where needed. A
 | `buy 3 grain`, `buy 1 fuel`, `work hearth` | Use water and fuel to cook privately. Earlier steps can fill only part of an order. |
 | `work gather`, `work fish`, `work chop` | Draw on local stocks. A storm rules out fishing. Untrained people can work at a disadvantage. |
 | `store 2 food`, `retrieve 1 food` | Check pooled pantry access, delegated authority and the protected reserve. |
+| `provide 2 food Effie` | As a guardian, hand over held portions in one minute or collect the missing portions with your own money in an hour. |
+| `pack 3 food`, `pack 2 food Effie` | Spend two hours packing at the stall in exchange for up to three available portions for yourself or your ward. An active hiring mandate is required. |
+| `redeem 2 food`, `redeem 2 food Effie` | Collect meals using your outstanding market pay. The amount in use cannot be paid twice. |
 | `eat 3`, `ration 2` | Eat from inventory now or change a standing ration. Lowering the ration leaves ordinary nutritional requirements unchanged. |
 | `buy 1 boards`, `repair roof` | Use a board and two hours of effort to protect a damaged home. A patch with two wood is less durable. |
 | `salvage Jon plough for Dain tools` | As Jon, sacrifice a plough to patch Dain's damaged equipment if authorized. A new shared replacement costs local materials. |

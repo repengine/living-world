@@ -86,3 +86,10 @@ limited. Every actual trip costs one hour whether it serves one drinker or
 three. The order rotates after the last actual share. A handoff of held
 supplies, including answering a request for a filled jar, takes one minute
 and no labor hour. The deadline for a request can be later than delivery.
+
+An adult providing a meal can hand over held portions, buy outstanding
+portions, redeem earned pay, seek help or work for real food. A local request
+takes five minutes. A purchase or collecting earned pay takes an hour. The
+quantity and purse are fixed when reserved. Working for food binds a batch
+and its actual labor. The stall must still be authorized at completion.
+Food received is distinct from food eaten. The daily record keeps both.

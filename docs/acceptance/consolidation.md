@@ -782,3 +782,24 @@ Rechecked all four old controls with receipt, timing and material assertions.
 survival and dependent controls. Three longer tests were outside this run.
 No inference trials or E4 histories. This result does not cover purchasing a
 ward's food, collective relief, meal intake, freight or assignment of carriers.
+
+### Phase 3 — A guardian's actual delivery
+
+From `70646b6`, default coast, focused offline controls and stubs. A
+guardian's decision used to permit a later automatic exchange of earnings
+and a new choice of supplies at delivery. The new parcel binds its payer,
+recipient, held portions and affordable purchase or wage claim. The same
+two-hour packing offer is available in direct play, in a delayed order
+and to an independent carer. Loss of the mandate or physical contact blocks
+completion. A depleted labor budget still permits a handoff and an appeal.
+
+One earlier test gave a child two public portions before calling the
+guardian's resolver. Separating the histories confirms that redemption uses
+one portion after that assistance and three without it. Run payroll one
+second before collection. The outstanding claim survives, is redeemed once
+and does not pay again. Test replacement of the issuing delegate, release
+on interruption and extra funds arriving too late to increase the original
+purchase. The direct and delayed packing checks finish a minute apart and
+provide exactly three portions in exchange for two hours.
+183 focused checks passed. Ordinary adult provision, remaining household
+support and public decisions are still under review. Phase 3 remains active.

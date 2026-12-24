@@ -185,6 +185,21 @@ class Lease(Record):
     source: int
 
 
+class Parcel(Record):
+    """Held goods plus any additional collection, with a named owner and destination."""
+
+    beneficiary: str
+    held: int = 0
+    purchased: int = 0
+    earned: int = 0
+    barter: int = 0
+    issuer: str = ""
+    price: int = 0
+
+    def amount(self) -> int:
+        return self.held + self.purchased + self.earned + self.barter
+
+
 class Access(Record):
     """Evidence at the person's turn and actual quantities obtained by channel."""
 
@@ -390,6 +405,7 @@ class Economy(Record):
     closing: dict[str, Stores] = {}
     before: dict[str, Stores] = {}
     before_meals: dict[str, Stores] = {}
+    access: dict[str, Access] = {}
     after: dict[str, Stores] = {}
     relief_line: dict[str, int] = {}
     required_meals: int = 0

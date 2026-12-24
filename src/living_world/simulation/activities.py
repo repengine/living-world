@@ -248,8 +248,7 @@ MINUTES = {
     "explain": 15,
     "delay": 15,
     "resign": 60,
-    "provide": 60,
-    "seek meals": 60,
+    "seek meals": 5,
     "order": 60,
     "support": 2,
     "oppose": 2,
@@ -361,6 +360,19 @@ def _terms(w: World, t: Task) -> int:
 
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
+    if t.verb == "pack":
+        from .meals import offer as packing_offer
+
+        t.target = t.target or n
+        if t.item != "food" or not (job := packing_offer(w, n, t.target, t.units)):
+            raise Invalid("No offer to pack for food is available here.")
+        t.batch = job
+        t.verb = "prepare"
+        t.item = job.skill
+    if t.verb in {"provide", "redeem", "provision"}:
+        from .procurement import bind
+
+        return bind(w, t)
     if t.verb in {"fetch", "carry"}:
         from .water import trip
 
@@ -564,6 +576,10 @@ def _terms(w: World, t: Task) -> int:
             for c in w.economy.contracts
         ):
             raise Invalid("No current appointment for that shift.")
+    if t.verb == "prepare":
+        from .meals import check
+
+        check(w, t)
     if t.verb in {"employment", "prepare"} and t.batch:
         return t.batch.hours * H
     if t.verb == "work":
@@ -606,6 +622,14 @@ def validate(w: World, t: Task) -> None:
         patient(w, t)
     if t.verb == "employment":
         exchange.appointment(w, t)
+    if t.verb in {"provide", "redeem", "provision"}:
+        from .procurement import validate as check_parcel
+
+        check_parcel(w, t)
+    if t.verb == "prepare":
+        from .meals import check
+
+        check(w, t)
     if t.quote:
         exchange.check_quote(w, t.quote, t.actor)
     if t.verb in {"store", "retrieve"} and t.proof != w.people[t.actor].home:

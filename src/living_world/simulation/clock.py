@@ -145,8 +145,10 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "seek meals":
             dependents.request(w, t)
             return
-        if t.verb == "provide":
-            dependents.supply(w, t)
+        if t.verb in {"provide", "redeem", "provision"}:
+            from .procurement import supply
+
+            supply(w, t)
             return
         if t.verb == "prepare":
             meals.finish(w, t)
@@ -339,7 +341,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         if not completed:
             activities.abandon(w, t, str(exc))
         if (
-            t.verb in {"provide", "prepare", "seek meals"}
+            t.verb in {"provide", "redeem", "prepare", "seek meals"}
             and (plan := w.care_plans.get(t.target))
             and plan.carer == t.actor
         ):

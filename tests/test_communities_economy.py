@@ -297,7 +297,11 @@ def test_worker_can_accept_meals_against_arrears_without_duplicate_pay() -> None
     n = "Alys"
     economy.transfer(w, SHOP, "outside", "coins", accounts.cash(w, SHOP))
     assert not exchange.claim(w, SHOP, n, 5)
-    provision.household_recourse(w, n, 2, [n])
+    from living_world.domain.state import Task
+
+    clock.begin(w, Task(actor=n, verb="redeem", item="food", units=2))
+    assert n not in w.economy.in_kind
+    clock.advance(w, H)
     assert w.economy.in_kind[n] == 2
     assert w.people[n].arrears == 3
     before = w.people[n].coins
@@ -518,7 +522,8 @@ def test_estate_transfers_unpaid_work_and_cancels_self_claims() -> None:
     check_economy(w)
 
 
-def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> None:
+@pytest.mark.parametrize("early_relief", [0, 2])
+def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early_relief: int) -> None:
     w = opening()
     e = w.economy
     economy.transfer(w, SHOP, "outside", "coins", accounts.cash(w, SHOP))
@@ -538,17 +543,31 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim() -> 
             economy.transfer(w, n, "outside", "coins", w.people[n].coins)
         if qty := w.people[n].inventory.get("food", 0):
             accounts.consume(w, n, "food", qty)
-    provision.household_recourse(w, child, 2, [child])
-    assert guardian not in e.in_kind
+    if early_relief:
+        provision.household_recourse(w, child, early_relief, [child])
+    assert guardian not in e.in_kind and p.inventory["food"] == early_relief
+    expected = 3 - early_relief
+    controlled = w.model_copy(deep=True)
+    controlled.player = guardian
+    dependents.review(controlled, disabled)
+    assert guardian not in controlled.tasks and controlled.people[guardian].arrears == 8
+    assert not controlled.care_plans[child].decision
     w.people[guardian].traits["pride"] = 100
     dependents.review(w, disabled)
-    assert w.care_plans[child].choice == "redeem earnings"
-    provision.household_recourse(w, child, 2, [child])
-    assert w.care_plans[child].delivered == e.in_kind[guardian] == 2
-    assert w.people[guardian].arrears == 6
-    w.player = guardian
-    provision.household_recourse(w, child, 1, [child])
-    assert e.in_kind[guardian] == 2 and w.people[guardian].arrears == 6
+    assert w.care_plans[child].choice == "redeem earnings" and guardian not in e.in_kind
+    assert w.tasks[guardian].verb == "redeem"
+    assert w.tasks[guardian].holds == {SHOP: {"food": expected}}
+    clock.advance(w, H - 1)
+    assert w.people[guardian].arrears == 8 and p.inventory["food"] == early_relief
+    # Cash arrives while the creditor is collecting. It can only pay the unclaimed balance.
+    economy.transfer(w, "outside", SHOP, "coins", 8)
+    exchange.claim(w, SHOP, guardian, 0)
+    assert w.people[guardian].coins == 8 - expected and w.people[guardian].arrears == expected
+    clock.advance(w, H)
+    assert w.care_plans[child].delivered == e.in_kind[guardian] == expected
+    assert p.inventory["food"] == 3 and not w.people[guardian].arrears
+    exchange.pay_old_claims(w)
+    assert w.people[guardian].coins == 8 - expected and w.people[guardian].labor == 7
     check_economy(w)
 
 

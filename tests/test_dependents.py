@@ -9,7 +9,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, dependents, kin, play, politics, social, water
+from living_world.simulation import clock, kin, play, politics, social, water
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 CHILD = "Effie"
@@ -68,7 +68,7 @@ def test_private_appeal_is_for_the_named_person_and_can_fail_at_delivery(blocked
     clock.advance(w, 5 * H)
     a = w.appeals[CHILD]
     assert a.person == CHILD and a.representative == G and a.amount == 3
-    assert set(a.witnesses) == {"Ruan", G, CHILD} and a.due == 23 * H
+    assert set(a.witnesses) == {"Ruan", G, CHILD} and a.due == 22 * H + 300
     clock.advance(w, a.due - H + 59)
     assert w.tasks["Ruan"].verb == "answer" and not c.delivered
     assert w.tasks["Ruan"].due == w.at + 1 and w.tasks["Ruan"].holds == {"Ruan": {"food": 3}}
@@ -91,13 +91,14 @@ def test_only_authorized_relatives_spend_their_own_stores() -> None:
     p = w.people[G]
     food = p.inventory["food"]
     clock.advance(w, 4 * H)
-    assert w.tasks[G].verb == "provide" and p.inventory["food"] == food
+    assert w.tasks[G].verb == "provide" and p.inventory["food"] == food - 3
+    assert w.tasks[G].holds == {G: {"food": 3}}
     w.people[CHILD].guardian = "Ewan"
     clock.advance(w, 5 * H)
     c = w.care_plans[CHILD]
     assert not c.delivered and c.obstacle and p.inventory["food"] == food
     with pytest.raises(Invalid):
-        dependents.supply(w, Task(actor=G, verb="provide", item="food", units=1, target=CHILD))
+        clock.begin(w, Task(actor=G, verb="provide", item="food", units=1, target=CHILD))
     w.people[CHILD].guardian = G
     p.labor = 6
     clock.advance(w, 17 * H)
@@ -106,7 +107,7 @@ def test_only_authorized_relatives_spend_their_own_stores() -> None:
     w.check()
 
 
-@pytest.mark.parametrize("unavailable", ["away", "prison", "occupied", "no hours", "child"])
+@pytest.mark.parametrize("unavailable", ["away", "prison", "occupied", "child"])
 def test_unavailable_caregivers_never_count_as_refusing(unavailable: str) -> None:
     w = short()
     if unavailable == "away":
@@ -115,13 +116,11 @@ def test_unavailable_caregivers_never_count_as_refusing(unavailable: str) -> Non
         politics.hold(w, G, w.emit("Mira", "arrest", "A warrant."))
     elif unavailable == "occupied":
         clock.begin(w, Task(actor=G, verb="rest", units=5))
-    elif unavailable == "no hours":
-        w.people[G].labor = 0
     else:
         w.player = CHILD
     clock.advance(w, 4 * H)
     assert not any(e.kind == "care decision" and e.actor == G for e in w.events)
-    if unavailable in {"occupied", "no hours"}:
+    if unavailable == "occupied":
         assert w.care_plans[CHILD].obstacle and not w.care_plans[CHILD].attempts
     else:
         assert CHILD not in w.care_plans
@@ -149,7 +148,7 @@ def test_player_receives_a_warning_and_can_choose_partial_support() -> None:
     assert w.at == 4 * H and not c.decision and not c.delivery
     assert "provide 3 food Effie" in play.suggestions(w)
     play.step(w, Command(kind="action", text="provide 2 food Effie"), disabled)
-    assert w.at == 5 * H and c.delivered == 2 and c.choice == "provide"
+    assert w.at == 4 * H + 60 and c.delivered == 2 and c.choice == "provide"
     assert "provide 1 food Effie" in play.suggestions(w)
     w.check()
 
@@ -391,3 +390,92 @@ def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_fo
     prior = road.economy.exposures[n]
     assert prior.traveler and prior.missed == 2 and prior.eaten == 1
     assert "travel stores" in prior.limits and n not in road.economy.eaten
+
+
+def test_a_guardian_can_pass_held_food_after_work_but_cannot_make_a_market_run() -> None:
+    w = short()
+    p = w.people[G]
+    p.labor = 0
+    empty = w.model_copy(deep=True)
+    accounts.consume(empty, G, "food", empty.people[G].inventory["food"])
+    clock.advance(w, 4 * H)
+    clock.advance(empty, 4 * H)
+    assert w.care_plans[CHILD].choice == "provide" and w.tasks[G].due == 4 * H + 60
+    assert "provide" not in empty.care_plans[CHILD].options
+    assert G not in empty.tasks or empty.tasks[G].verb == "seek meals"
+    clock.advance(w, 4 * H + 60)
+    assert w.care_plans[CHILD].delivered == 3 and w.people[CHILD].inventory["food"] == 3
+    assert not p.labor
+    w.check()
+
+
+def test_partial_supply_pins_the_food_payer_recipient_and_price() -> None:
+    from living_world.simulation import activities
+
+    w = short()
+    play.enter(w, G, "")
+    shop = "Greyhaven market"
+    p = w.people[G]
+    accounts.consume(w, G, "food", p.inventory["food"] - 1)
+    price = w.economy.markets[p.town].prices["food"]
+    accounts.transfer(w, G, "outside", "coins", p.coins - price)
+    start = w.economy.stock[shop]["food"]
+    t = Task(actor=G, verb="provide", target=CHILD, item="food", units=3)
+    clock.begin(w, t)
+    assert t.holds == {G: {"food": 1, "coins": price}, shop: {"food": 1}}
+    assert not p.coins and not p.inventory["food"] and not w.people[CHILD].inventory["food"]
+    assert t.due == H
+    clock.advance(w, H - 1)
+    refused = w.model_copy(deep=True)
+    activities.stop(refused, G, suspend=True)
+    assert refused.people[G].coins == price and refused.economy.stock[shop]["food"] == start
+    refused.people[CHILD].site = "Inn"
+    with pytest.raises(Invalid):
+        activities.resume(refused, G)
+    lost = w.model_copy(deep=True)
+    lost.economy.markets[p.town].delegate = "Jon"
+    for z in w, lost:
+        accounts.transfer(z, "outside", G, "coins", 10)
+        clock.advance(z, H)
+        assert z.economy.stock[shop]["food"] == start - int(z is w)
+        assert z.people[CHILD].inventory["food"] == 2 * int(z is w)
+        assert z.people[G].coins == 10 + price * int(z is lost)
+        assert z.people[G].labor == 7
+        z.check()
+
+
+def test_packing_needs_authority_and_access_through_completion() -> None:
+    w = short(poor=True)
+    clock.advance(w, 6 * H - 1)
+    t = w.tasks[G]
+    assert t.item == "packing" and t.batch
+    stock = w.economy.stock[t.batch.account]["food"]
+    for fault in ("authority", "contact"):
+        z = w.model_copy(deep=True)
+        if fault == "authority":
+            z.economy.hiring[t.batch.account].revoked = True
+        else:
+            z.people[CHILD].site = "Mill"
+        clock.advance(z, 6 * H)
+        assert z.economy.stock[t.batch.account]["food"] >= stock + 3
+        assert not z.people[CHILD].inventory["food"] and not z.care_plans[CHILD].delivered
+        assert not z.people[G].labor and not z.economy.work.get("packing")
+        z.check()
+
+
+def test_direct_and_delayed_packing_bind_the_actual_recipient_and_stock() -> None:
+    w = short(poor=True)
+    play.enter(w, G, "")
+    shadow = w.model_copy(deep=True)
+    play.step(w, Command(kind="action", text="pack 3 food Effie"), disabled)
+    play.step(shadow, Command(kind="order", text="in 1m, pack 3 food Effie"), disabled)
+    play.step(shadow, Command(kind="wait", until=60), disabled)
+    assert not shadow.people[CHILD].inventory["food"]
+    reserved = shadow.tasks[G].batch
+    assert reserved and reserved.inputs == {"food": 3}
+    play.step(shadow, Command(kind="wait", until=2 * H + 60), disabled)
+    for z in (w, shadow):
+        assert z.people[CHILD].inventory["food"] == 3 and z.economy.work["packing"] == 2
+        assert z.people[G].labor == 0
+        z.check()
+    assert shadow.at == w.at + 60

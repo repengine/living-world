@@ -2,6 +2,7 @@
 
 from ..domain import Invalid
 from ..domain.accounts import increase, transfer
+from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
 from . import livelihoods, production, provision
@@ -13,6 +14,8 @@ def forecast(w: World, n: str) -> int:
     town = person.town
     market = w.economy.markets[town]
     short = provision.need(w, n)
+    if not at_service(w, n, "market") or not production.can_work(w, n):
+        return short
     affordable = min(w.economy.stock[town + " market"]["food"], person.coins // market.prices["food"])
     return max(0, short - affordable)
 
@@ -22,7 +25,14 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
     town = p.town
     shop = town + " market"
     h = livelihoods.authority(w, town)
-    if not h or not short or w.people[who].town != town or who in w.travel or p.labor < 2:
+    if (
+        not h
+        or not short
+        or not at_service(w, n, "market")
+        or (n != who and not together(w, n, who))
+        or p.labor < 2
+        or not production.can_work(w, n)
+    ):
         return None
     qty = min(3, short, w.economy.stock[shop]["food"])
     if not qty:
@@ -62,7 +72,7 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0) -> bool:
     p = w.people[n]
     # Household labor can support a dependent. A resident cooking for someone
     # else keeps custody of the batch until the actual handover.
-    if who != n and (w.people[who].guardian != n or w.people[who].town != p.town or who in w.travel):
+    if who != n and (w.people[who].guardian != n or not together(w, n, who)):
         return False
     town = p.town
     offer_in_kind = offer(w, n, who, lack)
@@ -103,7 +113,7 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0) -> bool:
     return True
 
 
-def finish(w: World, t: Task) -> None:
+def check(w: World, t: Task) -> None:
     b = t.batch
     n = t.actor
     p = w.people[n]
@@ -117,9 +127,36 @@ def finish(w: World, t: Task) -> None:
         or q.away
         or not q.alive
         or who in w.travel
-        or (who != n and q.guardian != n)
+        or (
+            who != n
+            and (
+                q.guardian != n
+                or not together(w, n, who)
+                or who == w.player
+                or who in w.civic.imprisoned
+            )
+        )
     ):
         raise Invalid("The planned meal or recipient is unavailable.")
+    if b.skill == "packing":
+        h = livelihoods.authority(w, b.town)
+        if (
+            not at_service(w, n, "market")
+            or not h
+            or h.author != b.employer
+            or h.signed != b.authority
+            or b.account != b.town + " market"
+            or not 1 <= b.inputs.get("food", 0) <= min(3, t.units)
+        ):
+            raise Invalid("The offer to pay in food is no longer authorized.")
+
+
+def finish(w: World, t: Task) -> None:
+    b = t.batch
+    if not b:
+        raise Invalid("No meal batch was reserved.")
+    n, who = t.actor, t.target
+    p = w.people[n]
     if b.skill == "packing":
         units = b.inputs["food"]
         transfer(w, b.account, who, "food", units)
@@ -144,6 +181,9 @@ def finish(w: World, t: Task) -> None:
             transfer(w, n, who, "food", units)
     if n != who:
         from .dependents import credit
+        from .procurement import book
+
+        book(w, who).guardian += units
 
         w.economy.aid_source[who] = w.emit(
             n,

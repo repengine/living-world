@@ -237,44 +237,6 @@ def private_recourse(w: World, n: str, needed: int, members: list[str], book: Ac
             book.household = spot(w, n, "food", needed, True, payer=pool, routine=True)
             needed -= book.household
     shop = town + " market"
-    debt = e.arrears.get(shop, {})
-    for creditor in (n, p.guardian):
-        if not needed or debt.get(creditor, 0) < price:
-            continue
-        care = w.care_plans.get(n) if creditor != n else None
-        if creditor != n and (
-            creditor == w.player
-            or not eligible(w, creditor, town)
-            or n == w.player
-            or not care
-            or care.carer != creditor
-            or care.settled
-            or care.choice != "redeem earnings"
-        ):
-            continue
-        qty = min(needed, debt[creditor] // price, e.stock[shop]["food"])
-        if qty:
-            transfer(w, shop, n, "food", qty)
-            debt[creditor] -= qty * price
-            w.people[creditor].arrears -= qty * price
-            if not debt[creditor]:
-                del debt[creditor]
-            event = w.emit(
-                creditor,
-                "payment in kind",
-                f"{creditor} used part of the overdue pay for {n}'s meals.",
-                audience=[creditor, n],
-                changes={"food": qty, "debt": -qty * price},
-                causes=[care.decision] if care else [],
-            )
-            if care:
-                care.delivery = event
-                care.delivered += qty
-                e.aid_source[n] = event
-            book.requests.append(event)
-            increase(e.in_kind, creditor, qty)
-            book.earned += qty
-            needed -= qty
     if needed:
         for donor in members:
             q = w.people[donor]
@@ -429,7 +391,8 @@ def settle_meals(
     awaiting = {}
     for n in names:
         p = w.people[n]
-        book = records[n] = ledger(w, n)
+        book = records[n] = e.access.pop(n) if n in e.access else ledger(w, n)
+        book.willing = w.manages_needs(n)
         if n in w.travel or not book.willing:
             continue
         short = need(w, n)

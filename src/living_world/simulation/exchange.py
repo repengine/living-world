@@ -49,7 +49,13 @@ def claim(w: World, payer: str, n: str, owed: int) -> int:
     e = w.economy
     ledger = e.arrears.setdefault(payer, {})
     total = owed + ledger.get(n, 0)
-    paid = min(cash(w, payer), total)
+    pending = w.tasks.get(n)
+    reserved = (
+        pending.parcel.earned * pending.parcel.price
+        if pending and pending.parcel and payer == pending.town + " market"
+        else 0
+    )
+    paid = min(cash(w, payer), max(0, total - reserved))
     if paid:
         transfer(w, payer, n, "coins", paid)
     if total > paid:
