@@ -1,6 +1,11 @@
 """A private comparison at the time a person was able to review what they knew."""
 
-from typing import Literal
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from .state import World
 
 from . import Invalid, Record
 
@@ -57,3 +62,69 @@ class Comparison(Record):
             or any(not 0 < i < number for i in self.basis)
         ):
             raise Invalid("A choice requires an eligible proposal and dated personal reasons.")
+
+
+class Prospect(Record):
+    """An advertised way to pursue a purpose. Only disclosed terms belong here."""
+
+    method: str
+    town: str
+    site: str
+    service: str
+    issuer: str
+    skill: str
+    subject: str
+    terms: str
+    reward: int = 0
+    minimum: int = 0
+    until: int = 0
+    authority: int = 0
+    revision: str = ""
+
+    def key(self) -> str:
+        return "/".join((self.town, self.service, self.method, self.subject))
+
+
+class Discovery(Record):
+    """An old offer can outlive the vacancy in someone's understanding."""
+
+    offer: Prospect
+    source: int
+    at: int
+    withdrawn: int = 0
+
+    def current(self, at: int) -> bool:
+        return bool(
+            self.at <= at and not self.withdrawn and (not self.offer.until or at < self.offer.until)
+        )
+
+    def check(self, w: World, n: str, key: str) -> None:
+        fact = self.offer
+        seen = w.current_event(self.source)
+        closed = w.current_event(self.withdrawn) if self.withdrawn else None
+        if (
+            key != fact.key()
+            or not fact.terms
+            or not fact.subject
+            or not fact.site
+            or not 0 <= self.at <= w.at
+            or not 0 <= fact.authority < self.source <= w.serial
+            or fact.until
+            and fact.until <= self.at
+            or self.withdrawn
+            and not self.source < self.withdrawn <= w.serial
+            or seen
+            and (
+                seen.actor != n
+                or seen.audience != [n]
+                or seen.at != self.at
+                or seen.kind != "notice read"
+                or seen.text != fact.terms
+                or (seen.town, seen.site) != (fact.town, fact.site)
+            )
+            or closed
+            and (
+                closed.actor != n or closed.kind != "notice removed" or self.source not in closed.causes
+            )
+        ):
+            raise Invalid("A known opportunity must match a notice the person saw.")

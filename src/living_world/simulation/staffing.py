@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain import Invalid, content_digest
 from ..domain.accounts import cash
+from ..domain.deliberation import Prospect
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Application, H, Post, Task, World
 from .decisions import Ask, weigh
@@ -22,34 +23,71 @@ def service(r: Post) -> str:
     return "council" if r.public else "market"
 
 
-def opening(w: World, n: str, r: Post) -> tuple[str, int]:
-    """Vacancies have a finite payroll, an accountable recipient and stated terms."""
+def vacancy(w: World, r: Post) -> Prospect:
+    """The public offer is independent of an observer's qualifications."""
     payroll = authority(w, r.town, r.public)
     key = r.town if r.public else r.town + " market"
     if not payroll or payroll.limit - payroll.committed < r.wage or cash(w, key) < r.wage:
         raise Invalid("There is no funded post.")
-    if len(r.members) >= r.capacity or n in r.members:
+    if len(r.members) >= r.capacity:
         raise Invalid("There is no vacant position.")
-    if not capable_adult(w, r.town, n) or w.people[n].skills.get(r.skill, 0) < r.minimum:
-        raise Invalid("The posted requirements are not met.")
-    if n == payroll.author:
-        raise Invalid("An official cannot appoint themselves.")
-    return payroll.author, payroll.signed
+    where = service(r)
+    return Prospect(
+        method="apply",
+        town=r.town,
+        site=w.services[r.town][where],
+        service=where,
+        issuer=payroll.author,
+        skill=r.skill,
+        subject=r.name,
+        minimum=r.minimum,
+        reward=r.wage,
+        authority=payroll.signed,
+        until=payroll.expires * DAY,
+        revision=terms(r),
+        terms=f"The {r.name} pays {r.wage} per shift. It requires {r.skill} at level {r.minimum}.",
+    )
+
+
+def qualifications(w: World, n: str, post: Prospect) -> str:
+    if n in name(w, post.town, post.subject).members:
+        return "I already hold that position."
+    if not capable_adult(w, post.town, n) or w.people[n].skills.get(post.skill, 0) < post.minimum:
+        return "The posted requirements are not met."
+    if n == post.issuer:
+        return "An official cannot appoint themselves."
+    return ""
+
+
+def opening(w: World, n: str, r: Post) -> tuple[str, int]:
+    post = vacancy(w, r)
+    if reason := qualifications(w, n, post):
+        raise Invalid(reason)
+    return post.issuer, post.authority
+
+
+def vacancies(w: World, town: str) -> list[Prospect]:
+    result = []
+    for role in w.civic.posts:
+        if role.town == town:
+            try:
+                result.append(vacancy(w, role))
+            except Invalid:
+                continue
+    return result
+
+
+def notices(w: World, n: str) -> list[Prospect]:
+    return [post for post in vacancies(w, w.people[n].town) if at_service(w, n, post.service)]
 
 
 def board(w: World, n: str) -> list[Post]:
+    """Only a person who can apply should be offered the action."""
     if n in w.civic.applications:
         return []
-    visible = []
-    for r in w.civic.posts:
-        if w.people[n].town != r.town or not at_service(w, n, service(r)):
-            continue
-        try:
-            opening(w, n, r)
-        except Invalid:
-            continue
-        visible.append(r)
-    return visible
+    return [
+        name(w, post.town, post.subject) for post in notices(w, n) if not qualifications(w, n, post)
+    ]
 
 
 def name(w: World, town: str, label: str) -> Post:

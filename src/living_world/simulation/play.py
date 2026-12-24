@@ -489,10 +489,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Records": list(p.readings.values()),
         "Personal aims": [p.goal],
-        "Staffing": [
-            f"The {post.name} pays {post.wage} per shift. It requires {post.skill} at level {post.minimum}."
-            for post in staffing.board(w, n)
-        ]
+        "Staffing": [post.terms for post in staffing.notices(w, n)]
         + [
             f"{a.applicant} applied for {a.role}. The papers expire at {timestamp(a.expiry)}."
             for a in w.civic.applications.values()

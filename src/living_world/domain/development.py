@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from . import Invalid, Record
-from .deliberation import Comparison
+from .deliberation import Comparison, Discovery
 from .experience import History, current
 from .impressions import Appraisal, Impression
 from .traits import Aptitude
@@ -59,6 +59,7 @@ class Development(Record):
     # Duration of continuity alone never tells us whether the person preferred it.
     settled_since: int = -1
     review: Comparison | None = None
+    discoveries: dict[str, Discovery] = {}
     last_leisure: int = -1
     choice: str = ""
     local: str = ""
@@ -87,6 +88,8 @@ class Development(Record):
 
     def check(self, w: World, n: str) -> None:
         serial, day = w.serial, w.day
+        for key, discovery in self.discoveries.items():
+            discovery.check(w, n, key)
         if self.review:
             self.review.check(self.source)
             record = w.current_event(self.source)
