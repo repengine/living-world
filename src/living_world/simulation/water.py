@@ -254,6 +254,7 @@ def project(w: World, t: Task) -> None:
             f"{n} surveyed {site} for a shared well. Result was {test.delta}.",
             public=True,
             check=test,
+            skill="mine",
             changes={"potential": flow, "hours": -2},
         )
         if flow:
@@ -283,6 +284,7 @@ def project(w: World, t: Task) -> None:
         f"{n} spent two hours on the {item} at {works.site}. {works.remaining} shifts remain.",
         public=True,
         causes=[works.source, t.agreement, t.decision],
+        skill="build",
         changes={
             "hours": -plan.hours,
             part: -plan.inputs[part],

@@ -82,7 +82,9 @@ def lesson(w: World, t: Task) -> None:
         counterparty=k,
     )
     start = len(w.events)
-    production.learn(w, k, skill, f"instruction from {n} at level {master}", master, master, source)
+    production.learn(
+        w, k, skill, f"instruction from {n} at level {master}", master, master, cause=source
+    )
     if (
         skill in w.economy.methods.get(n, [])
         and before >= 2

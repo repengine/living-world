@@ -83,6 +83,7 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
         f"{n} patched the roof at {home} with {qty} {'board' if item == 'boards' and qty == 1 else item}.",
         audience=[n, *members],
         causes=[roof.source],
+        skill="repair",
         changes={item: -qty, "hours": -2, "condition": roof.condition - previous},
     )
     learn(w, n, "repair", "roof with " + item, 2, cause=roof.source)
@@ -244,6 +245,7 @@ def clothe(w: World, n: str, who: str, batch: Batch | None, charged: int) -> Non
         audience=[n, who],
         changes={"cloth": -1, "hours": -2, "condition": garment.condition - previous},
         causes=[garment.source, garment.warning],
+        skill="sew",
     )
     learn(w, n, "sew", "patch and line clothing", 2, cause=garment.source)
 

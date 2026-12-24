@@ -115,3 +115,10 @@ job. The worker must be free and have local access both to supplies and
 to the job. The public contract binds the station, supplier, authorization,
 wages, material cost and expiry. Repairing waterworks uses the ordinary
 project plan and updates its condition and maintainers.
+
+A learning attempt needs an observed event for that learner and skill.
+Repeating the receipt does not repeat the experience. A lesson identifies
+the student. A work or trial receipt identifies the person doing it.
+A distinct finishing technique can supply a second learning experience
+within one timed job. A useful failed experiment can teach something
+without producing a successful object.

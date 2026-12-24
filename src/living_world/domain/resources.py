@@ -363,6 +363,7 @@ class Economy(Record):
     arrears: dict[str, dict[str, int]] = {}
     lapsed: dict[str, int] = {}
     experience: dict[str, dict[str, int]] = {}
+    last_experience: dict[str, int] = {}
     methods: dict[str, list[str]] = {}
     rations: dict[str, int] = {}
     danger: dict[str, int] = {}

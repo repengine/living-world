@@ -197,9 +197,37 @@ def potential(aptitude: int) -> int:
 
 
 def learn(
-    w: World, n: str, skill: str, experience: str, challenge: int, ceiling: int = 5, cause: int = 0
+    w: World, n: str, skill: str, experience: str, challenge: int, ceiling: int = 5, *, cause: int
 ) -> None:
     """Diminishing returns are bounded by novelty, aptitude and the source of feedback."""
+    e = w.economy
+    if not w.events or not w.events[0].number <= cause <= w.events[-1].number:
+        raise Invalid("Learning requires a current experience.")
+    evidence = w.events[cause - w.events[0].number]
+    if (
+        evidence.number != cause
+        or evidence.skill != skill
+        or n not in evidence.audience
+        or (evidence.counterparty if evidence.kind == "lesson" else evidence.actor) != n
+        or evidence.kind
+        not in {
+            "work",
+            "lesson",
+            "trial",
+            "repair",
+            "salvage",
+            "prospect",
+            "waterworks",
+            "roof repair",
+            "clothing repair",
+            "handiwork",
+            "finishing",
+        }
+    ):
+        raise Invalid("The activity must involve this learner and skill.")
+    if e.last_experience.get(n, 0) >= cause:
+        return
+    e.last_experience[n] = cause
     p = w.people[n]
     level = p.skills.get(skill, 0)
     if level >= ceiling or challenge < level:
@@ -271,6 +299,7 @@ def experiment(w: World, n: str, skill: str, *, charged: int = 0) -> None:
         "trial",
         f"{n} tried a different {skill} process with {material}. Result was a {test.delta}.",
         check=test,
+        skill=skill,
         changes={material: -1, "hours": -3},
     )
     if n != w.player:
@@ -360,6 +389,7 @@ def mend(
         n,
         "repair",
         f"{n} restored {name} with {material} for {hours} hours.",
+        skill="repair",
         causes=[tool.source],
         changes={"hours": -hours, material: -qty, "condition": tool.condition - prior},
     )
@@ -424,6 +454,7 @@ def salvage(w: World, n: str, name: str, target: str, *, charged: int = 0) -> No
         f"{n} stripped {name}" + (f" to patch {target}." if patch else "."),
         audience=[n, patch.owner] if patch else [n],
         causes=[old.source, patch.source if patch else 0],
+        skill="repair",
         changes={"scrap": quantity, "hours": -3, "lost tool": -1},
     )
     old.source = src

@@ -354,7 +354,17 @@ def _make(w: World, t: Task, d: Design, b: Batch) -> None:
     w.workshop.learned.setdefault(n, {})[d.name] = event
     production.learn(w, n, b.skill, d.describe(), 2, cause=event)
     if d.finish:
-        production.learn(w, n, FINISHES[d.finish][1], d.finish + " a " + d.name, 1, cause=event)
+        skill = FINISHES[d.finish][1]
+        if skill != b.skill:
+            finish = w.emit(
+                n,
+                "finishing",
+                f"{n} applied the {d.finish} finish to the {d.name}.",
+                causes=[event],
+                skill=skill,
+                beneficiary=n,
+            )
+            production.learn(w, n, skill, d.finish + " a " + d.name, 1, cause=finish)
 
 
 def _share(w: World, t: Task, x: Piece) -> None:

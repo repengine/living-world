@@ -188,9 +188,15 @@ def test_low_quality_growth_requires_different_problems_and_a_willing_student() 
     p = w.people[n]
     p.skills[skill] = 0
     p.aptitude[skill] = 82
-    for _ in range(100):
-        production.learn(w, n, skill, "same joint", 2)
-    assert p.skills[skill] == 1
+    for _ in range(4):
+        src = w.emit(n, "work", "Bran fitted a joint.", skill=skill)
+        with pytest.raises(Invalid, match="learner and skill"):
+            production.learn(w, n, "mine", "same joint", 2, cause=src)
+        production.learn(w, n, skill, "same joint", 2, cause=src)
+        known = w.economy.experience[n].copy()
+        production.learn(w, n, skill, "another technique", 3, cause=src)
+        assert w.economy.experience[n] == known
+    assert p.skills[skill] == 1 and w.economy.experience[n][skill + "/same joint"] == 2
     w.player = n
     with pytest.raises(Invalid):
         do(w, "Bess", "teach", skill, n)

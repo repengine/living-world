@@ -842,3 +842,20 @@ be collected in the same rain where the cancelled job leaves none.
 Another person's concurrent care reservation survives cancellation. The
 present service layout allows collection and repair at the same site.
 Remote fulfillment, freight and broader offers remain open.
+
+### Phase 3 — Follow-up on the seasonal regression
+
+Offline CI at `b62ccce` reached 626 passes and one failure, with 95.51%
+coverage before the browser stage. The test required Kit to be pursuing
+fishing on day 28. Seed 42 had already led to a cultivation goal and a
+skill gain on day 6. Recheck at `2795c1f`, rules 16. Tracking all 23 open
+learning aims at day 28 through days 91, 182 and 273 found four fulfilled
+across building, baking, grazing and cultivation, one abandoned and 18
+still open. This single history cannot establish contentment. A lesson in
+a different skill still cannot change the student's trade.
+
+The stronger test exposed a missing source attribute when Vera improved
+through an experiment with flour. Trials and sibling repairs now identify
+the demonstrated skill. Learning checks the participant and source and
+refuses duplicate credit. 130 selected checks passed including the revised
+cohort comparison, interruptions and recall. Phase 6 remains provisional.

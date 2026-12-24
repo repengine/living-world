@@ -243,32 +243,53 @@ def test_reply_or_actual_visit_needed_for_social_aim() -> None:
     w.check()
 
 
-def test_personal_history_keeps_change_and_contentment_over_seasons() -> None:
+def test_personal_history_tracks_learning_and_continuation_over_seasons() -> None:
     w = opening()
     clock.advance(w, 28 * DAY)
     quiet = w.people["Giles"].development
     assert quiet.settled_since in range(8)
     quiet_since = quiet.settled_since
-    learning = w.people["Kit"].development.aims["mastery"]
-    origin = learning.origin
-    assert learning.subject == "fish"
+    # Enroll the entire cohort before observing outcomes. The first skill
+    # someone wanted to learn may already have been mastered by day 28.
+    cohort = {
+        n: (a.origin, a.subject, a.target)
+        for n, p in w.people.items()
+        if (a := p.development.aims.get("mastery"))
+    }
+    assert len({goal[1] for goal in cohort.values()}) >= 2
     history = {e.number: e for e in w.events}
     for day in [91, 182, 273]:
         w = World.model_validate_json(w.model_dump_json())
         clock.advance(w, day * DAY)
         history.update({e.number: e for e in w.events})
         w.check()
-    k = w.people["Kit"]
-    retired = next(a for a in k.development.former if a.origin == origin)
-    assert retired.stage == "fulfilled" and retired.proof and retired.end_day > retired.started
-    proof = history[retired.proof]
-    assert proof.kind == "learned" and proof.skill == learning.subject
+    gains: set[str] = set()
+    ongoing: set[str] = set()
+    for n, (origin, subject, target) in cohort.items():
+        d = w.people[n].development
+        assert history[origin].kind == "personal review" and history[origin].actor == n
+        if (active := d.aims.get("mastery")) and active.origin == origin:
+            assert (active.subject, active.target) == (subject, target) and not active.proof
+            ongoing.add(n)
+            continue
+        retired = next(a for a in d.former if a.interest == "mastery" and a.origin == origin)
+        assert origin in history[retired.end].causes and retired.end_day >= 28
+        if retired.stage == "abandoned":
+            assert not retired.proof and retired.progress < target
+            continue
+        assert retired.stage == "fulfilled" and retired.proof and retired.end_day > retired.started
+        proof = history[retired.proof]
+        assert proof.kind == "learned" and proof.actor == n and proof.skill == subject
+        assert proof.changes["proficiency"] >= target and origin < proof.number < retired.end
+        assert proof.number in history[retired.end].causes
+        assert any(history[k].skill == subject and n in history[k].audience for k in proof.causes)
+        gains.add(subject)
+    assert len(gains) >= 2 and ongoing
     # Instruction in another skill did not replace the occupation.
     lessons = [e for e in history.values() if e.kind == "lesson" and e.counterparty == "Kit"]
     assert lessons and any(e.skill != "fish" for e in lessons)
-    assert k.work == "deckhand"
-    assert any(e.number in proof.causes and e.skill == "fish" for e in history.values())
+    assert w.people["Kit"].work == "deckhand"
+    # This establishes continuity. A declined alternative needs separate evidence.
     assert w.people["Giles"].development.settled_since == quiet_since
-    assert w.people["Ruan"].development.aims["mastery"].started < 28
     assert w.people["Giles"].practice
     assert not any(e.audience for e in w.events if e.kind == "personal review")
