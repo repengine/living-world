@@ -100,10 +100,12 @@ and generation of new regions in Phase 18.
 - [x] Budget a walk backwards from a public collection after a personal shortage. Share the timetable with the clock and the drinking priority decision. Reconsider changes to the route, strength, need and player control. Arrival conveys no right to jump the queue.
 - [x] Connect a shared approach and onward walk for groups. Recheck each traveler and the invitation, then separate admission from arrival. Verify a household and a public muster under changed authority, a shared detour and loss of the last route.
 - [x] Ground directed trips in the same service and workplace requirements as local attempts. Compare direct and ordered visits, stale sightings, moving services, lodging and actual passage outside the region.
-- [ ] Carry the same constraints into departures outside the region, obtaining missing provisions, custody of a dependent and returning to a former home. Preserve individually authorized participation on each step.
+- [x] Carry the same constraints into departures outside the region, obtaining missing provisions, custody of a dependent and returning to a former home. Preserve individually authorized participation on each step.
 - [x] Distinguish source-specific availability from pooled cooking and drinking claims. Recheck visible availability across storage and released reservations.
-- [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
+- [x] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
+- [x] Preserve the identity of a response across scheduling, travel, suspension and completion. Prevent an earlier order from accepting a different proposal, debt, application or measure.
+- [ ] Compare participant time, authority and attribution on published receipts. Exercise interruption and redistribution through ordinary play.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 - [x] Enforce [ownership and reference boundaries](docs/ownership.md) in CI. Pin the observed violations and reproduce route disagreements with nearby controls. Track remaining work with `make compliance`.
@@ -119,7 +121,7 @@ and generation of new regions in Phase 18.
 - [x] Review similar records and cycles. Remove the circular state, time and accounting dependencies and route each delivery to its owner.
 - [x] Give policy functions an explicit submission interface supplied by the clock. Reject replacement handlers and unauthorized references to the start operation. Separate source accounting from the people deciding to draw.
 - [x] Submit group crossings through the same start operation. Separate occupation, release, termination and receipt recording from starting work. Guard each writer and caller.
-- [ ] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
+- [x] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
 - [ ] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
 ## Phase 4 — Survival and access [Provisional]

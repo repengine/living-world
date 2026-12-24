@@ -72,7 +72,9 @@ Selected field changes, dictionary mutations and literal frame writes are
 checked by syntax. Dynamic dispatch, arbitrary object aliases and constructed
 SQL still need review. [Review messages](../scripts/review.py) flag similar
 code, overlapping record fields and mutually reachable imports for inspection.
-They carry no acceptance claim and do not block a build.
+Similarity is advisory. The [ownership tests](../tests/test_ownership.py)
+also require the active import graph to stay acyclic. They cover local
+imports, list mutations and the writers of orders and hearings.
 
 ## Follow a requirement through review
 

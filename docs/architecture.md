@@ -191,10 +191,38 @@ release participants and claims and charge spent time. [Timing](../src/living_wo
 owns the durations of simple actions. [Outcome rules](../src/living_world/simulation/outcomes.py)
 attach the receipt, record cancellation and close the wider purpose.
 A pass crossing starts through the clock, including for a party. The
-passage owner closes a crossing only when due or after death. These
-parts no longer participate in the peer rule cycle.
+passage owner closes a crossing only when due or after death. The
+active graph now has a regression check against mutual dependencies.
 
 A source report uses the same [unclaimed quantity](../src/living_world/domain/accounts.py)
 as production. At a spring this is limited both by claims restricted to the
 spring and by claims on the total supply. The intermediate balance before
 adding reserve stores is private to that calculation.
+
+## Activity ownership after the dependency review
+
+The active imports form a directed acyclic graph. A [submission](../src/living_world/simulation/proposals.py)
+can ask for an arrival review. The clock dispatches it to
+[appointments](../src/living_world/simulation/appointments.py). The review can
+result in a new attempt, a deferral or no work. [Mandates](../src/living_world/simulation/mandates.py)
+supply hiring authority. [Shifts](../src/living_world/simulation/shifts.py)
+quote terms. Only binding can accept them. [Cargo](../src/living_world/simulation/cargo.py)
+records the product held away from its owner.
+[Payroll](../src/living_world/simulation/payroll.py) settles the particular
+performance, including partial claims, redemption and succession. Work,
+delivery and receipt of wages can have three different dates.
+
+[Preparations](../src/living_world/simulation/preparations.py) can put an
+authorized purchase and separate handoffs ahead of departure. Group
+members must still be able and willing to leave. [Residence](../src/living_world/simulation/residence.py)
+rechecks the right to occupy a particular place. [Lodging](../src/living_world/simulation/lodging.py)
+keeps the request and the delivered reply separate. Adoption or an offer
+of shelter does not convey a person or move their possessions.
+
+The [reply rule](../src/living_world/simulation/replies.py) binds the matter a person
+is answering before an instruction waits or a journey starts. A founding
+right with no retained event still has an identity. Recheck at binding,
+resumption and completion. Delay cannot turn consent to one proposal into
+consent to a new one. The [handoff rule](../src/living_world/simulation/handoffs.py)
+records actual receipt and social response. [Access records](../src/living_world/simulation/access.py)
+separate a person's visit to the stall, deliveries and later consumption.

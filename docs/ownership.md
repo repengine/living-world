@@ -65,3 +65,16 @@ can issue the crossing. The passage owner closes the crossing on a
 call from the clock or the death rule. Workspace release, reserve
 changes and outcome publication each have explicit callers. The tests
 include a simulated family rule attempting to exercise those powers.
+
+## Dependency and instruction checks
+
+The [ownership tests](../tests/test_ownership.py) require an acyclic active
+import graph, including function-local imports. The scanner now follows
+list mutation as well as updates to dictionaries. Personal orders and
+civic hearings have separate writers. Only the command handler can ask
+the clock to queue a personal instruction. The authoritative check of a
+reply lives in [replies](../src/living_world/simulation/replies.py).
+The checker also constrains payment, commission, occupancy, hiring,
+office transfer and handoff calls. These checks cannot prove a record
+means what its author intended. Recheck terms, participation and time
+through actual attempts.

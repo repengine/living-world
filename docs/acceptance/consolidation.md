@@ -1724,3 +1724,64 @@ refuge in Phase 4, learning about distant places in Phase 5, personal reasons
 for going or staying in Phase 6, enterprise logistics in Phases 10–11 and
 new geography in Phase 18. Retain all these obligations. Phase 3 is still
 open for the controls below and a separate review.
+
+### Departures and admission at 766a034 and 5933157 · worlds 48–49
+
+Offline, seed 42. The preceding committed build 3eff854 passed `make ci`
+with 936 tests, 95.35% overall, 94.77% consolidated, both automated browser
+routes and a restart. With empty packs in the redistributed setting the
+household formerly stopped even with funds and a willing host. In the
+[three-day comparison](../../tests/test_preparations.py) the carer now
+chooses a shopping trip. Walks of eight and seventeen minutes bracket
+the hour of buying. Each child receives a separate minute of handover.
+The hour of preparation, approach, passage, onward walk and admission
+have their own conditions. A price change, partial purchase, withheld
+food or a withdrawn invitation prevents the same move. A solo departure
+outside the region exercises the same supply problem. There is no
+simulation of a destination beyond that boundary. Arrival does not
+guarantee enough food the next day.
+
+[Residence](../../tests/test_residence.py) tests a return under title,
+a request to a former host, a competing bed, a reply still in transit
+and a refusal. Adoption sets up the comparison by script. The new
+guardian's later choice to seek admission or defer is independent.
+Changing guardianship alone moves nobody. Related runs passed 246
+and 174 checks. These tests establish rights and occupation on the
+journey, not the quality of the family's long-term planning.
+
+### Ownership through bf9da7b · world 50
+
+An arrival can request another review. A policy cannot run that review
+directly. The 174 checks at c4ff967 exercised the change. Revisions
+df32c26, 74d12f6 and 5826c76 separate the authority to hire from the
+choice of work, preparation of a quote from its acceptance, carriage
+from trip selection, succession from ordinary politics and personal
+reaction from social initiatives. One harvest fixture previously
+accepted a paid shift twice. It now checks a single commitment at
+binding. The focused runs passed 176, 255 and 314 checks.
+
+The last mutual imports ran through food access, dependent support,
+appeals and gifts. Recording a visit or receipt no longer calls a
+purchasing policy. 289 related checks, strict compliance (38) and
+focus (157) passed with no ownership exceptions. The graph test includes
+imports inside functions. The three remaining similarity notices concern
+Asset, Waterworks and Deposit sharing place, owner and origin, and Exposure
+and Totals recording food and water at different scopes. Ownership
+and lifetime differ. A common balance or transfer implementation would
+conflate custody, durable equipment and aggregate measurements.
+
+### Specific instructions at 0109cbb · world 51
+
+Offline, seed 42. On bf9da7b the player ordered acceptance of a one-coin
+pledge in thirty minutes. Its author withdrew it and proposed joint
+gathering. At second 2100 the old order accepted the project. The
+[reply comparisons](../../tests/test_replies.py) now keep the replacement
+open for a fresh decision, even with identical words. The unchanged offer
+still works after reload. A second vote, refiled application, later debt
+and an instruction made before any request test the same distinction.
+The ordered operation carries its reference, never a reservation. A
+newly offered purchase can still be sought under an open shopping order.
+The 12 new checks and 308 related checks passed. A boundary regression
+then showed that the source scanner missed list append. After extending
+its mutation checks, the 99 ownership and reply checks passed. These are
+scripted comparisons of authority, not evidence of autonomous negotiation.
