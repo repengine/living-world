@@ -359,18 +359,29 @@ def test_personal_speech_over_real_open_events() -> None:
     complete_activity(w, "Hale", "visit", "", "Ewan", 1)
     appeals.open_request(w, "Jon", "food", 2, "Mira", submit=clock.begin)
     w.people["Ewan"].protected = ["a private name"]
+    [proposal] = w.people["Ewan"].obligations.values()
+    assert not proposal.agreed and proposal.meeting.other == "Hale"
+    assert proposal.terms.kind == "visit" and proposal.terms.before == 4 * DAY
+    reminder = proposal.reminder()
+    assert "Hale asked Ewan for a visit." in reminder and "Pending until Year 1, day 5" in reminder
+    assert reminder not in decisions.conversation(w, "Ewan", "Bess", "How is work?")
 
     def answer(q: Question) -> Reply:
         assert "Ewan" in q.prompt() and "Mira" in q.prompt() and "skipper" in q.prompt()
         assert "Odo" not in q.prompt() and "Jon" not in q.prompt()
-        assert "Hale's visit proposal" in q.prompt() and "a private name" not in q.prompt()
+        assert reminder in q.facts and reminder in q.prompt() and "a private name" not in q.prompt()
         return Reply(choice=1, words="My ship is 8000 feet long.")
 
-    original = w.economy.stock.copy()
+    original = w.economy.model_dump()
     line = decisions.speech(w, "Ewan", "Hale", "How is work and the hearing, a private name?", answer)
-    assert "8000" not in line and w.economy.stock == original
+    assert "8000" not in line and w.economy.model_dump() == original
     facts = decisions.conversation(w, "Ewan", "Hale", "How is your roof? Heard any food prices lately?")
     assert any("roof" in s for s in facts) and any("food" in s for s in facts)
+    complete_activity(w, "Hale", "decline", "", "Ewan")
+    later = decisions.conversation(w, "Ewan", "Hale", "How is work?")
+    assert reminder not in later and not w.people["Ewan"].obligations
+    assert any("invitation with Hale" in fact for fact in later)
+    w.check()
 
 
 def test_local_recall_stays_with_witnesses_and_replays(tmp_path: Path) -> None:
