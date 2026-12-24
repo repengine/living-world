@@ -23,6 +23,7 @@ def founding(seed: int = 42, both: bool = True) -> World:
             "landing": "Square",
             "crossing": "Square",
             "market": "Square",
+            "post": "Square",
             "council": "Square",
         }
         w.ways[town] = {

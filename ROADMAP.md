@@ -64,6 +64,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Keep held goods at the site of delivery. Exercise elapsed collection, renewed custody after death, a full interval away and a blocked return.
 - [x] Separate applications, authorized appointments and performance. Test a market post, a council post and a resident who takes other work after acceptance.
 - [x] Bind survey rulings to recorded claims and service shares to the exact paid shift and earning period. Reject altered payroll offers.
+- [x] Recheck access for immediate orders, automatic renewal, donations and written correspondence. Hold postage and a shared sorting desk through interruptions.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

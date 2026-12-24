@@ -343,3 +343,43 @@ def test_reconciliation_at_a_distance_does_not_invent_an_encounter() -> None:
     reflection.review(w, disabled)
     assert c.settled == w.serial and c.response == "let it rest"
     assert not w.events[-1].audience and p.name not in w.tasks
+
+
+def test_postage_address_and_effort_survive_interruption_without_remote_access() -> None:
+    from living_world.domain import accounts
+    from living_world.simulation import activities
+
+    w = opening()
+    n, k = "Alys", "Ruan"
+    p = w.people[n]
+    before = p.coins
+    clock.begin(w, Task(actor=n, verb="write", target=k, item="There is room here."))
+    assert accounts.available(w, n, "coins") == before - 1 and w.tasks[n].holds == {n: {"coins": 1}}
+    clock.advance(w, H - 60)
+    task = activities.stop(w, n, suspend=True)
+    assert accounts.available(w, n, "coins") == before and task.due == 60
+    w.services[p.town]["post"] = "Yard"
+    with pytest.raises(Invalid, match="sorting desk"):
+        activities.resume(w, n)
+    w.services[p.town]["post"] = p.site
+    p.addresses[k] = w.towns[1]
+    activities.resume(w, n)
+    clock.advance(w, H)
+    letter = next(m for m in w.society.notices if m.kind == "letter")
+    assert letter.address == p.town and letter.due == 7 * H
+    assert p.coins == before - 1 and p.labor == 7
+    w.check()
+
+
+def test_searching_for_post_holds_the_desk_and_costs_the_elapsed_effort() -> None:
+    from living_world.simulation import activities
+
+    w = opening()
+    clock.begin(w, Task(actor="Bess", verb="intercept", target="Ruan"))
+    with pytest.raises(Invalid, match="workspace"):
+        clock.begin(w, Task(actor="Jon", verb="intercept", target="Alys"))
+    clock.advance(w, H - 1)
+    activities.stop(w, "Bess")
+    assert w.people["Bess"].labor == 7 and not w.economy.occupied
+    clock.begin(w, Task(actor="Jon", verb="intercept", target="Alys"))
+    w.check()

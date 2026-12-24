@@ -7,7 +7,7 @@ import re
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
-from ..domain.presence import together
+from ..domain.presence import at_service, together
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
@@ -73,16 +73,34 @@ def _file(w: World, n: str, other: str, event: int, kind: str, text: str) -> Non
     ][-24:]
 
 
-def post(w: World, t: Task) -> None:
+def desk(w: World, t: Task, *, starting: bool = False) -> None:
+    """Posting commits the address on the envelope, never the recipient's hidden location."""
     n, k = t.actor, t.target
     p = w.people[n]
-    destination = address(w, n, k)
-    if not production.can_work(w, n) or p.coins < 1 or not t.item.strip() or len(t.item) > 500:
+    if not at_service(w, n, "post") or not production.can_work(w, n):
+        raise Invalid("The sorting desk is out of reach.")
+    if starting:
+        t.effort = 1
+    if t.verb == "intercept":
+        if starting:
+            t.locks = ["sorting desk:" + p.town]
+        return
+    if starting:
+        t.proof = address(w, n, k)
+        t.holds = {n: {"coins": 1}}
+    destination = t.proof
+    if not destination or p.coins < 1 or not t.item.strip() or len(t.item) > 500:
         raise Invalid("A written message takes a free hour and one coin.")
     if destination != p.town and w.blocked.get("road", 0) > w.day:
         raise Invalid("Post across the pass is suspended.")
     if t.agreement and p.awaiting.get(k) != t.agreement:
         raise Invalid("This message has already had a reply.")
+
+
+def post(w: World, t: Task) -> None:
+    n, k = t.actor, t.target
+    p = w.people[n]
+    destination = t.proof
     transfer(w, n, p.town + " market", "coins", 1)
     p.labor -= 1
     due = w.at + (6 * H if destination == p.town else DAY)
@@ -118,8 +136,6 @@ def post(w: World, t: Task) -> None:
 def intercept(w: World, t: Task) -> None:
     n = t.actor
     p = w.people[n]
-    if not production.can_work(w, n):
-        raise Invalid("The sorting desk is out of reach.")
     items = [
         m
         for m in w.society.notices
@@ -297,6 +313,7 @@ def respond(w: World, ask: Ask) -> None:
             or n == w.player
             or n in w.suspended
             or not production.can_work(w, n)
+            or not at_service(w, n, "post")
             or p.coins < 2
         ):
             continue
@@ -342,6 +359,14 @@ def respond(w: World, ask: Ask) -> None:
             choice="reply" if answer else "leave unanswered",
         )
         if answer:
-            begin(w, Task(actor=n, verb="write", target=k, item=words, agreement=event, cause=choice))
+            try:
+                begin(
+                    w,
+                    Task(actor=n, verb="write", target=k, item=words, agreement=event, decision=choice),
+                )
+            except Invalid as exc:
+                w.emit(
+                    n, "blocked", f"The reply could not be posted. {exc}", causes=[choice], audience=[n]
+                )
         else:
             del p.awaiting[k]

@@ -254,7 +254,13 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("That person is out of reach.")
     if verb in {"arrest", "free", "mint", "retire", "divert"} and n != w.civic.leaders[town]:
         raise Invalid("The mandate belongs to someone else.")
-    if verb not in FILINGS:
+    if verb == "reserve":
+        service = "council" if t.item in {"water", "abolish", "staff", "freeze staff"} else "market"
+        if not at_service(w, n, service):
+            raise Invalid(f"Go to the {service}'s place of business.")
+    if verb == "donate" and not at_service(w, n, "market"):
+        raise Invalid("Visit the market to make a contribution.")
+    if verb not in FILINGS and verb not in {"tax", "toll"}:
         return
     if verb == "petition" and t.item == "supply":
         if not together(w, n, k) or k in w.tasks or k != freight.authorized(w, town):
@@ -692,7 +698,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
 
 def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
     town = w.people[n].town
-    if w.civic.leaders[town] != n or n not in eligible(w, town):
+    if w.civic.leaders[town] != n or n not in eligible(w, town) or not at_service(w, n, "council"):
         raise Invalid(
             "Only the local chair can change the order of water use. You can petition for water."
         )

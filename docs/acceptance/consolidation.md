@@ -982,3 +982,18 @@ This establishes that a specific completed action can change a measured
 consequence or have no effect on it. It measures neither independent
 generosity nor long-term benefit. The full audit still needs a separate
 post-implementation review.
+
+
+### Phase 3 follow-up review of 59a57c6 · service points
+
+A source pass from player parsing through official reviews found a personal
+order changing council terms from the harbor. A second seed 42 probe
+cancelled a letter after 3,599 seconds with all eight hours of effort intact.
+Rules 22 make the post a service in setting data, reserve postage and bind
+the sorting desk for a search. Rechecked official signatures, renewal,
+donations, work, correspondence and interruption in 64 focused offline
+tests. One initial assertion confused the available purse with the balance
+including holds. The corrected test checks the separate coin, release and
+net cost. These are access and time controls, with no claim about the
+recipient's beliefs. The same review found a caller-supplied production
+quote could increase predicted output. That remains open pending correction.

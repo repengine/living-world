@@ -201,3 +201,52 @@ def test_a_share_is_earned_only_by_qualifying_work_once_per_period(
         assert candidate.premium == (grant.share if day == grant.period else 0)
         assert z.counters["share"] == 1
     w.check()
+
+
+@pytest.mark.parametrize(
+    ("actor", "verb", "item", "service"),
+    [
+        ("Ada", "tax", "", "council"),
+        ("Ada", "reserve", "water", "council"),
+        ("Mira", "reserve", "payroll", "market"),
+        ("Mira", "reserve", "share", "market"),
+        ("Alys", "donate", "", "market"),
+    ],
+)
+def test_personal_authority_does_not_give_remote_access(
+    actor: str, verb: str, item: str, service: str
+) -> None:
+    w = opening()
+    town = w.people[actor].town
+    w.services[town][service] = "Harbor"
+    before = w.serial
+    with pytest.raises(Invalid, match=service):
+        clock.begin(w, Task(actor=actor, verb=verb, item=item))
+    assert not w.tasks and w.serial == before
+    w.people[actor].site = "Harbor"
+    clock.begin(w, Task(actor=actor, verb=verb, item=item))
+    if verb == "donate":
+        assert w.tasks[actor].due == 60
+        w.services[town][service] = "Square"
+        clock.advance(w, 60)
+        assert w.events[-1].kind == "blocked"
+    else:
+        assert w.at == 0 and w.events[-1].resolution and w.events[-1].resolution.completed
+    w.check()
+
+
+def test_a_payroll_can_expire_while_its_signer_is_across_town() -> None:
+    from living_world.simulation import livelihoods
+
+    w = opening()
+    n = "Mira"
+    town = w.people[n].town
+    hiring = w.economy.hiring[town + " market"]
+    hiring.expires = 0
+    w.people[n].site = "Mill"
+    livelihoods.workday(w, town, [])
+    assert not livelihoods.authority(w, town)
+    w.services[town]["market"] = "Mill"
+    livelihoods.workday(w, town, [])
+    renewed = livelihoods.authority(w, town)
+    assert renewed and renewed.author == n and renewed.signed

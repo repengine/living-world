@@ -333,6 +333,9 @@ def bind(w: World, t: Task) -> int:
     if t.units <= 0:
         raise Invalid("Choose a positive amount.")
     if t.verb in DECLARATIONS:
+        from .politics import procedure
+
+        procedure(w, t, starting=True)
         if t.batch or t.holds or t.locks or t.participants or t.effort:
             raise Invalid("A decision alone cannot claim resources or perform work.")
         return 0
@@ -375,6 +378,10 @@ def _terms(w: World, t: Task) -> int:
 
     if t.verb in staffing.PAPERS:
         staffing.check(w, t, starting=True)
+    if t.verb in {"write", "intercept"}:
+        from .correspondence import desk
+
+        desk(w, t, starting=True)
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
     if t.verb == "collect":
@@ -648,6 +655,10 @@ def validate(w: World, t: Task) -> None:
 
     if t.verb in staffing.PAPERS:
         staffing.check(w, t)
+    if t.verb in {"write", "intercept"}:
+        from .correspondence import desk
+
+        desk(w, t)
     if t.verb == "work" and t.batch and not staffing.authorized(w, t.actor, t.item):
         raise Invalid("This post is no longer held.")
     if t.verb == "collect":

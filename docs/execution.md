@@ -191,3 +191,12 @@ same initial state and registered occasion. It compares observations at
 equal world times against routine care. It reports visible events
 separately from differences. When observed, actual intake is dated
 per person. Missing observations do not count as zero or survival.
+
+
+Immediate changes to the terms of a public office or posted market offer
+require access to that office. A signature can authorize future work while
+its author is away. Expiry without a signer leaves a gap in new offers.
+Writing for dispatch occupies an hour at the post with one coin reserved
+and an address chosen from the sender's knowledge. Resuming the same letter
+does not update it to a more recent address. Searching at the sorting desk
+takes an hour of effort even if there is no letter to intercept.

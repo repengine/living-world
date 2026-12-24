@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, transfer
+from ..domain.presence import at_service
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Task, World
 from . import ambitions, freight, production, provision, water
@@ -38,8 +39,17 @@ def founding_terms(w: World, town: str, n: str, public: bool = False) -> None:
     w.economy.hiring[payer] = term(w, town, n, 30)
 
 
+def at_desk(w: World, town: str, n: str, public: bool) -> bool:
+    return (
+        signer(w, town, public) == n
+        and freight.present(w, town, n)
+        and n not in w.tasks
+        and at_service(w, n, "council" if public else "market")
+    )
+
+
 def mandate(w: World, town: str, n: str, public: bool) -> str:
-    if signer(w, town, public) != n or not freight.present(w, town, n) or n in w.tasks:
+    if not at_desk(w, town, n, public):
         raise Invalid("Only the present officeholder can sign for this account.")
     return town if public else town + " market"
 
@@ -487,8 +497,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
         if (
             (not h or h.expires <= w.day or h.author != author)
             and author != w.player
-            and freight.present(w, town, author)
-            and author not in w.tasks
+            and at_desk(w, town, author, public)
         ):
             renew(w, town, author, public=public)
     view = forecast(w, town)
