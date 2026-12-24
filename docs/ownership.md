@@ -264,3 +264,11 @@ who might have been involved. [Disclosure](../src/living_world/simulation/disclo
 decides whether to tell someone. [Testimony](../src/living_world/simulation/testimony.py)
 transmits the account or its correction. A suspicion cannot replace
 the direct evidence required for custody.
+
+
+[Statements](../src/living_world/simulation/statements.py) parses spoken and
+written declarations. [Judgments](../src/living_world/domain/judgments.py)
+reconstructs a listener's current account and its sources from claims.
+[Knowledge](../src/living_world/domain/knowledge.py) binds interpretation to
+perception. [Tool care](../src/living_world/simulation/toolcare.py) owns the
+equipment quotation, comparison and consumption for a repair.

@@ -215,9 +215,9 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 ### Architecture
 
 - [x] `5A.1` Record sourced observations, claims, delayed messages and conflicting accounts per observer in the existing interactions.
-- [ ] `5B.1` Separate historical truth, attributed statements, uncertain belief and deliberate deception. Preserve supporting and contradictory evidence.
+- [x] `5B.1` Separate historical truth, attributed statements, uncertain belief and deliberate deception. Preserve supporting and contradictory evidence.
 - [ ] `5C.1` Distinguish recent experience, episodic memory, personal knowledge and autobiographical interpretation. Define what survives consolidation.
-- [ ] `5C.2` Link every retained experience to one or more genuine events, with each person's own interpretation.
+- [x] `5C.2` Link every retained experience to one or more genuine events, with each person's own interpretation.
 
 ### Implementation
 
@@ -229,7 +229,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] `5A.2` Determine who can see, hear or receive a report using position, distance, channel, travel time and barriers.
 - [x] `5A.3` Handle failed delivery, interception, forwarding and delayed arrival. Remove automatic witness status for absent account holders.
 - [x] Tie eligibility to a witnessed source or a personal receipt for the same distribution or filing. Count the underlying case once.
-- [ ] Compare an unsupported statement with deliberate deception. Carry a later correction to an absent listener and preserve an independent account.
+- [x] Compare an unsupported statement with deliberate deception. Carry a later correction to an absent listener and preserve an independent account.
 - [x] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.
 - [ ] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
 - [ ] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
@@ -238,14 +238,15 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 ### Integration
 
 - [x] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
-- [ ] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
+- [x] Compare alternative helpers at the later review. Check that a delivered part can change what the recipient actually uses, how long the repair takes and what it costs.
+- [x] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
 - [ ] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
 - [ ] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
 
 ### Behavioral acceptance
 
 - [x] `5C.5` Count one shift once after ten days away. Preserve independent review of a betrayal in the controlled history.
-- [ ] `5C.6` Rebuild a compact memory after correction. Check that recent repetitions cannot displace a relevant contrary episode or convert copies into corroboration. Compare a second independent witness.
+- [x] `5C.6` Rebuild a compact memory after correction. Check that recent repetitions cannot displace a relevant contrary episode or convert copies into corroboration. Compare a second independent witness.
 - [x] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
 - [x] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
 - [ ] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.

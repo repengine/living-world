@@ -2916,3 +2916,57 @@ This leaves intentional fabrication, credibility in later practical
 choices, testimony by post, consolidation and the longer return open.
 The offline decisions do not establish human experience or local
 inference quality.
+
+
+### Phase 5B–C — What survives a correction and who acts on it
+
+At 8115c24, world 120, `make ci` passed 1,492 Python tests in 1,644.50s,
+95.68% overall and 95.39% consolidated. Strict checks, restoration of
+two branches and both offline browser routes passed.
+
+The next comparisons use fresh offline worlds, default seed 42 unless
+stated. They distinguish controlled executions from independent decisions.
+
+- f387584, world 121. [The speaker](../../tests/test_statements.py)
+  asserted or invented the same allegation and withdrew it or admitted
+  inventing it. Only admission exposed intent. A disputed skiff race
+  carried no prescribed attitude. 77 checks passed during development.
+- 9b2471a, world 122. [Post](../../tests/test_written_accounts.py) to
+  Ruan about his debtor in seed 2 carried a player's fabrication and
+  correction. Negative regard survived only with Nell's independent
+  evidence. Four coins remained due. An earlier correction, interception
+  (seed 36) and withdrawal while writing changed different steps.
+  31 postal and 31 related checks passed.
+- 2815631, world 123. In [the distant warning](../../tests/test_disclosures.py)
+  the observer chose both dispatches without a command. With 13 coins
+  Ada walked to the relocated desk twice. A route interruption kept Bess
+  mistaken on day three until the correction on day four. With one coin
+  Ada preferred silence. With none she lacked the option. Seed 2,
+  13 and 11 focused checks.
+- 5472d36, world 124. [Judgments](../../tests/test_judgments.py)
+  preserved a denial after fourteen repetitions and a retraction. A
+  resident needed parts, first tried Corin and then preferred Mira or
+  Ruan according to the report. Without earlier rest neither was
+  available. Only a completed handover put parts in reach. 38 and 5 checks.
+- d4393c8, world 125. The initial comparison exposed a Phase 3 defect.
+  A routine could automatically buy parts, leaving the delivered part
+  untouched. [Repair](../../tests/test_toolcare.py) now charges the same
+  supply and work for the same choice. With both available, Bess chose
+  her own part and used it next morning. Compare a plough and nets,
+  personal stock and market trade, an instruction and ordinary policy.
+  29 focused and 17 related checks passed including survey, repayment
+  and apprenticeship. Seeking distant missing inputs remains part of
+  subsequent opportunity and method work.
+- df7acf4, world 126. [Personal sources](../../tests/test_source_memory.py)
+  reject an unwitnessed occurrence, a different skill or an old shift.
+  One old test assigned a private event to Ewan without receipt. It now
+  checks rejection and a real notice. The parser lost final punctuation
+  in a note. The new replay comparison checks the actual words, including
+  apparent commands. Current frames validate the occurrence. Reload
+  validates references structurally and replay compares the history.
+  57 checks passed before stricter validation and 36 after the note fix.
+  Strict typing passed on 356 files with no ownership exceptions.
+
+This demonstrates bounded reports and causal changes to an errand. It
+does not establish a person's account of their life after a long absence.
+The tests use no provider or E4 study.

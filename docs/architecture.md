@@ -695,3 +695,31 @@ A person who reads a posting or receives news about a distribution has
 a different receipt from a witness. A research comparison requires the
 reader's own audience and a link to the underlying event. Different
 receipts do not multiply the number of cases.
+
+
+### Why someone believes an account
+
+People can assert, invent, repeat, dispute or withdraw a report and
+admit a fabrication. Intention stays with the speaker until disclosed.
+A listener can hear the same words either way. Withdrawing a claim
+reduces reliance. Admitting deceit can also give the listener reason
+to distrust the speaker. Neither changes the events described.
+
+A letter carries the account as written. Its reader makes a judgment
+upon receipt. A correction can overtake the original or never arrive.
+A witness can weigh silence, an immediate conversation and the expense
+and time of posting to someone farther away. Assessments are rebuilt
+from the listener's sources, retaining dissent and the effect of
+withdrawals. A prospective helper can lose preference to someone else.
+The report supplies no stolen goods, debt discharge or authority.
+
+When help arrives, a recipient can compare using supplies on hand with
+purchasing them. A quoted purchase needs accessible stock, payment and
+time for trade. The same method holds and consumes inputs for whoever
+chose it. The person who gave a part has no control over its later use.
+
+An experience records the view available to its owner. Keep the
+original occurrence, time, channel, place, skill and wording when a
+person interprets it differently. Shared recall needs both people in
+the actual encounter. Private notes preserve the act of writing.
+World setup supplies personal background separately.
