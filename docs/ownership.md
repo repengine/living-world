@@ -141,3 +141,12 @@ present means and the prospect of obtaining supplies. It shares
 bind an explicit answer to the original request. A gift alone conveys
 no such intention. Suggestions and research openings use the same
 local estimate. A posted response still needs execution.
+
+[Parties](../src/living_world/simulation/parties.py) binds local
+accompaniment to the consenting travelers, responsible adult and
+destination. [Journeys](../src/living_world/simulation/journeys.py)
+and [ways](../src/living_world/simulation/ways.py) apply the ordinary
+route and occupancy checks. [Relief](../src/living_world/simulation/relief.py)
+owns the decision to seek the table and the later allocation.
+[Freight](../src/living_world/simulation/freight.py) owns the combined
+quantity a market can offer across different routes.

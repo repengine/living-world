@@ -153,16 +153,19 @@ and generation of new regions in Phase 18.
 - [x] Compare the actual payer and opportunity to practice when household spending competes with work.
 - [x] Check what a distant volunteer knows about the source. Trace an appeal through a competing errand, independent intake and any outstanding promise.
 - [x] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
+- [x] Use a visitor's own evidence of stock. Allow time to reach the relief table without wages. Keep an escort separate from release of food.
+- [x] Reconcile overlapping market exports against one local reserve through departure.
+- [ ] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
-- [ ] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.
+- [x] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
 - [ ] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
 
 ### Integration
 
 - [x] Keep the guardian's last report distinct from later delivery and intake. If another person feeds the child first, recheck on return and keep the cost of the trip.
-- [ ] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
+- [x] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
 - [x] Keep the tenancy separate from presence and household office. Follow a chosen deposit through arrival, cancellation, a second resident's review and the rent due.
 - [x] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
 - [x] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
@@ -173,7 +176,7 @@ and generation of new regions in Phase 18.
 ### Behavioral acceptance
 
 - [x] `4D.4` Retain the demonstrated dependent case linking partial relief, a guardian's decision, actual intake, lost work and an inaccessible remedy.
-- [ ] `4D.5` Reconstruct the first missed meal from before the warning. Distinguish success, reasonable refusal, failed delivery and no feasible help with the new schedule.
+- [x] `4D.5` Reconstruct the first missed meal from before the warning. Distinguish success, reasonable refusal, failed delivery and no feasible help with the new schedule.
 - [ ] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
 - [ ] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 

@@ -385,3 +385,24 @@ the time to meet and reconsider. It grants no right to goods or another
 person's time. The local visit can expose a shortage. If the recipient
 hears an arrival estimate and waits in vain they can reconsider. Late
 water in hand gives the recipient a separate opportunity to drink.
+
+### Reaching help together
+
+A known price can outlast the day's observation that a stall was empty.
+A visitor can check the shelf again. A housemate cannot inspect it by
+reading the visitor's map. A preview uses the same visible signs as
+deliberation without committing an observation on the player's behalf.
+
+A guardian can ask a dependent to accompany them to a local destination.
+Refusal is possible. Each traveler needs available time, health and
+access for each leg. A local agreement gives no right to change residence,
+cross the region or authorize someone else's next activity.
+A final visit for relief records what each traveler can see.
+Collecting an allocation and consuming a meal occupy separate intervals.
+An expected delivery names what the recipient will receive. A person
+packing in exchange for food is offering food to the dependent.
+
+A dispatch can use several routes at once. All orders in the visit
+compete for one local surplus. A signed road bid also limits the quantity
+the distant buyer will take. The same limits apply on resumption and
+departure. Pending cargo and the sight of a bid cannot feed a resident.

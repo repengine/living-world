@@ -2235,3 +2235,55 @@ expired request. These cases and the reserved-water message were
 corrected. The focused rerun passed 458 checks. Strict typing and
 ownership checks passed. The timing estimate does not establish a
 replacement carer or the behavior of a host. Phase 4 and E4 remain open.
+
+### A ward's first meal and a shared surplus · c3c4901, ca18872, 84f9dec, 78507dd · worlds 76–79
+
+All comparisons used seed 42, offline policy and ordinary commands
+where indicated. After seeing an empty stall one person stopped trying
+that day. A housemate then chose to share. With a less willing housemate
+the person went hungry and reconsidered the following day. The separate
+parts comparison shows how the same visitor can see a replenishment
+while an absent shopper still knows only their previous report.
+A resident without wages walked eight minutes to seek help. The player
+needed 24 minutes for the journey, collection and eating. The 235 focused
+checks passed after resolving a lost local reminder and separating a
+volunteer's two portions from a later donation.
+
+The full world 74 CI run had two failures in 1,198 tests. The revised
+journey comparison at 5411255 separates the two employers. The 33-day
+blockade comparison still needs work. A short reproduction exposed an
+independent double sale. One road order for parts and an outside sale
+drew four units from three free units. Grain showed the same defect.
+Now one local reserve covers the entire loading operation. With a later
+loss before departure, the cargo stays and payment is released.
+All 15 freight checks passed. The existing longer comparison still failed
+at world 77. Open and restricted stocks plus use tied at 65. Keep this
+evidence open before attributing a benefit to trade.
+
+In the districts a guardian sought help at 04:00. The neighbor agreed
+and supplied three portions, refused when resentful, or agreed but
+was interrupted one second before completion. In the two latter cases
+the guardian and child left together at 23:00 and got to the stalls
+eight minutes later. Collection at 23:44 and a fifteen-minute meal
+left no spare time. In a separate pair the neighbor was absent.
+The open route allowed an earlier visit and three portions. A closed
+approach left three portions missing despite food on the shelf. The
+first comparison still had a missed drink. The late meal did not cure it.
+
+A player walked with the same ward to a different service and spent
+an hour drawing water after 26 minutes walking. Losing consent, authority
+or capacity prevented resumption. The first attempt to supply directions
+on entry altered personal knowledge before an action. Two existing checks
+caught it. The preview now reads visible signs without writing memory.
+The focused rerun passed 530 checks including ordinary play and replay.
+
+When a child's meal was covered, the carer chose field work, earned three
+coins and bought three portions. Packing food for the child took two
+hours and displaced the paying shift. The carer could collect a donation
+in one household. With the other residents away the carer brought water
+instead and went hungry. Packing had also advertised packing as the
+expected delivery. The expected item now follows the handoff
+through arrival. 287 focused checks passed. Local accompaniment covers
+walking dependents. Carrying an infant, replacing a host, understanding
+the blockade and the failed harvest remain separate questions.
+Phase 4 and E4 remain open.
