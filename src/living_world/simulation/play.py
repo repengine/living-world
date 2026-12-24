@@ -757,6 +757,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     if " " in mapped:
         mapped, tail = mapped.split(" ", 1)
     if mapped not in {
+        "care",
+        "supervise",
         "volunteer",
         "delay",
         "explain",
@@ -846,6 +848,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         target = "outside"
         tail = tail.removesuffix(" outside")
     if (mapped == "repair" and tail.startswith("clothes")) or mapped in social.VERBS | {
+        "care",
+        "supervise",
         "carry",
         "provide",
         "pack",
@@ -1023,11 +1027,13 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
                 "give object",
                 "answer",
                 "eat",
+                "drink",
                 "rest",
                 "repair",
                 "buy",
                 "fulfill",
                 "care",
+                "supervise",
                 "provide",
                 "pack",
                 "redeem",

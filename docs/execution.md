@@ -250,3 +250,18 @@ joint meal reserves each ingredient at its own source and follows the
 same recipe as private cooking. A cancelled agreement releases active
 claims before returning deposits. Someone attending another person's
 activity can leave. Only the person organizing it can pause and resume it.
+
+## Consent and daily provisions
+
+Supervision checks the family duty before occupying either person.
+Nursing requires need and consent. An instruction about daily meals and
+water cannot authorize nursing. A paper request or a delivery must still
+fit before its deadline. Ending an agreement interrupts the work and
+releases claims at once. An incomplete shift costs effort through the
+interruption. It cannot cost the abandoned remainder as well.
+
+Daily settlement accounts for provisions already consumed and authorized
+intake at hand. A deliberate meal or drink reserves the portions, personal
+jar or supply in the household cistern. An absent resident cannot shelter
+under, witness damage to or repair a roof by registered address. The
+unattended structure can still suffer weather damage.

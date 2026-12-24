@@ -237,7 +237,14 @@ def test_changed_agreement_and_personal_water_timing() -> None:
     clock.advance(w, t.due)
     assert w.society.offers[0].accepted != old.accepted and not w.society.offers[0].contributions
     assert not w.economy.work and any(
-        e.actor == "Alys" and e.kind == "blocked" and t.cause in e.causes for e in w.events
+        e.actor == "Alys"
+        and e.kind == "interruption"
+        and t.cause in e.causes
+        and old.accepted in e.causes
+        and e.resolution
+        and e.resolution.interrupted
+        and e.resolution.elapsed == 0
+        for e in w.events
     )
     w.check()
     for action in ["answer 1 water Ewan", "carry 1 water Ewan"]:
@@ -274,15 +281,18 @@ def test_midnight_preserves_partial_effort_and_does_not_extend_the_agreement() -
     clock.begin(w, Task(actor="Alys", verb="contribute", target="Ruan"))
     clock.advance(w, (project.due + 1) * DAY)
     assert project not in w.society.offers and not project.contributions
-    task = w.tasks["Alys"]
-    assert task.charged == 1 and task.elapsed == H and task.due == w.at + H
+    assert "Alys" not in w.tasks and "Alys" not in w.suspended
+    ended = next(e for e in w.events if e.kind == "interruption" and project.accepted in e.causes)
+    assert ended.at == w.at and ended.resolution and ended.resolution.elapsed == H
+    assert ended.resolution.interrupted and not ended.resolution.completed
+    assert project.store not in w.economy.stock
     restored = World.model_validate_json(w.model_dump_json())
     for branch in (w, restored):
         prior = branch.people["Alys"].labor
         branch.stopping = 0
-        clock.advance(branch, task.due)
-        assert branch.people["Alys"].labor == prior - 1
-        assert any(e.actor == "Alys" and e.kind == "blocked" for e in branch.events)
+        clock.advance(branch, branch.at + H)
+        assert branch.people["Alys"].labor == prior
+        assert not any(e.actor == "Alys" and e.kind == "blocked" for e in branch.events)
         assert not any(e.actor == "Alys" and e.kind == "work" for e in branch.events)
         branch.check()
     assert restored.model_dump() == w.model_dump()

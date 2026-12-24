@@ -4,11 +4,11 @@ import pytest
 
 from living_world.domain.accounts import totals
 from living_world.domain.invariants import check_kin
-from living_world.domain.state import DAY, YEAR, H, Invalid, World
+from living_world.domain.state import DAY, YEAR, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
 from living_world.simulation import kin, social
-from living_world.simulation.clock import advance, travel
+from living_world.simulation.clock import advance, begin, travel
 
 
 def _accept(w: World, n: str, k: str, kind: str, item: str = "") -> None:
@@ -121,10 +121,15 @@ def test_illness_warning_and_a_caregiver() -> None:
     assert p.danger_since == 30 and w.stopping == p.danger_event and p.frail
     assert "Death" in w.events[p.danger_event - 1].text
     assert w.people["Nara"].labor == 8
-    social.perform(w, "Nara", "care", "", p.name, 1)
+    w.stopping = 0
+    w.routines = True
+    w.at += H
+    t = Task(actor="Nara", verb="care", target=p.name)
+    begin(w, t)
+    advance(w, t.due)
     assert p.care_day == 30 and p.bonds["Nara"].gratitude > 0 and w.people["Nara"].labor == 7
     with pytest.raises(Invalid):
-        kin.care(w, "Nara", "Meg")
+        begin(w, Task(actor="Nara", verb="care", target="Meg"))
     _day(w, 33)
     assert p.alive and p.danger_since == 30 and not p.labor
     _day(w, 34)

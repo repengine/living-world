@@ -407,6 +407,13 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "contest":
         t.effort = 1
 
+    if t.verb == "eat":
+        provision.portions(w, n, t.units, t.item)
+        t.holds = {n: {"food": t.units}}
+    if t.verb == "drink":
+        from .water import reserve_drink
+
+        reserve_drink(w, t, starting=True)
     if t.verb == "rest":
         return t.units * H
     if t.verb == "repair road" or t.commission:
@@ -470,7 +477,7 @@ def _terms(w: World, t: Task) -> int:
 
         if f"care:{t.target}" in w.economy.occupied:
             raise Invalid("Someone is using the required workspace.")
-        patient(w, t)
+        patient(w, t, starting=True)
         t.participants = [t.target]
         t.passive = [t.target]
         hours = t.units if t.verb == "supervise" else 1
@@ -508,7 +515,11 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "explain":
         from .appeals import explanation
 
-        explanation(w, t)
+        explanation(w, t, starting=True)
+    if t.verb == "seek meals":
+        from . import dependents
+
+        dependents.check_request(w, t)
     if t.verb == "request":
         from .appeals import check_request
 
@@ -590,6 +601,12 @@ def validate(w: World, t: Task) -> None:
         from .correspondence import desk
 
         desk(w, t)
+    if t.verb == "eat":
+        provision.portions(w, t.actor, t.units, t.item)
+    if t.verb == "drink":
+        from .water import reserve_drink
+
+        reserve_drink(w, t)
     if t.verb == "work":
         from .livelihoods import recheck
 
@@ -653,11 +670,11 @@ def validate(w: World, t: Task) -> None:
         from .livelihoods import tenancy
 
         tenancy(w, t)
-    if t.verb == "repair" and t.batch and t.batch.station.endswith(" roof"):
-        from .shelter import roof_access
+    if t.verb == "repair" and t.batch and (t.batch.station.endswith(" roof") or t.item == "clothes"):
+        from .shelter import repair_plan
 
-        if t.agreement != roof_access(w, t.actor, t.batch.station):
-            raise Invalid("Permission to repair this roof changed.")
+        if t.batch != repair_plan(w, t):
+            raise Invalid("The repair conditions changed.")
     if t.town and t.town != w.people[t.actor].town:
         raise Invalid("The work was arranged elsewhere.")
     if t.verb in social.ADDRESSED or t.verb == "fulfill":
@@ -683,6 +700,10 @@ def validate(w: World, t: Task) -> None:
         from .appeals import explanation
 
         explanation(w, t)
+    if t.verb == "seek meals":
+        from . import dependents
+
+        dependents.check_request(w, t)
     if t.verb == "request":
         from .appeals import check_request
 

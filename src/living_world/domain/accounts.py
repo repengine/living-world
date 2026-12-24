@@ -45,7 +45,17 @@ def free_water(w: World, town: str) -> int:
 def free_jar(w: World, n: str) -> int:
     # The donor cannot consume the same water while a handoff is pending.
     trip = w.tasks.get(n)
-    return w.economy.jar.get(n, 0) - (trip.water.shared if trip and trip.water else 0)
+    pending = trip.water.shared if trip and trip.water else 0
+    if trip and trip.verb == "drink" and trip.proof == n:
+        pending += 1
+    return w.economy.jar.get(n, 0) - pending
+
+
+def free_cistern(w: World, home: str) -> int:
+    stored = w.economy.cisterns.get(home, 0)
+    if not stored:
+        return 0
+    return stored - sum(t.verb == "drink" and t.proof == home for t in w.tasks.values())
 
 
 def room(w: World, name: str, household: bool = False) -> int:

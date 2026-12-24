@@ -62,8 +62,13 @@ quotes each load. Production reserves raw stock in place. Field stages and water
 [accounts](../src/living_world/domain/accounts.py). The clock resolves it
 with ordinary validation, interruption, effort and receipts, then rotates
 the communal queue by the last claimant actually served. Homes and services
-have sites in the fresh coast setting. Remaining accounts and projections
-still need the same reach checks.
+have sites in the fresh coast setting. [Shelter](../src/living_world/simulation/shelter.py)
+checks actual presence for overnight protection, repair and witnesses even
+when a building changes condition out of sight. The setting still places
+all services together. That leaves discovery of other destinations, an
+independent decision to go there, transport between services and actual
+availability across sites unresolved. Equivalent transfers also need a
+common rule about the recipient's role.
 
 This is a starting map for phase 3. Include direct mutations, early exits,
 failures, cancellations and autonomous work outside the command path in the

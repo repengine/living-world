@@ -626,7 +626,6 @@ VERBS = ADDRESSED.union(
         "decline",
         "fulfill",
         "contribute",
-        "care",
         "migrate",
         "host",
         "shelter",
@@ -674,8 +673,6 @@ def perform(
             kin.bequeath(w, n, target)
         elif verb == "separate":
             kin.separate(w, n, target)
-        elif verb == "care":
-            kin.care(w, n, target, charged=charged)
         elif verb in {"gossip", "accuse", "correct"}:
             _tell(w, n, target, item, verb)
         elif verb == "deny":

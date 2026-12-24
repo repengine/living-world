@@ -1,6 +1,7 @@
 """Occupied houses and clothing weather. Protection, purchases and repairs each have costs."""
 
-from ..domain.accounts import consume, increase
+from ..domain.accounts import consume, free_cistern, increase
+from ..domain.presence import at_home, at_service
 from ..domain.resources import Asset, Batch
 from ..domain.state import DAY, Invalid, Task, World
 from .production import can_work, learn
@@ -29,7 +30,7 @@ def roof_access(w: World, n: str, place: str) -> int:
 
     home = place.removesuffix(" roof")
     p = w.people[n]
-    if home == p.home:
+    if home == at_home(w, n):
         return 0
     if home != inn(w, p.town) or p.site != "Inn":
         raise Invalid("Visit the inn to work on its roof.")
@@ -72,11 +73,7 @@ def mend(w: World, n: str, *, batch: Batch | None = None, charged: int = 0) -> N
     roof.maker = n
     roof.condition = roof.original = max(previous + 1, 20 + 5 * roof.quality)
     increase(e.work, "roof", 2)
-    members = [
-        k
-        for k in w.living()
-        if w.people[k].home == home and w.people[k].town == p.town and k not in w.travel
-    ]
+    members = [k for k in w.living() if at_home(w, k) == home]
     roof.source = w.emit(
         n,
         "roof repair",
@@ -100,10 +97,8 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
         roof.owner = home.owner
         if sky not in {"rain", "storm"} and roof.condition > 4:
             continue
-        present = [k for k in members if w.people[k].town == home.town]
-        if not present:
-            continue
-        witness = present[0]
+        present = [k for k in members if at_home(w, k) == label]
+        witness = present[0] if present else ""
         if sky == "storm" and roof.condition:
             roof.condition -= 1
             if roof.condition in {4, 0}:
@@ -117,6 +112,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                     witness,
                     "roof leak" if urgent else "roof warning",
                     f"{label}. {message} Repair the roof with one board or two wood.",
+                    town=home.town,
                     audience=present,
                     causes=[roof.source],
                     until=w.at + DAY,
@@ -133,6 +129,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                     "shelter",
                     f"The {cover.design.name} kept the rain out of {label}."
                     + (" It needs replacing." if not cover.condition else ""),
+                    town=home.town,
                     audience=present,
                     causes=[cover.source, roof.source],
                     changes={"condition": -1},
@@ -143,7 +140,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
             if waste:
                 pantry["food"] -= waste
                 increase(e.spoiled, "food", waste)
-            storage = min(e.cisterns.get(label, 0), 1)
+            storage = min(free_cistern(w, label), 1)
             if storage:
                 e.cisterns[label] -= storage
                 e.spilled += storage
@@ -156,6 +153,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
                 witness,
                 "rain damage",
                 f"Rain came through at {label}. The household lost rest and {waste} portions.",
+                town=home.town,
                 audience=present,
                 causes=[roof.source],
                 changes={"food": -waste, "water": -storage, "hours": -hours},
@@ -182,7 +180,7 @@ def _can_clothe(w: World, n: str, who: str) -> bool:
 def repair_plan(w: World, t: Task) -> Batch:
     n = t.actor
     p = w.people[n]
-    if not can_work(w, n) or p.labor < 2:
+    if not can_work(w, n) or p.labor < 2 - t.charged:
         raise Invalid("Set aside two hours for repairs.")
     if t.item == "clothes":
         who = t.target or n
@@ -196,11 +194,14 @@ def repair_plan(w: World, t: Task) -> Batch:
         rank = max(p.skills.get("weave", 0), p.skills.get("sew", 0))
     else:
         place = t.item if t.item.endswith(" roof") else p.home + " roof"
-        t.agreement = roof_access(w, n, place)
+        permit = roof_access(w, n, place)
+        if t.batch and t.agreement != permit:
+            raise Invalid("Permission to repair this roof changed.")
+        t.agreement = permit
         roof = w.economy.assets.get(place)
         if not roof or roof.town != p.town or roof.condition >= roof.original:
             raise Invalid("Choose a damaged roof where you live.")
-        item, units = roofing(w, n)
+        item, units = next(iter(t.batch.inputs.items())) if t.batch else roofing(w, n)
         if t.target in {"wood", "boards"}:
             item, units = t.target, 2 if t.target == "wood" else 1
         materials = {item: units}
@@ -216,6 +217,7 @@ def repair_plan(w: World, t: Task) -> Batch:
         detail=t.item,
         inputs=materials,
         station=place,
+        equipment_source=w.people[t.target or n].clothing.source if t.item == "clothes" else 0,
     )
 
 
@@ -265,7 +267,8 @@ def arrange(w: World, n: str, item: str, who: str) -> bool:
     if short:
         price = w.economy.markets[p.town].prices[material]
         if (
-            p.labor < 3
+            not at_service(w, n, "market")
+            or p.labor < 3
             or p.coins - short * price < 6
             or w.economy.stock[p.town + " market"][material] < short
         ):
@@ -307,8 +310,7 @@ def upkeep(w: World) -> None:
         for n in w.living():
             p = w.people[n]
             if (
-                p.home == label
-                and p.town == home.town
+                at_home(w, n) == label
                 and p.age >= 18
                 and (n == home.delegate or e.extra_shift.get(n, False))
                 and p.traits.get("diligence", 50) >= 10 * roof.condition
@@ -353,7 +355,7 @@ def exposure(w: World) -> None:
         sheltered = (
             bool(
                 home
-                and home.town == p.town
+                and at_home(w, n)
                 and (not roof or roof.condition or p.home in covered)
                 and n not in w.travel
             )

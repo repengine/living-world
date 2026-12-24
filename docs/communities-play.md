@@ -77,7 +77,9 @@ To try helping a neighbor, speak with them first. Then use **Act** to
 `record I want to ask Ada what became of the catch` in your notebook.
 
 Before a long wait, consider **Standing order** with `authorize routines`.
-Your character can then carry out ordinary work and look after meals. Use
+Your character can then carry out ordinary work and look after meals.
+For food and water alone, use `authorize meals and water`. Under direct
+control, `carry water` fills a jar. Use `drink` to drink from it. Use
 `revoke routines` to resume direct control. Watch the scene for hunger,
 unfinished tasks and danger. `interrupt` suspends ongoing work, `resume`
 takes it up again and `cancel` stops the current attempt. On the road you

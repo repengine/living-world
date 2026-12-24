@@ -248,6 +248,21 @@ def verify_water(w: World) -> None:
     for t in w.tasks.values():
         if t.obstacle:
             continue
+        if t.verb == "drink" and (
+            t.units != 1
+            or t.water
+            or t.due - t.started + t.elapsed != 60
+            or (
+                accounts.free_jar(w, t.actor) < 0
+                if t.proof == t.actor
+                else (
+                    t.proof not in e.homes
+                    or not e.cisterns.get(t.proof)
+                    or accounts.free_cistern(w, t.proof) < 0
+                )
+            )
+        ):
+            raise Invalid("Missing reserved drink.")
         hauling = t.verb in {"fetch", "carry"} or t.verb == "answer" and t.item == "water"
         if hauling != bool(t.water):
             raise Invalid("A water trip needs exactly one load.")

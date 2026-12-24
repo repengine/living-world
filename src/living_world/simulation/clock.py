@@ -156,8 +156,8 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "intercept":
             correspondence.intercept(w, t)
             return
-        if t.verb == "supervise":
-            kin.care(w, n, t.target, supervision=True, hours=t.units, charged=t.charged)
+        if t.verb in {"supervise", "care"}:
+            kin.care(w, t)
             return
         if t.verb == "seek meals":
             dependents.request(w, t)

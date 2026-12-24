@@ -224,17 +224,26 @@ def delivery(w: World, t: Task, *, starting: bool = False) -> int:
     if t.item == "water":
         if starting:
             t.units = min(t.units, water.room(w, t.target))
-        return water.trip(w, t, starting=starting)
-    if starting:
-        t.holds = {t.actor: {t.item: t.units}}
-    return 60
+        duration = water.trip(w, t, starting=starting)
+    else:
+        duration = 60
+        if starting:
+            t.holds = {t.actor: {t.item: t.units}}
+    remaining = duration if starting else t.due if w.suspended.get(t.actor) is t else 0
+    if w.at + remaining > a.due:
+        raise Invalid("There is no time to reach the recipient before this request closes.")
+    return duration
 
 
-def explanation(w: World, t: Task) -> None:
+def explanation(w: World, t: Task, *, starting: bool = False) -> None:
+    from .activities import MINUTES
+
     a = w.appeals.get(t.target)
+    remaining = MINUTES[t.verb] * 60 if starting else t.due if w.suspended.get(t.actor) is t else 0
     if (
         not a
         or not present(w, a, t.actor)
+        or w.at + remaining > a.due
         or t.actor not in a.pledged
         or t.actor in a.blocked
         or t.actor in a.refused

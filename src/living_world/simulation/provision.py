@@ -347,9 +347,13 @@ def household_recourse(w: World, n: str, needed: int) -> None:
         common_table(w, w.people[n].town, {n: lack}, {n: book})
 
 
+def portions(w: World, n: str, units: int, item: str = "") -> None:
+    if item not in {"", "food"} or units <= 0 or w.economy.eaten.get(n, 0) + units > 4:
+        raise Invalid("Choose one to four portions of food in a day.")
+
+
 def eat(w: World, n: str, units: int) -> None:
-    if units <= 0 or w.economy.eaten.get(n, 0) + units > 4:
-        raise Invalid("Choose one to four portions in a day.")
+    portions(w, n, units)
     consume(w, n, "food", units)
     increase(w.economy.eaten, n, units)
     w.emit(n, "meal", f"{n} ate {units} portions.", changes={"food": -units})
@@ -399,7 +403,7 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
                 consume(w, n, "food", eat_now)
                 consumed += eat_now
         drank = e.drink_credit.pop(n, 0)
-        if not drank and water.from_store(w, n):
+        if book.willing and not drank and water.from_store(w, n):
             drank = 1
         if not drank and n not in w.travel and not water.available(w, town):
             e.water_limits[n] = "empty source"

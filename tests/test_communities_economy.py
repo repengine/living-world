@@ -405,10 +405,12 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
         do(w, n, "ration", units=5)
     do(w, n, "eat", units=3)
     do(w, n, "carry", "water", units=3)
+    do(w, n, "drink")
     with pytest.raises(Invalid):
         do(w, n, "eat", units=2)
     clock.advance(w, DAY)
     assert not w.people[n].hunger and n not in w.economy.days_worked
+    do(w, n, "drink")
     while w.at < 2 * DAY:
         w.stopping = 0
         clock.advance(w, 2 * DAY)

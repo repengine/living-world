@@ -135,7 +135,7 @@ A carrier reserves water while filling the jar. Other people can use the
 source up to the remaining supply. If you already carry the requested water
 you can pass it to a neighbor at your site in one minute, even with no
 hours of work left. A collection for several people can miss a recipient
-who has left. You must be home to use the shared household supply. People on the road need provisions. Shortages
+who has left. You must be home to use the shared household supply. `drink` reserves a measure for a minute. `eat 2 food` sets aside both portions for a quarter of an hour. A standing order can cover daily intake. People on the road need provisions. Shortages
 of meals and drinks accumulate separately and leave different injuries.
 
 The chair can put drinking ahead of production for 30 days. The market

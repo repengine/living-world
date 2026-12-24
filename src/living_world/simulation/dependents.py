@@ -172,7 +172,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask) -> None:
         c.obstacle = "Deferred"
 
 
-def request(w: World, t: Task) -> None:
+def check_request(w: World, t: Task) -> CarePlan:
     c = w.care_plans.get(t.target)
     if (
         not c
@@ -181,8 +181,16 @@ def request(w: World, t: Task) -> None:
         or c.decision != t.agreement
         or not responsible(w, t.actor, t.target)
         or t.target == w.player
+        or t.target in w.appeals
+        or t.item != "food"
+        or t.units > provision.need(w, t.target)
     ):
         raise Invalid("The earlier care arrangement is unavailable.")
+    return c
+
+
+def request(w: World, t: Task) -> None:
+    c = check_request(w, t)
     appeals.open_request(w, t.target, "food", t.units, representative=t.actor, source=c.decision)
 
 
@@ -238,7 +246,8 @@ def rounds(w: World) -> None:
         if (
             p.care_day == w.day
             or n in w.tasks
-            or not w.manages_needs(n)
+            or n == w.player
+            and not w.routines
             or f"care:{n}" in w.economy.occupied
         ):
             continue
@@ -263,7 +272,7 @@ def rounds(w: World) -> None:
                     continue
                 task = Task(actor=helper, verb="care", target=n)
                 try:
-                    kin.patient(w, task)
+                    kin.patient(w, task, starting=True)
                 except Invalid:
                     continue
                 task.cause = w.emit(

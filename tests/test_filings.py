@@ -250,3 +250,23 @@ def test_a_payroll_can_expire_while_its_signer_is_across_town() -> None:
     livelihoods.workday(w, town, [])
     renewed = livelihoods.authority(w, town)
     assert renewed and renewed.author == n and renewed.signed
+
+
+def test_delivery_must_still_fit_in_the_open_request_window() -> None:
+    w = opening()
+    appeals.open_request(w, "Alys", "coins", 1, "Ruan")
+    a = w.appeals["Alys"]
+    a.due = 60
+    task = Task(actor="Ruan", verb="answer", item="coins", target="Alys")
+    initial = w.people["Ruan"].coins
+    clock.begin(w, task)
+    on_time = w.model_copy(deep=True)
+    clock.advance(w, 30)
+    activities.stop(w, "Ruan", suspend=True)
+    clock.advance(w, 31)
+    with pytest.raises(Invalid, match="no time"):
+        activities.resume(w, "Ruan")
+    assert w.people["Ruan"].coins == initial and not w.tasks
+    clock.advance(on_time, 60)
+    assert on_time.people["Ruan"].coins == initial - 1 and not on_time.appeals
+    on_time.check()

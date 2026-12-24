@@ -1112,3 +1112,28 @@ stay. Checked 184 focused cases, four longer cases excluded, and the
 separate maintenance control. No inference. Starting agreements in these
 controls are supplied. Their independent formation is still a separate
 claim.
+
+### Care, personal intake and cancellation review at 955291b
+
+Rules v3, coast seed 42, offline. The 955291b check passed 691 tests
+and failed two physical assertions. Both expected occupation after an
+agreement had ended. The replacements require the interruption to refer
+to the old agreement, release all claims at once, retain one hour already
+worked across midnight, charge no future time after reload and never
+credit the replacement undertaking.
+
+Three unsupported reservations occupied healthy or unrelated people
+before checking purpose and authority. Daily settlement also drank on
+a player's behalf under manual control. Three nutrition fixtures had
+relied on that implicit choice and now specify drinking. Format 27 adds
+a hold on the selected water supply and a material hold on deliberate
+meals. Both player and policy care check authority and attendance. An
+empty house suffers weather without protecting or informing someone
+across town. The first interruption test wrongly expected all unrelated
+people to be idle. It now checks both affected people. 297 related tests
+passed with five longer cases excluded, as did strict typing.
+
+Phase 3 remains open. The current service defaults cannot establish a
+connected geography. A willing person needs to discover the destination,
+weigh travel, get there and reconsider a failed approach. Different
+paths also still treat the recipient of a handoff differently.

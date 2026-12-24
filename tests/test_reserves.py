@@ -138,3 +138,62 @@ def test_an_absent_agreement_costs_no_invented_wait(verb: str) -> None:
     assert not w.at and not w.tasks and receipt and not receipt.elapsed and not receipt.completed
     assert w.people["Ruan"].labor == 8
     w.check()
+
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_a_drink_is_reserved_at_its_source_and_never_taken_without_an_order(
+    tmp_path: Path, shared: bool
+) -> None:
+    from living_world.simulation import provision
+
+    w = opening()
+    n = "Iona"
+    home = w.people[n].home
+    water.collect(w, T, 1)
+    if shared:
+        w.economy.cisterns[home] = 1
+    else:
+        w.economy.jar[n] = 1
+    db = Ledger(tmp_path)
+    db.start("world", w)
+    db.enter("world", "tea", actor=n)
+    _, manual = db.load("tea")
+    assert "choose when to drink" in water.water_view(manual, n)
+    provision.nourish(manual, n)
+    assert manual.people[n].thirst == 1 and water.stored(manual, n)
+    db.run("tea", Command(kind="order", text="in 1m, drink"))
+    _, during = db.run("tea", Command(kind="wait", until=119))
+    assert during.tasks[n].proof == (home if shared else n)
+    assert not water.from_store(during, n) and not during.economy.consumed_water
+    if shared:
+        assert not water.from_store(during, "Ewan")
+        with pytest.raises(Invalid):
+            clock.begin(during, Task(actor="Ewan", verb="drink"))
+    cancelled = during.model_copy(deep=True)
+    activities.stop(cancelled, n)
+    assert water.from_store(cancelled, "Ewan" if shared else n)
+    cancelled.check()
+    rev, after = Ledger(tmp_path).run("tea", Command(kind="wait", until=120))
+    assert after.economy.consumed_water == after.economy.drink_credit[n] == 1
+    assert db.replay("tea") == rev
+
+
+def test_deliberate_meal_holds_exact_food_until_eaten() -> None:
+    w = opening()
+    n = "Alys"
+    before = accounts.totals(w)
+    qty = accounts.available(w, n, "food")
+    clock.begin(w, Task(actor=n, verb="eat", units=2))
+    assert accounts.totals(w) == before and accounts.available(w, n, "food") == qty - 2
+    clock.advance(w, 899)
+    assert not w.economy.eaten.get(n)
+    activities.stop(w, n, suspend=True)
+    assert accounts.available(w, n, "food") == qty
+    accounts.transfer(w, n, "Ruan", "food", qty - 1)
+    with pytest.raises(Invalid):
+        activities.resume(w, n)
+    accounts.transfer(w, "Ruan", n, "food", 1)
+    activities.resume(w, n)
+    clock.advance(w, 900)
+    assert w.economy.eaten[n] == 2 and not accounts.available(w, n, "food")
+    w.check()

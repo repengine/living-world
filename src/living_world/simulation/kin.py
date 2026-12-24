@@ -714,47 +714,49 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     succession(w, n, event)
 
 
-def patient(w: World, t: Task) -> None:
-    """An unwell resident can accept care without promising labor."""
-    if t.target == w.player and not w.manages_needs(t.target):
-        raise Invalid("The patient must agree to care first.")
-    if t.target in w.tasks:
-        raise Invalid("The patient is occupied.")
-    if not near(w, t.actor, t.target):
+def patient(w: World, t: Task, *, starting: bool = False) -> None:
+    """Verify the purpose and both roles before occupying another person's time."""
+    from .production import can_work
+
+    n, k = t.actor, t.target
+    if k not in w.people or not near(w, n, k) or k in w.civic.imprisoned:
         raise Invalid("The patient must be here.")
-    q = w.people[t.target]
-    b = q.bonds.get(t.actor)
+    if k in w.tasks:
+        raise Invalid("The patient is occupied.")
+    if k == w.player and not w.routines and (starting or w.suspended.get(n) is t):
+        raise Invalid("The patient must agree to care first.")
+    p, q = w.people[n], w.people[k]
+    if not can_work(w, n) or p.labor < t.units - t.charged:
+        raise Invalid("Set aside enough time for care.")
+    if q.care_day == w.day:
+        raise Invalid("Care was provided already today.")
+    if t.verb == "supervise":
+        if q.age >= ADULT or n != q.guardian and (n not in q.parents or not q.home or q.home != p.home):
+            raise Invalid("Only a guardian or resident parent can take over supervision.")
+    elif (
+        t.verb != "care"
+        or t.units != 1
+        or q.age < 65
+        and not q.frail
+        and q.sick_until <= w.day
+        and q.health >= 95
+        and q.recover_until <= w.day
+        and q.danger_since < 0
+    ):
+        raise Invalid("Nursing requires a patient in need and one hour of care.")
+    b = q.bonds.get(n)
     if q.age >= ADULT and b and b.resentment > b.trust + 25:
         raise Invalid("The patient refused this caregiver.")
 
 
-def care(
-    w: World, n: str, k: str, *, supervision: bool = False, hours: int = 1, charged: int = 0
-) -> None:
-    """Spend time, at most once a day per patient. A grave illness still carries risk."""
+def care(w: World, t: Task) -> None:
+    """Apply a completed, jointly attended appointment."""
     from .social import react
 
+    patient(w, t)
+    n, k, hours, charged = t.actor, t.target, t.units, t.charged
+    supervision = t.verb == "supervise"
     p, q = w.people[n], w.people[k]
-    if (
-        not near(w, n, k)
-        or n in w.civic.imprisoned
-        or k in w.civic.imprisoned
-        or p.labor < hours - charged
-        or p.health <= 15
-        or (
-            supervision
-            and (q.age >= ADULT or n != q.guardian and (n not in q.parents or q.home != p.home))
-        )
-        or q.care_day == w.day
-        or (
-            ADULT <= q.age < 65
-            and not q.frail
-            and q.sick_until <= w.day
-            and q.health >= 95
-            and q.recover_until <= w.day
-        )
-    ):
-        raise Invalid("No care needed here, or no time left")
     p.labor -= hours - charged
     q.care_day = w.day
     if supervision:
@@ -807,7 +809,8 @@ def _dependent(w: World, n: str, age_days: int) -> None:
         not p.guardian
         or p.care_day == w.day
         or n in w.tasks
-        or not w.manages_needs(n)
+        or n == w.player
+        and not w.routines
         or n in w.civic.imprisoned
         or n in w.travel
         or not p.alive

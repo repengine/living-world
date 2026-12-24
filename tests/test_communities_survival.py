@@ -72,6 +72,7 @@ def test_exposure_illness_and_last_harm(food: bool, drink: bool, kind: str) -> N
         if drink:
             p.health = 16
             act(w, n, "carry", "water")
+            act(w, n, "drink")
             p.health = 8
         provision.nourish(w, n)
         if w.day == 1:
@@ -109,6 +110,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     for day in (3, 4):
         w.at = day * DAY
         act(w, n, "carry", "water")
+        act(w, n, "drink")
         provision.nourish(w, n)
     assert p.hunger == 6 and p.thirst == 0
     assert n in e.danger and n not in e.dehydrated

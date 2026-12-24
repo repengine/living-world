@@ -480,3 +480,96 @@ def test_direct_and_delayed_packing_bind_the_actual_recipient_and_stock() -> Non
         assert z.people[G].labor == 0
         z.check()
     assert shadow.at == w.at + 60
+
+
+def test_unsupported_care_cannot_take_someone_out_of_circulation() -> None:
+    w = opening()
+    for verb, k in (("supervise", "Jon"), ("supervise", CHILD), ("care", "Bess"), ("care", CHILD)):
+        with pytest.raises(Invalid):
+            clock.begin(w, Task(actor="Alys", verb=verb, target=k))
+        assert not w.tasks and not w.economy.occupied and not w.at
+    w.people[CHILD].sick_until = 2
+    play.enter(w, CHILD, "")
+    play.step(w, Command(kind="order", text="authorize meals and water"), disabled)
+    with pytest.raises(Invalid, match="agree"):
+        clock.begin(w, Task(actor=G, verb="care", target=CHILD))
+    assert not w.tasks and not w.people[CHILD].care_root
+    w.check()
+
+
+def test_supervision_checks_the_duty_on_start_resume_and_delivery() -> None:
+    from living_world.simulation import activities
+
+    w = opening()
+    play.enter(w, G, "")
+    play.step(w, Command(kind="order", text=f"in 1m, supervise 2 {CHILD}"), disabled)
+    play.step(w, Command(kind="wait", until=H + 60), disabled)
+    assert w.tasks[CHILD].verb == "attend" and w.tasks[G].due == 2 * H + 60
+    interrupted = w.model_copy(deep=True)
+    activities.stop(interrupted, G, suspend=True)
+    for z in (w, interrupted):
+        z.people[CHILD].guardian = "Ewan"
+        z.people[CHILD].home = z.people["Ruan"].home
+    with pytest.raises(Invalid, match="guardian"):
+        activities.resume(interrupted, G)
+    assert {G, CHILD}.isdisjoint(interrupted.tasks) and interrupted.people[G].labor == 7
+    clock.advance(w, 2 * H + 60)
+    assert w.people[G].labor == 6 and not w.people[CHILD].care_root
+    assert {G, CHILD}.isdisjoint(w.tasks) and w.events[-1].kind == "blocked"
+
+
+def test_a_home_can_lose_its_roof_in_the_absence_of_every_member() -> None:
+    from living_world.simulation import shelter
+
+    w = opening()
+    n = "Jon"
+    p = w.people[n]
+    home = p.home
+    house = w.economy.homes[home]
+    members = [s for s in w.living() if w.people[s].home == home]
+    for s in members:
+        w.people[s].site = "Mill"
+    roof = w.economy.assets[home + " roof"]
+    accounts.transfer(w, p.town + " market", n, "boards", 1)
+    roof.condition = 1
+    w.weather[p.town] = "storm"
+    shelter.weather(w, {home: members})
+    assert not roof.condition and not w.events[-1].audience
+    with pytest.raises(Invalid):
+        clock.begin(w, Task(actor=n, verb="repair", item="roof"))
+    shelter.upkeep(w)
+    assert n not in w.tasks
+    w.weather[p.town] = "frost"
+    shelter.exposure(w)
+    assert not p.clothing.sheltered and p.labor == 7
+    p.site = house.site
+    t = Task(actor=n, verb="repair", item="roof")
+    clock.begin(w, t)
+    clock.advance(w, t.due)
+    assert roof.condition and p.labor == 5
+    evidence = next(e for e in w.events if e.kind == "roof repair" and e.actor == n)
+    assert evidence.audience == [n]
+    w.check()
+
+
+def test_a_suspended_mending_job_requires_the_same_person_and_duty() -> None:
+    from living_world.simulation import activities
+
+    w = opening()
+    p = w.people[G]
+    p.labor = 2
+    accounts.transfer(w, p.town + " market", G, "cloth", 1)
+    w.people[CHILD].clothing.condition = 2
+    t = Task(actor=G, verb="repair", item="clothes", target=CHILD)
+    clock.begin(w, t)
+    clock.advance(w, H)
+    activities.stop(w, G, suspend=True)
+    w.people[CHILD].guardian = "Ewan"
+    with pytest.raises(Invalid):
+        activities.resume(w, G)
+    assert p.inventory["cloth"] == 1 and p.labor == 1
+    w.people[CHILD].guardian = G
+    activities.resume(w, G)
+    clock.advance(w, t.due)
+    assert not p.labor and w.people[CHILD].clothing.maker == G
+    w.check()

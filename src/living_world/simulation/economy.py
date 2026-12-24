@@ -197,7 +197,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             if resident.alive:
                 provision.decay(resident.inventory, 18, e.spoiled, w.day)
     by_town: dict[str, list[str]] = {town: [] for town in w.towns}
-    groups: dict[str, list[str]] = {}
+    groups: dict[str, list[str]] = {label: [] for label in e.homes}
     travelers = []
     for n in w.living():
         p = w.people[n]
@@ -222,7 +222,8 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     if not w.day % 7:
         exchange.pay_old_claims(w)
         for label, members in groups.items():
-            provision.house(w, label, e.homes[label], members)
+            if members:
+                provision.house(w, label, e.homes[label], members)
     for town, residents in by_town.items():
         m = e.markets[town]
         stock = e.stock[town + " market"]

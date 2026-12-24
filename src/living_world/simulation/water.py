@@ -1,6 +1,6 @@
 """Finite drinking supplies and field work compete at a shared source."""
 
-from ..domain.accounts import consume, free_water, increase, spring_water
+from ..domain.accounts import consume, free_cistern, free_water, increase, spring_water
 from ..domain.accounts import free_jar as free_jar
 from ..domain.accounts import room as room
 from ..domain.invariants import JAR as JAR
@@ -100,14 +100,37 @@ def collect(w: World, town: str, units: int, purpose: str = "drink") -> None:
                     break
 
 
+def stored(w: World, n: str) -> str:
+    if free_jar(w, n) > 0:
+        return n
+    if (home := inside(w, n)) and free_cistern(w, home) > 0:
+        return home
+    return ""
+
+
+def reserve_drink(w: World, t: Task, *, starting: bool = False) -> None:
+    source = stored(w, t.actor)
+    if (
+        t.units != 1
+        or t.item not in ("", "water")
+        or w.economy.drink_credit.get(t.actor)
+        or not source
+        or not starting
+        and source != t.proof
+    ):
+        raise Invalid("Collect a drink first or wait for the next day.")
+    t.proof = source
+
+
 def from_store(w: World, n: str) -> bool:
     e = w.economy
-    if free_jar(w, n) > 0:
-        e.jar[n] -= 1
-    elif e.cisterns and (label := inside(w, n)) and e.cisterns.get(label, 0) > 0:
-        e.cisterns[label] -= 1
-    else:
+    source = stored(w, n)
+    if not source:
         return False
+    if source == n:
+        e.jar[n] -= 1
+    else:
+        e.cisterns[source] -= 1
     e.consumed_water += 1
     return True
 
@@ -152,7 +175,7 @@ def water_options(w: World, n: str, charged: int = 0, *, supplier: str = "") -> 
     if not p.alive or p.away or n in w.travel:
         return []
     options = []
-    if not e.drink_credit.get(n) and (e.jar.get(n, 0) or e.cisterns.get(inside(w, n))):
+    if not e.drink_credit.get(n) and stored(w, n):
         options.append("drink")
     if not can_work(w, n):
         return options
@@ -186,8 +209,12 @@ def water_view(w: World, n: str) -> str:
     p = w.people[n]
     e = w.economy
     info = [f"Your jar holds {e.jar.get(n, 0)} of {JAR} drinks. Thirst {p.thirst}."]
+    if n == w.player and not w.manages_needs(n) and not e.drink_credit.get(n):
+        info.append(
+            "You choose when to drink. Use ‘drink’ with stored water, or authorize meals and water."
+        )
     if label := inside(w, n):
-        info.append(f"At {label} the household has {e.cisterns.get(label, 0)} of {PANTRY} stored.")
+        info.append(f"At {label} the household has {free_cistern(w, label)} of {PANTRY} available.")
     if n not in w.travel and not p.away:
         for kind in ("well", "cistern"):
             works = e.projects.get(p.town + " " + kind)
@@ -481,7 +508,15 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
     pending = {n for t in w.tasks.values() if t.verb == "fetch" for n in t.clients}
     for i, n in enumerate(queue[start:] + queue[:start]):
         p = w.people[n]
-        if n in pending or e.drink_credit.get(n) or n in w.travel or not p.alive or p.away:
+        if (
+            n in pending
+            or e.drink_credit.get(n)
+            or n in w.travel
+            or not p.alive
+            or p.away
+            or n in w.tasks
+            and w.tasks[n].verb == "drink"
+        ):
             continue
         if not w.manages_needs(n):
             e.water_limits[n] = "no collection order"
@@ -701,7 +736,7 @@ def permitted(w: World, n: str, name: str, household: bool, units: int, shared: 
     pending = {k for t in w.tasks.values() if t.verb == "fetch" for k in t.clients}
 
     def uncovered(adjusted: bool) -> int:
-        stores = e.cisterns.copy()
+        stores = {h: free_cistern(w, h) for h in e.cisterns}
         if adjusted and household:
             increase(stores, name, units)
         missing = 0
