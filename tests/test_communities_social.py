@@ -149,15 +149,30 @@ def test_joint_work_requires_actual_contributions_by_both() -> None:
     social.perform(w, p.name, "project", "gather", q.name, 1)
     social.perform(w, q.name, "accept", "", p.name, 1)
     wild = w.economy.land[p.town].resources["wild"].stock
-    assert social.perform(w, p.name, "contribute", "", q.name, 1)
+    from living_world.domain.state import H, Task
+    from living_world.simulation import clock
+
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "contribute", "", q.name, 1)
+    clock.begin(w, Task(actor=p.name, verb="contribute", target=q.name))
+    clock.advance(w, 2 * H)
+    store = w.society.offers[0].store
+    assert w.economy.stock[store]["food"] > 0
     assert w.society.projects == 0 and p.labor < 7
     assert w.economy.land[p.town].resources["wild"].stock < wild
     with pytest.raises(Invalid):
         social.perform(w, p.name, "contribute", "", q.name, 1)
-    assert social.perform(w, q.name, "contribute", "", p.name, 1)
+    clock.begin(w, Task(actor=q.name, verb="contribute", target=p.name))
+    clock.advance(w, 4 * H)
+    assert store not in w.economy.stock
     assert w.society.projects == w.society.kept == 1 and not w.society.offers
     assert p.bonds[q.name].respect > 0 and q.bonds[p.name].respect > 0
-    assert len(w.events[-1].causes) == 2
+    causes = next(e.causes for e in w.events if e.kind == "joint work")
+    assert {e.actor for e in w.events if e.kind == "contribution" and e.number in causes} == {
+        p.name,
+        q.name,
+    }
+    assert w.at == 4 * H
     with pytest.raises(Invalid):
         social.perform(w, p.name, "project", "invented", q.name, 1)
     w.check()
@@ -176,7 +191,10 @@ def test_terms_cannot_be_replaced_by_the_beneficiary() -> None:
         social.perform(w, q.name, "fulfill", "coins", p.name, 20)
     with pytest.raises(Invalid):
         social.perform(w, p.name, "contribute", "", q.name, 1)
-    social.perform(w, p.name, "fulfill", "food", q.name, 1)
+    with pytest.raises(Invalid):
+        social.perform(w, p.name, "fulfill", "food", q.name, 1)
+    assert p.coins == before and w.society.kept == 0
+    social.perform(w, p.name, "fulfill", "", q.name, 1)
     assert p.coins == before - 3
     assert w.society.kept == 1
     w.check()

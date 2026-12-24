@@ -161,6 +161,13 @@ class Offer(Record):
     accepted: int = 0
     due: int = 0
     contributions: dict[str, int] = {}
+    plot: str = ""
+    landlord: str = ""
+    beneficiary: str = ""
+    store: str = ""
+    goods: dict[str, dict[str, int]] = {}
+    delivered: int = 0
+    receipts: list[int] = []
     impediments: dict[str, int] = {}
     town: str = ""
 

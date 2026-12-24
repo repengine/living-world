@@ -72,6 +72,7 @@ class Field(Record):
     growth: int = 0
     tended: int = 0
     last_crop: int = -1
+    harvest_event: int = 0
     tended_day: int = -1
     rotation: int = -1
     previous: int = 0

@@ -548,3 +548,23 @@ gathering, reservation and recovery evidence. Phase 4 needs a targeted recheck
 after correction. Reopen perception and access in 5, opportunity and agency in
 6, and transfer of open-ended methods in 7. Keep later work provisional.
 E4 remains open. No historical outcome or earlier failed trial is rescored.
+
+### Preserved agreement work and repeated timing controls at 32a504e
+
+Read the revised governance and reviewed the 12 changed Python files and
+two new files from the interrupted branch. Archived those 14 paths together
+before restructuring and verified the archive byte-for-byte. Retain the
+partial delivery receipts, specific crop, shared inventory, lapse and estate
+changes as provisional. They give shared work a specific object. They do
+not establish independent agreement, valid reach or common execution.
+
+Fresh offline seed 42, both settlements, E2 format 13, disposable Ledger.
+All 36 social, physical and undertaking checks passed. Repeated the
+[review](consolidation-review.md) comparison through day 11 with resident
+entry a second before the relevant midnight. Giles read at decision 207
+with no elapsed time versus 900 seconds in play. Ewan paid at decision
+401 with no labor versus 60 seconds and an hour of labor. Iona taught
+at the same instant as apprenticeship 1793 versus an hour in play. Taking
+control changes the mentor decision. The three branches replayed. The
+study tool still called Giles's document unverified and Alys's experiment
+attempted. These are counterexamples. No acceptance change or longer run.

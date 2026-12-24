@@ -130,6 +130,10 @@ def check_kin(w: World) -> None:
         ):
             raise Invalid("Invalid dependent care history")
     pairs = set()
+    if {s for s in w.economy.stock if s.startswith("joint store ")} != {
+        o.store for o in w.society.offers if o.store
+    }:
+        raise Invalid("Joint store without a matching agreement.")
     for offer in w.society.offers:
         pair = frozenset((offer.actor, offer.target))
         if (
@@ -138,6 +142,15 @@ def check_kin(w: World) -> None:
             or pair in pairs
             or not 0 < offer.event <= w.serial
             or not 0 <= offer.accepted <= w.serial
+            or not 0 <= offer.delivered < offer.units
+            or bool(offer.delivered) != bool(offer.receipts)
+            or offer.receipts
+            and (
+                not offer.accepted
+                or offer.kind != "pledge"
+                or offer.receipts != sorted(set(offer.receipts))
+                or not all(offer.accepted < src <= w.serial for src in offer.receipts)
+            )
             or offer.town not in w.towns
             or offer.kind not in FAMILY | {"visit", "gather", "pledge", "project"}
             or any(not w.people[k].alive for k in pair)
@@ -148,6 +161,21 @@ def check_kin(w: World) -> None:
                     or offer.kind not in {"pledge", "project"}
                     or offer.accepted <= offer.event
                 )
+            )
+            or offer.plot
+            and (offer.plot not in w.economy.fields or offer.item != "till" or not offer.beneficiary)
+            or bool(offer.store) != bool(offer.accepted and offer.kind == "project" and not offer.plot)
+            or offer.store
+            and (
+                offer.store != f"joint store {offer.event}"
+                or offer.store not in w.economy.stock
+                or not offer.goods.keys() <= offer.contributions.keys()
+                or {
+                    k: sum(row.get(k, 0) for row in offer.goods.values())
+                    for row in offer.goods.values()
+                    for k in row
+                }
+                != {k: v for k, v in w.economy.stock[offer.store].items() if v}
             )
             or not (offer.contributions.keys() | offer.impediments.keys()) <= pair
             or any(

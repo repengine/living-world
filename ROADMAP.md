@@ -9,7 +9,7 @@ evidence and remaining gaps. Record results in the [engineering record](docs/acc
 **Current corrective review.** The [cross-system review](docs/acceptance/consolidation-review.md)
 reopens execution, physical reach, independent choice and transfer beyond
 named cases. Start at the first active phase. Keep subsequent useful work,
-including the interrupted agreement changes, separate from acceptance. Address
+including the preserved provisional agreement changes, separate from acceptance. Address
 the shared limitation before extending its callers. Recheck affected measurements
 as behavior changes. Do not restart historical audits or endurance studies.
 

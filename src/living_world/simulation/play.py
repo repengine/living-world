@@ -307,6 +307,8 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Commitments": [
             f"{a.actor} and {a.target} · {a.kind} {a.item} · "
+            + (f"{a.delivered} of {a.units} delivered · " if a.kind == "pledge" else "")
+            + (f"at {a.plot}, for {a.beneficiary} · " if a.plot else "")
             + (
                 f"agreed, finish before {timestamp((a.due + 1) * DAY)}"
                 if a.accepted
@@ -809,7 +811,12 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     )
     if mapped == "move" and item not in w.ways[p.town]:
         raise Invalid("Choose a known place.")
-    return Task(actor=n, verb=mapped, item=item, target=target, units=units)
+    task = Task(actor=n, verb=mapped, item=item, target=target, units=units)
+    if mapped in {"fulfill", "contribute"} and (bid := social.find(w, n, target)):
+        task.agreement = bid.accepted
+        if mapped == "fulfill" and count and not item:
+            task.item = bid.item
+    return task
 
 
 def start(w: World, t: Task, ask: Ask) -> None:

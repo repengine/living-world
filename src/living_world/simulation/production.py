@@ -546,7 +546,7 @@ def tend(
         field.last_crop = w.day
         field.sown = field.growth = field.tended = 0
         field.soil = max(25, field.soil - 12)
-        w.emit(
+        field.harvest_event = w.emit(
             n,
             "harvest",
             f"{n} brought in {handled} grain from {name}.",
@@ -575,6 +575,7 @@ def plan(
     requested: str = "",
     *,
     projected: dict[str, int] | None = None,
+    volunteer: bool = False,
 ) -> Batch | None:
     """Quote one feasible batch without spending stock, time, money or randomness."""
     e = w.economy
@@ -601,8 +602,12 @@ def plan(
     ):
         shared_tool = e.assets.get(workshop)
         stock = projected if projected is not None else e.stock[account]
-        if shared_tool and shared_tool.condition:
+        if shared_tool and shared_tool.condition and workshop not in e.occupied:
             equipped = True
+        elif volunteer:
+            equipped = False
+        elif workshop in e.occupied:
+            return None
         elif stock["parts"] >= 2 and stock["wood"] >= 2:
             equipped = True
             price = {"parts": 2, "wood": 2}

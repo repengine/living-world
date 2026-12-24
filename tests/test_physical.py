@@ -141,7 +141,9 @@ def test_direct_joint_and_ordered_gathering_share_execution(tmp_path: Path) -> N
         assert after.at == 2 * H + (60 if branch == "ordered" else 0)
         assert db.replay(branch) == rev
         p = after.people["Alys"]
-        result[branch] = (p.labor, p.inventory)
+        held = after.economy.stock[after.society.offers[0].store].get("food", 0)
+        assert bool(held) == (branch != "direct")
+        result[branch] = (p.labor, p.inventory | {"food": p.inventory["food"] + held})
         assert ("Alys" in after.society.offers[0].contributions) == (branch != "direct")
     assert result["direct"] == result["ordered"] == result["joint"]
 
@@ -226,7 +228,10 @@ def test_changed_agreement_and_personal_water_timing() -> None:
     social.perform(w, "Ruan", "accept", "", "Alys", 1)
     t = Task(actor="Alys", verb="contribute", target="Ruan")
     clock.begin(w, t)
+    from living_world.simulation.projects import settle
+
     old = w.society.offers.pop()
+    settle(w, old)
     social.perform(w, "Alys", "project", "gather", "Ruan", 1)
     social.perform(w, "Ruan", "accept", "", "Alys", 1)
     clock.advance(w, t.due)

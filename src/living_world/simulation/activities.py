@@ -186,15 +186,38 @@ def bind(w: World, t: Task, seconds: int) -> int:
             t.agreement = appeal.source
             if appeal.item == "water":
                 return H
+    if t.verb == "fulfill":
+        pledge = social.find(w, n, t.target)
+        if not pledge or not pledge.accepted or pledge.kind != "pledge" or pledge.actor != n:
+            t.obstacle = "There is no accepted pledge to settle."
+            return 60
+        if t.agreement and t.agreement != pledge.accepted:
+            t.obstacle = "That pledge no longer applies."
+            return 60
+        t.agreement = pledge.accepted
+        if not t.item:
+            t.units = pledge.units - pledge.delivered
+            t.item = pledge.item
+        return 300
     if t.verb == "contribute":
         offer = social.find(w, n, t.target)
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
             t.obstacle = "No outstanding joint work."
             return seconds
+        if t.agreement and t.agreement != offer.accepted:
+            t.obstacle = "That project expired."
+            return 60
         t.agreement = offer.accepted
-        if offer.item == "supper":
-            return H if n == offer.actor else 2 * H
-        skill = offer.item
+        from . import projects
+
+        try:
+            t.batch = projects.bind(w, t, offer)
+            reserve(w, t)
+        except Invalid as exc:
+            t.batch = None
+            t.obstacle = str(exc)
+            return 60
+        return t.batch.hours * H
     if t.verb == "work" and n == w.player:
         contract = next(
             (c for c in w.economy.contracts if c.worker == n and c.task == t.item and c.due == w.day),
@@ -255,7 +278,7 @@ def validate(w: World, t: Task) -> None:
             raise Invalid("Permission to repair this roof changed.")
     if t.town and t.town != w.people[t.actor].town:
         raise Invalid("The work was arranged elsewhere.")
-    if t.agreement and t.verb == "contribute":
+    if t.agreement and t.verb in {"contribute", "fulfill"}:
         offer = social.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:
             raise Invalid("The project terms no longer apply.")

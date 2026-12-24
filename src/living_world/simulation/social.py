@@ -10,7 +10,7 @@ from ..domain.knowledge import Concern, Evidence, learn, observed, withdraw
 from ..domain.resources import Batch
 from ..domain.ties import Offer, Report, bond, bounded, remember
 from ..mechanics import draw
-from . import kin
+from . import kin, projects
 
 if TYPE_CHECKING:
     from ..domain.state import World
@@ -305,6 +305,15 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
         if not p.inventory.get("grain"):
             raise Invalid("You need grain to offer a shared supper")
         terms = f"supper with one grain from {n}, one fuel and cooking by {k}, sharing the food"
+    plot = owner = beneficiary = ""
+    if kind == "project" and item == "till":
+        selected = projects.field(w, n, k)
+        if not selected:
+            raise Invalid("Choose a planted field open to both volunteers.")
+        plot, owner, beneficiary = selected
+        terms = f"successive unpaid days tending {plot} for {beneficiary}, {n} first"
+    elif kind == "project" and item != "supper":
+        terms = f"one {item} shift each, pooling and dividing the output equally"
     request = {
         "adopt": f"asked {k} for permission to adopt {item}",
         "partner": f"asked {k} to become partners",
@@ -332,6 +341,9 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
             event=event,
             expires=w.day + 4,
             town=p.town,
+            plot=plot,
+            landlord=owner,
+            beneficiary=beneficiary,
         )
     )
 
@@ -365,6 +377,8 @@ def _response(w: World, n: str, k: str, accept: bool) -> None:
         return
     if n != a.target:
         raise Invalid("Only the invited person can agree")
+    if accept and not projects.eligibility(w, a):
+        raise Invalid("The field is no longer available.")
     if accept and w.people[n].town != a.town:
         raise Invalid("This was proposed for a different settlement")
     if accept and a.kind in FAMILY and not kin.eligible(w, k, n, a.kind, a.item):
@@ -392,30 +406,45 @@ def _response(w: World, n: str, k: str, accept: bool) -> None:
         _meet(w, k, n, a.kind, event)
     else:
         a.due = w.day + 3
+        if a.kind == "project" and not a.plot:
+            a.store = f"joint store {a.event}"
+            w.economy.stock[a.store] = {}
         remember(w.people[k], w.at, event, "agreement", f"I owe {a.kind} {a.item} to {n}.", n)
         remember(w.people[n], w.at, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
 
 
-def _repay(w: World, n: str, k: str, item: str, units: int, source: int = 0) -> None:
+def _repay(
+    w: World,
+    n: str,
+    k: str,
+    item: str,
+    units: int,
+    source: int = 0,
+    *,
+    remaining: int = 0,
+    initial: int = 0,
+) -> int:
     from ..domain.accounts import transfer
 
     transfer(w, n, k, item, units)
-    text = f"{n} gave {k} {units} {item}."
+    text = f"{n} gave {k} {units} {item}." + (f" Still owed {remaining} {item}." if remaining else "")
     actor = bond(w.people[n], k)
     event = w.emit(
         n,
-        "pledge kept" if source else "aid",
+        "part delivery" if remaining else "pledge kept" if source else "aid",
         text,
         movement=w.assistance(n, k, item, units),
         audience=[n, k],
-        causes=[source, actor.last],
+        causes=[source, initial, actor.last],
         changes={item: units},
     )
-    actor.obligation = max(0, actor.obligation - 1)
-    react(w, k, n, "kept" if source else "aid", event)
+    if not remaining:
+        actor.obligation = max(0, actor.obligation - 1)
+        react(w, k, n, "kept" if source else "aid", event)
     remember(w.people[n], w.at, event, "gift", text, k)
-    if source:
+    if source and not remaining:
         w.society.kept += 1
+    return event
 
 
 def _meet(w: World, n: str, k: str, kind: str, source: int) -> None:
@@ -460,55 +489,35 @@ def _needs_partner(w: World, n: str) -> bool:
     )
 
 
-def _supper(w: World, n: str, a: Offer) -> str:
-    """One grain plus one fuel. Commit supplies only when both contributions are possible."""
-    from ..domain.accounts import transfer
-    from .production import can_work, produce
-
-    donor, cook = a.actor, a.target
-    if not w.people[donor].inventory.get("grain"):
-        raise Invalid("The agreed grain is no longer available")
-    if n == donor:
-        w.people[n].labor -= 1
-        return f"{n} prepared the table and offered a grain ration for the pot."
-    if donor not in a.contributions:
-        raise Invalid("Wait for the grain first")
-    q = w.people[cook]
-    if not q.inventory.get("fuel") or not can_work(w, n) or q.labor < 2:
-        raise Invalid("Cooking needs fuel and two hours")
-    # A transient work account keeps the recipe from using anyone's other goods.
-    pot = "shared supper"
-    w.economy.stock[pot] = {}
-    transfer(w, donor, pot, "grain", 1)
-    transfer(w, cook, pot, "fuel", 1)
-    if not produce(w, cook, "hearth", pot):
-        transfer(w, pot, donor, "grain", 1)
-        transfer(w, pot, cook, "fuel", 1)
-        del w.economy.stock[pot]
-        raise Invalid("No supper could be made")
-    portions = w.economy.stock[pot]["food"]
-    transfer(w, pot, donor, "food", 1)
-    transfer(w, pot, cook, "food", portions - 1)
-    del w.economy.stock[pot]
-    return f"{cook} used one fuel and {donor}'s grain. {donor} got one portion and {cook} got {portions - 1}."
-
-
-def _contribute(w: World, n: str, k: str, verb: str, batch: Batch | None, charged: int) -> None:
-    from . import economy
+def _contribute(
+    w: World, n: str, k: str, verb: str, batch: Batch | None, charged: int, item: str, units: int
+) -> None:
 
     a = find(w, n, k)
     if not a or not a.accepted or w.day > a.due or n in a.contributions or a.town != w.people[n].town:
         raise Invalid("No outstanding joint work")
     if a.kind == "pledge" and verb == "fulfill" and a.actor == n:
-        _repay(w, n, k, a.item, a.units, a.accepted)
+        amount = units if item else a.units - a.delivered
+        if item and item != a.item or amount <= 0 or amount + a.delivered > a.units:
+            raise Invalid("Deliver only what remains of the agreed item.")
+        remaining = a.units - a.delivered - amount
+        src = _repay(
+            w,
+            n,
+            k,
+            a.item,
+            amount,
+            a.accepted,
+            remaining=remaining,
+            initial=a.receipts[-1] if a.receipts else 0,
+        )
+        a.delivered += amount
+        a.receipts.append(src)
+        if remaining:
+            return
     elif a.kind == "project" and verb == "contribute":
         before = w.serial
-        if a.item == "supper":
-            text = _supper(w, n, a)
-        else:
-            if not economy.perform(w, n, "work", a.item, "", 1, batch=batch, charged=charged):
-                raise Invalid("No such productive task")
-            text = f"{n} did {a.item} work on the shared project."
+        text = projects.contribute(w, a, batch, charged, n)
         a.contributions[n] = w.emit(
             n,
             "contribution",
@@ -517,11 +526,20 @@ def _contribute(w: World, n: str, k: str, verb: str, batch: Batch | None, charge
             causes=[a.accepted, *a.contributions.values(), *range(before + 1, w.serial + 1)],
         )
         if k not in a.contributions:
+            if a.item == "supper" and n == a.actor:
+                _dispatch(w, a, k)
             return
+        output = projects.settle(w, a, success=True)
+        details = (" at " + a.plot if a.plot else "") + (
+            ". They divided " + ", ".join(f"{qty} {item}" for item, qty in output.items())
+            if output
+            else ""
+        )
         event = w.emit(
             n,
             "joint work",
-            f"{k} and {n} finished their {a.item} project.",
+            f"{k} and {n} finished their {a.item} project{details}.",
+            changes=output,
             audience=[n, k],
             causes=list(a.contributions.values()),
         )
@@ -626,7 +644,7 @@ def perform(
         elif verb == "aid":
             _repay(w, n, target, item or "food", units)
         elif verb in {"fulfill", "contribute"}:
-            _contribute(w, n, target, verb, batch, charged)
+            _contribute(w, n, target, verb, batch, charged, item, units)
         elif verb in {"accept", "decline"}:
             _response(w, n, target, verb == "accept")
         else:
@@ -701,6 +719,8 @@ def _willing(w: World, a: Offer) -> bool:
     if a.kind == "pledge":
         return True
     if a.kind == "project":
+        if not projects.eligibility(w, a):
+            return False
         return (
             p.skills.get(a.item, 0) > 0
             or p.traits.get("curiosity", 50) > 50
@@ -725,8 +745,23 @@ def _outstanding(w: World) -> None:
             elif k != w.player and _ready(w, k) and kin.near(w, n, k) and n not in w.civic.imprisoned:
                 perform(w, k, "accept" if _willing(w, a) else "decline", "", n, 1)
             continue
+        if a.plot and not projects.eligibility(w, a):
+            field = w.economy.fields.get(a.plot)
+            harvested = field.harvest_event if field and field.harvest_event > a.accepted else 0
+            w.society.offers.remove(a)
+            w.emit(
+                n,
+                "project displaced",
+                f"The crop on {a.plot} has already been harvested. The remaining fieldwork is cancelled."
+                if harvested
+                else f"The rights or season at {a.plot} changed before the work finished.",
+                audience=[n, k],
+                causes=[a.accepted, *a.contributions.values(), harvested],
+            )
+            continue
         participants = [n, k] if a.kind == "project" else [n]
         if w.day > a.due:
+            projects.settle(w, a)
             w.society.broken += 1
             w.society.offers.remove(a)
             event = w.emit(
@@ -734,13 +769,16 @@ def _outstanding(w: World) -> None:
                 "broken commitment",
                 f"The {a.kind} between {n} and {k} went unfulfilled.",
                 audience=[n, k],
-                causes=[a.accepted, *a.contributions.values(), *a.impediments.values()],
+                causes=[a.accepted, *a.contributions.values(), *a.impediments.values(), *a.receipts],
                 urgent=True,
             )
             for person in participants:
                 if a.kind == "project":
                     w.people[person].retry_work[a.item] = w.day + 30
-                if person not in a.contributions:
+                # A dependent turn that never opened cannot be a refusal.
+                if person not in a.contributions and not (
+                    person == k and (a.plot or a.item == "supper") and n not in a.contributions
+                ):
                     react(
                         w,
                         k if person == n else n,
@@ -750,38 +788,44 @@ def _outstanding(w: World) -> None:
                     )
             continue
         for person in participants:
-            if (
-                person == w.player
-                or not _ready(w, person)
-                or person in a.contributions
-                or not kin.near(w, n, k)
-            ):
-                continue
-            recipient = k if person == n else n
-            if (b := w.people[person].bonds.get(recipient)) and b.resentment > 35:
-                continue
-            try:
-                from ..domain.state import Task
-                from .clock import begin
+            _dispatch(w, a, person)
 
-                begin(
-                    w,
-                    Task(
-                        actor=person,
-                        verb="contribute" if a.kind == "project" else "fulfill",
-                        target=recipient,
-                        cause=a.accepted,
-                    ),
-                )
-            except Invalid as exc:
-                if person not in a.impediments:
-                    a.impediments[person] = w.emit(
-                        person,
-                        "impediment",
-                        f"{person} tried to keep their {a.kind}. {exc}",
-                        audience=[n, k],
-                        causes=[a.accepted],
-                    )
+
+def _dispatch(w: World, a: Offer, person: str) -> None:
+    n, k = a.actor, a.target
+    if (
+        person == w.player
+        or not _ready(w, person)
+        or not projects.ready(w, a, person)
+        or person in a.contributions
+        or not kin.near(w, n, k)
+    ):
+        return
+    recipient = k if person == n else n
+    if (b := w.people[person].bonds.get(recipient)) and b.resentment > 35:
+        return
+    try:
+        from ..domain.state import Task
+        from .clock import begin
+
+        begin(
+            w,
+            Task(
+                actor=person,
+                verb="contribute" if a.kind == "project" else "fulfill",
+                target=recipient,
+                cause=a.accepted,
+            ),
+        )
+    except Invalid as exc:
+        if person not in a.impediments:
+            a.impediments[person] = w.emit(
+                person,
+                "impediment",
+                f"{person} tried to keep their {a.kind}. {exc}",
+                audience=[n, k],
+                causes=[a.accepted],
+            )
 
 
 def _initiative(w: World, n: str, circle: list[str]) -> None:
@@ -935,16 +979,13 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             except Invalid:
                 continue
             return
-    from .production import plot_for
-
     if (
         p.age >= ADULT
         and p.skills.get("till", 0)
         and p.labor >= 2
         and p.retry_work.get("till", 0) <= w.day
         and w.season in {"summer", "autumn"}
-        and (available_plot := plot_for(w, n))
-        and available_plot[1].sown
+        and projects.field(w, n, k)
     ):
         perform(w, n, "project", "till", k, 1)
     elif (

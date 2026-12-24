@@ -1,0 +1,131 @@
+"""Work belongs to a particular agreement even when a similar activity is available."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import Invalid
+from living_world.domain.state import DAY, Command, H, Task, World
+from living_world.settings.coast import opening
+from living_world.simulation import clock, kin, play, projects, social
+from living_world.simulation.decisions import disabled
+
+
+def fieldwork() -> World:
+    w = opening()
+    w.at = 94 * DAY
+    f = w.economy.fields["Willa plot"]
+    f.sown = 2
+    f.rotation = 0
+    social.perform(w, "Jori", "project", "till", "Willa", 1)
+    social.perform(w, "Willa", "accept", "", "Jori", 1)
+    return w
+
+
+def test_a_landless_guard_and_owner_work_an_identified_crop_on_distinct_days() -> None:
+    w = fieldwork()
+    bid = w.society.offers[0]
+    f = w.economy.fields[bid.plot]
+    assert bid.beneficiary == "Willa" and not projects.ready(w, bid, "Willa")
+    clock.begin(w, Task(actor="Jori", verb="contribute", target="Willa"))
+    b = w.tasks["Jori"].batch
+    assert b and b.account == "Willa" and b.plot == "Willa plot" and not b.payer
+    clock.advance(w, w.at + 2 * H)
+    assert f.tended == 1 and f.growth and not projects.ready(w, bid, "Willa")
+    before = f.growth
+    clock.advance(w, 95 * DAY + 3 * H)
+    assert f.tended == 2 and f.growth > before
+    complete = next(e for e in w.events if e.kind == "joint work")
+    shifts = [
+        e
+        for e in w.events
+        if e.kind == "work" and e.actor in ("Jori", "Willa") and e.beneficiary == "Willa"
+    ]
+    assert {e.actor for e in shifts} == {"Willa", "Jori"}
+    assert "Willa plot" in complete.text and all(e.skill == "till" for e in shifts)
+    w.check()
+
+
+def test_ownership_cannot_change_during_the_job() -> None:
+    w = fieldwork()
+    t = Task(actor="Jori", verb="contribute", target="Willa")
+    clock.begin(w, t)
+    f = w.economy.fields["Willa plot"]
+    f.owner = "Giles"
+    clock.advance(w, t.due)
+    a = w.society.offers[0]
+    assert not f.tended and not a.contributions and a.impediments["Jori"]
+    assert not w.counters.get("joint work")
+    w.check()
+
+
+def test_a_pledge_can_be_paid_in_parts_but_only_on_its_own_terms(tmp_path: Path) -> None:
+    w = opening()
+    social.perform(w, "Alys", "pledge", "coins", "Hale", 3)
+    social.perform(w, "Hale", "accept", "", "Alys", 1)
+    db = Ledger(tmp_path)
+    initial = w.people["Hale"].coins
+    db.start("a", w)
+    db.enter("a", "pay", actor="Alys")
+    for text in ("fulfill 1 food Hale", "fulfill 4 coins Hale"):
+        _, other = db.run("pay", Command(kind="action", text=text))
+        assert other.people["Hale"].coins == initial and not other.society.kept
+    _, p = db.run("pay", Command(kind="action", text="fulfill 1 coins Hale"))
+    assert p.people["Hale"].coins == initial + 1 and not p.society.kept
+    a = p.society.offers[0]
+    assert a.delivered == 1 and "1 of 3" in play.notebook(p)["Commitments"][0]
+    assert not p.people["Hale"].bonds.get("Alys")
+    rev, p = db.run("pay", Command(kind="action", text="fulfill Hale"))
+    assert p.people["Hale"].coins == initial + 3 and p.society.kept == 1
+    final = next(e for e in db.history("pay") if e.kind == "pledge kept")
+    assert final.movement and final.movement.amount == 2 and a.receipts[0] in final.causes
+    assert not p.society.offers and Ledger(tmp_path).replay("pay") == rev
+
+
+def test_unfinished_output_is_returned_before_the_estate_is_distributed() -> None:
+    w = opening()
+    social.perform(w, "Alys", "project", "gather", "Ruan", 1)
+    social.perform(w, "Ruan", "accept", "", "Alys", 1)
+    play.enter(w, "Alys", "")
+    play.step(w, Command(kind="action", text="contribute Ruan"), disabled)
+    store = w.society.offers[0].store
+    stock = w.economy.stock[store]["food"]
+    assert stock and not w.society.kept
+    invalid = w.model_copy(deep=True)
+    invalid.society.offers[0].goods.clear()
+    with pytest.raises(Invalid):
+        invalid.check()
+    before = w.people["Alys"].inventory["food"]
+    w.people["Ruan"].will = "Hale"
+    kin.death(w, "Ruan", "illness")
+    assert store not in w.economy.stock and w.people["Alys"].inventory["food"] == before + stock
+    assert not w.society.kept
+    w.check()
+
+
+def test_a_real_intervening_harvest_cancels_work_without_a_betrayal() -> None:
+    w = fieldwork()
+    w.at = 182 * DAY
+    bid = w.society.offers[0]
+    bid.due = w.day + 3
+    w.economy.cultivate["Willa"] = True
+    from living_world.simulation import production
+
+    b = production.plan(w, "Giles", "till", "Alderwick market", bid.plot)
+    assert b
+    from living_world.simulation import livelihoods
+
+    # The third party works with an actual public authorization.
+    w.economy.hiring["Alderwick market"].expires = w.day + 1
+    assert livelihoods.offer(w, b)
+    livelihoods.accept(w, b)
+    clock.begin(w, Task(actor="Giles", verb="work", item="till", batch=b, routine=True))
+    clock.advance(w, w.at + b.hours * H)
+    crop = w.economy.fields[bid.plot]
+    assert crop.harvest_event and not crop.sown
+    social.daily(w)
+    cancellation = next(e for e in w.events if e.kind == "project displaced")
+    assert crop.harvest_event in cancellation.causes and not w.society.broken
+    assert not w.people["Jori"].concerns and not w.people["Willa"].concerns
+    w.check()
