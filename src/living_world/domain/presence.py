@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from . import Invalid
 from .calendar import H
 
 ADULT = 18
@@ -42,6 +43,11 @@ def can_answer(w: World, a: Appeal, n: str) -> bool:
         and n not in w.civic.imprisoned
         and can_address(w, n, a.person)
     )
+
+
+def check_pair(w: World, n: str, k: str) -> None:
+    if not can_address(w, n, k):
+        raise Invalid("The other person is unavailable here.")
 
 
 def free_listener(w: World, n: str, k: str) -> bool:

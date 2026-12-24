@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
+from ..domain.presence import check_pair
 from ..domain.recovery import Rest
 from ..domain.resources import Batch
 from ..domain.state import H, Task, World
 from . import (
     attendance,
     carriage,
+    conversation,
     dining,
     errands,
     geography,
@@ -209,11 +211,7 @@ def _terms(w: World, t: Task) -> int:
 
         return trip(w, t, starting=True)
     if t.verb == "speak":
-        if not t.words.strip():
-            raise Invalid("Choose what to say.")
-        social.check_pair(w, n, t.target)
-        t.involve(t.target, working=False)
-        return 8 + len(t.words.split()) // 2
+        return conversation.bind(w, t)
     if t.verb == "contest":
         from .kin import can_contest
 
@@ -248,7 +246,7 @@ def _terms(w: World, t: Task) -> int:
             return attendance.HANDOFF
     if t.verb in geography.ADDRESSED:
         # Addressing someone does not obtain their time or imply assent.
-        social.check_pair(w, n, t.target)
+        check_pair(w, n, t.target)
         if t.verb == "ask about harm":
             t.effort = 1
     if t.verb in {"buy", "sell"}:
@@ -360,7 +358,7 @@ def _terms(w: World, t: Task) -> int:
         if pledge.item != t.item or t.units > pledge.units - pledge.delivered:
             t.obstacle = "Deliver only what remains of the agreed item."
             return 0
-        social.check_pair(w, n, t.target)
+        check_pair(w, n, t.target)
         t.holds = {n: {t.item: t.units}}
         t.receive(t.target, "obligation")
         return attendance.HANDOFF
@@ -415,6 +413,8 @@ def validate(w: World, t: Task) -> None:
 
     procedure(w, t)
     journal.validate(w, t)
+    if t.verb == "speak":
+        conversation.check(w, t)
     if t.verb in carriage.HANDLING:
         carriage.validate(w, t)
     from . import staffing
@@ -509,7 +509,7 @@ def validate(w: World, t: Task) -> None:
     if t.town and t.town != w.people[t.actor].town:
         raise Invalid("The work was arranged elsewhere.")
     if t.verb in geography.ADDRESSED or t.verb == "fulfill":
-        social.check_pair(w, t.actor, t.target)
+        check_pair(w, t.actor, t.target)
     if t.agreement and t.verb in {"contribute", "fulfill"}:
         offer = relationships.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:

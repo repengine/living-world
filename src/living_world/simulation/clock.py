@@ -19,6 +19,7 @@ from . import (
     commerce,
     conflict,
     contributions,
+    conversation,
     correspondence,
     dependents,
     dining,
@@ -153,7 +154,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         water.fetch(w, t)
         return None
     if t.verb == "speak":
-        social.speak(w, t, ask)
+        conversation.speak(w, t, ask)
         return None
     if t.verb == "repair road" or t.commission:
         from .publicworks import complete
@@ -532,7 +533,9 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         w.cause = prior
     if completed and t.verb in {"answer", "carry"}:
         drinking.received(w, t, submit=begin)
-    if completed and t.verb == "speak":
+    if completed and t.verb == "consult":
+        conversation.disclose(w, t, ask, submit=begin)
+    if completed and t.verb == "speak" and not t.address_only:
         journal.reconsider(w, t, ask, submit=begin)
     if completed and t.verb == "teach":
         from .instruction import reconsider

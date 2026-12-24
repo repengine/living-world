@@ -195,6 +195,7 @@ class Recollection(Record):
     reply: int = 0
     entry: int = 0
     checked: int = 0
+    corrected: int = 0
 
     def date(self) -> str:
         if self.uncertain and not self.association:
@@ -243,6 +244,20 @@ class Recollection(Record):
                 )
             ):
                 raise Invalid("A correction needs a completed check of the original entry.")
+        if self.corrected:
+            words = w.current_event(self.corrected)
+            if (
+                not 0 < self.checked < self.corrected <= w.serial
+                or words
+                and (
+                    words.kind != "speech"
+                    or words.actor != n
+                    or words.counterparty != other
+                    or other not in words.audience
+                    or self.correction() not in words.text
+                )
+            ):
+                raise Invalid("A correction must actually reach the original listener.")
         response = w.current_event(self.reply)
         if (
             not m.shared

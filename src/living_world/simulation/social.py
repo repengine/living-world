@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
-from ..domain.perception import Signal
-from ..domain.presence import at_service, can_address, free_listener, together
+from ..domain.presence import at_service, check_pair, free_listener, together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
 from ..domain.ties import Offer, bounded, remember
@@ -19,45 +18,6 @@ from .relationships import find, react
 
 if TYPE_CHECKING:
     from ..domain.state import World
-    from .decisions import Ask
-
-
-def check_pair(w: World, n: str, k: str) -> None:
-    if not can_address(w, n, k):
-        raise Invalid("The other person is unavailable here.")
-
-
-def speak(w: World, t: Task, ask: Ask) -> None:
-    """Words belong to the speaker. A listener may decline. Attendance proves contact alone."""
-    from .decisions import reminisce, speech
-
-    n, k = t.actor, t.target
-    check_pair(w, n, k)
-    if t.participants != [k] or not t.words or k == w.player:
-        raise Invalid("An exchange needs two available people and their own words.")
-    event = w.emit(
-        n,
-        "speech",
-        f"{n} says to {k}, “{t.words}”",
-        audience=[k, n],
-        counterparty=k,
-        signal=Signal(f"{n} spoke to {k}.", t.words, t.volume),
-    )
-    memory = reminisce(w, k, n, t.words)
-    answer = speech(
-        w, k, n, t.words, ask, observed=t.observed_reply, memory=memory.account() if memory else ""
-    )
-    reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
-    previous = w.people[k].recollections.get(n)
-    if (
-        memory
-        and answer == memory.account()
-        and not (previous and previous.checked and previous.episode.event == memory.episode.event)
-    ):
-        memory.reply = reply
-        w.people[k].recollections[n] = memory
-    react(w, k, n, "conversation", event)
-    react(w, n, k, "conversation", reply)
 
 
 def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:

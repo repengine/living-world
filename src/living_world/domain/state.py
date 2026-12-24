@@ -410,6 +410,7 @@ class Task(Record):
     words: str = Field(default="", max_length=3000)
     volume: perception.Volume = "private"
     observed_reply: bool = False
+    address_only: bool = False
     target: str = ""
     item: str = ""
     units: int = 1
@@ -863,7 +864,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 138
+    version: int = 139
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

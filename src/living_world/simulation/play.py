@@ -30,6 +30,7 @@ from . import (
     attendance,
     bargains,
     clock,
+    conversation,
     correspondence,
     custody,
     delivery_orders,
@@ -858,7 +859,11 @@ def _action_parts(w: World, text: str, listener: str) -> list[str]:
     """Delimit successive activities only outside a person's own written words."""
     trip = TRAVEL_FOR.fullmatch(text)
     body = trip[1].strip() if trip else text
-    if PERSONAL_NOTE.fullmatch(body) or correspondence.parse_letter(w, body, listener):
+    if (
+        conversation.MESSAGE.fullmatch(body)
+        or PERSONAL_NOTE.fullmatch(body)
+        or correspondence.parse_letter(w, body, listener)
+    ):
         return [text]
     parts = re.split(r"\s+(?:and )?then\s+", text, flags=re.I)
     if len(parts) > 3:
@@ -878,6 +883,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
             raise Invalid("Choose the intended activity.")
         job.travel_to = True
         return job
+    if words := conversation.parse(w, text, listener):
+        return words
     if message := correspondence.parse_letter(w, text, listener):
         return message
     if copy := re.fullmatch(r"copy last encounter with (.+?)\.?", text.strip(), re.I):
