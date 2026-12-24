@@ -1,5 +1,8 @@
 # The regional laboratory
 
+> **Historical reference.** Earlier runtime only. See [current design](../DESIGN.md)
+> and [engineering rules](../AGENTS.md) for consolidation. Prior trial authority is closed.
+
 Greyhaven and Alderwick share one clock. The experiment asks whether people can have quiet, consequential lives while the player is absent. Each of the sixty people has a private perspective, history, affiliations, daily habits, material situation and review schedule. Organizations do not receive model calls. This is an experimental CLI and private inspector. It is separate from the campaign UI and the version 1 society journal.
 
 ## Inspect or reproduce

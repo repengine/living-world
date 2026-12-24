@@ -1,5 +1,8 @@
 # Greyhaven and Alderwick
 
+> **Historical reference.** Earlier runtime only. See [current design](../DESIGN.md)
+> and [engineering rules](../AGENTS.md) for consolidation. Prior trial authority is closed.
+
 The third regional experiment starts with sixty people in nineteen homes. Each adult has a trade, a pension or a role at home. Younger people have school, work or chores. The opening describes past ties and obligations. It contains no invented simulation log. The first live day is the beginning of the proposed month. See the [measured results](acceptance/living-day1.md).
 
 ## Running the lab

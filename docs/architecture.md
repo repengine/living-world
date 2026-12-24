@@ -1,22 +1,68 @@
-# One turn
+# One world, from decision to consequence
 
-A command belongs to one timeline and one expected revision. Interpret it against what the protagonist can know. Resolve elapsed time, physical effects and witnesses before writing a scene. Persist private evidence alongside the new world, then serve only the observer's view. Save points address immutable revisions. Forking copies a snapshot and retains a parent pointer.
+[Design](../DESIGN.md) defines the target. This map describes the consolidation
+runtime and known gaps at the [execution review](acceptance/consolidation-review.md).
+Keep it current as ownership changes. Paths below are under `src/living_world/`.
 
-A long operation may issue many independent decisions. Keep answers indexed by operation, role and input. Freeze a simultaneous decision round before applying its intents. Preserve unfinished work after a provider interruption. Reject stale writers at publication. A replay can use recorded decisions and rules without a network. Read the system notes for the individual boundaries.
+## Entry and history
 
-The main server and research CLI enter through application.journal.Ledger.
-A story is visible to the main browser only if the same transaction listed
-it in the campaign library. A separately selected study uses a session
-limited to that line and its new children. The inspector runs on a separate
-server. A branch has a local revision sequence and points at one immutable
-parent revision. A historical date inside a frame adds a verified prefix
-to the child before entry. The prefix consumes only the recorded replies it
-needs. A failed entry commits neither the story nor the prefix.
+- `make play` starts [browser.server](../src/living_world/browser/server.py).
+  The [player interface](../src/living_world/browser/__init__.py) and
+  [research CLI](../src/living_world/research/__main__.py) both use the
+  [Ledger](../src/living_world/application/journal.py). The main browser lists
+  stories published with a [library](../src/living_world/application/library.py)
+  entry in the same transaction. A research session selects one line and its
+  new children. Its private inspector runs separately.
+- Each branch has a local revision sequence and an immutable parent revision.
+  For a date inside a frame, reconstruct a verified prefix using just the
+  recorded replies required. Publish entry and prefix atomically. Check the
+  viewpoint at entry. Bookmarks are separate from world state.
+- Commands address a line and expected revision. Pending work holds accepted
+  replies bound to the operation and exact input. Guard retries and publication
+  against stale or conflicting writes. The final receipt and checkpoint commit
+  together. Recover elapsed work and costs. Reconstruct recorded decisions
+  without a provider. Replaying a branch checks reproducibility.
+- [Coast](../src/living_world/settings/coast.py) builds the initial world.
+  [World](../src/living_world/domain/state.py) holds people, accounts, material
+  state, knowledge, ties, commitments, time and work. The roll assigns permanent
+  numbers at birth or arrival. Some lookups still use immutable account names.
+  Keep persistent identities separate from names shown to people and models.
+  Check conservation and referential integrity in the domain.
 
-The population roll assigns a permanent number at birth or arrival.
-Personal account names are immutable and cannot shadow public accounts.
-Actors, offers and material movements are scoped to one history. A sibling
-branch can develop differently after a shared prefix. Requests are bound
-to line, revision, key and exact input. The receipt becomes final in the
-same transaction as the accepted checkpoint. Bookmarks remain independent
-of simulation state.
+## Follow the actual routes
+
+| Entry | Current path | Question for review |
+| --- | --- | --- |
+| Player and interpreted attempts | Ledger.run → [play](../src/living_world/simulation/play.py) prepare and step → command, parse and start | Which actions use a task, which resolve immediately, and who validated the participants and location? |
+| Timed work and standing orders | [clock](../src/living_world/simulation/clock.py) begin or _start_order → [activities](../src/living_world/simulation/activities.py) bind and join → advance and _execute → validation and delivery | Compare occupied time, effort, displaced work, reservations, interruption, resumption, release and failed execution for everyone affected. |
+| Autonomous choices | clock._day → [ambitions](../src/living_world/simulation/ambitions.py) assess and [plans](../src/living_world/simulation/plans.py) review and implement | What can the actor actually discover, choose and schedule? Direct inspection and debt repayment can bypass timed work. |
+| Household and institutional routines | clock._day → economy, [kin](../src/living_world/simulation/kin.py), social, appeals and politics | Trace delegated decisions, defaults, duties and work. Check kin._apprentice and [exchange.defaults](../src/living_world/simulation/exchange.py) for direct effects. |
+| Observation and interaction | play.nearby, kin.near, [ways](../src/living_world/simulation/ways.py), correspondence, [knowledge](../src/living_world/domain/knowledge.py) and reflection | Town and site checks differ. Verify sight, hearing, physical transfer, messages, delayed knowledge, memory and subsequent reconsideration separately. |
+| Production and methods | [production](../src/living_world/simulation/production.py), [making](../src/living_world/simulation/making.py) and [method records](../src/living_world/domain/making.py) | Can an unfamiliar undertaking use the same access, resources, skills, risks and ownership as existing work? What changes for other people after delivery? |
+
+This is a starting map for phase 3. Include direct mutations, early exits,
+failures, cancellations and autonomous work outside the command path in the
+inventory. Distinguish elapsed time from labor, and a person's activity from
+a passive change such as weather or an already authorized accounting entry.
+Explain why any instantaneous operation needs no further participant effort.
+
+## Ownership during consolidation
+
+Keep transports and research outside the rules. The application coordinates
+history. Domain records express identity, authority and invariants. Simulation
+rules decide what can happen. Infrastructure supplies storage and inference.
+Settings supply facts, institutions, resources and methods. Earlier campaign
+and `societies/` implementations remain sources of behavior and regression
+cases during transfer. Keep them out of the shared core.
+
+Use one authoritative operation for equivalent attempts. A proposal can come
+from a person, a policy, a model or a valid standing instruction. Preserve
+the decision and its evidence separately from performance. Recheck authority,
+consent, presence, time, resources and capacity against current circumstances.
+Account for every participant and resolve uncertainty once. Publish actual
+effects, observations and retained progress. Let subsequent choices depend on
+what each person learned. Keep research attribution downstream of those facts.
+
+When two paths disagree, locate the missing representation or shared rule.
+Remove competing implementations as callers move. Demonstrate transfer beyond
+the motivating example and record residual gaps in the [register](capabilities.md).

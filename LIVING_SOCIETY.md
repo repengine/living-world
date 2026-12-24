@@ -1,5 +1,9 @@
 # C-series · Living society
 
+> **Historical reference.** This checklist describes an earlier build. Its active
+> phase, operating instructions and budgets are superseded. Use [the design](DESIGN.md)
+> and [current roadmap](ROADMAP.md) for consolidation and the open E4 requirements.
+
 One region, sixty independent lives. A quiet outcome is legitimate.
 See the [laboratory guide](docs/living.md) and [offline results](docs/acceptance/living-offline.md).
 

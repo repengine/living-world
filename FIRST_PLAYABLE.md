@@ -1,10 +1,14 @@
 # The Living World — delivery plan
 
+> **Historical reference.** This checklist describes an earlier build. Its active
+> phase, operating instructions and budgets are superseded. Use [the design](DESIGN.md)
+> and [current roadmap](ROADMAP.md) for consolidation and the open E4 requirements.
+
 Each phase depends on its predecessor. A checked phase requires the test and play evidence below. Development may explore later features before their formal acceptance.
 
 All 21 phases have passed the first playable release criteria. Live Claude Code testing remains TBD at the owner's request. See [verification results](docs/acceptance/results.md) for the exact live roles, scripted campaigns, observations and limitations, and [release trials](docs/acceptance/campaigns.md) to repeat the checks.
 
-The current research priority is [Communities under pressure](ADAPTATION.md).
+The later Communities experiment investigated [Communities under pressure](ADAPTATION.md).
 The [engineering audit](docs/acceptance/community-engineering-audit.md)
 traced missed choices to the underlying rules and revised availability,
 work, trade and consent. The [adaptation results](docs/acceptance/adaptation.md)

@@ -1,6 +1,6 @@
 # Making a living in the two settlements
 
-The communities experiment starts from named households, usable equipment, cultivated land and existing winter stores. For the first spring, last year's grain is already in storage. Every later crop must be planted, tended and harvested. A poor crop can leave a household hungry months after the work that failed.
+The coast setting starts from named households, usable equipment, cultivated land and existing winter stores. For the first spring, last year's grain is already in storage. Every later crop must be planted, tended and harvested. A poor crop can leave a household hungry months after the work that failed.
 
 ## Try it in play
 
@@ -27,7 +27,7 @@ Choose an adult with time, supplies and a suitable local partner where needed. A
 
 **Shelter.** In edition E2 a storm costs an occupied roof one point of condition. Residents present in town see loose shingles at four points and get an urgent warning when the roof starts leaking. Only subsequent rain or storms damage stored meals and reduce available labor. A willing adult may buy timber and undertake repairs if enough money remains for other needs. An earlier patch can prevent the loss. Skill and material affect the repair's life. Edition E1 retains the earlier behavior.
 
-**Skills and equipment.** One work context supplies learning credit at most twice. Further progress needs difficult or different feedback, with a ceiling influenced by aptitude. Instruction costs both parties time and cannot raise the learner above the teacher. A trial consumes a sample even on failure. A repeatable improvement can raise effective skill and pass to a proficient pupil. Methods are defined for particular operations. The experiment does not simulate arbitrary inventions.
+**Skills and equipment.** One work context supplies learning credit at most twice. Further progress needs difficult or different feedback, with a ceiling influenced by aptitude. Instruction can charge both parties labor without occupying the same elapsed time on each route. See the [execution review](acceptance/consolidation-review.md). A pupil cannot advance above the teacher through instruction. A trial consumes a sample even on failure. A repeatable improvement can raise effective skill and pass to a proficient pupil. Methods are defined for particular operations. The experiment does not simulate arbitrary inventions.
 
 **Money and meals.** Posted prices respond to stocks, unmet funded orders and currency issuance. A short purse can leave a worker or pensioner with a named claim. An unpaid worker can accept meals against market arrears, including for a dependent. Households differ in pooling, rent, members' commitments and authority over common stock. A person short of food may seek household support, forage, exchange time or grain for meals, or receive relief if funded. A smaller hearth draws labor away from other uses. Failed relief can cause lasting harm. A personal warning precedes damage from continued deprivation. A deceased worker's claims pass with the estate when possible. Obligations that lapse are counted separately.
 
@@ -39,8 +39,9 @@ From `v4/`, run this offline probe. Each row starts a fresh regional history. On
 
 ```bash
 PYTHONPATH=src .venv/bin/python - <<'PY'
-from living_world.societies.communities import clock
-from living_world.societies.communities.state import DAY, opening
+from living_world.domain.state import DAY
+from living_world.settings.coast import opening
+from living_world.simulation import clock
 
 for denied in ((), ("parts",), ("flour",), ("parts", "flour")):
     w = opening(42, True)
@@ -48,13 +49,15 @@ for denied in ((), ("parts",), ("flour",), ("parts", "flour")):
     clock.advance(w, 33 * DAY)
     w.check()
     e = w.economy
-    print(denied, e.work["grind"], e.work["repair"], e.work["build"],
+    print(denied, e.work.get("grind", 0), e.work.get("repair", 0), e.work.get("build", 0),
           e.deliveries.get("parts", 0), e.deliveries.get("flour", 0),
           e.missed_meals, e.hunger_deaths)
 PY
 ```
 
-At the E2 economics implementation checkpoint, the offline policy produced these results.
+### Historical E2 results
+
+The original E2 checkpoint produced the following offline results. Use them only with that revision. The current probe exercises changed rules.
 
 | Denied | Grinding hours | Repair hours | Building hours | Parts delivered | Flour delivered | Missed portions | Deprivation deaths |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -80,7 +83,8 @@ own funds require the delegate's authority. A job mandate for ordinary trade
 is independent of decisions to donate or join a shared pantry. Taking
 over the delegate suspends automatic purchasing until you sign an order.
 
-The order lasts through the next thirty daily settlements. Its target is four
+The intended term is thirty daily settlements. Expiration and spending
+authority remain under [review for phase 11](consolidation.md). Its target is four
 times the market's daily food target, measured in grain. Each day the merchant
 deducts stock and inbound grain, limits the lot by affordability, the outside
 store and remaining transport capacity, and pays the ordinary import price

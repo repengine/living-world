@@ -40,6 +40,10 @@ Early iterations revealed double provisioning, crew settlement order dependence 
 
 ## Forecast before C20
 
+> **Historical reference.** The C20 instructions and budget below expired
+> with the [recorded trial](living-day1.md). The [current design](../../DESIGN.md)
+> permits local inference only for private simulation and research.
+
 At B15's observed average of 16,035 tokens per submission including cache, the 38-decision offline day would imply about 609,000 tokens. One new exchange and one follow-up per decision could raise that to 114 requests or 1.83 million tokens. The 150-attempt ceiling would be about 2.41 million at that prior average. Neither the count nor the weekly percentage is predictable from token totals. The 648-decision quiet month would be roughly 10.4 million tokens before meaningful exchanges. No live month is approved.
 
 Use one GPT-6 Luna worker at low effort, standard speed and subscription access. Count all submissions including rejected ones. Stop on missing usage, a changed window, failed reconciliation, two additional weekly points, 150 submissions or hour 24. Preserve accepted but unpublished decisions. Use the exact same history if a subsequent cap is agreed.

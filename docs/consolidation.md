@@ -1,4 +1,9 @@
-# What has to survive the consolidation
+# Consolidation baseline and audit map
+
+The [live register](capabilities.md) tracks current evidence. The [design](../DESIGN.md)
+and [roadmap](../ROADMAP.md) supersede the work sequences in the [first release](../FIRST_PLAYABLE.md),
+[A](../SOCIETIES.md), [B](../REALITY.md), [C](../LIVING_SOCIETY.md), [D](../AUTONOMOUS_LIFE.md),
+[E](../COMMUNITIES.md) and its [adaptation study](../ADAPTATION.md).
 
 The [module inventory](acceptance/consolidation-baseline.csv) is a snapshot
 of all 148 Python files at a95cab7. Import relationships include local
@@ -12,7 +17,7 @@ Historical trials and their evidence remain at the recorded revisions.
 
 The five design inputs are the original Living World (plan 8), Agentic
 World (3 and 5), second pass (1 and 7), Living Society (4 and 6) and
-Autonomous Life (2). The latest design for the region is [E](../COMMUNITIES.md).
+Autonomous Life (2). The regional baseline comes from [E](../COMMUNITIES.md).
 Repeated documents are identical. The first column below names the target
 owner in the inventory. Status describes the baseline.
 

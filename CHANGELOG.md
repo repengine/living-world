@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased — One Living World
+
+- Established the [consolidation design](DESIGN.md), [roadmap](ROADMAP.md)
+  and [capability register](docs/capabilities.md) as the current scope,
+  work sequence and evidence record. Earlier releases describe their own builds.
+- Separated the consolidated game's offline checks from the reference browsers
+  and Store soak. See [development](docs/development.md) for the check to run.
+
 ## 0.1.0 — first playable V4
 - Established The Living World as an independent project with its own rules and delivery checklist.
 - Opened both authored settings and a generated world in a local reading room. The default uses local rules. Each AI role can use an installed subscription client.

@@ -1,6 +1,10 @@
 # Communities under pressure
 
-**Development plan for the open [Communities agency phase](COMMUNITIES.md).**
+> **Historical reference.** This checklist describes an earlier build. Its active
+> phase, operating instructions and budgets are superseded. Use [the design](DESIGN.md)
+> and [current roadmap](ROADMAP.md) for consolidation and the open E4 requirements.
+
+**Original plan for the [Communities agency experiment](COMMUNITIES.md).**
 Work in Greyhaven and Alderwick, starting with the same 60 people. The question is
 whether ordinary people notice a problem, find help, decide what to do and live
 with the consequences. A quiet season, a costly compromise and a preventable
@@ -27,7 +31,7 @@ covered by the [follow-up review](docs/acceptance/adaptation.md).
 **E4 stays open.** The local model failed changed-evidence choices.
 Century runs lost entire settlements. No kingdom work follows.
 
-**Start with the engineering audit.** Read the implementation and challenge
+**Original audit procedure (completed).** Read the implementation and challenge
 its assumptions before running another long history. Fix the underlying
 mechanisms, then establish whether a person can act in time and make a
 defensible choice from the evidence they have. Review the code before and
@@ -805,7 +809,7 @@ plots, example timelines, cost tables and the adverse results under
 `docs/acceptance/`. Link the review from [COMMUNITIES.md](COMMUNITIES.md)
 and [ROADMAP.md](ROADMAP.md).
 
-The first checkpoint is the preliminary audit and its prioritized repairs.
+The preliminary audit and its prioritized repairs were the first checkpoint.
 The first trade comparison changes only ordinary market authority.
 The first playable checkpoint lets an affected resident see the
 problem early, obtain or dispute real help, and return to see who paid for

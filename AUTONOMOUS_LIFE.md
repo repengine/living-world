@@ -1,5 +1,9 @@
 # Autonomous life
 
+> **Historical reference.** This checklist describes an earlier build. Its active
+> phase, operating instructions and budgets are superseded. Use [the design](DESIGN.md)
+> and [current roadmap](ROADMAP.md) for consolidation and the open E4 requirements.
+
 D-series work uses fresh seed-42 worlds. The opening contains thirty people in Greyhaven and thirty in Alderwick. A quiet life is a valid result. Preserve the evidence from earlier passes. A test double cannot establish model quality.
 
 The [guide](docs/life.md) covers setup, continuation and play. The [offline controls](docs/acceptance/life-offline.md) and [local model study](docs/acceptance/life-models.md) document the measurement methods and failures. The local month uses the selected unadapted 4B model. Training changed only a local experimental adapter.
@@ -80,51 +84,51 @@ The [guide](docs/life.md) covers setup, continuation and play. The [offline cont
 
 - [x] Pin a shared loopback model with isolated prompts. Measure routing, resumability and token costs.
 
-## Phase 19 — Comparison [Active]
+## Phase 19 — Comparison [Active at archive]
 
 - [ ] Screen 40 situations, evaluate 200 held-out cases and 20 multi-step encounters. Require 98% valid first replies, 90% grounded choices and zero unauthorized effects or disclosures.
 
 The [response protocol](docs/acceptance/life-decisions.md) matched 182/200 original choices, 193/200 confirmation choices and 20/20 conversation chains. The [transfer study](docs/acceptance/life-grounding.md) found substantial confusion when loading role context. The [single-resident test](docs/acceptance/life-single-role.md) reached 131/200 with five synthetic disclosures. A narrowly scoped protection fix passed 10/10. In the [actual opening](docs/acceptance/life-voices.md), 108/200 decisions were clearly grounded. D19 remains active. No hybrid dispatch.
 
-## Phase 20 — Training [In progress]
+## Phase 20 — Training [In progress at archive]
 
 - [x] Curate 500 examples and isolated evaluations. Try an adapter when feasible. Promote only a measured improvement without regressions.
 
-## Phase 21 — Play [In progress]
+## Phase 21 — Play [In progress at archive]
 
 - [x] Offer private prose, ordinary attempts, explicit Direction, branching, schedules, death options and separate mechanics details.
 
-## Phase 22 — Inspection [In progress]
+## Phase 22 — Inspection [In progress at archive]
 
 - [x] Expose causal timelines, individual perspectives, economy, learning, decisions, usage and replay via browser and CLI.
 
-## Phase 23 — Controls [In progress]
+## Phase 23 — Controls [In progress at archive]
 
 - [x] Run paired controls for agency, continuity, economics, learning, absence and contrasting settings.
 
-## Phase 24 — Durability trials [In progress]
+## Phase 24 — Durability trials [In progress at archive]
 
 - [x] Run seed-42 offline controls at 30 and 60 residents through days 1, 7, 30, 90, 365 and five years. Validate CI and historical replays.
 
-## Phase 25 — Local month [In progress]
+## Phase 25 — Local month [In progress at archive]
 
 - [x] Measure a real local day first. Check days 3, 7, 14 and 30. Review all 60 lives and trace 20 in depth against engine controls.
 
 The [month review](docs/acceptance/life-month.md) covers 994 private calls and 120 verified revisions. Compare [all 60 residents](docs/acceptance/life-roster.md) and follow [selected histories](docs/acceptance/life-histories.md). These diagnostics preserve the evidence of D19 failures.
 
-## Phase 26 — Browser acceptance [In progress]
+## Phase 26 — Browser acceptance [In progress at archive]
 
 - [x] Fork the local month twice. Play 20 turns per entry through the browser. Verify absence, return, loss and agency.
 
 The [browser trials](docs/acceptance/life-month.md) reached day 32 with Kestrel and Bess. Each branch replayed to revision 21. The parent stayed unchanged. Lethal loss and succession were tested separately offline.
 
-## Phase 27 — Hybrid day [In progress]
+## Phase 27 — Hybrid day [In progress at archive]
 
 - [ ] Only after prior gates, compare a fresh matched seed-42 day. Stop at 10 submissions, +1 weekly point, 24 simulated hours or uncertain telemetry.
 
 Blocked at D19. No subscription allocation was opened.
 
-## Phase 28 — Joint review [In progress]
+## Phase 28 — Joint review [In progress at archive]
 
 - [ ] Document depth, repetition, generalization, performance and actual cost. Aim for half the repetition and 90% fewer subscription tokens. Stop for review before further spending or tagging.
 

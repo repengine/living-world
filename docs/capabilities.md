@@ -1,0 +1,63 @@
+# Capability register
+
+Use [the design](../DESIGN.md) for scope and [the roadmap](../ROADMAP.md)
+for acceptance order. This register tracks current evidence by capability.
+The [baseline](consolidation.md) remains a historical inventory. The
+[engineering record](acceptance/consolidation.md) identifies builds and conditions.
+The [cross-system review](acceptance/consolidation-review.md) explains the reopened
+claims. Code pointers identify where to start reading.
+
+## Reading the evidence
+
+| Code | Level | What would establish it |
+| --- | --- | --- |
+| S | Structural | Relevant records, authority, ownership and interfaces exist. |
+| M | Mechanical | Exercising the operation produces the correct costs and state changes. |
+| I | Integrated | Another subsystem actually receives and responds to those changes. |
+| B | Behavioral | An individual can discover and choose a course of action independently. |
+| L | Longitudinal | The consequence persists and affects later reasoning or action. |
+| P | Player-facing | A player can perceive, understand and participate through ordinary play. Identify automation and human assessment separately. |
+
+Required levels apply to the entire claim. Shown levels apply **only to the
+scope named in the evidence cell**. They are independent dimensions, never
+a percentage. A dash under Shown means no accepted evidence for that claim.
+A dash under Open work means its acceptance conditions are satisfied. A
+counterexample keeps a claim open even when all its levels have examples.
+
+Keep one or more rows per phase. Split rows where behavior has different
+owners or evidence. Update this table when behavior changes. Cite a real
+test, browser exercise or recorded review for each demonstrated scope.
+Before accepting a phase, close all its gaps and record the revision,
+counterexample, transfer case, checks and limitations in the engineering
+record. See [delivery checks](development.md) for the review format.
+
+## Current claims
+
+| Phase | Capability and owner | Required | Shown | Evidence and limits | Open work |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Source and requirement mapping · governance | S | S | [Inventory](acceptance/consolidation-baseline.csv) at a95cab7 and [audit dispositions](consolidation.md) cover the baseline. | — |
+| 1 | Matched histories and event counts · research | S M I | S M I | [Measurement tests](../tests/test_measurement.py) verify command matching, split days, residence and transfers in the registered studies. Matched comparisons are needed to establish benefit. | — |
+| 1 | Cost and recovery accounting · journal | S M I | S M I | [Budget cases](../tests/test_measurement.py) cover failed, resumed and overrun work with offline controls. | — |
+| 2 | Identity, shared entry, recovery and replay · application | S M I P | S M I P | [Library tests](../tests/test_library.py) and [browser restart](../web/library.mjs) cover the common coast history, independent lives and stubbed interruption. | — |
+| 3 | Common activity lifecycle · simulation | S M I P | S M I | [Timed work](../tests/test_physical.py) exercises direct, joint and ordered gathering. [Shortcut review](acceptance/consolidation-review.md) finds different costs elsewhere. | Bind all routes and participants, compare cases beyond gathering, interrupt and replay. |
+| 3 | Movement, custody and physical risk · simulation | S M I P | S M I | [Physical checks](../tests/test_physical.py) cover time, initiative, warnings and capped damage. [Routes](../tests/test_ways.py) cover expiry and reversal of permission. | Carry presence and occupation into all affected actions. Verify ordinary play with the revised rules. |
+| 3 | Decision through consequence · research and journal | M I | M | [Audit](../scripts/community_audit.py) measures selected immediate outcomes. The [review](acceptance/consolidation-review.md) shows limits on coverage. | Reconcile scheduled work, performance, causal links and matched benefit for the affected operations. |
+| 4 | Survival, care and relief · households | S M I B P | S M I B | [Care](../tests/test_dependents.py) and [access](../tests/test_access.py) distinguish purchase, delivery, consumption, unavailable carers, displaced work and injury. | Recheck opportunities through the new timing rules and verify remedies in play. Carry unresolved incomes into 11 and losses into 19. |
+| 5 | Perception, messages and belief · knowledge | S M I B P | S M I | [Knowledge checks](../tests/test_knowledge.py) exercise delayed notices, intercepted mail and disputed accounts. | Reconcile location, witnesses, projection and action. Show decisions diverging because different people learned different things. |
+| 5 | Recall and personal history · knowledge | S M I B L P | S M I B L | [Branch comparison](../tests/test_knowledge.py) links broken promises to later private review and requests for explanation. | Test autobiographical interpretation, forgetting, mistaken recall, correction and a return visit. |
+| 6 | Continuing aims · development | S M I B L P | S M I B L | [Personal histories](../tests/test_development.py) establish concurrent aims and some decisions affected by actual work, earnings and practice. | Derive broader opportunities from discoverable capabilities. Separate voluntary change from assignment. |
+| 6 | Contentment and reconsideration · development | B L P | — | [Review](acceptance/consolidation-review.md) distinguishes the default quiet outcome from a preference. | Test choosing continuity with a real alternative, missing an option, inability to act and freely changing course. |
+| 7 | Interpreting unfamiliar intent · application and simulation | S M I P | S M | [Method tests](../tests/test_making.py) use bounded processes and a stubbed local proposal. | Validate novel compositions, new reusable definitions, ambiguity and transfer to other purposes and actors. |
+| 7 | Making, access and consequences · simulation | S M I P | S M I | [Objects](../tests/test_making.py) transfer custody and protect stores. [Repairs](../tests/test_ways.py) reopen lodging. | Generalize physical properties, permissions and consequences beyond named places and products. Verify through play. |
+| 8 | Reciprocal obligations · agreements | S M I B L P | S M | [Pledges](../tests/test_communities_social.py) demonstrate specific forms of performance. | Trace independent acceptance, wrong work, partial delivery, dispute, interruption and actual reciprocal instruction. |
+| 9 | Conversation and relationships · social life | S M I B L P | S M | [Social records](../src/living_world/domain/ties.py) and [social tests](../tests/test_communities_social.py) cover a subset of ties and offers. | Compare friendly, hostile and indifferent histories through later decisions. |
+| 10 | Undertakings and skill · production | S M I B P | S M | [Production](../src/living_world/simulation/production.py) and [shift checks](../tests/test_livelihoods.py) cover batches and paid work. | Verify instruction, attribution, delivery, the hull and the specialist comparison. |
+| 11 | Enterprise and labor · trade | S M I B L P | S M I | [Livelihoods](../tests/test_livelihoods.py) cover some worker choices, payroll and employer costs. | Trace demand through contract, delivery and decisions. Exercise the boatmaker contrasts and transfer to other trades. |
+| 12 | Recreation, culture and invention · personal development | S M I B L P | — | Earlier experiments are [references](consolidation.md). | Show varied noncommercial lives, learning, loss, rediscovery and an interest changing later choices. |
+| 13 | Organizations and delegated power · authority | S M I B L P | S M | [Authority tests](../tests/test_communities_authority.py) exercise selected mandates and votes. | Replace self-appointment and fixture-specific rights. Trace legitimate succession, testimony, dissent and reform. |
+| 14 | Conflict, law and recovery · physical and civic rules | S M I B L P | S M | [Physical tests](../tests/test_physical.py) cover individual confrontations and custody boundaries. | Establish logistics, professional adaptation, contested accusations and nonviolent remedies. |
+| 15 | Generational continuity · kinship | S M I B L P | S M | [Kinship cases](../tests/test_communities_kin.py) exercise specific family and estate changes. | Follow three generations of independent lives through continuity and loss. |
+| 16 | Private attention and judgment · inference | S M I B P | S M | [Recovery](../tests/test_library.py) uses stubs. Policy and historical scores cannot certify new models. | Test attention, missed decisions, real local reasoning, order changes, dialogue and privacy under the design protocol. |
+| 17 | Living in a campaign · application and browser | S M I B L P | S M I P | [Automated entry](../web/library.mjs) and [scripted journeys](../web/communities.mjs) cover selected controls. | Bring creation, prose, Direction and distinct careers to this world. Demonstrate the winter return and assess human play separately. |
+| 18 | Setting independence · settings | S M I B P | S | [Coast](../src/living_world/settings/coast.py) provides one reference region. | Validate all authored settings and a new generated world through the same rules. |
+| 19 | Continuity, E4 and expansion · research | S M I B L P | — | [Earlier panels](acceptance/adaptation.md) remain historical. | Keep E4 open. Complete the design studies, loss and remedy reviews, local reliability, human play, privacy and replay checks before any scale decision. |

@@ -1,5 +1,8 @@
 # Work, property and public accounts
 
+> **Historical reference.** Earlier runtime only. See [current design](../DESIGN.md)
+> and [engineering rules](../AGENTS.md) for consolidation. Prior trial authority is closed.
+
 The D experiment starts from a fresh opening. Its physical and financial records live in
 `World.material`. The clock calls the functions in `life/material.py`. They share the
 world's people, inventories, titles, offices and signed employment terms. The other files

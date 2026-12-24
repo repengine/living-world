@@ -6,8 +6,16 @@ available for another visit.
 
 ## Open a world
 
-From `v4/`, after the usual project setup, this makes a two-town offline world,
-advances it one day without a player and starts the browser.
+After [setup](../README.md), run `make play` from `v4/` and open
+`http://127.0.0.1:8643/`. Give the world a title and choose **Offline policies**
+or **Private local model**. Join now or choose **Let time pass before entering**.
+Use **Library** to reopen a story. A resident keeps their possessions, debts,
+relationships and memories. A newcomer needs an unused name.
+
+### Open a separate research session
+
+The research CLI uses the same simulation and journal. This example creates
+a private two-town history, advances it by one day and opens it for play.
 
 ```sh
 make community ARGS="--line first-coast init --seed 42"
@@ -16,12 +24,11 @@ make community ARGS="--line first-coast play"
 ```
 
 Open the local player at `http://127.0.0.1:8651/`. Pick a new story name such as
-`first-winter`. A newcomer needs an unused name in letters. A resident keeps
-their possessions, debts, relationships and memories. Save names are unique.
+`first-winter`. Use an unused name for each new story.
 If the world already exists, use just the last command. The `--days` argument
 sets an absolute day measured from founding.
 
-The default uses offline policies and a limited set of stock replies. For
+The research default uses offline policies and a limited set of stock replies. For
 inference, start the [local model](acceptance/life-models.md) and initialize a
 **separate** world with `init --local`. Entry inherits the world's mode. No
 subscription service is involved. If local inference stops, restore the
@@ -31,16 +38,12 @@ silently changes a local game to the offline policy.
 
 ### Play from an existing history
 
-For a local history you created with the current build, start the model in
-one terminal, then start the game in a second terminal. Both commands use the
-`v4/` working directory. The first verifies the cached artifacts before serving.
+For a **local model** history, serve the verified cached model from `v4/` in
+a separate terminal. Then reopen the story from **Library** or use the CLI
+above for a research history. Offline histories need no model.
 
 ```sh
 PYTHONPATH=src .venv/bin/python scripts/life_models_setup.py serve
-```
-
-```sh
-make community ARGS="--line first-coast play"
 ```
 
 Open **Choose a different date** to preview a day since founding. The game
@@ -50,8 +53,7 @@ can have much finer time resolution than the founding history. Choose a
 fresh branch name to begin. The final date and history stay intact.
 
 The older `e-generations` history and [Anya's grain crisis](acceptance/community-grain.md)
-belong to revision `a447bdc`. Keep that database separate. Fresh worlds use
-format 6 and will develop their own opportunities.
+belong to revision `a447bdc`. Keep that database separate. Create fresh worlds with the current build.
 
 ## Take a turn
 
@@ -87,10 +89,14 @@ it falls due can cost the opportunity. An interruption keeps the remaining
 work on your branch. A long interrupted wait remembers its original
 deadline. Use **Wait** with `continue` to keep going.
 
-The action vocabulary is bounded. For an unfamiliar description the local
-interpreter may suggest a familiar action or ask for clarification. A sentence
+Try `buy 2 wood`, `whittle a toy`, `give the toy to Mira` and `make another toy`
+when you have access to the materials, tools and recipient. Check your notebook
+for what you learned. Making supports a limited set of processes. For unfamiliar
+descriptions the local interpreter may suggest a method or ask for clarification. A sentence
 cannot create a resource, settle someone else's choice or force a success.
-The current listening range covers residents available in the same town.
+**Known limitation.** Someone listed as nearby can still be at another site
+in town. Speech and gifts can reach people who miss a local event. See the
+[physical access review](acceptance/consolidation-review.md).
 The two latest observations appear with the scene. **Journal** goes further
 back through what your character witnessed. Expand a resolved check for its
 inputs, dice, result and effect. **Notebook** collects possessions, records,
@@ -135,17 +141,19 @@ cannot settle a transaction.
 tab gets an error and keeps its draft for review. After death you can end the
 story, branch earlier or name a living resident to continue on another branch.
 
-The browser lists branches opened during this server session. To return after
-restarting, stop the server and reopen your saved story by name.
+The main game keeps listed stories in **Library** across restarts. A research
+session lists the selected branch and new branches opened in that session.
+To resume a private story after restarting, reopen it by name.
 
 ```sh
 make community ARGS="lines"
 make community ARGS="--line first-winter play"
 ```
 
-Saves live in `~/.dnd-engine/v4-lab/communities/generations.sqlite3` by
-default. Pass `--home PATH` before the command to isolate a lab. Keep saves,
-screenshots and private decision records out of version control.
+Both use `~/.dnd-engine/v4/campaigns/worlds.sqlite3` by default. Set
+`LIVING_WORLD_HOME` for a separate root or pass `--home PATH` before the
+research subcommand. Keep saves, screenshots and private decision records
+out of version control.
 
 ## Inspect with spoilers
 
@@ -175,11 +183,11 @@ node web/communities.mjs --quick
 node web/communities.mjs --shots /tmp/community-shots
 ```
 
-For a local trial, use a completed history with no pending work. Choose an
+For a separately planned local study under the [design gates](../DESIGN.md),
+use a completed history with no pending work. Choose an
 available adult with time for a gathering shift. Keep the model running
 and give the two new stories a fresh prefix. The example below uses a
-history stopped on day 365. For the full 50-year study omit `--through-day`.
-The driver verifies the actual date against the requested one.
+history stopped on day 365. The driver verifies the actual date against the requested one.
 
 ```sh
 node web/communities.mjs --local-history --line adapt-42 --through-day 365 --resident Bess --prefix adapt-play

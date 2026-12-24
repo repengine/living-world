@@ -1,5 +1,9 @@
 # Communities and generations
 
+> **Historical reference.** This checklist describes an earlier build. Its active
+> phase, operating instructions and budgets are superseded. Use [the design](DESIGN.md)
+> and [current roadmap](ROADMAP.md) for consolidation and the open E4 requirements.
+
 The E-series builds on the [D-series evidence](docs/acceptance/life-month.md).
 D19 remains open. Past runs are evidence, and prior subscription budgets are closed.
 Use their original Git revisions for reproduction. Revise the current rules directly
@@ -9,7 +13,7 @@ A feature checklist records implementation. Acceptance also requires
 the experimental evidence below. The runnable ruleset is E2. The earlier E1
 checkpoint is a development comparison. Opening a new community selects E2.
 
-New histories use checkpoint format 6. Merchants can transact without donating
+The experiment used checkpoint format 6. Merchants can transact without donating
 personal assets. People spend hours fetching drinking water and can build
 finite alternatives to the spring. The daily review now includes public
 remedies before work. Use Git revision `a447bdc` for the earlier history
@@ -55,7 +59,7 @@ Model judgment and open conversation remain unreliable. Keep E4 active.
 - [x] Trace production, property, reserves, employment, gifts, credit and exchange.
 - [x] Separate domestic purchasing power, outside accounts, fiscal changes and losses.
 
-## Phase 4 — Agency [Active]
+## Phase 4 — Agency [Active at archive]
 - [x] Record personal alternatives, evidence, goals, obstacles, changed plans and periods of inactivity.
 - [x] Judge 200 fresh paired decisions and 40 two-exchange encounters.
 - [x] Audit 200 contested decisions from the completed local history.
@@ -69,27 +73,27 @@ Model judgment and open conversation remain unreliable. Keep E4 active.
 - [ ] Review the twenty fresh 50-year histories, local decisions and matched player
   interventions against the criteria in the [plan](ADAPTATION.md).
 
-## Phase 5 — Cooperation [In progress]
+## Phase 5 — Cooperation [In progress at archive]
 - [x] Trace obligations, assistance, resentment, reputation, attribution and correction.
 - [x] Vary dependence, alternatives and knowledge independently of personality.
 
-## Phase 6 — Generations [In progress]
+## Phase 6 — Generations [In progress at archive]
 - [x] Grow families, transmit knowledge and settle obligations after death.
 - [x] Trace actual consequences from founders through grandchildren.
 
-## Phase 7 — Historical time [In progress]
+## Phase 7 — Historical time [In progress at archive]
 - [x] Check pause, retry, replay, missed interventions and irreversible branches.
 - [x] Benchmark day 1, day 30, year 1 and year 5 before attempting year 50.
 
-## Phase 8 — Interdependence [In progress]
+## Phase 8 — Interdependence [In progress at archive]
 - [x] Connect settlements through specific people, routes, freight, families and migration.
 - [x] Compare changes in dependence and regional exposure across histories.
 
-## Phase 9 — Government and conflict [In progress]
+## Phase 9 — Government and conflict [In progress at archive]
 - [x] Resolve personal claims, public authority, common works, succession and enforcement.
 - [x] Exercise negotiation, refusal, organized violence and aftermath in separate trials.
 
-## Phase 10 — A place to return to [In progress]
+## Phase 10 — A place to return to [In progress at archive]
 - [x] Generate a 50-year local history in 12 hours and replay its saved evidence.
 - [x] Compare 20 village years, 20 regional five-year and 20 regional fifty-year runs,
   five century controls and withheld confirmation seeds. Keep every collapse.

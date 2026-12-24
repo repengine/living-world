@@ -1,5 +1,9 @@
 # B-series · Greyhaven and Alderwick
 
+> **Historical reference.** This checklist describes an earlier build. Its active
+> phase, operating instructions and budgets are superseded. Use [the design](DESIGN.md)
+> and [current roadmap](ROADMAP.md) for consolidation and the open E4 requirements.
+
 Start at 5089308. Keep A9 paused. The B-series uses independent version 2 journals.
 See the [implementation and operating guide](docs/region.md) and the [offline results](docs/acceptance/region-offline.md).
 The [B15 day and B16 review](docs/acceptance/greyhaven-alderwick-day1.md) close this experiment. Further live advancement is on hold.

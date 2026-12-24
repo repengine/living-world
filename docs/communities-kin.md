@@ -1,10 +1,10 @@
 # Cooperation, family and succession
 
-In the E-series campaign a relationship belongs to a particular person. Ruan can feel indebted to Alys while she distrusts him. A household can share provisions. Its members still decide separately whom to help and what to promise.
+In the coast setting a relationship belongs to a particular person. Ruan can feel indebted to Alys while she distrusts him. A household can share provisions. Its members still decide separately whom to help and what to promise.
 
 ## Try it in play
 
-Use a branch with a resident or a new arrival. Each action uses the same resolver as an autonomous choice. A visit requires someone in the same settlement, available and off the road. A proposal leaves a pending invitation. It expires after four days. Acceptance of a promise or joint project gives people three more days to deliver. Travel, illness, lack of supplies and a change of heart can intervene.
+Use a branch with a resident or a new arrival. Player and autonomous choices can differ in physical reach and timing. See the [execution review](acceptance/consolidation-review.md). A visit requires someone in the same settlement, available and off the road. A proposal leaves a pending invitation. It expires after four days. Acceptance of a promise or joint project gives people three more days to deliver. Travel, illness, lack of supplies and a change of heart can intervene.
 
 | Example action | What happens |
 | --- | --- |
@@ -41,7 +41,7 @@ Reports preserve the speaker, original evidence, individual confidence and subse
 
 - Founders have explicit prior kin and care arrangements. Sharing a house alone creates no parentage. Adults can form partnerships after independent agreement. Autonomous proposals ordinarily require four established contacts spread over at least 120 days. Guardianship remains relevant to kinship after majority.
 - Planning a child is a second agreement. The simplified human model uses complementary reproductive capacities, a carrier aged 18 through 43, health checks, 280 days to birth, 56 days of recovery and at least 840 days between plans. This is a simulation convention. It does not model fertility treatment or obstetric complications.
-- A newborn gets a distinct identity, family links and varied starting aptitudes and traits, with no inherited skill levels or newly minted goods. Daily care costs available work time. Children learn expectations from a particular caregiver. Starting at twelve, they may seek a local mentor. Lessons cost time and use the ordinary learning rules. Repetition, aptitude and the instructor's ability limit what can be learned.
+- A newborn gets a distinct identity, family links and varied starting aptitudes and traits, with no inherited skill levels or newly minted goods. Daily care costs available work time. Children learn expectations from a particular caregiver. From age twelve, a routine can assign a mentor and occupation before either person chooses terms. It can charge labor and teach immediately. Independent acceptance and elapsed instruction are open requirements. Repetition, aptitude and the instructor's ability limit what can be learned.
 - Serious illness and frailty carry a four-day warning before a seeded crisis check. Giving care can change the result. Bereavement, future duties and the need for a replacement guardian outlast the death.
 - Creditors receive available coin first. Outstanding claims and obligations pass to a successor when possible. A living named heir comes first, followed by a partner, children, parents, siblings and adult housemates. Unclaimed goods and money go to local public accounts. A competing claimant has thirty days to challenge. A ruling after three days may redistribute remaining inherited coins. The ruling does not divide land.
 - Travel is distinct from settlement. A parent who controls a home can invite another parent to share childcare. Displaced people can settle elsewhere. Outside trips preserve the named traveler and possessions. Activities beyond the region are abstracted. A closed route can delay a return or a family notice.

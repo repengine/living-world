@@ -35,9 +35,16 @@ their original Git revision and data directory. Use fresh worlds here.
 
 Run `make replay` to reconstruct library stories offline. For a clean test
 installation run `(cd web && npx playwright install --only-shell chromium)`
-once, then `make ci`. See the [design goals](docs/vision.md),
-[architecture](docs/architecture.md), [engineering record](docs/acceptance/consolidation.md)
-and [working agreements](AGENTS.md).
+once, then `make ci`.
+
+## Working on One Living World
+
+Read the [engineering rules](AGENTS.md), [full design](DESIGN.md) and
+[active roadmap](ROADMAP.md). The [architecture map](docs/architecture.md)
+traces current execution paths. The [capability register](docs/capabilities.md)
+separates demonstrated behavior from open work. See [development and checks](docs/development.md)
+and the [engineering record](docs/acceptance/consolidation.md). Earlier plans
+and reports preserve the history of the experiments.
 
 ## Private research
 

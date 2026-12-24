@@ -510,3 +510,41 @@ unfixed. A wooden carving cannot do this. 316 integrated tests passed,
 as did strict typing after annotating the receipt log. Local language
 quality is still untested. Phase 8 traces the agreements that can
 authorize or interrupt this work.
+
+## Consolidation acceptance review
+
+This index records the scope retained after the [cross-system review](consolidation-review.md)
+on `debccfc`. Earlier entries remain observations of their respective builds.
+See the [current register](../capabilities.md) for the limits of each claim.
+
+### Acceptance 0 — 2e72ffc
+
+Retain structural acceptance of the inventory at a95cab7, the December
+counterexamples and the disposition of all thirty findings plus parallel
+concerns. Import reachability does not demonstrate behavior. The tracked
+design and live register now carry the full requirements across sessions.
+
+### Acceptance 1 — 5d06147
+
+Retain verification of the original comparison boundaries, intervention
+matching, split settlement, handoff accounting and elapsed costs. See the
+phase 1 runs above and [tests](../../tests/test_measurement.py). The audit
+distinguishes linked activity from matched benefit. New operations need their
+own performance reconciliation before use in a study. See phase 3 for newly
+identified gaps. The eleven historical decisions are a sample of that build.
+
+### Acceptance 2 — cb4c168
+
+Retain common entry and journal acceptance for the two-settlement world.
+The [library](../../tests/test_library.py) checks isolated interrupted
+branches and replay. The [browser](../../web/library.mjs) checks public entry
+and restart. Personal saves, human play, authored worlds and real local
+language quality were outside those checks.
+
+### Reopened evidence — debccfc
+
+The phase 3 shortcuts invalidate general execution parity. Keep the timed
+gathering, reservation and recovery evidence. Phase 4 needs a targeted recheck
+after correction. Reopen perception and access in 5, opportunity and agency in
+6, and transfer of open-ended methods in 7. Keep later work provisional.
+E4 remains open. No historical outcome or earlier failed trial is rescored.

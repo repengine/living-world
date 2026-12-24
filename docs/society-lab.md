@@ -1,5 +1,8 @@
 # Greyhaven laboratory
 
+> **Historical reference.** Earlier runtime only. See [current design](../DESIGN.md)
+> and [engineering rules](../AGENTS.md) for consolidation. Prior trial authority is closed.
+
 Use the independent V4 installation. The lab defaults to offline decisions and stores local databases in `~/.dnd-engine/v4-lab/societies`. Use the same `--home` on each command for a separate disposable dataset. The inspector contains spoilers, including private memories. Start it from v4 with the following command.
 
 ```sh

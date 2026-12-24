@@ -1,4 +1,9 @@
-# Release evidence
+# First Playable release procedure
+
+> **Historical reference.** This procedure applied to the first release.
+> Prior trial authority is closed. For consolidation use the [development
+> checks](../development.md) and [design](../../DESIGN.md). The commands
+> below require separate authorization and the matching historical build.
 
 Run 100 turns each of personal life, politics, conflict and a fresh generated world, plus 50 on Far Lantern. Review live prose separately from fixture outcomes. Accelerate ten years offline. Verify secrets, false accusations, an intercepted letter, an old promise, a failed duel, a changed home, succession, compatible direction and a winter interrupted during provider work.
 

@@ -1,5 +1,6 @@
 name: Living World
 on:
+  workflow_dispatch:
   push:
     paths: ['v4/**', '.github/workflows/v4.yml']
   pull_request:
@@ -23,4 +24,8 @@ jobs:
           node-version: '22'
       - run: make setup
       - run: cd web && npx playwright install --with-deps --only-shell chromium
-      - run: make ci
+      - name: Consolidated game and offline regression suite
+        run: make ci
+      - name: Historical browser journeys and first playable soak
+        if: github.event_name != 'push'
+        run: make reference

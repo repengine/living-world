@@ -1,5 +1,8 @@
 # Living through an ordinary month
 
+> **Historical reference.** Earlier runtime only. See [current design](../DESIGN.md)
+> and [engineering rules](../AGENTS.md) for consolidation. Prior trial authority is closed.
+
 This laboratory is separate from the released game and the three earlier experiments.
 The [roadmap](../AUTONOMOUS_LIFE.md) distinguishes implementation from observed play.
 Start in `v4/`. Run `make setup` on a fresh checkout. No subscription is required for

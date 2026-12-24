@@ -1,5 +1,8 @@
 # People, ordinary days and mutual obligations
 
+> **Historical reference.** Earlier runtime only. See [current design](../DESIGN.md)
+> and [engineering rules](../AGENTS.md) for consolidation. Prior trial authority is closed.
+
 This note covers phases 3–6 and 16–17 of [Autonomous life](../AUTONOMOUS_LIFE.md).
 It describes the experimental version 4 world. Earlier archives keep their original rules.
 

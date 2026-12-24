@@ -1,7 +1,8 @@
 export PYTHONPATH := src
 P := .venv/bin/python
 PORT ?= 8643
-.PHONY: setup play check-agents lint typecheck test build playtest ci soak replay
+TESTS ?= tests/test_governance.py
+.PHONY: setup play check-agents lint typecheck focus test build playtest ci reference checkpoint soak replay
 setup:
 	uv sync --locked --python 3.12
 	npm --prefix web ci --no-audit --no-fund
@@ -17,17 +18,27 @@ lint:
 typecheck:
 	$(P) -m mypy src scripts tests
 	npm --prefix web run check
+focus:
+	$(P) -m pytest -q $(TESTS)
 test:
-	$(P) -m pytest -q --cov=src/living_world --cov=community_branches --cov=community_audit \
+	$(P) -m pytest -q --cov=src/living_world --cov=check --cov=community_branches --cov=community_audit \
 		--cov=community_grain --cov=community_losses --cov=community_observations --cov=community_trials \
 		--cov-report=term-missing --cov-fail-under=90
+	@echo "Consolidated runtime coverage (%)"
+	$(P) -m coverage report --include='src/living_world/*/*,src/living_world/mechanics.py' \
+		--omit='src/living_world/societies/*' --format=total --precision=2 --fail-under=90
 playtest: build
 	npm --prefix web test
 replay:
 	$(P) scripts/replay.py $(ARGS)
 soak:
 	$(P) scripts/soak.py
-ci: check-agents lint typecheck test playtest soak
+ci: check-agents lint typecheck test playtest
+
+# Keep the old browser and Store exercises available during transfer.
+reference: build soak
+	npm --prefix web run test:reference
+checkpoint: ci reference
 
 .PHONY: society
 society:
