@@ -79,11 +79,9 @@ def open_request(
     causes = [source, evidence, p.last_appeal]
     if item == "food":
         causes.append(politics.unfunded_relief(w, n))
-    if peer:
-        if peer in p.bonds:
-            causes.append(p.bonds[peer].last)
-        causes.extend(r.corrected or r.heard for r in p.gossip if r.subject == peer)
     author = representative or n
+    if peer:
+        causes.extend(outreach.reasons(w, author, peer))
     beneficiary = f" on behalf of {n}" if representative else ""
     contingent = contingent and item in {"food", "water"}
     if contingent and needs.satisfied(w, n, item):
@@ -366,13 +364,15 @@ def request_help(w: World, *, submit: Submit) -> None:
         )
         if w.next_appeal.get(n, 0) > w.day and not (changed or urgent or redirect):
             continue
-        peer = preferred(w, n, avoid=_unmet_contact(w, n, item))
+        choices = outreach.compare(w, n, avoid=_unmet_contact(w, n, item))
+        peer = choices.preferred
         source = w.emit(
             n,
             "appeal decision",
             f"{n} intends to ask {peer or 'nearby people'} for {item}.",
             audience=[],
-            causes=[p.last_appeal, p.danger_event],
+            causes=[p.last_appeal, p.danger_event, *choices.evidence],
+            changes=choices.scores,
             choice=item,
         )
         submit(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
+from ..domain.judgments import accounts_heard
 from ..domain.participation import Tender
 from ..domain.presence import (
     asleep,
@@ -453,11 +454,7 @@ def notebook(w: World) -> dict[str, list[str]]:
             + (" I withdrew it." if r.withdrawn else "")
             for r in list(p.assertions.values())[-8:]
         ],
-        "What I have heard": [
-            r.statement + (" That account was corrected." if r.corrected else "")
-            for r in p.gossip
-            if r.author != n
-        ],
+        "What I have heard": accounts_heard(p),
         "Commitments": [
             f"{a.actor} and {a.target} · {a.kind} {a.item} · "
             + (f"{a.delivered} of {a.units} delivered · " if a.kind == "pledge" else "")

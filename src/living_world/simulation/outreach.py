@@ -1,17 +1,40 @@
 """Revisit one continuing request using only what the person asking could hear or miss."""
 
+from dataclasses import dataclass
+
+from ..domain.judgments import grounds
 from ..domain.presence import can_address, present
 from ..domain.state import Appeal, Invalid, Task, World, timestamp
 from . import access, attendance, needs, timing
 from .proposals import Submit
 
 
-def preferred(w: World, n: str, *, avoid: str = "", already: frozenset[str] = frozenset()) -> str:
-    """Return a known, credible supplier. Current stocks remain private."""
+@dataclass(frozen=True)
+class Contacts:
+    preferred: str
+    scores: dict[str, int]
+    evidence: tuple[int, ...]
+
+
+def reasons(w: World, n: str, k: str) -> tuple[int, ...]:
+    p = w.people[n]
+    bond = p.bonds.get(k)
+    concern = p.concerns.get(k)
+    return tuple(
+        src
+        for src in (bond.last if bond else 0, concern.last_review if concern else 0, *grounds(p, k))
+        if src
+    )
+
+
+def compare(w: World, n: str, *, avoid: str = "", already: frozenset[str] = frozenset()) -> Contacts:
+    """The person asking knows their own history, including reasons to pass someone over."""
     p = w.people[n]
     from .reflection import reserve
 
-    options: dict[str, int] = {}
+    scores: dict[str, int] = {}
+    evidence: list[int] = []
+    chosen = ""
     for k, b in p.bonds.items():
         if k == avoid or k in already or not can_address(w, n, k) or w.people[k].age < 14:
             continue
@@ -23,9 +46,19 @@ def preferred(w: World, n: str, *, avoid: str = "", already: frozenset[str] = fr
             + p.reputation.get(k, 0)
             - reserve(w, n, k)
         )
-        if score > 5 and (p.traits.get("pride", 50) > 55 or b.gratitude or score >= 25):
-            options[k] = score
-    return max(options, key=options.__getitem__) if options else ""
+        scores[k] = score
+        evidence.extend(reasons(w, n, k))
+        if (
+            score > 5
+            and (p.traits.get("pride", 50) > 55 or b.gratitude or score >= 25)
+            and (not chosen or score > scores[chosen])
+        ):
+            chosen = k
+    return Contacts(chosen, scores, tuple(dict.fromkeys(evidence)))
+
+
+def preferred(w: World, n: str, *, avoid: str = "", already: frozenset[str] = frozenset()) -> str:
+    return compare(w, n, avoid=avoid, already=already).preferred
 
 
 def active(w: World, t: Task) -> Appeal | None:
@@ -134,22 +167,32 @@ def reconsider(w: World, a: Appeal, source: int, *, submit: Submit, missed: str 
     )
     short = _shortfall(w, a)
     peer = ""
+    choices = Contacts("", {}, ())
     if not short:
         why = f"{n} sees no shortfall in {a.item} that calls for another request."
     elif waiting:
         why = f"{n} will wait for {waiting}, who still has time to bring {a.item}."
-    elif peer := preferred(w, n, avoid=a.person, already=frozenset(a.witnesses)):
-        why = f"{n} will ask {peer} about the outstanding {a.item}."
     else:
-        why = f"{n} knows no other nearby contact to ask for {a.item} now."
+        choices = compare(w, n, avoid=a.person, already=frozenset(a.witnesses))
+        peer = choices.preferred
+        why = (
+            f"{n} will ask {peer} about the outstanding {a.item}."
+            if peer
+            else f"{n} knows no other nearby contact to ask for {a.item} now."
+        )
     decision = w.emit(
         n,
         "help review",
         why,
         choice=peer,
         audience=[n],
-        causes=[source, a.source],
-        changes={"shortfall": short, "outstanding": a.amount, "seconds left": a.due - w.at},
+        causes=[source, a.source, *choices.evidence],
+        changes={
+            **choices.scores,
+            "shortfall": short,
+            "outstanding": a.amount,
+            "seconds left": a.due - w.at,
+        },
     )
     a.causes.append(decision)
     if not peer:
