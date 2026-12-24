@@ -24,6 +24,12 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if stop.review == "shelter":
+        from . import recovery
+
+        if stop.sleep:
+            recovery.choose(w, n, stop.sleep, visit.event, submit=submit)
+        return
     if stop.review == "materials":
         from . import maintenance
 
@@ -106,6 +112,15 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
         journeys.return_home(w, n, cause=event, household=care, submit=submit)
     finally:
         w.cause = prior
+
+
+def setback(w: World, n: str, last: Stop, source: int, *, submit: Submit) -> None:
+    """A lost opportunity can require a new choice before the next regular review."""
+    if last.sleep:
+        from . import recovery
+
+        last.sleep.tried.append(last.destination)
+        recovery.choose(w, n, last.sleep, source, submit=submit)
 
 
 def plan_ahead(w: World) -> None:

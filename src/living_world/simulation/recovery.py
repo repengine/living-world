@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from ..domain.accounts import increase
-from ..domain.recovery import Recovery
+from ..domain.recovery import Recovery, SleepSearch
 from ..domain.state import DAY, H, Invalid, Task, World
-from . import accommodation, attendance, needs, shelter, sources, timing
+from . import accommodation, attendance, needs, refuge, shelter, sources, timing
 from .proposals import Submit
 
 
@@ -137,7 +137,7 @@ def describe(w: World, n: str) -> str:
     return " ".join(lines)
 
 
-def window(w: World, n: str) -> int:
+def deadline(w: World, n: str) -> int:
     """Protect a known errand, engagement or collection before taking time off."""
     hours = w.at % DAY // H
     before = (w.day + 1) * DAY
@@ -156,7 +156,7 @@ def window(w: World, n: str) -> int:
             if hour > hours:
                 before = min(before, w.day * DAY + hour * H)
                 break
-    return max(0, (before - w.at) // H)
+    return before
 
 
 def consider(w: World, *, submit: Submit) -> None:
@@ -178,7 +178,8 @@ def consider(w: World, *, submit: Submit) -> None:
         short = r.debt - r.effective() if morning else r.short(remaining)
         if short < H:
             continue
-        hours = min((short + H - 1) // H, window(w, n))
+        before = deadline(w, n)
+        hours = min((short + H - 1) // H, max(0, (before - w.at) // H))
         if not hours:
             continue
         recovering = p.health < 100 or p.sick_until > w.day
@@ -195,7 +196,6 @@ def consider(w: World, *, submit: Submit) -> None:
                 continue
             if hours == 1 and short > 2 * H and remaining > H and not pressure:
                 continue
-        unit = "hour" if hours == 1 else "hours"
         reason = (
             "after a short night"
             if morning
@@ -207,13 +207,51 @@ def consider(w: World, *, submit: Submit) -> None:
             if busy
             else "before the next day"
         )
-        choice = w.emit(
+        choose(
+            w,
             n,
-            "rest decision",
-            f"{n} made time to sleep for {hours} {unit} {reason}.",
-            choice="sleep",
-            changes={"hours": hours, "sleep needed": short, "work left": p.labor, "errands": busy},
-            audience=[],
-            causes=[r.source],
+            SleepSearch(started=w.at, before=before, hours=hours, reason=reason, needed=short),
+            r.source,
+            submit=submit,
         )
-        submit(w, Task(actor=n, verb="rest", units=hours, decision=choice, routine=True))
+
+
+def choose(w: World, n: str, search: SleepSearch, source: int, *, submit: Submit) -> None:
+    """Recompute the remaining window after each approach or an unsuccessful handoff."""
+    if (
+        n in w.tasks
+        or n in w.journeys
+        or n in w.suspended
+        or n in w.travel
+        or n == w.player
+        and not w.routines
+    ):
+        return
+    before = min(search.before, deadline(w, n))
+    hours = min(search.hours, (before - w.at) // H)
+    if hours <= 0:
+        w.emit(n, "sleep deferred", f"{n} had no time left to sleep.", audience=[n], causes=[source])
+        return
+    search.before = before
+    review = refuge.seek(w, n, search, source, submit=submit)
+    if review is None:
+        return
+    p = w.people[n]
+    unit = "hour" if hours == 1 else "hours"
+    fetching = not w.economy.drink_credit.get(n) and not sources.stored(w, n)
+    busy = int(fetching) + int(bool(needs.need(w, n)))
+    choice = w.emit(
+        n,
+        "rest decision",
+        f"{n} made time to sleep for {hours} {unit} {search.reason}.",
+        choice="sleep",
+        changes={
+            "hours": hours,
+            "sleep needed": search.needed,
+            "work left": p.labor,
+            "errands": busy,
+        },
+        audience=[],
+        causes=[source, review],
+    )
+    submit(w, Task(actor=n, verb="rest", units=hours, decision=choice, routine=True))

@@ -544,7 +544,15 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         else:
             directions.learn(w, t.actor)
     if t.journey:
+        prior_trip = w.journeys.get(t.actor)
         journeys.advance(w, t, completed, result, ask, submit=begin)
+        if (
+            prior_trip
+            and prior_trip.result
+            and prior_trip.result.status == "blocked"
+            and prior_trip.stops
+        ):
+            appointments.setback(w, t.actor, prior_trip.stops[-1], w.serial, submit=begin)
     if group:
         journeys.relocate(w, group, w.events[first].number, submit=begin)
 

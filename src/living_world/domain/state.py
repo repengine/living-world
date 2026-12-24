@@ -21,7 +21,7 @@ from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import MEAL_MINUTES, Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
-from .recovery import Recovery, Rest
+from .recovery import Recovery, Rest, SleepSearch
 from .resources import (
     Batch,
     Consignment,
@@ -633,7 +633,10 @@ class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
     destination: str
-    review: Literal["", "work", "provisions", "household", "relief", "trade", "materials"] = ""
+    review: Literal[
+        "", "work", "provisions", "household", "relief", "trade", "materials", "shelter"
+    ] = ""
+    sleep: SleepSearch | None = None
     mending: RepairNeed | None = None
     seeks: Need | None = None
     task: Task | None = None
@@ -787,7 +790,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 99
+    version: int = 100
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

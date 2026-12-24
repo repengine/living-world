@@ -98,9 +98,10 @@ def _rooms(w: World, n: str, chart: Directions, posted: bool) -> dict[str, RoomR
         same = bool(seen and (seen.offer, seen.site, seen.sign) == (h.offer, h.site, h.sign))
         # Prices and addresses can be posted. Only someone at the door sees a vacancy.
         available = accommodation.free(w, label) if local else None
-        if not same or local and seen and seen.places != available:
+        dry = accommodation.dry(w, label) if local else None
+        if not same or local and seen and (seen.places, seen.dry) != (available, dry):
             updates[label] = RoomReport(
-                offer=h.offer, sign=h.sign, at=w.at, site=h.site, places=available
+                offer=h.offer, sign=h.sign, at=w.at, site=h.site, places=available, dry=dry
             )
     return updates
 
@@ -146,14 +147,27 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     rooms = _rooms(w, n, chart, posted)
     if not changed and not paths and not missing and not rooms and chart.seen:
         return chart
-    gained = len(changed) + len(paths)
+    observed = [
+        roof.source
+        for label, notice in rooms.items()
+        if notice
+        and notice.places is not None
+        and (roof := w.economy.assets.get(label + " roof"))
+        and roof.source
+    ]
+    gained = len(changed) + len(paths) + len(rooms)
     text = f"{n} checked directions at {site}."
     if missing:
         text += " A destination is no longer here."
     src = 0
     if remember:
         src = w.emit(
-            n, "directions", text, changes={"learned": gained, "missing": len(missing)}, audience=[n]
+            n,
+            "directions",
+            text,
+            changes={"learned": gained, "missing": len(missing)},
+            audience=[n],
+            causes=observed,
         )
         p.directions[town] = chart
     for label, room in rooms.items():

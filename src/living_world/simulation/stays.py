@@ -65,7 +65,11 @@ def notices(w: World, n: str) -> str:
     for label, seen in sorted(directions.preview(w, n).rooms.items()):
         vacancy = "Ask at the door about space."
         if seen.places is not None:
-            vacancy = f"{seen.places} free when seen at {timestamp(seen.at)}."
+            vacancy = (
+                f"{seen.places} free when seen at {timestamp(seen.at)}."
+                if seen.dry
+                else f"The roof was leaking at {timestamp(seen.at)}. No dry beds."
+            )
         lines.append(
             f"{label} at {seen.site}. {seen.offer.host} asks {seen.offer.fee} coins for a day. {vacancy} "
             f"{'Lodge' if p.site == seen.site else 'Travel for lodge'} at {label}."

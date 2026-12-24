@@ -692,7 +692,10 @@ def check_journeys(w: World) -> None:
             and (j.result.journey != j.source or any(not step.optional for step in j.stops))
             or not 0 < j.source <= w.serial
             or any(
-                (a.review == "materials") != (a.mending is not None)
+                (a.review == "shelter") != (a.sleep is not None)
+                or a.sleep
+                and not (a.sleep.started <= w.at and a.sleep.before > a.sleep.started)
+                or (a.review == "materials") != (a.mending is not None)
                 or a.mending
                 and (
                     a.mending.who not in w.people

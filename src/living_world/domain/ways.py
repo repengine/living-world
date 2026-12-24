@@ -116,6 +116,7 @@ class RoomReport(Record):
     at: int = Field(ge=0)
     source: int = Field(default=0, ge=0)
     places: int | None = Field(default=None, ge=0)
+    dry: bool | None = None
 
 
 class Directions(Record):

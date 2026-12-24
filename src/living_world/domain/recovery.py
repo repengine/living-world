@@ -62,3 +62,15 @@ class Rest(Record):
         result = {"sleep": self.seconds, "health": self.healing} if self.seconds else {}
         self.seconds = self.healing = 0
         return result
+
+
+class SleepSearch(Record):
+    """The original sleep opportunity continues to shrink across visits."""
+
+    started: int = Field(ge=0)
+    before: int = Field(gt=0)
+    hours: int = Field(ge=1, le=24)
+    reason: str
+    needed: int = Field(ge=0)
+    tried: list[str] = []
+    consulted: bool = False
