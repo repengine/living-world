@@ -180,6 +180,7 @@ def supply(w: World, t: Task) -> None:
         kind,
         text,
         audience=[n, who],
+        counterparty=who if n != who else "",
         causes=[t.agreement, c.source if c else 0, *parcel.claims],
         settlements=payroll.settle(w, shop, n, parcel.claims, in_kind=True) if value else [],
         movement=w.assistance(n, who, t.item, total) if n != who else None,

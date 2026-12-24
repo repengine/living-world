@@ -268,6 +268,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             n,
             "assistance",
             f"{n} brings {target} {quantity} {a.item}.",
+            counterparty=target,
             # The carrier already recorded a water transfer. This is its acknowledgment.
             movement=None if a.item == "water" else w.assistance(n, target, a.item, quantity),
             audience=a.listeners(n),

@@ -383,6 +383,7 @@ def _share(w: World, t: Task, x: Piece) -> None:
         if teaching
         else f"{n} offered {k} a {t.item}.",
         audience=[n, k],
+        counterparty=k,
         causes=[x.source],
     )
     b = q.bonds.get(n)
@@ -395,6 +396,7 @@ def _share(w: World, t: Task, x: Piece) -> None:
             if k == w.player or k in w.tasks
             else f"{k} declined the offer.",
             audience=[n, k],
+            counterparty=n,
             causes=[invite],
             urgent=k == w.player,
         )
@@ -406,6 +408,7 @@ def _share(w: World, t: Task, x: Piece) -> None:
             "demonstrated method",
             f"{k} studied how {n} made the {t.item}.",
             audience=[n, k],
+            counterparty=n,
             causes=[invite],
             changes={"hours": -1},
         )

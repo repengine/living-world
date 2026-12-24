@@ -189,6 +189,7 @@ def finish(w: World, t: Task) -> None:
             "food aid",
             f"{n} provided {units} portions for {who}.",
             causes=[result],
+            counterparty=who,
             movement=w.assistance(n, who, "food", units),
             audience=[n, who],
             changes={"food": units},

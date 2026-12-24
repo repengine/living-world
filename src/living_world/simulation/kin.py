@@ -733,6 +733,7 @@ def care(w: World, t: Task) -> None:
             "dependent care",
             f"{n} spent {hours} {'hour' if hours == 1 else 'hours'} looking after {k}.",
             audience=[n, k],
+            counterparty=k,
             causes=[q.care_root, q.origin, p.formation],
             changes={"hours": -hours},
         )
@@ -751,6 +752,7 @@ def care(w: World, t: Task) -> None:
         "care",
         f"{n} spent an hour caring for {k}.",
         audience=[n, k],
+        counterparty=k,
         changes={"health": q.health - before, "hours": -1},
         causes=[q.danger_event, q.illness_source, q.care_root, q.origin, p.formation],
     )

@@ -297,6 +297,7 @@ def handover(w: World, t: Task) -> None:
         + ("measure" if units == 1 else "measures")
         + ("." if n == name else f" for {name}."),
         audience=witnesses,
+        counterparty=name if not claim.household and n != name else "",
         changes={"water": units, "shared": claim.shared, "hours": -int(bool(claim.draw))},
         movement=w.assistance(n, name, "water", units) if not claim.household and n != name else None,
     )
@@ -470,6 +471,7 @@ def fetch(w: World, t: Task) -> None:
                 "water aid",
                 f"{k} brought water to {n}.",
                 movement=w.assistance(k, n, "water", 1),
+                counterparty=n,
                 audience=[k, n],
                 causes=[source, e.dehydrated.get(n, 0)],
                 changes={"water": 1},

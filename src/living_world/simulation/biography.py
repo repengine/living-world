@@ -21,11 +21,22 @@ def milestone(
         kind,
         text,
         audience=list(dict.fromkeys(listeners)),
+        counterparty=other,
         causes=[i for i in causes or [] if i],
         urgent=urgent,
     )
     for k in w.events[-1].audience:
-        remember(w.people[k], w.at, event, kind, text, other if k == n else n, milestone=True)
+        partner = other if k == n else n
+        remember(
+            w.people[k],
+            w.at,
+            event,
+            kind,
+            text,
+            partner,
+            milestone=True,
+            shared=k in w.events[-1].met and partner in w.events[-1].met,
+        )
     return event
 
 

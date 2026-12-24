@@ -249,7 +249,14 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
         causes=(request,),
     )
     if judgment != accept:
-        w.emit(k, "declined", f"{k} declined the request.", audience=[n, k], causes=[request, teacher])
+        w.emit(
+            k,
+            "declined",
+            f"{k} declined the request.",
+            audience=[n, k],
+            counterparty=n,
+            causes=[request, teacher],
+        )
         return
     submit(
         w,

@@ -10,7 +10,7 @@ from ..domain.accounts import (
     possessed,
     transfer,
 )
-from ..domain.knowledge import witness
+from ..domain.perception import witness
 from ..domain.presence import at_service, present
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit, Pickup

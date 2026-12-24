@@ -2,7 +2,7 @@
 
 from ..domain import lots
 from ..domain.accounts import increase, inventory, possessed, reservations
-from ..domain.knowledge import witness
+from ..domain.perception import witness
 from ..domain.state import World
 from . import custody, occupation
 

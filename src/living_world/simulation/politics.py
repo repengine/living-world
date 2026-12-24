@@ -748,6 +748,7 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
                 "theft",
                 f"{n} takes {units} {item} from {target}.",
                 audience=[n, target] if observed else [n],
+                counterparty=target,
                 check=check,
                 changes={item or "food": units},
                 urgent=observed and target == w.player and w.edition == "E2",

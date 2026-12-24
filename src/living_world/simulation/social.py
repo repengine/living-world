@@ -72,7 +72,11 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
     if verb == "accuse":
         # A deliberate unsupported allegation. It never creates a theft or eyewitness.
         event = w.emit(
-            n, "allegation", f"{n} alleged that {subject} had stolen something.", audience=[n, listener]
+            n,
+            "allegation",
+            f"{n} alleged that {subject} had stolen something.",
+            counterparty=listener,
+            audience=[n, listener],
         )
         a = Report(
             subject=subject,
@@ -94,6 +98,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
                 n,
                 "retraction",
                 f"{n} retracted the accusation against {subject}.",
+                counterparty=listener,
                 audience=[n, listener],
                 causes=[a.origin],
             )
@@ -107,6 +112,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
                 n,
                 "correction",
                 f"{n} told {listener} that the claim about {subject} was withdrawn.",
+                counterparty=listener,
                 audience=[n, listener],
                 causes=[a.corrected, prior.heard],
             )
@@ -124,6 +130,7 @@ def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
             n,
             "testimony",
             f"{n} passed on a report of {a.kind} by {subject}.",
+            counterparty=listener,
             audience=[n, listener],
             causes=[a.heard],
         )
@@ -169,7 +176,7 @@ def dispute(w: World, n: str, listener: str, subject: str) -> None:
     if subject not in w.people:
         raise Invalid("Name a person whose conduct you mean to defend.")
     text = f"{n} disputes the accusation against {subject}."
-    event = w.emit(n, "denial", text, audience=[n, listener], channel="report")
+    event = w.emit(n, "denial", text, counterparty=listener, audience=[n, listener], channel="report")
     if view and any(e.author == n and not e.supports for e in view.evidence):
         return
     trust = q.bonds[n].trust if n in q.bonds else 0
@@ -246,6 +253,7 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
         "invitation",
         f"{n} {request}. The offer lasts four days.",
         audience=[n, k],
+        counterparty=k,
         causes=[p.bonds[k].last if k in p.bonds else 0],
         urgent=True,
     )
@@ -291,6 +299,7 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
             "withdrawal",
             f"{n} withdrew the {a.kind} proposal to {k}.",
             audience=[n, k],
+            counterparty=k,
             causes=[a.event],
         )
         return
@@ -309,6 +318,7 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
         outcome,
         f"{n} {outcome} {k}'s {a.kind} proposal." + suffix,
         audience=[n, k],
+        counterparty=k,
         causes=[a.event],
     )
     if not accept:
@@ -329,6 +339,7 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
                 k,
                 "meeting deferred",
                 f"{n} and {k} were unable to meet. {exc}",
+                counterparty=n,
                 audience=[n, k],
                 causes=[event],
             )
@@ -367,7 +378,7 @@ def meet(w: World, t: Task) -> None:
         raise Invalid("The company has dispersed.")
     activity = w.people[n].pastime
     text = f"{', '.join(people)} met for {activity}."
-    event = w.emit(n, kind, text, audience=people, causes=[source])
+    event = w.emit(n, kind, text, audience=people, company=people, causes=[source])
     for x in people:
         w.people[x].last_exchange = w.day
         for y in people:
@@ -452,6 +463,7 @@ def _contribute(
             "joint work",
             f"{k} and {n} finished their {a.item} project{details}.",
             changes=output,
+            counterparty=k,
             audience=[n, k] if together(w, n, k) else [n],
             causes=list(a.contributions.values()),
         )

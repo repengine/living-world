@@ -12,7 +12,7 @@ from ..domain import Conflict as Conflict
 from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
-from . import knowledge
+from . import knowledge, perception
 from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
 from .calendar import H as H
@@ -117,6 +117,7 @@ class Event(Record):
     kind: str
     text: str
     audience: list[str]
+    met: list[str] = []
     channel: knowledge.Channel = "observation"
     causes: list[int] = []
     changes: dict[str, int] = {}
@@ -806,7 +807,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 105
+    version: int = 106
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -935,6 +936,7 @@ class World(Record):
         town: str = "",
         site: str = "",
         public: bool = False,
+        company: list[str] | None = None,
         urgent: bool = False,
         until: int = 0,
         check: Check | None = None,
@@ -952,7 +954,7 @@ class World(Record):
         place = town or (self.people[actor].town if actor in self.people else "")
         if not site and actor in self.people and self.people[actor].town == place:
             site = self.people[actor].site
-        seen = knowledge.audience(self, actor, place, audience, public, site)
+        seen = perception.audience(self, actor, place, audience, public, site)
         sources = list(dict.fromkeys(i for i in [self.cause, *(causes or [])] if i))
         if any(i > self.serial or i < 1 for i in sources):
             raise Invalid("Missing source or witness")
@@ -982,6 +984,7 @@ class World(Record):
             urgent=urgent,
             until=until,
         )
+        event.met = perception.encounter(self, event, company)
         self.events.append(event)
         knowledge.observe(self, event, practice)
         self.counters[kind] = self.counters.get(kind, 0) + 1

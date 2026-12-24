@@ -307,3 +307,25 @@ def test_player_can_follow_distant_relief_advice_with_just_enough_walking_time(t
     rev, used = db.run("reach", Command(kind="action", text="eat 3"))
     assert used.at == start.at + 24 * 60 and used.economy.eaten[n] == 3
     assert db.replay("reach") == rev
+
+
+@pytest.mark.parametrize("sleeping", [False, True])
+def test_the_author_of_a_standing_offer_does_not_acquire_a_meeting_by_donating(sleeping: bool) -> None:
+    w = opening()
+    n = "Alys"
+    town = w.people[n].town
+    empty(w, n)
+    donor = w.economy.markets[town].delegate
+    w.economy.donate[donor] = True
+    accounts.transfer(w, town, "outside", "coins", w.treasury[town])
+    relief.open_table(w, town)
+    if sleeping:
+        clock.begin(w, Task(actor=donor, verb="rest"))
+    clock.advance(w, order(w, n).due)
+    [aid] = [e for e in w.events if e.kind == "food aid" and e.actor == n]
+    assert aid.movement and aid.movement.sender == donor
+    assert not aid.met and (donor in aid.audience) != sleeping
+    assert accounts.available(w, n, "food") == 3
+    assert not any(m.event == aid.number and m.shared for m in w.people[n].memories)
+    assert w.people[n].bonds[donor].last == aid.number
+    w.check()

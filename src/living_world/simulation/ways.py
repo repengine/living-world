@@ -189,6 +189,7 @@ def decide(w: World, t: Task) -> None:
         f"{owner} gave {n} six hours' permission to {use} {t.item}.",
         until=due,
         audience=people,
+        counterparty=n,
         causes=[cause],
     )
     w.permits.append(

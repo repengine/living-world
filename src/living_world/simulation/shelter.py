@@ -221,6 +221,7 @@ def clothe(w: World, n: str, who: str, batch: Batch | None, charged: int) -> Non
         "clothing repair",
         f"{n} lined and patched clothing for {who}.",
         audience=[n, who],
+        counterparty=who,
         changes={"cloth": -1, "hours": -MENDING_HOURS, "condition": garment.condition - previous},
         causes=[garment.source, garment.warning],
         skill="sew",

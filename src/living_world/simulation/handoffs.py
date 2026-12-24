@@ -59,6 +59,7 @@ def give(
         text,
         movement=w.assistance(n, k, item, units),
         audience=[n, k],
+        counterparty=k,
         causes=[source, initial, actor.last],
         changes={item: units},
     )

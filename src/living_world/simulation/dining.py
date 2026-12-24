@@ -135,6 +135,7 @@ def eat(w: World, t: Task) -> None:
         text + ".",
         beneficiary=n,
         audience=[t.actor, n],
+        counterparty=n if helped else "",
         changes={"food": -t.units, "pantry": shared, "from helper": gift},
         movement=w.assistance(t.actor, n, "food", gift) if gift else None,
         causes=list(b.requests),

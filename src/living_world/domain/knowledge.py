@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from ..domain import DAY, Invalid, Record
-from .presence import asleep, present
 from .ways import Directions
 
 if TYPE_CHECKING:
@@ -68,6 +67,7 @@ class History(Record):
     via: Channel = "observation"
     source: str = ""
     place: str = ""
+    site: str = ""
     weight: int = 1
     shared: bool = False
 
@@ -118,6 +118,7 @@ def remember(
     via: Channel = "observation",
     source: str = "",
     place: str = "",
+    site: str = "",
     weight: int = 1,
     shared: bool = False,
 ) -> None:
@@ -126,6 +127,8 @@ def remember(
     if kind == "death" and other:
         p.losses.setdefault(other, event)
     previous = next((m for m in reversed(p.memories) if m.event == event), None)
+    if other and (not previous or previous.other != other):
+        previous = next((m for m in p.episodes.get(other, ()) if m.event == event), previous)
     # Reinterpreting an observed encounter can change its significance, never its date.
     item = History(
         at=previous.at if previous else at,
@@ -136,7 +139,8 @@ def remember(
         via=via,
         source=source or (previous.source if previous else ""),
         place=place or (previous.place if previous else ""),
-        weight=max(weight, 5 if milestone else 1),
+        site=site or (previous.site if previous else ""),
+        weight=max(weight, 5 if milestone else 1, previous.weight if previous else 1),
         shared=shared or bool(previous and previous.shared and previous.other == other),
     )
     p.memories = [*[x for x in p.memories if x.event != event], item][-10:]
@@ -210,30 +214,6 @@ def observed(w: World, n: str, event: int) -> bool:
             return n in w.events[offset].audience
     p = w.people[n]
     return any(x.event == event for x in [*p.memories, *p.milestones])
-
-
-def witness(w: World, n: str, town: str, site: str = "") -> bool:
-    return not asleep(w, n) and present(w, n, town, site)
-
-
-def audience(
-    w: World, actor: str, town: str, names: list[str] | None, public: bool, site: str = ""
-) -> list[str]:
-    explicit = set(names if names is not None else ([actor] if actor in w.people else []))
-    if not explicit <= w.people.keys():
-        raise Invalid("Missing source or witness")
-    if public:
-        explicit.update(w.people)
-    return sorted(
-        n
-        for n in explicit
-        if witness(w, n, town, site)
-        or (
-            n == actor
-            and w.people[n].town == town
-            and (not public or not w.people[n].alive and names is not None and n in names)
-        )
-    )
 
 
 # Daily business has a separate account. Keep changes and shared experiences legible.
@@ -324,46 +304,43 @@ def observe(w: World, e: Event, practice: str = "") -> None:
         # Preserve a representative memory every time the setting of the work changes.
         if example.count == 1 or worker.routine.last_skill != practice or worker.work != example.trade:
             example.trade = worker.work
-            remember(worker, e.at, e.number, "work", e.text, place=e.town, weight=2)
+            remember(worker, e.at, e.number, "work", e.text, place=e.town, site=e.site, weight=2)
         return
-    if e.kind not in PERSONAL:
+    if not e.met and e.kind not in PERSONAL:
         return
     for n in e.audience:
         p = w.people[n]
         if not p.alive or p.last_observed >= e.number:
             continue
         p.last_observed = e.number
-        other = (
-            e.actor
-            if n != e.actor
-            else next((k for k in e.audience if k != n), "")
-            if len(e.audience) == 2
-            else ""
-        )
+        company = [k for k in e.met if k != n] if n in e.met else []
         if (
             e.kind in {"death", "birth", "inheritance", "partnership"}
             and n != e.actor
-            and other not in p.bonds
-            and len(e.audience) > 2
+            and not company
+            and e.actor not in p.bonds
+            and e.channel == "notice"
         ):
             continue
-        if other and e.channel == "observation" and len(e.audience) == 2:
+        for other in company:
             p.addresses[other] = e.town
-            if e.site and present(w, n, e.town, e.site) and present(w, other, e.town, e.site):
-                chart = p.directions.setdefault(e.town, Directions())
-                place = "person:" + other
-                chart.destinations[place] = e.site
-                chart.sources[place] = chart.seen = e.number
-        remember(
-            p,
-            e.at,
-            e.number,
-            e.kind,
-            e.text,
-            other,
-            source=e.actor,
-            via=e.channel,
-            place=e.town,
-            shared=len(e.audience) == 2 and e.channel == "observation",
-            milestone=e.kind in SIGNIFICANT,
-        )
+            chart = p.directions.setdefault(e.town, Directions())
+            place = "person:" + other
+            chart.destinations[place] = e.site
+            chart.sources[place] = chart.seen = e.number
+        speaker = e.actor if n != e.actor and e.actor in w.people else ""
+        for other in company or [speaker]:
+            remember(
+                p,
+                e.at,
+                e.number,
+                e.kind,
+                e.text,
+                other,
+                source=e.actor,
+                via=e.channel,
+                place=e.town,
+                site=e.site,
+                shared=bool(company),
+                milestone=e.kind in SIGNIFICANT,
+            )

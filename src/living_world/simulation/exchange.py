@@ -190,6 +190,7 @@ def repayment(w: World, n: str, target: str, units: int) -> None:
         "repayment",
         f"{n} repaid {target} {units} coins.",
         audience=[n, target],
+        counterparty=target,
         changes={"coins": -units, "debt": -units},
         causes=[evidence],
     )
@@ -384,6 +385,7 @@ def complete(w: World, t: Task) -> None:
             "contract",
             f"{n} hired {target} for {item} tomorrow for {units} coins.",
             audience=[n, target],
+            counterparty=target,
             changes={"wage": units, "day": w.day + 1},
         )
         w.economy.contracts.append(
@@ -407,6 +409,7 @@ def complete(w: World, t: Task) -> None:
             "loan",
             f"{target} borrowed {units} from {n}, due in seven days.",
             audience=[n, target],
+            counterparty=target,
             until=w.at + 7 * DAY,
             changes={"principal": units},
         )
@@ -423,6 +426,7 @@ def complete(w: World, t: Task) -> None:
             "barter",
             f"{n} traded {units} {offer} for {target}'s {received} {want}.",
             audience=[n, target],
+            counterparty=target,
             changes={offer: -units, want: received},
         )
         react(w, target, n, "kept", event)
