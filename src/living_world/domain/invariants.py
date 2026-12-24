@@ -91,7 +91,7 @@ def _valid_mail(w: World, m: Notice) -> bool:
 def check_kin(w: World) -> None:
     """Check both ends of relationships and all unresolved bids on restore."""
     for n, p in w.people.items():
-        p.development.check(w.serial, w.day)
+        p.development.check(w, n)
         if p.partner:
             q = w.people.get(p.partner)
             if (

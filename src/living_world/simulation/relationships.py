@@ -38,7 +38,7 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         # parent should not create a new obligation or rumour at each meal.
         return
     if n != w.player:
-        development.interaction(p, other, event, w.at, kind)
+        development.interaction(w, n, other, event, kind)
     warmth = p.traits.get("empathy", 50) // 20
     loyalty = p.traits.get("loyalty", 50) // 20
     pride = p.traits.get("pride", 50) // 20

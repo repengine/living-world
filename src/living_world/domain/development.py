@@ -4,28 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import Field
-
-from . import DAY, Invalid, Record
+from . import Invalid, Record
+from .experience import History, current
+from .impressions import Appraisal, Impression
 from .traits import Aptitude
 
 if TYPE_CHECKING:
     from .state import Person, World
-
-
-class Impression(Record):
-    """The feeling can pass long before confidence recovers."""
-
-    feeling: str
-    reason: str
-    event: int
-    day: int
-    until: int
-    direction: int
-    confidence: int = Field(default=0, ge=-12, le=12)
-    pattern: int = 0
-    last_change: int = -1
-    sources: list[int] = []
 
 
 Interest = Literal["mastery", "independence", "solvency", "companionship", "savings"]
@@ -97,7 +82,8 @@ class Development(Record):
             return 0
         return a.confidence + (3 * a.direction if day < a.until else 0)
 
-    def check(self, serial: int, day: int) -> None:
+    def check(self, w: World, n: str) -> None:
+        serial, day = w.serial, w.day
         if self.priority and not self.active(self.priority):
             raise Invalid("An intention must be active to take precedence.")
         for key, a in self.aims.items():
@@ -130,20 +116,14 @@ class Development(Record):
                 or (a.receipts and a.receipts[0] <= a.origin)
             ):
                 raise Invalid("Missing intention evidence.")
-        for i in self.outlook.values():
-            if (
-                i.day > day
-                or not 0 < i.event <= serial
-                or i.direction not in {-1, 1}
-                or any(not 0 < v <= i.event for v in i.sources)
-            ):
-                raise Invalid("Missing personal experience.")
+        for impression in self.outlook.values():
+            impression.check(w, n)
 
 
 def interpret(
-    p: Person,
+    w: World,
+    n: str,
     event: int,
-    at: int,
     issue: str,
     direction: int,
     feeling: str,
@@ -151,55 +131,46 @@ def interpret(
     *,
     lasting: bool = False,
 ) -> None:
-    """One distinct day of reinforcement per issue. Mixed evidence can undo a pattern."""
+    """A person's appraisal needs a current experience of their own."""
+    view = current(w, n, event)
+    if n == w.player:
+        raise Invalid("A resident under player control chooses their own interpretation.")
+    p = w.people[n]
     d = p.development
-    old = d.outlook.get(issue)
-    day = at // DAY
-    if old and event <= old.event:
+    impression = d.outlook.setdefault(issue, Impression())
+    if impression.evidence and event <= impression.event:
         return
+    previous = impression.confidence
     intensity = p.traits.get("pride" if direction < 0 else "ambition", 50)
     duration = 2 + (intensity + p.development.faculties.memory) // 40
-    impression = Impression(
-        feeling=feeling,
-        reason=reason,
-        event=event,
-        day=day,
-        until=day + duration * (3 if lasting else 1),
-        direction=direction,
-        confidence=old.confidence if old else 0,
-        pattern=old.pattern if old else 0,
-        last_change=old.last_change if old else -1,
-        sources=old.sources.copy() if old else [],
+    impression.remember(
+        Appraisal(
+            experience=History.from_view(view, n), feeling=feeling, reason=reason, direction=direction
+        ),
+        w.day + duration * (3 if lasting else 1),
     )
-    if impression.last_change < day:
-        impression.last_change = day
-        impression.sources = [*impression.sources, event][-6:]
-        impression.pattern += direction
-        if abs(impression.pattern) >= 3:
-            impression.confidence = min(12, max(-12, impression.confidence + 3 * direction))
-            impression.pattern = 0
-    d.outlook[issue] = impression
-    if lasting or old and old.confidence != impression.confidence:
+    if lasting or previous != impression.confidence:
         d.trigger = event
         if d.reviewed >= 0:
-            d.due = min(d.due, day + 1)
+            d.due = min(d.due, w.day + 1)
 
 
-def interaction(p: Person, other: str, event: int, at: int, kind: str) -> None:
+def interaction(w: World, n: str, other: str, event: int, kind: str) -> None:
+    p = w.people[n]
     t = p.traits
     if kind in {"care", "aid", "teaching", "repayment", "kept"}:
         feels = "relieved" if p.hunger or p.arrears else "grateful"
         if kind == "teaching":
             feels = "inspired" if t.get("curiosity", 50) >= 60 else "encouraged"
-        interpret(p, event, at, "relationship with " + other, 1, feels, kind + " from " + other)
+        interpret(w, n, event, "relationship with " + other, 1, feels, kind + " from " + other)
     elif kind in {"lie", "theft", "harm", "betrayal", "refusal"}:
         feels = "angry" if t.get("pride", 50) > t.get("risk", 50) else "wary"
         if kind == "refusal":
             feels = "embarrassed" if t.get("pride", 50) > 65 else "disappointed"
         interpret(
-            p,
+            w,
+            n,
             event,
-            at,
             "relationship with " + other,
             -1,
             feels,
@@ -234,7 +205,7 @@ def end(w: World, p: Person, a: Ambition, reason: str, *, proof: int = 0) -> Non
         ],
     )
     if proof:
-        interpret(p, a.end, w.at, "achievement", 1, "proud", a.wish, lasting=True)
+        interpret(w, p.name, a.end, "achievement", 1, "proud", a.wish, lasting=True)
     d.former = [*d.former, a][-16:]
     del d.aims[a.interest]
     if d.priority == a.interest:

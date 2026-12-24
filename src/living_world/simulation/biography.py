@@ -66,7 +66,9 @@ def learn_news(w: World, recipient: str, subject: str, kind: str, text: str, sou
             p.formation = p.estate_source = source
     elif kind == "death":
         if recipient != w.player:
-            development.interpret(p, source, w.at, "bereavement", -1, "bereaved", text, lasting=True)
+            development.interpret(
+                w, recipient, source, "bereavement", -1, "bereaved", text, lasting=True
+            )
         p.grief = max(60, p.grief)
 
 

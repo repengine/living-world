@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from . import Invalid, Record
 from .claims import Evidence, Lead, Understanding, Unknown, learn
-from .experience import Experience, History, perception
+from .experience import Experience, History, current
 from .recollection import compact
 from .recollection import recall as recall
 from .ways import Directions
@@ -69,16 +69,7 @@ def remember(
     weight: int = 1,
 ) -> History:
     """Interpret a current perception. Only the original observer can give it meaning."""
-    occurrence = w.current_event(event)
-    if not occurrence or occurrence.at != w.at:
-        raise Invalid("A new memory needs a current occurrence.")
-    view = perception(occurrence, n)
-    if (
-        not view
-        or n not in occurrence.audience
-        and not (view.channel == "inference" and view.actor == n)
-    ):
-        raise Invalid("Interpret only what this person received.")
+    view = current(w, n, event)
     return _retain(
         w.people[n], view, kind, text, other, milestone=milestone, source=source, weight=weight
     )
@@ -103,26 +94,19 @@ def _retain(
     if other and (not previous or previous.other != other):
         previous = next((m for m in p.episodes.get(other, ()) if m.event == event), previous)
     # Reinterpreting an observed encounter can change its significance, never its date.
-    item = History(
-        at=view.at,
-        occurrence=view.kind,
-        original=view.text if view.text != text else "",
-        skill=view.skill,
-        event=event,
+    item = History.from_view(
+        view,
+        p.name,
         kind=kind,
-        other=other,
         text=text,
-        via=view.channel,
+        other=other,
         source=source or (previous.source if previous else view.actor),
-        place=view.town,
-        site=view.site,
         weight=max(
             weight,
             5 if milestone else 1,
             4 if kind in {"agreement", "contract", "loan"} else 1,
             previous.weight if previous else 1,
         ),
-        shared=bool(other and other != p.name and other in view.met and p.name in view.met),
     )
     p.memories = [*[x for x in p.memories if x.event != event], item][-10:]
     if milestone or previous and previous.weight >= 5 and any(m.event == event for m in p.milestones):

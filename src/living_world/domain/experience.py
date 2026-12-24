@@ -27,6 +27,35 @@ class History(Record):
     weight: int = 1
     shared: bool = False
 
+    @classmethod
+    def from_view(
+        cls,
+        view: Event,
+        n: str,
+        *,
+        kind: str = "",
+        text: str | None = None,
+        other: str = "",
+        source: str = "",
+        weight: int = 1,
+    ) -> History:
+        return cls(
+            at=view.at,
+            event=view.number,
+            kind=kind or view.kind,
+            occurrence=view.kind,
+            original=view.text if text is not None and text != view.text else "",
+            skill=view.skill,
+            other=other,
+            text=view.text if text is None else text,
+            via=view.channel,
+            source=source or view.actor,
+            place=view.town,
+            site=view.site,
+            weight=weight,
+            shared=bool(other and other != n and other in view.met and n in view.met),
+        )
+
     def check(self, w: World, n: str) -> None:
         """Validate the observable occurrence while its frame is in hand."""
         if not 0 < self.event <= w.serial or not 0 <= self.at <= w.at or not self.occurrence:
@@ -49,6 +78,21 @@ class History(Record):
                 != bool(self.other and self.other != n and n in view.met and self.other in view.met)
             ):
                 raise Invalid("A memory cannot replace its observation.")
+
+
+def current(w: World, n: str, event: int) -> Event:
+    """The perspective available to someone interpreting a new experience."""
+    occurrence = w.current_event(event)
+    if not occurrence or occurrence.at != w.at:
+        raise Invalid("A new memory needs a current occurrence.")
+    view = perception(occurrence, n)
+    if (
+        not view
+        or n not in occurrence.audience
+        and not (view.channel == "inference" and view.actor == n)
+    ):
+        raise Invalid("Interpret only what this person received.")
+    return view
 
 
 def perception(e: Event, n: str) -> Event | None:

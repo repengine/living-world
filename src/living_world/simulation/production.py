@@ -200,9 +200,9 @@ def learn(
         )
         if n != w.player:
             development.interpret(
-                p,
+                w,
+                n,
                 source,
-                w.at,
                 "skill in " + skill,
                 1,
                 "encouraged",

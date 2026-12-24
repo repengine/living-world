@@ -16,9 +16,9 @@ def pay_experience(w: World, n: str, payer: str, source: int, paid: int, due: in
         return
     if paid < due or "pay from " + payer in p.development.outlook:
         development.interpret(
-            p,
+            w,
+            n,
             source,
-            w.at,
             "pay from " + payer,
             1 if paid >= due else -1,
             "relieved"

@@ -61,9 +61,9 @@ def _experiment(w: World, n: str, skill: str, *, charged: int = 0) -> None:
             test.result != "setback" and p.development.faculties.creativity >= 60
         )
         development.interpret(
-            p,
+            w,
+            n,
             source,
-            w.at,
             "skill in " + skill,
             1 if inspired else -1,
             "intrigued" if inspired else "frustrated",

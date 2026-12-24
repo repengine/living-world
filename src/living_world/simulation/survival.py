@@ -303,9 +303,9 @@ def settle(
             )
             if n != w.player:
                 development.interpret(
-                    p,
+                    w,
+                    n,
                     row.source,
-                    w.at,
                     "access to " + kind,
                     -1,
                     "worried",
@@ -326,9 +326,9 @@ def settle(
             )
             if n != w.player:
                 development.interpret(
-                    p,
+                    w,
+                    n,
                     row.source,
-                    w.at,
                     "access to " + kind,
                     1,
                     "relieved",

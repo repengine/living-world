@@ -52,6 +52,9 @@ def _episodes(p: Person, person: str) -> Iterator[History]:
     if person:
         yield from p.episodes.get(person, ())
         return
+    for impression in p.development.outlook.values():
+        for appraisal in impression.evidence:
+            yield appraisal.experience
     for work in p.practice.values():
         for setting in work.settings:
             yield setting.start
