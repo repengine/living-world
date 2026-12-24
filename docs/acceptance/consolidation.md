@@ -2872,3 +2872,47 @@ a simulated personal agenda. One pending thread per correspondent can
 prompt a reply. The comparisons establish offline choice under controlled
 circumstances. They do not establish the truth of the words or how a
 recipient weighs contradictory claims. Continue 5B–D before phase review.
+
+
+### Phase 5B — Identification, testimony and later readers
+
+Fresh offline worlds, default seed 42 except where specified. These
+are mechanical, integrated and short behavioral comparisons, with a
+player branch driven through ordinary commands. No provider or panel.
+
+- 1b29a8e, world 115. [Two paths](../../tests/test_claims.py) can carry
+  the same account and a correction by a different route after reload.
+  Fourteen repetitions cannot erase a denial. Separate witnesses can
+  report help. The shared source record replaces independent rumor and
+  belief copies. 19 social and 140 related checks passed.
+- e1857cd and 55d899d, worlds 116–117. [One attempt](../../tests/test_concealment.py)
+  left different views for the owner, a watchful observer, an occupied
+  person and a sleeper. Theft and postal interception use seeds 2 and
+  4. An early check exposed a misread entropy cursor. Preserving the
+  actual draw and its individual comparisons passed 78 checks. Matching
+  by disclosed circumstances passed 40 related checks. Change the
+  minute, place or affected person and the claims can coexist.
+- 19c17bf and 8aa3d21, worlds 118–119. [A recent contact](../../tests/test_attribution_memory.py)
+  can suggest a wrong name. Tied alternatives or caution can prevent
+  that conclusion. [A friend's viewpoint](../../tests/test_disclosures.py)
+  starts after a transfer and an unidentified theft at seed 2. Changing
+  trust from 80 to 5 changed whether Ada warned Bess. Nell and Hale
+  independently spent five minutes each telling Ada what they saw.
+  Hale had no labor at first. One account left doubt, two led Ada to
+  reconsider the next day. Bess learned the correction only if Ada
+  had told her and completed the second conversation. Replay preserved
+  the separate histories. 58 and 30 focused checks passed respectively.
+- The full check at 7b1bcb9 passed 1,469 tests and failed one. A study
+  fixture used an unrelated offer as evidence of a distribution.
+  The register also missed people who learned later. At d08b357,
+  world 120, [the census](../../tests/test_measurement.py) follows a
+  real death through delivery next day. A notice about something else
+  still fails. [A reader at closing](../../tests/test_postings.py)
+  exposed a second check that could cancel a timely vote. Replies and
+  the filing rule now share access to the posting. 63 focused checks,
+  strict typing over 348 files and the ownership check passed.
+
+This leaves intentional fabrication, credibility in later practical
+choices, testimony by post, consolidation and the longer return open.
+The offline decisions do not establish human experience or local
+inference quality.

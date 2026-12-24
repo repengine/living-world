@@ -254,3 +254,13 @@ uses the same journey and scheduling owners as other visits.
 records attempts from the actual events. Selecting an experiment in
 the planner or leaving for a desk can no longer count as an attempt
 at the underlying personal aim.
+
+
+[Claims](../src/living_world/domain/claims.py) owns personal sources and
+their effect on confidence and regard. [Concealment](../src/living_world/simulation/concealment.py)
+uses the shared check for each observer of the same act.
+[Attribution](../src/living_world/simulation/attribution.py) considers
+who might have been involved. [Disclosure](../src/living_world/simulation/disclosures.py)
+decides whether to tell someone. [Testimony](../src/living_world/simulation/testimony.py)
+transmits the account or its correction. A suspicion cannot replace
+the direct evidence required for custody.

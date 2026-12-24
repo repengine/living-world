@@ -228,7 +228,9 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] Relocate the sorting desk and compare a reply with an attempt to renew a friendship. Count actual invitations, letters and craft trials separately from their results.
 - [x] `5A.2` Determine who can see, hear or receive a report using position, distance, channel, travel time and barriers.
 - [x] `5A.3` Handle failed delivery, interception, forwarding and delayed arrival. Remove automatic witness status for absent account holders.
-- [ ] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.
+- [x] Tie eligibility to a witnessed source or a personal receipt for the same distribution or filing. Count the underlying case once.
+- [ ] Compare an unsupported statement with deliberate deception. Carry a later correction to an absent listener and preserve an independent account.
+- [x] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.
 - [ ] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
 - [ ] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
 - [ ] `5D.1` Allow lost detail and mistaken recollection. Preserve the original episode when later evidence changes its meaning.
@@ -245,7 +247,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] `5C.5` Count one shift once after ten days away. Preserve independent review of a betrayal in the controlled history.
 - [ ] `5C.6` Rebuild a compact memory after correction. Check that recent repetitions cannot displace a relevant contrary episode or convert copies into corroboration. Compare a second independent witness.
 - [x] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
-- [ ] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
+- [x] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
 - [ ] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
 
 ### Insufficient evidence

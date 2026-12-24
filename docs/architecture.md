@@ -673,3 +673,25 @@ Progress requires separate evidence of a meeting, answer or skill change.
 A visible transfer between participants can leave a sighting without
 revealing the contents of a parcel, a debt or a private agreement. An
 account entry alone does not place a donor beside a beneficiary.
+
+
+### Statements and judgments
+
+A concealed act has one outcome. Each observer compares the same attempt
+with their own ability to recognize it. A glimpse can leave a loss with
+no named culprit. The person can reconsider recent contacts using what
+they saw and where. A later report of the same activity, affected person,
+place and minute can contradict that explanation. The comparison cannot
+consult an undisclosed identity. It can conflate similar incidents.
+
+Keep a statement, its source, onward route, each listener's confidence
+and any withdrawal together. The listener assesses a voice once even
+when two people repeat it. Direct experience contributes separately to
+regard. The speaker can reconsider, decline to speak or spend time
+warning someone. Another disclosure is needed to correct that listener.
+Private inference and hearsay alone cannot authorize an arrest.
+
+A person who reads a posting or receives news about a distribution has
+a different receipt from a witness. A research comparison requires the
+reader's own audience and a link to the underlying event. Different
+receipts do not multiply the number of cases.
