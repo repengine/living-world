@@ -317,8 +317,11 @@ def embark(
     ):
         raise Invalid("An onward visit needs a crossing and an invitation.")
     companions = tuple(party.others) if party else ()
-    if any(stop.task and stop.task.verb == "travel" for stop in stops[:-1]):
-        raise Invalid("Check the new surroundings after crossing.")
+    if any(
+        stop.task and stop.task.verb in {"travel", "leave", "return", "relocate", "send", "evacuate"}
+        for stop in stops[:-1]
+    ):
+        raise Invalid("Reconsider the surroundings after departure.")
     if any(stop.review and (stop.task or index != len(stops) - 1) for index, stop in enumerate(stops)):
         raise Invalid("Reconsider before planning more work.")
     if not stops or any(

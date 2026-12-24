@@ -46,6 +46,17 @@ def quote(
     )
 
 
+def check_limit(w: World, t: Task) -> None:
+    if t.verb != "buy" or not t.limit:
+        return
+    if (
+        not t.quote
+        or t.quote.price > t.limit
+        or w.economy.markets[t.town].prices.get(t.item, t.limit + 1) > t.limit
+    ):
+        raise Invalid("The posted price exceeds the amount set aside.")
+
+
 def check_quote(w: World, q: Quote, n: str) -> None:
     m = w.economy.markets[q.town]
     if (

@@ -135,6 +135,8 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
         if destination in w.economy.homes and w.economy.homes[destination].town != p.town:
             supplies[n] = {"food": 1}
     if starting:
+        if t.agreement and t.agreement != consent:
+            raise Invalid("The original travel arrangement has changed.")
         t.effort = int(not p.away)
         t.proof = destination
         t.agreement = consent

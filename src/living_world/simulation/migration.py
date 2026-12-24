@@ -5,7 +5,7 @@ from ..domain.presence import together as near
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Lodging
 from ..mechanics import draw
-from . import housing, lodging
+from . import housing, lodging, preparations
 from .biography import milestone
 from .proposals import Submit
 
@@ -21,7 +21,12 @@ def seek(w: World, n: str, *, submit: Submit) -> None:
     if h:
         if h.consent and not h.due and not h.guardian and not h.declined:
             try:
-                submit(w, Task(actor=n, verb="relocate", target=h.host, cause=h.consent))
+                preparations.depart(
+                    w,
+                    Task(actor=n, verb="relocate", target=h.host, cause=h.consent, agreement=h.consent),
+                    h,
+                    submit=submit,
+                )
             except Invalid as exc:
                 p.about_move = w.emit(
                     n, "journey delayed", f"{n} could not set out. {exc}", causes=[h.consent]
@@ -125,9 +130,16 @@ def consider(w: World, n: str, *, submit: Submit) -> None:
     curious = p.age < 29 and p.traits.get("curiosity", 50) + p.traits.get("ambition", 50) > 125
     if not (pressured or curious and draw(w, "relocation", 12) == 1):
         return
-    from .passage import packed
-
     if len(w.towns) > 1:
         seek(w, n, submit=submit)
-    elif w.blocked.get("outside", 0) <= w.day and packed(w, n):
-        submit(w, Task(actor=n, verb="leave", units=30 + draw(w, "season away", 60), cause=p.formation))
+    elif w.blocked.get("outside", 0) <= w.day:
+        try:
+            preparations.depart(
+                w,
+                Task(actor=n, verb="leave", units=30 + draw(w, "season away", 60), cause=p.formation),
+                submit=submit,
+            )
+        except Invalid as exc:
+            p.about_move = w.emit(
+                n, "journey delayed", f"{n} could not set out. {exc}", causes=[p.formation]
+            )

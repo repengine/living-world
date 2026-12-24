@@ -7,13 +7,17 @@ from . import outcomes
 PACK = 12
 
 
-def packed(w: World, n: str) -> bool:
-    """A single pack and a meal are required to cross the pass or leave the region."""
+def portable(w: World, n: str, extra: int = 0) -> bool:
+    """A person must carry the entire load, including any newly collected goods."""
     items = w.people[n].inventory
     load = sum(items.values()) + sum(
         x.holder == n and not x.installed for x in w.workshop.pieces.values()
     )
-    return bool(n not in w.economy.loads and items.get("food") and load <= PACK)
+    return n not in w.economy.loads and 0 <= extra <= PACK - load
+
+
+def packed(w: World, n: str) -> bool:
+    return bool(w.people[n].inventory.get("food") and portable(w, n))
 
 
 def duration(w: World, n: str) -> int:

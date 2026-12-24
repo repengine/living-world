@@ -420,8 +420,6 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     group = None
     try:
         activities.validate(w, t)
-        if t.limit and t.verb == "buy" and w.economy.markets[t.town].prices[t.item] > t.limit:
-            raise Invalid("The posted price exceeds the amount set aside.")
         group = deliver(w, t, ask)
         completed = True
         outcomes.receipt(w, t, first, True)
@@ -473,8 +471,6 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
-    if group:
-        journeys.relocate(w, group, w.events[first].number, submit=begin)
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         for traveler in [t.actor, *t.participants]:
             if present(w, traveler, t.town):
@@ -488,6 +484,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             ask,
             submit=begin,
         )
+    if group:
+        journeys.relocate(w, group, w.events[first].number, submit=begin)
 
 
 def outlook(w: World) -> dict[str, str]:

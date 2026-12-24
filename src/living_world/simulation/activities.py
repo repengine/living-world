@@ -223,6 +223,7 @@ def _terms(w: World, t: Task) -> int:
         t.quote = exchange.quote(
             w, n, t.item, t.units, t.verb == "buy", budget=t.delivery.budget if t.delivery else None
         )
+        exchange.check_limit(w, t)
         t.holds = t.quote.holds()
         t.effort = 1
     if t.verb in geography.CONSIGNMENTS:
@@ -431,6 +432,7 @@ def validate(w: World, t: Task) -> None:
 
         check(w, t)
     if t.quote:
+        exchange.check_limit(w, t)
         exchange.check_quote(w, t.quote, t.actor)
     if t.verb in {"store", "retrieve"}:
         if t.proof != w.people[t.actor].home:
