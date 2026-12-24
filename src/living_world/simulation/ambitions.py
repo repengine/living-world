@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain import DAY, Invalid
 from ..domain.development import Ambition, end
-from ..domain.presence import free_listener, together
+from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
 from . import production
 from .decisions import Ask, Question, decide, reasons
@@ -352,7 +352,7 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
         or n == w.player
         or w.day < a.next_step
         or a.attempts >= 2
-        or not production.can_work(w, n)
+        or not can_work(w, n)
         or n in w.suspended
     ):
         return

@@ -3,7 +3,7 @@
 from ..domain.accounts import consume, free_cistern, free_water, increase
 from ..domain.accounts import free_jar as free_jar
 from ..domain.accounts import room as room
-from ..domain.presence import at_home, at_service, together
+from ..domain.presence import at_home, at_service, can_work, together
 from ..domain.resources import JAR as JAR
 from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
@@ -11,7 +11,7 @@ from ..domain.state import DAY, H, Invalid, Task, World
 from ..mechanics import attempt
 from . import attendance, itineraries, timing
 from .needs import drink_value
-from .production import can_work, learn
+from .production import learn
 from .proposals import Submit
 from .sources import collect as collect
 from .sources import from_store as from_store

@@ -6,7 +6,7 @@ import re
 
 from ..domain.accounts import consume, increase
 from ..domain.making import FINISHES, PROCESSES, Design, Inscription, Piece, label
-from ..domain.presence import together
+from ..domain.presence import can_work, together
 from ..domain.resources import Batch
 from ..domain.state import H, Invalid, Task, World
 from . import production, relationships, ways
@@ -232,7 +232,7 @@ def check(w: World, t: Task) -> None:
             + ", ".join(str(q) + " " + item for item, q in t.batch.inputs.items())
             + " for this work."
         )
-    if t.batch and (not production.can_work(w, n) or p.labor < t.batch.hours - t.charged):
+    if t.batch and (not can_work(w, n) or p.labor < t.batch.hours - t.charged):
         raise Invalid("Set aside the necessary hours and materials.")
     if t.verb == "make":
         if (

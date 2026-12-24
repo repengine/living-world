@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
-from ..domain.presence import at_home, at_service, capable_adult
+from ..domain.presence import at_home, at_service, can_work, capable_adult
 from ..domain.resources import Access, Batch, Home
 from ..domain.state import DAY, Invalid, World
 from . import needs, payroll, production, survival, water
@@ -173,7 +173,7 @@ def pantry_food(w: World, n: str) -> int | None:
 def pantry_account(w: World, n: str, verb: str, item: str, units: int) -> str:
     e = w.economy
     label = at_home(w, n)
-    if not label or not e.homes[label].pooled or not production.can_work(w, n):
+    if not label or not e.homes[label].pooled or not can_work(w, n):
         raise Invalid("No shared household store here or no time to visit it.")
     home = e.homes[label]
     pool = label + " pantry"

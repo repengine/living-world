@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from ..domain import Invalid
 from ..domain.accounts import available, increase, transfer
-from ..domain.presence import at_home, at_service, together
+from ..domain.presence import at_home, at_service, can_work, together
 from ..domain.resources import Parcel
 from ..domain.state import DAY, H, Task, World
-from . import access, attendance, exchange, needs, payroll, production, provision, timing
+from . import access, attendance, exchange, needs, payroll, provision, timing
 from .access import book
 from .handoffs import acknowledge
 from .proposals import Submit
@@ -54,7 +54,7 @@ def bind(w: World, t: Task) -> int:
     desired = min(t.units, needs.need(w, who)) if t.agreement else t.units
     if not desired:
         raise Invalid("The dependent already has today's meals.")
-    can_collect = not t.collected and production.can_work(w, n) and at_service(w, n, "market")
+    can_collect = not t.collected and can_work(w, n) and at_service(w, n, "market")
     if t.verb == "swap":
         parcel.issuer = e.markets[t.town].delegate
         parcel.barter = min(desired, available(w, n, "grain"), available(w, market, "food"))
@@ -106,7 +106,7 @@ def validate(w: World, t: Task) -> None:
     _authority(w, t, who)
     if t.agreement and parcel.amount() > needs.need(w, who):
         raise Invalid("Some of that need has already been met.")
-    if t.effort and (not production.can_work(w, n) or not at_service(w, n, "market")):
+    if t.effort and (not can_work(w, n) or not at_service(w, n, "market")):
         raise Invalid("Leave time to collect at the stall.")
     if t.quote:
         q = t.quote
@@ -211,7 +211,7 @@ def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
     town = p.town
     shop = town + " market"
     price = w.economy.markets[town].prices["food"]
-    if not production.can_work(w, n) or not at_service(w, n, "market") or n in w.suspended:
+    if not can_work(w, n) or not at_service(w, n, "market") or n in w.suspended:
         return None
     book(w, n)
     if not available(w, shop, "food"):
@@ -256,7 +256,7 @@ def _neighbor(w: World, n: str, who: str, needed: int) -> Task | None:
         return None
     held = max(0, available(w, n, "food") - needs.requirement(w, n))
     buy = 0
-    if production.can_work(w, n) and at_service(w, n, "market"):
+    if can_work(w, n) and at_service(w, n, "market"):
         price = w.economy.markets[p.town].prices["food"]
         buy = min(max(0, p.coins - 6) // price, available(w, p.town + " market", "food"))
     qty = min(needed, held + buy)
@@ -335,7 +335,7 @@ def rounds(w: World, *, submit: Submit) -> None:
             if not at_service(w, n, "market"):
                 from .visits import supplies
 
-                if short and production.can_work(w, n) and supplies(w, n, short, submit=submit):
+                if short and can_work(w, n) and supplies(w, n, short, submit=submit):
                     expected.add(n)
                     continue
                 task = None
@@ -373,7 +373,7 @@ def weekly(w: World, *, submit: Submit) -> None:
     e = w.economy
     for n in w.living():
         p = w.people[n]
-        if n == w.player or n in w.suspended or not production.can_work(w, n):
+        if n == w.player or n in w.suspended or not can_work(w, n):
             continue
         home = at_home(w, n)
         if p.inventory.get("grain", 0) > 40 and at_service(w, n, "market"):

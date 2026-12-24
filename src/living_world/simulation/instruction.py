@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain import Invalid
-from ..domain.presence import together
+from ..domain.presence import can_work, together
 from ..domain.state import Event, H, Person, Task, World
 from ..domain.ties import Mentorship
 from . import production
@@ -66,9 +66,9 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
     if (
         skill not in production.TASKS
         or t.units != 1
-        or not production.can_work(w, n)
+        or not can_work(w, n)
         or not consent
-        or not production.can_work(w, k)
+        or not can_work(w, k)
         or teacher.skills.get(skill, 0) <= w.people[k].skills.get(skill, 0)
     ):
         raise Invalid("No willing learner and qualified teacher free for this lesson.")
@@ -137,7 +137,7 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
     """A novice can discover what someone practices without knowing their actual ability."""
 
     p = w.people[n]
-    if n == w.player or not production.can_work(w, n):
+    if n == w.player or not can_work(w, n):
         return
     link = p.mentorship
     if link and w.day > link.last + 180 and not together(w, n, link.teacher):
@@ -203,7 +203,7 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
         or t.units != 1
         or skill not in production.TASKS
         or k in w.civic.imprisoned
-        or not production.can_work(w, n)
+        or not can_work(w, n)
     ):
         raise Invalid("Find a teacher here and leave time to practise a specific skill.")
     p = w.people[n]
@@ -222,7 +222,7 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
         return
     level = q.skills.get(skill, 0)
     if (
-        not production.can_work(w, k)
+        not can_work(w, k)
         or level <= p.skills.get(skill, 0)
         or w.economy.experience.get(n, {}).get(f"{skill}/instruction from {k} at level {level}", 0) >= 2
     ):

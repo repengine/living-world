@@ -8,10 +8,10 @@ from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
+from ..domain.presence import can_work
 from ..domain.resources import Field, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
 from . import freight, housing, payroll, production, provision, shelter, survival, water
-from .production import can_work as can_work
 from .production import chart, equip
 from .production import trade as trade
 from .proposals import Submit

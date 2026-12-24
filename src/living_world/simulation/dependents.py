@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..domain import Invalid
 from ..domain.accounts import available
 from ..domain.participation import Delivery
-from ..domain.presence import at_home, at_service, together
+from ..domain.presence import at_home, at_service, can_work, together
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import agenda, appeals, errands, itineraries, journeys, kin, meals, migration, needs, production
 from .access import responsible
@@ -23,7 +23,7 @@ class Errand:
 def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
     n = c.carer
     p = w.people[n]
-    if at_service(w, n, "market") or not production.can_work(w, n) or surplus(w, n) >= c.need:
+    if at_service(w, n, "market") or not can_work(w, n) or surplus(w, n) >= c.need:
         return {}
     wallet = available(w, n, "coins")
     # Preserve enough to look after myself. Only the price on arrival can
@@ -82,7 +82,7 @@ def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
     seller = p.town + " market"
     stock = (
         w.economy.stock[seller]["food"]
-        if at_service(w, guardian, "market") and production.can_work(w, guardian)
+        if at_service(w, guardian, "market") and can_work(w, guardian)
         else 0
     )
     unit = m.prices["food"] if at_service(w, guardian, "market") else 0
@@ -312,7 +312,7 @@ def rounds(w: World, *, submit: Submit) -> None:
                     helper == n
                     or helper == w.player
                     or helper in w.suspended
-                    or not production.can_work(w, helper)
+                    or not can_work(w, helper)
                     or not together(w, n, helper)
                     or (
                         not (q.home and q.home == p.home)

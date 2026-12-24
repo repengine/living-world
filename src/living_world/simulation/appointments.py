@@ -1,8 +1,8 @@
 """Personal reviews triggered by arrival, a missed round or an appointment."""
 
-from ..domain.presence import at_service, present
+from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, Appointment, H, Need, Revisit, Stop, World
-from . import directions, journeys, livelihoods, needs, procurement, production, timing, visits, water
+from . import directions, journeys, livelihoods, needs, procurement, timing, visits, water
 from .decisions import Ask
 from .proposals import Arrival, Submit
 
@@ -24,7 +24,7 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     prior = w.cause
     w.cause = source
     try:
-        if at_service(w, n, "market") and production.can_work(w, n):
+        if at_service(w, n, "market") and can_work(w, n):
             if care:
                 missing = needs.need(w, n)
                 if missing and (task := procurement.personal(w, n, missing, False)):
@@ -176,7 +176,7 @@ def reconsider(w: World, *, submit: Submit) -> None:
         try:
             if q.topic == "drink":
                 queues.setdefault(town, {})[n] = w.cause
-            elif n == k and production.can_work(w, n) and (w.day + 1) * DAY - w.at >= H:
+            elif n == k and can_work(w, n) and (w.day + 1) * DAY - w.at >= H:
                 if at_service(w, n, "market"):
                     if task := procurement.personal(w, n, short, False):
                         task.decision = w.cause

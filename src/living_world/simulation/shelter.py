@@ -1,10 +1,10 @@
 """Occupied houses and clothing weather. Protection, purchases and repairs each have costs."""
 
 from ..domain.accounts import consume, free_cistern, increase
-from ..domain.presence import at_home, at_service
+from ..domain.presence import at_home, at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, Invalid, Task, World
-from .production import can_work, learn
+from .production import learn
 from .proposals import Submit
 from .ways import roof_access
 

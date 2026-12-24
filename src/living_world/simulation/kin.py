@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
+from ..domain.presence import can_work
 from ..domain.presence import together as near
 from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Estate, Notice, Offer, Pregnancy, bond, remember
@@ -684,7 +685,6 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
 
 def patient(w: World, t: Task, *, starting: bool = False) -> None:
     """Verify the purpose and both roles before occupying another person's time."""
-    from .production import can_work
 
     n, k = t.actor, t.target
     if k not in w.people or not near(w, n, k) or k in w.civic.imprisoned:
@@ -764,7 +764,6 @@ def care(w: World, t: Task) -> None:
 
 
 def _can_supervise(w: World, n: str, hours: int) -> bool:
-    from .production import can_work
 
     return n != w.player and can_work(w, n) and n not in w.suspended and w.people[n].labor >= hours
 

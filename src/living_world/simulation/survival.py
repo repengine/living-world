@@ -2,7 +2,7 @@
 
 from ..domain import development
 from ..domain.accounts import increase
-from ..domain.presence import tool_here
+from ..domain.presence import can_work, tool_here
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
 from . import mandates, needs, production, shifts, sources, water
@@ -45,9 +45,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
     workers = [
         p
         for p in people
-        if production.can_work(w, p.name)
-        and p.name not in w.suspended
-        and (p.name != w.player or w.routines)
+        if can_work(w, p.name) and p.name not in w.suspended and (p.name != w.player or w.routines)
     ]
     homes = {p.home for p in people if p.home in e.homes and e.homes[p.home].town == town}
     pantries = sum(e.stock[h + " pantry"].get("food", 0) for h in homes)

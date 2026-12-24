@@ -6,7 +6,7 @@ from typing import Final
 
 from ..domain import development
 from ..domain.accounts import consume, increase, inventory, make, spring_water, transfer, unclaimed
-from ..domain.presence import at_service, tool_here
+from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
@@ -85,20 +85,6 @@ def trade(occupation: str) -> str:
 
 def intention(p: Person) -> str:
     return p.preferred_trade or trade(p.work)
-
-
-def can_work(w: World, n: str) -> bool:
-    p = w.people[n]
-    return (
-        p.alive
-        and not p.away
-        and p.age >= 12
-        and p.health > 15
-        and p.labor > 0
-        and n not in w.tasks
-        and n not in w.travel
-        and n not in w.civic.imprisoned
-    )
 
 
 def chart(town: str, site: str) -> Territory:

@@ -1,9 +1,8 @@
 """Observed access to food and the outcomes of care, independent of purchasing policy."""
 
-from ..domain.presence import ADULT, at_service, together
+from ..domain.presence import ADULT, at_service, can_work, together
 from ..domain.resources import Access, MarketVisit
 from ..domain.state import World
-from . import production
 
 
 def observe_stall(w: World, n: str, record: Access) -> None:
@@ -26,7 +25,7 @@ def ledger(w: World, n: str) -> Access:
     record = Access(
         funds=w.people[n].coins,
         willing=w.manages_needs(n),
-        able=production.can_work(w, n),
+        able=can_work(w, n),
     )
     observe_stall(w, n, record)
     return record

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water, transfer
-from ..domain.presence import at_service, tool_here
+from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
 from . import (
@@ -473,7 +473,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled, *, s
     view = forecast(w, town)
     for n in residents:
         p = w.people[n]
-        if n == w.player and not w.routines or n in w.suspended or not production.can_work(w, n):
+        if n == w.player and not w.routines or n in w.suspended or not can_work(w, n):
             continue
         if n in e.loads:
             visits.return_load(w, n, submit=submit)

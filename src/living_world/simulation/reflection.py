@@ -2,9 +2,8 @@
 
 from ..domain import Invalid
 from ..domain.knowledge import recall, remember
-from ..domain.presence import can_address
+from ..domain.presence import can_address, can_work
 from ..domain.state import Task, World
-from . import production
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -20,7 +19,7 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
 
     for n in w.living():
         p = w.people[n]
-        if n == w.player or not p.concerns or n in w.suspended or not production.can_work(w, n):
+        if n == w.player or not p.concerns or n in w.suspended or not can_work(w, n):
             continue
         pending = [(c.due, k, c) for k, c in p.concerns.items() if not c.settled and c.due <= w.day]
         if not pending:
@@ -114,7 +113,7 @@ def ask_about_harm(w: World, t: Task) -> None:
         or c.settled
         or c.event != t.agreement
         or not can_address(w, t.actor, k)
-        or not production.can_work(w, t.actor)
+        or not can_work(w, t.actor)
     ):
         raise Invalid("The conversation could not take place.")
     c.questions += 1

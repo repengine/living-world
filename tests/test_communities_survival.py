@@ -3,6 +3,7 @@
 import pytest
 from operations import complete_activity
 
+from living_world.domain.presence import can_work
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
@@ -553,7 +554,7 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
     # Isolate enough able residents that no relationships are required for this test.
     w = opening(42, False)
     renamed = w.model_copy(deep=True)
-    names = [n for n in w.living() if production.can_work(w, n)]
+    names = [n for n in w.living() if can_work(w, n)]
     renamed.people = {
         alias: renamed.people[old].model_copy(update={"name": alias})
         for old, alias in zip(names, reversed(names), strict=True)
@@ -573,7 +574,7 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
 
 def test_stored_water_at_home_and_food_count_independently_of_spring() -> None:
     w = opening(42, False)
-    pending = sorted(w.living(), key=lambda k: production.can_work(w, k))
+    pending = sorted(w.living(), key=lambda k: can_work(w, k))
     while pending:
         for n in pending.copy():
             actor = n if w.people[n].age >= 12 else w.people[n].guardian

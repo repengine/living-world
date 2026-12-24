@@ -7,11 +7,11 @@ import re
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, can_work, together
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import biography, production
+from . import biography
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -78,7 +78,7 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
     """Posting commits the address on the envelope, never the recipient's hidden location."""
     n, k = t.actor, t.target
     p = w.people[n]
-    if not at_service(w, n, "post") or not production.can_work(w, n):
+    if not at_service(w, n, "post") or not can_work(w, n):
         raise Invalid("The sorting desk is out of reach.")
     if starting:
         t.effort = 1
@@ -312,7 +312,7 @@ def respond(w: World, ask: Ask, *, submit: Submit) -> None:
             not p.awaiting
             or n == w.player
             or n in w.suspended
-            or not production.can_work(w, n)
+            or not can_work(w, n)
             or not at_service(w, n, "post")
             or p.coins < 2
         ):

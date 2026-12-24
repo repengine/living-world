@@ -10,6 +10,7 @@ from ..domain.presence import (
     asleep,
     at_home,
     at_service,
+    can_work,
     capable_adult,
     free_listener,
     together,
@@ -558,7 +559,7 @@ def suggestions(w: World) -> list[str]:
             material = production.sample(w, n, skill)
         except Invalid:
             continue
-        if p.inventory.get(material, 0) and production.can_work(w, n):
+        if p.inventory.get(material, 0) and can_work(w, n):
             out.append("experiment " + skill)
             break
     if nearby(w):

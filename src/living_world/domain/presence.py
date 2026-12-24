@@ -83,3 +83,17 @@ def at_home(w: World, n: str) -> str:
 def enough_effort(p: Person, seconds: int, work: int = 0) -> bool:
     """Walking accumulates across stops. Immediate transactions can need no exertion."""
     return (not (seconds or work) or p.health > 15) and (p.on_foot + seconds) // H + work <= p.labor
+
+
+def can_work(w: World, n: str) -> bool:
+    p = w.people[n]
+    return (
+        p.alive
+        and not p.away
+        and p.age >= 12
+        and p.health > 15
+        and p.labor > 0
+        and n not in w.tasks
+        and n not in w.travel
+        and n not in w.civic.imprisoned
+    )

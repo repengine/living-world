@@ -1,8 +1,8 @@
 """Personal intake and time left to act. A known route is no promise of stock."""
 
-from ..domain.presence import at_service, present
+from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, H, Invalid, World
-from . import directions, exchange, itineraries, needs, production, sources, timing
+from . import directions, exchange, itineraries, needs, sources, timing
 
 
 def remaining(w: World, n: str) -> tuple[int, int]:
@@ -36,7 +36,7 @@ def report(w: World, n: str) -> str:
 def _errand(w: World, n: str, service: str, follow: int) -> int:
     """Include the time to use a purchase. Return zero when no complete trip is known."""
     left = DAY - w.at % DAY
-    if not production.can_work(w, n) or left < H + follow:
+    if not can_work(w, n) or left < H + follow:
         return 0
     if at_service(w, n, service):
         return H + follow

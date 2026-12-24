@@ -2,7 +2,7 @@
 
 from ..domain import Invalid
 from ..domain.accounts import increase, transfer
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, can_work, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
 from . import geography, livelihoods, mandates, needs, production
@@ -16,7 +16,7 @@ def forecast(w: World, n: str) -> int:
     town = person.town
     market = w.economy.markets[town]
     short = needs.need(w, n)
-    if not at_service(w, n, "market") or not production.can_work(w, n):
+    if not at_service(w, n, "market") or not can_work(w, n):
         return short
     affordable = min(w.economy.stock[town + " market"]["food"], person.coins // market.prices["food"])
     return max(0, short - affordable)
@@ -33,7 +33,7 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
         or not at_service(w, n, "market")
         or (n != who and not together(w, n, who))
         or p.labor < 2
-        or not production.can_work(w, n)
+        or not can_work(w, n)
     ):
         return None
     qty = min(3, short, w.economy.stock[shop]["food"])
@@ -62,7 +62,7 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0, submit: Submit) 
         n == w.player
         or who == w.player
         or n in w.suspended
-        or not production.can_work(w, n)
+        or not can_work(w, n)
         or w.people[n].labor < 2
         or w.at % DAY > 22 * H
     ):
@@ -133,7 +133,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
         b = t.batch = actual
     if (
         not b
-        or not production.can_work(w, n)
+        or not can_work(w, n)
         or p.labor < b.hours - t.charged
         or q.town != b.town
         or q.away

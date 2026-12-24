@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, can_work, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from . import freight, payroll, prices
 from .handoffs import give
 from .outcomes import lapse
-from .production import TASKS, can_work, plan, produce
+from .production import TASKS, plan, produce
 from .proposals import Submit
 from .relationships import react
 
