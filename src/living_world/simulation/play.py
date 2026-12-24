@@ -172,7 +172,7 @@ def scene(w: World) -> str:
     if n in w.travel:
         return f"You're on the road to {w.travel[n].destination}. You expect to arrive at {timestamp(w.travel[n].due)}."
     if asleep(w, n):
-        return f"You are asleep until {timestamp(w.tasks[n].due)}. Cancel to wake up."
+        return f"You are midway through a rest, asleep until {timestamp(w.tasks[n].due)}. Interrupt to wake up and finish later, or cancel."
     if walking(w, n):
         trip = w.tasks[n]
         return f"You are on the way from {trip.origin} to {trip.item}. You expect to arrive at {timestamp(trip.due)}."

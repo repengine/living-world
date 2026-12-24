@@ -25,6 +25,11 @@ def walking(w: World, n: str) -> bool:
     return bool(task and task.walking)
 
 
+def can_address(w: World, n: str, k: str) -> bool:
+    """A nearby listener can hear an approach without promising to engage."""
+    return together(w, n, k) and not asleep(w, k) and k not in w.civic.imprisoned
+
+
 def in_town(w: World, n: str, town: str) -> bool:
     """A local walk stays within the town. Crossing the pass leaves it."""
     p = w.people.get(n)

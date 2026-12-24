@@ -7,24 +7,30 @@ from living_world.domain.accounts import totals, transfer
 from living_world.domain.state import DAY, Invalid, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin, relationships, social
+from living_world.simulation import clock, kin, recovery, relationships, social
 from living_world.simulation.production import withdraw
 
 
 def _days(w: World, days: int) -> None:
     for _ in range(days):
-        w.at = (w.day + 1) * DAY
-        for p in w.people.values():
-            if p.alive:
-                p.labor = 8
-        kin.daily(w, submit=clock.begin)
-        social.daily(w, submit=clock.begin)
-        from living_world.simulation.clock import advance
-
-        # Reach ordinary family care and settle pending visits before skipping days.
-        advance(w, w.at + 3600)
+        boundary = (w.day + 1) * DAY
+        if w.appeals or w.revisit or w.civic.hearings or w.orders:
+            # An outstanding deadline must run before the next social review.
+            clock.advance(w, boundary)
+        else:
+            w.at = boundary
+            for p in w.people.values():
+                if p.alive:
+                    p.labor = 8
+            # Account for actual intervals in this isolated social control.
+            recovery.settle(w)
+            kin.daily(w, submit=clock.begin)
+            social.daily(w, submit=clock.begin)
+        clock.advance(w, w.at + 3600)
         while w.tasks or w.travel:
-            advance(w, min([*(t.due for t in w.travel.values()), *(t.due for t in w.tasks.values())]))
+            clock.advance(
+                w, min([*(t.due for t in w.travel.values()), *(t.due for t in w.tasks.values())])
+            )
         w.check()
 
 

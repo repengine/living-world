@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Evidence, learn, withdraw
-from ..domain.presence import at_service, together
+from ..domain.presence import at_service, can_address, together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
 from ..domain.ties import Offer, Report, bounded, remember
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 def check_pair(w: World, n: str, k: str) -> None:
-    if not k or k not in w.people or not together(w, n, k) or k in w.civic.imprisoned:
+    if not can_address(w, n, k):
         raise Invalid("The other person must be here and available")
 
 

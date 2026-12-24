@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.accounts import available, transfer
-from ..domain.presence import at_service, together, tool_here
+from ..domain.presence import at_service, can_address, together, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
 from . import attendance, politics, relationships, water
@@ -32,7 +32,7 @@ def preferred(w: World, n: str, *, avoid: str = "") -> str:
 
     options: dict[str, int] = {}
     for k, b in p.bonds.items():
-        if k == avoid or not together(w, n, k) or k in w.civic.imprisoned or w.people[k].age < 14:
+        if k == avoid or not can_address(w, n, k) or w.people[k].age < 14:
             continue
         score = (
             b.trust
@@ -96,7 +96,7 @@ def open_request(
         or amount <= 0
     ):
         raise Invalid("Name a tradable supply and a positive amount.")
-    if peer and (peer not in w.people or not together(w, n, peer) or peer in w.civic.imprisoned):
+    if peer and not can_address(w, representative or n, peer):
         raise Invalid("You need a listener nearby.")
     if not addressed and not peer and n != w.player:
         peer = preferred(w, representative or n, avoid=_unmet_contact(w, n, item))
@@ -263,7 +263,7 @@ def explanation(w: World, t: Task, *, starting: bool = False) -> None:
 def check_request(w: World, t: Task) -> None:
     if t.actor in w.appeals:
         raise Invalid("One local request at a time.")
-    if t.target and (not together(w, t.actor, t.target) or t.target in w.civic.imprisoned):
+    if t.target and not can_address(w, t.actor, t.target):
         raise Invalid("You need a listener nearby.")
 
 

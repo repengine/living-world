@@ -82,7 +82,7 @@ def test_unentered_household_learns_collects_and_returns_with_a_finite_load(tmp_
     )
     home = until(136)
     assert not home.journeys and all(home.people[k].site == "Inn" for k in after.journeys)
-    events = db.history("evening", limit=500)
+    events = db.history("evening", limit=home.serial)
     decision = next(e for e in events if e.actor == n and e.kind == "travel decision")
     assert source in decision.causes and decision.changes["walk"] == 45 * 60
     handoff = next(e for e in events if e.actor == n and e.kind == "drinks delivered")
@@ -325,7 +325,9 @@ def test_unknown_stock_does_not_change_a_search_but_changes_what_is_bought_and_e
         assert after.people[n].hunger == (0 if stock else 3)
         assert after.people[n].coins == p.coins - (3 if stock else 0)
         if stock:
-            turns = [e for e in db.history(line, limit=500) if e.actor == n]
+            events = db.history(line, limit=after.serial)
+            assert len(events) == after.serial and events[0].number == 1
+            turns = [e for e in events if e.actor == n]
             deferred = next(e for e in turns if e.kind == "deferred")
             reviewed = next(e for e in turns if e.kind == "reconsidered")
             bought = next(e for e in turns if e.kind == "food collection")

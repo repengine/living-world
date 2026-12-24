@@ -298,12 +298,28 @@ def test_timed_appeal_is_personal_and_can_expire() -> None:
     turn(w, "volunteer Ewan")
     turn(w, "19 hours", "wait")
     assert w.counters["unkept word"] == 1
+    assert w.tasks["Bess"].verb == "rest"
+    with pytest.raises(Invalid, match="listener"):
+        turn(w, "request 1 food Bess")
+    assert "Mira" not in w.appeals
+    while w.at < DAY:
+        play.step(w, Command(kind="wait", until=DAY), disabled)
+    if w.player in w.tasks:
+        turn(w, "until free", "wait")
+    assert "Bess" in play.listeners(w)
     turn(w, "request 1 food Bess")
+    while w.player in w.tasks:
+        turn(w, "until free", "wait")
+    assert "Bess" in w.appeals["Mira"].witnesses
     w.people["Bess"].traits["empathy"] = 100
     turn(w, "19h", "wait")
     while "Mira" in w.appeals:
         turn(w, "continue", "wait")
     assert not w.appeals and w.counters["assistance"]
+    assert any(
+        e.actor == "Bess" and e.kind == "assistance" and e.movement and e.movement.recipient == "Mira"
+        for e in w.events
+    )
     with pytest.raises(Invalid):
         appeals.open_request(w, "Ewan", "weird", 2, submit=clock.begin)
     with pytest.raises(Invalid):
