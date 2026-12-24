@@ -249,7 +249,6 @@ MINUTES = {
     "store": 60,
     "retrieve": 60,
     "explain": 15,
-    "delay": 15,
     "resign": 60,
     "seek meals": 5,
     "support": 2,
@@ -307,6 +306,7 @@ DECLARATIONS = POSTURES | {
     "decline",
     "refuse",
     "volunteer",
+    "delay",
     "conserve",
     "ration",
     "tax",
@@ -358,7 +358,9 @@ def _terms(w: World, t: Task) -> int:
     p = w.people[n]
     t.town = p.town
     from . import exchange, instruction, kin, making, ways
+    from .politics import procedure
 
+    procedure(w, t, starting=True)
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
     if t.verb == "pack":
@@ -504,8 +506,14 @@ def _terms(w: World, t: Task) -> int:
         return claim_land(w, t)
     skill = ""
     field = ""
-    if t.verb == "petition" and t.item == "delegate":
-        return H
+    if t.verb == "explain":
+        from .appeals import explanation
+
+        explanation(w, t)
+    if t.verb == "request":
+        from .appeals import check_request
+
+        check_request(w, t)
     if t.verb == "answer":
         from .appeals import delivery
 
@@ -613,7 +621,9 @@ def validate(w: World, t: Task) -> None:
         raise Invalid(t.obstacle)
     _available(w, t)
     from . import exchange, instruction, kin
+    from .politics import procedure
 
+    procedure(w, t)
     if t.verb in kin.MOVES:
         kin.preparation(w, t)
 
@@ -680,6 +690,14 @@ def validate(w: World, t: Task) -> None:
         offer = social.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:
             raise Invalid("The project terms no longer apply.")
+    if t.verb == "explain":
+        from .appeals import explanation
+
+        explanation(w, t)
+    if t.verb == "request":
+        from .appeals import check_request
+
+        check_request(w, t)
     if t.verb == "answer":
         from .appeals import delivery
 

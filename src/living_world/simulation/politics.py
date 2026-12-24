@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..domain.accounts import consume, endow, transfer
-from ..domain.state import DAY, H, Hearing, Invalid, Task, World, draw
+from ..domain.presence import at_service, together
+from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
 from . import freight
 from .conflict import GUARDS as GUARDS
@@ -11,7 +12,7 @@ from .conflict import begin as begin
 from .conflict import combat as combat
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
-from .decisions import Ask, disabled
+from .decisions import Ask, disabled, weigh
 
 VERBS = {
     "inspect",
@@ -239,8 +240,116 @@ def nominate(w: World, n: str, candidate: str) -> None:
     petition(w, n, "lease", candidate)
 
 
+FILINGS = {
+    "nominate",
+    "petition",
+    "challenge",
+    "denounce",
+    "support",
+    "oppose",
+    "audit",
+    "mint",
+    "retire",
+    "divert",
+    "resign",
+}
+
+
+def entitled(w: World, o: Hearing, n: str) -> bool:
+    return (
+        n in o.informed
+        and freight.present(w, o.town, n)
+        and at_service(w, n, "council")
+        and n not in o.support + o.opposition
+    )
+
+
+def procedure(w: World, t: Task, *, starting: bool = False) -> None:
+    """The paper, office and person addressed must still be the same at delivery."""
+    n, verb, k = t.actor, t.verb, t.target
+    town = w.people[n].town
+    if verb in {"arrest", "free", "steal"} and not together(w, n, k):
+        raise Invalid("That person is out of reach.")
+    if verb in {"arrest", "free", "mint", "retire", "divert"} and n != w.civic.leaders[town]:
+        raise Invalid("The mandate belongs to someone else.")
+    if verb not in FILINGS:
+        return
+    if verb == "petition" and t.item == "supply":
+        if not together(w, n, k) or k in w.tasks or k != freight.authorized(w, town):
+            raise Invalid("The serving delegate is unavailable for a direct approach.")
+        return
+    if not at_service(w, n, "council"):
+        raise Invalid("Go to the council's place of business.")
+    if verb in {"support", "oppose"}:
+        case = next((o for o in w.civic.orders if o.person == k and entitled(w, o, n)), None)
+        from .activities import MINUTES
+
+        remaining = MINUTES[verb] * 60 if starting else t.due if w.suspended.get(n) is t else 0
+        if not case or t.agreement and case.source != t.agreement or w.at + remaining > case.due:
+            raise Invalid("There is no time to file a new vote here for that claim.")
+        t.agreement = case.source
+    if verb == "denounce":
+        recipient = w.civic.leaders[town]
+        if (
+            not recipient
+            or not freight.present(w, town, recipient)
+            or not at_service(w, recipient, "council")
+            or not starting
+            and t.proof != recipient
+        ):
+            raise Invalid("No serving chair here to receive the report.")
+        t.proof = recipient
+    if verb == "audit" and starting:
+        t.locks = ["record:" + town + ":treasury"]
+
+
+def closing(o: Hearing) -> int:
+    from .activities import MINUTES
+
+    return o.due - 60 * max(MINUTES["support"], MINUTES["oppose"])
+
+
+def statements(w: World, o: Hearing, ask: Ask) -> None:
+    """Only residents who learned of the motion can choose to spend time on it."""
+    from .clock import begin as start
+
+    principals = {o.respondent, w.player, w.civic.custody.get(o.subject, "")}
+    if o.subject == "grain":
+        principals.add(_office(w, o.town, "delegate"))
+    for n in o.informed:
+        if n in principals or n in w.tasks or n in w.suspended or not entitled(w, o, n):
+            continue
+        p = w.people[n]
+        bond = p.bonds.get(o.person)
+        regard = bond.trust + bond.gratitude - bond.resentment if bond else 0
+        evidence = fresh_evidence(w, n, o.respondent) if o.subject == "complaint" else 0
+        if not regard and not evidence:
+            continue
+        motive = f"{o.person} seeks a hearing on {o.subject}. "
+        motive += (
+            "I have evidence against the respondent."
+            if evidence
+            else ("I trust the sponsor." if regard > 0 else "I resent the sponsor.")
+        )
+        choice, event = weigh(
+            w,
+            n,
+            motive + " I would need two minutes to testify.",
+            {
+                "abstain": 5 + p.hunger + p.thirst,
+                "support": regard + 12 * bool(evidence),
+                "oppose": -regard,
+            },
+            ask,
+            kind="testimony decision",
+            causes=(o.source, evidence),
+        )
+        if choice != "abstain":
+            start(w, Task(actor=n, verb=choice, target=o.person, agreement=o.source, decision=event))
+
+
 def testify(w: World, o: Hearing, n: str, agree: bool) -> None:
-    if not freight.present(w, o.town, n) or n in o.support + o.opposition:
+    if not entitled(w, o, n) or w.at > o.due:
         raise Invalid("Only eligible local adults can add a new vote.")
     (o.support if agree else o.opposition).append(n)
     o.evidence.append(
@@ -359,6 +468,7 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
             subject=subject,
             due=due,
             source=source,
+            informed=list(w.events[-1].audience),
             support=[n],
             incumbent=incumbent,
         )
@@ -383,11 +493,12 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     chair = c.leaders[t]
     subject = o.subject
     residents = eligible(w, t)
+    attending = [k for k in residents if at_service(w, k, "council") and k not in w.tasks]
     review = subject in {"election", "accounts", "delegate", "complaint"}
     speaker = chair
     conflicted = {o.person, o.respondent, o.incumbent, chair, _office(w, t, "delegate")}
-    if review or speaker not in residents or speaker == w.player:
-        speaker = next((k for k in residents if k != w.player and k not in conflicted), "")
+    if review or speaker not in attending or speaker == w.player:
+        speaker = next((k for k in attending if k != w.player and k not in conflicted), "")
     causes = [o.source, *o.evidence]
     if not speaker or (o.person not in residents and not any(k in residents for k in o.support)):
         c.votes.pop(o.person, None)
@@ -401,22 +512,12 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
             causes=causes,
         )
         return
-    # A sympathetic witness must not silently sign a contract, accept office or resign.
-    principals = {o.respondent, w.player, c.custody.get(subject, "")}
-    if subject == "grain":
-        principals.add(_office(w, t, "delegate"))
-    for k in residents:
-        if k in o.support + o.opposition or k in principals:
-            continue
-        b = w.people[k].bonds.get(o.person)
-        if b and (b.trust + b.gratitude > b.resentment + 5 or b.resentment > b.trust + 5):
-            testify(w, o, k, b.trust + b.gratitude > b.resentment + 5)
     support = [k for k in o.support if k in residents]
     opposition = [k for k in o.opposition if k in residents]
     backing = len(support) - len(opposition)
     documented = subject in c.records and any(subject in w.people[k].known_docs for k in support)
     granted = backing >= 2 or documented and backing > 0
-    consent = chair in residents and chair not in opposition and (chair != w.player or chair in support)
+    consent = chair in attending and chair not in opposition and (chair != w.player or chair in support)
     incidents = sorted(
         {
             incident
@@ -616,8 +717,6 @@ def reserve(w: World, n: str, enabled: bool, source: int = 0) -> None:
 
 
 def document(w: World, n: str, item: str) -> str:
-    from ..domain.presence import together
-
     if item in {"market books", "sales", "sales slips"}:
         if freight.authorized(w, w.people[n].town) != n:
             raise Invalid("Only the serving delegate may consult the books.")
@@ -751,16 +850,34 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         transfer(w, t, n, "coins", units)
         c.claims[n] = w.emit(n, "diversion", f"{n} pockets {units} coins from the levy.")
     elif verb in {"arrest", "free", "denounce", "steal"}:
-        if target == n or target not in local(w, t):
+        if (
+            target == n
+            or target not in local(w, t)
+            or (verb != "denounce" and not together(w, n, target))
+        ):
             raise Invalid("That person is not here.")
         if verb == "steal":
             transfer(w, target, n, item or "food", units)
-            observed = draw(w, "theft:" + n, 100) > p.traits.get("risk", 50) // 2
+            from ..mechanics import attempt
+
+            check = attempt(
+                w,
+                "conceal a taking",
+                p.skills.get("stealth", 0),
+                w.people[target].skills.get("watch", 0),
+                ("The owner does not notice.", "The owner notices.", "The owner identifies the thief."),
+                int(target in w.tasks),
+                stream="theft:" + n,
+            )
+            observed = check.result != "success"
+            check.delta = f"{units} {item or 'food'} transferred. " + check.delta
             e = w.emit(
                 n,
                 "theft",
                 f"{n} takes {units} {item} from {target}.",
                 audience=[n, target] if observed else [n],
+                check=check,
+                changes={item or "food": units},
                 urgent=observed and target == w.player and w.edition == "E2",
             )
             if observed:
@@ -816,7 +933,9 @@ def release(w: World) -> None:
             w.emit(n, "release", f"{n} is free to go.", public=True, causes=[c.sentences.pop(n, 0)])
 
 
-def daily(w: World) -> None:
+def daily(w: World, ask: Ask = disabled) -> None:
+    from .clock import begin as start
+
     c = w.civic
     if w.day % 7:
         return
@@ -828,19 +947,29 @@ def daily(w: World) -> None:
         chair = c.leaders[t]
         if chair not in locals_ or chair in c.imprisoned:
             continue
-        if w.edition == "E2" and chair != w.player:
-            leader = w.people[chair]
-            rate = int(
-                w.treasury[t] < 125
-                and leader.traits.get("diligence", 50) >= 60
-                and w.economy.stock[t + " market"].get("food", 0) > len(locals_) * 3
-            )
-            if rate != c.toll[t]:
-                perform(w, chair, "toll", "" if rate else "abolish", "", 1)
-        if w.treasury[t] > 500 and chair != w.player:
-            c.rate[t] = max(1, c.rate[t] - 1)
-        elif w.treasury[t] < 200 and chair != w.player:
-            c.rate[t] = min(9, c.rate[t] + 1)
+        deciding = (
+            chair != w.player
+            and chair not in w.tasks
+            and chair not in w.suspended
+            and at_service(w, chair, "council")
+        )
+        if deciding:
+            if w.edition == "E2":
+                leader = w.people[chair]
+                rate = int(
+                    w.treasury[t] < 125
+                    and leader.traits.get("diligence", 50) >= 60
+                    and w.economy.stock[t + " market"].get("food", 0) > len(locals_) * 3
+                )
+                if rate != c.toll[t]:
+                    start(w, Task(actor=chair, verb="toll", item="" if rate else "abolish"))
+            levy = c.rate[t]
+            if w.treasury[t] > 500:
+                levy = max(1, levy - 1)
+            elif w.treasury[t] < 200:
+                levy = min(9, levy + 1)
+            if levy != c.rate[t]:
+                start(w, Task(actor=chair, verb="tax", units=levy))
         collected = 0
         resisted = 0
         for n in locals_:
@@ -858,7 +987,7 @@ def daily(w: World) -> None:
         c.mandate[t] = max(
             0, min(100, c.mandate[t] + int(bool(collected) and c.rate[t] <= 6) - resisted)
         )
-        w.emit(
+        statement = w.emit(
             chair,
             "accounts",
             f"The levy raised {collected} coins in {t}. {resisted} collections failed.",
@@ -880,17 +1009,35 @@ def daily(w: World) -> None:
                 causes=[c.service.get("handover", 0)],
                 changes={"coins": 2},
             )
-        if chair == w.player:
-            continue
-        if c.mandate[t] < 25 and not c.orders:
-            candidates = [n for n in eligible(w, t) if n not in (w.player, chair)]
-            if candidates:
-                petition(
+        if c.mandate[t] < 25 and not any(o.town == t for o in c.orders):
+            for k in eligible(w, t):
+                if (
+                    k in (w.player, chair)
+                    or k in w.tasks
+                    or k in w.suspended
+                    or not at_service(w, k, "council")
+                ):
+                    continue
+                person = w.people[k]
+                ambition = person.traits.get("ambition", 50)
+                loyalty = person.traits.get("loyalty", 50)
+                choice, basis = weigh(
                     w,
-                    max(candidates, key=lambda k: w.people[k].traits.get("ambition", 50)),
-                    "election",
-                    chair,
+                    k,
+                    f"The accounts show {resisted} resisted payments under {chair}.",
+                    {
+                        "keep the chair": loyalty + person.reputation.get(chair, 0),
+                        "petition for an election": ambition + resisted,
+                    },
+                    ask,
+                    kind="recall decision",
+                    causes=(statement,),
                 )
+                if choice == "petition for an election":
+                    start(w, Task(actor=k, verb="petition", item="election", decision=basis))
+                    break
+        if not deciding:
+            continue
         if len(w.towns) == 2 and not c.army and w.day - c.last_war > 180:
             # A commander needs both a perceived wrong and willing, provisioned people.
             rival = next(k for k in w.towns if k != t)
@@ -900,12 +1047,7 @@ def daily(w: World) -> None:
                 and w.people[chair].traits.get("risk", 0) > 65
                 and len(corps(w, t)) >= 3
             ):
-                from .clock import begin as start
-
-                if chair not in w.tasks and chair not in w.suspended and chair != w.player:
-                    start(
-                        w,
-                        Task(
-                            actor=chair, verb="raid", target=rival, cause=c.service.get("chair " + t, 0)
-                        ),
-                    )
+                start(
+                    w,
+                    Task(actor=chair, verb="raid", target=rival, cause=c.service.get("chair " + t, 0)),
+                )

@@ -60,6 +60,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Replace automatic weekly consumption of building materials with a public offer tied to actual damage. Verify voluntary acceptance, competition and water collected after completion.
 - [x] Bind skill gains to distinct observed activities. Reconstruct a seasonal cohort from its actual aims and receipts.
 - [x] Bind the person, payer, price, goods, destination and departure capacity of a consignment. Recheck approvals, interrupted dispatch, in-transit goods and exact arrival across midnight.
+- [x] Time local requests, explanations, recalls and support. Check the decision, deadline and receipt separately from the tally and recorded remedy.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [ ] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

@@ -132,3 +132,15 @@ available labor and exact destination before payment. Unfinished lots
 are distinct from cargo for which the carrier has actually departed.
 Delivery takes the full route duration from departure, even at night.
 Later revocation does not recall a paid lot.
+
+A plea for help or a public motion takes five minutes to make. A person
+can answer yes or no to a received request immediately. Explaining an
+obstacle requires a quarter hour with an actual obstacle and a reachable
+requester. Extending the deadline changes the standing terms as soon as
+the requester agrees. A private obstacle alone establishes no excuse.
+A separate statement of testimony occupies two minutes at the council.
+At the deadline the presiding witness can count statements already made.
+Interrupted testimony has to fit the remaining window for that same motion.
+The weekly levy follows the last authorized rate. Revising it is a choice
+by the available office holder. Theft risks discovery only at the point
+of taking, after the target and goods are within reach.

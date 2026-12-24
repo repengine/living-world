@@ -444,7 +444,7 @@ def _day(w: World, ask: Ask) -> None:
     kin.daily(w, ask)
     social.daily(w)
     appeals.request_help(w)
-    politics.daily(w)
+    politics.daily(w, ask)
     for n in w.living():
         p = w.people[n]
         ambitions.assess(w, n, ask)
@@ -513,6 +513,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(a.due for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
                 *(o.due for o in c.orders),
+                *(politics.closing(o) for o in c.orders if w.at < politics.closing(o)),
                 *(a.due for a in w.appeals.values()),
                 *(o.due for o in w.orders),
                 *([c.army.due] if c.army else []),
@@ -567,6 +568,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for case in list(c.orders):
             if case.due == at:
                 politics.hearing(w, case, ask)
+            elif politics.closing(case) == at:
+                politics.statements(w, case, ask)
         if c.army and c.army.due == at:
             politics.combat(w, c.army)
         if at == midnight:
@@ -585,6 +588,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 from . import publicworks
 
                 shelter.upkeep(w)
+                appeals.request_help(w)
                 if w.day and w.day % 7 == 0:
                     for town in w.towns:
                         publicworks.upkeep(w, town, ask)

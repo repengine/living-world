@@ -893,3 +893,21 @@ pay Odo while Odo was loading, then succeeded on a later decision. Ewan
 could pay Mira. The measurement test now follows both histories by
 person, links the first refusal of access to the occupied creditor and
 separates it from the eventual payment. These three focused cases pass.
+
+### Phase 3 — Who spoke before the deadline
+
+Starting at `ba51d5c`, rules 18, seed 42. The full run at `8cd84f6`
+finished with 636 passes and the three failures recorded above. Strict
+typing also required narrowing the repayment outcome before inspection.
+The new 149 focused offline checks passed with strict mypy. They include
+two motions under a short deadline, identical supporters whose time or
+location differs, a late or interrupted objection, reload before the
+tally, an unheard excuse and a witnessed theft. A busy witness could
+formerly be counted without doing anything. A delivery obstacle could
+also become a public explanation when the helper did nothing. Both
+require actual submissions. The two observed benefits in the positive
+cases are a reduced rate and receipt of twelve coins. These controls set
+up the dockets and existing attitudes. They establish neither real
+political organizing nor autonomous pursuit of the remedy. Election
+preferences, the scope of notices and the basis for employment and
+standing allowances remain under review.

@@ -64,6 +64,7 @@ def open_request(
     *,
     representative: str = "",
     source: int = 0,
+    addressed: bool = False,
 ) -> None:
     if representative:
         from .dependents import responsible
@@ -93,7 +94,7 @@ def open_request(
         raise Invalid("Name a tradable supply and a positive amount.")
     if peer and (peer not in w.people or not together(w, n, peer) or peer in w.civic.imprisoned):
         raise Invalid("You need a listener nearby.")
-    if not peer and n != w.player:
+    if not addressed and not peer and n != w.player:
         peer = preferred(w, representative or n, avoid=_unmet_contact(w, n, item))
         if peer == n:
             peer = ""
@@ -115,8 +116,10 @@ def open_request(
         author,
         "appeal",
         f"{author} asks {peer or 'the market'} for {amount} {item}{beneficiary} by {timestamp(deadline)}.",
-        audience=[author, n, peer] if peer else [author, n],
-        public=not peer,
+        audience=[author, n, peer]
+        if peer
+        else [author, *(k for k in w.living() if together(w, author, k))],
+        channel="observation" if peer else "notice",
         urgent=bool(peer),
         until=deadline,
         causes=causes,
@@ -227,11 +230,34 @@ def delivery(w: World, t: Task, *, starting: bool = False) -> int:
     return 60
 
 
+def explanation(w: World, t: Task) -> None:
+    a = w.appeals.get(t.target)
+    if (
+        not a
+        or not present(w, a, t.actor)
+        or t.actor not in a.pledged
+        or t.actor in a.blocked
+        or t.actor in a.refused
+        or not _obstacle(w, t.actor, a)
+        or t.agreement
+        and t.agreement != a.source
+    ):
+        raise Invalid("Only an impeded volunteer can explain a failed delivery.")
+    t.agreement = a.source
+
+
+def check_request(w: World, t: Task) -> None:
+    if t.actor in w.appeals:
+        raise Invalid("One local request at a time.")
+    if t.target and (not together(w, t.actor, t.target) or t.target in w.civic.imprisoned):
+        raise Invalid("You need a listener nearby.")
+
+
 def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool:
     if verb in {"request", "answer"} and units < 1:
         raise Invalid("State a positive quantity.")
     if verb == "request":
-        open_request(w, n, item, units, target)
+        open_request(w, n, item, units, target, addressed=True)
         return True
     if verb == "delay" and n in w.appeals:
         _delay(w, w.appeals[n], target)
@@ -316,9 +342,19 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
 
 
 def request_help(w: World) -> None:
+    from .clock import begin
+
     for n in w.living():
         p = w.people[n]
-        if n == w.player or n in w.travel or n in w.appeals or p.age < 12 or n in w.civic.imprisoned:
+        if (
+            n == w.player
+            or n in w.tasks
+            or n in w.suspended
+            or n in w.travel
+            or n in w.appeals
+            or p.age < 12
+            or n in w.civic.imprisoned
+        ):
             continue
         item = ""
         if p.thirst and not w.economy.jar.get(n) and not w.economy.drink_credit.get(n):
@@ -352,7 +388,27 @@ def request_help(w: World) -> None:
         )
         if w.next_appeal.get(n, 0) > w.day and not (changed or urgent or redirect):
             continue
-        open_request(w, n, item, 2 if item == "food" else 1)
+        peer = preferred(w, n, avoid=_unmet_contact(w, n, item))
+        source = w.emit(
+            n,
+            "appeal decision",
+            f"{n} intends to ask {peer or 'nearby people'} for {item}.",
+            audience=[],
+            causes=[p.last_appeal, p.danger_event],
+            choice=item,
+        )
+        begin(
+            w,
+            Task(
+                actor=n,
+                verb="request",
+                item=item,
+                target=peer,
+                units=2 if item == "food" else 1,
+                cause=source,
+                decision=source,
+            ),
+        )
 
 
 def _offer(w: World, a: Appeal, k: str) -> tuple[int, int]:
@@ -405,8 +461,14 @@ def dispatch(w: World, a: Appeal) -> None:
         ):
             continue
         if _obstacle(w, k, a):
-            if k in a.pledged and k not in a.blocked and k not in a.attempts:
-                _explain(w, k, a)
+            if (
+                k in a.pledged
+                and k not in a.blocked
+                and k not in a.attempts
+                and k not in w.tasks
+                and k not in w.suspended
+            ):
+                begin(w, Task(actor=k, verb="explain", target=a.person, cause=a.source))
             continue
         score, spare = _offer(w, a, k)
         if spare > 0 and score >= 50:
@@ -420,9 +482,7 @@ def dispatch(w: World, a: Appeal) -> None:
         try:
             begin(w, offer)
         except Invalid as exc:
-            a.blocked[k] = w.emit(
-                k, "blocked", f"{k} could not set out. {exc}", audience=[k], causes=[a.source]
-            )
+            w.emit(k, "blocked", f"{k} could not set out. {exc}", audience=[k], causes=[a.source])
             continue
         remaining -= offer.units
         if remaining <= 0:
@@ -432,20 +492,19 @@ def dispatch(w: World, a: Appeal) -> None:
 def settle(w: World, a: Appeal) -> None:
     if w.at != a.due or w.appeals.get(a.person) is not a:
         raise Invalid("Only the outstanding request can expire at its deadline.")
-    for k in a.pledged:
-        if (
-            k != w.player
-            and k not in a.blocked
-            and k not in a.attempts
-            and present(w, a, k)
-            and _obstacle(w, k, a)
-        ):
-            _explain(w, k, a)
     requester = w.people[a.person]
-    if not a.revised and a.person != w.player and max(requester.hunger, requester.thirst) < 3:
+    if (
+        not a.revised
+        and a.person != w.player
+        and a.person not in w.tasks
+        and a.person not in w.civic.imprisoned
+        and max(requester.hunger, requester.thirst) < 3
+    ):
         for k in a.blocked:
             if present(w, a, k) and k not in a.refused and requester.reputation.get(k, 0) >= 0:
-                _delay(w, a, k)
+                from .clock import begin
+
+                begin(w, Task(actor=a.person, verb="delay", target=k, cause=a.blocked[k]))
                 return
     del w.appeals[a.person]
     for k in a.pledged:

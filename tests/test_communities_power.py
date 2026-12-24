@@ -202,6 +202,8 @@ def test_project_limits_and_blocked_plans() -> None:
     } <= opts.keys()
     for option in ("use my strongest trade", "seek a guard post", "support a common table"):
         plans.implement(w, "Ari", option)
+        if "Ari" in w.tasks:
+            clock.advance(w, w.tasks["Ari"].due)
     w.treasury["Alderwick"] = 0
     assert plans.implement(w, "Ari", "seek a guard post")
     w.people["Ewan"].town = "Alderwick"
@@ -215,6 +217,8 @@ def test_project_limits_and_blocked_plans() -> None:
     assert f and f.status == "dormant" and f.attempts == 3
     w.people["Ari"].inventory["food"] = 0
     appeals.request_help(w)
+    assert "Ari" not in w.appeals
+    clock.advance(w, w.tasks["Ari"].due)
     assert "Ari" in w.appeals
 
 

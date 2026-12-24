@@ -9,6 +9,13 @@ from living_world.settings.coast import opening
 from living_world.simulation import appeals, clock, freight, kin, politics, social
 
 
+def request_round(w: World) -> None:
+    appeals.request_help(w)
+    latest = max((t.due for t in w.tasks.values() if t.verb == "request"), default=w.at)
+    if latest > w.at:
+        clock.advance(w, latest)
+
+
 def vote(w: World, n: str, subject: str, target: str = "") -> None:
     politics.petition(w, n, subject, target)
     politics.perform(w, "Ruan", "support", "", n, 1)
@@ -227,11 +234,11 @@ def test_unmet_request_reconsiders_new_danger_and_records_refusal() -> None:
     assert refusal in w.events[-1].causes
     failure = w.serial
     p.thirst = 2
-    appeals.request_help(w)
+    request_round(w)
     assert w.appeals[p.name].item == "water" and failure in w.events[-1].causes
     appeals.act(w, "Mira", "answer", "water", p.name, 1)
     assert w.economy.jar[p.name] == 1
-    appeals.request_help(w)
+    request_round(w)
     assert p.name not in w.appeals
     w.check()
 
@@ -548,14 +555,14 @@ def test_rejected_help_does_not_reopen_on_identical_evidence() -> None:
     p.hunger = 2
     accounts.consume(w, p.name, "food", p.inventory["food"])
     bond(p, "Mira").trust = 30
-    appeals.request_help(w)
+    request_round(w)
     appeals.act(w, "Mira", "refuse", "", p.name, 1)
     w.at = w.appeals[p.name].due
     appeals.settle(w, w.appeals[p.name])
-    appeals.request_help(w)
+    request_round(w)
     assert p.name not in w.appeals
     p.hunger += 1
-    appeals.request_help(w)
+    request_round(w)
     assert p.name in w.appeals
     w.check()
 
@@ -646,20 +653,20 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
     bond(p, "Mira").trust = 60
     bond(p, "Ruan").trust = 35
     accounts.consume(w, "Mira", "food", w.people["Mira"].inventory["food"])
-    appeals.request_help(w)
+    request_round(w)
     first = w.appeals[p.name]
     assert first.peer == "Mira" and not first.refused
     w.at = first.due
     appeals.settle(w, first)
     loss = w.serial
     assert p.bonds["Mira"].trust == 60
-    appeals.request_help(w)
+    request_round(w)
     assert p.name not in w.appeals
     w.at = DAY
     answered = w.model_copy(deep=True)
     accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
     for history in [answered, w]:
-        appeals.request_help(history)
+        request_round(history)
         retry = history.appeals[p.name]
         assert retry.peer == "Ruan" and loss in history.events[-1].causes
         history.at = retry.due - H
@@ -668,7 +675,7 @@ def test_unanswered_request_changes_contact_once_without_assigning_blame() -> No
     assert answered.people[p.name].inventory["food"] == 2
     assert not p.inventory.get("food")
     w.at = 2 * DAY
-    appeals.request_help(w)
+    request_round(w)
     assert p.name not in w.appeals
     assert appeals.preferred(w, p.name) == "Mira"
     appeals.open_request(w, p.name, "water", 1)
@@ -694,7 +701,7 @@ def test_cash_failure_reopens_food_request_and_expires_at_next_levy() -> None:
     assert politics.unfunded_relief(w, p.name) == heard
     assert "petition for relief" not in plans.relief_options(w, p.name)
     assert not politics.unfunded_relief(w, "Bess")
-    appeals.request_help(w)
+    request_round(w)
     assert w.appeals[p.name].item == "food"
     assert heard in next(e for e in w.events if e.number == w.appeals[p.name].source).causes
     w.at = 7 * DAY

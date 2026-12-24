@@ -424,7 +424,7 @@ def suggestions(w: World) -> list[str]:
             elif n == a.actor:
                 out.append("fulfill " + a.target)
     for o in w.civic.orders:
-        if o.town == p.town and n in politics.eligible(w, p.town) and n not in o.support + o.opposition:
+        if politics.entitled(w, o, n) and w.at <= politics.closing(o):
             out += ["support " + o.person, "oppose " + o.person]
     town = p.town
     merchant = w.economy.markets[town].delegate == n and freight.present(w, town, n)

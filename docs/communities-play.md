@@ -130,7 +130,7 @@ the wait. The world keeps its original deadlines.
 | Your neighbor cannot get water | `carry water` fills your jar. `carry water Mira` brings a drink to Mira if accessible. A journey or job may use the hours you need. |
 | The market has stopped buying | Ask about stocks. The delegate can `reserve trade` or `reserve suspend`. A neighbor can `petition supply Mira` when Mira is the delegate, `petition accounts` or `petition delegate Hugh`. A nominee can decline. |
 | Ready meals but no money | If you hold the market appointment, `reserve share` lets the market offer up to one portion in eight to residents who have exhausted other options. Use `reserve hold` to withdraw that offer. Check food stocks later to see how much remains. |
-| A public hearing | `support Giles` or `oppose Giles` before the announced time. Inspection of a local document such as `inspect pasture` may supply evidence. |
+| A public hearing | Allow two minutes at the council for `support Giles` or `oppose Giles` before the announced time. Inspection of a local document such as `inspect pasture` may supply evidence. |
 | The boat needs a new skipper | `nominate Ruan` as the current commander or an experienced fisher. The incumbent and nominee both need to agree. |
 | A threat or muster | `defend`, `strike Hugh`, `parley`, `yield` or `withdraw` when in reach. Another person may strike while you wait. Guards can refuse to muster and hunger can end a march. |
 | A suspicious withdrawal | `audit` inspects the books. A witness can `denounce Ada` and the local office holder can act on evidence. A second witness repeating the same account cannot secure another sentence for it. |

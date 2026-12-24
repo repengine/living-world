@@ -88,7 +88,10 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_p
     assert isinstance(row["outcome"], list) and "method" not in row["outcome"]
     other = [r for r in sample if r["actor"] == "Harri" and r["choice"] == "repay a creditor"]
     assert other[0]["performance"] == "blocked" and not other[0]["activities"]
-    assert other[-1]["performance"] == "completed" and "repayment" in other[-1]["outcome"]
+    outcome = other[-1]["outcome"]
+    assert (
+        other[-1]["performance"] == "completed" and isinstance(outcome, list) and "repayment" in outcome
+    )
     early = next(x for x in events if x.number == other[0]["id"])
     assert any(x.actor == "Odo" and x.kind == "attempt" and x.at <= early.at < x.until for x in events)
 

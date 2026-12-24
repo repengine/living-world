@@ -167,6 +167,7 @@ class Hearing(Record):
     subject: str
     due: int
     source: int
+    informed: list[str] = []
     support: list[str] = []
     opposition: list[str] = []
     evidence: list[int] = []
@@ -320,7 +321,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 17
+    version: int = 18
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
