@@ -6,8 +6,10 @@ from pydantic import Field
 
 from . import Record
 
-Role = Literal["worker", "attendee", "recipient"]
-Basis = Literal["", "offer", "obligation", "request", "provision"]
+MEAL_MINUTES = 15
+
+Role = Literal["worker", "attendee", "recipient", "patient"]
+Basis = Literal["", "offer", "obligation", "request", "provision", "care"]
 
 
 class Attendance(Record):
@@ -16,6 +18,13 @@ class Attendance(Record):
     after: int = Field(default=0, ge=0)
     state: Literal["expected", "present", "missed"] = "present"
     optional: bool = False
+
+    def valid_basis(self) -> bool:
+        if self.role == "patient":
+            return self.basis in {"provision", "care"}
+        if self.role == "recipient":
+            return self.basis in {"offer", "request", "obligation", "provision"}
+        return not self.basis
 
 
 class Tender(Record):

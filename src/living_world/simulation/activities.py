@@ -204,8 +204,9 @@ def _terms(w: World, t: Task) -> int:
     if t.verb == "contest":
         t.effort = 1
 
-    if t.verb == "eat":
+    if t.verb in dining.MEALS:
         dining.bind(w, t)
+        return dining.DURATION
     if t.verb == "drink":
         from .sources import reserve_drink
 
@@ -282,7 +283,7 @@ def _terms(w: World, t: Task) -> int:
         if f"care:{t.target}" in w.economy.occupied:
             raise Invalid("Someone is using the required workspace.")
         patient(w, t, starting=True)
-        t.involve(t.target, working=False)
+        t.assist()
         hours = t.units if t.verb == "supervise" else 1
         t.batch = Batch(
             worker=n,
@@ -385,6 +386,8 @@ def validate(w: World, t: Task) -> None:
 
     if t.obstacle:
         raise Invalid(t.obstacle)
+    if not t.valid_assistance():
+        raise Invalid("The person being assisted has changed.")
     _available(w, t)
     from .geography import check as check_access
 
@@ -405,7 +408,7 @@ def validate(w: World, t: Task) -> None:
         from .correspondence import desk
 
         desk(w, t)
-    if t.verb == "eat":
+    if t.verb in dining.MEALS:
         dining.validate(w, t)
     if t.verb == "drink":
         from .sources import reserve_drink

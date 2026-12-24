@@ -20,7 +20,7 @@ from .calendar import timestamp as timestamp
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
-from .participation import Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
+from .participation import MEAL_MINUTES, Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
 from .recovery import Recovery, Rest
 from .resources import Batch, Consignment, Economy, Parcel, Quote, Release, Settlement, WaterClaim
 from .ties import Identity, Society
@@ -432,14 +432,35 @@ class Task(Record):
             and self.holds.get(self.town) == {"coins": r.public * q.price}
         )
 
-    def valid_serving(self) -> bool:
-        if self.verb != "eat":
+    @property
+    def diner(self) -> str:
+        if self.verb == "feed":
+            return self.target
+        return self.actor if self.verb == "eat" else ""
+
+    def meal_time(self, *, paused: bool = False) -> bool:
+        if self.verb not in {"eat", "feed"}:
             return True
+        remaining = self.due if paused else self.due - self.started
+        return self.elapsed >= 0 and remaining > 0 and self.elapsed + remaining == 60 * MEAL_MINUTES
+
+    def valid_serving(self) -> bool:
+        if self.verb not in {"eat", "feed"}:
+            return True
+        if self.verb == "feed":
+            if not self.valid_assistance():
+                return False
+        elif self.roles or self.target:
+            return False
         return bool(
             1 <= self.units <= 4
             and self.holds
-            and (not self.proof or self.proof != self.actor and self.proof in self.holds)
-            and self.holds.keys() <= {self.actor, self.proof}
+            and (
+                not self.proof
+                or self.proof not in {self.actor, self.diner}
+                and self.proof in self.holds
+            )
+            and self.holds.keys() <= {self.actor, self.diner, self.proof}
             and all(
                 k and goods.keys() == {"food"} and goods["food"] > 0 for k, goods in self.holds.items()
             )
@@ -471,6 +492,25 @@ class Task(Record):
         if n in self.roles or n == self.actor:
             raise Invalid("Repeated participant.")
         self.roles[n] = Attendance(role="worker" if working else "attendee")
+
+    def patient_role(self) -> Attendance:
+        if self.verb not in {"care", "supervise", "feed"}:
+            raise Invalid("Choose a kind of care.")
+        return Attendance(role="patient", basis="provision" if self.verb == "feed" else "care")
+
+    def assist(self) -> None:
+        if self.roles or not self.target or self.target == self.actor:
+            raise Invalid("Choose one person to assist.")
+        self.roles[self.target] = self.patient_role()
+
+    def valid_assistance(self) -> bool:
+        if self.verb in {"care", "supervise", "feed"}:
+            return bool(
+                self.target
+                and self.target != self.actor
+                and self.roles == {self.target: self.patient_role()}
+            )
+        return all(role.role != "patient" for role in self.roles.values())
 
     def receive(self, n: str, basis: Basis, *, optional: bool = False) -> None:
         if n == self.actor:
@@ -553,7 +593,7 @@ class Crossing(Task):
         ):
             return False
         if task.verb == "eat":
-            return task.item == "food" and not task.proof and task.valid_serving()
+            return task.item == "food" and not task.proof and task.valid_serving() and task.meal_time()
         return (
             task.verb == "drink"
             and task.item == "water"
@@ -698,7 +738,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 67
+    version: int = 68
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1014,7 +1054,9 @@ class World(Record):
                 or t.town != self.people[n].town
                 or not 0 < t.cause <= self.serial
                 or not t.valid_release(self.serial)
+                or not t.valid_assistance()
                 or not t.valid_serving()
+                or not t.meal_time()
                 or not t.valid_rest(self.at)
                 for n, t in self.tasks.items()
             )
@@ -1024,7 +1066,9 @@ class World(Record):
                 or t.due <= 0
                 or t.elapsed < 0
                 or not t.valid_release(self.serial)
+                or not t.valid_assistance()
                 or not t.valid_serving()
+                or not t.meal_time(paused=True)
                 or not t.valid_rest(self.at, paused=True)
                 for n, t in self.suspended.items()
             )

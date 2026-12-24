@@ -3,7 +3,7 @@
 from ..domain.presence import at_service
 from ..domain.resources import PACK
 from ..domain.state import Crossing, H, Invalid, Task, World
-from . import outcomes
+from . import needs, outcomes
 
 
 def portable(w: World, n: str, extra: int = 0) -> bool:
@@ -51,7 +51,7 @@ def refreshment(w: World, leg: Crossing, *, after: str = "") -> Task | None:
     """A rest stop fits inside the pass time. Only personal, packed stores come along."""
     n = leg.actor
     e = w.economy
-    if not after and e.eaten.get(n, 0) < 4:
+    if not after and not needs.assisted(w, n) and e.eaten.get(n, 0) < 4:
         return Task(actor=n, verb="eat", item="food", cause=leg.cause)
     if after != "drink" and not e.drink_credit.get(n) and e.jar.get(n, 0):
         return Task(actor=n, verb="drink", item="water", cause=leg.cause)

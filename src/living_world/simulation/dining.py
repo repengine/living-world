@@ -1,16 +1,19 @@
 """An available meal needs the diner's time and particular, reachable portions."""
 
 from ..domain.accounts import available, consume, increase
-from ..domain.presence import present
+from ..domain.presence import can_address, present
 from ..domain.state import DAY, Invalid, Task, World
-from . import access, attendance, households, needs, timing
+from . import access, attendance, households, needs, relationships, support, timing
 from .proposals import Submit
+
+MEALS = {"eat", "feed"}
+DURATION = timing.MINUTES["eat"] * 60
 
 
 def ready(w: World, n: str, *, before: int = 0) -> bool:
     return (
         w.manages_needs(n)
-        and attendance.free_until(w, n, (w.day + 1) * DAY) >= w.at + before + timing.MINUTES["eat"] * 60
+        and attendance.free_until(w, n, (w.day + 1) * DAY) >= w.at + before + DURATION
         and n not in w.tasks
         and n not in w.suspended
         and n not in w.journeys
@@ -46,29 +49,56 @@ def available_meal(w: World, n: str) -> int:
 
 
 def bind(w: World, t: Task) -> None:
-    n = t.actor
-    if t.holds or t.proof:
+    n = t.diner
+    if not n or n not in w.people or t.holds or t.proof:
         raise Invalid("Select a meal here, without a prior reservation.")
+    if t.verb == "feed":
+        t.assist()
+        verify_help(w, t)
     owned = min(available(w, n, "food"), t.units)
     t.holds = {n: {"food": owned}} if owned else {}
-    if rest := t.units - owned:
-        if rest > entitlement(w, n):
-            raise Invalid("You do not have that much food available here.")
+    left = t.units - owned
+    if left and (share := min(left, entitlement(w, n))):
         t.proof = households.account(w, n)
-        t.holds[t.proof] = {"food": rest}
+        t.holds[t.proof] = {"food": share}
+        left -= share
+    if left:
+        if n == t.actor or available(w, t.actor, "food") < left:
+            raise Invalid("You do not have that much food available here.")
+        t.holds[t.actor] = {"food": left}
     validate(w, t)
 
 
-def validate(w: World, t: Task) -> None:
-    n = t.actor
+def verify_help(w: World, t: Task) -> None:
+    n, k = t.actor, t.target
     if (
-        t.item not in {"", "food"}
-        or t.target
+        not can_address(w, n, k)
+        or not needs.assisted(w, k)
+        or not w.manages_needs(k)
+        or w.people[n].age < 12
+        or needs.assisted(w, n)
+        or not support.supervisor(w, n, k)
+        and n not in support.household(w, k)
+    ):
+        raise Invalid("Only a present, able carer can help a person who needs feeding.")
+    if t.routine and n == w.player:
+        raise Invalid("Choose whether to help with this meal.")
+
+
+def validate(w: World, t: Task) -> None:
+    n = t.diner
+    if (
+        n not in w.people
+        or t.item not in {"", "food"}
         or t.units <= 0
         or w.economy.eaten.get(n, 0) + t.units > 4
     ):
         raise Invalid("Choose one to four portions of food in a day.")
-    if t.routine and (not w.manages_needs(n) or needs.remaining(w, n) < t.units):
+    if t.verb == "feed":
+        verify_help(w, t)
+    elif needs.assisted(w, n):
+        raise Invalid("You need someone to help you eat.")
+    if (t.routine or t.verb == "feed") and (not w.manages_needs(n) or needs.remaining(w, n) < t.units):
         raise Invalid("That meal is no longer requested.")
     if not t.valid_serving():
         raise Invalid("That serving does not match the requested meal.")
@@ -83,7 +113,9 @@ def validate(w: World, t: Task) -> None:
 
 def eat(w: World, t: Task) -> None:
     t.require_completion(w)
-    n = t.actor
+    if not t.meal_time():
+        raise Invalid("Allow the full meal interval.")
+    n = t.diner
     b = access.book(w, n)
     for owner, goods in t.holds.items():
         consume(w, owner, "food", goods["food"])
@@ -92,25 +124,98 @@ def eat(w: World, t: Task) -> None:
         b.pantry += shared
         w.economy.homes[w.people[n].home].served = w.people[n].claim_order
     increase(w.economy.eaten, n, t.units)
+    helped = n != t.actor
+    gift = t.holds.get(t.actor, {}).get("food", 0) if helped else 0
+    text = f"{n} ate {t.units} " + ("portion" if t.units == 1 else "portions")
+    if helped:
+        text += f" with help from {t.actor}"
     event = w.emit(
-        n,
+        t.actor,
         "meal",
-        f"{n} ate {t.units} " + ("portion." if t.units == 1 else "portions."),
-        changes={"food": -t.units, "pantry": shared},
+        text + ".",
+        beneficiary=n,
+        audience=[t.actor, n],
+        changes={"food": -t.units, "pantry": shared, "from helper": gift},
+        movement=w.assistance(t.actor, n, "food", gift) if gift else None,
         causes=list(b.requests),
     )
+    if gift:
+        access.donated(w, t.actor, n, gift)
+    if helped:
+        relationships.react(w, n, t.actor, "care", event)
+        w.economy.aid_source[n] = event
+    if helped and (c := w.care_plans.get(n)) and not c.settled and c.carer == t.actor:
+        access.report(w, c, event)
     b.requests.append(event)
 
 
+def assist(w: World, n: str, meal: int, *, submit: Submit) -> None:
+    """An offer of time, possibly including portions from the helper's own stores."""
+    b = access.book(w, n)
+    p = w.people[n]
+    urgent = bool(p.hunger or p.danger_since >= 0)
+    if not urgent and any(x.item == "food" for x in attendance.expected(w, n).values()):
+        return
+    needed = needs.remaining(w, n)
+    for k in support.household(w, n):
+        if not support.available(w, k, n, DURATION):
+            continue
+        extra = min(needed - meal, available(w, k, "food"))
+        if not meal + extra:
+            continue
+        decision = support.decide(
+            w,
+            k,
+            n,
+            "meal assistance",
+            "help with a meal",
+            seconds=DURATION,
+            food=extra,
+            urgent=urgent,
+            needed=needed,
+            causes=(p.care_root, p.danger_event, *b.requests),
+        )
+        if decision:
+            submit(
+                w,
+                Task(
+                    actor=k,
+                    verb="feed",
+                    item="food",
+                    units=meal + extra,
+                    target=n,
+                    cause=decision,
+                    decision=decision,
+                    routine=True,
+                ),
+            )
+            if k in w.tasks:
+                return
+    nearby = support.household(w, n)
+    if "no feeding help" not in b.limits:
+        b.limits.append("no feeding help")
+        w.emit(
+            n,
+            "feeding needed",
+            f"{n} needs someone to help with a meal.",
+            until=(w.day + 1) * DAY,
+            audience=[n, *nearby],
+            urgent=w.player in nearby,
+        )
+
+
 def seat(w: World, names: list[str], *, submit: Submit) -> None:
-    """A late arrival still needs the full eating interval before the cutoff."""
-    if DAY - w.at % DAY < timing.MINUTES["eat"] * 60:
+    """Serve those needing assistance before carers commit to their own meals."""
+    if DAY - w.at % DAY < DURATION:
         return
     offered = shares(w, names)
-    # The last serving in a partial round determines who is first next time.
-    for n in [*offered, *(k for k in names if k not in offered)]:
+    queue = [*offered, *(k for k in names if k not in offered)]
+    for n in sorted(queue, key=lambda k: not needs.assisted(w, k)):
         if not ready(w, n):
             continue
         qty = min(needs.remaining(w, n), available(w, n, "food") + offered.get(n, 0))
+        if needs.assisted(w, n):
+            assist(w, n, qty, submit=submit)
+            continue
         if qty:
             submit(w, Task(actor=n, verb="eat", item="food", units=qty, routine=True))

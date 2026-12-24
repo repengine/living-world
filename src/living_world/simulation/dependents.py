@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..domain import Invalid
 from ..domain.accounts import available
 from ..domain.participation import Delivery
-from ..domain.presence import at_service, can_work, together
+from ..domain.presence import at_service, can_work
 from ..domain.state import DAY, CarePlan, H, Task, World
 from . import (
     access,
@@ -20,6 +20,7 @@ from . import (
     migration,
     needs,
     production,
+    support,
     visits,
 )
 from .access import responsible
@@ -338,37 +339,27 @@ def rounds(w: World, *, submit: Submit) -> None:
         ):
             continue
         if p.danger_since >= 0 or p.sick_until > w.day or (p.age >= 70 and (w.day - p.born) % 15 == 0):
-            for helper in present:
-                q = w.people[helper]
-                if (
-                    helper == n
-                    or helper == w.player
-                    or helper in w.suspended
-                    or not can_work(w, helper)
-                    or not together(w, n, helper)
-                    or (
-                        not (q.home and q.home == p.home)
-                        and helper not in p.parents
-                        and helper not in p.children
-                        and helper != p.partner
-                    )
-                ):
-                    continue
-                if q.customs.get("care", 50) + q.reputation.get(n, 0) < 40:
+            for helper in support.household(w, n):
+                if not support.available(w, helper, n, H, 1):
                     continue
                 task = Task(actor=helper, verb="care", target=n)
                 try:
                     kin.patient(w, task, starting=True)
                 except Invalid:
                     continue
-                task.cause = w.emit(
+                task.cause = support.decide(
+                    w,
                     helper,
+                    n,
                     "nursing plan",
-                    f"{helper} will look in on {n}.",
-                    choice="nurse",
-                    audience=[],
-                    causes=[p.danger_event, p.illness_source, p.care_root],
+                    "nurse",
+                    seconds=H,
+                    effort=1,
+                    urgent=p.danger_since >= 0,
+                    causes=(p.danger_event, p.illness_source, p.care_root),
                 )
+                if not task.cause:
+                    continue
                 submit(w, task)
                 break
     for n in present:

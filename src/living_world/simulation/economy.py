@@ -121,7 +121,7 @@ def initialize(w: World) -> None:
         freight.post(w, town, sum(p.town == town for p in w.people.values()))
 
 
-VERBS = water.VERBS | {"repair", "salvage", "experiment", "store", "retrieve", "ration", "eat"}
+VERBS = water.VERBS | dining.MEALS | {"repair", "salvage", "experiment", "store", "retrieve", "ration"}
 
 
 def daily(w: World, before_work: Callable[[World], None] | None = None, *, submit: Submit) -> None:
@@ -223,7 +223,7 @@ def perform(w: World, t: Task) -> None:
     if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
         water.perform(w, t)
         return
-    if verb == "eat":
+    if verb in dining.MEALS:
         dining.eat(w, t)
         return
     if verb != "ration" and not can_work(w, n):

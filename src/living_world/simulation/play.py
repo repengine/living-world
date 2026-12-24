@@ -55,6 +55,7 @@ MATERIAL = {
     "claim",
     "carry",
     "provide",
+    "feed",
     "pack",
     "redeem",
     "swap",
@@ -523,6 +524,9 @@ def suggestions(w: World) -> list[str]:
             out.append(f"provide {c.short} food {c.ward}")
     from . import meals, needs
 
+    for k in nearby(w):
+        if needs.assisted(w, k) and (qty := needs.remaining(w, k)):
+            out.append(f"feed {qty} food {k}")
     if p.labor and (short := needs.need(w, n)):
         if (
             at_service(w, n, "market")
@@ -1010,6 +1014,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         "supervise",
         "carry",
         "provide",
+        "feed",
         "pack",
         "redeem",
         "appoint",

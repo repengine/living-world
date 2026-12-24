@@ -22,10 +22,7 @@ def acknowledge(
     if item == "food":
         book = access.book(w, k)
         if not earned:
-            if access.responsible(w, n, k):
-                book.guardian += units
-            else:
-                book.given += units
+            access.donated(w, n, k, units)
         if event not in book.requests:
             book.requests.append(event)
         c = w.care_plans.get(k)

@@ -12,7 +12,7 @@ from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Estate, Notice, Offer, Pregnancy, bond, remember
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
-from . import households, housing, lodging, migration, payroll, residence
+from . import households, housing, lodging, migration, payroll, residence, support
 from .biography import milestone, welcome
 from .decisions import Ask, disabled
 from .proposals import Submit
@@ -700,7 +700,7 @@ def patient(w: World, t: Task, *, starting: bool = False) -> None:
     if q.care_day == w.day:
         raise Invalid("Care was provided already today.")
     if t.verb == "supervise":
-        if q.age >= ADULT or n != q.guardian and (n not in q.parents or not q.home or q.home != p.home):
+        if not support.supervisor(w, n, k):
             raise Invalid("Only a guardian or resident parent can take over supervision.")
     elif (
         t.verb != "care"
@@ -800,15 +800,20 @@ def _dependent(w: World, n: str, age_days: int, *, submit: Submit) -> None:
         spent = min(burden, max(0, q.labor - reserve))
         if not spent or not _can_supervise(w, k, spent):
             continue
-        source = w.emit(
+        source = support.decide(
+            w,
             k,
+            n,
             "childcare plan",
-            f"{k} set aside time for {n}.",
-            audience=[],
-            causes=[p.care_root, p.origin, q.formation],
-            choice="look after",
-            changes={"hours": spent, "needed": burden},
+            "look after",
+            seconds=spent * H,
+            effort=spent,
+            needed=burden,
+            urgent=p.care_day < w.day - 1,
+            causes=(p.care_root, p.origin, q.formation),
         )
+        if not source:
+            continue
         submit(w, Task(actor=k, verb="supervise", target=n, units=spent, cause=source))
         return
     if w.at % DAY < H * 14 and (p.guardian == w.player or p.age < 2 and w.day > p.care_day + 1):

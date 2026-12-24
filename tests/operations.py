@@ -60,6 +60,6 @@ def serve(w: World, names: list[str]) -> None:
     if issued:
         clock.advance(w, max(issued))
     dining.seat(w, names, submit=clock.begin)
-    eating = [t.due for n, t in w.tasks.items() if n in names and t.verb == "eat"]
+    eating = [t.due for t in w.tasks.values() if t.diner in names]
     if eating:
         clock.advance(w, max(eating))

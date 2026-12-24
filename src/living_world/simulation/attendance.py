@@ -21,7 +21,7 @@ def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -
     q = w.people[k]
     if t.share(k) and (q.health <= 15 or q.labor < t.share(k) - t.charged):
         raise Invalid("Leave enough time for all participants.")
-    if r.role != "recipient":
+    if not r.basis:
         return
     # A debt, an accepted undertaking or a person's own request already
     # identifies the recipient's right. No such authority comes from a donor.
@@ -33,7 +33,7 @@ def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -
         return
     if r.basis == "provision" and not w.manages_needs(k):
         raise Invalid("The recipient is not expecting a delivery.")
-    if r.basis == "offer":
+    if r.basis in {"offer", "provision"}:
         b = q.bonds.get(t.actor)
         if q.reputation.get(t.actor, 0) < -5 or b and (b.resentment > b.trust or b.trust < 0):
             raise Declined(k)
@@ -43,12 +43,16 @@ def authorized(w: World, k: str, r: Attendance) -> bool:
     return (
         k != w.player
         or r.basis in {"obligation", "request"}
+        or r.basis == "care"
+        and w.routines
         or r.basis == "provision"
         and w.manages_needs(k)
     )
 
 
 def schedule(w: World, t: Task, seconds: int) -> None:
+    if not t.valid_assistance():
+        raise Invalid("The person being assisted has changed.")
     # Preserve the quoted interval across interruption, resume and replay.
     if (t.water and not t.water.draw) or any(r.role == "recipient" for r in t.roles.values()):
         t.handoff = HANDOFF

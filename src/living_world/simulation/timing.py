@@ -1,5 +1,6 @@
 """Elapsed time for simple operations and the instantaneous decisions."""
 
+from ..domain.participation import MEAL_MINUTES
 from ..domain.state import DAY, H, Invalid, Stop, Task
 
 # Recurring opportunities to join a queue. The clock and anyone making
@@ -54,7 +55,7 @@ MINUTES = {
     "request": 5,
     "record": 1,
     "drink": 1,
-    "eat": 15,
+    "eat": MEAL_MINUTES,
     "divert": 1,
     "mint": 60,
     "retire": 5,

@@ -8,6 +8,12 @@ def requirement(w: World, n: str) -> int:
     return 2 if w.people[n].age < 8 else 3
 
 
+def assisted(w: World, n: str) -> bool:
+    """An infant or a person too weak for physical activity needs help to eat."""
+    p = w.people[n]
+    return p.age < 2 or p.health <= 15
+
+
 def remaining(w: World, n: str) -> int:
     goal = w.economy.rations.get(n, requirement(w, n))
     return max(0, goal - w.economy.eaten.get(n, 0))
@@ -15,7 +21,9 @@ def remaining(w: World, n: str) -> int:
 
 def need(w: World, n: str) -> int:
     task = w.tasks.get(n)
-    held = task.units if task and task.verb == "eat" else 0
+    if task and task.verb == "attend" and task.attending == "feed":
+        task = w.tasks.get(task.target)
+    held = task.units if task and task.diner == n else 0
     return max(0, remaining(w, n) - held - w.people[n].inventory.get("food", 0))
 
 

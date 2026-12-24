@@ -74,7 +74,10 @@ def test_exposure_illness_and_last_harm(food: bool, drink: bool, kind: str) -> N
     for _ in range(2):
         w.at += DAY
         if food:
-            act(w, n, "eat", "", units=3)
+            w.provisions = True
+            act(w, "Vera", "feed", "food", n, units=3)
+            assert e.eaten[n] == 3
+            w.provisions = False
         if drink:
             p.health = 16
             act(w, n, "carry", "water")
@@ -205,16 +208,22 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
         water.distribute(branch, T, [n], {p.home: household}, submit=clock.begin)
         assert not branch.economy.drink_credit
         clock.advance(branch, H)
+        if branch is supported:
+            assert branch.economy.delivered_by[n] == "Vera" and branch.people["Vera"].labor == 7
         assert branch.tasks[n].verb == "attend"
         clock.advance(branch, branch.tasks[n].due)
         serve(branch, [n])
+        assert branch.economy.eaten[n] == 3 and n not in branch.tasks
         provision.nourish(branch, n)
     assert unsupported.economy.exposures[n].wealth == "week"
     assert supported.economy.exposures[n].wealth == "short"
     assert unsupported.economy.exposures[n].limits == ["no able carrier"]
     assert refused.economy.exposures[n].limits == ["no willing carrier"]
     assert supported.economy.exposures[n].drank == 1
-    assert supported.economy.delivered_by[n] == "Vera" and supported.people["Vera"].labor == 7
+    assert supported.people["Vera"].labor == 6
+    nurse, meal = [e for e in supported.events if e.actor == "Vera" and e.kind in {"care", "meal"}]
+    assert nurse.resolution and nurse.resolution.attended == {n: H}
+    assert meal.resolution and meal.resolution.attended == {n: 900} and meal.at == 2 * H + 900
     assert supported.economy.land[T].resources["water"].stock == 0
     act(w, "Vera", "carry", "water", n)
     assert not water.available(w, T) and w.economy.jar[n] == 1

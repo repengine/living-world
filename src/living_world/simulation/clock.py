@@ -29,6 +29,7 @@ from . import (
     livelihoods,
     making,
     meals,
+    needs,
     occupation,
     outcomes,
     parties,
@@ -778,6 +779,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 reflection.review(w, ask, submit=begin)
             elif at % DAY in {4 * H, 16 * H}:
                 dependents.review(w, ask, submit=begin)
+                patients = [n for n in w.living() if needs.assisted(w, n) and w.people[n].hunger]
+                if patients:
+                    dining.seat(w, patients, submit=begin)
             elif at % DAY == 18 * H:
                 if (w.day + 1) % 7 == 0:
                     contributions.weekly(w, submit=begin)

@@ -328,7 +328,7 @@ def verify(w: World) -> None:
             n in task.roles
             or any(
                 k not in w.people
-                or (r.role == "recipient") != bool(r.basis)
+                or not r.valid_basis()
                 or r.state == "missed"
                 and not r.optional
                 or r.role != "recipient"

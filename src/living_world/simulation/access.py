@@ -97,6 +97,15 @@ def check_in(w: World, c: CarePlan, *, cause: int = 0) -> int:
     return src
 
 
+def donated(w: World, giver: str, ward: str, units: int) -> None:
+    """Record who spent their own stores, whether offered or served directly."""
+    b = book(w, ward)
+    if responsible(w, giver, ward):
+        b.guardian += units
+    else:
+        b.given += units
+
+
 def credit(w: World, ward: str, units: int, source: int, donor: str) -> None:
     c = w.care_plans.get(ward)
     if c and not c.settled and c.day == w.day:
