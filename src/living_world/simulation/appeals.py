@@ -160,17 +160,19 @@ def _explain(w: World, n: str, a: Appeal) -> None:
     request_news.receive(w, a, src, n)
 
 
-def _delay(w: World, a: Appeal, n: str) -> None:
-    if n not in a.blocked or a.revised or not can_answer(w, a, n) or n in a.refused:
-        raise Invalid("A single extension is available after an explanation.")
+def _delay(w: World, t: Task) -> None:
+    a = request_news.extension(w, t)
+    if not a:
+        raise Invalid("Only the requester may extend the deadline after hearing an explanation.")
+    n = t.target
     a.revised = True
     a.dispatched = False
     a.due += 12 * H
     src = w.emit(
-        a.person,
+        a.author,
         "extension",
-        f"{a.person} gives {n} until {timestamp(a.due)} to help.",
-        audience=[k for k in a.witnesses if k == a.person or can_answer(w, a, k)],
+        f"{a.author} gives {n} until {timestamp(a.due)} to help.",
+        audience=[k for k in a.witnesses if k == a.author or can_address(w, a.author, k)],
         causes=[a.source, a.blocked[n]],
         until=a.due,
     )
@@ -237,8 +239,8 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             return
         open_request(w, n, item, units, target, addressed=True, contingent=task.routine, submit=submit)
         return
-    if verb == "delay" and n in w.appeals:
-        _delay(w, w.appeals[n], target)
+    if verb == "delay":
+        _delay(w, task)
         return
     a = w.appeals.get(target)
     if not a or not can_answer(w, a, n) or n in a.refused:
@@ -248,8 +250,6 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
     if verb == "explain":
         _explain(w, n, a)
         outreach.reconsider(w, a, a.blocked[n], submit=submit)
-    elif verb == "delay":
-        raise Invalid("The person requesting help must grant an extension.")
     elif verb == "answer":
         if why := _obstacle(w, n, a):
             raise Invalid("Cannot deliver with " + why + ".")
@@ -287,7 +287,6 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             )
             request_news.receive(w, a, outcome, n)
     elif verb == "refuse":
-        a.refused.append(n)
         src = w.emit(
             n,
             "refusal",
@@ -295,9 +294,13 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
             audience=a.listeners(n),
             causes=[a.source, *a.causes],
         )
+        a.refusals[n] = src
         a.causes.append(src)
         request_news.receive(w, a, src, n)
-        relationships.react(w, target, n, "betrayal" if n in a.pledged else "refusal", src)
+        for listener in dict.fromkeys([a.author, target]):
+            if listener in a.witnesses and a.heard(listener, src):
+                promised = a.heard(listener, a.promises.get(n, 0))
+                relationships.react(w, listener, n, "betrayal" if promised else "refusal", src)
         outreach.reconsider(w, a, src, submit=submit)
     else:
         if n in a.pledged:
@@ -404,15 +407,17 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
         request_news.receive(w, a, event)
         return
     if (
-        not a.revised
-        and a.person != w.player
-        and a.person not in w.tasks
-        and a.person not in w.civic.imprisoned
+        a.author != w.player
+        and a.author not in w.tasks
+        and a.author not in w.suspended
         and max(requester.hunger, requester.thirst) < 3
     ):
-        for k in a.blocked:
-            if can_answer(w, a, k) and k not in a.refused and requester.reputation.get(k, 0) >= 0:
-                submit(w, Task(actor=a.person, verb="delay", target=k, cause=a.blocked[k]))
+        for k, explanation in a.blocked.items():
+            if request_news.can_extend(w, a, k) and w.people[a.author].reputation.get(k, 0) >= 0:
+                submit(
+                    w,
+                    Task(actor=a.author, verb="delay", target=k, cause=explanation, agreement=a.source),
+                )
                 return
     del w.appeals[a.person]
     observers = request_news.present_parties(w, a)

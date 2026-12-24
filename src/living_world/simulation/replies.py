@@ -6,7 +6,7 @@ event. Remembering it grants neither access nor an advance reservation.
 """
 
 from ..domain.state import Invalid, Task, World
-from . import bargains, households, notices, relationships, staffing, testimony
+from . import bargains, households, notices, relationships, request_news, staffing, testimony
 
 
 def identify(w: World, t: Task, *, delayed: bool = False) -> None:
@@ -52,8 +52,8 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
             elif verb in {"contribute", "fulfill"} and offer.accepted:
                 source = offer.accepted
     elif verb in {"answer", "refuse", "volunteer", "delay", "explain"}:
-        appeal = w.appeals.get(n if verb == "delay" else k)
-        source = appeal.source if appeal and (n == appeal.person or n in appeal.witnesses) else None
+        appeal = request_news.extension(w, t) if verb == "delay" else w.appeals.get(k)
+        source = appeal.source if appeal and n in appeal.witnesses else None
     elif verb in {"appoint", "reject", "withdrawal"}:
         filing = w.civic.applications.get(n if verb == "withdrawal" else k)
         source = filing.event if filing and n in (filing.applicant, filing.recipient) else None

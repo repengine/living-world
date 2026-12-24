@@ -2,8 +2,9 @@
 
 from ..domain import Invalid
 from ..domain.knowledge import remember
-from ..domain.presence import present, witness
-from ..domain.state import Appeal, World
+from ..domain.presence import can_address, present, witness
+from ..domain.state import Appeal, Task, World
+from .access import responsible
 
 
 def receive(w: World, a: Appeal, source: int, helper: str = "") -> None:
@@ -46,3 +47,29 @@ def present_parties(w: World, a: Appeal) -> list[str]:
         and witness(w, n, a.town, ward.site)
         and all(a.heard(n, attempt) for attempt in a.attempts.values())
     ]
+
+
+def extension(w: World, t: Task) -> Appeal | None:
+    """Only the person who asked and heard a volunteer's difficulty can change those terms."""
+    matches = [
+        a
+        for a in w.appeals.values()
+        if a.author == t.actor
+        and (not t.agreement or a.source == t.agreement)
+        and can_extend(w, a, t.target)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def can_extend(w: World, a: Appeal, helper: str) -> bool:
+    return (
+        not a.revised
+        and not a.intake
+        and w.at <= a.due
+        and helper not in a.refused
+        and a.heard(a.author, a.blocked.get(helper, 0))
+        and can_address(w, a.author, helper)
+        and w.people[a.author].town == a.town
+        and a.author not in w.civic.imprisoned
+        and (not a.representative or (a.person != w.player and responsible(w, a.author, a.person)))
+    )

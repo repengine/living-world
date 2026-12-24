@@ -2,7 +2,7 @@
 
 from ..domain.accounts import available, free_jar, room
 from ..domain.participation import Delivery
-from ..domain.presence import at_service, can_answer
+from ..domain.presence import at_service, can_address, can_answer
 from ..domain.resources import JAR
 from ..domain.state import Appeal, H, Invalid, Task, World
 from . import attendance, directions, errands, journeys, needs, outreach, water
@@ -130,7 +130,7 @@ def dispatch(w: World, a: Appeal, *, submit: Submit) -> None:
         raise Invalid("The delivery window is not open.")
     a.dispatched = True
     _respond(w, a, a.witnesses, submit=submit)
-    if a.person not in w.tasks and not a.blocked:
+    if a.person not in w.tasks and not any(a.heard(a.author, event) for event in a.blocked.values()):
         outreach.reconsider(w, a, a.source, submit=submit)
 
 
@@ -170,10 +170,11 @@ def _respond(w: World, a: Appeal, listeners: list[str], *, submit: Submit) -> No
         if plan and plan.score >= 50:
             # The requester can prefer an existing promise and a familiar supplier.
             # A volunteer's private reasons for helping cannot rank other witnesses.
-            judge = w.people[a.author]
-            tie = judge.bonds.get(n)
+            listener = a.author if can_address(w, n, a.author) else a.person
+            judge = w.people[listener]
+            tie = judge.bonds.get(n) if listener in a.witnesses else None
             trust = tie.trust - tie.resentment if tie else 0
-            willing.append(((n in a.pledged, trust, -plan.duration), n, plan))
+            willing.append(((a.heard(listener, a.promises.get(n, 0)), trust, -plan.duration), n, plan))
         elif n in a.pledged and n not in a.blocked and n not in a.attempts and not plan:
             try:
                 submit(w, Task(actor=n, verb="explain", target=a.person, cause=a.source))

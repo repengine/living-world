@@ -810,7 +810,7 @@ class Appeal(Record):
     due: int
     witnesses: list[str]
     peer: str = ""
-    refused: list[str] = []
+    refusals: dict[str, int] = {}
     promises: dict[str, int] = {}
     received: dict[int, list[str]] = {}
     # A request for immediate relief lapses if the person has already eaten
@@ -828,6 +828,10 @@ class Appeal(Record):
     @property
     def author(self) -> str:
         return self.representative or self.person
+
+    @property
+    def refused(self) -> list[str]:
+        return list(self.refusals)
 
     @property
     def pledged(self) -> list[str]:
@@ -856,7 +860,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 131
+    version: int = 132
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

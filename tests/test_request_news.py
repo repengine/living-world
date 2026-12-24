@@ -6,14 +6,15 @@ import pytest
 from operations import complete_activity
 
 from living_world.application.journal import Ledger
-from living_world.domain import Invalid
+from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import appeals, clock
 
 
-def family(*, asleep: bool, others: bool = False) -> World:
+def family(*, asleep: bool, others: bool = False, player: str = "") -> World:
     w = opening()
+    w.player = player
     if not others:
         for name in w.living():
             if name not in {"Iona", "Kit", "Ruan"}:
@@ -90,3 +91,34 @@ def test_awareness_must_match_the_observed_exchange() -> None:
     a.received[a.source].append("Kit")
     with pytest.raises(Invalid, match="Invalid request"):
         w.check()
+
+
+@pytest.mark.parametrize("heard", [True, False])
+def test_only_the_author_who_received_the_explanation_can_extend_it(heard: bool) -> None:
+    w = family(asleep=False, player="Ruan")
+    complete_activity(w, "Ruan", "volunteer", target="Kit")
+    if not heard:
+        clock.begin(w, Task(actor="Iona", verb="rest"))
+    accounts.consume(w, "Ruan", "food", w.people["Ruan"].inventory["food"])
+    complete_activity(w, "Ruan", "explain", target="Kit")
+    clock.advance(w, H)
+    w = World.model_validate_json(w.model_dump_json())
+    a = w.appeals["Kit"]
+    explanation = a.blocked["Ruan"]
+    assert a.heard("Kit", explanation) and a.heard("Iona", explanation) == heard
+    with pytest.raises(Invalid, match="Only the requester"):
+        complete_activity(w, "Kit", "delay", target="Ruan")
+    if not heard:
+        with pytest.raises(Invalid, match="Only the requester"):
+            complete_activity(w, "Iona", "delay", target="Ruan")
+    clock.advance(w, a.due)
+    assert not any(e.actor == "Kit" and e.kind == "extension" for e in w.events)
+    if heard:
+        [extension] = [e for e in w.events if e.kind == "extension"]
+        assert extension.actor == "Iona" and explanation in extension.causes
+        assert a.revised and a.due == 30 * H and a.heard("Ruan", extension.number)
+    else:
+        assert "Kit" not in w.appeals and not a.revised
+        assert w.people["Iona"].concerns["Ruan"].kind == "betrayal"
+        assert "Ruan" not in w.people["Kit"].concerns
+    w.check()

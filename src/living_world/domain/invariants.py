@@ -178,7 +178,11 @@ def check_kin(w: World) -> None:
                 and e.audience != readers
                 for index, readers in a.received.items()
             )
-            or any(not a.heard(k, src) for k, src in a.promises.items())
+            or any(
+                not a.heard(k, src)
+                for responses in (a.promises, a.refusals, a.blocked, a.attempts)
+                for k, src in responses.items()
+            )
             or a.amount < 1
             or a.contingent
             and a.item not in {"water", "food"}

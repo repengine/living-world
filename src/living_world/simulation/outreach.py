@@ -160,9 +160,9 @@ def reconsider(w: World, a: Appeal, source: int, *, submit: Submit, missed: str 
             for k in a.pledged
             if k != missed
             and a.heard(n, a.promises[k])
-            and k not in a.refused
-            and k not in a.blocked
-            and k not in a.attempts
+            and not a.heard(n, a.refusals.get(k, 0))
+            and not a.heard(n, a.blocked.get(k, 0))
+            and not a.heard(n, a.attempts.get(k, 0))
             and can_address(w, n, k)
         ),
         "",
