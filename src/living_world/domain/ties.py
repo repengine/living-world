@@ -10,6 +10,7 @@ from ..domain import Record
 from .knowledge import History as History
 from .knowledge import Memory
 from .knowledge import remember as remember
+from .resources import RoomOffer
 
 
 class Clothing(Record):
@@ -187,6 +188,17 @@ class Offer(Record):
     town: str = ""
 
 
+class Stay(Record):
+    """A personal right to sleep here, distinct from household membership."""
+
+    home: str
+    site: str
+    offer: RoomOffer
+    source: int = Field(gt=0)
+    admitted: int = Field(ge=0)
+    until: int = Field(gt=0)
+
+
 class Lodging(Record):
     continuing: bool = False
     site: str = ""
@@ -253,6 +265,7 @@ class Notice(Record):
 class Society(Record):
     notices: list[Notice] = []
     lodging: dict[str, Lodging] = {}
+    stays: dict[str, Stay] = {}
     deposits: dict[str, Deposit] = {}
     offers: list[Offer] = []
     estates: dict[str, str] = {}

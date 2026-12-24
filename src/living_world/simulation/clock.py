@@ -54,6 +54,7 @@ from . import (
     shipping,
     social,
     staffing,
+    stays,
     survival,
     tenders,
     timing,
@@ -123,6 +124,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition", "rest"}:
         raise Invalid("You are still in custody.")
+    if t.verb in stays.VERBS:
+        stays.complete(w, t)
+        return None
     if t.verb == "quote":
         bargains.complete(w, t)
         return None
@@ -718,6 +722,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(a.next_attendance() for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
                 exchange_at,
+                *(s.until for s in w.society.stays.values()),
                 *(min(a.expiry, a.reconsider) for a in c.applications.values()),
                 *(o.due for o in c.hearings),
                 *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
@@ -733,6 +738,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         w.at = at
         # Expiration precedes arrivals, work, hearings and the new day's roster.
         politics.release(w)
+        if w.society.stays:
+            stays.expire(w)
         if at == midnight:
             preservation.age(w)
         for n in sorted(w.travel.copy()):

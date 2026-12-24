@@ -69,7 +69,8 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
         roof.owner = home.owner
         if sky not in {"rain", "storm"} and roof.condition > 4:
             continue
-        present = [k for k in members if at_home(w, k) == label]
+        present = [k for k in [*members, *w.society.stays] if accommodation.here(w, k) == label]
+        present = list(dict.fromkeys(present))
         witness = present[0] if present else ""
         if sky == "storm" and roof.condition:
             roof.condition -= 1
@@ -308,7 +309,7 @@ def protected(w: World, n: str) -> bool:
 
     if n in w.civic.imprisoned:
         return True
-    if not (home := at_home(w, n)):
+    if not (home := accommodation.here(w, n)):
         return False
     return accommodation.dry(w, home)
 

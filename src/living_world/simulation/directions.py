@@ -12,7 +12,7 @@ from heapq import heappop, heappush
 from ..domain.accounts import unclaimed
 from ..domain.presence import present
 from ..domain.state import DAY, Invalid, World
-from ..domain.ways import Directions, SupplyReport
+from ..domain.ways import Directions, RoomReport, SupplyReport
 from . import accommodation, geography, prices, sources, ways
 
 
@@ -57,7 +57,15 @@ def visible(w: World, n: str) -> dict[str, str]:
         if a.site and a.town == town and a.site == site:
             known["equipment:" + k] = site
     for label, house in w.economy.homes.items():
-        if house.town == town and (label == p.home or n in {house.owner, house.delegate}):
+        stay = w.society.stays.get(n)
+        if house.town == town and (
+            label == p.home
+            or n in {house.owner, house.delegate}
+            or stay
+            and stay.home == label
+            or house.offer
+            and (house.site == site or posted and network[house.site].listed)
+        ):
             known["home:" + label] = house.site
     return known
 
@@ -69,6 +77,32 @@ def learn(w: World, n: str, *, encounter: str = "") -> Directions:
 def preview(w: World, n: str) -> Directions:
     """Show a possible route from visible signs without publishing an observation."""
     return _read(w, n, encounter="", remember=False)
+
+
+def _rooms(w: World, n: str, chart: Directions, posted: bool) -> dict[str, RoomReport | None]:
+    p = w.people[n]
+    updates: dict[str, RoomReport | None] = {}
+    for label, h in w.economy.homes.items():
+        if h.town != p.town:
+            continue
+        local = h.site == p.site
+        seen = chart.rooms.get(label)
+        if not local and not (posted and w.ways[p.town][h.site].listed):
+            if seen and seen.site == p.site:
+                updates[label] = None
+            continue
+        if not h.offer:
+            if seen:
+                updates[label] = None
+            continue
+        same = bool(seen and (seen.offer, seen.site, seen.sign) == (h.offer, h.site, h.sign))
+        # Prices and addresses can be posted. Only someone at the door sees a vacancy.
+        available = accommodation.free(w, label) if local else None
+        if not same or local and seen and seen.places != available:
+            updates[label] = RoomReport(
+                offer=h.offer, sign=h.sign, at=w.at, site=h.site, places=available
+            )
+    return updates
 
 
 def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
@@ -109,7 +143,8 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
         ):
             continue
         paths[dest] = way.model_copy(deep=True, update={"closed_until": closed})
-    if not changed and not paths and not missing and chart.seen:
+    rooms = _rooms(w, n, chart, posted)
+    if not changed and not paths and not missing and not rooms and chart.seen:
         return chart
     gained = len(changed) + len(paths)
     text = f"{n} checked directions at {site}."
@@ -121,6 +156,12 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
             n, "directions", text, changes={"learned": gained, "missing": len(missing)}, audience=[n]
         )
         p.directions[town] = chart
+    for label, room in rooms.items():
+        if room:
+            room.source = src
+            chart.rooms[label] = room
+        else:
+            chart.rooms.pop(label, None)
     chart.paths.update(paths)
     chart.destinations.update(changed)
     for key in missing:

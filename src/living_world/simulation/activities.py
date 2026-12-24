@@ -23,6 +23,7 @@ from . import (
     residence,
     shipping,
     social,
+    stays,
 )
 from .occupation import stop as stop
 from .timing import DECLARATIONS, MINUTES, POSTURES
@@ -99,6 +100,8 @@ def resume(w: World, n: str) -> Task:
 
 
 def bind(w: World, t: Task) -> int:
+    if t.room and t.verb != "lodge":
+        raise Invalid("Only an overnight stay can use a room offer.")
     if t.quotation and t.verb != "quote":
         raise Invalid("Answer a commercial offer at the market.")
     if t.in_return and t.verb != "barter":
@@ -173,6 +176,9 @@ def _terms(w: World, t: Task) -> int:
         return 0
     if t.verb in residence.MOVES:
         return residence.preparation(w, t, starting=True)
+    if t.verb == "lodge":
+        stays.bind(w, t, starting=True)
+        return attendance.HANDOFF
     if t.verb == "collect":
         from .custody import bind
 
@@ -420,6 +426,8 @@ def validate(w: World, t: Task) -> None:
         from .shifts import recheck
 
         recheck(w, t)
+    if t.verb == "lodge":
+        stays.bind(w, t)
     if t.verb == "collect":
         from .custody import check
 

@@ -34,7 +34,7 @@ def destination(w: World, t: Task) -> Stop:
         "supervise",
     }:
         return timing.labor(key, t.units if t.verb == "supervise" else 1, intent)
-    elif t.verb in {"give", "aid", "repay", "fulfill", "claim"}:
+    elif t.verb in {"give", "aid", "repay", "fulfill", "claim", "lodge"}:
         seconds = attendance.HANDOFF
     elif t.verb in geography.CONSIGNMENTS or t.verb in {
         "write",

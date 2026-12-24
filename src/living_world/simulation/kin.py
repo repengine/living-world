@@ -581,6 +581,7 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     p.pregnancy = None
     p.return_at = 0
     w.society.lodging.pop(n, None)
+    w.society.stays.pop(n, None)
     from .occupation import stop
 
     # End every claim on an estate before physically distributing it.

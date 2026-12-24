@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field
 
 from . import Invalid, Record
+from .resources import RoomOffer
 
 
 class Invitation(Record):
@@ -93,9 +94,21 @@ class PriceList(Record):
     empty: list[str] = []
 
 
+class RoomReport(Record):
+    """What a sign actually announced, distinct from a reservation or current vacancy."""
+
+    sign: str = ""
+    offer: RoomOffer
+    site: str
+    at: int = Field(ge=0)
+    source: int = Field(default=0, ge=0)
+    places: int | None = Field(default=None, ge=0)
+
+
 class Directions(Record):
     """A resident's last information. A reported address can be out of date."""
 
+    rooms: dict[str, RoomReport] = {}
     board: PriceList | None = None
     paths: dict[str, Way] = {}
     destinations: dict[str, str] = {}

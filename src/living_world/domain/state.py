@@ -36,7 +36,7 @@ from .resources import (
     WaterClaim,
 )
 from .ties import Identity, Pickup, Society
-from .ways import Directions, Move, Party, Permission, Way
+from .ways import Directions, Move, Party, Permission, RoomReport, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
 DATA = ROOT / "settings/greyhaven"
@@ -348,6 +348,7 @@ class Task(Record):
     reserved_dates: StockDates = {}
     quotation: Quotation | None = None
     trade: TradeReview | None = None
+    room: RoomReport | None = None
     tenders: list[Consignment] = []
     loads: list[Consignment] = []
     parcel: Parcel | None = None
@@ -557,7 +558,7 @@ class Task(Record):
             return self.target
         if self.verb in {"carry", "fetch"}:
             return "water"
-        if self.verb == "repay":
+        if self.verb in {"repay", "lodge"}:
             return "coins"
         return self.item
 
@@ -789,7 +790,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 95
+    version: int = 96
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

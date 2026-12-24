@@ -48,6 +48,7 @@ from . import (
     residence,
     social,
     staffing,
+    stays,
     tenders,
     water,
     ways,
@@ -222,6 +223,8 @@ def scene(w: World) -> str:
         )
     from . import making
 
+    if note := stays.status(w, n):
+        text += " " + note
     if marks := making.see(w, n):
         text += " " + marks[-1]
     if n in w.tasks and w.tasks[n].verb != "confrontation":
@@ -730,6 +733,8 @@ def inquiry(w: World, text: str) -> str:
         )
     if "clothes" in lower or "clothing" in lower:
         return f"Your clothes are at {p.clothing.condition}/{p.clothing.original}. You can repair clothes with one cloth and two hours. Worn clothes leave you exposed in frost."
+    if any(word in lower for word in ("rooms", "bed", "overnight", "lodging")):
+        return stays.notices(w, p.name)
     if "roof" in lower or "shelter" in lower:
         roof = w.economy.assets.get(p.home + " roof")
         if not roof or not at_home(w, p.name):
@@ -870,6 +875,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
+    if stay := stays.parse(w, n, low):
+        return stay
     if quotation := bargains.parse(w, n, low):
         return quotation
     if low in {"yes, try that", "try that", "confirm method"}:

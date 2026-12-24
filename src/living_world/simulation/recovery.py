@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ..domain.accounts import increase
-from ..domain.presence import at_home
 from ..domain.recovery import Recovery
 from ..domain.state import DAY, H, Invalid, Task, World
 from . import accommodation, attendance, needs, shelter, sources, timing
@@ -32,7 +31,7 @@ def elapse(w: World, seconds: int) -> None:
         exposed, cold = hazards(w, n)
         if exposed:
             r.outdoors += seconds
-            if (home := at_home(w, n)) and (roof := w.economy.assets.get(home + " roof")):
+            if (home := accommodation.here(w, n)) and (roof := w.economy.assets.get(home + " roof")):
                 r.roof = roof.source
         if cold:
             r.freezing += seconds

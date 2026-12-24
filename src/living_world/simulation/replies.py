@@ -24,7 +24,19 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         t.proof = pool
         return
     source: int | None
-    if verb == "quote":
+    if verb == "lodge":
+        if not t.room or t.room.offer.host != k:
+            raise Invalid("Choose a room notice first.")
+        source = t.room.offer.source
+    elif verb == "check out":
+        s = w.society.stays.get(n)
+        source = s.source if s else None
+    elif verb == "list rooms":
+        h = w.economy.homes.get(t.item)
+        if not h or h.owner != n:
+            raise Invalid("Only the owner can post terms.")
+        source = h.offer.source if h.offer else 0
+    elif verb == "quote":
         source = bargains.subject(w, t).receipt
     elif verb in {"accept", "decline", "contribute", "fulfill"}:
         offer = relationships.find(w, n, k)

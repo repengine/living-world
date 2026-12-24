@@ -221,6 +221,18 @@ def check_kin(w: World) -> None:
         ):
             raise Invalid("Invalid agreement")
         pairs.add(pair)
+    for guest, stay in w.society.stays.items():
+        if (
+            guest not in w.people
+            or stay.offer.host not in w.people
+            or guest == stay.offer.host
+            or stay.home not in w.economy.homes
+            or not stay.site
+            or not 0 <= stay.admitted <= w.at < stay.until
+            or stay.until != stay.admitted + DAY
+            or not stay.offer.source < stay.source <= w.serial
+        ):
+            raise Invalid("Invalid guest accommodation.")
     for n, seat in w.society.lodging.items():
         if (
             n not in w.people

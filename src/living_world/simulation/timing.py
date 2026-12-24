@@ -108,6 +108,8 @@ DECLARATIONS = POSTURES | {
     "toll",
     "reserve",
     "quote",
+    "list rooms",
+    "check out",
 }
 
 
