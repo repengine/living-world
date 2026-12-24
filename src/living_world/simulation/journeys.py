@@ -10,7 +10,7 @@ from ..domain.ways import Party
 from . import attendance, directions, errands, geography, housing, parties, passage, timing
 from .decisions import Ask, disabled
 from .outcomes import conclude, finish_journey
-from .proposals import Submit
+from .proposals import Arrival, Submit
 
 
 @dataclass(frozen=True)
@@ -205,11 +205,9 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                 if stop.review:
                     if stop.task or len(j.stops) > 1:
                         raise Invalid("A review must precede a fresh choice.")
-                    from .visits import arrive
-
                     w.journeys.pop(n)
                     finish_journey(w, n, j, "completed", source)
-                    arrive(w, n, stop, source, j.decision, ask, submit=submit)
+                    submit(w, Arrival(n, stop, source, j.decision), ask=ask)
                     return True
                 if stop.task is None:
                     j.stops.pop(0)

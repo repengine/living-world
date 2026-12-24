@@ -426,3 +426,23 @@ def depart():
         "simulation.kin.depart -> simulation." + target
         for target in ("clock.travel", "passage.close", "occupation.release", "outcomes.receipt")
     }
+
+
+def test_a_policy_cannot_fabricate_an_arrival_or_run_the_arrival_review() -> None:
+    index = tree(
+        **{
+            "simulation.proposals": "class Arrival: pass",
+            "simulation.appointments": "def arrive(): ...",
+            "simulation.routine": """
+from .proposals import Arrival
+from .appointments import arrive
+def evade():
+    trip = Arrival()
+    arrive(trip)
+""",
+        }
+    )
+    assert set(Audit(index).findings) == {
+        "simulation.routine.evade -> simulation.proposals.Arrival",
+        "simulation.routine.evade -> simulation.appointments.arrive",
+    }

@@ -256,6 +256,13 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     ),
     "simulation.lodging.ask": "simulation.residence.complete",
     "simulation.lodging.decide": "simulation.residence.complete simulation.lodging.ask simulation.lodging.deliver",
+    "simulation.proposals.Arrival": (
+        "simulation.journeys._select simulation.proposals.Submit.__call__ "
+        "simulation.clock.begin simulation.appointments.arrive"
+    ),
+    "simulation.appointments.arrive": "simulation.clock.begin",
+    "simulation.appointments.plan_ahead": "simulation.clock._day",
+    "simulation.appointments.reconsider": "simulation.clock.advance",
     "simulation.journeys.relocate": "simulation.clock._execute",
     "simulation.economy.perform": DELIVERY,
     "simulation.social.perform": DELIVERY,

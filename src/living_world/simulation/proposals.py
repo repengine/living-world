@@ -5,11 +5,22 @@ start, catch a refusal or inspect what actually changed. It has no access
 to binding, dispatch, elapsed time or delivery through this interface.
 """
 
+from dataclasses import dataclass
 from typing import Protocol
 
-from ..domain.state import Task, World
+from ..domain.state import Stop, Task, World
 from .decisions import Ask
 
 
+@dataclass(frozen=True)
+class Arrival:
+    """A finished visit allows a new review. It grants no claim on any offer."""
+
+    actor: str
+    stop: Stop
+    event: int
+    decision: int
+
+
 class Submit(Protocol):
-    def __call__(self, w: World, t: Task, /, *, ask: Ask = ...) -> None: ...
+    def __call__(self, w: World, t: Task | Arrival, /, *, ask: Ask = ...) -> None: ...

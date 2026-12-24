@@ -9,6 +9,7 @@ from . import (
     activities,
     ambitions,
     appeals,
+    appointments,
     attendance,
     carriage,
     conflict,
@@ -40,11 +41,11 @@ from . import (
     staffing,
     survival,
     timing,
-    visits,
     water,
     ways,
 )
 from .decisions import Ask, disabled
+from .proposals import Arrival
 
 
 def travel(
@@ -283,8 +284,11 @@ def _arrival(w: World, n: str) -> None:
             journeys.advance(w, leg, True, w.serial, disabled, submit=begin)
 
 
-def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
-    """A standing instruction occupies exactly the same span as direct action."""
+def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
+    """Submit work or request a new choice at the end of an approach."""
+    if isinstance(t, Arrival):
+        appointments.arrive(w, t, ask, submit=begin)
+        return
     n = t.actor
     if n not in w.people:
         raise Invalid("Choose a resident.")
@@ -587,7 +591,7 @@ def _day(w: World, ask: Ask) -> None:
             and p.focus.reviewed + 7 < w.day
         ):
             plans.review(w, n, ask, submit=begin)
-    visits.plan_ahead(w)
+    appointments.plan_ahead(w)
     if w.player:
         for agreement in w.society.offers:
             if (
@@ -709,7 +713,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         if c.army and c.army.due == at:
             conflict.combat(w, c.army, submit=begin)
         if w.revisit:
-            visits.reconsider(w, submit=begin)
+            appointments.reconsider(w, submit=begin)
         if at == midnight:
             _day(w, ask)
             survival.marker(w)
