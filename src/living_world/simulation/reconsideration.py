@@ -4,7 +4,7 @@ from ..domain.deliberation import remind
 from ..domain.perception import demand
 from ..domain.presence import free_listener
 from ..domain.state import Event, World
-from . import ambitions, methods, plans
+from . import ambitions, methods, plans, reflection
 from .decisions import Ask
 from .proposals import Submit
 from .workshop import trial_material
@@ -82,13 +82,15 @@ def after(w: World, first: int, ask: Ask, *, submit: Submit) -> None:
     """A busy person keeps the reason. Review once free, never by polling future opportunities."""
     for e in w.events[first:]:
         _changed(w, e)
-    _contacts(w)
+    _contacts(w, ask, submit=submit)
     ready(w, ask, submit=submit)
 
 
-def _contacts(w: World) -> None:
+def _contacts(w: World, ask: Ask, *, submit: Submit) -> None:
     """Only what is visible now. The other person's schedule and reasons stay private."""
     for n, p in w.people.items():
+        if p.concerns:
+            reflection.follow_up(w, n, ask, submit=submit)
         focus = p.focus
         if not focus or not focus.awaiting or n == w.player or n in w.tasks:
             continue

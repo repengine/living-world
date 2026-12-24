@@ -195,6 +195,13 @@ def check_kin(w: World) -> None:
             not 0 < c.event <= w.serial
             or key not in p.bonds
             or c.last_review > w.serial
+            or c.awaiting not in {"", "forgive", "ask about harm"}
+            or c.reconsider
+            and (
+                not c.last_review < c.reconsider <= w.serial
+                or (news := w.current_event(c.reconsider))
+                and n not in news.audience
+            )
             or c.settled > w.serial
             for key, c in p.concerns.items()
         ):

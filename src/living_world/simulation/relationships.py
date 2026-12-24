@@ -120,6 +120,14 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
             due=w.day + 7 + int(p.traits.get("pride", 50) < 50) * 7,
             text=text,
         )
+    if (
+        kind in HELP
+        and (concern := p.concerns.get(other))
+        and concern.last_review
+        and not concern.settled
+        and event > concern.last_review
+    ):
+        concern.reconsider = event
     if kind in HELP or kind in {"theft", "harm", "betrayal"}:
         fact = w.current_event(event)
         learn(

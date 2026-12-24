@@ -14,6 +14,7 @@ from ..mechanics import draw
 from . import geography, households, kin, projects, testimony
 from .handoffs import give
 from .proposals import Submit
+from .reflection import avoiding, reserve
 from .relationships import find, react
 
 if TYPE_CHECKING:
@@ -324,8 +325,6 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
         elif verb in testimony.VERBS:
             testimony.tell(w, t)
         elif verb == "forgive":
-            if target not in p.bonds or not p.bonds[target].resentment:
-                raise Invalid("No outstanding resentment")
             b = p.bonds[target]
             event = w.emit(
                 n,
@@ -334,8 +333,10 @@ def perform(w: World, t: Task, *, submit: Submit) -> None:
                 audience=[n, target],
                 causes=[b.remembered_harm, b.last],
             )
-            if target in p.concerns:
-                p.concerns[target].settled = event
+            if (matter := p.concerns.get(target)) and not matter.settled:
+                matter.settled = event
+                matter.reconsider = 0
+                matter.awaiting = ""
             b.resentment = 0
             b.hostility_since = -1
             b.trust = bounded(b.trust + 3)
@@ -376,8 +377,6 @@ def _willing(w: World, a: Offer) -> bool:
     k = a.actor
     b = p.bonds.get(k)
     goodwill = (b.trust + b.affection - b.resentment if b else 0) + p.reputation.get(k, 0)
-    from .reflection import reserve
-
     goodwill -= reserve(w, a.target, k)
     if p.danger_since >= 0 or p.town != a.town:
         return False
@@ -575,6 +574,7 @@ def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
             k
             for k in neighbors
             if w.people[k].age >= 12
+            and not avoiding(w, n, k)
             and (p.home == w.people[k].home or k in p.bonds)
             and not find(w, n, k)
             and p.refusal_until.get(k, 0) <= w.day
@@ -604,14 +604,6 @@ def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
             and benefit >= 85
         ):
             _start(w, n, "aid", "food", k, 1, submit=submit)
-            return
-        if (
-            b
-            and b.resentment
-            and w.day - b.last_day >= 30
-            and b.gratitude + p.traits.get("empathy", 50) > b.resentment + p.traits.get("pride", 50)
-        ):
-            _start(w, n, "forgive", "", k, 1, submit=submit)
             return
     if p.hunger >= 2 or p.grief >= 30:
         return
@@ -645,6 +637,7 @@ def _initiative(w: World, n: str, circle: list[str], *, submit: Submit) -> None:
         if w.people[k].age >= 12
         and p.refusal_until.get(k, 0) <= w.day
         and not find(w, n, k)
+        and not avoiding(w, n, k)
         and p.reputation.get(k, 0) >= -10
     ]
     if not available:

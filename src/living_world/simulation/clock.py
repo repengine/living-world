@@ -531,6 +531,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         )
         outcomes.receipt(w, t, first, False)
         outcomes.abandon(w, t, str(exc))
+        reflection.missed(w, t, event)
         if t.agreement and t.verb == "contribute":
             offer = relationships.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:

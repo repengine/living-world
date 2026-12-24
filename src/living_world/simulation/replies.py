@@ -83,9 +83,14 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
     elif verb in {"forgive", "ask about harm"}:
         concern = p.concerns.get(k)
         bond = p.bonds.get(k)
-        source = (
-            concern.event if concern else bond.remembered_harm if bond and bond.resentment else None
-        )
+        if verb == "forgive" and (not bond or not bond.resentment):
+            raise Invalid("No outstanding resentment")
+        if concern and not concern.settled:
+            source = concern.event
+        elif verb == "forgive" and bond:
+            source = bond.remembered_harm
+        else:
+            raise Invalid("There is no unresolved matter to ask about.")
     elif verb in testimony.VERBS:
         if verb in {"accuse", "deny"}:
             testimony.assertion(w, t)

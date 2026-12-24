@@ -27,6 +27,9 @@ class Concern(Record):
     response: str = ""
     revisits: int = 0
     questions: int = 0
+    # A new reason can arrive while the earlier choice still occupies me.
+    reconsider: int = 0
+    awaiting: str = ""
     settled: int = 0
 
 
