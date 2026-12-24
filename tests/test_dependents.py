@@ -15,6 +15,7 @@ from living_world.simulation import (
     clock,
     drinking,
     households,
+    maintenance,
     migration,
     play,
     politics,
@@ -584,7 +585,7 @@ def test_a_home_can_lose_its_roof_in_the_absence_of_every_member() -> None:
     assert not roof.condition and not w.events[-1].audience
     with pytest.raises(Invalid):
         clock.begin(w, Task(actor=n, verb="repair", item="roof"))
-    shelter.upkeep(w, submit=clock.begin)
+    maintenance.upkeep(w, submit=clock.begin)
     assert n not in w.tasks
     w.weather[p.town] = "frost"
     play.enter(w, n, "")

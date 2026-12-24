@@ -17,6 +17,7 @@ from living_world.simulation import (
     freight,
     kin,
     livelihoods,
+    maintenance,
     payroll,
     play,
     production,
@@ -667,9 +668,9 @@ def test_shelter_warns_before_losses_and_repairs_prevent_them() -> None:
     assert timely.people["Jon"].recovery.outdoors == 2 * H
     w.player = ""
     economy.transfer(w, "Jon", "outside", "coins", w.people["Jon"].coins)
-    assert not shelter.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
+    assert not maintenance.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
     economy.transfer(w, "outside", "Jon", "coins", 20)
-    assert shelter.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
+    assert maintenance.arrange(w, "Jon", "roof", "Jon", submit=clock.begin)
     assert w.tasks["Jon"].verb == "buy"
     w.stopping = 0
     clock.advance(w, w.at + H)

@@ -32,6 +32,7 @@ from . import (
     journeys,
     kin,
     livelihoods,
+    maintenance,
     making,
     meals,
     needs,
@@ -50,7 +51,6 @@ from . import (
     relief,
     replies,
     residence,
-    shelter,
     shipping,
     social,
     staffing,
@@ -814,7 +814,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             elif at % DAY == 3 * H:
                 from . import publicworks
 
-                shelter.upkeep(w, submit=begin)
+                maintenance.upkeep(w, submit=begin)
                 appeals.request_help(w, submit=begin)
                 if w.day and w.day % 7 == 0:
                     for town in w.towns:

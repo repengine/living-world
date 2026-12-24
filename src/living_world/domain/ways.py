@@ -94,6 +94,19 @@ class PriceList(Record):
     empty: list[str] = []
 
 
+class RepairNeed(Record):
+    """The damage a visitor saw before heading for the stalls."""
+
+    who: str
+    home: str = ""
+    condition: int = Field(ge=0)
+    source: int = Field(ge=0)
+
+    @property
+    def item(self) -> str:
+        return self.home + " roof" if self.home else "clothes"
+
+
 class RoomReport(Record):
     """What a sign actually announced, distinct from a reservation or current vacancy."""
 

@@ -692,7 +692,16 @@ def check_journeys(w: World) -> None:
             and (j.result.journey != j.source or any(not step.optional for step in j.stops))
             or not 0 < j.source <= w.serial
             or any(
-                a.task and (a.task.actor != n or a.task.journey or a.task.started or a.task.roles)
+                (a.review == "materials") != (a.mending is not None)
+                or a.mending
+                and (
+                    a.mending.who not in w.people
+                    or a.mending.source > w.serial
+                    or a.mending.home
+                    and a.mending.home not in w.economy.homes
+                )
+                or a.task
+                and (a.task.actor != n or a.task.journey or a.task.started or a.task.roles)
                 for a in j.stops
                 + (j.inquiry.stops if j.inquiry else [])
                 + ([j.onward] if j.onward else [])

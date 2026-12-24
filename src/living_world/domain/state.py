@@ -36,7 +36,7 @@ from .resources import (
     WaterClaim,
 )
 from .ties import Identity, Pickup, Society
-from .ways import Directions, Move, Party, Permission, RoomReport, Way
+from .ways import Directions, Move, Party, Permission, RepairNeed, RoomReport, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
 DATA = ROOT / "settings/greyhaven"
@@ -633,7 +633,8 @@ class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
     destination: str
-    review: Literal["", "work", "provisions", "household", "relief", "trade"] = ""
+    review: Literal["", "work", "provisions", "household", "relief", "trade", "materials"] = ""
+    mending: RepairNeed | None = None
     seeks: Need | None = None
     task: Task | None = None
     seconds: int = Field(default=0, ge=0)
@@ -786,7 +787,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 98
+    version: int = 99
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

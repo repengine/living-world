@@ -24,6 +24,20 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if stop.review == "materials":
+        from . import maintenance
+
+        if damage := stop.mending:
+            seen = w.emit(
+                n,
+                "supply visit",
+                f"{n} looked for materials for {damage.item}.",
+                audience=[n],
+                causes=[visit.event, visit.decision, damage.source],
+            )
+            if not maintenance.undertake(w, n, damage, source=seen, submit=submit):
+                journeys.return_home(w, n, cause=w.serial, submit=submit)
+        return
     if stop.review == "trade":
         if not at_service(w, n, "market"):
             w.emit(n, "unfilled order", "The market has moved.", audience=[n], causes=[visit.event])
