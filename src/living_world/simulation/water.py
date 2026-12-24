@@ -3,7 +3,7 @@
 from ..domain.accounts import consume, increase
 from ..domain.invariants import JAR as JAR
 from ..domain.invariants import PANTRY as PANTRY
-from ..domain.resources import Waterworks
+from ..domain.resources import Batch, Waterworks
 from ..domain.state import DAY, H, Invalid, Task, World
 from ..mechanics import attempt
 from .production import can_work, learn, withdraw
@@ -152,7 +152,7 @@ def site_for(w: World, n: str) -> str:
     return next((k for k, f in w.economy.fields.items() if f.owner == n and f.town == p.town), "")
 
 
-def water_options(w: World, n: str) -> list[str]:
+def water_options(w: World, n: str, charged: int = 0) -> list[str]:
     p = w.people[n]
     e = w.economy
     if not p.alive or p.away or n in w.travel:
@@ -165,7 +165,7 @@ def water_options(w: World, n: str) -> list[str]:
     if e.jar.get(n, 0) < JAR and permitted(w, n, n, False, 1, 0):
         options.append("carry water")
     options.append("conserve")
-    if p.labor >= 2:
+    if p.labor + charged >= 2:
         busy = {
             a.item
             for a in w.tasks.values()
@@ -203,14 +203,41 @@ def water_view(w: World, n: str) -> str:
     return " ".join(info)
 
 
-def project(w: World, n: str, verb: str, item: str) -> None:
+def project_plan(w: World, t: Task) -> Batch:
+    if (
+        t.units != 1
+        or t.item not in {"well", "cistern"}
+        or t.verb + " " + t.item not in water_options(w, t.actor, t.charged)
+    ):
+        raise Invalid("That site or shift is unavailable. Check the survey, labor and supplies.")
+    p = w.people[t.actor]
+    key = p.town + " " + t.item
+    works = w.economy.projects.get(key)
+    site = works.site if works else site_for(w, t.actor) if t.verb == "prospect" else inside(w, t.actor)
+    supplies = {} if t.verb == "prospect" else {"parts" if t.verb == "repair" else "boards": 1}
+    return Batch(
+        worker=t.actor,
+        account=t.actor,
+        town=p.town,
+        skill="waterworks",
+        detail=site,
+        station=key,
+        plot=site if t.verb == "prospect" else "",
+        hours=2,
+        rank=0,
+        improvised=False,
+        inputs=supplies,
+        equipment_source=works.source if works else 0,
+    )
+
+
+def project(w: World, n: str, verb: str, item: str, charged: int = 0) -> None:
     p = w.people[n]
     e = w.economy
     key = p.town + " " + item
-    if verb + " " + item not in water_options(w, n):
-        raise Invalid("That site or shift is unavailable. Check the survey, labor and supplies.")
+    plan = project_plan(w, Task(actor=n, verb=verb, item=item, charged=charged))
     if verb == "prospect":
-        site = site_for(w, n)
+        site = plan.detail
         rank = max(p.skills.get("mine", 0), p.skills.get("till", 0))
         test = attempt(
             w,
@@ -221,7 +248,7 @@ def project(w: World, n: str, verb: str, item: str) -> None:
             stream=f"survey:{p.town}",
         )
         flow = {"success": 10, "cost": 3, "setback": 0}[test.result]
-        p.labor -= 2
+        p.labor -= plan.hours - charged
         increase(e.work, "prospect", 2)
         event = w.emit(
             n,
@@ -241,9 +268,9 @@ def project(w: World, n: str, verb: str, item: str) -> None:
     if works is None:
         works = Waterworks(site=inside(w, n), owner=n, town=p.town, flow=24, remaining=3, source=0)
         e.projects[key] = works
-    part = "parts" if verb == "repair" else "boards"
-    consume(w, n, part, 1)
-    p.labor -= 2
+    part = next(iter(plan.inputs))
+    consume(w, n, part, plan.inputs[part])
+    p.labor -= plan.hours - charged
     increase(e.work, item, 2)
     if verb == "build":
         works.remaining -= 1
@@ -263,7 +290,9 @@ def project(w: World, n: str, verb: str, item: str) -> None:
     learn(w, n, "build", verb + " " + item, 2, cause=works.source)
 
 
-def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
+def perform(
+    w: World, n: str, verb: str, item: str, target: str, units: int, *, charged: int = 0
+) -> None:
     p = w.people[n]
     e = w.economy
     if (
@@ -333,7 +362,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         if not household:
             e.aid_source[name] = event
     else:
-        project(w, n, verb, item)
+        project(w, n, verb, item, charged)
 
 
 def able(w: World, n: str) -> bool:

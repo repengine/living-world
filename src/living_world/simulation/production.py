@@ -7,7 +7,7 @@ from typing import Final
 from ..domain import development
 from ..domain.accounts import consume, increase, inventory, make, transfer
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
-from ..domain.state import TOWNS, YEAR, Invalid, World
+from ..domain.state import TOWNS, YEAR, Invalid, Task, World
 from ..mechanics import attempt
 
 # Work names are cultural labels. Economic operations and skill names are independent.
@@ -242,15 +242,21 @@ def learn(
         memory[skill] = score
 
 
-def experiment(w: World, n: str, skill: str) -> None:
+def sample(w: World, n: str, skill: str, charged: int = 0) -> str:
     p = w.people[n]
     known = w.economy.methods.get(n, [])
     level = p.skills.get(skill, 0)
-    if skill not in TRIALS or skill in known or level < 1 or p.labor < 3:
+    if skill not in TRIALS or skill in known or level < 1 or p.labor + charged < 3:
         raise Invalid("Choose a familiar operation, a new trial and three available hours")
-    material = TRIALS[skill]
+    return TRIALS[skill]
+
+
+def experiment(w: World, n: str, skill: str, *, charged: int = 0) -> None:
+    material = sample(w, n, skill, charged)
+    p = w.people[n]
+    level = p.skills[skill]
     consume(w, n, material, 1)
-    p.labor -= 3
+    p.labor -= 3 - charged
     test = attempt(
         w,
         skill + " trial",
@@ -286,7 +292,9 @@ def experiment(w: World, n: str, skill: str) -> None:
         learn(w, n, skill, "trial with " + material, 4, cause=source)
 
 
-def repair_terms(w: World, n: str, name: str, stock: str) -> tuple[str, int, int, int]:
+def repair_plan(
+    w: World, n: str, name: str, stock: str, *, selected: str = "", charged: int = 0
+) -> Batch:
     e = w.economy
     p = w.people[n]
     tool = e.assets.get(name)
@@ -301,22 +309,42 @@ def repair_terms(w: World, n: str, name: str, stock: str) -> tuple[str, int, int
         raise Invalid("Select damaged equipment in your custody")
     skill = p.skills.get("repair", 0) + int("repair" in e.methods.get(n, []))
     parts = inventory(w, stock)
-    if parts.get("parts", 0):
-        material, qty, quality = "parts", 1, 3 + skill
-    elif parts.get("scrap", 0) >= 2:
-        material, qty, quality = "scrap", 2, 2 + skill
-    elif parts.get("wood", 0) >= 2:
-        material, qty, quality = "wood", 2, 1 + skill // 2
+    for material, qty, result in (
+        ("parts", 1, 3 + skill),
+        ("scrap", 2, 2 + skill),
+        ("wood", 2, 1 + skill // 2),
+    ):
+        if (not selected or selected == material) and parts.get(material, 0) >= qty:
+            quality = result
+            break
     else:
         raise Invalid("Missing parts, salvage or timber for improvisation")
     hours = 1 + int(material != "parts") + int(skill == 0)
-    if p.labor < hours:
+    if p.labor + charged < hours:
         raise Invalid("Insufficient time to work on this tool")
-    return material, qty, quality, hours
+    return Batch(
+        worker=n,
+        skill="repair",
+        account=stock,
+        town=p.town,
+        hours=hours,
+        rank=quality,
+        station=name,
+        equipment_source=tool.source,
+        improvised=material != "parts",
+        inputs={material: qty},
+        detail=material,
+    )
 
 
-def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> None:
-    material, qty, quality, hours = repair_terms(w, n, name, stock)
+def mend(
+    w: World, n: str, name: str, stock: str, *, batch: Batch | None = None, charged: int = 0
+) -> None:
+    current = repair_plan(w, n, name, stock, selected=batch.detail if batch else "", charged=charged)
+    if batch and batch != current:
+        raise Invalid("The equipment or repair requirements changed.")
+    material = current.detail
+    quality, hours, qty = current.rank, current.hours, current.inputs[material]
     e = w.economy
     p = w.people[n]
     tool = e.assets[name]
@@ -325,17 +353,16 @@ def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> N
     tool.maker = n
     tool.quality = quality
     tool.original = tool.condition = 4 + 4 * quality
-    p.labor -= hours
+    p.labor -= hours - charged
     if material == "parts":
         make(w, stock, "scrap", 1)
-    if not routine or material != "parts":
-        tool.source = w.emit(
-            n,
-            "repair",
-            f"{n} restored {name} with {material} for {hours} hours.",
-            causes=[tool.source],
-            changes={"hours": -hours, material: -qty, "condition": tool.condition - prior},
-        )
+    tool.source = w.emit(
+        n,
+        "repair",
+        f"{n} restored {name} with {material} for {hours} hours.",
+        causes=[tool.source],
+        changes={"hours": -hours, material: -qty, "condition": tool.condition - prior},
+    )
     if material != "parts":
         increase(e.markets[p.town].fallback, "repair with " + material, 1)
     learn(
@@ -343,7 +370,9 @@ def mend(w: World, n: str, name: str, stock: str, *, routine: bool = False) -> N
     )
 
 
-def salvage(w: World, n: str, name: str, target: str) -> None:
+def salvage_pair(
+    w: World, n: str, name: str, target: str, charged: int = 0
+) -> tuple[Asset, Asset | None]:
     """The owner can give up one durable tool for scrap or a patch to another."""
     e = w.economy
     p = w.people[n]
@@ -354,12 +383,14 @@ def salvage(w: World, n: str, name: str, target: str) -> None:
         or old.town != p.town
         or old.owner != n
         or old.original == 0
-        or p.labor < 3
+        or name in e.occupied
+        or p.labor + charged < 3
     ):
         raise Invalid("No available equipment to dismantle")
     patch = e.assets.get(target)
     if target and (
         not patch
+        or target in e.occupied
         or patch is old
         or patch.tool == "roof"
         or patch.town != p.town
@@ -371,9 +402,15 @@ def salvage(w: World, n: str, name: str, target: str) -> None:
         or not e.donate.get(patch.owner, False)
     ):
         raise Invalid("No permission to patch that equipment")
+    return old, patch
+
+
+def salvage(w: World, n: str, name: str, target: str, *, charged: int = 0) -> None:
+    old, patch = salvage_pair(w, n, name, target, charged)
+    p = w.people[n]
     quantity = 2 + int(old.condition > old.original // 2)
     old.condition = old.original = 0
-    p.labor -= 3
+    p.labor -= 3 - charged
     if patch:
         patch.maker = n
         patch.quality = 1 + p.skills.get("repair", 0)
@@ -393,6 +430,60 @@ def salvage(w: World, n: str, name: str, target: str) -> None:
     if patch:
         patch.source = src
     learn(w, n, "repair", "salvage " + old.tool, 3, cause=src)
+
+
+def workshop(t: Task) -> bool:
+    return t.verb in {"experiment", "salvage"} or (
+        t.verb == "repair"
+        and t.item not in {"well", "cistern", "roof", "clothes"}
+        and not t.item.endswith(" roof")
+    )
+
+
+def workshop_plan(w: World, t: Task, *, starting: bool = False) -> Batch:
+    """Freeze a method, tool identity and sample. Better supplies cannot change a quote."""
+    p = w.people[t.actor]
+    if t.verb == "repair":
+        account = p.town + " market" if t.routine else t.actor
+        selected = t.batch.detail if t.batch else ""
+        b = repair_plan(w, t.actor, t.item, account, selected=selected, charged=t.charged)
+        if t.routine:
+            from . import freight
+
+            if not freight.active(w, p.town):
+                raise Invalid("The market cannot supply this repair.")
+            m = w.economy.markets[p.town]
+            if starting:
+                t.proof = m.delegate
+                t.limit = m.prices[b.detail] * b.inputs[b.detail]
+                t.holds = {t.actor: {"coins": t.limit}}
+            if m.delegate != t.proof or t.limit < 1:
+                raise Invalid("The supplier changed.")
+        return b
+    b = Batch(
+        worker=t.actor,
+        skill=t.verb,
+        account=t.actor,
+        town=p.town,
+        hours=3,
+        rank=0,
+        improvised=False,
+        detail=t.item,
+    )
+    if t.verb == "experiment":
+        b.inputs = {sample(w, t.actor, t.item, t.charged): 1}
+        b.rank = p.skills[t.item]
+    else:
+        old, patch = salvage_pair(w, t.actor, t.item, t.target, t.charged)
+        b.station = t.item
+        b.equipment_source = old.source
+        if patch:
+            if starting:
+                t.locks = [t.target]
+                t.agreement = patch.source
+            elif t.agreement != patch.source:
+                raise Invalid("The intended patch has changed.")
+    return b
 
 
 def plot_for(w: World, n: str, requested: str = "", account: str = "") -> tuple[str, Field] | None:

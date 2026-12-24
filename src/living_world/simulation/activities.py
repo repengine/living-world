@@ -184,10 +184,7 @@ MINUTES = {
     "provide": 60,
     "seek meals": 60,
     "answer": 60,
-    "lease": 60,
     "order": 60,
-    "prospect": 120,
-    "build": 120,
     "support": 2,
     "oppose": 2,
     "petition": 5,
@@ -205,13 +202,10 @@ MINUTES = {
     "accuse": 5,
     "gossip": 5,
     "adopt": 30,
-    "repair": 120,
-    "salvage": 180,
     "work": 120,
     "teach": 60,
     "care": 60,
     "move": 15,
-    "experiment": 180,
     "request": 5,
     "record": 1,
     "drink": 1,
@@ -366,14 +360,18 @@ def _terms(w: World, t: Task) -> int:
 
         t.batch = repair_plan(w, t)
         return t.batch.hours * H
-    if t.verb == "repair" and t.routine:
-        return t.units * H
-    if t.item in {"well", "cistern"} and t.verb in {"prospect", "build", "repair"}:
-        from .water import water_options
+    if production.workshop(t):
+        t.batch = production.workshop_plan(w, t, starting=True)
+        return t.batch.hours * H
+    if t.verb in {"prospect", "build", "repair"}:
+        from .water import project_plan
 
-        if t.verb + " " + t.item not in water_options(w, n):
-            t.obstacle = "The site, working time or materials are unavailable."
-            return 60
+        t.batch = project_plan(w, t)
+        return H * t.batch.hours
+    if t.verb == "lease":
+        from .livelihoods import claim_land
+
+        return claim_land(w, t)
     skill = ""
     field = ""
     if t.verb == "petition" and t.item == "delegate":
@@ -490,6 +488,17 @@ def validate(w: World, t: Task) -> None:
         from .ways import route
 
         route(w, t)
+    if t.batch and production.workshop(t) and t.batch != production.workshop_plan(w, t):
+        raise Invalid("The agreed tool, sample or repair conditions changed.")
+    if t.batch and t.batch.skill == "waterworks":
+        from .water import project_plan
+
+        if t.batch != project_plan(w, t):
+            raise Invalid("The site or existing works have changed.")
+    if t.verb == "lease":
+        from .livelihoods import tenancy
+
+        tenancy(w, t)
     if t.verb == "repair" and t.batch and t.batch.station.endswith(" roof"):
         from .shelter import roof_access
 

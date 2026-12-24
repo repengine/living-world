@@ -645,3 +645,20 @@ hearing and relevant relationship checks passed (39 focused offline cases).
 Postures and refusals are immediate. Unregistered operations no longer gain
 an arbitrary minute of activity. Staffing, physical reach and materials
 in other paths remain under review.
+
+### Phase 3, material work after cf3d3c8
+
+At the start, personal repair always occupied two hours while the resolver
+could charge one to three. Routine purchase chose its inputs again after
+the shift. Tool reservations now cover the whole repair or salvage pair.
+An interrupted timber job cannot resume on parts alone even if these would
+make a better repair. Experiments hold a sample. A survey occupies its plot,
+and building or repairing waterworks reserves the next stage and its input.
+A lease holds fencing and takes proposed strips out of circulation.
+
+The focused mechanics and interaction checks passed (105 offline, omitting
+the longer studies, then 42 focused including four new material cases). An
+initial assertion looked only at the last world event. Simultaneous care
+made it necessary to require the surveyor's specific failed receipt with
+the full elapsed charge. The consent, market purchases and downstream
+scarcity checks are still open. No inference was used.

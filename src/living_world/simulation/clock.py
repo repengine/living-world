@@ -138,8 +138,8 @@ def deliver(w: World, t: Task) -> None:
         if t.routine and t.verb == "repair":
             livelihoods.maintenance(w, n, t)
             return
-        if t.routine and t.verb == "lease":
-            livelihoods.lease(w, n)
+        if t.verb == "lease":
+            livelihoods.lease(w, t)
             return
         if t.routine and t.verb == "work":
             if t.batch and not t.batch.payer:

@@ -234,13 +234,13 @@ def lease_room(w: World, n: str) -> int:
         and e.cultivate.get(n)
         and p.age >= 18
         and p.labor >= 4
-        and n != w.player
         and authority(w, town)
     ):
         return 0
     if any(f.owner == n for f in e.fields.values()):
         return 0
     held = sum(f.strips for f in e.fields.values() if f.town == town)
+    held += sum(task.units for task in w.tasks.values() if task.verb == "lease" and task.town == town)
     stock = e.stock[town + " market"]
     target = 4 * w.population()[town] // 5 + 4 * int(stock["grain"] < 1800)
     return (
@@ -250,10 +250,33 @@ def lease_room(w: World, n: str) -> int:
     )
 
 
-def lease(w: World, n: str) -> None:
-    room = lease_room(w, n)
-    if not room:
-        raise Invalid("The land or fencing is no longer available.")
+def claim_land(w: World, t: Task) -> int:
+    h = authority(w, t.town)
+    room = lease_room(w, t.actor)
+    if not h or not room:
+        raise Invalid("No authorized strips are open.")
+    t.units = room
+    t.proof = h.author
+    t.agreement = h.signed
+    t.effort = 1
+    t.holds = {t.town + " market": {"wood": 3}}
+    return H
+
+
+def tenancy(w: World, t: Task) -> None:
+    h = authority(w, t.town)
+    if (
+        not h
+        or h.author != t.proof
+        or h.signed != t.agreement
+        or not 0 < t.units <= lease_room(w, t.actor)
+    ):
+        raise Invalid("The grant, land or fencing is no longer available.")
+
+
+def lease(w: World, t: Task) -> None:
+    tenancy(w, t)
+    n, room = t.actor, t.units
     town = w.people[n].town
     key = f"{n} lease {w.day}"
     consume(w, town + " market", "wood", 3)
@@ -268,15 +291,10 @@ def lease(w: World, n: str) -> None:
 
 
 def maintenance(w: World, n: str, t: Task) -> None:
-    p = w.people[n]
-    account = p.town + " market"
-    material, qty, _, hours = production.repair_terms(w, n, t.item, account)
-    price = w.economy.markets[p.town].prices[material] * qty
-    if t.target != material or t.units != hours or price > p.coins:
+    if not t.batch or t.batch != production.workshop_plan(w, t):
         raise Invalid("Equipment repair terms changed.")
-    production.mend(w, n, t.item, account)
-    transfer(w, n, account, "coins", price)
-    w.emit(n, "repair cost", f"{n} bought {qty} {material} for the repair.", changes={"coins": -price})
+    production.mend(w, n, t.item, t.batch.account, batch=t.batch, charged=t.charged)
+    transfer(w, n, t.batch.account, "coins", t.limit)
 
 
 def arrange_repair(w: World, n: str) -> bool:
@@ -287,14 +305,14 @@ def arrange_repair(w: World, n: str) -> bool:
     tool = w.economy.assets.get(key)
     if not tool or tool.condition or not tool.original:
         return False
+    t = Task(actor=n, verb="repair", item=key, routine=True)
     try:
-        item, q, _, hours = production.repair_terms(w, n, key, p.town + " market")
+        t.batch = production.workshop_plan(w, t, starting=True)
+        if t.limit > p.coins or (p.hunger and p.coins - t.limit < 3):
+            return False
+        begin(w, t)
     except Invalid:
         return False
-    price = w.economy.markets[p.town].prices[item] * q
-    if price > p.coins or (p.hunger and p.coins - price < 3):
-        return False
-    begin(w, Task(actor=n, verb="repair", item=key, target=item, units=hours, routine=True))
     return True
 
 

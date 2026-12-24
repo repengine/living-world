@@ -241,3 +241,85 @@ def test_paused_voluntary_work_pays_only_elapsed_labor_and_improves_the_road_onc
     assert p.labor == initial - 2 and p.inventory["wood"] == count - 1 and w.blocked["road"] == 3
     assert w.civic.construction[p.town] == 1 and not w.economy.occupied
     w.check()
+
+
+@pytest.mark.parametrize("stock,units,hours", [("parts", 1, 2), ("wood", 2, 3)])
+def test_a_quoted_repair_holds_specific_supplies_and_cannot_be_dismantled(
+    stock: str, units: int, hours: int
+) -> None:
+    from living_world.simulation import production
+
+    w = opening()
+    n = "Jon"
+    p = w.people[n]
+    tool = w.economy.tools[n]
+    asset = w.economy.assets[tool]
+    asset.condition = 0
+    accounts.endow(w, n, 0, {stock: units})
+    before = p.labor
+    t = Task(actor=n, verb="repair", item=tool)
+    clock.begin(w, t)
+    assert t.due == hours * H and p.inventory[stock] == 0
+    assert w.economy.occupied[tool] == n
+    with pytest.raises(Invalid):
+        production.salvage(w, n, tool, "")
+    clock.advance(w, H)
+    activities.stop(w, n, suspend=True)
+    assert p.labor == before - 1 and p.inventory[stock] == units
+    if stock == "wood":
+        accounts.endow(w, n, 0, {"parts": 1})
+        accounts.transfer(w, n, p.town + " market", stock, units)
+        with pytest.raises(Invalid):
+            activities.resume(w, n)
+        accounts.transfer(w, p.town + " market", n, stock, units)
+    activities.resume(w, n)
+    w.check()
+    clock.advance(w, t.due)
+    assert p.labor == before - hours and asset.condition == asset.original > 0
+    assert not p.inventory[stock] and bool(p.inventory.get("parts")) == (stock == "wood")
+    assert w.events[asset.source - 1].changes[stock] == -units
+    w.check()
+
+
+def test_a_merchant_withdrawing_before_maintenance_returns_held_parts_and_payment() -> None:
+    from living_world.simulation import livelihoods
+
+    w = opening()
+    n = "Ruan"
+    p = w.people[n]
+    tool = w.economy.assets[w.economy.tools[n]]
+    tool.condition = 0
+    shop = p.town + " market"
+    price = w.economy.markets[p.town].prices["parts"]
+    before = p.coins, w.economy.stock[shop]["parts"]
+    assert livelihoods.arrange_repair(w, n)
+    t = w.tasks[n]
+    assert t.batch and t.batch.inputs == {"parts": 1} and p.coins == before[0] - price
+    completed = w.model_copy(deep=True)
+    w.economy.markets[p.town].suspended = True
+    for z in (w, completed):
+        clock.advance(z, t.due)
+        z.check()
+    assert (p.coins, w.economy.stock[shop]["parts"]) == before and not tool.condition
+    assert (
+        completed.people[n].coins == before[0] - price
+        and completed.economy.stock[shop]["parts"] == before[1] - 1
+    )
+    assert completed.economy.assets[w.economy.tools[n]].condition > 0
+
+
+def test_survey_claim_excludes_fieldwork_and_follows_the_original_site() -> None:
+    w = opening()
+    t = Task(actor="Jon", verb="prospect", item="well")
+    clock.begin(w, t)
+    assert t.batch and t.batch.plot == "Jon plot"
+    assert w.economy.occupied["Jon plot"] == "Jon"
+    clock.advance(w, t.due - 1)
+    w.economy.fields["Jon plot"].owner = "Ruan"
+    clock.advance(w, t.due)
+    assert not w.economy.projects and not w.economy.occupied
+    (result,) = (
+        e for e in w.events if e.actor == "Jon" and e.resolution and e.resolution.attempt == t.cause
+    )
+    assert result.kind == "blocked" and result.at == t.due and w.people["Jon"].labor == 6
+    w.check()

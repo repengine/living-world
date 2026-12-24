@@ -302,7 +302,7 @@ def perform(
     if not p.alive or p.away or n in w.travel:
         raise Invalid("The person is not here")
     if verb == "drink":
-        water.perform(w, n, verb, item, target, units)
+        water.perform(w, n, verb, item, target, units, charged=charged)
         return True
     if verb == "eat":
         provision.eat(w, n, units)
@@ -313,7 +313,7 @@ def perform(
     if not can_work(w, n):
         raise Invalid("No available working time")
     if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
-        water.perform(w, n, verb, item, target, units)
+        water.perform(w, n, verb, item, target, units, charged=charged)
     elif verb == "work":
         skill = item or trade(p.work)
         if skill not in production.TASKS or units != 1:
@@ -362,11 +362,11 @@ def perform(
         elif item == "clothes":
             shelter.clothe(w, n, target or n, batch, charged)
         else:
-            production.mend(w, n, item, n)
+            production.mend(w, n, item, n, batch=batch, charged=charged)
     elif verb == "salvage":
-        production.salvage(w, n, item, target)
+        production.salvage(w, n, item, target, charged=charged)
     elif verb == "experiment":
-        production.experiment(w, n, item)
+        production.experiment(w, n, item, charged=charged)
     else:
         freight.ship(w, n, target, item, units)
     return True
