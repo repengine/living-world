@@ -1,5 +1,6 @@
 """Consequences and receipts for an accepted attempt and for its wider purpose."""
 
+from ..domain import agreements
 from ..domain.state import Journey, JourneyEnd, JourneyResult, Resolution, Task, World
 from . import access, housing
 from .timing import DECLARATIONS
@@ -35,7 +36,7 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
 
 
 def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str) -> None:
-    w.emit(
+    event = w.emit(
         n,
         "lapsed contract",
         f"{skill} for {employer} could not go ahead. {reason}",
@@ -43,6 +44,7 @@ def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str)
         causes=[source],
         urgent=w.player in {employer, n},
     )
+    agreements.update(w, source, event)
 
 
 def finish_journey(

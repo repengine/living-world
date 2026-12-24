@@ -12,7 +12,7 @@ from ..domain.accounts import unclaimed
 from ..domain.presence import present, witness
 from ..domain.state import Invalid, World
 from ..domain.ways import Directions, RoomReport, SupplyReport, Way
-from . import accommodation, geography, notices, prices, sources, ways
+from . import accommodation, custody, geography, notices, prices, projects, sources, ways
 from .routes import Route, adjacent, search
 
 
@@ -250,6 +250,9 @@ def observe(w: World, n: str, source: int) -> int:
     """Everyone present can see the same supplies, regardless of the purpose of the trip."""
     learn(w, n)
     notices.visit(w, n, source)
+    custody.look(w, n)
+    if w.people[n].obligations:
+        projects.inspect(w, n, source)
     return inspect(w, n, source)
 
 

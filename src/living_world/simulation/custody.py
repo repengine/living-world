@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..domain import agreements
 from ..domain.accounts import (
     available,
     close_store,
@@ -108,6 +109,13 @@ def ready(w: World, n: str, source: int = 0) -> str:
     )
 
 
+def look(w: World, n: str) -> None:
+    """On arrival or waking the holder can recognize a deposit here."""
+    for key, d in w.society.deposits.items():
+        if claimant(w, d) == n:
+            observe(w, key)
+
+
 def observe(w: World, key: str) -> None:
     """Only an entitled person here can discover property without a letter."""
     d = w.society.deposits[key]
@@ -127,6 +135,7 @@ def observe(w: World, key: str) -> None:
         audience=[n],
         causes=[d.source],
     )
+    agreements.update(w, d.source, seen)
     p.pickups[d.source] = Pickup(deposit=d.model_copy(), item=item, amount=size, evidence=seen)
 
 
@@ -210,6 +219,7 @@ def deliver(w: World, t: Task) -> None:
         beneficiary=d.owner,
         causes=[d.source],
     )
+    agreements.update(w, d.source, receipt)
     if report := w.people[t.actor].pickups.get(d.source):
         if outstanding := w.economy.stock.get(key, {}).get(report.item, 0):
             report.amount, report.evidence = outstanding, receipt

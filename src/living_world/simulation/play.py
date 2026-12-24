@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
+from ..domain.agreements import open_business
 from ..domain.judgments import accounts_heard
 from ..domain.knowledge import recall
 from ..domain.participation import Tender
@@ -478,22 +479,7 @@ def notebook(w: World) -> dict[str, list[str]]:
             for r in list(p.assertions.values())[-8:]
         ],
         "What I have heard": accounts_heard(p),
-        "Commitments": [
-            f"{a.terms()} "
-            + (f"{a.delivered} of {a.units} delivered · " if a.kind == "pledge" else "")
-            + (
-                f"agreed, finish before {timestamp((a.due + 1) * DAY)}"
-                if a.accepted
-                else f"pending until {timestamp(a.expires * DAY)}"
-            )
-            for a in w.society.offers
-            if n in (a.actor, a.target)
-        ]
-        + [
-            f"{c.worker} agreed to {c.task} for {c.employer} on day {c.due + 1} for {c.wage} coins."
-            for c in w.economy.contracts
-            if n in {c.worker, c.employer}
-        ]
+        "Commitments": [entry.reminder() for entry in open_business(p, w.at)]
         + [f"I owe {v} coins to {k}" for k, v in p.debts.items()]
         + households.lease_terms(w, n),
         "Skills": [f"{k} · {v}" for k, v in p.skills.items()],
@@ -609,19 +595,19 @@ def suggestions(w: World) -> list[str]:
             out.append(f"pack {short} food")
     for request in p.requests.values():
         out.extend(delivery_orders.suggestions(w, n, request))
-    for a in w.society.offers:
-        if n == a.target and not a.accepted and together(w, n, a.actor):
-            out.extend(["accept " + a.actor, "decline " + a.actor])
-        if (
-            a.accepted
-            and together(w, a.actor, a.target)
-            and n in (a.actor, a.target)
-            and n not in a.contributions
-        ):
-            if a.kind == "project":
-                out.append("contribute " + (a.target if n == a.actor else a.actor))
-            elif n == a.actor:
-                out.append("fulfill " + a.target)
+    for entry in open_business(p, w.at):
+        other = entry.meeting.other
+        if not entry.agreed:
+            if n != entry.meeting.source and free_listener(w, n, other):
+                out.extend(["accept " + other, "decline " + other])
+        elif entry.expects_action(n):
+            if entry.terms.kind == "pledge" and free_listener(w, n, other):
+                out.append("fulfill " + other)
+            if entry.terms.kind == "project" and (p.town, p.site) == (
+                entry.meeting.place,
+                entry.meeting.site,
+            ):
+                out.append("contribute " + other)
     out.extend("inspect " + key for key in notices.archives(w, n) if key not in p.known_docs)
     for o in w.civic.hearings:
         if politics.entitled(w, o, n) and w.at <= politics.closing(o):

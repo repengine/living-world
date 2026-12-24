@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..domain import agreements
+from ..domain.agreements import open_business
 from ..domain.presence import at_service, present, witness
 from ..domain.state import DAY, Crossing, H, Invalid, Stop, Task, World, draw
 from ..domain.ways import Party
@@ -525,7 +527,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             f"{t.verb} could not go ahead. {exc}",
             audience=[t.actor, *t.participants],
             urgent=True,
-            causes=[t.decision],
+            causes=[t.decision, t.agreement],
         )
         outcomes.receipt(w, t, first, False)
         outcomes.abandon(w, t, str(exc))
@@ -533,11 +535,17 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             offer = relationships.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:
                 offer.impediments[t.actor] = event
+                agreements.update(w, t.agreement, event)
+                relationships.react(w, t.actor, t.target, "impeded", event)
     finally:
         w.issuing = prior_issue
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
+    if completed and t.verb == "rest" and w.society.deposits:
+        from .custody import look
+
+        look(w, t.actor)
     if completed and t.verb in {"answer", "carry"}:
         drinking.received(w, t, submit=begin)
     if completed and t.verb == "consult":
@@ -685,21 +693,16 @@ def _day(w: World, ask: Ask) -> None:
             plans.review(w, n, ask, submit=begin)
     appointments.plan_ahead(w)
     if w.player:
-        for agreement in w.society.offers:
-            if (
-                agreement.accepted
-                and agreement.due == w.day
-                and w.player in (agreement.actor, agreement.target)
-                and w.player not in agreement.contributions
-                and (agreement.kind == "project" or agreement.actor == w.player)
-            ):
+        for obligation in open_business(w.people[w.player], w.at):
+            terms = obligation.terms
+            if terms.before == (w.day + 1) * DAY and obligation.expects_action(w.player):
                 w.emit(
                     w.player,
                     "due",
-                    f"Today is the last day to keep your {agreement.kind} agreement with {agreement.target if w.player == agreement.actor else agreement.actor}.",
+                    f"Today is the last day to keep your {terms.kind} agreement with {obligation.meeting.other}.",
                     urgent=True,
-                    until=(w.day + 1) * DAY,
-                    causes=[agreement.accepted],
+                    until=terms.before,
+                    causes=[obligation.meeting.event],
                 )
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain import development
+from ..domain import agreements, development
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.perception import handoff
 from ..domain.presence import at_service, can_work, together
@@ -386,6 +386,13 @@ def complete(w: World, t: Task) -> None:
             n,
             "contract",
             f"{n} hired {target} for {item} tomorrow for {units} coins.",
+            terms=agreements.Agreement(
+                kind="employment",
+                item=item,
+                units=units,
+                wording=f"{target} agreed to {item} for {n} on day {w.day + 2} for {units} coins.",
+                before=(w.day + 2) * DAY,
+            ),
             audience=[n, target],
             counterparty=target,
             changes={"wage": units, "day": w.day + 1},
@@ -549,4 +556,5 @@ def finish(w: World, t: Task) -> None:
     event = payroll.wage(w, b, w.people[t.actor].routine.outcome, service=True, hours=hours)
     w.economy.days_worked[t.actor] = w.day
     increase(w.economy.task_log.setdefault(t.actor, {}), t.item, 1)
+    agreements.update(w, t.agreement, event)
     react(w, b.employer, t.actor, "kept", event)

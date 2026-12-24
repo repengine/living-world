@@ -217,6 +217,7 @@ def wage(
         causes=[b.authority, performance, entitlement],
         settlements=[bill],
         audience=_parties(w, n, b.employer) if service else [n],
+        counterparty=b.employer if service else "",
     )
     if not defer:
         pay_experience(w, n, payer, event, paid, b.wage)

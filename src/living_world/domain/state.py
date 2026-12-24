@@ -13,6 +13,7 @@ from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
 from . import knowledge, perception, presence
+from .agreements import Agreement
 from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
 from .calendar import H as H
@@ -138,6 +139,7 @@ class Event(Record):
     engagement: Engagement | None = None
     resolution: Resolution | None = None
     settlements: list[Settlement] = []
+    terms: Agreement | None = None
     journey_intent: JourneyIntent | None = None
     journey_result: JourneyResult | None = None
     choice: str = ""
@@ -827,7 +829,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 164
+    version: int = 165
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -981,6 +983,7 @@ class World(Record):
         engagement: Engagement | None = None,
         journey_intent: JourneyIntent | None = None,
         settlements: list[Settlement] | None = None,
+        terms: Agreement | None = None,
         choice: str = "",
         comparison: Comparison | None = None,
         influences: dict[str, list[Influence]] | None = None,
@@ -1051,6 +1054,7 @@ class World(Record):
             engagement=engagement,
             journey_intent=journey_intent,
             settlements=settlements or [],
+            terms=terms,
             choice=choice,
             comparison=comparison,
             influences=influences or {},

@@ -9,6 +9,7 @@ from itertools import islice
 from typing import TYPE_CHECKING
 
 from . import DAY, Invalid, Record
+from .agreements import open_business
 from .calendar import timestamp
 from .experience import NOTE_LIMIT, History
 
@@ -35,14 +36,9 @@ class Cues:
 def situation(w: World, n: str) -> Cues:
     """Only terms a party has received can make that undertaking salient."""
     cues = Cues()
-    for agreement in w.society.offers:
-        if agreement.accepted and n in (agreement.actor, agreement.target):
-            other = agreement.actor if n == agreement.target else agreement.target
-            cues.associate(agreement.item, other, agreement.accepted)
-    for job in w.economy.contracts:
-        if n in (job.worker, job.employer):
-            associate = job.worker if n == job.employer else job.employer
-            cues.associate(job.task, associate, job.source)
+    for entry in open_business(w.people[n], w.at):
+        if entry.agreed:
+            cues.associate(entry.terms.item, entry.meeting.other, entry.meeting.event)
     for assignments in (w.tasks, w.suspended, w.travel):
         if task := assignments.get(n):
             cues.associate(task.item, task.target, task.agreement)

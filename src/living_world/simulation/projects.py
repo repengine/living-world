@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from ..domain import agreements
 from ..domain.accounts import transfer
-from ..domain.presence import together
+from ..domain.presence import together, witness
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Offer
@@ -23,6 +24,7 @@ def field(w: World, n: str, k: str) -> tuple[str, str, str] | None:
         f = fields[plot]
         if (
             f.town != town
+            or not witness(w, n, town, f.site)
             or not f.sown
             or plot in taken
             or f.tended_day == w.day
@@ -52,6 +54,28 @@ def eligibility(w: World, a: Offer) -> bool:
         and (f.sown or a.contributions and f.last_crop >= a.due - 3)
         and w.season in {"summer", "autumn"}
     )
+
+
+def inspect(w: World, n: str, arrival: int) -> None:
+    """A participant can check the agreed plot or shared store in person."""
+    p = w.people[n]
+    for entry in agreements.open_business(p, w.at):
+        meeting = entry.meeting
+        if (
+            entry.terms.kind != "project"
+            or not entry.agreed
+            or not witness(w, n, meeting.place, meeting.site)
+            or any(a.accepted == meeting.event and eligibility(w, a) for a in w.society.offers)
+        ):
+            continue
+        source = w.emit(
+            n,
+            "work unavailable",
+            f"{n} found no further work on the agreed {entry.terms.item} project at {p.site}.",
+            causes=[meeting.event, arrival],
+            audience=[n],
+        )
+        agreements.update(w, meeting.event, source)
 
 
 def ready(w: World, a: Offer, n: str) -> bool:

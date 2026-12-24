@@ -5,6 +5,7 @@ accept an offer, withdraw a filing or pay a debt concerns one earlier
 event. Remembering it grants neither access nor an advance reservation.
 """
 
+from ..domain.agreements import open_business
 from ..domain.presence import can_address
 from ..domain.state import Invalid, Task, World
 from . import bargains, households, notices, relationships, request_news, staffing, testimony
@@ -45,13 +46,7 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
     elif verb == "quote":
         source = bargains.subject(w, t).receipt
     elif verb in {"accept", "decline", "contribute", "fulfill"}:
-        offer = relationships.find(w, n, k)
-        source = None
-        if offer:
-            if verb in {"accept", "decline"} and not offer.accepted:
-                source = offer.event
-            elif verb in {"contribute", "fulfill"} and offer.accepted:
-                source = offer.accepted
+        source = business(w, t, delayed=delayed)
     elif verb in {"answer", "refuse", "volunteer", "explain"} and delayed:
         known = p.requests.get(k)
         source = known.source if known and known.may_answer(w.at) else None
@@ -106,3 +101,42 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         return
     t.anchored = True
     t.agreement = source
+
+
+def business(w: World, t: Task, *, delayed: bool) -> int | None:
+    """An order follows remembered terms. Recheck reality only at the meeting."""
+    n, k, verb = t.actor, t.target, t.verb
+    expected = {"contribute": "project", "fulfill": "pledge"}.get(verb)
+    p = w.people[n]
+    prior = next(
+        (
+            note
+            for note in reversed(open_business(p, w.at))
+            if note.meeting.other == k
+            and (not note.agreed and not expected or note.agreed and note.terms.kind == expected)
+        ),
+        None,
+    )
+    if delayed:
+        if (
+            not prior
+            or expected
+            and not prior.expects_action(n)
+            or verb == "accept"
+            and prior.meeting.source == n
+        ):
+            return None
+        return prior.meeting.event
+    if verb == "contribute":
+        if prior and (p.town, p.site) != (prior.meeting.place, prior.meeting.site):
+            raise Invalid("Visit the agreed site to check the work.")
+    elif not can_address(w, n, k):
+        raise Invalid("The other person is unavailable here.")
+    offer = relationships.find(w, n, k)
+    if not offer:
+        return None
+    if not expected and not offer.accepted:
+        return offer.event
+    if expected and offer.accepted:
+        return offer.accepted
+    return None

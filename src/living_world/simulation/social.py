@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..domain import Invalid, development
+from ..domain import DAY, Invalid, agreements, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.presence import at_service, check_pair, free_listener, together
 from ..domain.resources import Batch
@@ -65,6 +65,9 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
         n,
         "invitation",
         wording + " The offer lasts four days.",
+        terms=agreements.Agreement(
+            kind=kind, item=item, units=units, wording=offer.terms(), before=offer.expires * DAY
+        ),
         audience=[n, k],
         counterparty=k,
         causes=[p.bonds[k].last if k in p.bonds else 0],
@@ -94,7 +97,7 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
         raise Invalid("No current invitation")
     if n == a.actor and not accept:
         w.society.offers.remove(a)
-        w.emit(
+        withdrawal = w.emit(
             n,
             "withdrawal",
             f"{n} withdrew the {a.kind} proposal to {k}.",
@@ -102,6 +105,7 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
             counterparty=k,
             causes=[a.event],
         )
+        agreements.update(w, a.event, withdrawal)
         return
     if n != a.target:
         raise Invalid("Only the invited person can agree")
@@ -120,10 +124,16 @@ def _response(w: World, n: str, k: str, accept: bool, *, submit: Submit) -> None
         n,
         outcome,
         answer,
+        terms=agreements.Agreement(
+            kind=a.kind, item=a.item, units=a.units, wording=a.terms(), before=(a.due + 1) * DAY
+        )
+        if accept and a.kind in {"project", "pledge"}
+        else None,
         audience=[n, k],
         counterparty=k,
         causes=[a.event],
     )
+    agreements.update(w, a.event, event)
     if not accept:
         w.people[k].refusal_until[n] = w.day + 90
         w.society.offers.remove(a)
@@ -242,6 +252,7 @@ def _contribute(
         )
         a.delivered += amount
         a.receipts.append(src)
+        agreements.update(w, a.accepted, src)
         if remaining:
             return
     elif a.kind == "project" and verb == "contribute":
@@ -254,6 +265,7 @@ def _contribute(
             audience=[n, k],
             causes=[a.accepted, *a.contributions.values(), *range(before + 1, w.serial + 1)],
         )
+        agreements.update(w, a.accepted, a.contributions[n])
         if k not in a.contributions:
             if a.item == "supper" and n == a.actor:
                 _dispatch(w, a, k, submit=submit)
@@ -271,8 +283,9 @@ def _contribute(
             changes=output,
             counterparty=k,
             audience=[n, k] if together(w, n, k) else [n],
-            causes=list(a.contributions.values()),
+            causes=[a.accepted, *a.contributions.values()],
         )
+        agreements.update(w, a.accepted, event)
         react(w, k, n, "work", event)
         react(w, n, k, "work", event)
         w.society.kept += 1
@@ -442,15 +455,18 @@ def attend_offers(w: World, *, answers_only: bool = False, submit: Submit) -> No
             harvested = field.harvest_event if field and field.harvest_event > a.accepted else 0
             projects.settle(w, a)
             w.society.offers.remove(a)
-            w.emit(
-                n,
+            released = w.emit(
+                "",
                 "project displaced",
                 f"The crop on {a.plot} has already been harvested. The remaining fieldwork is cancelled."
                 if harvested
                 else f"The rights or season at {a.plot} changed before the work finished.",
                 audience=[n, k],
+                town=a.town,
+                site=a.site,
                 causes=[a.accepted, *a.contributions.values(), harvested],
             )
+            agreements.update(w, a.accepted, released)
             continue
         participants = [n, k] if a.kind == "project" else [n]
         if w.day > a.due:
@@ -458,9 +474,11 @@ def attend_offers(w: World, *, answers_only: bool = False, submit: Submit) -> No
             w.society.broken += 1
             w.society.offers.remove(a)
             event = w.emit(
-                n,
+                n if a.kind == "pledge" else "",
                 "broken commitment",
                 f"The {a.kind} between {n} and {k} went unfulfilled.",
+                town=a.town,
+                site=a.site if a.kind == "project" else "",
                 audience=[n, k],
                 causes=[a.accepted, *a.contributions.values(), *a.impediments.values(), *a.receipts],
                 urgent=True,
@@ -472,13 +490,10 @@ def attend_offers(w: World, *, answers_only: bool = False, submit: Submit) -> No
                 if person not in a.contributions and not (
                     person == k and (a.plot or a.item == "supper") and n not in a.contributions
                 ):
-                    react(
-                        w,
-                        k if person == n else n,
-                        person,
-                        "impeded" if person in a.impediments else "betrayal",
-                        event,
-                    )
+                    observer = k if person == n else n
+                    entry = w.people[observer].obligations.get(a.accepted)
+                    seen = entry and person in entry.setbacks
+                    react(w, observer, person, "impeded" if seen else "betrayal", event)
             continue
         for person in participants:
             _dispatch(w, a, person, submit=submit)
@@ -491,6 +506,8 @@ def _dispatch(w: World, a: Offer, person: str, *, submit: Submit) -> None:
         or not _ready(w, person)
         or not projects.ready(w, a, person)
         or person in a.contributions
+        or a.kind == "project"
+        and (w.people[person].town, w.people[person].site) != (a.town, a.site)
         or a.kind == "pledge"
         and not together(w, n, k)
     ):
@@ -519,6 +536,8 @@ def _dispatch(w: World, a: Offer, person: str, *, submit: Submit) -> None:
                 audience=[n, k],
                 causes=[a.accepted],
             )
+            agreements.update(w, a.accepted, a.impediments[person])
+            react(w, person, recipient, "impeded", a.impediments[person])
 
 
 def _start(

@@ -17,11 +17,15 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     b = bond(p, other)
     if event <= b.last:
         return
-    if b.first_day < 0:
+    evidence = w.current_event(event)
+    together = bool(evidence and n in evidence.met and other in evidence.met)
+    if together and b.first_day < 0:
         b.first_day = w.day
     if kind == "conversation":
         # Observation already retained the attributed words. Repetition cannot
         # buy friendship or erase the evidence behind an earlier judgment.
+        if not together:
+            return
         if p.contacts.get(other, -1) < w.day:
             b.familiarity = min(100, b.familiarity + 1)
         p.contacts[other] = w.day
@@ -29,10 +33,11 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     routine = (
         kind in {"care", "aid", "repayment", "teaching"} and b.kind == kind and w.day - b.last_day < 7
     )
-    b.familiarity = min(100, b.familiarity + 1)
+    if together:
+        b.familiarity = min(100, b.familiarity + 1)
+        b.shared += 1
+        p.contacts[other] = w.day
     b.last, b.last_day, b.kind = event, w.day, kind
-    b.shared += 1
-    p.contacts[other] = w.day
     if routine:
         # The record still identifies the last contact. Daily feeding by the same
         # parent should not create a new obligation or rumour at each meal.
@@ -68,7 +73,9 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     elif kind == "retraction":
         # Reconsider reliance on unsupported assurances without assuming malice.
         weight = -(1 + loyalty)
-    elif kind == "impeded":
+    elif kind == "impeded" and not (
+        evidence and evidence.actor == n and evidence.kind in {"blocked", "impediment"}
+    ):
         # The observer saw an attempt. A disappointed dependent may blame necessity
         # or still hold a grudge. They do not automatically infer a betrayal.
         weight = -max(0, pride - warmth)

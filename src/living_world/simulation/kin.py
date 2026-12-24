@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..domain import Invalid, development
+from ..domain import Invalid, agreements, development
 from ..domain.accounts import transfer
 from ..domain.presence import can_address, can_work
 from ..domain.presence import together as near
@@ -637,13 +637,14 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     for offer in list(w.society.offers):
         if n in (offer.actor, offer.target):
             w.society.offers.remove(offer)
-            w.emit(
+            message = w.emit(
                 n,
                 "void agreement",
                 f"{n}'s {offer.kind} arrangement ended on death.",
                 audience=[offer.actor, offer.target],
                 causes=[event, offer.event, offer.accepted],
             )
+            agreements.update(w, offer.accepted or offer.event, message)
     succession(w, n, event)
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from . import Invalid, Record
+from . import Invalid, Record, agreements
 from .claims import Evidence, Lead, Understanding, Unknown, learn
 from .experience import Experience, History, current
 from .recollection import Recollection, compact
@@ -32,6 +32,7 @@ class Concern(Record):
 
 class Memory(Understanding):
     requests: dict[str, RequestMemory] = {}
+    obligations: dict[int, agreements.Obligation] = {}
     memories: list[History] = []
     milestones: list[History] = []
     episodes: dict[str, list[History]] = {}
@@ -48,6 +49,8 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
+        for key, obligation in self.obligations.items():
+            obligation.check(w, n, key)
         for beneficiary, request in self.requests.items():
             request.check(w, n, beneficiary)
         for other, trades in self.examples.items():
@@ -269,6 +272,8 @@ def _unidentified(p: Memory, n: str, view: Event) -> None:
 def observe(w: World, e: Event, practice: str = "") -> None:
     if w.current_event(e.number) is not e or w.at != e.at:
         raise Invalid("Observe only a current occurrence.")
+    if e.terms:
+        agreements.heard(w, e, e.terms)
     for part in e.observations:
         for n in part.viewers:
             seen = e.for_viewer(n)

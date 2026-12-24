@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field
 
 from ..domain import DAY, Record, content_digest
+from ..domain.agreements import open_business
 from ..domain.deliberation import Alternative, Comparison
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
@@ -200,6 +201,11 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
         return ""
     if topic & {"debts", "debt", "balance", "purse"}:
         return "I keep private accounts to myself."
+    for entry in open_business(p, w.at):
+        if entry.meeting.other == speaker and topic.intersection(
+            {"arrangement", "agreed", "agreement", "contract", "commitment", entry.terms.kind}
+        ):
+            return entry.reminder()
     if topic & {
         "refuse",
         "refused",
@@ -299,10 +305,9 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             notes.append(
                 f"A public hearing about {o.subject} was requested by {o.person}. No decision yet."
             )
-    for offer in w.society.offers:
-        if {n, speaker} == {offer.actor, offer.target}:
-            state = "accepted" if offer.accepted else "still waiting for an answer"
-            notes.append(f"{offer.actor}'s {offer.kind} proposal is {state}. {offer.terms()}")
+    for entry in open_business(p, w.at):
+        if entry.meeting.other == speaker and entry.reminder() not in notes:
+            notes.append(entry.reminder())
     for a in p.requests.values():
         if a.pending(w.at) and (terms := a.shared(speaker)):
             notes.append(f"{a.person} asked for {terms}.")
@@ -492,8 +497,12 @@ def speech(
             line = "I would rather keep that to myself."
     else:
         topic = set(re.findall(r"[a-z]+", words.casefold()))
-        line = memory or (
-            work_story(p, speaker, at=w.at) if topic.intersection(WORK) else "What brings you here?"
+        line = (
+            memory
+            or shared_record(w, n, speaker, topic)
+            or (
+                work_story(p, speaker, at=w.at) if topic.intersection(WORK) else "What brings you here?"
+            )
         )
         if any(s.casefold() in line.casefold() for s in p.protected):
             line = "I would rather keep that to myself."
