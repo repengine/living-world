@@ -567,11 +567,14 @@ def preferences(
     d = p.development
     day = w.day
 
-    def weigh(job: str, issue: str, factor: int = 1) -> int:
+    def weigh(job: str, issue: str, factor: int = 1, *, downside: bool = False) -> int:
         prior = d.outlook.get(issue)
         if not prior:
             return 0
         effect = prior.influence(issue, day, factor)
+        # The regular wage already assumes payment in full.
+        if downside and effect.points > 0:
+            return 0
         if influences is not None and effect.points:
             influences.setdefault(job, []).append(effect)
         return effect.points
@@ -587,7 +590,7 @@ def preferences(
         skill = job.removeprefix("own ")
         if skill == job:
             payer, _ = mandates.wage(w, p.name, skill)
-            conditions = weigh(job, "pay from " + payer, 2)
+            conditions = weigh(job, "pay from " + payer, 2, downside=True)
             value += conditions
             if conditions < 0:
                 reason += ", though I have had trouble getting paid"

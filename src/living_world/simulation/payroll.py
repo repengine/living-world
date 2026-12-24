@@ -10,24 +10,57 @@ def _parties(w: World, *names: str) -> list[str]:
     return [name for name in names if name in w.people]
 
 
-def pay_experience(w: World, n: str, payer: str, source: int, paid: int, due: int) -> None:
-    p = w.people[n]
+def pay_experience(w: World, source: int) -> None:
+    """Compare a new wage with its own terms. Recovering old claims is a different experience."""
+    e = w.current_event(source)
+    if not e or e.at != w.at or not e.settlements:
+        raise Invalid("Pay needs a current settlement.")
+    n = e.actor
     if n == w.player:
         return
-    if paid < due or "pay from " + payer in p.development.outlook:
+    p = w.people[n]
+    payer = e.settlements[0].payer
+    if any(s.payer != payer or s.recipient != n for s in e.settlements):
+        raise Invalid("A pay receipt must identify one employer and one recipient.")
+    paid = sum(s.coins for s in e.settlements)
+    goods = sum(s.redeemed for s in e.settlements)
+    if goods or e.kind == "paid arrears":
+        form = "goods" if goods else "coins"
+        remains = w.economy.owed(payer, n)
         development.interpret(
             w,
             n,
             source,
-            "pay from " + payer,
-            1 if paid >= due else -1,
-            "relieved"
-            if paid >= due
-            else "uneasy"
-            if p.traits.get("loyalty", 50) > 65
-            else "resentful",
+            "settlement by " + payer,
+            1,
+            "relieved" if not remains else "encouraged",
+            f"I recovered {paid + goods} from {payer} in {form}. {remains} remain due.",
+        )
+        p.development.trigger = source
+        p.development.due = min(p.development.due, w.day + 1)
+    else:
+        due = paid + sum(s.balance for s in e.settlements)
+        if e.kind not in {"wage", "service", "public payment"} or due <= 0:
+            raise Invalid("Only a wage or public payment establishes punctuality.")
+        issue = "pay from " + payer
+        met = paid == due
+        prior = p.development.outlook.get(issue)
+        expected = met and (not prior or prior.direction > 0)
+        feeling = (
+            ("satisfied" if expected else "relieved")
+            if met
+            else ("uneasy" if p.traits.get("loyalty", 50) > 65 else "resentful")
+        )
+        development.interpret(
+            w,
+            n,
+            source,
+            issue,
+            1 if met else -1,
+            feeling,
             f"{payer} paid {paid} of {due} coins.",
-            lasting=paid < due,
+            lasting=not met,
+            expected=expected,
         )
     if paid:
         development.progress(
@@ -128,11 +161,7 @@ def collect(w: World, payer: str, n: str) -> int:
             causes=list(offered),
             audience=_parties(w, n, payer),
         )
-        pay_experience(w, n, payer, receipt, paid, paid + remains)
-        if n != w.player:
-            person = w.people[n]
-            person.development.trigger = receipt
-            person.development.due = w.day + 1
+        pay_experience(w, receipt)
     return paid
 
 
@@ -220,7 +249,7 @@ def wage(
         counterparty=b.employer if service else "",
     )
     if not defer:
-        pay_experience(w, n, payer, event, paid, b.wage)
+        pay_experience(w, event)
     return event
 
 
@@ -245,7 +274,7 @@ def commission(w: World, n: str, order: WorkOrder, decision: int) -> None:
             balance=0,
         )
     )
-    pay_experience(w, n, order.payer, payment, order.wage, order.wage)
+    pay_experience(w, payment)
 
 
 def inherit(w: World, n: str, heir: str) -> None:

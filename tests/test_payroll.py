@@ -64,14 +64,33 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     assert list(prior.economy.payables[shop][n])[0] == source
     # A sale settled just before this delivery changes which bills can be met.
     # A sibling without that sale must not leak into the reconstructed history.
-    db.run("credit", Command(kind="advance", until=6 * DAY + 570 * 60))
+    _, morning = db.run("credit", Command(kind="advance", until=6 * DAY + 570 * 60))
+    rev, funded = db.run("credit", Command(kind="advance", until=7 * DAY))
+    assert funded.economy.wages[n] == 3 + 6 + 4 + 4 + 4 and not funded.economy.owed(shop, n)
+    regular = [
+        (e.at, e.kind, e.changes["coins"])
+        for e in funded.events
+        if e.actor == n and e.kind in {"wage", "paid arrears"}
+    ]
+    completion = 6 * DAY + 647 * 60
+    assert regular == [(completion, "paid arrears", 14), (completion, "wage", 4)]
+    assert Ledger(tmp_path).replay("credit") == rev
+
+    # This morning the regular till can cover all four bills. Give the
+    # liquidity comparison its own opening balance. The other workers
+    # collecting before Ewan will claim 48. Preserve the actual prior shifts.
+    morning.events = db.history("credit", limit=funded.serial, before=morning.serial + 1)
+    assert len(morning.events) == morning.serial
+    assert accounts.cash(morning, shop) == 67
+    accounts.transfer(morning, shop, morning.towns[0], "coins", 20)
+    db.start("restricted", morning)
 
     def purchase(line: str, quantity: int) -> World:
-        db.enter("credit", line, visitor="Gwyn")
+        db.enter("restricted", line, visitor="Gwyn")
         db.run(line, Command(kind="action", text="walk to Market"))
         _, customer = db.run(line, Command(kind="action", text=f"buy {quantity} grain"))
         assert customer.people["Gwyn"].inventory["grain"] == quantity
-        assert customer.economy.cash[shop] == 37 + quantity
+        assert customer.economy.cash[shop] == 33 + quantity
         while customer.at < 7 * DAY:
             last_time = customer.at
             _, customer = db.run(line, Command(kind="wait", until=7 * DAY))
@@ -92,13 +111,13 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     assert partial == (6 * DAY + 647 * 60, 2, 4) and residue == (7 * DAY, 4, 0)
     assert small.economy.wages[n] == 3 + 6 + 4 + 4 + 4
     after = purchase("customer", 16)
-    rev, alone = db.run("credit", Command(kind="advance", until=7 * DAY))
+    rev, alone = db.run("restricted", Command(kind="advance", until=7 * DAY))
     assert alone.economy.wages[n] == 3 + 6 + 4 + 4 + 4
     [weekly] = [e for e in alone.events if e.actor == n and e.kind == "paid arrears"]
     assert weekly.at == 7 * DAY and weekly.settlements[0].performance == source
     assert [(s.coins, s.balance) for s in weekly.settlements] == [(6, 0), (4, 0), (4, 0), (4, 0)]
     assert all(s.payer == shop for s in weekly.settlements)
-    assert "Gwyn" not in alone.people and Ledger(tmp_path).replay("credit") == rev
+    assert "Gwyn" not in alone.people and Ledger(tmp_path).replay("restricted") == rev
     assert not after.economy.owed(shop, n) and after.economy.wages[n] == 3 + 6 + 4 + 4 + 4
     reports = shifts("customer")
     assert reports[0]["id"] == order["id"] and reports[0]["activities"] == order["activities"]
@@ -124,6 +143,7 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     assert records[-1][-1]["event"] > records[-1][1]["event"] > records[0][-1]["event"]
     assert all(s["payer"] == shop for rows in records for s in rows)
     assert len({r[-1]["performance"] for r in records}) == 4
+    assert db.replay("customer") > 0 and db.replay("small") > 0
     after.check()
 
 

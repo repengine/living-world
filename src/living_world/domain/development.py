@@ -152,6 +152,7 @@ def interpret(
     reason: str,
     *,
     lasting: bool = False,
+    expected: bool = False,
 ) -> None:
     """A person's appraisal needs a current experience of their own."""
     view = current(w, n, event)
@@ -171,7 +172,8 @@ def interpret(
         ),
         w.day + duration * (3 if lasting else 1),
     )
-    if lasting or previous != impression.confidence:
+    # A routine confirmation can reinforce confidence without forcing an early review.
+    if lasting or not expected and previous != impression.confidence:
         d.trigger = event
         if d.reviewed >= 0:
             d.due = min(d.due, w.day + 1)

@@ -194,6 +194,8 @@ def supply(w: World, t: Task) -> None:
             "grain": -parcel.barter,
         },
     )
+    if value:
+        payroll.pay_experience(w, event)
     b.requests.append(event)
     if t.routine and t.effort:
         e.food_line[t.town] = w.people[who].claim_order
