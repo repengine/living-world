@@ -80,22 +80,32 @@ def receive(w: World) -> None:
     """A market receives the dated terms even if nobody is available to read them."""
     e = w.economy
     for market in e.markets.values():
+        market.correspondence = [letter for letter in market.correspondence if letter.expires > w.at]
+        market.filled = {
+            letter.source: market.filled[letter.source]
+            for letter in market.correspondence
+            if letter.source in market.filled
+        }
         market.news = {
             name: report for name, report in market.news.items() if report.terms.expires > w.at
         }
     pending: list[Circular] = []
     for packet in e.circulars:
         note = packet.terms
-        if w.at >= note.expires:
+        if w.at >= packet.expires:
             continue
         if packet.due > w.at or freight.closed(w, "road"):
             if packet.due <= w.at:
-                packet.due = min(w.at + DAY, note.expires)
+                packet.due = min(w.at + DAY, packet.expires)
             pending.append(packet)
             continue
         desk = e.markets[packet.destination].news
         last = desk.get(note.town)
-        if not last or (last.terms.sent, last.terms.source) < (note.sent, note.source):
+        if (
+            packet.revision
+            or not last
+            or (last.terms.sent, last.terms.source) < (note.sent, note.source)
+        ):
             packet.receipt = w.emit(
                 "",
                 "trade circular",
@@ -104,10 +114,13 @@ def receive(w: World) -> None:
                 site=w.services[packet.destination]["market"],
                 channel="notice",
                 audience=[],
-                causes=[note.source],
-                until=note.expires,
+                causes=[packet.source],
+                until=packet.expires,
             )
-            desk[note.town] = packet
+            if packet.revision:
+                e.markets[packet.destination].correspondence.append(packet)
+            else:
+                desk[note.town] = packet
     e.circulars = pending
 
 

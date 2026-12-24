@@ -228,16 +228,49 @@ class Posting(Record):
     bids: dict[str, PositiveInt]
 
 
+type Quotation = Literal["counter", "accept", "decline", "withdraw"]
+
+
+class Revision(Record):
+    """An answer to one line of a particular pair of signed postings."""
+
+    item: str
+    reply: Quotation
+    request: NonNegativeInt
+    sale: NonNegativeInt
+    units: PositiveInt
+    price: PositiveInt
+    sent: NonNegativeInt
+    expires: PositiveInt
+    source: PositiveInt
+    answers: NonNegativeInt = 0
+
+
 class Circular(Record):
     destination: str
     terms: Posting
     due: PositiveInt
     receipt: NonNegativeInt = 0
+    revision: Revision | None = None
+
+    @property
+    def source(self) -> int:
+        return self.revision.source if self.revision else self.terms.source
+
+    @property
+    def sent(self) -> int:
+        return self.revision.sent if self.revision else self.terms.sent
+
+    @property
+    def expires(self) -> int:
+        return self.revision.expires if self.revision else self.terms.expires
 
 
 class Market(Record):
     posting: Posting | None = None
     news: dict[str, Circular] = {}
+    correspondence: list[Circular] = []
+    filled: dict[int, int] = {}
     production: list[ProductionEntry] = []
     issues: dict[int, dict[str, int]] = {}
     carts: dict[str, int] = {}
@@ -278,6 +311,8 @@ class Consignment(Record):
     recipient: str = ""
     mandate: int = 0
     receipt: NonNegativeInt = 0
+    amendment: NonNegativeInt = 0
+    rate: NonNegativeInt = 0
     acceptance: int = -1
     offer: int = -1
 

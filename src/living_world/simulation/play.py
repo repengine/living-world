@@ -23,6 +23,7 @@ from . import (
     access,
     activities,
     attendance,
+    bargains,
     clock,
     correspondence,
     custody,
@@ -296,6 +297,7 @@ def _market(w: World, n: str) -> list[str]:
     if until:
         notes.append(f"A separate grain order runs through day {until} since founding.")
     if n == delegate and freight.authorized(w, town) == n:
+        notes.extend(bargains.register(w, town))
         trade = (
             "‘reserve suspend’ pauses new trade."
             if state == "active"
@@ -865,6 +867,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
+    if quotation := bargains.parse(w, n, low):
+        return quotation
     if low in {"yes, try that", "try that", "confirm method"}:
         if not interpret or not w.suggestion:
             raise Invalid("No proposed method is waiting.")

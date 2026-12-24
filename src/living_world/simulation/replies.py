@@ -6,7 +6,7 @@ event. Remembering it grants neither access nor an advance reservation.
 """
 
 from ..domain.state import Invalid, Task, World
-from . import households, relationships, social, staffing
+from . import bargains, households, relationships, social, staffing
 
 
 def identify(w: World, t: Task, *, delayed: bool = False) -> None:
@@ -24,7 +24,9 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         t.proof = pool
         return
     source: int | None
-    if verb in {"accept", "decline", "contribute", "fulfill"}:
+    if verb == "quote":
+        source = bargains.subject(w, t).receipt
+    elif verb in {"accept", "decline", "contribute", "fulfill"}:
         offer = relationships.find(w, n, k)
         source = None
         if offer:

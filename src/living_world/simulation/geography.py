@@ -77,7 +77,7 @@ def venue(w: World, t: Task) -> str:
     if verb in FILINGS or verb in {"tax", "toll"}:
         return "council"
     if (
-        verb in {"buy", "sell", "redeem", "swap", "donate", "pack", "claim"}
+        verb in {"buy", "sell", "redeem", "swap", "donate", "pack", "claim", "quote"}
         or verb == "inspect"
         and t.item in BOOKS
     ):

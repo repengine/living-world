@@ -7,7 +7,7 @@ from ..domain.accounts import cash, increase, inventory, transfer
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import PACK, Cargo, Consignment, Posting
 from ..domain.state import DAY, H, Invalid, Movement, Task, World
-from . import tenders, transport
+from . import bargains, tenders, transport
 from .freight import (
     BASE,
     BIDS,
@@ -39,6 +39,7 @@ def quote(
     *,
     order: Posting | None = None,
     offer: Posting | None = None,
+    agreed: bargains.Limit | None = None,
 ) -> Consignment:
     return Consignment(
         seller=seller,
@@ -50,7 +51,9 @@ def quote(
         tariff=0 if payer == town else w.civic.toll.get(town, 0),
         recipient=order.author if order else "",
         mandate=order.mandate if order else 0,
-        receipt=w.economy.markets[town].news[order.town].receipt if order and offer else 0,
+        receipt=agreed.receipt if agreed else 0,
+        amendment=agreed.amendment if agreed else 0,
+        rate=agreed.rate if agreed else 0,
         acceptance=order.source if order else -1,
         offer=offer.source if offer else -1,
     )
@@ -146,13 +149,17 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
             if q.seller == shop:
                 increase(offered, q.item, q.units)
                 terms = tenders.current(w, town)
+                agreement = bargains.limit(w, terms, request, q.item) if terms else None
                 if (
                     not terms
                     or q.offer != terms.source
                     or w.at + remaining >= terms.expires
-                    or ordered[order] > request.demand.get(q.item, 0)
+                    or not agreement
+                    or ordered[order] > agreement.units
+                    or (q.receipt, q.amendment, q.rate)
+                    != (agreement.receipt, agreement.amendment, agreement.rate)
                     or offered[q.item] > terms.surplus.get(q.item, 0)
-                    or q.price != _price(q.item, q.units, q.seller, q.buyer)
+                    or q.price != _price(q.item, q.units, q.seller, q.buyer, q.rate)
                 ):
                     raise Invalid("There is no matching signed bid.")
             elif q.seller != n or q.price != request.bids.get(q.item, 0) * q.units:
@@ -267,6 +274,9 @@ def finish(w: World, t: Task) -> None:
             assert issuer and request
             issuer.surplus[q.item] -= q.units
             request.demand[q.item] -= q.units
+            if q.amendment:
+                used = w.economy.markets[t.town].filled
+                used[q.amendment] = used.get(q.amendment, 0) + q.units
         _depart(w, t, q)
     w.people[t.actor].labor -= t.effort - t.charged
 
@@ -323,7 +333,7 @@ def _depart(w: World, t: Task, q: Consignment) -> None:
             amount=units,
             destination=destination,
         ),
-        causes=[order, *[ref for ref in (q.acceptance, q.offer, q.receipt) if ref > 0]],
+        causes=[order, *[ref for ref in (q.acceptance, q.offer, q.receipt, q.amendment) if ref > 0]],
         public=bool(order) or payer == town,
         town=town,
     )
@@ -377,12 +387,12 @@ def room(w: World, t: Task, route: str, chosen: list[Consignment], limit: int) -
     return 0
 
 
-def _price(item: str, units: int, seller: str, buyer: str) -> int:
+def _price(item: str, units: int, seller: str, buyer: str, rate: int = 0) -> int:
     if seller == "outside":
         return import_price(item, units)
     if buyer == "outside":
         return units * BIDS[item]
-    return max(1, units * BASE[item] // 2)
+    return units * rate if rate else max(1, units * BASE[item] // 2)
 
 
 def propose(w: World, t: Task) -> None:
@@ -404,7 +414,14 @@ def propose(w: World, t: Task) -> None:
     )
     chosen: list[Consignment] = []
 
-    def propose_lot(source: str, dest: str, item: str, qty: int, order: Posting | None = None) -> None:
+    def propose_lot(
+        source: str,
+        dest: str,
+        item: str,
+        qty: int,
+        order: Posting | None = None,
+        agreed: bargains.Limit | None = None,
+    ) -> None:
         nonlocal carrying
         route = "outside" if "outside" in {source, dest} else "road"
         if qty <= 0 or closed(w, route, item):
@@ -424,7 +441,8 @@ def propose(w: World, t: Task) -> None:
                     dest,
                     item,
                     qty,
-                    _price(item, qty, source, dest),
+                    _price(item, qty, source, dest, agreed.rate if agreed else 0),
+                    agreed=agreed,
                     order=order,
                     offer=seller.posting if order else None,
                 )
@@ -434,10 +452,9 @@ def propose(w: World, t: Task) -> None:
 
     if terms := tenders.current(w, town):
         for note in tenders.known(w, town):
-            for item, bid in note.demand.items():
-                propose_lot(
-                    shop, note.town + " market", item, min(bid, terms.surplus.get(item, 0)), note
-                )
+            for item in note.demand:
+                if agreement := bargains.limit(w, terms, note, item):
+                    propose_lot(shop, note.town + " market", item, agreement.units, note, agreement)
 
     for item, reserve in STAPLES.items():
         supply = stocks[item] + expected(w, town, item)
@@ -491,9 +508,11 @@ def offers(w: World, t: Task) -> list[Consignment]:
                 ):
                     continue
                 ceiling = grain_target(w, target) if item == "grain" else STAPLES[item]
+                agreement = bargains.limit(w, terms, request, item)
+                if not agreement:
+                    continue
                 demand = min(
-                    request.demand.get(item, 0),
-                    terms.surplus.get(item, 0),
+                    agreement.units,
                     ceiling - e.stock[buyer][item] - expected(w, target, item),
                 )
             carried = inventory(w, store).get(item, 0) if store else 0
@@ -512,12 +531,12 @@ def offers(w: World, t: Task) -> list[Consignment]:
         )
         used = sum(q.units for q in chosen if q.seller == seller and q.item == item)
         qty = room(w, t, offer.route, chosen, min(stock - used, demand, offer.units))
-        while qty > 0 and _price(item, qty, seller, buyer) > funds:
+        while qty > 0 and _price(item, qty, seller, buyer, offer.rate) > funds:
             qty -= 1
         if qty <= 0:
             continue
         q = offer.model_copy(
-            update={"units": qty, "price": _price(item, qty, seller, buyer), "store": store}
+            update={"units": qty, "price": _price(item, qty, seller, buyer, offer.rate), "store": store}
         )
         proposed = chosen + [q]
         try:

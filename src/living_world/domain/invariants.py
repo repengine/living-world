@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from . import DAY, Invalid, accounts
 from .calendar import H
 from .presence import ADULT as ADULT
-from .resources import JAR, PANTRY, Posting
+from .resources import JAR, PANTRY, Circular, Posting
 
 if TYPE_CHECKING:
     from .state import World
@@ -436,29 +436,50 @@ def check_markets(w: World) -> None:
         ):
             raise Invalid("Invalid market posting.")
 
+    def check_letter(packet: Circular) -> None:
+        check(packet.terms)
+        if (
+            packet.destination not in w.towns
+            or packet.destination == packet.terms.town
+            or not packet.sent + DAY <= packet.due <= packet.expires
+        ):
+            raise Invalid("Invalid trade circular in transit.")
+        revision = packet.revision
+        if revision and (
+            not packet.terms.sent <= revision.sent <= w.at
+            or revision.expires > packet.terms.expires
+            or not max(revision.request, revision.sale, revision.answers) < revision.source <= w.serial
+            or (revision.reply in ("decline", "accept")) != bool(revision.answers)
+            or not revision.item
+            or revision.units <= 0
+            or revision.price <= 0
+            or packet.terms.source != (revision.request if revision.answers else revision.sale)
+        ):
+            raise Invalid("Invalid reply to market posting.")
+
     for town, market in w.economy.markets.items():
         if note := market.posting:
             check(note)
             if note.town != town:
                 raise Invalid("Wrong register for market posting.")
         for issuer, report in market.news.items():
-            check(report.terms)
-            if (
-                report.destination != town
-                or report.terms.town != issuer
-                or issuer == town
-                or not report.terms.sent + DAY <= report.due <= w.at
-                or not report.terms.source < report.receipt <= w.serial
-            ):
+            if report.terms.town != issuer or report.revision or not report.receipt:
                 raise Invalid("Invalid trade circular at market.")
+        permitted: dict[int, int] = {}
+        for report in [*market.news.values(), *market.correspondence]:
+            check_letter(report)
+            if report.destination == town:
+                if report.due > w.at or not report.source < report.receipt <= w.serial:
+                    raise Invalid("Invalid trade circular at market.")
+                if report.revision and report.revision.reply == "accept":
+                    permitted[report.source] = report.revision.units
+            elif report.terms.town != town or report.receipt or not report.revision:
+                raise Invalid("Invalid market letter.")
+        if any(not 0 < used <= permitted.get(key, 0) for key, used in market.filled.items()):
+            raise Invalid("Invalid use of a revised order.")
     for packet in w.economy.circulars:
-        check(packet.terms)
-        if (
-            packet.receipt
-            or packet.destination not in w.towns
-            or packet.destination == packet.terms.town
-            or not packet.terms.sent + DAY <= packet.due <= packet.terms.expires
-        ):
+        check_letter(packet)
+        if packet.receipt:
             raise Invalid("Invalid trade circular in transit.")
 
 

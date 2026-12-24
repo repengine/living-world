@@ -99,6 +99,8 @@ def resume(w: World, n: str) -> Task:
 
 
 def bind(w: World, t: Task) -> int:
+    if t.quotation and t.verb != "quote":
+        raise Invalid("Answer a commercial offer at the market.")
     if t.in_return and t.verb != "barter":
         raise Invalid("A counteroffer needs an exchange.")
     if t.rest is not None or t.roles or t.release:

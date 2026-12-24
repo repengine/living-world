@@ -107,6 +107,7 @@ DECLARATIONS = POSTURES | {
     "tax",
     "toll",
     "reserve",
+    "quote",
 }
 
 

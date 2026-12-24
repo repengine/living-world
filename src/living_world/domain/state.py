@@ -27,6 +27,7 @@ from .resources import (
     Consignment,
     Economy,
     Parcel,
+    Quotation,
     Quote,
     Release,
     Settlement,
@@ -344,6 +345,7 @@ class WorkOrder(Record):
 class Task(Record):
     move: Move | None = None
     reserved_dates: StockDates = {}
+    quotation: Quotation | None = None
     tenders: list[Consignment] = []
     loads: list[Consignment] = []
     parcel: Parcel | None = None
@@ -785,7 +787,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 90
+    version: int = 91
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

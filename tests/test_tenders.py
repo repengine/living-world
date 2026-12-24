@@ -6,9 +6,9 @@ import pytest
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
-from living_world.domain.state import DAY, Command, Task, World
+from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, freight, play, shipping, tenders
+from living_world.simulation import bargains, clock, freight, play, replies, shipping, tenders
 
 T, OTHER = "Greyhaven", "Alderwick"
 S, B = T + " market", OTHER + " market"
@@ -117,3 +117,113 @@ def test_a_message_that_expires_on_the_road_never_becomes_an_offer() -> None:
     tenders.receive(w)
     assert not w.economy.circulars and not tenders.known(w, T) and not tenders.current(w, T)
     w.check()
+
+
+def proposed() -> World:
+    w = posted()
+    w.at = DAY
+    tenders.receive(w)
+    task = Task(
+        actor="Mira", verb="quote", target=OTHER, quotation="counter", item="parts", units=8, limit=3
+    )
+    clock.begin(w, task)
+    ev = w.events[-1]
+    assert ev.kind == "counteroffer" and ev.resolution and ev.resolution.elapsed == 0
+    assert ev.resolution.operation == "quote" and task.agreement in w.events[-2].causes
+    assert not proposal(w).tenders and not w.economy.freight and not bargains.outstanding(w, OTHER)
+    w.at = 2 * DAY
+    tenders.receive(w)
+    w.check()
+    return w
+
+
+@pytest.mark.parametrize("decision", ["decline", "accept", "alter", "replace", "revoke"])
+def test_what_the_buyer_accepts_is_the_ceiling_even_if_the_seller_could_send_more(
+    decision: str,
+) -> None:
+    w = proposed()
+    e = w.economy
+    [letter] = bargains.outstanding(w, OTHER)
+    task = Task(
+        actor="Odo",
+        verb="quote",
+        item="parts",
+        target=T,
+        units=5,
+        quotation="decline" if decision == "decline" else "accept",
+    )
+    clock.begin(w, task)
+    assert task.agreement == letter.receipt and not bargains.outstanding(w, OTHER)
+    answer = w.events[-1]
+    assert answer.kind == ("trade refusal" if decision == "decline" else "trade acceptance")
+    assert not proposal(w).tenders and e.cash[S] == e.cash[B] == 1850
+    with pytest.raises(Invalid, match="matching"):
+        clock.begin(
+            w, Task(actor="Odo", verb="quote", item="parts", target=T, units=5, quotation="accept")
+        )
+    w.at = 3 * DAY
+    tenders.receive(w)
+    delivery = proposal(w)
+    if decision == "decline":
+        assert not delivery.tenders and not e.freight
+    else:
+        [sale] = delivery.tenders
+        assert sale.units == 5 and sale.price == 15 and sale.amendment == answer.number
+        if decision == "replace":
+            tenders.publish(w, OTHER)
+        if decision == "alter":
+            sale.rate += 1
+        if decision in ("replace", "alter"):
+            assert not shipping.offers(w, delivery)
+        else:
+            clock.begin(w, delivery)
+            assert delivery.due == w.at + H and delivery.holds == {S: {"parts": 5}, B: {"coins": 15}}
+            if decision == "revoke":
+                tenders.mandate(w, "Odo", False)
+            clock.advance(w, delivery.due)
+        if decision == "accept":
+            [load] = e.freight
+            assert load.units == 5 and load.paid == 15 and e.cash[B] == 1835 and e.cash[S] == 1865
+            assert not proposal(w).tenders
+            assert answer.number in next(ev.causes for ev in w.events if ev.kind == "dispatch")
+    if decision != "accept":
+        assert not e.freight and e.cash[B] == e.cash[S] == 1850
+    w.check()
+
+
+@pytest.mark.parametrize("loss", ["authority", "office", "paper", "time"])
+def test_a_delayed_answer_cannot_attach_to_another_offer_or_survive_a_move(loss: str) -> None:
+    w = proposed()
+    t = Task(actor="Odo", verb="quote", target=T, item="parts", units=3, quotation="accept")
+    replies.identify(w, t, delayed=True)
+    if loss == "authority":
+        freight.handover(w, OTHER, "Harri", w.serial)
+    elif loss == "office":
+        w.people["Odo"].site = "Inn"
+    elif loss == "paper":
+        tenders.publish(w, OTHER)
+    else:
+        w.at = 4 * DAY
+    with pytest.raises(Invalid):
+        clock.begin(w, t)
+    assert not any(e.kind == "trade acceptance" for e in w.events)
+    w.check()
+
+
+def test_merchant_can_quote_on_their_own_branch_without_committing_another_purse(
+    tmp_path: Path,
+) -> None:
+    w = posted()
+    w.at = DAY
+    tenders.receive(w)
+    db = Ledger(tmp_path)
+    db.start("source", w)
+    db.enter("source", "quote", actor="Mira")
+    db.run("quote", Command(kind="action", text="reserve trade"))
+    rev, after = db.run("quote", Command(kind="action", text="counter 4 parts to Alderwick at 3 each"))
+    [proposal_event] = [x for x in after.events if x.kind == "counteroffer"]
+    assert proposal_event.changes == {"price": 3, "units": 4}
+    assert after.at == DAY and not after.economy.freight
+    assert after.economy.cash == w.economy.cash
+    assert not db.load("source")[1].economy.markets[T].correspondence
+    assert db.replay("quote") == rev

@@ -13,6 +13,7 @@ from . import (
     arrivals,
     assistance,
     attendance,
+    bargains,
     carriage,
     commerce,
     conflict,
@@ -122,6 +123,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition", "rest"}:
         raise Invalid("You are still in custody.")
+    if t.verb == "quote":
+        bargains.complete(w, t)
+        return None
     if t.verb in residence.VERBS:
         return residence.complete(w, t)
     if t.verb in staffing.VERBS:
