@@ -70,6 +70,11 @@ def test_a_personal_reason_to_notice_a_technique_can_outlast_a_request(
     person = end.people[n]
     if condition == "opportunity":
         assert person.inventory[item] == 2 and person.practice[skill].count == 1
+        expectation = decision.comparison.expectation
+        assert expectation and not expectation.payer and expectation.wanted == {item: 2}
+        result = person.development.outlook[expectation.concern].evidence[-1].result
+        assert result and result.anticipated == expectation and result.satisfied
+        assert result.received == {item: 2} and result.performance == person.routine.outcome
         intent = person.development.aims["independence"]
         assert intent.receipts == [person.routine.outcome] and intent.progress == 1 and not intent.proof
     else:

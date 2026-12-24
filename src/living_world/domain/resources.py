@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import ConfigDict, NonNegativeInt, PositiveInt
 
 from ..domain import Record
+from .expectations import Expectation
 from .recovery import Recovery
 
 PACK = 12
@@ -620,6 +621,7 @@ class Load(Record):
     authority: int
     author: str
     order: Batch | None = None
+    expectation: Expectation | None = None
     town: str
     manifest: dict[str, int] = {}
     outbound: bool = False

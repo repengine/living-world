@@ -539,6 +539,10 @@ def check_loads(w: World) -> None:
             )
         ):
             raise Invalid("A carrier has lost the entrusted goods, authorization or transport.")
+        if load.expectation:
+            if not b or not load.performance or load.expectation.payer != b.payer:
+                raise Invalid("Only completed work can travel with a wage expectation.")
+            load.expectation.check(w, n, b.skill)
         if load.cart:
             carts.add(load.cart)
 
@@ -767,7 +771,13 @@ def check_journeys(w: World) -> None:
             or q.source != view.promised
         ):
             raise Invalid("The appointment needs this helper's reply to the request.")
+    for work in (w.tasks, w.suspended):
+        for activity in work.values():
+            activity.check_expectation(w)
     for n, j in w.journeys.items():
+        for stop in j.intended():
+            if stop.task:
+                stop.task.check_expectation(w)
         if j.party:
             members = j.party.members
             active = w.tasks.get(n) or w.suspended.get(n) or w.travel.get(n)

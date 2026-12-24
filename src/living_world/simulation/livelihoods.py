@@ -20,6 +20,7 @@ from . import (
     mandates,
     methods,
     production,
+    prospects,
     provision,
     sources,
     timing,
@@ -50,7 +51,9 @@ def perform_shift(w: World, t: Task) -> None:
     if not b:
         raise Invalid("This shift has no agreed method.")
     if b.payer:
-        hours = provision.output(w, t.actor, t.item, batch=b, charged=t.charged, routine=t.routine)
+        hours = provision.output(
+            w, t.actor, t.item, batch=b, charged=t.charged, routine=t.routine, expectation=t.expectation
+        )
     else:
         hours = production.produce(
             w, t.actor, t.item, b.account, batch=b, charged=t.charged, routine=t.routine
@@ -67,7 +70,9 @@ def perform_shift(w: World, t: Task) -> None:
     if not hours:
         raise Invalid("The shift could not be completed.")
     if b.container:
-        cargo.finish(w, b, w.people[t.actor].routine.outcome)
+        cargo.finish(w, b, w.people[t.actor].routine.outcome, expectation=t.expectation)
+    elif b.account == t.actor:
+        prospects.personal_output(w, t, w.people[t.actor].routine.outcome)
 
 
 @dataclass
@@ -433,6 +438,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     author = shift.employer if shift else ""
     # Repeating a choice after a new review starts a separate opportunity.
     reviewed = Comparison(
+        expectation=prospects.anticipate(w, shift),
         options=proposals.options,
         choice=choice,
         routine=role if role in scores else "",
@@ -465,6 +471,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         for at in steps:
             if at.task and at.task.verb == "work":
                 at.task.decision = r.source
+                at.task.expectation = reviewed.expectation
         journeys.embark(
             w,
             n,
@@ -478,7 +485,15 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     elif shift:
         journeys.with_return(
             w,
-            Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, decision=r.source),
+            Task(
+                actor=n,
+                verb="work",
+                item=shift.skill,
+                batch=shift,
+                routine=True,
+                decision=r.source,
+                expectation=reviewed.expectation,
+            ),
             f"work on {shift.skill}",
             ask=ask,
             submit=submit,

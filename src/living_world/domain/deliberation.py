@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
+from .expectations import Expectation
+
 if TYPE_CHECKING:
     from .state import World
 
@@ -29,6 +31,7 @@ class Comparison(Record):
     urgent: bool = False
     judgment: Literal["policy", "local", "retained"] = "policy"
     presented: list[str] = []
+    expectation: Expectation | None = None
 
     @property
     def scores(self) -> dict[str, int]:
@@ -36,7 +39,10 @@ class Comparison(Record):
 
     @property
     def basis(self) -> list[int]:
-        return list(dict.fromkeys(i for a in self.options.values() for i in a.basis))
+        sources = dict.fromkeys(i for a in self.options.values() for i in a.basis)
+        if self.expectation:
+            sources.update(dict.fromkeys(self.expectation.support))
+        return list(sources)
 
     @property
     def outcome(self) -> str:
@@ -50,6 +56,8 @@ class Comparison(Record):
 
     def grounds(self, w: World, n: str) -> list[int]:
         """Distinguish an observed reason from an administrative cause of the outcome."""
+        if self.expectation and self.expectation.person != n:
+            raise Invalid("A forecast is personal.")
         evidence = self.basis
         for key in evidence:
             if not (source := w.current_event(key)):
@@ -61,7 +69,12 @@ class Comparison(Record):
     def check(self, number: int) -> None:
         scores = self.scores
         if (
-            self.choice not in scores
+            self.expectation
+            and (
+                self.expectation.decision != number
+                or self.expectation.method != self.choice.removeprefix("own ")
+            )
+            or self.choice not in scores
             or self.presented
             and (
                 self.choice not in self.presented

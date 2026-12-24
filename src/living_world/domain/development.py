@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from . import Invalid, Record
 from .claims import HELP
 from .deliberation import Comparison, Discovery
+from .expectations import Assessment
 from .experience import History, current
 from .impressions import Appraisal, Impression
 from .intentions import Ambition as Ambition
@@ -75,7 +76,10 @@ class Development(Record):
                 self.pause(a, reason, day, event, day + delay)
 
     def feeling(self, day: int) -> list[Impression]:
-        return sorted((i for i in self.outlook.values() if day < i.until), key=lambda i: -i.event)
+        return sorted(
+            (i for i in self.outlook.values() if day < i.until),
+            key=lambda i: (i.evidence[-1].expected, -i.event),
+        )
 
     def inclination(self, issue: str, day: int) -> int:
         a = self.outlook.get(issue)
@@ -153,6 +157,7 @@ def interpret(
     *,
     lasting: bool = False,
     expected: bool = False,
+    result: Assessment | None = None,
 ) -> None:
     """A person's appraisal needs a current experience of their own."""
     view = current(w, n, event)
@@ -160,6 +165,10 @@ def interpret(
         raise Invalid("A resident under player control chooses their own interpretation.")
     p = w.people[n]
     d = p.development
+    if result:
+        if result.anticipated.concern != issue:
+            raise Invalid("An expectation should inform its own concern.")
+        result.check(w, n, event)
     impression = d.outlook.setdefault(issue, Impression())
     if impression.evidence and event <= impression.event:
         return
@@ -168,7 +177,12 @@ def interpret(
     duration = 2 + (intensity + p.development.faculties.memory) // 40
     impression.remember(
         Appraisal(
-            experience=History.from_view(view, n), feeling=feeling, reason=reason, direction=direction
+            experience=History.from_view(view, n),
+            feeling=feeling,
+            reason=reason,
+            direction=direction,
+            result=result,
+            expected=expected,
         ),
         w.day + duration * (3 if lasting else 1),
     )

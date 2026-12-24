@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain import rations
 from ..domain.accounts import increase
+from ..domain.expectations import Expectation
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Batch
 from ..domain.state import World
@@ -39,6 +40,7 @@ def output(
     routine: bool = True,
     batch: Batch,
     charged: int = 0,
+    expectation: Expectation | None = None,
 ) -> int:
     """One employer-paid shift. Additional private work uses the worker's own ingredients."""
     e = w.economy
@@ -69,7 +71,13 @@ def output(
             causes=[batch.entitlement, p.routine.outcome],
         )
     if not batch.container:
-        payroll.wage(w, batch, p.routine.outcome, entitlement=grant.performance if grant else 0)
+        payroll.wage(
+            w,
+            batch,
+            p.routine.outcome,
+            expectation=expectation,
+            entitlement=grant.performance if grant else 0,
+        )
     e.days_worked[n] = w.day
     increase(e.task_log.setdefault(n, {}), skill, 1)
     from .staffing import establish

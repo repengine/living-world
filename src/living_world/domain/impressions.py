@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import DAY, Invalid, Record
+from .expectations import Assessment
 from .experience import History
 
 if TYPE_CHECKING:
@@ -16,6 +17,8 @@ class Appraisal(Record):
     feeling: str
     reason: str
     direction: int
+    result: Assessment | None = None
+    expected: bool = False
 
     @property
     def day(self) -> int:
@@ -126,3 +129,7 @@ class Impression(Record):
             raise Invalid("Missing or repeated personal experience.")
         for item in self.evidence:
             item.experience.check(w, n)
+            if item.result:
+                item.result.check(w, n, item.experience.event)
+                if item.result.satisfied != (item.direction > 0):
+                    raise Invalid("The assessment must reflect the personal goal.")

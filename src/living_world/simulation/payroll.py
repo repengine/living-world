@@ -2,6 +2,7 @@
 
 from ..domain import development
 from ..domain.accounts import cash, increase, transfer
+from ..domain.expectations import Expectation, compare
 from ..domain.resources import Batch, Payable, Settlement
 from ..domain.state import Invalid, WorkOrder, World
 
@@ -10,7 +11,7 @@ def _parties(w: World, *names: str) -> list[str]:
     return [name for name in names if name in w.people]
 
 
-def pay_experience(w: World, source: int) -> None:
+def pay_experience(w: World, source: int, expectation: Expectation | None = None) -> None:
     """Compare a new wage with its own terms. Recovering old claims is a different experience."""
     e = w.current_event(source)
     if not e or e.at != w.at or not e.settlements:
@@ -42,10 +43,11 @@ def pay_experience(w: World, source: int) -> None:
         due = paid + sum(s.balance for s in e.settlements)
         if e.kind not in {"wage", "service", "public payment"} or due <= 0:
             raise Invalid("Only a wage or public payment establishes punctuality.")
+        result = compare(w, expectation, e.settlements[0].performance, source) if expectation else None
         issue = "pay from " + payer
         met = paid == due
         prior = p.development.outlook.get(issue)
-        expected = met and (not prior or prior.direction > 0)
+        expected = met and (not result.surprise if result else not prior or prior.direction > 0)
         feeling = (
             ("satisfied" if expected else "relieved")
             if met
@@ -61,6 +63,7 @@ def pay_experience(w: World, source: int) -> None:
             f"{payer} paid {paid} of {due} coins.",
             lasting=not met,
             expected=expected,
+            result=result,
         )
     if paid:
         development.progress(
@@ -229,6 +232,7 @@ def wage(
     performance: int,
     *,
     entitlement: int = 0,
+    expectation: Expectation | None = None,
     service: bool = False,
     hours: int = 0,
     defer: bool = False,
@@ -249,7 +253,7 @@ def wage(
         counterparty=b.employer if service else "",
     )
     if not defer:
-        pay_experience(w, event)
+        pay_experience(w, event, expectation)
     return event
 
 

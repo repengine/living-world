@@ -24,6 +24,7 @@ from .deliberation import Comparison, PendingReview
 from .development import Development
 from .employment import Application as Application
 from .employment import Post as Post
+from .expectations import Expectation
 from .experience import Note
 from .impressions import Influence
 from .invariants import check_economy, check_journeys, check_kin
@@ -438,6 +439,7 @@ class Task(Record):
     elapsed: int = 0
     charged: int = 0
     batch: Batch | None = None
+    expectation: Expectation | None = None
     obstacle: str = ""
     decision: int = 0
     limit: int = 0
@@ -459,6 +461,16 @@ class Task(Record):
     def remaining(self, w: World) -> int:
         """An interrupted clock holds a duration. A running one holds an absolute time."""
         return self.due if self.paused(w) else max(0, self.due - w.at)
+
+    def check_expectation(self, w: World) -> None:
+        if self.expectation:
+            if (
+                self.verb != "work"
+                or self.decision != self.expectation.decision
+                or (self.batch and self.batch.payer != self.expectation.payer)
+            ):
+                raise Invalid("The task lost the worker's expected terms.")
+            self.expectation.check(w, self.actor, self.item)
 
     def require_completion(self, w: World) -> None:
         """Material effects belong to the clock's active, due attempt."""
@@ -854,7 +866,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 179
+    version: int = 180
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1041,6 +1053,8 @@ class World(Record):
                 or changes != comparison.scores
             ):
                 raise Invalid("A private comparison must match the decision made.")
+            if hope := comparison.expectation:
+                hope.verify(self, actor)
             prior.extend(comparison.grounds(self, actor))
         if influences:
             if (

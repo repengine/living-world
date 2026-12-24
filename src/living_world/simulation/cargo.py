@@ -1,6 +1,7 @@
 """The physical load bound to a shift, from carrying capacity through output."""
 
 from ..domain.accounts import free_jar, inventory
+from ..domain.expectations import Expectation
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Settlement
 from ..domain.state import Invalid, Task, World
@@ -86,9 +87,10 @@ def prepare_water(w: World, b: Batch, *, routine: bool = False) -> None:
         b.carried_water = water
 
 
-def finish(w: World, b: Batch, performance: int) -> None:
+def finish(w: World, b: Batch, performance: int, *, expectation: Expectation | None = None) -> None:
     load = w.economy.loads[b.worker]
     load.performance = performance
+    load.expectation = expectation
     load.manifest = {k: v for k, v in inventory(w, load.account).items() if v}
     w.emit(
         b.worker,
