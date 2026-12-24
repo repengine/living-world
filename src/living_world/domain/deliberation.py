@@ -25,6 +25,7 @@ class Comparison(Record):
     routine: str = ""
     urgent: bool = False
     judgment: Literal["policy", "local", "retained"] = "policy"
+    presented: list[str] = []
 
     @property
     def scores(self) -> dict[str, int]:
@@ -38,7 +39,7 @@ class Comparison(Record):
     def outcome(self) -> str:
         if self.urgent:
             return "urgent"
-        if len(self.scores) < 2:
+        if len(self.presented or self.scores) < 2:
             return "no alternative"
         if self.choice == self.routine:
             return "preferred routine"
@@ -48,6 +49,12 @@ class Comparison(Record):
         scores = self.scores
         if (
             self.choice not in scores
+            or self.presented
+            and (
+                self.choice not in self.presented
+                or not set(self.presented) <= scores.keys()
+                or len(self.presented) != len(set(self.presented))
+            )
             or self.routine
             and self.routine not in self.options
             or self.urgent

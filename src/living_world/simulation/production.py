@@ -434,23 +434,60 @@ def plan(
     anticipate: bool = False,
     evidence: set[int] | None = None,
 ) -> Batch | None:
+    """A screening caller may need only availability. Keep the exact obstacle at its source."""
+    try:
+        return quote(
+            w,
+            n,
+            skill,
+            account,
+            requested,
+            projected=projected,
+            volunteer=volunteer,
+            anticipate=anticipate,
+            evidence=evidence,
+        )
+    except Unavailable:
+        return None
+
+
+class Unavailable(Invalid):
+    """A particular method cannot currently be used with this worker and account."""
+
+
+def quote(
+    w: World,
+    n: str,
+    skill: str,
+    account: str,
+    requested: str = "",
+    *,
+    projected: dict[str, int] | None = None,
+    volunteer: bool = False,
+    anticipate: bool = False,
+    evidence: set[int] | None = None,
+) -> Batch:
     """Quote one feasible batch without spending stock, time, money or randomness."""
     e = w.economy
     p = w.people[n]
     town = p.town
-    if skill not in TASKS or skill == "home" or not can_work(w, n) or not authorized(w, n, skill):
-        return None
+    if skill not in TASKS or skill == "home":
+        raise Unavailable("There is no working method for that activity.")
+    if not can_work(w, n):
+        raise Unavailable("I am not free to work.")
+    if not authorized(w, n, skill):
+        raise Unavailable("This work requires an appointment.")
     level = p.skills.get(skill, 0)
     rank = min(5, level + int(skill in e.methods.get(n, [])))
     kit = equipment.select(w, n, skill, rank, account, projected=projected, volunteer=volunteer)
     if kit is None:
-        return None
+        raise Unavailable("The required equipment is unavailable to me.")
     station, price, tool = kit
     equipped = bool(station)
     improvised = skill in e.equipment and not equipped
     hours = labor_cost(skill, rank, improvised)
     if p.labor < hours:
-        return None
+        raise Unavailable("I have too little working time left.")
     weather = w.weather[town]
     res = e.land[town].resources
 
@@ -471,7 +508,7 @@ def plan(
     if skill == "till":
         chosen = plot_for(w, n, requested, account)
         if not chosen:
-            return None
+            raise Unavailable("I have no suitable field to work.")
         plot, field = chosen
         stage = field_stage(w, field)
         if draw := irrigation(w, field):
@@ -479,21 +516,21 @@ def plan(
         if stage == "sow":
             seed, grain = seed_cost(w, account, field, rank // 2 if improvised else rank)
             if not seed + grain:
-                return None
+                raise Unavailable("There is not enough seed to sow.")
     elif skill == "fish":
         if weather == "storm":
-            return None
+            raise Unavailable("It is too stormy to put out to sea.")
         fish = min(
             max(0, supply("fish") - res["fish"].limit // 5) // 6,
             (7 + 2 * rank) if equipped else (2 + rank),
         )
         if not fish:
-            return None
+            raise Unavailable("I cannot expect a catch here.")
         raw["fish"] = outputs["fish"] = fish
     elif skill == "graze":
         herd = supply("herd")
         if herd < 2:
-            return None
+            raise Unavailable("There are too few animals to graze.")
         raw = {"pasture": 4, "water": 2}
         outputs = {"food": min(herd, 4 + 2 * rank) if equipped else 3, "wool": 1}
     elif skill == "chop":
@@ -503,7 +540,7 @@ def plan(
             max(0, supply("wood") - wood.limit // 6) // 3,
         )
         if amount < 2:
-            return None
+            raise Unavailable("I cannot expect enough timber.")
         raw["wood"] = amount
         outputs = {"wood": amount // 2, "fuel": amount - amount // 2}
     elif skill == "mine":
@@ -511,16 +548,16 @@ def plan(
     elif skill in recipes.METHODS:
         conversion = recipes.convert(skill, rank, equipped, inv)
         if not conversion:
-            return None
+            raise Unavailable("The materials for this batch are missing.")
         inputs, outputs, raw, detail = conversion
     elif skill == "gather":
         found = min(2 + int(rank >= 2), max(0, supply("wild") - 40) // 4)
         if not found:
-            return None
+            raise Unavailable("There is too little food to gather.")
         raw["wild"] = found
         outputs = {"food": found}
     if any(supply(k) < v for k, v in raw.items() if k != "water"):
-        return None
+        raise Unavailable("The expected natural supply is insufficient.")
     batch = Batch(
         worker=n,
         town=town,
@@ -546,7 +583,7 @@ def plan(
     if batch.implements:
         held = inv if batch.lender == account else inventory(w, batch.lender)
         if any(held.get(k, 0) < qty for k, qty in batch.supplies()[batch.lender].items()):
-            return None
+            raise Unavailable("I cannot obtain all the required implements.")
     return batch
 
 

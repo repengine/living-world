@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water
+from ..domain.deliberation import Alternative, Comparison
 from ..domain.impressions import Influence
 from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Batch, Field
@@ -14,22 +15,19 @@ from . import (
     agenda,
     ambitions,
     cargo,
-    carriage,
     drinking,
     geography,
-    itineraries,
     mandates,
     production,
     provision,
     sources,
-    timing,
     visits,
     water,
 )
 from .decisions import Ask, Question, decide, disabled, personal
 from .mandates import at_desk, authority, authorized, signer
 from .proposals import Submit
-from .shifts import offer
+from .work_options import Proposals
 
 HOURS = (6, 12, 17)
 
@@ -87,6 +85,12 @@ class Outlook:
         self.water -= b.raw.get("water", 0)
         if b.skill not in {"hearth", "bake"}:
             self.spring -= b.raw.get("water", 0)
+
+    def sufficient(self, b: Batch) -> bool:
+        needed = b.raw.get("water", 0)
+        return not needed or (
+            needed <= self.water and (b.skill in {"bake", "hearth"} or needed <= self.spring)
+        )
 
 
 def forecast(w: World, town: str) -> Outlook:
@@ -317,61 +321,31 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     from . import journeys
 
     calendar = agenda.Agenda(w, n)
-    r.conflicts = {}
+    if not at_service(w, n, "market"):
+        raise Invalid("Work offers can only be inspected at the market.")
     influences: dict[str, list[Influence]] = {}
     offered = alternatives(w, n, board, view, influences=influences)
-    evidence: set[int] = set()
-    scores: dict[str, tuple[int, str]] = {}
-    choices: dict[str, tuple[Batch, list[Stop]]] = {}
-    unavailable = []
+    proposals = Proposals()
     role = production.intention(p)
+    for job in board:
+        if job.skill not in offered:
+            proposals.options[job.skill] = Alternative(
+                reason=job.reason,
+                excluded="This work requires an appointment."
+                if not authorized(w, n, job.skill)
+                else "Outside the standing instruction.",
+            )
     for option, (value, explanation) in offered.items():
-        if option in {"rest", "lease"}:
-            scores[option] = (value, explanation)
-            continue
-        private = option.startswith("own ")
-        skill = option.removeprefix("own ")
-        account = n if private else p.town + " market"
-        b = production.plan(w, n, skill, account, anticipate=True, evidence=evidence)
-        if not b or (private and skill in production.EMPLOYED) or (not private and not offer(w, b)):
-            unavailable.append(option)
-            continue
-        steps: list[Stop] = []
-        here = geography.at_workplace(w, b)
-        if here:
-            needed = b.raw.get("water", 0)
-            if needed and (
-                needed > view.water or skill not in {"bake", "hearth"} and needed > view.spring
-            ):
-                unavailable.append(option)
-                continue
-        try:
-            if here:
-                proposed = [timing.labor("site:" + p.site, b.hours), itineraries.home(w, n)]
-            else:
-                steps = carriage.route(w, b, routine=True)
-                steps.append(itineraries.home(w, n))
-                proposed = steps
-            trip = itineraries.estimate(w, n, proposed, due=calendar.due)
-        except Invalid:
-            unavailable.append(option)
-            continue
-        evidence.update(trip.sources)
-        if trip.walking:
-            value -= trip.cost
-            explanation += f" with {trip.walking // 60} minutes of walking"
-        loss = calendar.displaced(trip)
-        if loss.forgone:
-            r.conflicts[option] = list(loss.forgone)
-            explanation += " at the risk of missing " + " and ".join(loss.forgone)
-            value -= loss.value
-        choices[option] = (b, steps)
-        scores[option] = (value, explanation)
+        proposals.assess(w, n, calendar, view.sufficient, option, value, explanation)
+    r.conflicts = proposals.conflicts
+    choices = proposals.shifts
+    scores = {k: (a.score, a.reason) for k, a in proposals.options.items() if a.score is not None}
     ranked = sorted(scores, key=lambda k: -scores[k][0])
     # Local deliberation is for a consequential conflict, never an automatic response to a shortage.
     crisis = p.arrears >= 15 and (p.hunger or p.coins < 3)
     situation = str((ranked, p.arrears // 10, min(3, p.hunger), p.coins < 3, p.town, role))
     preferred = ""
+    presented: list[str] = []
     if w.local and n != w.player and crisis and len(ranked) > 1 and r.deliberated != situation:
         # Preserve a way to refuse or live by one's own work even in a busy market.
         options = list(
@@ -385,6 +359,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
             options=[f"{k}. {scores[k][1]}" for k in options],
             seed=w.seed,
         )
+        presented = options
         preferred = options[decide(w, ask, q).choice - 1]
         r.deliberated = situation
         ranked.remove(preferred)
@@ -394,12 +369,19 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         r.blocked = "repairing equipment"
         return
     shift = None
-    steps = []
+    steps: list[Stop] = []
     if choice in choices:
         shift, steps = choices[choice]
     reason = scores[choice][1]
     author = shift.employer if shift else ""
     # Repeating a choice after a new review starts a separate opportunity.
+    reviewed = Comparison(
+        options=proposals.options,
+        choice=choice,
+        routine=role if role in scores else "",
+        presented=presented,
+        judgment="local" if preferred else "policy",
+    )
     r.source = w.emit(
         n,
         "work decision",
@@ -408,19 +390,20 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         audience=[],
         causes=[
             shift.authority if shift else 0,
-            *sorted(evidence),
             p.development.source,
         ],
         influences={k: influences[k] for k in ranked if k in influences},
         changes={k: scores[k][0] for k in ranked},
+        comparison=reviewed,
+        channel="inference",
     )
-    r.unavailable = unavailable
+    r.unavailable = [k for k, a in proposals.options.items() if a.excluded]
     r.eligible = ranked.copy()
     r.disposition = "chose" if len(ranked) > 1 else "no alternative"
     r.chosen_by = "local" if choice == preferred else "policy"
     r.day = w.day
     r.choice = choice
-    r.considered = ranked
+    r.considered = presented or ranked
     r.reason = reason
     r.authority = author
     r.blocked = ""
