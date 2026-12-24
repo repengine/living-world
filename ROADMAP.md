@@ -155,6 +155,8 @@ and generation of new regions in Phase 18.
 - [x] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [x] Use a visitor's own evidence of stock. Allow time to reach the relief table without wages. Keep an escort separate from release of food.
 - [x] Reconcile overlapping market exports against one local reserve through departure.
+- [x] Follow a paid shipment from a particular landing through notice, collection and carriage to usable stock.
+- [x] Let an occupied merchant revisit the books, carry local goods and recheck authority, demand and space when loading. Protect actual local use through the replacement delay.
 - [ ] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.

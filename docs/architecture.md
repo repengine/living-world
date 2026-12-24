@@ -406,3 +406,26 @@ A dispatch can use several routes at once. All orders in the visit
 compete for one local surplus. A signed road bid also limits the quantity
 the distant buyer will take. The same limits apply on resumption and
 departure. Pending cargo and the sight of a bid cannot feed a resident.
+
+
+### From an offer to usable supplies
+
+A duty to review trade survives a conflicting short task. The review
+checks the serving delegate and current mandate. Someone off site can
+seek the market first. Offers use its books, the last trading period's
+local withdrawals and posted limits. Sales have to leave a reserve for
+local use while waiting for another shipment. This policy assumes the
+recent rate continues. It cannot predict lost production or a new buyer.
+Town work away from the market reports inputs used on return. A change
+of custody alone is not consumption.
+
+The visit to the landing is a proposal. A carrier takes market property
+out of circulation at the counter. Loading binds actual accessible
+goods, payment and space for the departure day. Recheck the local
+reserve, buyer, office and route before departure. Empty carts and
+unsold goods still need returning. The buyer's landing is fixed at
+dispatch. A delivery elsewhere than the shop comes under local custody.
+Reports reach a witness or follow the post. Promised, shipped and
+uncollected quantities matter to the next order. Only goods at the
+shop can be sold there. An order for the player to trade authorizes
+the trip and handling described on the market notice.

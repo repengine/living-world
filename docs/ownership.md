@@ -150,3 +150,12 @@ route and occupancy checks. [Relief](../src/living_world/simulation/relief.py)
 owns the decision to seek the table and the later allocation.
 [Freight](../src/living_world/simulation/freight.py) owns the combined
 quantity a market can offer across different routes.
+
+[Commerce](../src/living_world/simulation/commerce.py) brings the
+merchant back to the books and proposes the loading trip. [Shipping](../src/living_world/simulation/shipping.py)
+binds and checks the consignment, its actual store and payment before
+release. [Arrivals](../src/living_world/simulation/arrivals.py) handles
+the subsequent crossing, spoilage, receipt and notice. [Transport](../src/living_world/simulation/transport.py)
+owns capacity and entrusted loads shared by jobs, sales and collection.
+[Accounts](../src/living_world/domain/accounts.py) records actual local
+issues. Freight uses that history to estimate future demand.

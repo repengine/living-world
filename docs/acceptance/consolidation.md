@@ -2287,3 +2287,52 @@ through arrival. 287 focused checks passed. Local accompaniment covers
 walking dependents. Carrying an infant, replacing a host, understanding
 the blockade and the failed harvest remain separate questions.
 Phase 4 and E4 remain open.
+
+
+### Two ends of a shipment · worlds 80–83
+
+Offline coast, seed 42. Scope includes the four-day charter, signed
+grain order, chair purchase, private order, collection and return.
+The old approach assumed the landing and counter coincided. In the
+district layout both merchants could lapse into an unfilled order
+before leaving the shop.
+
+- f3aaa1a. After a controlled purchase of 30 grain the shop and
+  landing moved apart. Receipt at the original port left no grain
+  to sell from that lot. After a delayed notice and sleep the delegate
+  chose to take a cart. A 33-minute round trip released 30 at the
+  counter. Reduced capacity, a change of office, interrupted handling
+  and a closure changed the result. The recorded trip replayed.
+  The preceding 163 and 148 focused checks passed.
+- 6e268e7. In districts at the first ordinary opening the Greyhaven
+  merchant chose the harbor and the other delegate reached a ford via
+  the market. The first carried two wool, bought 63 flour and seven
+  parts and returned. An earlier delivery reduced the flour order to
+  three. An intervening use reduced the sale to one. Revocation left
+  the goods with the carrier. A public and a signed purchase occupied
+  the same trip and hour with different purses. 184 focused checks
+  passed, including replay.
+- 3a9545b. Missing the opening while walking now defers inspection.
+  A new listing at the square led the traveler to the mill. Closing
+  that approach, replacing the merchant or cancelling the trip left
+  the order unfilled. 227 checks passed during development and 20
+  targeted checks passed after the correction for walking and the
+  player notice. The unchanged matched 33-day comparison still failed.
+  With flour available, initial parts were six. Open towns produced
+  54, imported seven and exported two. They used 39 and retained 26.
+  Isolated towns produced 59, used 43 and retained 22. The two totals
+  were equal. A signed order and higher final stock alone cannot
+  establish additional usable supply.
+- a40564a. The old export limit protected a fixed floor regardless of
+  intervening local demand. The estimate now protects local issues at
+  the observed rate through the next cycle and transit. It excludes
+  offers, holds, supplier sales and returned supplies. Two wool had
+  gone into local production. The same district merchant retained the
+  remaining ten and carried two boards instead, earning six on the
+  sale. The tests now check both the retained material and the new
+  cargo, including their different prices and a competing withdrawal.
+  Seven new expectations initially failed, including the worker's
+  approach to the market. The 40 freight and commerce checks then
+  passed. This is a conservative estimate. It can overstate future
+  use after an exceptional opening day. No behavior over other seasons,
+  general commercial planning or benefit under E4 is inferred.
