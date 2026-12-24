@@ -1,8 +1,10 @@
 """A traveler's proposal to obtain supplies before an agreed departure."""
 
+from ..domain.presence import at_service, present
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..domain.ties import Lodging
-from . import attendance, custody, journeys, needs, parties, passage
+from . import attendance, custody, itineraries, journeys, needs, parties, passage
+from .carriage import BORROW, RETURN, pickup_cart
 from .proposals import Submit
 
 
@@ -80,18 +82,67 @@ def depart(w: World, proposal: Task, invitation: Lodging | None = None, *, submi
         raise Invalid(why)
 
 
-def collections(w: World, *, submit: Submit) -> None:
+def seek_property(w: World, n: str, *, submit: Submit) -> None:
+    """A notice concerns a particular consignment. It does not put it on the shelf."""
+    p = w.people[n]
+    if (
+        n == w.player
+        or not present(w, n, p.town)
+        or n in w.tasks
+        or n in w.suspended
+        or n in w.journeys
+        or n in w.civic.imprisoned
+        or n in w.economy.loads
+    ):
+        return
+    for source, report in list(p.pickups.items()):
+        d = report.deposit
+        if d.town != p.town or custody.claimant(w, d) != n:
+            continue
+        if p.site == d.site and d not in w.society.deposits.values():
+            del p.pickups[source]
+            w.emit(
+                n,
+                "collection unavailable",
+                f"The reported {report.item} is no longer here.",
+                audience=[n],
+                causes=[report.evidence],
+            )
+            continue
+        duty = d.owner == d.town
+        collect = Task(actor=n, verb="collect", routine=True, agreement=d.source)
+        steps = [
+            Stop(destination="site:" + d.site, task=collect, seconds=attendance.HANDOFF),
+        ]
+        if duty and not (p.site == d.site and at_service(w, n, "market")):
+            if pickup_cart(w, n, source)[1]:
+                borrow = Task(actor=n, verb=BORROW, agreement=source, routine=True)
+                steps.insert(0, Stop(destination="market", task=borrow, seconds=attendance.HANDOFF))
+            steps.append(
+                Stop(destination="market", task=Task(actor=n, verb=RETURN), seconds=attendance.HANDOFF)
+            )
+        elif not duty and p.site != d.site:
+            steps.append(itineraries.home(w, n))
+        concern = p.traits.get("honesty" if duty else "diligence", 50)
+        value = 12 + concern // 5 + min(12, report.amount)
+        journeys.consider(
+            w,
+            n,
+            f"collect {report.item} at {d.site}",
+            steps,
+            value=value,
+            decision=report.evidence,
+            reason="I can see property waiting for me."
+            if d.site == p.site
+            else "I heard the consignment arrived.",
+            submit=submit,
+        )
+        return
 
-    for d in w.society.deposits.values():
-        n = d.owner if d.owner in w.people else w.economy.markets[d.town].delegate
-        if (
-            n
-            and n != w.player
-            and n not in w.tasks
-            and n not in w.suspended
-            and custody.accessible(w, n, d)
-        ):
-            try:
-                submit(w, Task(actor=n, verb="collect", routine=True))
-            except Invalid as exc:
-                w.emit(n, "collection unavailable", str(exc), causes=[d.source])
+
+def collections(w: World, *, submit: Submit) -> None:
+    for key in w.society.deposits:
+        custody.observe(w, key)
+    for n in w.living():
+        if w.people[n].pickups:
+            seek_property(w, n, submit=submit)

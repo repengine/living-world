@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from ..domain import Invalid
 from .calendar import H
-from .resources import JAR, PANTRY
+from .resources import JAR, PACK, PANTRY
 
 if TYPE_CHECKING:
     from .state import Task, World
@@ -263,6 +263,41 @@ def totals(w: World) -> dict[str, int]:
     return dict(stock)
 
 
+def matching_collection(w: World, task: Task) -> bool:
+    key = task.proof
+    depot = w.society.deposits.get(key)
+    if not depot or task.agreement != depot.source or depot.town != task.town:
+        return False
+    capacity = PACK
+    load = w.economy.loads.get(task.actor)
+    if task.cart:
+        if (
+            depot.owner != depot.town
+            or not load
+            or load.order
+            or load.manifest
+            or task.cart != load.cart
+            or load.authority != depot.source
+            or load.town != depot.town
+            or w.economy.markets[load.town].carts.get(task.cart) != load.capacity
+        ):
+            return False
+        capacity = load.capacity
+    elif depot.owner == depot.town and load:
+        return False
+    size = sum(q for k, q in task.holds.get(key, {}).items() if k != "coins")
+    return bool(
+        task.locks == [key]
+        and task.holds.keys() <= {key}
+        and (task.holds or task.pieces or task.equipment)
+        and size + len(task.pieces) + len(task.equipment) <= capacity
+        and len(set(task.pieces)) == len(task.pieces)
+        and len(set(task.equipment)) == len(task.equipment)
+        and all(k in w.workshop.pieces and w.workshop.pieces[k].holder == key for k in task.pieces)
+        and all(k in w.economy.assets and w.economy.assets[k].depot == key for k in task.equipment)
+    )
+
+
 def verify(w: World) -> None:
     e = w.economy
     if any(
@@ -349,22 +384,8 @@ def verify(w: World) -> None:
             )
         ):
             raise Invalid("Missing participant.")
-        if task.verb == "collect":
-            depot = w.society.deposits.get(task.proof)
-            if (
-                not depot
-                or task.agreement != depot.source
-                or task.locks != [task.proof]
-                or not task.holds.keys() <= {task.proof}
-                or not task.holds
-                and not task.pieces
-                or len(set(task.pieces)) != len(task.pieces)
-                or any(
-                    key not in w.workshop.pieces or w.workshop.pieces[key].holder != task.proof
-                    for key in task.pieces
-                )
-            ):
-                raise Invalid("Unmatched collection.")
+        if task.verb == "collect" and not matching_collection(w, task):
+            raise Invalid("Unmatched collection.")
         for owner, goods in task.holds.items():
             for item, qty in goods.items():
                 if qty < 1 or available(w, owner, item) < 0:
@@ -427,7 +448,14 @@ def verify(w: World) -> None:
     for store in (*e.stock.values(), *(p.inventory for p in w.people.values())):
         if any(x < 0 for x in store.values()):
             raise Invalid("Negative stores")
-    if any(x.units <= 0 or x.paid < 0 or x.due <= x.sent or not x.source for x in e.freight):
+    if any(
+        x.units <= 0
+        or x.paid < 0
+        or x.due <= x.sent
+        or not x.source
+        or x.site not in w.ways.get(x.destination, {})
+        for x in e.freight
+    ):
         raise Invalid("Invalid freight")
     expected = Counter(e.opening)
     expected.update(e.endowed)

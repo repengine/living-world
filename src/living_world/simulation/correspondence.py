@@ -7,7 +7,7 @@ import re
 from ..domain import Invalid, development
 from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
-from ..domain.presence import at_service, can_work, together
+from ..domain.presence import asleep, at_service, can_work, together, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
@@ -220,6 +220,10 @@ def deliver(w: World) -> None:
             else:
                 w.society.notices.remove(m)
             continue
+        if asleep(w, k) or walking(w, k):
+            free = w.tasks[k].due
+            m.due = min(free, m.expires) if m.expires else free
+            continue
         if (
             p.away
             or k in w.travel
@@ -269,8 +273,12 @@ def deliver(w: World) -> None:
             )
             _file(w, k, m.subject, event, "letter returned", m.text)
         elif m.kind == "consignment":
-            w.emit(k, "freight notice", m.text, channel="letter", causes=[m.source], urgent=True)
+            event = w.emit(
+                k, "freight notice", m.text, channel="letter", causes=[m.source], urgent=True
+            )
             p.expecting.pop(m.shipment, None)
+            if m.pickup:
+                p.pickups[m.shipment] = m.pickup.model_copy(update={"evidence": event})
         else:
             event = w.emit(
                 k,

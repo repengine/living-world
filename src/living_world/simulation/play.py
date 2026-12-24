@@ -330,7 +330,14 @@ def _market(w: World, n: str) -> list[str]:
 
 def _deliveries(w: World, n: str) -> list[str]:
     p = w.people[n]
-    return [*p.expecting.values(), *attendance.announced(w, n)]
+    reports = [
+        f"Reported at {q.deposit.site} in {q.deposit.town} for {q.deposit.owner} — "
+        + (f"{q.amount} {q.item}" if q.item != "property" else "property")
+        + ". Use ‘collect’ there."
+        for q in p.pickups.values()
+        if custody.claimant(w, q.deposit) == n
+    ]
+    return [*p.expecting.values(), *reports, *attendance.announced(w, n)]
 
 
 def instruction(t: Task) -> str:
@@ -520,6 +527,12 @@ def suggestions(w: World) -> list[str]:
             out.append("quit " + post.name)
     if custody.ready(w, n):
         out.append("collect")
+    from .carriage import pickup_cart
+
+    if pickup_cart(w, n)[1]:
+        out.append("take cart")
+    if n in w.economy.loads:
+        out.append("deliver load")
     out.extend("contest " + k for k in claims(w, n))
     for c in w.care_plans.values():
         if (
@@ -840,6 +853,10 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         if not interpret or not w.suggestion:
             raise Invalid("No proposed method is waiting.")
         return parse(w, w.suggestion, listener, ask, interpret=False)
+    if low == "take cart":
+        from .carriage import BORROW
+
+        return Task(actor=n, verb=BORROW)
     if low == "deliver load" or low == "return supplies":
         from .carriage import RETURN
 

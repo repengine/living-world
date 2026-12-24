@@ -2,9 +2,9 @@
 
 from ..domain.accounts import free_jar, inventory
 from ..domain.presence import at_service
-from ..domain.resources import PACK, Batch, Settlement
+from ..domain.resources import Batch, Settlement
 from ..domain.state import Invalid, Task, World
-from . import geography, production
+from . import geography, production, transport
 
 
 def volume(w: World, b: Batch) -> int:
@@ -19,19 +19,7 @@ def volume(w: World, b: Batch) -> int:
 
 
 def cart(w: World, b: Batch) -> str:
-
-    size = volume(w, b)
-    if size <= PACK:
-        return ""
-    used = {x.cart for x in w.economy.loads.values()}
-    options = [
-        (capacity, key)
-        for key, capacity in w.economy.markets[b.town].carts.items()
-        if capacity >= size and key not in used and key not in w.economy.occupied
-    ]
-    if not options:
-        raise Invalid("No transport with enough space is available.")
-    return min(options)[1]
+    return transport.cart(w, b.town, volume(w, b))
 
 
 def attached(w: World, b: Batch) -> bool:

@@ -23,7 +23,7 @@ from .making import Design, Workshop
 from .participation import MEAL_MINUTES, Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
 from .recovery import Recovery, Rest
 from .resources import Batch, Consignment, Economy, Parcel, Quote, Release, Settlement, WaterClaim
-from .ties import Identity, Society
+from .ties import Identity, Pickup, Society
 from .ways import Directions, Move, Party, Permission, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
@@ -191,6 +191,7 @@ class Person(Identity):
     readings: dict[str, str] = {}
     deliveries: dict[str, ExpectedDelivery] = {}
     expecting: dict[int, str] = {}
+    pickups: dict[int, Pickup] = {}
     last_book: dict[str, int] = {}
     voice: str = ""
     pastime: str = "walk"
@@ -772,7 +773,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 79
+    version: int = 80
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

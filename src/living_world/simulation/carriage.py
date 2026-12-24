@@ -9,15 +9,17 @@ from __future__ import annotations
 
 from typing import Literal
 
-from ..domain.accounts import close_store, free_jar, increase, inventory, open_store, room, transfer
+from ..domain.accounts import close_store, free_jar, increase, inventory, room, transfer
 from ..domain.presence import at_service
-from ..domain.resources import PACK, Batch, Load
+from ..domain.resources import Batch
 from ..domain.state import Invalid, Stop, Task, World
-from . import attendance, directions, geography, payroll, production, shifts, timing
+from . import attendance, directions, geography, payroll, production, shifts, timing, transport
 from .cargo import cart, volume
 
 ISSUE = "collect supplies"
 RETURN = "deliver load"
+BORROW = "take cart"
+HANDLING = {ISSUE, RETURN, BORROW}
 
 
 def issue(w: World, t: Task, *, starting: bool) -> None:
@@ -51,15 +53,48 @@ def issue(w: World, t: Task, *, starting: bool) -> None:
         or t.agreement != (b.authority or proposed.agreement)
     ):
         raise Invalid("The work authorization or materials changed.")
-    if t.cart and (
-        w.economy.markets[t.town].carts.get(t.cart, 0) < volume(w, b)
-        or any(load.cart == t.cart for load in w.economy.loads.values())
-    ):
-        raise Invalid("The agreed transport is unavailable.")
+    transport.check(w, t, volume(w, b))
+
+
+def pickup_cart(w: World, n: str, source: int = 0) -> tuple[int, str]:
+    town = w.people[n].town
+    if w.economy.markets[town].delegate != n or not at_service(w, n, "market") or n in w.economy.loads:
+        return 0, ""
+    for key, report in w.people[n].pickups.items():
+        d = report.deposit
+        if (
+            (not source or key == source)
+            and d.owner == town
+            and d.town == town
+            and d.site != w.people[n].site
+        ):
+            if cart_key := transport.cart(w, town, report.amount, partial=True):
+                return key, cart_key
+    return 0, ""
 
 
 def validate(w: World, t: Task, *, starting: bool = False) -> int:
-    if t.verb == ISSUE:
+    if t.verb == BORROW:
+        if starting:
+            t.agreement, t.cart = pickup_cart(w, t.actor, t.agreement)
+            t.locks = [t.cart]
+        report = w.people[t.actor].pickups.get(t.agreement)
+        if (
+            not report
+            or not t.cart
+            or t.locks != [t.cart]
+            or t.holds
+            or t.target
+            or t.item
+            or report.deposit.owner != t.town
+            or report.deposit.town != t.town
+            or w.economy.markets[t.town].delegate != t.actor
+        ):
+            raise Invalid(
+                "The serving merchant needs a collection notice and a free cart at the market."
+            )
+        transport.check(w, t, 1)
+    elif t.verb == ISSUE:
         issue(w, t, starting=starting)
     else:
         load = w.economy.loads.get(t.actor)
@@ -81,6 +116,15 @@ def deliver(w: World, t: Task) -> None:
 
     e = w.economy
     n = t.actor
+    if t.verb == BORROW:
+        event = w.emit(
+            n,
+            "cart issued",
+            f"{n} collected a cart at the market.",
+            causes=[w.people[n].pickups[t.agreement].evidence],
+        )
+        transport.entrust(w, t, {}, event, author=n, authority=t.agreement)
+        return
     if t.verb == ISSUE:
         b = t.docket
         assert b
@@ -94,22 +138,7 @@ def deliver(w: World, t: Task) -> None:
             causes=[t.agreement],
             audience=[n],
         )
-        capacity = e.markets[t.town].carts[t.cart] if t.cart else PACK
-        load = Load(
-            source=event,
-            order=b,
-            town=t.town,
-            capacity=capacity,
-            cart=t.cart,
-            author=t.proof,
-            authority=t.agreement,
-        )
-        e.loads[n] = load
-        open_store(w, load.account)
-        for owner, goods in t.holds.items():
-            for item, qty in goods.items():
-                transfer(w, owner, load.account, item, qty)
-        load.manifest = inventory(w, load.account).copy()
+        transport.entrust(w, t, t.holds, event, author=t.proof, authority=t.agreement, order=b)
         return
     load = e.loads[n]
     b = load.order

@@ -255,9 +255,25 @@ def check_kin(w: World) -> None:
             or key not in w.economy.stock
         ):
             raise Invalid("Unaccounted property")
+    for p in w.people.values():
+        for source, pickup in p.pickups.items():
+            if (
+                source != pickup.deposit.source
+                or not 0 < source < pickup.evidence <= w.serial
+                or pickup.deposit.site not in w.ways.get(pickup.deposit.town, {})
+                or pickup.deposit.owner not in {p.name, pickup.deposit.town}
+            ):
+                raise Invalid("Unattributed collection report.")
     for notice in w.society.notices:
         if (
-            notice.town not in w.towns
+            notice.pickup
+            and (
+                notice.kind != "consignment"
+                or notice.pickup.deposit.source != notice.shipment
+                or notice.pickup.evidence != notice.source
+                or notice.pickup.deposit.owner not in {notice.recipient, notice.town}
+            )
+            or notice.town not in w.towns
             or notice.posted > w.at
             or notice.posted >= notice.due
             or notice.subject not in w.people

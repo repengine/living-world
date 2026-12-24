@@ -211,6 +211,15 @@ class Deposit(Record):
     source: int
 
 
+class Pickup(Record):
+    """A person's report about goods awaiting collection. The parcel can since have moved."""
+
+    deposit: Deposit
+    item: str
+    amount: int = Field(gt=0)
+    evidence: int = Field(gt=0)
+
+
 class Estate(Record):
     event: int
     heir: str
@@ -231,6 +240,7 @@ class Notice(Record):
     expires: int = 0
     reply_to: int = 0
     shipment: int = 0
+    pickup: Pickup | None = None
     attempted: list[str] = []
     recipient: str
     source: int

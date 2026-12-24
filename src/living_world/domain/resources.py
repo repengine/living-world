@@ -231,6 +231,7 @@ class Consignment(Record):
 
 class Cargo(Record):
     destination: str
+    site: str
     sender: str
     buyer: str
     route: str

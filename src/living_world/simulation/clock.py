@@ -200,7 +200,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         if t.verb == "seek meals":
             dependents.request(w, t, submit=begin)
             return None
-        if t.verb in {carriage.ISSUE, carriage.RETURN}:
+        if t.verb in carriage.HANDLING:
             carriage.deliver(w, t)
             return None
         if t.verb in geography.CONSIGNMENTS:
