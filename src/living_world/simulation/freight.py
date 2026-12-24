@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain.accounts import cash, increase, inventory, transfer
 from ..domain.presence import at_service
+from ..domain.presence import present as on_site
 from ..domain.resources import Cargo, Consignment
 from ..domain.state import DAY, H, Invalid, Movement, Task, World
 
@@ -657,14 +658,7 @@ def offers(w: World, t: Task) -> list[Consignment]:
 def present(w: World, town: str, n: str) -> bool:
     p = w.people.get(n)
     return bool(
-        p
-        and p.alive
-        and not p.away
-        and p.age >= 18
-        and p.town == town
-        and n not in w.travel
-        and n not in w.civic.imprisoned
-        and p.health > 15
+        p and on_site(w, n, town) and p.age >= 18 and n not in w.civic.imprisoned and p.health > 15
     )
 
 

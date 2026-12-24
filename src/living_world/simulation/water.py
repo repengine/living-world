@@ -215,7 +215,7 @@ def water_view(w: World, n: str) -> str:
         )
     if label := inside(w, n):
         info.append(f"At {label} the household has {free_cistern(w, label)} of {PANTRY} available.")
-    if n not in w.travel and not p.away:
+    if at_service(w, n, "water"):
         for kind in ("well", "cistern"):
             works = e.projects.get(p.town + " " + kind)
             if works:

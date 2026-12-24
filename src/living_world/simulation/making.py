@@ -187,7 +187,9 @@ def sign(w: World, task: Task) -> None:
 
 def see(w: World, n: str) -> list[str]:
     p = w.people[n]
-    if n in w.travel or p.away:
+    from ..domain.presence import present
+
+    if not present(w, n, p.town):
         return []
     return [
         f"Someone traced “{m.text}” on the {m.surface}."

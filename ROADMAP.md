@@ -80,6 +80,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Exercise instruction from the pupil and teacher sides, including orders, taking control, withdrawal just before completion and a declined proposal.
 - [x] Prevent resumption against a broken tool, absent person or revoked field. Bind joint ingredients to each supplier and release holdings before distribution.
 - [x] Require purpose and permission before reserving a patient. Preserve actual intake choices and bind portions, stored drinks and access to a damaged home.
+- [x] Ground timed operations in their physical sources, sites and equipment. Prevent contact, observation and access at a walker’s nominal address.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.

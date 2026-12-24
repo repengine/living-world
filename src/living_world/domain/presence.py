@@ -8,6 +8,13 @@ if TYPE_CHECKING:
     from .state import World
 
 
+def walking(w: World, n: str) -> bool:
+    # The origin remains the fallback if the walk fails. It is not the
+    # walker's physical address while they are between places.
+    task = w.tasks.get(n)
+    return bool(task and task.verb == "move")
+
+
 def present(w: World, n: str, town: str, site: str = "") -> bool:
     """An absent resident cannot be reached through their nominal address."""
     p = w.people.get(n)
@@ -16,6 +23,7 @@ def present(w: World, n: str, town: str, site: str = "") -> bool:
         and p.alive
         and not p.away
         and n not in w.travel
+        and not walking(w, n)
         and p.town == town
         and (not site or site == p.site)
     )

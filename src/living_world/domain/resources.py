@@ -55,7 +55,10 @@ class Batch(Record):
 
 class Resource(Record):
     name: str
-    location: str
+    # A source occupies a particular site or shares a service address.
+    feature: str
+    location: str = ""
+    service: str = ""
     stock: int
     limit: int
     growth: int
@@ -73,6 +76,7 @@ class Territory(Record):
 
 
 class Field(Record):
+    site: str
     town: str
     owner: str
     strips: int
@@ -88,6 +92,7 @@ class Field(Record):
 
 
 class Asset(Record):
+    site: str = ""  # A carried tool has its holder's location.
     town: str
     owner: str
     tool: str

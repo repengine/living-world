@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from ..domain import DAY, Invalid, Record
+from .presence import present
 
 if TYPE_CHECKING:
     from .state import Event, World
@@ -209,12 +210,13 @@ def observed(w: World, n: str, event: int) -> bool:
     return any(x.event == event for x in [*p.memories, *p.milestones])
 
 
-def witness(w: World, n: str, town: str) -> bool:
-    p = w.people[n]
-    return p.town == town and p.alive and not p.away and n not in w.travel
+def witness(w: World, n: str, town: str, site: str = "") -> bool:
+    return present(w, n, town, site)
 
 
-def audience(w: World, actor: str, town: str, names: list[str] | None, public: bool) -> list[str]:
+def audience(
+    w: World, actor: str, town: str, names: list[str] | None, public: bool, site: str = ""
+) -> list[str]:
     explicit = set(names if names is not None else ([actor] if actor in w.people else []))
     if not explicit <= w.people.keys():
         raise Invalid("Missing source or witness")
@@ -223,7 +225,7 @@ def audience(w: World, actor: str, town: str, names: list[str] | None, public: b
     return sorted(
         n
         for n in explicit
-        if witness(w, n, town)
+        if witness(w, n, town, site)
         or (
             n == actor
             and w.people[n].town == town

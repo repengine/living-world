@@ -99,12 +99,21 @@ def can_work(w: World, n: str) -> bool:
     )
 
 
-def chart(town: str) -> Territory:
+def chart(town: str, site: str) -> Territory:
     """Perennial reserves have a capacity and a maximum recovery, ore does not regrow."""
     coast = town == TOWNS[0]
 
-    def pool(name: str, site: str, limit: int, growth: int) -> Resource:
-        return Resource(name=name, location=site, stock=limit, limit=limit, growth=growth)
+    def pool(name: str, feature: str, limit: int, growth: int) -> Resource:
+        service = "water" if name in {"water", "groundwater"} else ""
+        return Resource(
+            name=name,
+            feature=feature,
+            location=site if not service else "",
+            service=service,
+            stock=limit,
+            limit=limit,
+            growth=growth,
+        )
 
     return Territory(
         waterway="Tidewater" if coast else "Upper river",
@@ -897,11 +906,13 @@ def sources(w: World, b: Batch) -> bool:
 
 def workplace(w: World, b: Batch) -> bool:
     """Verify the bound method. A different tool or a different field would be a new job."""
+    from .geography import at_workplace
     from .staffing import authorized
 
     n, town = b.worker, b.town
     if (
-        not can_work(w, n)
+        not at_workplace(w, b)
+        or not can_work(w, n)
         or w.people[n].town != town
         or not authorized(w, n, b.skill)
         or b.skill == "fish"

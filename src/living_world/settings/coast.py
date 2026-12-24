@@ -42,6 +42,7 @@ def founding(seed: int = 42, both: bool = True) -> World:
                 "Wood",
             )
         }
+        w.ways[town]["Square"].directory = True
         w.ways[town]["Keep"] = Way(
             minutes=30,
             protected=True,

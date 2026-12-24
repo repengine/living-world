@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from ..domain.presence import together
+from ..domain.presence import present, together
 from ..domain.state import H, Invalid, Task, World
 from ..domain.ways import Permission, Way, crossing, expressive
 from ..mechanics import attempt
@@ -21,13 +21,15 @@ def inn(w: World, town: str) -> str:
 
 def describe(w: World, n: str) -> list[str]:
     p = w.people[n]
-    if n in w.travel or p.away:
+    if not present(w, n, p.town):
         return []
     notes = []
     for label, way in w.ways[p.town].items():
         if label == p.site or (way.origins and p.site not in way.origins):
             continue
         notes.append(f"{label} · {way.minutes} minutes. {way.description}".strip())
+        if way.closed_until > w.at:
+            notes.append(f"The route to {label} is closed.")
         if way.protected:
             notes.append(f"Request passage to {label} from the chair, {w.civic.leaders[p.town]}.")
     for g in w.permits:
@@ -224,11 +226,16 @@ def route(w: World, t: Task, *, starting: bool = False) -> Way:
     way = w.ways[p.town].get(t.item)
     if not way or (way.origins and p.site not in way.origins) or (t.origin and t.origin != p.site):
         raise Invalid("No such route from here.")
-    if n in w.civic.imprisoned or n in w.travel or p.away or not p.alive:
+    if way.closed_until > w.at:
+        raise Invalid("The route is closed.")
+    if n in w.civic.imprisoned or not present(w, n, p.town):
         raise Invalid("You cannot travel now.")
+    if not starting and t.limit != way.minutes:
+        raise Invalid("The time needed for that walk has changed.")
     grant = authorized(w, n, "enter", t.item) if way.protected else 0
     if starting:
         t.origin = p.site
+        t.limit = way.minutes
         t.agreement = grant
     elif t.agreement != grant:
         raise Invalid("The terms of access changed.")

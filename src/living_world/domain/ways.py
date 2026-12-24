@@ -14,6 +14,9 @@ from . import Invalid, Record
 class Way(Record):
     minutes: int = Field(default=15, ge=1, le=1440)
     origins: list[str] = []
+    directory: bool = False
+    listed: bool = True
+    closed_until: int = Field(default=0, ge=0)
     approach: str = ""
     protected: bool = False
     risk: int = Field(default=0, ge=0, le=4)

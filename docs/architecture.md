@@ -53,7 +53,11 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
 
 The [route inventory](execution.md) specifies the initial review and physical
 requirements. [Presence](../src/living_world/domain/presence.py) distinguishes
-site contact from town residence. Tasks reserve participants, materials, coins, tools and records.
+site contact from town residence. A person on foot is inaccessible at
+both ends of a walk. An actor's site scopes witnesses, even when the
+observer was named. [Geography](../src/living_world/simulation/geography.py)
+resolves sites from the service, field, source, owner or equipment specified
+by the method. Initial access, resumption and delivery use that boundary. Tasks reserve participants, materials, coins, tools and records.
 [Attendance](../src/living_world/simulation/attendance.py) implements
 [roles](../src/living_world/domain/participation.py) with different entry
 times on the same clock. [Handoffs](../src/living_world/simulation/handoffs.py)

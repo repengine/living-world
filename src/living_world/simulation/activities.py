@@ -333,6 +333,9 @@ def bind(w: World, t: Task) -> int:
             t.effort = t.batch.hours
         attendance.schedule(w, t, duration)
         _available(w, t, inviting=True)
+        from .geography import check
+
+        check(w, t)
         reserve(w, t)
         try:
             if t.verb == "employment":
@@ -585,6 +588,9 @@ def validate(w: World, t: Task) -> None:
     if t.obstacle:
         raise Invalid(t.obstacle)
     _available(w, t)
+    from .geography import check as check_access
+
+    check_access(w, t)
     from . import exchange, instruction, kin
     from .politics import procedure
 

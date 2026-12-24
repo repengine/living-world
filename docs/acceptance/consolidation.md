@@ -1170,3 +1170,20 @@ supplies the debt and choices. Review of the other recipients caught a
 duplicate consent test on water delivery and unconditional cancellation
 when a single recipient of a round died during the handoff. All eleven
 participation controls and the revised recovery control passed on seed 42.
+
+### Redistributed coast review at 6b36d32 · rules 29
+
+On the preceding rules, seed 42, one town, 24 hours, the ordinary
+coast recorded 29 collections and 26 work results. Placing water at Ford,
+the market at Market and the council, post, crossing and landing at Hall,
+Inn, Fields and Harbor yielded no walks and 30 thirst risks. Some sites
+required going via Market. In a separate direct attempt Kit finished four
+hours of private fishing from Square despite the resource being named
+Ford. Its location field was descriptive.
+
+The new controls require the worker and fixed equipment at the actual
+source and vary a field, carpenter's workplace and a route closure. Moving
+the source one second before delivery leaves four hours spent and no
+fish. A walker cannot see or be contacted at either end. Passed 314 related
+cases, then all eleven site and passage controls and strict typing.
+These establish physical exclusions. Discovery and transport remain open.

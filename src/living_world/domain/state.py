@@ -73,6 +73,7 @@ class Event(Record):
     actor: str
     actor_id: int = 0
     town: str
+    site: str = ""
     kind: str
     text: str
     audience: list[str]
@@ -408,7 +409,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 28
+    version: int = 29
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -525,6 +526,7 @@ class World(Record):
         causes: list[int] | None = None,
         changes: dict[str, int] | None = None,
         town: str = "",
+        site: str = "",
         public: bool = False,
         urgent: bool = False,
         until: int = 0,
@@ -538,7 +540,9 @@ class World(Record):
         counterparty: str = "",
     ) -> int:
         place = town or (self.people[actor].town if actor in self.people else "")
-        seen = knowledge.audience(self, actor, place, audience, public)
+        if not site and actor in self.people and self.people[actor].town == place:
+            site = self.people[actor].site
+        seen = knowledge.audience(self, actor, place, audience, public, site)
         sources = list(dict.fromkeys(i for i in [self.cause, *(causes or [])] if i))
         if any(i > self.serial or i < 1 for i in sources):
             raise Invalid("Missing source or witness")
@@ -551,6 +555,7 @@ class World(Record):
             kind=kind,
             text=text,
             town=place,
+            site=site,
             audience=seen,
             channel="notice" if public else channel,
             causes=sources,
@@ -601,6 +606,20 @@ class World(Record):
             )
             or any(
                 home.site not in self.ways.get(home.town, {}) for home in self.economy.homes.values()
+            )
+            or any(
+                parcel.site not in self.ways.get(parcel.town, {})
+                for parcel in self.economy.fields.values()
+            )
+            or any(
+                asset.site and asset.site not in self.ways.get(asset.town, {})
+                for asset in self.economy.assets.values()
+            )
+            or any(
+                (bool(pool.location) == bool(pool.service))
+                or (pool.location or self.services[town].get(pool.service)) not in self.ways[town]
+                for town, territory in self.economy.land.items()
+                for pool in territory.resources.values()
             )
             or any(
                 not set(way.origins) <= self.ways[town].keys()

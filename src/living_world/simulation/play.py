@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
-from ..domain.presence import at_home, at_service, together
+from ..domain.presence import at_home, at_service, together, walking
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     activities,
@@ -157,6 +157,9 @@ def scene(w: World) -> str:
         return "You are beyond the region." + due + " You can return early."
     if n in w.travel:
         return f"You're on the road to {w.destinations[n]}. You expect to arrive at {timestamp(w.travel[n])}."
+    if walking(w, n):
+        trip = w.tasks[n]
+        return f"You are on the way from {trip.origin} to {trip.item}. You expect to arrive at {timestamp(trip.due)}."
     line = (
         "The roofs run down to the harbor."
         if p.town == w.towns[0]

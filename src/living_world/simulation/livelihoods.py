@@ -9,7 +9,7 @@ from ..domain.accounts import consume, increase, spring_water, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Task, World
-from . import ambitions, freight, production, provision, water
+from . import ambitions, freight, geography, production, provision, water
 from .decisions import Ask, Question, decide, disabled, personal
 
 HOURS = (6, 12, 17)
@@ -422,7 +422,9 @@ def lease(w: World, t: Task) -> None:
     town = w.people[n].town
     key = f"{n} lease {w.day}"
     consume(w, town + " market", "wood", 3)
-    w.economy.fields[key] = Field(town=town, owner=n, strips=room)
+    w.economy.fields[key] = Field(
+        town=town, site=w.services[town].get("allotments", w.people[n].site), owner=n, strips=room
+    )
     w.people[n].labor -= 1
     w.emit(
         n,
@@ -489,7 +491,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
     if not authority(w, p.town):
         ambitions.preferences(p, w.day, results, role, p.town + " market")
         return results
-    if lease_room(w, n):
+    if at_service(w, n, "market") and lease_room(w, n):
         results["lease"] = (
             22 + t.get("independence", 50) // 3 + p.skills.get("till", 0) * 4,
             "secure land to work on",
@@ -549,7 +551,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
             r.blocked = "repairing equipment"
             return
         shift = production.plan(w, n, skill, account)
-        if not shift:
+        if not shift or not geography.at_workplace(w, shift):
+            shift = None
             continue
         needed = shift.raw.get("water", 0)
         if needed and (needed > view.water or skill not in {"bake", "hearth"} and needed > view.spring):
@@ -631,7 +634,11 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
                 # from someone who has declined or cannot reach the ingredients.
                 kind = "hearth" if view.water > 0 else "roast"
                 batch = production.plan(w, n, kind, town + " market")
-                if batch and batch.raw.get("water", 0) <= view.water:
+                if (
+                    batch
+                    and geography.at_workplace(w, batch)
+                    and batch.raw.get("water", 0) <= view.water
+                ):
                     view.accept(batch)
                     source = w.emit(
                         n,

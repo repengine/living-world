@@ -103,7 +103,7 @@ def initialize(w: World) -> None:
     }
     for town in w.towns:
         coast = town == TOWNS[0]
-        e.land[town] = chart(town)
+        e.land[town] = chart(town, w.services[town]["market"])
         e.markets[town] = Market(delegate="Mira" if coast else "Odo")
         from .livelihoods import founding_terms
 
@@ -137,7 +137,9 @@ def initialize(w: World) -> None:
         if specialty != "home":
             p.skills.setdefault(specialty, min(4, 1 + p.age // 14))
         if specialty == "till":
-            e.fields[n + " plot"] = Field(town=p.town, owner=n, strips=4 if p.town == TOWNS[0] else 5)
+            e.fields[n + " plot"] = Field(
+                town=p.town, site=p.site, owner=n, strips=4 if p.town == TOWNS[0] else 5
+            )
         p.inventory["food"] = 3 + len(n) % 5
         p.coins = 3 + int(p.age >= 18) * (8 + sum(map(ord, n)) % 13)
         settle(w, n, p.town, p.home)

@@ -284,3 +284,15 @@ cannot proceed, release the unspent claims. On a multi-person round a
 missed recipient leaves other handoffs intact. Payment for a purchase made
 on a recipient's behalf falls due on handover. This describes local
 collection. Delivery from a distant store requires distinct carriage.
+
+## Physical addresses
+
+A place in a territory has a name and an address on the path network.
+A water source can share a service address. A portable implement follows
+its holder. A fixed one has its own site. A production method can require
+a particular facility regardless of the worker's employer or trade.
+Where several addresses are required at once, material must first be
+brought together. The physical checks cannot acquire materials or arrange
+a trip. Town membership alone does not establish observation. An active
+walker sees neither endpoint. After a failed crossing the walker returns
+to the departure site.
