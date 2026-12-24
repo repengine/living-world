@@ -146,7 +146,9 @@ and generation of new regions in Phase 18.
 
 - [x] `4B.2` Allow disagreement over scarce household supplies. Resolve competing claims without double use or automatic consent.
 - [x] Reconcile the food and drink actually used during a crossing, including a reversal before intake and a departure near midnight.
-- [ ] Distinguish carrying a drink from serving it on the spot. Follow willing and unavailable helpers across different journeys.
+- [x] Distinguish carrying a drink from serving it on the spot. Follow willing and unavailable helpers across different journeys.
+- [x] Settle the day's actual care. Preserve the carrier in the previous day's record and leave unobserved days unreported after an absence.
+- [ ] Check what a distant volunteer knows about the source. Trace an appeal through a competing errand, independent intake and any outstanding promise.
 - [ ] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.

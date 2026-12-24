@@ -2148,3 +2148,33 @@ labor at each boundary. All 213 focused checks passed with one unrelated
 drought check deselected. This does not establish general support on
 the road, all affordable alternatives, the first missed meal or a
 season's effects. The full check at 12991a0 is pending. E4 stays open.
+
+### Water, help and the day of need · cc19c91, 5ae0584 and 1e5065e · worlds 69–71
+
+The offline full check at 12991a0 reported 1,154 passes and six failures.
+The lesson pair now waits for both people to be available and still requires
+two distinct lessons (b93e5da). In the isolated social history a request
+made on day 770 was incorrectly settled using day 776's intake. Access now
+checks the day for authorization, aid, the carer's update and settlement.
+The 865-day social check with reload passed. A two-day absence comparison
+also requires that the new gift is actually eaten and leaves the old
+report intact. The other failures concern arrears and other employment,
+the parts blockade and meals during a drought. They remain open.
+
+In the seed 42 district comparisons a child's guardian could be willing
+but short of time, prefer to keep supplies, choose to stay after pricing
+the return, be away, or complete the trip. A different parent or a
+younger household member could step in. The ordinary round used one
+hour of work and required a return and a minute with the recipient.
+Controls include a failed handoff, arrest, prior intake, a held drink at
+an empty source, direct and delayed player service, interruption and replay.
+An early drink used to lose its attribution at five. Now the current day's
+entries last until settlement and the closed record identifies the carrier.
+The newborn comparison checks the actual transfer as well as that record.
+
+All 260 focused checks passed with the longer drought comparison deselected.
+Strict typing and the ownership check passed. This is offline evidence.
+A nine-day trace of the drought also found a missed promise of water followed
+by refused food despite supplies at the market. Investigate that sequence,
+what each person could see and whether the promise was still needed before
+drawing conclusions about scarcity. Phase 4 and E4 remain open.

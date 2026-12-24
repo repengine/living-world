@@ -351,3 +351,19 @@ uses the diner's stores, accessible table share and any portions the helper
 offers, in that order. It checks both people, the agreed duration and the
 same serving after interruption. The player's standing authority to accept
 a meal does not authorize nursing or voluntary work for someone else.
+
+### Waiting for help and settling the day
+
+Choosing to bring water, drawing it, having it in a jar and serving it
+are distinct. The carrier considers their own competing commitments and
+either returns to a meeting or serves people at the source. Named
+recipients must have the final minute free. Someone who heard the offer
+can seek another helper at the expected time. A lost opportunity or refusal
+does not count as a drink. A direct order to carry supplies leaves them for
+later. Intake and the carrier enter the daily exposure record together.
+
+When the clock reaches midnight it completes due activities before closing
+the day. A later return cannot supply a missing result for a period of absence.
+The last report can remain visible to a carer after its authority expires.
+A separate issue remains for the evidence used in scheduling a scarce draw
+and for private requests which outlive the need that prompted them.

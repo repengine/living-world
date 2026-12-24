@@ -120,3 +120,11 @@ potential carer can participate and would offer the time. [Attendance](../src/li
 binds a patient for the whole service. [Access](../src/living_world/simulation/access.py)
 retains the observer's last meal report separately from the day's result.
 The same intake owners apply during a journey and when a carer helps.
+
+[Drinking](../src/living_world/simulation/drinking.py) organizes requests
+and possible trips. [Water](../src/living_world/simulation/water.py)
+validates and carries out a booked collection or service. Only
+[sources](../src/living_world/simulation/sources.py) accounts for
+a drink. Only a completed activity can spend the reserved measure.
+The ownership checks guard these calls and the two different effects.
+Access selects the relevant day for all statements about a care plan.
