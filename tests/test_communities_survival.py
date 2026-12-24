@@ -685,7 +685,7 @@ def test_delivering_a_filled_jar_is_a_handoff_not_a_second_trip(requested: bool)
     t = Task(actor=n, verb="answer" if requested else "carry", item="water", target=k)
     clock.begin(w, t)
     assert t.due == H + 60 and t.water and t.water.shared == 1 and not t.water.draw
-    assert not water.from_store(w, n)
+    assert not water.stored(w, n)
     clock.advance(w, t.due - 1)
     assert not w.economy.jar.get(k)
     remote = w.model_copy(deep=True)

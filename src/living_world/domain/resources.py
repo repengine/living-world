@@ -441,6 +441,7 @@ class WaterClaim(Record):
     """Water is measured separately from dry goods. Pending trips are still at the source."""
 
     draw: int
+    servings: dict[str, int] = {}
     shared: int = 0
     recipient: str = ""
     household: bool = False

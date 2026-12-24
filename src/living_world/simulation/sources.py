@@ -80,17 +80,35 @@ def reserve_drink(w: World, t: Task, *, starting: bool = False) -> None:
     t.proof = source
 
 
-def from_store(w: World, n: str) -> bool:
+def drink(w: World, t: Task, served: list[str]) -> None:
+    """One debit and one credit per drink, from a serving, a jar or a household store."""
+    t.require_completion(w)
     e = w.economy
-    source = stored(w, n)
-    if not source:
-        return False
-    if source == n:
-        e.jar[n] -= 1
+    n = t.actor
+    if not served or len(set(served)) != len(served) or any(e.drink_credit.get(k) for k in served):
+        raise Invalid("Each person needs one drink.")
+    if t.verb == "drink":
+        reserve_drink(w, t)
+        if served != [n]:
+            raise Invalid("That is a personal drink.")
+        if t.proof == n:
+            e.jar[n] -= 1
+        else:
+            e.cisterns[t.proof] -= 1
+    elif t.verb == "fetch" and t.water and t.proof in {"", "jar"} and set(served) <= t.clients.keys():
+        if t.water.shared:
+            if free_jar(w, n) < len(served):
+                raise Invalid("The jar is short.")
+            e.jar[n] -= len(served)
+        else:
+            collect(w, t.town, len(served))
     else:
-        e.cisterns[source] -= 1
-    e.consumed_water += 1
-    return True
+        raise Invalid("There is no drinking service.")
+    e.consumed_water += len(served)
+    for k in served:
+        e.drink_credit[k] = 1
+        e.water_limits.pop(k, None)
+        e.water_obstacles.pop(k, None)
 
 
 def claims(w: World, town: str) -> int:

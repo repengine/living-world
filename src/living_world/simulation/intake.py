@@ -61,14 +61,24 @@ def remedies(w: World, n: str) -> list[str]:
         if sources.stored(w, n):
             if left >= drinking:
                 advice.append("Use ‘drink’ now. Allow one minute.")
-        elif duration := _errand(w, n, "water", drinking):
+        elif visit := _errand(w, n, "water", 0):
             local = at_service(w, n, "water")
-            if not local or sources.permitted(w, n, n, False, 1, 0):
+            if not local or sources.available(w, p.town):
+                serve = "fetch water" if local else "travel for fetch water"
+                advice.append(
+                    f"Try ‘{serve}’ to drink there. Allow {(visit + 59) // 60} minutes if water is available."
+                )
+            duration = visit + drinking
+            if left >= duration and (not local or sources.permitted(w, n, n, False, 1, 0)):
                 request = "carry water" if local else "travel for carry water"
                 advice.append(
                     f"Try ‘{request}’ and then ‘drink’. Allow {(duration + 59) // 60} minutes if water is available."
                 )
-    if food and left >= eating:
+    if food and left >= eating and needs.assisted(w, n):
+        advice.append(
+            "You need someone to help with a meal. Allow fifteen minutes and authorize meals and water to accept help."
+        )
+    elif food and left >= eating:
         held = min(dining.available_meal(w, n), food)
         if held:
             advice.append(

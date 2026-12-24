@@ -9,12 +9,11 @@ from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Task, World
 from ..mechanics import attempt
-from . import attendance, households, itineraries, timing
+from . import attendance, households, itineraries, sources, timing
 from .needs import drink_value
 from .production import learn
 from .proposals import Submit
 from .sources import collect as collect
-from .sources import from_store as from_store
 from .sources import permitted, withdraw
 from .sources import priority as priority
 from .sources import stored as stored
@@ -130,7 +129,7 @@ def water_view(w: World, n: str) -> str:
     info = [f"Your jar holds {e.jar.get(n, 0)} of {JAR} drinks. Thirst {p.thirst}."]
     if n == w.player and not w.manages_needs(n) and not e.drink_credit.get(n):
         info.append(
-            "You choose when to drink. Use ‘drink’ with stored water, or authorize meals and water."
+            "You choose when to drink. Use ‘drink’ with stored water, ‘fetch water’ to drink at the source, or authorize meals and water."
         )
     if label := households.table(w, n):
         info.append(f"At {label} the household has {free_cistern(w, label)} of {PANTRY} available.")
@@ -260,11 +259,7 @@ def perform(w: World, t: Task) -> None:
     if units != 1 and verb != "carry":
         raise Invalid("Complete one operation at a time")
     if verb == "drink":
-        if item not in ("", "water") or e.drink_credit.get(n) or not from_store(w, n):
-            raise Invalid("Collect a drink first or wait for the next day")
-        e.drink_credit[n] = 1
-        e.water_limits.pop(n, None)
-        e.water_obstacles.pop(n, None)
+        sources.drink(w, t, [n])
         w.emit(n, "drink", f"{n} drank stored water.", changes={"drink": 1})
     elif verb == "conserve":
         if item not in ("", "water"):
@@ -330,39 +325,79 @@ def carrying(w: World, n: str, item: str, target: str, units: int) -> WaterClaim
     return WaterClaim(draw=units - shared, shared=shared, recipient=name, household=household)
 
 
+def requests_drink(w: World, t: Task, k: str) -> bool:
+    return (k == t.actor and not t.routine) or w.manages_needs(k)
+
+
+def _drinkers(w: World, t: Task, *, starting: bool) -> None:
+    if not t.routine:
+        if starting:
+            if t.clients or t.proof or t.target and t.target not in w.people:
+                raise Invalid("Choose whom to offer a drink.")
+            k = t.target or t.actor
+            t.clients = {k: w.people[k].claim_order}
+            if k != t.actor and free_jar(w, t.actor):
+                t.proof = "jar"
+            if w.economy.drink_credit.get(k):
+                raise Invalid("That person has had a drink.")
+        if t.clients.keys() != {t.target or t.actor} or t.item != "water":
+            raise Invalid("A single serving is for one person.")
+    if (
+        (t.routine and not t.cause)
+        or not 1 <= len(t.clients) <= JAR
+        or t.units != 1
+        or t.item not in {"", "water"}
+    ):
+        raise Invalid("No authorized water trip.")
+    if t.routine and starting and not w.manages_needs(t.actor):
+        raise Invalid("The carrier cannot collect here.")
+    if any(
+        t.clients.keys() & other.clients.keys() for other in w.tasks.values() if other.verb == "fetch"
+    ):
+        raise Invalid("Water is already on its way.")
+    if t.proof not in {"", "bring", "jar"} or any(k not in w.people for k in t.clients):
+        raise Invalid("The drinking round has no agreed method.")
+    if t.proof == "bring":
+        j = w.journeys.get(t.actor)
+        if (
+            not j
+            or len(j.stops) < 2
+            or not j.stops[1].task
+            or j.stops[1].task.proof != "jar"
+            or j.stops[1].task.clients != t.clients
+        ):
+            raise Invalid("Plan a return to the same drinkers.")
+
+
+def _service(w: World, t: Task, *, starting: bool) -> WaterClaim:
+    _drinkers(w, t, starting=starting)
+    if t.proof == "jar":
+        claim = WaterClaim(draw=0, shared=len(t.clients))
+        if free_jar(w, t.actor) < claim.shared:
+            raise Invalid("The carrier no longer has the water.")
+    else:
+        if not at_service(w, t.actor, "water") or not can_work(w, t.actor):
+            raise Invalid("The carrier cannot collect here.")
+        if t.proof == "bring":
+            if room(w, t.actor) < len(t.clients):
+                raise Invalid("There is not enough room to carry that drinking water.")
+        elif starting and any(
+            not requests_drink(w, t, k) or k != t.actor and not together(w, t.actor, k)
+            for k in t.clients
+        ):
+            raise Invalid("The drinkers must be here and expecting water.")
+        claim = WaterClaim(draw=len(t.clients), recipient=t.actor if t.proof == "bring" else "")
+        if available(w, t.town) < claim.draw:
+            raise Invalid("The local sources cannot fill that order.")
+    claim.servings = t.clients.copy()
+
+    return claim
+
+
 def trip(w: World, t: Task, *, starting: bool = False) -> int:
     """A collection trip costs an hour. Passing along a held drink costs the handoff alone."""
     if t.verb == "fetch":
-        if not t.cause or not 1 <= len(t.clients) <= JAR or not t.routine:
-            raise Invalid("No authorized water trip.")
-        if starting and not w.manages_needs(t.actor):
-            raise Invalid("The carrier cannot collect here.")
-        if any(
-            t.clients.keys() & other.clients.keys()
-            for other in w.tasks.values()
-            if other.verb == "fetch"
-        ):
-            raise Invalid("Water is already on its way.")
-        if t.proof not in {"", "bring", "jar"} or any(k not in w.people for k in t.clients):
-            raise Invalid("The drinking round has no agreed method.")
-        if t.proof == "jar":
-            claim = WaterClaim(draw=0, shared=len(t.clients))
-            if free_jar(w, t.actor) < claim.shared:
-                raise Invalid("The carrier no longer has the water.")
-        else:
-            if not at_service(w, t.actor, "water") or not can_work(w, t.actor):
-                raise Invalid("The carrier cannot collect here.")
-            if t.proof == "bring":
-                if room(w, t.actor) < len(t.clients):
-                    raise Invalid("There is not enough room to carry that drinking water.")
-            elif starting and any(
-                not w.manages_needs(k) or k != t.actor and not together(w, t.actor, k)
-                for k in t.clients
-            ):
-                raise Invalid("The drinkers must be here and expecting water.")
-            claim = WaterClaim(draw=len(t.clients), recipient=t.actor if t.proof == "bring" else "")
-            if available(w, t.town) < claim.draw:
-                raise Invalid("The local sources cannot fill that order.")
+        claim = _service(w, t, starting=starting)
     else:
         claim = carrying(w, t.actor, t.item, t.target, t.units)
         if t.collected and claim.draw:
@@ -371,13 +406,7 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
         if t.verb == "fetch":
             if t.proof != "bring":
                 for k in t.clients:
-                    t.receive(k, "provision", optional=True)
-                    if (
-                        k != t.actor
-                        and t.proof == "jar"
-                        and (not together(w, t.actor, k) or k in w.tasks or not w.manages_needs(k))
-                    ):
-                        t.roles[k].state = "missed"
+                    t.receive(k, "provision", optional=t.routine)
         elif not claim.household:
             t.receive(
                 claim.recipient,
@@ -667,6 +696,7 @@ def rounds(w: World, early: bool, *, submit: Submit) -> None:
 
 def fetch(w: World, t: Task) -> None:
     """Deliver a reserved round. A lost client cannot silently be replaced by someone else."""
+    t.require_completion(w)
     e, k = w.economy, t.actor
     drawing = t.proof != "jar"
     if drawing:
@@ -689,18 +719,18 @@ def fetch(w: World, t: Task) -> None:
     for n in sorted(t.clients, key=t.clients.__getitem__):
         if (
             (n != k and (n not in t.participants or not together(w, k, n)))
-            or not w.manages_needs(n)
+            or not requests_drink(w, t, n)
             or e.drink_credit.get(n)
         ):
-            e.water_limits[n] = "delivery declined or unavailable"
+            if not e.drink_credit.get(n):
+                role = t.roles.get(n)
+                e.water_limits[n] = (
+                    "drink declined" if role and role.declined else "delivery unavailable"
+                )
             continue
         served.append(n)
     if served:
-        if drawing:
-            collect(w, t.town, len(served))
-        else:
-            e.jar[k] -= len(served)
-        e.consumed_water += len(served)
+        sources.drink(w, t, served)
     source = w.emit(
         k,
         "collection" if drawing else "drinks delivered",
@@ -709,10 +739,7 @@ def fetch(w: World, t: Task) -> None:
         changes={"hours": -int(drawing), "water": len(served), "missed": len(t.clients) - len(served)},
     )
     for n in served:
-        e.drink_credit[n] = 1
         e.delivered_by[n] = k
-        e.water_limits.pop(n, None)
-        e.water_obstacles.pop(n, None)
         if k != n:
             e.aid_source[n] = w.emit(
                 k,

@@ -307,7 +307,11 @@ def verify_water(w: World) -> None:
             raise Invalid("Invalid water reservation.")
         if t.verb == "fetch":
             if (
-                c.draw + c.shared != len(t.clients)
+                c.servings != t.clients
+                or t.proof not in {"", "bring", "jar"}
+                or set(t.roles) != (set() if t.proof == "bring" else set(t.clients) - {t.actor})
+                or any(k not in w.people for k in t.clients)
+                or c.draw + c.shared != len(t.clients)
                 or bool(c.shared) != (t.proof == "jar")
                 or c.recipient != (t.actor if t.proof == "bring" else "")
                 or c.recipient
@@ -317,7 +321,9 @@ def verify_water(w: World) -> None:
                 raise Invalid("Invalid or duplicated drinking claim.")
             seen.update(t.clients)
         elif (
-            c.recipient not in (e.homes if c.household else w.people)
+            c.servings
+            or t.clients
+            or c.recipient not in (e.homes if c.household else w.people)
             or c.draw + c.shared != t.units
             or accounts.room(w, c.recipient, c.household) < 0
         ):

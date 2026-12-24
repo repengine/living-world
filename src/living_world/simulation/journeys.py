@@ -22,7 +22,17 @@ def destination(w: World, t: Task) -> Stop:
     seconds = timing.MINUTES.get(t.verb, 0) * 60
     if t.verb == "travel":
         seconds = passage.duration(w, t.actor)
-    elif t.verb in {"leave", "migrate", "redeem", "swap", "teach", "care", "carry", "supervise"}:
+    elif t.verb in {
+        "leave",
+        "migrate",
+        "redeem",
+        "swap",
+        "teach",
+        "care",
+        "carry",
+        "fetch",
+        "supervise",
+    }:
         return timing.labor(key, t.units if t.verb == "supervise" else 1, intent)
     elif t.verb in {"give", "aid", "repay", "fulfill"}:
         seconds = attendance.HANDOFF

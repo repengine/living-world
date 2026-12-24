@@ -57,6 +57,11 @@ def test_last_known_journey_cannot_see_a_distant_empty_spring_or_omit_the_minute
     late = thirsty(86)
     assert "travel for carry water" in on_time.stop_reason
     assert "travel for carry water" not in late.stop_reason and "eat 3" in late.stop_reason
+    assert "travel for fetch water" in late.stop_reason
+    play.step(late, Command(kind="action", text="travel for fetch water"), disabled)
+    assert (
+        late.at == DAY and late.economy.exposures["Kit"].drank == 1 and not late.economy.jar.get("Kit")
+    )
     twin = on_time.model_copy(deep=True)
     spring = twin.economy.land[twin.people["Kit"].town].resources["water"]
     production.withdraw(spring, spring.stock)

@@ -86,7 +86,7 @@ def venue(w: World, t: Task) -> str:
         return "home:" + w.people[t.actor].home
     if verb == "migrate":
         return "home:" + t.item if t.item else "rooms"
-    if verb == "carry" and not t.target:
+    if verb in {"carry", "fetch"} and not t.target and t.proof != "jar":
         return "water"
     if (
         verb in ADDRESSED

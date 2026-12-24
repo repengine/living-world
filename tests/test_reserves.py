@@ -179,14 +179,19 @@ def test_a_drink_is_reserved_at_its_source_and_never_taken_without_an_order(
     db.run("tea", Command(kind="order", text="in 1m, drink"))
     _, during = db.run("tea", Command(kind="wait", until=119))
     assert during.tasks[n].proof == (home if shared else n)
-    assert not water.from_store(during, n) and not during.economy.consumed_water
+    assert not water.stored(during, n) and not during.economy.consumed_water
     if shared:
-        assert not water.from_store(during, "Ewan")
+        assert not water.stored(during, "Ewan")
         with pytest.raises(Invalid):
             clock.begin(during, Task(actor="Ewan", verb="drink"))
     cancelled = during.model_copy(deep=True)
     activities.stop(cancelled, n)
-    assert water.from_store(cancelled, "Ewan" if shared else n)
+    diner = "Ewan" if shared else n
+    assert water.stored(cancelled, diner)
+    clock.begin(cancelled, Task(actor=diner, verb="drink"))
+    assert not cancelled.economy.consumed_water
+    clock.advance(cancelled, cancelled.at + 60)
+    assert cancelled.economy.consumed_water == cancelled.economy.drink_credit[diner] == 1
     cancelled.check()
     rev, after = Ledger(tmp_path).run("tea", Command(kind="wait", until=120))
     assert after.economy.consumed_water == after.economy.drink_credit[n] == 1

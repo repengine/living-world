@@ -18,8 +18,11 @@ class Attendance(Record):
     after: int = Field(default=0, ge=0)
     state: Literal["expected", "present", "missed"] = "present"
     optional: bool = False
+    declined: bool = False
 
     def valid_basis(self) -> bool:
+        if self.declined and (self.state != "missed" or not self.optional):
+            return False
         if self.role == "patient":
             return self.basis in {"provision", "care"}
         if self.role == "recipient":

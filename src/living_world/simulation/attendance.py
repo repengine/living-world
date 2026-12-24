@@ -70,10 +70,23 @@ def schedule(w: World, t: Task, seconds: int) -> None:
             r.state = "expected"
 
 
+def accept(w: World, t: Task, k: str, r: Attendance, *, inviting: bool) -> bool:
+    """A failed optional invitation cannot revoke another participant's place."""
+    try:
+        check(w, t, k, r, inviting=inviting)
+        return True
+    except Invalid as exc:
+        if not r.optional:
+            raise
+        r.state = "missed"
+        r.declined = isinstance(exc, Declined)
+        return False
+
+
 def available(w: World, t: Task, *, inviting: bool = False) -> None:
     for k, r in t.roles.items():
         if r.state == "present":
-            check(w, t, k, r, inviting=inviting)
+            accept(w, t, k, r, inviting=inviting)
 
 
 def handoff(site: str, offer: Task, *recipients: str) -> Stop:
@@ -185,14 +198,11 @@ def convene(w: World, t: Task) -> None:
     accepted = []
     for k, r in incoming:
         try:
-            check(w, t, k, r, inviting=True)
+            if accept(w, t, k, r, inviting=True):
+                accepted.append(r)
         except Invalid as exc:
-            if not r.optional:
-                stop(w, t.actor, reason=f"{t.verb} interrupted. {exc}")
-                return
-            r.state = "missed"
-        else:
-            accepted.append(r)
+            stop(w, t.actor, reason=f"{t.verb} interrupted. {exc}")
+            return
     for k in t.participants:
         account_time(w, w.tasks[k])
     account_time(w, t)

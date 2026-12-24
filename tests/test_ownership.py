@@ -352,6 +352,8 @@ def read(flag):
         ("politics", "perform"),
         ("economy", "perform"),
         ("social", "perform"),
+        ("water", "fetch"),
+        ("sources", "drink"),
         ("water", "perform"),
         ("water", "handover"),
         ("shifts", "accept"),

@@ -202,6 +202,10 @@ OWNERS = (
     ),
     Owner("deliver", "10C", DELIVERY, "simulation.clock.begin simulation.clock._execute"),
     Owner("residence", "4E", "simulation.residence.complete", DELIVERY),
+    Owner("water collection", "4C", "simulation.water.fetch", DELIVERY),
+    Owner(
+        "drinking", "4C", "simulation.sources.drink", "simulation.water.fetch simulation.water.perform"
+    ),
     Owner("meal", "4B", "simulation.dining.eat", "simulation.economy.perform"),
     Owner("meal pickup", "4B", "simulation.relief.pickup", DELIVERY),
     Owner("provisions", "4C", "simulation.procurement.supply", DELIVERY),
