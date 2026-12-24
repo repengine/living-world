@@ -158,6 +158,8 @@ and generation of new regions in Phase 18.
 - [x] Follow a paid shipment from a particular landing through notice, collection and carriage to usable stock.
 - [x] Let an occupied merchant revisit the books, carry local goods and recheck authority, demand and space when loading. Protect actual local use through the replacement delay.
 - [x] Separate a quiet trading period from an entire replacement interval when assessing repeated and intermittent issues for export.
+- [x] Recheck household shares after a pause when someone else is feeding the diner and a new claimant wakes.
+- [x] Distinguish a private need for another helper from an outstanding promise and the original transfer still due.
 - [ ] Recheck the 33-day blockade comparison under negotiated trade. Establish what changed before interpreting inventory or labor.
 - [x] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
 - [x] Keep the age of actual stock through booking, expiry, processing, carriage, interrupted work and delivery. Reconstruct bills across a customer branch.

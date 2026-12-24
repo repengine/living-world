@@ -586,3 +586,20 @@ dispatch or a missed return can prompt review. The requester cannot
 observe the remote failure of an errand. An expected delivery is a
 dated expectation held by a witness. Only a performed handoff reduces
 the original amount. A later meal is a separate event.
+
+
+### Resuming and reviewing an unmet request
+
+A task has one owner even when someone else is eating, receiving
+a parcel or attending a lesson. A paused task retains its remaining
+seconds but loses its reservation. Rejoining the table requires
+the same ingredients and a fresh claim on the household supply.
+
+The quantity a person asked for, the shortage they perceive now and
+the amount already supplied can differ. Before disclosing a request
+to another listener, the requester checks personal supply or the
+last care report and considers any volunteer still in reach. A missing
+volunteer and a missed handoff can prompt another approach. Seeing
+someone still there before their deadline gives no reason on its own
+to treat their promise as broken. Expiry records an unfulfilled request.
+Only actual intake establishes that a person ate or drank.

@@ -225,3 +225,11 @@ of another listener and the conditions for extending an existing
 appeal. Replies resolve the reference. Attendance records a heard
 return time. Appointments schedules reconsideration and assistance
 asks each new listener for their own response.
+
+
+[Task](../src/living_world/domain/state.py) identifies its own
+interruption and remaining interval. Timing quotes initial durations
+for fixed operations. Dining checks the recipient's share, including
+on a carer's resumption. Needs measures supplies in hand. Outreach
+decides whether another private request is justified. Appeals retains
+the terms until performance, lapse or expiry.

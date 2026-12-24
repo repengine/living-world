@@ -2651,3 +2651,30 @@ and the combined 234 tests passed. The cases include prior partial
 delivery, departure of a listener, suspension and revoked care.
 This is a private request under the same deadline. It establishes
 neither general rumor transmission nor a duty to answer.
+
+
+### Phase 4 — Separate review of interrupted meals and alternative help
+
+- 72cb648, world 103. Worktree CI had 1,402 passes and one
+  failure with 95.61% coverage in 1,395.94 seconds. The blockade comparison passed.
+  The timed personal appeal in [ordinary play](../../tests/test_communities_world.py)
+  no longer expired. Ewan had seven portions and still asked Iona for
+  two after Mira refused. If Mira volunteered, Ewan asked Iona
+  at 17:00 even though Mira had an hour left. Retain that test unchanged.
+- d94281f, world 104, offline seed 42. A separate review compared
+  meals resumed by a diner and a helper. Initially the latter reclaimed
+  two shared portions despite another person now being ready to eat.
+  The first test also assumed a paused diner retained an active claim.
+  Both routes now recheck when resuming. Pip woke at 01:00 and ate one
+  released portion. If Pip slept for two hours, Jon finished both
+  portions after the 600 remaining seconds. Checked restoration and
+  replay of the pause. 289 targeted cases passed on the correction.
+- 8b29361, world 105, same seed. Iona supplied two parts after a
+  refusal or departure. With parts on hand Ewan left his request
+  private. If Mira stayed and volunteered, delivery at 18:00 settled
+  the request. The first check had looked for a decision outside the
+  transient event window. Capture it at the review. The unchanged
+  appeal and 283 other checks passed. These are mechanical and
+  integrated controls with a prescribed initial request. Independent
+  discovery is covered separately in the first meal and volunteer
+  comparisons. More general contract terms belong to Phase 8.
