@@ -68,6 +68,10 @@ class Ambition(Record):
     def attempts(self) -> int:
         return len(self.attempt_sources)
 
+    def recent(self, day: int) -> bool:
+        """An abandoned pursuit stays off the agenda longer than a completed one."""
+        return day - self.end_day < (91 if self.stage == "abandoned" else 60)
+
     def outcome(self, stage: Stage) -> str:
         if self.interest == "solvency" and stage in {"fulfilled", "presumed"}:
             return "ambition assessed"

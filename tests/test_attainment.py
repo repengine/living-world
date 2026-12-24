@@ -4,6 +4,8 @@ import pytest
 from operations import complete_activity
 
 from living_world.domain import DAY, Invalid, accounts
+from living_world.domain.development import Development
+from living_world.domain.intentions import Ambition
 from living_world.domain.state import H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, ambitions, clock, decisions, exchange
@@ -153,3 +155,35 @@ def test_pledged_coins_still_belong_to_the_saver_until_the_transfer() -> None:
         assert state.people[n].coins == remaining
         assert state.people[n].development.aims["savings"].progress == remaining
         state.check()
+
+
+def test_repetition_keeps_first_latest_and_unresolved_outcomes_distinct() -> None:
+    d = Development()
+    for index in range(1, 24):
+        goal = Ambition(
+            interest="solvency",
+            subject="creditor",
+            wish="pay",
+            motive="owe money",
+            stage="presumed"
+            if index in {3, 4, 5}
+            else "abandoned"
+            if index in {6, 7, 8}
+            else "fulfilled",
+            end_day=index * 10,
+            end=index * 100,
+        )
+        d.retire(goal)
+    assert [a.end_day for a in d.former] == [10, 30, 40, 50, 60, 80, 180, 190, 200, 210, 220, 230]
+    d.retire(
+        Ambition(
+            interest="solvency",
+            subject="someone else",
+            wish="pay",
+            motive="owe money",
+            stage="fulfilled",
+            end_day=330,
+            end=3400,
+        )
+    )
+    assert [a.end_day for a in d.former] == [10, 30, 40, 50, 60, 80, 230, 330]

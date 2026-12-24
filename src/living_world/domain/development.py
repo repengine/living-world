@@ -38,6 +38,23 @@ class Development(Record):
     choice: str = ""
     local: str = ""
 
+    def retire(self, aim: Ambition) -> None:
+        """Keep formative and latest outcomes of each kind, plus still relevant details."""
+        self.former.append(aim)
+        first: dict[tuple[str, str, str], int] = {}
+        latest: dict[tuple[str, str, str], int] = {}
+        keep = set()
+        for a in self.former:
+            key = (a.interest, a.subject, a.outcome(a.stage))
+            first.setdefault(key, a.end)
+            latest[key] = a.end
+            # A charge can arrive late. Preserve the original assessment until corrected.
+            if a.recent(aim.end_day) or (a.stage == "presumed" and not a.correction):
+                keep.add(a.end)
+        keep.update(first.values())
+        keep.update(latest.values())
+        self.former = [a for a in self.former if a.end in keep]
+
     def openings_to_learn(self, skill: str, level: int, at: int) -> list[Discovery]:
         return [
             lead
@@ -115,7 +132,11 @@ class Development(Record):
                 or a.stage not in {"active", "deferred", "suspended"}
             ):
                 raise Invalid("An open ambition cannot claim fulfillment.")
+        earlier = 0
         for a in self.former:
+            if a.end <= earlier:
+                raise Invalid("The same decision cannot finish two intentions.")
+            earlier = a.end
             if (
                 a.stage not in {"fulfilled", "abandoned", "presumed"}
                 or not a.origin < a.end <= serial
@@ -266,7 +287,7 @@ def end(w: World, p: Person, a: Ambition, reason: str, *, proof: int = 0) -> Non
     a.record(stage, a.end, w.day, reason)
     if proof:
         interpret(w, p.name, a.end, "achievement", 1, "proud", a.wish, lasting=True)
-    d.former = [*d.former, a][-16:]
+    d.retire(a)
     del d.aims[a.interest]
     if d.priority == a.interest:
         d.priority = ""

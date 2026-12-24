@@ -150,7 +150,7 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
             and b.interest == a.interest
             and b.subject == a.subject
             and (
-                w.day - b.end_day < (91 if b.stage == "abandoned" else 60)
+                b.recent(w.day)
                 or b.stage == "fulfilled"
                 and b.interest == "independence"
                 and not p.arrears

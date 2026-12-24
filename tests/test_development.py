@@ -370,6 +370,11 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
     quiet = w.people["Giles"].development
     assert quiet.settled_since in range(8)
     quiet_since = quiet.settled_since
+    settled = {
+        n: p.development.settled_since
+        for n, p in w.people.items()
+        if p.development.settled_since in range(8)
+    }
     # Enroll the entire cohort before observing outcomes. The first skill
     # someone wanted to learn may already have been mastered by day 28.
     cohort = {
@@ -410,7 +415,37 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
     lessons = [e for e in history.values() if e.kind == "lesson" and e.counterparty == "Kit"]
     assert lessons and any(e.skill != "fish" for e in lessons)
     assert w.people["Kit"].work == "deckhand"
-    # This establishes continuity. A declined alternative needs separate evidence.
-    assert w.people["Giles"].development.settled_since == quiet_since
-    assert w.people["Giles"].practice
+    # Test sustained continuity across the whole initial cohort, and independently
+    # reconstruct every break from the choices rather than trusting a cached count.
+    uninterrupted = set()
+    for n, since in settled.items():
+        p = w.people[n]
+        reviews = [e for e in history.values() if e.actor == n and e.kind == "personal review"]
+        expected = -1
+        for e in reviews:
+            comparison = e.comparison
+            assert comparison and e.choice == comparison.choice and not e.audience
+            if comparison.urgent or comparison.choice != comparison.routine:
+                expected = -1
+            elif expected < 0:
+                expected = e.at // DAY
+        assert p.development.settled_since == expected
+        if expected == since and p.practice:
+            uninterrupted.add(n)
+    assert len(uninterrupted) >= 2
+    assert any(w.people[n].development.choice == ambitions.QUIET for n in uninterrupted)
+    # Giles later chose to learn again. Verify both the opportunity and the result.
+    giles = w.people["Giles"]
+    assert giles.practice and giles.development.settled_since > quiet_since
+    learned = [
+        a for a in giles.development.former if a.interest == "mastery" and a.started > 28 and a.proof
+    ]
+    assert learned
+    for pursuit in learned:
+        decision = history[pursuit.origin]
+        assert decision.comparison and decision.comparison.outcome == "chose an alternative"
+        proof = history[pursuit.proof]
+        assert proof.actor == giles.name and proof.skill == pursuit.subject and proof.kind == "learned"
+        assert proof.number in history[pursuit.end].causes
+        assert giles.development.settled_since > pursuit.end_day
     assert not any(e.audience for e in w.events if e.kind == "personal review")
