@@ -221,6 +221,10 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 ### Implementation
 
+- [x] Separate an encounter's actual parties from a wider audience. Verify a bystander's later memory and access to the record.
+- [x] Check visual and audible signals, privacy, sleep, a blocked approach, the hearing board and the archive against the observer's actual location.
+- [x] Separate witnessing a birth, death or inheritance from receiving a later notice. Link the right to file a competing claim to receipt of the terms.
+- [ ] Trace the carrier from a real address through changes of residence and unavailable approaches. Compare ordinary mail, an institutional notice and a request for accommodation.
 - [ ] `5A.2` Determine who can see, hear or receive a report using position, distance, channel, travel time and barriers.
 - [ ] `5A.3` Handle failed delivery, interception, forwarding and delayed arrival. Remove automatic witness status for absent account holders.
 - [ ] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.

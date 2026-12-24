@@ -233,3 +233,15 @@ for fixed operations. Dining checks the recipient's share, including
 on a carer's resumption. Needs measures supplies in hand. Outreach
 decides whether another private request is justified. Appeals retains
 the terms until performance, lapse or expiry.
+
+
+[Presence](../src/living_world/domain/presence.py) distinguishes
+occupancy and access from the ability to witness. [Perception](../src/living_world/domain/perception.py)
+owns the audience, participants and restricted observations at emission.
+The event projects the same observation to the journal, the player's
+recent history and personal memory. Only [current events](../src/living_world/domain/state.py)
+can supply new practice or direct performance credit. [Notices](../src/living_world/simulation/notices.py)
+owns the visibility of filings and office records. [Biography](../src/living_world/simulation/biography.py)
+applies family news after observation or delivery. Kin handles material
+succession and checks whether a claimant can act. A later notice does
+not settle a second estate.

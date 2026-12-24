@@ -620,3 +620,36 @@ A worker can react to finding no offer without ever having seen the order.
 The same distinction matters for a household preparing to receive goods
 or waiting for help. The next review concerns which facts were personally
 observable and which need a communication channel.
+
+
+### Who can know of an event
+
+An [observer](../src/living_world/domain/presence.py) must be awake and
+physically present. A sleeping resident still occupies a bed. The fact
+of missing food overnight can prompt a deferred review. The review must
+wait until the resident can see a directory and must leave enough time
+to reach the service.
+
+[Perception](../src/living_world/domain/perception.py) records the actual
+parties, the recipients of a full account and the people who received a
+limited sight or sound separately. A [line of sight or hearing](../settings/greyhaven/locations.json)
+need not follow a footpath. The speaker chooses volume for their own
+statement. Someone who hears words through an opaque partition cannot
+identify the voice by sight. Seeing a handoff gives no entitlement to
+its terms. A journal page, wait, watch and recollection use the version
+available at the time. Later movement cannot change whom the observer
+met or retrospectively reveal a private answer.
+
+[Public notices](../src/living_world/simulation/notices.py) have a
+location. A filing can be learned on a later visit. The office index
+can then identify a record, whose inspection still takes time and checks
+custody. Public standing orders lapse at the office where the terms are
+posted. A document carried by an individual requires access to the
+holder. A book held in an archive also requires access to its office.
+
+[Family news](../src/living_world/simulation/biography.py) uses the
+published occurrence to distinguish witnesses from relatives awaiting
+notice. Bereavement, recognition of a child and competing claims must
+use the recipient's own evidence. Passage of title can precede knowledge
+of the distribution. Personal knowledge of an estate is retained with
+the event that supplied the terms.

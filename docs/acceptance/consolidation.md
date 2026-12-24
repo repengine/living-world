@@ -2774,3 +2774,59 @@ provisioning outcomes rely on setting terms and existing businesses.
 Revisit independent occupations, enterprises, succession and governing
 authority in their own phases. No human play, real model evidence,
 demographic calibration or E4 confirmation is claimed.
+
+
+### Phase 5 — Witnesses, participation and access to news
+
+Separate source review from 8b29361. Offline seed 42, fresh compact
+and district worlds unless the linked comparison specifies a different
+seed. Examined private speech, actual handoffs, joint activities,
+journals, watches, records, household news and the information supplied
+to a decision. Carriers and later reconsideration remain open.
+
+- Before 9f90a26 the inferred recipient of Ewan's gift was Iona with
+  two observers, nobody with three, and Kit if Kit was the only observer
+  beside Ewan despite the transfer being to Iona. World 106 uses named
+  participants. [Actual assistance](../../tests/test_perception.py)
+  still involved Effie with or without Iona watching. Group memories
+  and [delegated relief](../../tests/test_relief.py) preserve the
+  parties separately from the person funding the handoff.
+- de10bdb, world 107. [Voice and sight](../../tests/test_reach.py)
+  use separate boundaries. At six metres an opaque divider can pass
+  speech without identity. At 24 metres a raised voice can carry where
+  normal conversation fails. Compared a private reply and a visible
+  transfer with no disclosure of its terms. The first quick browser
+  check could not address the volume control by its label. Linked the
+  label to the selector. Both shortened offline routes passed. The
+  HTTP tests reject an invalid volume and preserve the unsent words.
+- 635fd38, world 108. At rest Ewan could count 29 neighbors, inspect
+  changed household and market stores, learn a route and check the
+  spring. Applying the shared observation rule exposed a midnight
+  attempt to read signs while asleep. The first wake-up call crossed
+  the appointments ownership boundary. Kept the check intact and
+  used deferred review. [Alys](../../tests/test_awareness.py) went
+  short, woke at 02:00:30, read signs, chose to leave and obtained a
+  drink at 06:00. The sleeping comparison, resumption and rent
+  collection passed. 238 selected cases and 38 compliance checks
+  passed in the isolated work copy.
+- a6d5865, world 109. At the inn Jon knew of an unseen petition
+  and received office books. Water priority expiry reached all 30
+  local people. [The player route](../../tests/test_postings.py)
+  now learns of the petition on visiting the hall and needs a further
+  900 seconds to read the record. Corrected a case-sensitive index
+  mismatch on that route. An unlocated public entry from a distant
+  official first raised an exception. The history can retain it with
+  zero witnesses. Compared expiry after moving the service.
+- 205826f, world 110. [Family comparisons](../../tests/test_family_news.py)
+  showed that Ewan asleep or across the district knew of Iona's death
+  despite being absent from the event. The correction waits for a
+  notice. Compared a second parent at a birth and Kit with the heir
+  before and after learning the terms. A recorded glimpse stays
+  distinct from full evidence after a ledger reload.
+
+At 205826f, 169 combined checks passed in the worktree including
+HTTP, replay, ordinary commands, delivery, care, interruption,
+government and inheritance. Lint, strict typing and the TypeScript
+check passed. These establish the compared channels, with no claims
+about real local inference, full interpersonal interpretation or
+human play. The earlier Phase 4 CI run covers only the earlier rules.
