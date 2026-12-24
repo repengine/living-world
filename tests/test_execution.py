@@ -78,7 +78,7 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_p
     assert any(e.kind == "learned" and e.actor == "Kit" and e.skill == "repair" for e in events)
     sample = panel(db, "base", 200)
     for actor, case in [
-        ("Giles", "inspect the survey"),
+        ("Giles", "inspect the survey of pasture"),
         ("Ewan", "repay a creditor"),
         ("Alys", "try improving bake"),
     ]:

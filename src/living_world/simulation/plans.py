@@ -83,17 +83,14 @@ def alternatives(w: World, n: str) -> dict[str, int]:
             and not p.development.active("savings")
         ):
             res["buy a sample of " + material] = goal.priority - 5
-    if craft == "fish" and "lease" in w.civic.records:
-        holder = w.civic.custody["lease"]
-        if holder == n and p.age >= 55 and not w.civic.service.get("handover"):
-            res["invite a successor"] = 60 + p.age // 3
-        elif (
-            holder != n
-            and p.age >= 18
-            and p.skills.get("fish", 0) > 0
-            and ("crew" in p.goal or not holder)
-        ):
-            res["seek command of the boat"] = 55 + p.traits.get("ambition", 50) // 4
+    for key, grant in w.civic.concessions.items():
+        if grant.town != p.town or not p.skills.get(grant.skill, 0):
+            continue
+        holder = w.civic.custody[key]
+        if holder == n and p.age >= 55 and not grant.authority:
+            res["invite a successor for " + key] = 60 + p.age // 3
+        elif holder != n and p.age >= 18 and ("crew" in p.goal or not holder):
+            res["seek command under " + key] = 55 + p.traits.get("ambition", 50) // 4
     if needs["security"] and p.debts and p.coins > 5:
         res["repay a creditor"] = p.traits.get("honesty", 50) + p.coins // 3
     if p.arrears >= 15 and staffing.member(w, n, "guard"):
@@ -131,12 +128,16 @@ def alternatives(w: World, n: str) -> dict[str, int]:
     res.update(relief_options(w, n))
     if w.blocked.get("road", 0) > w.day and w.civic.leaders[p.town]:
         res["petition for road repairs"] = p.traits.get("diligence", 40)
-    if (
-        "restitution" in p.goal
-        and "old pasture" in w.economy.fields
-        and w.economy.fields["old pasture"].owner != n
-    ):
-        res["file the land claim" if "pasture" in p.known_docs else "inspect the survey"] = 70
+    for key, survey in w.civic.surveys.items():
+        if survey.settled or politics.successor(w, survey.prior) != n:
+            continue
+        if n != survey.prior and not p.estate_source:
+            continue
+        if key in p.readings:
+            if not any(o.person == n for o in w.civic.orders):
+                res["file a claim on " + key] = 70
+        else:
+            res["inspect the survey of " + key] = 70
     if p.age >= 55 and any(k not in p.losses for k in p.known_children) and not p.will:
         res["arrange an inheritance"] = 40 + p.age // 2
     if p.age >= 18 and not p.arrears:
@@ -248,8 +249,9 @@ def implement(w: World, n: str, choice: str) -> str:
         if (ambition := p.development.active("mastery")) and skill == ambition.subject:
             ambition.attempts += 1
             ambition.next_step = w.day + min(90, 7 * ambition.attempts)
-    elif choice in {"invite a successor", "seek command of the boat"}:
-        schedule("nominate", target=n if choice.startswith("seek") else "")
+    elif choice.startswith(("invite a successor for ", "seek command under ")):
+        key = choice.removeprefix("invite a successor for ").removeprefix("seek command under ")
+        schedule("nominate", key, target=n if choice.startswith("seek") else "")
     elif choice == "repay a creditor":
         debt = p.development.active("solvency")
         k = debt.subject if debt and debt.subject in p.debts else max(p.debts, key=p.debts.__getitem__)
@@ -262,10 +264,14 @@ def implement(w: World, n: str, choice: str) -> str:
         if not heirs:
             return "No child is close enough to hear my will."
         schedule("will", target=max(heirs, key=lambda k: p.reputation.get(k, 0)))
-    elif choice == "inspect the survey":
-        schedule("inspect", "pasture")
-    elif choice.startswith("petition") or choice == "file the land claim":
-        subject = "pasture" if choice == "file the land claim" else choice.split()[2]
+    elif choice.startswith("inspect the survey of "):
+        schedule("inspect", choice.removeprefix("inspect the survey of "))
+    elif choice.startswith(("petition ", "file a claim on ")):
+        subject = (
+            choice.removeprefix("file a claim on ")
+            if choice.startswith("file a claim on ")
+            else choice.split()[2]
+        )
         schedule("petition", subject, w.civic.leaders[p.town])
     elif choice == "support a common table":
         schedule("donate", units=3)
@@ -363,14 +369,12 @@ def review(w: World, n: str, ask: Ask) -> None:
         any(option.startswith(("try stealing", "report ", "propose delegate ")) for option in ranked)
         or abs(options[choice] - options[ranked[1]]) <= 6
         or (
-            choice
-            in {
-                "arrange an inheritance",
-                "file the land claim",
-                "seek civilian work",
-                "invite a successor",
-                "seek command of the boat",
-            }
+            (
+                choice in {"arrange an inheritance", "seek civilian work"}
+                or choice.startswith(
+                    ("file a claim on ", "invite a successor for ", "seek command under ")
+                )
+            )
             and not f.obstacle
         )
     )
@@ -446,7 +450,10 @@ def review(w: World, n: str, ask: Ask) -> None:
             if choice == "keep my present routine"
             else ("scheduled" if n in w.tasks else "acted")
         )
-        if choice in {"inspect the survey", "repay a creditor", "buy a board for the waterworks"}:
+        if choice.startswith("inspect the survey of ") or choice in {
+            "repay a creditor",
+            "buy a board for the waterworks",
+        }:
             f.next_review = w.day + 1
 
 
@@ -534,9 +541,9 @@ def evidence(w: World, n: str, choice: str) -> str:
                 len(p.debts),
             )
         )
-    if choice in {"file the land claim", "inspect the survey"}:
-        field = w.economy.fields["old pasture"]
-        return str((p.town, field.owner, p.readings.get("pasture"), w.civic.leaders[p.town]))
+    if choice.startswith(("file a claim on ", "inspect the survey of ")):
+        key = choice.removeprefix("file a claim on ").removeprefix("inspect the survey of ")
+        return str((p.town, p.site, p.readings.get(key), w.civic.leaders[p.town]))
     if choice.startswith("apply for "):
         role = staffing.name(w, p.town, choice.removeprefix("apply for "))
         return str(

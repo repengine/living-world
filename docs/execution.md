@@ -166,3 +166,11 @@ and exact offer must still hold when the appointment is delivered.
 A personal preference does not confer a post. A post does not perform
 a shift. Production checks membership while offering and carrying out
 the work. An occupation change through this path follows performance.
+
+The right to an earning supplement is distinct from performance. The
+first matching paid shift during a concession period can include its
+share. Payroll requotes the batch before acceptance, binds the earning
+period and honors the accepted terms. Payment or arrears requires a real
+work receipt. A title changes neither a person's occupation nor their
+level of experience. A survey ruling needs the current record, the
+original parties or their successors and a still-disputed parcel.

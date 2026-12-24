@@ -49,33 +49,6 @@ VERBS = {
 }
 
 
-def initialize(w: World) -> None:
-    c = w.civic
-    for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
-        c.leaders[town] = chair
-        from .livelihoods import founding_terms
-
-        founding_terms(w, town, chair, public=True)
-        c.mandate[town] = 65
-        c.rate[town] = 6
-        c.construction[town] = 0
-        c.toll[town] = 0
-    if "Giles" in w.people:
-        plot = w.economy.fields["Giles plot"]
-        if plot.strips >= 3:
-            plot.strips -= 2
-            w.economy.fields["old pasture"] = plot.model_copy(update={"strips": 2, "owner": "Hugh"})
-            c.records["pasture"] = (
-                "The survey took two strips of Giles's tenancy into the reeve's holding."
-            )
-            c.custody["pasture"] = "Hugh"
-    c.records["lease"] = "The Sea Lark is under Ewan's command. Its crew may nominate a successor."
-    c.custody["lease"] = "Ewan"
-    for debtor, lender in [("Ewan", "Mira"), ("Harri", "Odo")]:
-        if debtor in w.people:
-            w.people[debtor].debts[lender] = 15
-
-
 def local(w: World, town: str) -> list[str]:
     return [n for n in w.living() if w.people[n].town == town and n not in w.travel]
 
@@ -137,11 +110,11 @@ def succession(w: World, n: str, event: int) -> None:
     for key, k in c.custody.items():
         if k != n:
             continue
-        if key == "lease":
+        if title := c.concessions.get(key):
             c.custody[key] = ""
-            c.records[key] = "The Sea Lark has no commander. Its crew may nominate a successor."
-            c.service["handover"] = w.emit(
-                n, "vacancy", c.records[key], town=w.towns[0], public=True, causes=[event]
+            c.records[key] = f"The {title.name} has no commander. Its crew may nominate a successor."
+            title.authority = w.emit(
+                n, "vacancy", c.records[key], town=title.town, public=True, causes=[event]
             )
         else:
             c.custody[key] = w.society.estates.get(n, "")
@@ -215,28 +188,38 @@ def elect(w: World, town: str, source: int, post: str = "chair", volunteer: str 
     _handover(w, town, post, winner, vote)
 
 
-def nominate(w: World, n: str, candidate: str) -> None:
-    """Crew may propose a replacement. Sitting commanders must agree."""
-    c = w.civic
-    holder = c.custody["lease"]
+def successor(w: World, n: str) -> str:
+    """A recorded right passes through successive estates until extinguished."""
+    while n in w.people and not w.people[n].alive:
+        n = w.society.estates.get(n, "")
+    return n
+
+
+def nominate(w: World, n: str, candidate: str, subject: str = "") -> None:
     p = w.people[n]
-    if p.town != w.towns[0] or p.age < 18 or (n != holder and not p.skills.get("fish", 0)):
-        raise Invalid("The boat keeper or an experienced local fisher may nominate a successor.")
-    if any(o.subject == "lease" for o in c.orders):
+    c = w.civic
+    eligible_titles = [
+        key
+        for key, post in c.concessions.items()
+        if post.town == p.town
+        and (not subject or key == subject)
+        and (n == c.custody.get(key) or p.skills.get(post.skill, 0) > 0)
+    ]
+    if len(eligible_titles) != 1 or not freight.present(w, p.town, n):
+        raise Invalid("Identify a local concession you hold or work on.")
+    key = eligible_titles[0]
+    post = c.concessions[key]
+    holder = c.custody[key]
+    if any(o.subject == key for o in c.orders):
         raise Invalid("A nomination is already open.")
     others = [
-        k
-        for k in local(w, p.town)
-        if k != holder
-        and w.people[k].age >= 18
-        and w.people[k].skills.get("fish", 0) > 0
-        and k not in c.imprisoned
+        k for k in eligible(w, p.town) if k != holder and w.people[k].skills.get(post.skill, 0) > 0
     ]
     if not candidate and n == holder and others:
-        candidate = max(others, key=lambda k: w.people[k].skills["fish"] + p.reputation.get(k, 0))
+        candidate = max(others, key=lambda k: w.people[k].skills[post.skill] + p.reputation.get(k, 0))
     if candidate not in others:
-        raise Invalid("Name another experienced local fisher.")
-    petition(w, n, "lease", candidate)
+        raise Invalid("Name another experienced local worker.")
+    petition(w, n, key, candidate)
 
 
 FILINGS = {
@@ -399,24 +382,35 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
                 if focus := w.people[n].focus:
                     focus.next_review = w.day
         return
-    if subject == "pasture" and (
-        "pasture" not in c.records or w.economy.fields["old pasture"].town != town
+    survey = c.surveys.get(subject)
+    grant = c.concessions.get(subject)
+    if survey and (
+        survey.settled or subject not in c.records or w.economy.fields[survey.parcel].town != town
     ):
-        raise Invalid("There is no local survey on file.")
-    if subject not in {
-        "lease",
-        "pasture",
-        "relief",
-        "water",
-        "grain",
-        "road",
-        "election",
-        "levy",
-        "complaint",
-        "accounts",
-        "delegate",
-        "purchase",
-    }:
+        raise Invalid("There is no open local survey on file.")
+    if grant and (
+        town != grant.town
+        or target not in eligible(w, town)
+        or not w.people[target].skills.get(grant.skill, 0)
+    ):
+        raise Invalid("A local worker is required.")
+    if (
+        not survey
+        and not grant
+        and subject
+        not in {
+            "relief",
+            "water",
+            "grain",
+            "road",
+            "election",
+            "levy",
+            "complaint",
+            "accounts",
+            "delegate",
+            "purchase",
+        }
+    ):
         raise Invalid(
             "Name a claim about accounts, a delegate, purchase, pasture, relief, water, grain, a road, an election, a levy or a complaint."
         )
@@ -425,28 +419,31 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         raise Invalid("Propose a different eligible adult as market delegate.")
     if subject == "complaint" and target not in w.people:
         raise Invalid("Name the person to answer this complaint.")
-    if subject not in {"lease", "complaint", "delegate"}:
+    if not grant and subject not in {"complaint", "delegate"}:
         target = ""
     for o in c.orders:
         if (
             o.subject == subject
             and o.town == town
             and o.respondent == target
-            and subject not in {"relief", "lease", "pasture"}
+            and subject != "relief"
+            and not grant
+            and not survey
         ):
             testify(w, o, n, True)
             return
     if any(o.person == n for o in c.orders):
         raise Invalid("One hearing at a time per petitioner.")
-    incumbent = merchant if subject == "delegate" else chair
+    incumbent = c.custody[subject] if grant else merchant if subject == "delegate" else chair
     due = w.at + 2 * DAY
     text = {
-        "lease": f"nominates {target} to command the Sea Lark",
         "delegate": f"nominates {target} to replace {merchant or 'the absent merchant'} as delegate. A refusal leaves the current appointment unchanged",
         "election": "seeks a fresh election. A successful recall removes the chair even if the post remains vacant",
         "purchase": "asks the chair to buy grain from public funds",
         "accounts": "seeks disclosure of the public and market accounts",
     }.get(subject, "requests a hearing about " + subject)
+    if grant:
+        text = f"nominates {target} to command the {grant.name}"
     source = w.emit(
         n,
         "petition",
@@ -514,7 +511,9 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     support = [k for k in o.support if k in residents]
     opposition = [k for k in o.opposition if k in residents]
     backing = len(support) - len(opposition)
-    documented = subject in c.records and any(subject in w.people[k].known_docs for k in support)
+    documented = subject in c.records and any(
+        w.people[k].readings.get(subject) == c.records[subject] for k in support
+    )
     granted = backing >= 2 or documented and backing > 0
     consent = chair in attending and chair not in opposition and (chair != w.player or chair in support)
     incidents = sorted(
@@ -535,13 +534,21 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     )
     unfunded = False
     effect = "The petition fails."
-    if granted and subject == "pasture" and documented:
-        field = w.economy.fields["old pasture"]
-        if o.person == "Giles" or w.society.estates.get("Giles") == o.person:
+    if survey := c.surveys.get(subject):
+        field = w.economy.fields[survey.parcel]
+        if (
+            granted
+            and documented
+            and not survey.settled
+            and field.town == t
+            and successor(w, survey.prior) == o.person
+            and successor(w, survey.recorded) == field.owner
+        ):
             field.owner = o.person
+            survey.settled = vote
             effect = f"The disputed strips pass to {o.person}."
-    elif subject == "lease":
-        holder = c.custody["lease"]
+    elif grant := c.concessions.get(subject):
+        holder = c.custody[subject]
         candidate = o.respondent
         agreed = (
             not holder
@@ -549,7 +556,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
             or (
                 holder != w.player
                 and holder not in o.opposition
-                and holder in residents
+                and holder in attending
                 and w.people[holder].age >= 60
                 and w.people[holder].reputation.get(candidate, 0) >= 0
             )
@@ -557,18 +564,24 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
         willing = candidate in support or (
             candidate != w.player
             and candidate not in o.opposition
+            and candidate in attending
             and w.people[candidate].traits.get("risk", 50) >= 35
         )
-        if agreed and willing and backing > 0 and candidate in residents:
-            c.custody["lease"] = candidate
-            c.service["handover"] = o.source
-            c.records["lease"] = (
-                f"The Sea Lark is under {candidate}'s command. Its crew may nominate a successor."
+        if (
+            agreed
+            and willing
+            and backing > 0
+            and candidate in residents
+            and holder == o.incumbent
+            and grant.town == t
+            and w.people[candidate].skills.get(grant.skill, 0)
+        ):
+            c.custody[subject] = candidate
+            grant.authority = vote
+            c.records[subject] = (
+                f"The {grant.name} is under {candidate}'s command. Its crew may nominate a successor."
             )
-            effect = f"{candidate} takes command of the Sea Lark and the skipper's share."
-            w.people[candidate].work = "skipper"
-            if holder and w.people[holder].work == "skipper":
-                w.people[holder].work = "fisher"
+            effect = f"{candidate} takes command of the {grant.name} and can earn a share for completed work."
         else:
             effect = "The nomination lacks consent or support."
     elif granted and subject == "grain":
@@ -786,7 +799,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             raise Invalid("Choose reserve water or reserve abolish.")
         reserve(w, n, item == "water")
     elif verb == "nominate":
-        nominate(w, n, target)
+        nominate(w, n, target, item)
     elif verb == "inspect" and item in {"market books", "sales", "sales slips"}:
         from .exchange import books
 
@@ -800,7 +813,7 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
     elif verb in {"petition", "challenge"}:
         if verb == "challenge":
             item = "election"
-        if item == "lease":
+        if item in c.concessions:
             raise Invalid("Use a crew nomination for the lease.")
         petition(w, n, item, target)
         if verb == "challenge" and any(o.person == n and o.subject == "election" for o in c.orders):
@@ -993,21 +1006,6 @@ def daily(w: World, ask: Ask = disabled) -> None:
             public=True,
             changes={"coins": collected, "withheld": resisted},
         )
-        holder = c.custody.get("lease", "")
-        if (
-            holder in locals_
-            and t == w.towns[0]
-            and w.economy.cash[t + " market"] >= 20
-            and w.economy.task_log.get(holder, {}).get("fish")
-        ):
-            transfer(w, t + " market", holder, "coins", 2)
-            w.emit(
-                holder,
-                "share",
-                f"{holder} collects two coins for command of the Sea Lark.",
-                causes=[c.service.get("handover", 0)],
-                changes={"coins": 2},
-            )
         if c.mandate[t] < 25 and not any(o.town == t for o in c.orders):
             for k in eligible(w, t):
                 if (

@@ -101,11 +101,29 @@ def output(
         livelihoods.accept(w, batch)
     if not batch.payer or not batch.employer:
         return 0
+    grant = w.civic.concessions.get(batch.privilege)
+    if batch.privilege and (
+        not grant
+        or grant.town != town
+        or grant.skill != skill
+        or batch.period <= grant.last_period
+        or batch.premium != grant.share
+    ):
+        return 0
     hours = production.produce(
         w, n, skill, key, routine=routine, requested=requested, batch=batch, charged=charged
     )
     if not hours:
         return 0
+    if grant:
+        grant.last_period = batch.period
+        grant.performance = w.emit(
+            n,
+            "share",
+            f"{n} earned a share of {batch.premium} for {skill} under the {grant.name} concession.",
+            changes={"earned": batch.premium},
+            causes=[batch.entitlement, p.routine.outcome],
+        )
     payer, due = batch.payer, batch.wage
     paid = claim(w, payer, n, due)
     increase(e.wages, n, paid)
@@ -115,7 +133,8 @@ def output(
 
     establish(w, n, skill, p.routine.outcome)
     if (
-        not routine
+        grant
+        or not routine
         or n == w.player
         or paid < due
         or "savings" in p.development.aims
@@ -128,7 +147,7 @@ def output(
             "wage",
             f"{payer} paid {n} {paid} for {skill}.",
             changes={"earned": due, "coins": paid},
-            causes=[batch.authority, p.routine.outcome],
+            causes=[batch.authority, p.routine.outcome, grant.performance if grant else 0],
         )
         pay_experience(w, n, payer, receipt, paid, due)
     return hours

@@ -29,6 +29,10 @@ class Batch(Record):
     wage: int = 0
     employer: str = ""
     authority: int = 0
+    privilege: str = ""
+    premium: int = 0
+    period: int = -1
+    entitlement: int = 0
 
     def places(self) -> list[str]:
         return [k for k in (self.plot, self.station) if k]

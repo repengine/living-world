@@ -297,6 +297,23 @@ def check_economy(w: World) -> None:
     verify_water(w)
     e = w.economy
     c = w.civic
+    if any(
+        key not in c.records
+        or key not in c.custody
+        or grant.town not in w.towns
+        or not 0 <= grant.authority <= w.serial
+        or not 0 <= grant.performance <= w.serial
+        or (grant.last_period >= 0) != bool(grant.performance)
+        for key, grant in c.concessions.items()
+    ) or any(
+        key not in c.records
+        or survey.parcel not in e.fields
+        or survey.prior not in w.people
+        or survey.recorded not in w.people
+        or not 0 <= survey.settled <= w.serial
+        for key, survey in c.surveys.items()
+    ):
+        raise Invalid("Invalid title or service record")
     if (
         len({(r.town, r.name) for r in c.posts}) != len(c.posts)
         or len({(r.town, r.skill) for r in c.posts}) != len(c.posts)

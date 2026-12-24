@@ -198,6 +198,24 @@ class Expedition(Record):
     last_parley: int = -1
 
 
+class Survey(Record):
+    parcel: str
+    prior: str
+    recorded: str
+    settled: int = 0
+
+
+class Concession(Record):
+    town: str
+    name: str
+    skill: str
+    share: int = Field(ge=1)
+    period: int = Field(default=7, ge=1)
+    last_period: int = -1
+    performance: int = 0
+    authority: int = 0
+
+
 class Post(Record):
     """Standing terms for authorized work, including jobs with restricted access."""
 
@@ -225,6 +243,8 @@ class Application(Record):
 
 
 class Civic(Record):
+    surveys: dict[str, Survey] = {}
+    concessions: dict[str, Concession] = {}
     posts: list[Post] = []
     applications: dict[str, Application] = {}
     leaders: dict[str, str] = {}
@@ -352,7 +372,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 20
+    version: int = 21
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

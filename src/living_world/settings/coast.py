@@ -2,7 +2,7 @@
 
 from ..domain import ROOT, Rules
 from ..domain.development import Development
-from ..domain.state import DATA, TOWNS, Person, Post, World
+from ..domain.state import DATA, TOWNS, Concession, Person, Post, Survey, World
 from ..domain.traits import Aptitude, Traits
 from ..domain.ways import Way
 
@@ -90,12 +90,43 @@ def founding(seed: int = 42, both: bool = True) -> World:
     return w
 
 
+def authorities(w: World) -> None:
+    """The founding offices, rights, records and old debts belong to this setting."""
+    from ..simulation.livelihoods import founding_terms
+
+    c = w.civic
+    for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
+        c.leaders[town] = chair
+
+        founding_terms(w, town, chair, public=True)
+        c.mandate[town] = 65
+        c.rate[town] = 6
+        c.construction[town] = 0
+        c.toll[town] = 0
+    if "Giles" in w.people:
+        plot = w.economy.fields["Giles plot"]
+        if plot.strips >= 3:
+            plot.strips -= 2
+            w.economy.fields["old pasture"] = plot.model_copy(update={"strips": 2, "owner": "Hugh"})
+            c.records["pasture"] = (
+                "The survey took two strips of Giles's tenancy into the reeve's holding."
+            )
+            c.custody["pasture"] = "Hugh"
+            c.surveys["pasture"]=Survey(parcel="old pasture",prior="Giles",recorded="Hugh")
+    c.records["lease"] = "The Sea Lark is under Ewan's command. Its crew may nominate a successor."
+    c.custody["lease"] = "Ewan"
+    c.concessions["lease"]=Concession(town=w.towns[0],name="Sea Lark",skill="fish",share=2)
+    for debtor, lender in [("Ewan", "Mira"), ("Harri", "Odo")]:
+        if debtor in w.people:
+            w.people[debtor].debts[lender] = 15
+
+
 def opening(seed: int = 42, both: bool = True) -> World:
-    from ..simulation import economy, kin, politics
+    from ..simulation import economy, kin
 
     w = founding(seed, both)
     kin.initialize(w)
     economy.initialize(w)
-    politics.initialize(w)
+    authorities(w)
     w.check()
     return w

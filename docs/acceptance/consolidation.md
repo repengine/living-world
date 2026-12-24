@@ -946,3 +946,16 @@ The market control changes the skill, payer, minimum qualification,
 official and wage. It uses a player response and checks later restricted
 production. This covers the execution boundary. Broader personal discovery,
 election procedure and the downstream effects of service still need work.
+
+### Phase 3 — A title is a right to act
+
+From `27d51f5`, rules 21. Before correction one fishing shift could
+qualify its worker in every subsequent week. The founding survey could
+only restore a named founder or their immediate successor. 173 selected
+offline checks passed, including the seed 42 transfer from a fishing
+concession to cultivation on a different period, a falsified wage,
+interruption a second before completion, and a different survey with
+an unrelated claimant, a new owner and a stale reading. The alternate
+survey starts at a chosen filing. It tests the evidentiary rule, not
+the emergence of a new land dispute. Recheck the effects of official
+declarations and align measurement with the work actually performed.

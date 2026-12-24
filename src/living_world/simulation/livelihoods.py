@@ -101,6 +101,18 @@ def offer(w: World, b: Batch) -> bool:
     ):
         return False
     payer, wage = provision.wage(w, b.worker, b.skill)
+    b.privilege, b.premium, b.period, b.entitlement = "", 0, -1, 0
+    for key, grant in w.civic.concessions.items():
+        period = w.day // grant.period
+        if (
+            grant.town == b.town
+            and grant.skill == b.skill
+            and w.civic.custody.get(key) == b.worker
+            and period > grant.last_period
+        ):
+            b.privilege, b.premium, b.period, b.entitlement = key, grant.share, period, grant.authority
+            wage += grant.share
+            break
     willing = authority(w, b.town, payer == b.town)
     if not willing or willing.committed + wage > willing.limit:
         return False
@@ -109,6 +121,11 @@ def offer(w: World, b: Batch) -> bool:
 
 
 def accept(w: World, b: Batch) -> None:
+    # Requote before accepting a caller's proposed terms. A prepared batch
+    # cannot increase the wage, invent an employer or borrow another title.
+    quoted = b.model_copy()
+    if not offer(w, quoted) or quoted != b:
+        raise Invalid("The offered shift or compensation changed.")
     h = w.economy.hiring.get(b.payer)
     if (
         not h

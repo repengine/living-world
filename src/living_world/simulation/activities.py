@@ -621,6 +621,8 @@ def _terms(w: World, t: Task) -> int:
                 t.batch = None
                 t.obstacle = "No authorized paid shift is available."
                 return 60
+            if t.batch.privilege:
+                t.locks.append(f"share {t.batch.privilege} {t.batch.period}")
         return t.batch.hours * H
     if t.verb not in MINUTES:
         raise Invalid("No physical method has been agreed for this action.")

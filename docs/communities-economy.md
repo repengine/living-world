@@ -142,3 +142,7 @@ that wage. A player's `conserve` instruction toggles this choice until
 changed. Use `prospect well` on land you control or `build cistern` at home.
 Construction takes boards and several shifts. A well draws finite groundwater.
 A cistern needs rain. Worn works need a part and two hours to repair.
+
+A concession holder earns the share on the first matching paid shift
+in a period. The Sea Lark pays two extra coins on qualifying fishing
+work once per week. Look for the earned share and wage receipt.

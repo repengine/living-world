@@ -4,7 +4,7 @@ import pytest
 
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
-from living_world.settings.coast import founding, opening
+from living_world.settings.coast import authorities, founding, opening
 from living_world.simulation import clock, economy, freight, kin, play, politics
 from living_world.simulation.decisions import disabled
 
@@ -27,7 +27,7 @@ def test_trade_independent_of_gifts(independence: int) -> None:
     w.people["Mira"].traits["independence"] = independence
     kin.initialize(w)
     economy.initialize(w)
-    politics.initialize(w)
+    authorities(w)
     accounts.consume(w, S, "grain", w.economy.stock[S]["grain"] - 10)
     w.civic.imprisoned["Mira"] = DAY
     freight.orders(w, T)
