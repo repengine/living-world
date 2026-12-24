@@ -416,6 +416,7 @@ class Task(Record):
     journey: int = 0
     attending: str = ""
     passes: dict[str, int] = {}
+    materials: Literal["personal", "market"] = "personal"
     work_for: Literal["", "private", "paid", "voluntary"] = ""
     routine: bool = False
     town: str = ""
@@ -846,7 +847,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 124
+    version: int = 125
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

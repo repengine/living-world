@@ -8,7 +8,7 @@ from ..domain.perception import handoff
 from ..domain.presence import at_service, can_work, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
-from . import freight, payroll, prices
+from . import freight, payroll, prices, timing
 from .handoffs import give
 from .outcomes import lapse
 from .production import TASKS, plan, produce
@@ -145,7 +145,7 @@ def trade(w: World, t: Task) -> None:
     if not can_work(w, n):
         raise Invalid("No available trading time")
     spot(w, n, t.item, t.units, t.verb == "buy", order=t.quote)
-    w.people[n].labor -= 1
+    w.people[n].labor -= timing.TRADE_HOURS
 
 
 def books(w: World, n: str) -> None:

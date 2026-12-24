@@ -77,6 +77,17 @@ def test_a_different_contact_only_matters_if_someone_can_still_respond(
         assert review.number in receipt.causes and receipt.changes["parts"] == 1
     else:
         assert not receipts and any(e.kind == "unmet" and e.actor == n for e in end.events)
+    rev, worked = db.run("shop", Command(kind="advance", until=32 * H))
+    if rested:
+        [choice] = [e for e in worked.events if e.kind == "repair decision" and e.actor == n]
+        assert (
+            choice.choice == "personal"
+            and choice.changes["methods"] == 2
+            and not choice.changes["cost"]
+        )
+        assert not worked.people[n].inventory.get("parts") and worked.people[n].inventory["scrap"] == 1
+        [repair] = [e for e in worked.events if e.kind == "repair" and e.actor == n]
+        assert repair.resolution and repair.resolution.decision == choice.number
     assert db.replay("shop") == rev
 
 

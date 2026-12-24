@@ -273,7 +273,9 @@ def perform(w: World, t: Task) -> None:
         elif item == "clothes":
             shelter.clothe(w, n, t.target or n, t.batch, t.charged)
         else:
-            production.mend(w, n, item, n, batch=t.batch, charged=t.charged)
+            from . import toolcare
+
+            toolcare.complete(w, t)
     elif verb == "salvage":
         production.salvage(w, n, item, t.target, charged=t.charged)
     elif verb == "experiment":

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
-from ..domain.accounts import consume, increase, spring_water, transfer
+from ..domain.accounts import consume, increase, spring_water
 from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
@@ -244,29 +244,18 @@ def lease(w: World, t: Task) -> None:
     )
 
 
-def maintenance(w: World, n: str, t: Task) -> None:
-    if not t.batch or t.batch != production.workshop_plan(w, t):
-        raise Invalid("Equipment repair terms changed.")
-    production.mend(w, n, t.item, t.batch.account, batch=t.batch, charged=t.charged)
-    transfer(w, n, t.batch.account, "coins", t.limit)
-
-
 def arrange_repair(w: World, n: str, *, submit: Submit) -> bool:
+    """If the equipment is here, compare available supplies before spending anything."""
+    from . import toolcare
 
-    p = w.people[n]
     key = w.economy.tools.get(n, "")
     tool = w.economy.assets.get(key)
-    if not tool or not tool_here(w, n, tool) or tool.condition:
+    if not tool or tool.condition or not tool_here(w, n, tool):
         return False
-    t = Task(actor=n, verb="repair", item=key, routine=True)
-    try:
-        t.batch = production.workshop_plan(w, t, starting=True)
-        if t.limit > p.coins or (p.hunger and p.coins - t.limit < 3):
-            return False
-        submit(w, t)
-    except Invalid:
-        return False
-    return True
+    if job := toolcare.consider(w, n, key):
+        submit(w, job)
+        return True
+    return False
 
 
 def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[str, tuple[int, str]]:

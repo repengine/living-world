@@ -240,9 +240,6 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         if t.verb == "employment":
             exchange.finish(w, t)
             return None
-        if t.routine and t.verb == "repair":
-            livelihoods.maintenance(w, n, t)
-            return None
         if t.verb == "lease":
             livelihoods.lease(w, t)
             return None

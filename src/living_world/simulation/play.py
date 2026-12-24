@@ -940,6 +940,12 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
 
     if proposed_task := making.parse(w, low, listener):
         return proposed_task
+    if low.startswith("repair ") and low.endswith(" with market supplies"):
+        job = parse(w, low.removesuffix(" with market supplies"), listener, ask, interpret=False)
+        if not production.workshop(job) or job.verb != "repair":
+            raise Invalid("Identify the equipment to repair.")
+        job.materials = "market"
+        return job
     if low == "repair road":
         return Task(actor=n, verb="repair road")
     head, _, tail = low.partition(" ")

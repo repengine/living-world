@@ -93,6 +93,8 @@ def venue(w: World, t: Task) -> str:
     if verb in {"prospect", "build", "repair"} and t.item in {"well", "cistern"}:
         return "water"
     if verb == "repair":
+        if t.materials == "market":
+            return "market"
         if t.item == "roof":
             return "home:" + w.people[t.actor].home
         if t.item.endswith(" roof"):

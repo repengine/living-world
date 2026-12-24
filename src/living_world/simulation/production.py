@@ -15,7 +15,7 @@ from ..domain.accounts import (
     transfer,
     unclaimed,
 )
-from ..domain.presence import at_service, can_work, tool_here
+from ..domain.presence import can_work, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
@@ -281,84 +281,6 @@ def experiment(w: World, n: str, skill: str, *, charged: int = 0) -> None:
         learn(w, n, skill, "trial with " + material, 4, cause=source)
 
 
-def repair_plan(
-    w: World, n: str, name: str, stock: str, *, selected: str = "", charged: int = 0
-) -> Batch:
-    e = w.economy
-    p = w.people[n]
-    tool = e.assets.get(name)
-    if (
-        not tool
-        or name in e.occupied
-        or not tool_here(w, n, tool)
-        or tool.condition >= tool.original
-        or tool.owner != n
-    ):
-        raise Invalid("Select damaged equipment in your custody")
-    skill = p.skills.get("repair", 0) + int("repair" in e.methods.get(n, []))
-    parts = inventory(w, stock)
-    for material, qty, result in (
-        ("parts", 1, 3 + skill),
-        ("scrap", 2, 2 + skill),
-        ("wood", 2, 1 + skill // 2),
-    ):
-        if (not selected or selected == material) and parts.get(material, 0) >= qty:
-            quality = result
-            break
-    else:
-        raise Invalid("Missing parts, salvage or timber for improvisation")
-    hours = 1 + int(material != "parts") + int(skill == 0)
-    if p.labor + charged < hours:
-        raise Invalid("Insufficient time to work on this tool")
-    return Batch(
-        worker=n,
-        skill="repair",
-        account=stock,
-        town=p.town,
-        hours=hours,
-        rank=quality,
-        station=name,
-        equipment_source=tool.source,
-        improvised=material != "parts",
-        inputs={material: qty},
-        detail=material,
-    )
-
-
-def mend(
-    w: World, n: str, name: str, stock: str, *, batch: Batch | None = None, charged: int = 0
-) -> None:
-    current = repair_plan(w, n, name, stock, selected=batch.detail if batch else "", charged=charged)
-    if batch and batch != current:
-        raise Invalid("The equipment or repair requirements changed.")
-    material = current.detail
-    quality, hours, qty = current.rank, current.hours, current.inputs[material]
-    e = w.economy
-    p = w.people[n]
-    tool = e.assets[name]
-    consume(w, stock, material, qty)
-    prior = tool.condition
-    tool.maker = n
-    tool.quality = quality
-    tool.original = tool.condition = 4 + 4 * quality
-    p.labor -= hours - charged
-    if material == "parts":
-        make(w, stock, "scrap", 1)
-    tool.source = w.emit(
-        n,
-        "repair",
-        f"{n} restored {name} with {material} for {hours} hours.",
-        skill="repair",
-        causes=[tool.source],
-        changes={"hours": -hours, material: -qty, "condition": tool.condition - prior},
-    )
-    if material != "parts":
-        increase(e.markets[p.town].fallback, "repair with " + material, 1)
-    learn(
-        w, n, "repair", tool.tool + " with " + material, 1 + int(material != "parts"), cause=tool.source
-    )
-
-
 def salvage_pair(
     w: World, n: str, name: str, target: str, charged: int = 0
 ) -> tuple[Asset, Asset | None]:
@@ -432,22 +354,9 @@ def workshop_plan(w: World, t: Task, *, starting: bool = False) -> Batch:
     """Freeze a method, tool identity and sample. Better supplies cannot change a quote."""
     p = w.people[t.actor]
     if t.verb == "repair":
-        account = p.town + " market" if t.routine else t.actor
-        selected = t.batch.detail if t.batch else ""
-        b = repair_plan(w, t.actor, t.item, account, selected=selected, charged=t.charged)
-        if t.routine:
-            from . import freight
+        from . import toolcare
 
-            if not at_service(w, t.actor, "market") or not freight.active(w, p.town):
-                raise Invalid("The market cannot supply this repair.")
-            m = w.economy.markets[p.town]
-            if starting:
-                t.proof = m.delegate
-                t.limit = m.prices[b.detail] * b.inputs[b.detail]
-                t.holds = {t.actor: {"coins": t.limit}}
-            if m.delegate != t.proof or t.limit < 1:
-                raise Invalid("The supplier changed.")
-        return b
+        return toolcare.plan(w, t, starting=starting)
     b = Batch(
         worker=t.actor,
         skill=t.verb,

@@ -26,7 +26,7 @@ from . import (
     stays,
 )
 from .occupation import stop as stop
-from .timing import DECLARATIONS, MINUTES, POSTURES
+from .timing import DECLARATIONS, MINUTES, POSTURES, TRADE_HOURS
 
 
 def reserve(w: World, t: Task) -> None:
@@ -100,6 +100,8 @@ def resume(w: World, n: str) -> Task:
 
 
 def bind(w: World, t: Task) -> int:
+    if t.materials == "market" and (t.verb != "repair" or not production.workshop(t)):
+        raise Invalid("Choose supplies for a particular equipment repair.")
     if t.room and t.verb != "lodge":
         raise Invalid("Only an overnight stay can use a room offer.")
     if t.quotation and t.verb != "quote":
@@ -252,7 +254,7 @@ def _terms(w: World, t: Task) -> int:
         )
         exchange.check_limit(w, t)
         t.holds = t.quote.holds()
-        t.effort = 1
+        t.effort = TRADE_HOURS
     if t.verb in geography.CONSIGNMENTS:
         return shipping.bind(w, t)
     if t.verb in {"store", "retrieve"}:
