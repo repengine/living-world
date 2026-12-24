@@ -13,6 +13,7 @@ from living_world.simulation import (
     clock,
     livelihoods,
     meals,
+    needs,
     politics,
     procurement,
     provision,
@@ -426,7 +427,12 @@ def test_shortage_uses_the_recorded_requirement_and_prior_intake(
     accounts.transfer(w, "outside", "Luz", "coins", 3)
     accounts.consume(w, S, "food", w.economy.stock[S]["food"] - 3)
     w.economy.eaten["Luz"] = prior
-    monkeypatch.setattr(provision, "requirement", lambda w, n: 4)
+
+    def daily_requirement(world: World, person: str) -> int:
+        return 4
+
+    monkeypatch.setattr(needs, "requirement", daily_requirement)
+    assert needs.need(w, "Luz") == 4 - prior
     provision.nourish(w, "Luz")
     report = w.economy.exposures["Luz"]
     assert report.required == 4 and report.access and report.access.market
