@@ -333,5 +333,8 @@ def check_economy(w: World) -> None:
         raise Invalid("Missing roof")
     if any(n not in w.people or not 0 < src <= w.serial for n, src in e.last_experience.items()):
         raise Invalid("Missing learning source")
-    if any(x.source > w.serial for x in e.freight) or any(q < 0 for q in e.demand.values()):
+    if any(
+        not (0 < x.source <= w.serial and 0 <= x.sent <= w.at and x.sent < x.due and x.units > 0)
+        for x in e.freight
+    ) or any(q < 0 for q in e.demand.values()):
         raise Invalid("Invalid outside order")

@@ -7,7 +7,7 @@ from ..domain.accounts import available, increase, set_aside
 from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Resolution, Task, World
-from . import economy, production, provision, social
+from . import economy, freight, production, provision, social
 
 
 def _claims(t: Task) -> dict[str, dict[str, int]]:
@@ -248,12 +248,10 @@ MINUTES = {
     "sell": 60,
     "store": 60,
     "retrieve": 60,
-    "ship": 60,
     "explain": 15,
     "delay": 15,
     "resign": 60,
     "seek meals": 5,
-    "order": 60,
     "support": 2,
     "oppose": 2,
     "petition": 5,
@@ -288,7 +286,6 @@ MINUTES = {
     "threaten": 1,
     "raid": 1,
     "challenge": 5,
-    "purchase": 60,
     "fulfill": 1,
 }
 POSTURES = {
@@ -431,9 +428,8 @@ def _terms(w: World, t: Task) -> int:
         t.quote = exchange.quote(w, n, t.item, t.units, t.verb == "buy")
         t.holds = t.quote.holds()
         t.effort = 1
-    if t.verb == "ship":
-        t.holds = {n: {t.item: t.units}}
-        t.effort = 1
+    if t.verb in freight.OPERATIONS:
+        return freight.bind(w, t)
     if t.verb in {"store", "retrieve"}:
         t.proof = p.home
         pool = provision.pantry_account(w, n, t.verb, t.item, t.units)
@@ -625,6 +621,8 @@ def validate(w: World, t: Task) -> None:
         from .kin import patient
 
         patient(w, t)
+    if t.verb in freight.OPERATIONS:
+        freight.validate(w, t, remaining=t.due if w.suspended.get(t.actor) is t else 0)
     if t.verb == "employment":
         exchange.appointment(w, t)
     from . import procurement

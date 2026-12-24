@@ -85,6 +85,11 @@ def scenario(label: str) -> dict[str, object]:
         if label in {"early", "late", "cancel"} and day == (12 if label == "late" else 1):
             issue(Command(kind="action", text="reserve grain"))
         if label == "cancel" and day == 2:
+            # This arm cancels *future* orders after one actual shipment.
+            # Leave time for the current loading shift, including any warning.
+            if (job := w.tasks.get(merchant)) and job.verb == "dispatch":
+                while w.at < job.due:
+                    issue(Command(kind="wait", text="until finished", until=job.due))
             issue(Command(kind="action", text="reserve cancel"))
         while w.at < day * DAY and (not w.player or w.people[w.player].alive):
             start = w.at

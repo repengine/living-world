@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain.knowledge import recall
 from ..domain.presence import together
-from ..domain.state import Invalid, Person, Pursuit, Task, World
+from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import ambitions, freight, politics
 from .decisions import Ask, Question, comparison, decide
 from .production import TRIALS, trade
@@ -645,7 +645,12 @@ def market_review(w: World, ask: Ask) -> None:
         usable = shift.processable if shift and shift.day == w.day else 0
         unmet = market.unmet.get("food", 0)
         eta = min(
-            (x.due - w.day for x in e.freight if x.buyer == shop and x.item == "grain"), default=-1
+            (
+                (x.due - w.at + DAY - 1) // DAY
+                for x in e.freight
+                if x.buyer == shop and x.item == "grain"
+            ),
+            default=-1,
         )
         urgent = days <= lane.travel_days + 4  # Next dispatch, storm delay and one processing day.
         closed = freight.closed(w, "outside", "grain")

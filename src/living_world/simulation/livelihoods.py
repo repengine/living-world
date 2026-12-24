@@ -210,7 +210,7 @@ def regular(w: World, town: str, role: str, view: Outlook) -> bool:
         + sum(
             lot.units
             for lot in e.freight
-            if lot.item == "parts" and lot.buyer == town + " market" and lot.due <= w.day + 3
+            if lot.item == "parts" and lot.buyer == town + " market" and lot.due <= w.at + 3 * DAY
         )
         >= e.markets[town].needs["parts"]
         or role == "chop"

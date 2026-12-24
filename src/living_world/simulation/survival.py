@@ -161,7 +161,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
         limits.append("no process water")
     if any(w.blocked.get(k, 0) > w.day for k in ("outside", "road", "grain", "flour")):
         limits.append("route restricted")
-    if earliest > w.day:
+    if earliest > w.at:
         limits.append("cargo pending")
     return Stores(
         at=w.at,

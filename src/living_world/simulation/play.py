@@ -46,6 +46,8 @@ MATERIAL = {
     "retrieve",
     "hire",
     "ship",
+    "order",
+    "purchase",
     "ration",
     "eat",
     "teach",
@@ -234,12 +236,12 @@ def _market(w: World, n: str) -> list[str]:
         trade = (
             "‘reserve suspend’ pauses new trade."
             if state == "active"
-            else "‘reserve trade’ authorizes routine purchases and sales every four days."
+            else "‘reserve trade’ authorizes routine purchases and sales every four days, with one hour at the landing per 36 units."
         )
         order = (
             "‘reserve cancel’ stops new grain purchases."
             if until
-            else "‘reserve grain’ authorizes up to 30 daily purchases from the market purse."
+            else "‘reserve grain’ authorizes up to 30 daily purchases from the market purse. Leave one hour at the landing per 36 units."
         )
         notes.append("Use ‘read sales’ to review the last 32 individual sales slips here.")
         amount = w.economy.stock[town + " market"]["grain"]

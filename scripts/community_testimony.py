@@ -6,10 +6,10 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from living_world.domain.state import DAY
+from living_world.domain.state import DAY, Task
 from living_world.domain.ties import remember
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, decisions, freight, politics
+from living_world.simulation import appeals, clock, decisions, freight, politics
 from living_world.simulation.decisions import Question, Receipt, Reply
 
 CASES = {
@@ -45,7 +45,8 @@ def trial(case: str, actor: str, folder: Path) -> dict[str, object]:
         src = w.emit("Ada", "appointment", "A market vacancy was announced.", public=True)
         freight.handover(w, "Greyhaven", "Jon" if case == "office" else "", src)
     if case == "paid":
-        freight.private_order(w, actor, 1)
+        clock.begin(w, Task(actor=actor, verb="order", item="grain"))
+        clock.advance(w, w.tasks[actor].due)
     if case in {"refusal", "promise"}:
         appeals.open_request(w, "Alys", "water", 1, actor)
         appeals.act(w, actor, "refuse" if case == "refusal" else "volunteer", "", "Alys", 1)

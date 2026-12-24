@@ -1,0 +1,155 @@
+"""Money, cargo and carrier capacity are committed only by elapsed work."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Command, H, Invalid, Task
+from living_world.settings.coast import opening
+from living_world.simulation import activities, clock, freight
+
+T = "Greyhaven"
+S = T + " market"
+
+
+def test_competing_sellers_cannot_claim_the_same_eager_buyer_or_the_same_lane() -> None:
+    w = opening()
+    w.at = 8 * H
+    e = w.economy
+    e.land[T].capacity = 8
+    e.demand["boards"] = 6
+    for n in ["Bess", "Ruan"]:
+        accounts.endow(w, n, 0, {"boards": 6, "fish": 4})
+    before = accounts.totals(w)
+    cash = e.cash["outside"]
+    clock.begin(w, Task(actor="Ruan", verb="ship", target="outside", item="boards", units=6))
+    assert e.cash["outside"] == cash - 18 and e.demand["boards"] == 6 and not e.freight
+    assert freight.load(w, T + " outside") == 6 and accounts.totals(w) == before
+    for item, units, why in [("boards", 1, "buyer"), ("fish", 3, "room")]:
+        with pytest.raises(Invalid, match=why):
+            clock.begin(w, Task(actor="Bess", verb="ship", target="outside", item=item, units=units))
+    clock.advance(w, 9 * H - 1)
+    activities.stop(w, "Ruan", suspend=True)
+    assert not freight.load(w, T + " outside") and e.cash["outside"] == cash
+    clock.begin(w, Task(actor="Bess", verb="ship", target="outside", item="fish", units=4))
+    with pytest.raises(Invalid, match="room"):
+        activities.resume(w, "Ruan")
+    clock.advance(w, w.tasks["Bess"].due)
+    assert len(e.freight) == 1 and e.freight[0].item == "fish"
+    assert accounts.totals(w) == before
+    w.check()
+
+
+def test_separate_purses_still_compete_for_the_same_boat_and_arrival_is_exact() -> None:
+    w = opening()
+    e = w.economy
+    e.land[T].capacity = 12
+    accounts.consume(w, S, "grain", e.stock[S]["grain"] - 10)
+    freight.commission(w, "Mira", True)
+    w.at = 22 * H + 33
+    clock.begin(w, Task(actor="Jon", verb="order", item="grain", units=6))
+    freight.draw_grain(w, T)
+    assert freight.expected(w, T, "grain") == 6 and not e.freight
+    assert w.tasks["Jon"].holds["Jon"] == {"coins": 2}
+    assert w.tasks["Mira"].holds[S] == {"coins": 2}
+    assert w.tasks["Mira"].due == w.tasks["Jon"].due == w.at + H
+    clock.advance(w, w.tasks["Jon"].due)
+    assert e.markets[T].standing_loads == 1
+    (lot,) = [q for q in e.freight if q.buyer == "Jon"]
+    assert lot.due == w.at + 3 * DAY
+    clock.advance(w, lot.due - 1)
+    assert lot in e.freight
+    clock.advance(w, lot.due)
+    assert lot not in e.freight
+    delivered = [x for x in w.events if lot.source in x.causes and x.kind == "delivery"]
+    assert len(delivered) == 1 and delivered[0].at == lot.due
+    w.check()
+
+
+@pytest.mark.parametrize("interruption", ["mandate", "toll", "route", "site", "none"])
+def test_an_interrupted_freight_order_rechecks_the_actual_terms(interruption: str) -> None:
+    w = opening()
+    w.at = 8 * H
+    e = w.economy
+    shop = w.towns[1] + " market"
+    person = "Bess"
+    accounts.endow(w, person, 0, {"boards": 5})
+    funds = e.cash[shop]
+    before = w.people[person].inventory["boards"]
+    clock.begin(w, Task(actor=person, verb="ship", item="boards", units=5, target=w.towns[1]))
+    clock.advance(w, w.at + H - 1)
+    assert not e.freight and e.cash[shop] < funds
+    if interruption == "mandate":
+        freight.mandate(w, "Odo", False)
+    elif interruption == "toll":
+        w.civic.toll[T] = 3
+    elif interruption == "route":
+        clock.block(w, "road", 2)
+    elif interruption == "site":
+        w.services[T]["landing"] = "Yard"
+    clock.advance(w, w.at + 1)
+    assert w.people[person].labor == 7 and person not in w.tasks
+    assert bool(e.freight) == (interruption == "none")
+    if interruption != "none":
+        assert e.cash[shop] == funds and not freight.load(w, T + " road")
+        assert w.people[person].inventory["boards"] == before
+        assert any(x.kind == "blocked" and x.actor == person for x in w.events)
+    w.check()
+
+
+def test_cancelling_a_standing_order_invalidates_unfinished_loading() -> None:
+    w = opening()
+    w.at = 8 * H
+    e = w.economy
+    accounts.consume(w, S, "grain", e.stock[S]["grain"] - 430)
+    before = e.cash[S]
+    freight.commission(w, "Mira", True)
+    freight.draw_grain(w, T)
+    assert w.tasks["Mira"].effort == 2
+    clock.advance(w, 9 * H)
+    activities.stop(w, "Mira", suspend=True)
+    assert e.cash[S] == before and not e.freight
+    freight.commission(w, "Mira", False)
+    with pytest.raises(Invalid, match="ended"):
+        activities.resume(w, "Mira")
+    assert w.people["Mira"].labor == 7 and not e.markets[T].standing_loads
+    w.check()
+
+
+def test_loading_that_crosses_midnight_reserves_the_departure_day() -> None:
+    w = opening()
+    w.at = 23 * H + 10
+    w.economy.land[T].capacity = 5
+    clock.begin(w, Task(actor="Jon", verb="order", item="grain", units=5))
+    assert freight.load(w, T + " outside") == 0
+    assert freight.load(w, T + " outside", 1) == 5
+    with pytest.raises(Invalid, match="room"):
+        clock.begin(w, Task(actor="Vera", verb="order", item="grain"))
+    clock.advance(w, DAY + 10)
+    assert freight.load(w, T + " outside") == 5
+    assert any(q.buyer == "Jon" and q.sent == w.at for q in w.economy.freight)
+    w.check()
+
+
+def test_private_order_and_delayed_instruction_keep_exact_charges_on_reload(tmp_path: Path) -> None:
+    for delayed in [False, True]:
+        db = Ledger(tmp_path)
+        name = "delayed" if delayed else "direct"
+        w = opening()
+        w.player = "Jon"
+        db.start(name, w)
+        if delayed:
+            db.run(name, Command(kind="order", text="in 1 minute, order 6 grain"))
+            _, pending = db.run(name, Command(kind="wait", text="1h", until=H))
+            assert pending.tasks["Jon"].holds["outside"] == {"grain": 6}
+            db = Ledger(tmp_path)
+            _, z = db.run(name, Command(kind="wait", text="until finished", until=H + 60))
+        else:
+            _, z = db.run(name, Command(kind="action", text="order 6 grain"))
+        assert z.people["Jon"].labor == 7 and w.people["Jon"].coins - z.people["Jon"].coins == 2
+        event = next(x for x in db.history(name) if x.kind == "dispatch")
+        assert event.resolution and event.resolution.completed and event.resolution.elapsed == H
+        assert event.at == H + int(delayed) * 60 and len(z.economy.freight) == 1
+        assert db.replay(name) == (3 if delayed else 1)

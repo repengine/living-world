@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, increase, inventory, transfer
-from ..domain.resources import Cargo
-from ..domain.state import DAY, Invalid, Movement, World
+from ..domain.presence import at_service
+from ..domain.resources import Cargo, Consignment
+from ..domain.state import DAY, H, Invalid, Movement, Task, World
 
 BASE = {
     "food": 1,
@@ -61,42 +62,227 @@ def closed(w: World, route: str, item: str) -> bool:
     return max(w.blocked.get(item, 0), w.blocked.get(route, 0)) > w.day
 
 
-def load(w: World, route: str) -> int:
-    return w.economy.route_load.get(route, 0) if w.day == w.economy.route_day else 0
+OPERATIONS = {"order", "purchase", "ship", "dispatch"}
+ROAD_CAPACITY = 36
 
 
-def dispatch(
-    w: World,
-    agent: str,
-    seller: str,
-    buyer: str,
-    town: str,
-    item: str,
-    units: int,
-    price: int,
-    *,
-    order: int = 0,
-    payer: str = "",
-) -> bool:
+def load(w: World, route: str, day: int | None = None) -> int:
+    """Pending loads claim space on the day the carrier will actually leave."""
+    when = w.day if day is None else day
+    in_transit = w.economy.route_load.get(route, 0) if when == w.economy.route_day else 0
+    return in_transit + sum(
+        lot.units
+        for task in w.tasks.values()
+        if task.due // DAY == when
+        for lot in task.loads
+        if task.town + " " + lot.route == route
+    )
+
+
+def promised(w: World, buyer: str, item: str) -> int:
+    return sum(
+        lot.units
+        for t in w.tasks.values()
+        for lot in t.loads
+        if lot.buyer == buyer and lot.item == item
+    )
+
+
+def quote(
+    w: World, town: str, seller: str, buyer: str, item: str, units: int, price: int, payer: str = ""
+) -> Consignment:
+    m = (
+        w.economy.markets[buyer.removesuffix(" market")]
+        if buyer.endswith(" market") and seller != "outside"
+        else None
+    )
+    return Consignment(
+        seller=seller,
+        buyer=buyer,
+        payer=payer or buyer,
+        item=item,
+        units=units,
+        price=price,
+        tariff=0 if payer == town else w.civic.toll.get(town, 0),
+        recipient=m.delegate if m else "",
+        mandate=m.mandate_source if m else 0,
+        quote=m.quote_day if m else -1,
+    )
+
+
+def _holds(loads: list[Consignment]) -> dict[str, dict[str, int]]:
+    result: dict[str, dict[str, int]] = {}
+    for lot in loads:
+        increase(result.setdefault(lot.payer, {}), "coins", lot.price + lot.tariff)
+        increase(result.setdefault(lot.seller, {}), lot.item, lot.units)
+    return result
+
+
+def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining: int) -> None:
     e = w.economy
-    route = "outside" if "outside" in {seller, buyer} else "road"
+    town, n = t.town, t.actor
+    shop = town + " market"
+    if not present(w, town, n) or n in w.tasks or not at_service(w, n, "landing"):
+        raise Invalid("Visit the landing with time available for the consignment.")
+    if t.verb == "purchase":
+        if w.civic.leaders.get(town) != n or (n != w.player and not t.agreement):
+            raise Invalid("This purchase needs public authority and a serving chair.")
+    elif t.verb == "dispatch":
+        if e.markets[town].delegate != n:
+            raise Invalid("Only the serving merchant can act for the market.")
+        if t.agreement:
+            key = "grain " + town
+            if (
+                w.civic.service.get(key) != t.agreement
+                or w.signatures.get(key) != n
+                or w.day > w.civic.service.get("expiry " + key, -1)
+                or e.markets[town].last_loading == w.day
+                or e.markets[town].standing_loads >= 30
+            ):
+                raise Invalid("This grain mandate has ended.")
+        elif not active(w, town) or str(e.markets[town].mandate_source) != t.proof:
+            raise Invalid("The trading mandate has changed.")
+    if not loads or hours > w.people[n].labor + t.charged:
+        raise Invalid("Leave enough working time for the entire consignment.")
+    departure = (w.at + remaining) // DAY
+    lanes: dict[str, int] = {}
+    demand: dict[str, int] = {}
+    for q in loads:
+        if q.units <= 0 or q.item not in BASE or q.price <= 0 or q.buyer == q.seller:
+            raise Invalid("An authorized buyer must offer a price for an actual load.")
+        if q.tariff != (0 if q.payer == town else w.civic.toll.get(town, 0)):
+            raise Invalid("The crossing toll changed.")
+        if closed(w, q.route, q.item):
+            raise Invalid("The route is closed.")
+        lane = town + " " + q.route
+        increase(lanes, lane, q.units)
+        capacity = e.land[town].capacity if q.route == "outside" else ROAD_CAPACITY
+        if lanes[lane] + load(w, lane, departure) > capacity:
+            raise Invalid("No room on the route for this load.")
+        if q.buyer == "outside":
+            increase(demand, q.item, q.units)
+            if demand[q.item] + promised(w, q.buyer, q.item) > e.demand.get(q.item, 0):
+                raise Invalid("The outside buyer will not take that much.")
+        elif q.route == "road":
+            remote = q.buyer.removesuffix(" market")
+            m = e.markets[remote]
+            if (
+                not active(w, remote)
+                or q.recipient != m.delegate
+                or q.mandate != m.mandate_source
+                or q.quote != m.quote_day
+                or not 0 <= q.quote
+                or departure > m.quote_expiry
+            ):
+                raise Invalid("The other market has no current authorized buyer.")
+            ceiling = (
+                grain_target(w, remote)
+                if q.item == "grain"
+                else STAPLES.get(q.item, m.needs.get(q.item, 0) + ROAD_CAPACITY)
+            )
+            if q.units + expected(w, remote, q.item) + e.stock[q.buyer].get(q.item, 0) > ceiling:
+                raise Invalid("The market will not buy that much.")
+            if q.seller == shop and (
+                q.units > m.quoted_demand.get(q.item, 0)
+                or q.units > e.markets[town].quoted_surplus.get(q.item, 0)
+            ):
+                raise Invalid("There is no matching signed bid.")
+        elif q.buyer == shop and q.item == "grain" and (t.agreement or t.verb == "purchase"):
+            if q.units + expected(w, town, "grain") + e.stock[shop]["grain"] > grain_target(w, town):
+                raise Invalid("Part of the shortage has already been covered.")
+    for owner, goods in _holds(loads).items():
+        if any(
+            (cash(w, owner) if item == "coins" else inventory(w, owner).get(item, 0)) < amount
+            for item, amount in goods.items()
+        ):
+            raise Invalid("The consignment needs the available goods and the full payment.")
+
+
+def validate(w: World, t: Task, *, remaining: int = 0) -> None:
+    if not t.loads or t.holds != _holds(t.loads) or t.effort != handling(t.loads):
+        raise Invalid("The agreed cargo has changed.")
+    _check(w, t, t.loads, t.effort, remaining=remaining)
+
+
+def handling(loads: list[Consignment]) -> int:
+    return (sum(q.units for q in loads) + ROAD_CAPACITY - 1) // ROAD_CAPACITY
+
+
+def bind(w: World, t: Task) -> int:
+    town, n = t.town, t.actor
+    e = w.economy
+    shop = town + " market"
+    if t.verb == "ship":
+        if t.target == "outside":
+            buyer = t.target
+            bid = BIDS.get(t.item, 0)
+        elif t.target in w.towns and t.target != town:
+            buyer = t.target + " market"
+            bid = e.markets[t.target].bids.get(t.item, 0)
+        else:
+            raise Invalid("Select another market or outside")
+        t.loads = [quote(w, town, n, buyer, t.item, t.units, bid * t.units)]
+    elif t.verb == "order":
+        if t.item != "grain" or not 1 <= t.units <= ROAD_CAPACITY:
+            raise Invalid("Choose one private load of grain.")
+        t.loads = [quote(w, town, "outside", n, t.item, t.units, import_price(t.item, t.units))]
+    elif t.verb == "purchase" or t.verb == "dispatch" and t.agreement:
+        if t.item != "grain" or t.units != 1:
+            raise Invalid("Select one order for the missing grain.")
+        payer = town if t.verb == "purchase" else shop
+        amount = min(
+            grain_target(w, town) - e.stock[shop]["grain"] - expected(w, town, "grain"),
+            e.land[town].capacity - load(w, town + " outside"),
+            e.stock["outside"]["grain"],
+            3 * (cash(w, payer) - (0 if payer == town else w.civic.toll.get(town, 0))),
+            w.people[n].labor * ROAD_CAPACITY,
+        )
+        if amount <= 0:
+            raise Invalid("No unmet grain order can be filled with available funds and freight.")
+        t.loads = [
+            quote(w, town, "outside", shop, "grain", amount, import_price("grain", amount), payer)
+        ]
+    elif t.verb == "dispatch":
+        t.proof = str(e.markets[town].mandate_source)
+        t.loads = offers(w, t)
+    t.effort = handling(t.loads)
+    t.holds = _holds(t.loads)
+    validate(w, t, remaining=t.effort * H)
+    return t.effort * H
+
+
+def finish(w: World, t: Task) -> None:
+    if t.due != w.at or t.elapsed + w.at - t.started != t.effort * H:
+        raise Invalid("The cargo must be prepared before dispatch.")
+    validate(w, t)
+    if t.verb == "dispatch" and t.agreement:
+        market = w.economy.markets[t.town]
+        market.standing_loads += 1
+        market.last_loading = w.day
+    for q in t.loads:
+        if q.route == "road" and t.verb == "dispatch":
+            w.economy.markets[t.town].quoted_surplus[q.item] -= q.units
+            w.economy.markets[q.buyer.removesuffix(" market")].quoted_demand[q.item] -= q.units
+        _depart(w, t, q)
+    w.people[t.actor].labor -= t.effort - t.charged
+
+
+def _depart(w: World, t: Task, q: Consignment) -> None:
+    agent, town, order = t.actor, t.town, t.agreement
+    seller, buyer, payer, item, units, price, tariff = (
+        q.seller,
+        q.buyer,
+        q.payer,
+        q.item,
+        q.units,
+        q.price,
+        q.tariff,
+    )
+    e = w.economy
+    route = q.route
     lane = town + " " + route
     chart = e.land[town]
-    capacity = (chart.capacity if route == "outside" else 36) - load(w, lane)
-    tariff = 0 if payer == town else w.civic.toll.get(town, 0)
     sending = inventory(w, seller)
-    payer = payer or buyer
-    if (
-        seller == buyer
-        or item not in BASE
-        or closed(w, route, item)
-        or not 0 < units <= min(capacity, sending.get(item, 0))
-        or price <= 0
-        or cash(w, payer) < price + tariff
-        or buyer == "outside"
-        and e.demand.get(item, 0) < units
-    ):
-        return False
     if e.route_day != w.day:
         e.route_day = w.day
         e.route_load.clear()
@@ -142,7 +328,7 @@ def dispatch(
             and buyer == town + " market"
         ):
             w.people[viewer].expecting[source] = (
-                f"{units} {item} expected {timestamp((w.day + duration) * DAY)} via {route}."
+                f"{units} {item} expected {timestamp(w.at + duration * DAY)} via {route}."
             )
     e.freight.append(
         Cargo(
@@ -154,40 +340,44 @@ def dispatch(
             item=item,
             units=units,
             paid=price,
-            due=w.day + duration,
-            sent=w.day,
+            due=w.at + duration * DAY,
+            sent=w.at,
             source=source,
         )
     )
-    return True
 
 
 def receive(w: World) -> None:
     e = w.economy
     pending = []
     for lot in e.freight:
-        if lot.due > w.day:
+        if lot.due > w.at:
             pending.append(lot)
             continue
-        if lot.item in {"food", "fish"} and w.day - lot.sent > 4:
+        if lot.item in {"food", "fish"} and w.at - lot.sent > 4 * DAY:
             increase(e.spoiled, lot.item, lot.units)
             w.emit(
                 lot.agent,
                 "cargo spoiled",
                 f"The {lot.item} consignment for {lot.buyer} spoiled en route.",
-                audience=[lot.agent] if present(w, lot.destination, lot.agent) else [],
+                audience=[lot.agent]
+                if present(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
+                else [],
                 town=lot.destination,
                 causes=[lot.source],
                 changes={lot.item: -lot.units},
             )
         elif closed(w, lot.route, lot.item):
             pending.append(lot)
-            if lot.due == w.day:
+            if not lot.held:
+                lot.held = True
                 w.emit(
                     lot.agent,
                     "cargo held",
                     f"The {lot.item} shipment cannot pass.",
-                    audience=[lot.agent] if present(w, lot.destination, lot.agent) else [],
+                    audience=[lot.agent]
+                    if present(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
+                    else [],
                     town=lot.destination,
                     causes=[lot.source],
                 )
@@ -195,18 +385,24 @@ def receive(w: World) -> None:
             from .kin import deposit
 
             owner = (
-                deposit(w, lot.destination, lot.buyer, lot.source)
+                deposit(
+                    w, lot.destination, lot.buyer, lot.source, w.services[lot.destination]["landing"]
+                )
                 if lot.buyer in w.people
                 else lot.buyer
             )
             increase(inventory(w, owner), lot.item, lot.units)
             increase(e.deliveries, lot.item, lot.units)
-            audience = [lot.agent] if present(w, lot.destination, lot.agent) else []
+            audience = (
+                [lot.agent]
+                if present(w, lot.destination, lot.agent) and at_service(w, lot.agent, "landing")
+                else []
+            )
             if owner in w.people:
                 audience.append(owner)
             if owner.endswith(" market"):
                 delegate = e.markets[lot.destination].delegate
-                if present(w, lot.destination, delegate):
+                if present(w, lot.destination, delegate) and at_service(w, delegate, "landing"):
                     audience.append(delegate)
             recipient = owner if owner in w.people or owner.endswith(" market") else "The local store"
             w.emit(
@@ -248,7 +444,7 @@ def receive(w: World) -> None:
 
 def authorized(w: World, town: str) -> str:
     n = w.economy.markets[town].delegate
-    return n if present(w, town, n) else ""
+    return n if present(w, town, n) and at_service(w, n, "market") else ""
 
 
 def grain_target(w: World, town: str) -> int:
@@ -259,7 +455,11 @@ def grain_target(w: World, town: str) -> int:
 def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
     p = w.people[n]
     town = p.town
-    if w.economy.markets[town].delegate != n or not present(w, town, n):
+    if (
+        w.economy.markets[town].delegate != n
+        or not present(w, town, n)
+        or not at_service(w, n, "market")
+    ):
         raise Invalid("Only the local merchant can sign a market order. Try ‘petition grain’.")
     key = "grain " + town
     previous = w.civic.service.get(key, 0)
@@ -267,7 +467,7 @@ def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
         raise Invalid("This order is already in that state.")
     expiry = w.day + 30
     text = (
-        "authorizes up to 30 daily grain purchases from the market purse"
+        "authorizes up to 30 daily grain purchases from the market purse, with one hour at the landing per load"
         if enabled
         else "cancels future grain purchases"
     )
@@ -281,6 +481,7 @@ def commission(w: World, n: str, enabled: bool, source: int = 0) -> None:
         until=expiry * DAY if enabled else 0,
     )
     if enabled:
+        w.economy.markets[town].standing_loads = 0
         w.civic.service[key] = event
         w.civic.service["expiry " + key] = expiry
         w.signatures[key] = n
@@ -303,6 +504,7 @@ def draw_grain(w: World, town: str) -> None:
     p = w.people[n]
     if (
         w.day > w.civic.service["expiry " + key]
+        or e.markets[town].standing_loads >= 30
         or not p.alive
         or p.town != town
         or p.away
@@ -331,24 +533,19 @@ def draw_grain(w: World, town: str) -> None:
         )
         return
     buyer = town + " market"
-    pending = incoming(w, town, "grain")
-    need = grain_target(w, town) - e.stock[buyer]["grain"] - pending
-    if need <= 0:
+    if e.markets[town].last_loading == w.day or grain_target(w, town) <= e.stock[buyer][
+        "grain"
+    ] + expected(w, town, "grain"):
         return
-    capacity = e.land[town].capacity - load(w, town + " outside")
-    available = max(0, cash(w, buyer) - w.civic.toll.get(town, 0))
-    qty = min(need, capacity, e.stock["outside"]["grain"], available * 3 // BASE["grain"])
-    if not dispatch(
-        w, n, "outside", buyer, town, "grain", qty, import_price("grain", qty), order=source
-    ):
-        w.emit(
-            n,
-            "unfilled order",
-            "No affordable grain shipment could be arranged today.",
-            town=town,
-            public=True,
-            causes=[source],
+    from .clock import begin
+
+    try:
+        begin(
+            w,
+            Task(actor=n, verb="dispatch", item="grain", agreement=source, cause=source, routine=True),
         )
+    except Invalid as exc:
+        w.emit(n, "unfilled order", str(exc), town=town, public=True, causes=[source])
 
 
 def import_price(item: str, qty: int) -> int:
@@ -356,11 +553,41 @@ def import_price(item: str, qty: int) -> int:
 
 
 def orders(w: World, town: str) -> None:
-    """Sell a surplus or replenish reserves on the merchant's four-day dispatch cycle."""
-    e = w.economy
+    from .clock import begin
+
     n = authorized(w, town)
-    if not n or not active(w, town):
+    if not n or not active(w, town) or n in w.tasks or n in w.suspended:
         return
+    try:
+        begin(
+            w,
+            Task(actor=n, verb="dispatch", routine=True, cause=w.economy.markets[town].mandate_source),
+        )
+    except Invalid as exc:
+        w.emit(n, "unfilled order", str(exc), audience=[n])
+
+
+def offers(w: World, t: Task) -> list[Consignment]:
+    """Accepted postings constrain a single visit. No money moves until departure."""
+    e = w.economy
+    town = t.town
+    chosen: list[Consignment] = []
+
+    def room(route: str) -> int:
+        maximum = e.land[town].capacity if route == "outside" else ROAD_CAPACITY
+        return min(
+            maximum - load(w, town + " " + route) - sum(q.units for q in chosen if q.route == route),
+            w.people[t.actor].labor * ROAD_CAPACITY - sum(q.units for q in chosen),
+        )
+
+    def consider(source: str, dest: str, item: str, qty: int, price: int) -> None:
+        proposed = chosen + [quote(w, town, source, dest, item, qty, price)]
+        try:
+            _check(w, t, proposed, handling(proposed), remaining=handling(proposed) * H)
+        except Invalid:
+            return
+        chosen.append(proposed[-1])
+
     key = town + " market"
     stocks = e.stock[key]
     # Carriers bring signed quantities, never the other town's books.
@@ -383,60 +610,35 @@ def orders(w: World, town: str) -> None:
             qty = min(
                 seller.quoted_surplus.get(item, 0),
                 buyer.quoted_demand.get(item, 0),
-                36 - load(w, town + " road"),
+                room("road"),
                 stocks[item] - keep,
-                target - e.stock[remote][item] - incoming(w, destination, item),
+                target - e.stock[remote][item] - expected(w, destination, item),
             )
-            if qty > 0 and dispatch(w, n, key, remote, town, item, qty, max(1, qty * BASE[item] // 2)):
-                seller.quoted_surplus[item] -= qty
-                buyer.quoted_demand[item] -= qty
+            if qty > 0:
+                consider(key, remote, item, qty, max(1, qty * BASE[item] // 2))
     # The outside source can be exhausted. Its purchasing orders also have lifetime caps.
     goods = e.stock["outside"]
-    capacity = e.land[town].capacity
     for item, reserve in STAPLES.items():
-        pending = incoming(w, town, item)
-        qty = min(capacity - load(w, town + " outside"), reserve - stocks[item] - pending, goods[item])
+        pending = expected(w, town, item)
+        qty = min(room("outside"), reserve - stocks[item] - pending, goods[item])
         if (
             qty > 0
             and stocks[item] + pending < reserve * 2 // 3
             and (cash(w, key) > 180 or not stocks[item])
         ):
-            dispatch(w, n, "outside", key, town, item, qty, import_price(item, qty))
+            consider("outside", key, item, qty, import_price(item, qty))
     for item, bid in BIDS.items():
         keep = (
             max(reserve_floor(w, town), grain_target(w, town))
             if item == "grain"
             else e.markets[town].needs[item]
         )
-        qty = min(capacity - load(w, town + " outside"), stocks.get(item, 0) - keep, e.demand[item])
+        qty = min(
+            room("outside"), stocks.get(item, 0) - keep, e.demand[item] - promised(w, "outside", item)
+        )
         if qty > 0:
-            dispatch(w, n, key, "outside", town, item, qty, qty * bid)
-
-
-def ship(w: World, n: str, target: str, item: str, units: int) -> None:
-    p = w.people[n]
-    if p.labor < 1 or not present(w, p.town, n):
-        raise Invalid("The sender must be available to load the cargo.")
-    if target == "outside":
-        buyer = target
-        bid = BIDS.get(item, 0)
-    elif target in w.towns and target != p.town:
-        if not active(w, target) or w.day > w.economy.markets[target].quote_expiry:
-            raise Invalid("The other market has no authorized buyer.")
-        buyer = target + " market"
-        m = w.economy.markets[target]
-        bid = m.bids.get(item, 0)
-        # A posted spot bid is for one load beyond local working stocks.
-        ceiling = m.needs.get(item, 0) + 36
-        if item in STAPLES:
-            ceiling = grain_target(w, target) if item == "grain" else STAPLES[item]
-        if units + incoming(w, target, item) + w.economy.stock[buyer].get(item, 0) > ceiling:
-            raise Invalid("The market will not buy that much.")
-    else:
-        raise Invalid("Select another market or outside")
-    if not dispatch(w, n, n, buyer, p.town, item, units, bid * units):
-        raise Invalid("No affordable route or cargo capacity")
-    p.labor -= 1
+            consider(key, "outside", item, qty, qty * bid)
+    return chosen
 
 
 def present(w: World, town: str, n: str) -> bool:
@@ -499,10 +701,10 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
 def mandate(w: World, n: str, enabled: bool) -> None:
     town = w.people[n].town
     m = w.economy.markets[town]
-    if m.delegate != n or not present(w, town, n):
+    if m.delegate != n or not present(w, town, n) or not at_service(w, n, "market"):
         raise Invalid("Only the serving merchant may set the purchasing mandate.")
     text = (
-        "authorizes four-day purchases and sales within current offers"
+        "authorizes four-day purchases and sales within current offers, with one hour at the landing per load"
         if enabled
         else "suspends routine trade"
     )
@@ -519,6 +721,11 @@ def incoming(w: World, town: str, item: str) -> int:
     return sum(
         lot.units for lot in w.economy.freight if lot.buyer == town + " market" and lot.item == item
     )
+
+
+def expected(w: World, town: str, item: str) -> int:
+    """Includes pending reservations. Incoming alone is the quantity actually in transit."""
+    return incoming(w, town, item) + promised(w, town + " market", item)
 
 
 def reserve_floor(w: World, town: str) -> int:
@@ -562,41 +769,7 @@ def willing(w: World, town: str) -> bool:
     )
 
 
-def private_order(w: World, n: str, units: int) -> None:
-    p = w.people[n]
-    if not present(w, p.town, n) or p.labor < 1 or not 1 <= units <= 36:
-        raise Invalid("A grain order requires an available hour and a load of 1 to 36 measures.")
-    if not dispatch(w, n, "outside", n, p.town, "grain", units, import_price("grain", units)):
-        raise Invalid("No affordable grain or carrier available.")
-    p.labor -= 1
-
-
 def purchase(w: World, chair: str, source: int) -> None:
-    town = w.people[chair].town
-    shop = town + " market"
-    e = w.economy
-    if (
-        not present(w, town, chair)
-        or w.civic.leaders[town] != chair
-        or (not source and chair != w.player)
-    ):
-        raise Invalid("This purchase needs a public decision and a serving chair.")
-    qty = min(
-        grain_target(w, town) - e.stock[shop]["grain"] - incoming(w, town, "grain"),
-        e.land[town].capacity - load(w, town + " outside"),
-        e.stock["outside"]["grain"],
-        3 * w.treasury[town],
-    )
-    if qty <= 0 or not dispatch(
-        w,
-        chair,
-        "outside",
-        shop,
-        town,
-        "grain",
-        qty,
-        import_price("grain", qty),
-        payer=town,
-        order=source,
-    ):
-        raise Invalid("No unmet grain order can be filled with available public funds and freight.")
+    from .clock import begin
+
+    begin(w, Task(actor=chair, verb="purchase", item="grain", agreement=source, cause=source))

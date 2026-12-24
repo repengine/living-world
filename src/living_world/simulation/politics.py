@@ -24,8 +24,6 @@ VERBS = {
     "toll",
     "reserve",
     "resign",
-    "purchase",
-    "order",
     "mint",
     "retire",
     "divert",
@@ -534,7 +532,7 @@ def hearing(w: World, o: Hearing, ask: Ask = disabled) -> None:
     elif granted and subject == "purchase":
         try:
             freight.purchase(w, chair, vote)
-            effect = f"{chair} ordered grain from public funds."
+            effect = f"{chair} began arranging a grain shipment from public funds."
         except Invalid as exc:
             effect = str(exc)
     elif granted and subject == "levy":
@@ -656,7 +654,6 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
         "free",
         "arrest",
         "resign",
-        "purchase",
     } and n not in eligible(w, t):
         raise Invalid("The official is unable to act.")
     if verb == "resign":
@@ -664,14 +661,6 @@ def perform(w: World, n: str, verb: str, item: str, target: str, units: int) -> 
             raise Invalid("You can resign only from an office you hold.")
         source = w.emit(n, "resignation", f"{n} resigns as {item}.", public=True)
         elect(w, t, source, item)
-    elif verb == "purchase":
-        if item != "grain" or not authority:
-            raise Invalid("Only the chair can order grain from public funds.")
-        freight.purchase(w, n, 0)
-    elif verb == "order":
-        if item != "grain":
-            raise Invalid("Specify grain and the quantity.")
-        freight.private_order(w, n, units)
     elif verb == "reserve" and item in {"payroll", "staff", "freeze payroll", "freeze staff"}:
         from . import livelihoods
 

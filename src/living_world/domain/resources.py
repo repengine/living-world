@@ -140,6 +140,8 @@ class Market(Record):
     delegate: str
     suspended: bool = False
     mandate_author: str = ""
+    standing_loads: int = 0
+    last_loading: int = -1
     mandate_source: int = 0
     quote_day: int = -1
     quoted_demand: dict[str, int] = {}
@@ -160,6 +162,25 @@ class Market(Record):
     last: dict[str, int] = {}
 
 
+class Consignment(Record):
+    """One accepted bid. Cargo does not exist until the loading work finishes."""
+
+    seller: str
+    buyer: str
+    payer: str
+    item: str
+    units: int
+    price: int
+    tariff: int
+    recipient: str = ""
+    mandate: int = 0
+    quote: int = -1
+
+    @property
+    def route(self) -> str:
+        return "outside" if "outside" in {self.seller, self.buyer} else "road"
+
+
 class Cargo(Record):
     destination: str
     sender: str
@@ -169,6 +190,7 @@ class Cargo(Record):
     item: str
     units: int
     paid: int
+    held: bool = False
     due: int
     sent: int
     source: int

@@ -3,7 +3,7 @@
 import pytest
 
 from living_world.domain import accounts
-from living_world.domain.state import DAY, H, Invalid, World
+from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
 from living_world.simulation import appeals, clock, freight, kin, politics, social
@@ -79,8 +79,10 @@ def test_paid_freight_and_estate_are_independent_of_eligibility() -> None:
     t = w.towns[0]
     key = t + " market"
     accounts.consume(w, key, "grain", w.economy.stock[key]["grain"] - 5)
+    w.at = 8 * H
     freight.commission(w, "Mira", True)
     freight.draw_grain(w, t)
+    clock.advance(w, w.tasks["Mira"].due)
     lot = w.economy.freight[0]
     balance = w.economy.cash[key]
     kin.bequeath(w, "Mira", "Effie")
@@ -89,7 +91,7 @@ def test_paid_freight_and_estate_are_independent_of_eligibility() -> None:
     successor = freight.authorized(w, t)
     assert successor and successor != "Effie"
     assert not w.civic.service.get("grain " + t)
-    w.at = lot.due * DAY
+    w.at = lot.due
     freight.receive(w)
     freight.receive(w)
     assert w.economy.stock[key]["grain"] == 5 + lot.units
@@ -154,6 +156,9 @@ def test_accounts_and_authorized_spending_are_distinct() -> None:
         politics.hearing(z, z.civic.orders[0])
         assert (z.treasury[t] < before) == (z is w)
         assert z.economy.cash[shop] == other
+        assert not z.economy.freight
+        assert ("Ada" in z.tasks) == (z is w)
+        clock.advance(z, 2 * H)
         assert bool(z.economy.freight) == (z is w)
         z.check()
 
@@ -443,14 +448,16 @@ def test_public_and_private_orders_use_only_their_authorized_purses() -> None:
     politics.perform(w, "Mira", "reserve", "suspend", "", 1)
     assert not freight.active(w, t)
     with pytest.raises(Invalid):
-        politics.perform(w, "Mira", "purchase", "grain", "", 1)
+        clock.begin(w, Task(actor="Mira", verb="purchase", item="grain"))
     balances = (w.economy.cash[key], w.treasury[t], w.people["Mira"].coins)
-    politics.perform(w, "Mira", "order", "grain", "", 6)
+    clock.begin(w, Task(actor="Mira", verb="order", item="grain", units=6))
+    clock.advance(w, w.tasks["Mira"].due)
     assert w.people["Mira"].coins < balances[2]
     assert w.economy.cash[key] == balances[0] and w.treasury[t] == balances[1]
     accounts.consume(w, key, "grain", w.economy.stock[key]["grain"])
     w.player = "Ada"
-    politics.perform(w, "Ada", "purchase", "grain", "", 1)
+    clock.begin(w, Task(actor="Ada", verb="purchase", item="grain"))
+    clock.advance(w, w.tasks["Ada"].due)
     assert w.treasury[t] < balances[1] and w.economy.cash[key] == balances[0]
     w.check()
 

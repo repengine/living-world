@@ -364,14 +364,17 @@ def test_grain_import_needs_signature_stock_time_and_money() -> None:
     assert not e.freight and e.cash[shop] == before and w.events[-1].kind == "unfilled order"
     w.at = 2 * DAY
     freight.draw_grain(w, "Greyhaven")
-    assert w.events[-1].causes == [source]
+    scheduled = w.tasks["Mira"]
+    assert not e.freight and scheduled.agreement == source
+    play.step(w, Command(kind="wait", until=scheduled.due, text="until finished"), disabled)
+    assert any(source in e.causes and e.kind == "dispatch" for e in w.events)
     assert e.stock[shop]["grain"] == 455 and e.cash[shop] == before - 9
     assert len(e.freight) == 1 and e.freight[0].units == 25
     w.at = 3 * DAY
     freight.draw_grain(w, "Greyhaven")
     assert len(e.freight) == 1
     act(w, "Mira", "reserve", "cancel")
-    w.at = e.freight[0].due * DAY
+    w.at = e.freight[0].due
     freight.receive(w)
     assert e.stock[shop]["grain"] == 480 and not e.freight
     w.check()

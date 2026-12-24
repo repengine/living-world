@@ -13,6 +13,7 @@ Choose an adult with time, supplies and a suitable local partner where needed. A
 | `store 2 food`, `retrieve 1 food` | Check pooled pantry access, delegated authority and the protected reserve. |
 | `provide 2 food Effie` | As a guardian, hand over held portions in one minute or collect the missing portions with your own money in an hour. |
 | `pack 3 food`, `pack 2 food Effie` | Spend two hours packing at the stall in exchange for up to three available portions for yourself or your ward. An active hiring mandate is required. |
+| `swap 2 food` | Trade up to two measures of your own grain for two ready portions at the stall. Allow one hour. |
 | `redeem 2 food`, `redeem 2 food Effie` | Collect meals using your outstanding market pay. The amount in use cannot be paid twice. |
 | `eat 3`, `ration 2` | Eat from inventory now or change a standing ration. Lowering the ration leaves ordinary nutritional requirements unchanged. |
 | `buy 1 boards`, `repair roof` | Use a board and two hours of effort to protect a damaged home. A patch with two wood is less durable. |
@@ -86,13 +87,16 @@ own funds require the delegate's authority. A job mandate for ordinary trade
 is independent of decisions to donate or join a shared pantry. Taking
 over the delegate suspends automatic purchasing until you sign an order.
 
-The intended term is thirty daily settlements. Expiration and spending
-authority remain under [review for phase 11](consolidation.md). Its target is four
+Allow one hour at the landing per 36 units, including a partial load.
+Stock, space and coins stay reserved until departure. The delegate has
+to be available for each handling shift. An active instruction can cover
+at most thirty daily purchases. Its target is four
 times the market's daily food target, measured in grain. Each day the merchant
 deducts stock and inbound grain, limits the lot by affordability, the outside
 store and remaining transport capacity, and pays the ordinary import price
-plus tolls from the market purse. The order has priority over ordinary outside
-freight. Delivery still takes at least three days on the coast or five inland.
+plus tolls from the market purse at departure. The order has priority over
+ordinary outside freight. Cancelling a pending shift frees the reserves.
+Goods already dispatched arrive at the time of day they left. Delivery still takes at least three days on the coast or five inland.
 A block can prevent purchase or hold a lot on the road. Cancelling leaves
 paid cargo in transit. Travel or custody suspends purchasing. Loss of office,
 moving away or death ends the order.
@@ -111,8 +115,11 @@ documents the earlier experiment on revision `a447bdc`.
 Ordinary trade and voluntary relief have separate permissions. After wages,
 household help, barter, extra work and treasury purchases, a resident may
 still be hungry. A willing market delegate can offer up to one in eight of
-the cooked portions available before sales. This competes with later
-purchases. A small remaining stock, absence, custody or refusal can stop
+the cooked portions remaining at the table after the evening visits.
+Someone must have been available to get food before the last collection
+round at 23:00 to make an ordinary purchase. Public and donated meals
+are eaten on site. Meals already eaten and supplies carried home have
+different effects on what a traveler can pack. A small remaining stock, absence, custody or refusal can stop
 relief. On taking over a delegate, use `reserve share` or `reserve hold`.
 The instruction ends at handover.
 

@@ -3,9 +3,18 @@
 import pytest
 
 from living_world.domain import accounts
-from living_world.domain.state import DAY, Invalid
+from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import founding, opening
-from living_world.simulation import economy, freight, kin, politics
+from living_world.simulation import clock, economy, freight, kin, play, politics
+from living_world.simulation.decisions import disabled
+
+
+def dispatch(w: World, n: str, town: str, item: str, qty: int) -> None:
+    task = Task(actor=n, verb="ship" if town else "order", item=item, units=qty, target=town)
+    clock.begin(w, task)
+    assert task.due >= w.at + H
+    clock.advance(w, task.due)
+
 
 T = "Greyhaven"
 S = T + " market"
@@ -26,6 +35,9 @@ def test_trade_independent_of_gifts(independence: int) -> None:
     w.civic.imprisoned.clear()
     freight.orders(w, T)
     assert w.economy.pledge["Mira"] == (independence < 90)
+    assert not w.economy.freight
+    assert w.tasks["Mira"].due == 2 * H
+    clock.advance(w, 2 * H)
     assert [(lot.item, lot.units) for lot in w.economy.freight] == [("flour", 72)]
     w.check()
 
@@ -38,16 +50,17 @@ def test_merchants_consent_and_transfer() -> None:
     remote = OTHER + " market"
     before = e.cash[remote]
     with pytest.raises(Invalid):
-        freight.ship(w, "Bess", OTHER, "boards", 36)
+        dispatch(w, "Bess", OTHER, "boards", 36)
     assert e.cash[remote] == before
     freight.mandate(w, "Odo", True)
-    freight.ship(w, "Bess", OTHER, "boards", 36)
+    dispatch(w, "Bess", OTHER, "boards", 36)
     freight.mandate(w, "Odo", False)
     assert e.cash[remote] == before - 72
     with pytest.raises(Invalid):
         freight.mandate(w, "Bess", True)
-    w.at = DAY
-    freight.receive(w)
+    clock.advance(w, DAY + H)
+    if w.stopping and w.at < DAY + H:
+        play.step(w, Command(kind="wait", until=DAY + H, text="continue"), disabled)
     assert e.deliveries["boards"] == 36
     freight.handover(w, OTHER, "", w.serial)
     assert not freight.active(w, OTHER)
@@ -64,14 +77,16 @@ def test_prepaid_shipments_are_not_reordered() -> None:
         freight.publish(w, town)
     w.at = DAY
     freight.orders(w, OTHER)
-    assert freight.incoming(w, T, "grain") == 20
+    assert freight.incoming(w, T, "grain") == 0 and freight.expected(w, T, "grain") == 20
     freight.commission(w, "Mira", True)
     freight.draw_grain(w, T)
+    assert "Mira" not in w.tasks
+    clock.advance(w, w.tasks["Odo"].due)
     assert freight.incoming(w, T, "grain") == 20
     previous = e.cash[S]
     freight.handover(w, T, "Bess", w.serial)
     assert not w.civic.service.get("grain " + T)
-    w.at = DAY * 2
+    w.at = next(lot.due for lot in e.freight if lot.item == "grain" and lot.buyer == S)
     freight.receive(w)
     assert e.cash[S] == previous and e.stock[S]["grain"] == 480
     w.check()
@@ -87,11 +102,13 @@ def test_three_separate_purses() -> None:
     shop = e.cash[S]
     personal = w.people[chair].coins
     w.civic.toll[T] = 1
+    w.at = 8 * H
     freight.purchase(w, chair, 0)
+    clock.advance(w, w.tasks[chair].due)
     assert w.treasury[T] == initial - 7 and w.people[chair].coins == personal
     with pytest.raises(Invalid):
         freight.purchase(w, chair, 0)
-    freight.private_order(w, chair, 6)
+    play.step(w, Command(kind="action", text="order 6 grain"), disabled)
     assert w.people[chair].coins == personal - 3 and e.cash[S] == shop
     w.at = DAY * 5
     freight.receive(w)
@@ -174,7 +191,8 @@ def test_private_cargo_stays_in_town_through_inheritance_or_travel() -> None:
         w = opening()
         p = w.people["Ruan"]
         kin.bequeath(w, "Ruan", "Alys")
-        freight.private_order(w, "Ruan", 6)
+        w.at = 8 * H
+        dispatch(w, "Ruan", "", "grain", 6)
         start = w.people["Alys"].inventory.get("grain", 0)
         if died:
             kin.death(w, "Ruan", "accident")
@@ -196,10 +214,10 @@ def test_expired_or_unavailable_buyer_cannot_be_charged() -> None:
     accounts.endow(w, "Bess", 0, {"boards": 36})
     w.at = 6 * DAY
     with pytest.raises(Invalid):
-        freight.ship(w, "Bess", OTHER, "boards", 5)
+        dispatch(w, "Bess", OTHER, "boards", 5)
     assert not w.economy.freight
     freight.publish(w, OTHER)
-    freight.ship(w, "Bess", OTHER, "boards", 5)
+    dispatch(w, "Bess", OTHER, "boards", 5)
     assert len(w.economy.freight) == 1
     w.check()
 

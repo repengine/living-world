@@ -122,3 +122,13 @@ the student. A work or trial receipt identifies the person doing it.
 A distinct finishing technique can supply a second learning experience
 within one timed job. A useful failed experiment can teach something
 without producing a successful object.
+
+A standing mandate grants permission. Dispatching a lot occupies the
+person arranging it at the landing. One handling hour covers a load up
+to the size of a road carriage. Several lots on one visit share that
+capacity. Holds cover supplies, the buyer's money, tolls, finite outside
+bids and the day of departure. Recheck the signed terms, role, route,
+available labor and exact destination before payment. Unfinished lots
+are distinct from cargo for which the carrier has actually departed.
+Delivery takes the full route duration from departure, even at night.
+Later revocation does not recall a paid lot.

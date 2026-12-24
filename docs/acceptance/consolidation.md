@@ -859,3 +859,26 @@ through an experiment with flour. Trials and sibling repairs now identify
 the demonstrated skill. Learning checks the participant and source and
 refuses duplicate credit. 130 selected checks passed including the revised
 cohort comparison, interruptions and recall. Phase 6 remains provisional.
+
+### Phase 3 — From mandate to actual delivery
+
+Base `6c36518`, rules 17, offline seed 42. Incoming cargo was dated by
+calendar day. A late dispatch could lose almost a day of transit. Market
+and voted purchases could bypass the hour charged to a private buyer.
+The landing now binds the signatory, handling time, goods, signed offers,
+tolls, payer, departure-day route and outside bid. Reserve one hour per
+36 units across a visit, using one road carriage as the setting's load
+size. No inference or calibration. Outside carriers remain an aggregate
+with a route and delay. Prior trials retain their original rules.
+
+Two new checks initially showed that a suspended worker could resume
+against an invalid mandate or an already claimed carrier. Rebinding now
+checks both. A missed shift can delay an order. The cancellation study
+waits through the first actual loading before ending future purchases.
+Tests that jumped over an active shift now pass through it. Controls
+exercise interruption one second before departure, competing payers,
+expiry, an unavailable buyer, a changed toll or landing, a late same-day
+departure, an overnight load and a delayed player command restored with
+a live reservation. 163 selected checks passed. Arrival at the wrong
+address, handling of later collections, other officials' authority and
+measurement of effects remain under review.

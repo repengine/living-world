@@ -76,12 +76,14 @@ def test_office_is_not_a_witness_and_the_books_are_an_independent_source(
 def test_freight_owner_learns_of_delivery_only_when_word_returns() -> None:
     w = opening()
     n = "Alys"
-    freight.private_order(w, n, 6)
+    w.at = 8 * H
+    clock.begin(w, Task(actor=n, verb="order", item="grain", units=6))
+    clock.advance(w, w.tasks[n].due)
     p = w.people[n]
     lot = w.economy.freight[-1]
     assert lot.source in p.expecting
     p.town = w.towns[1]
-    w.at = lot.due * DAY
+    w.at = lot.due
     freight.receive(w)
     assert n not in w.events[-1].audience and lot.source in p.expecting
     assert w.society.notices[-1].source == w.events[-1].number

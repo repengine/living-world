@@ -146,6 +146,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "seek meals":
             dependents.request(w, t)
             return
+        if t.verb in freight.OPERATIONS:
+            freight.finish(w, t)
+            return
         if t.verb in procurement.ORDERS:
             procurement.supply(w, t)
             return
@@ -508,6 +511,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *c.imprisoned.values(),
                 *debt_times,
                 *(a.due for a in w.tasks.values()),
+                *(lot.due for lot in w.economy.freight if lot.due > w.at),
                 *(o.due for o in c.orders),
                 *(a.due for a in w.appeals.values()),
                 *(o.due for o in w.orders),
@@ -522,6 +526,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for n in sorted(w.travel.copy()):
             if w.travel[n] == at:
                 _arrival(w, n)
+        if at == midnight or any(lot.due == at for lot in w.economy.freight):
+            freight.receive(w)
         rounds = sorted(
             (t for t in w.tasks.values() if t.due == at and t.verb == "fetch"),
             key=lambda trip: (trip.town, min(trip.clients.values()), w.people[trip.actor].claim_order),

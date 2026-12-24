@@ -170,7 +170,6 @@ VERBS = (
         "sell",
         "store",
         "retrieve",
-        "ship",
         "ration",
         "eat",
     }
@@ -210,7 +209,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             groups.setdefault(p.home, []).append(n)
     shelter.weather(w, groups)
     shelter.exposure(w)
-    freight.receive(w)
     for town, residents in by_town.items():
         m = e.markets[town]
         stock = e.stock[town + " market"]
@@ -228,15 +226,12 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     for town, residents in by_town.items():
         m = e.markets[town]
         stock = e.stock[town + " market"]
-        freight.draw_grain(w, town)
         if not residents:
             e.after[town] = survival.stocktake(w, town, residents)
             continue
         start = w.day % len(residents)
         residents.sort(key=lambda n: w.people[n].claim_order)
         names = residents[start:] + residents[:start]
-        if w.day % 4 == 1:
-            freight.orders(w, town)
         for n in names:
             p = w.people[n]
             if p.age >= 65:
@@ -263,6 +258,12 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
     for n in travelers:
         provision.nourish(w, n)
     e.travelers.clear()
+    # Do not retroactively disqualify last night's diners by booking tomorrow's labor.
+    for town in w.towns:
+        freight.draw_grain(w, town)
+    if w.day % 4 == 1:
+        for town in w.towns:
+            freight.orders(w, town)
 
 
 def work_account(w: World, n: str, skill: str) -> str:
@@ -347,8 +348,6 @@ def perform(
         production.salvage(w, n, item, target, charged=charged)
     elif verb == "experiment":
         production.experiment(w, n, item, charged=charged)
-    else:
-        freight.ship(w, n, target, item, units)
     return True
 
 

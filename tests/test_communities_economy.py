@@ -23,7 +23,12 @@ HALL = TOWN + " market"
 
 
 def do(w: World, n: str, verb: str, item: str = "", target: str = "", units: int = 1) -> None:
-    assert economy.perform(w, n, verb, item, target, units)
+    if verb == "ship":
+        task = Task(actor=n, verb=verb, item=item, target=target, units=units)
+        clock.begin(w, task)
+        clock.advance(w, task.due)
+    else:
+        assert economy.perform(w, n, verb, item, target, units)
 
 
 def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
@@ -361,6 +366,7 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
     n = "Bess"
     w.civic.toll[COAST] = 2
     w.weather[COAST] = "storm"
+    w.at = 8 * H
     initial = w.treasury[COAST]
     economy.endow(w, n, 0, {"boards": 42, "fish": 4})
     with pytest.raises(Invalid):
@@ -368,7 +374,7 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
     with pytest.raises(Invalid):
         do(w, n, "ship", "boards", TOWN, 37)
     do(w, n, "ship", "boards", TOWN, 32)
-    assert w.treasury[COAST] == initial + 2 and e.freight[0].due == 3
+    assert w.treasury[COAST] == initial + 2 and e.freight[0].due == w.at + 3 * DAY
     w.blocked["road"] = 5
     w.at += 3 * DAY
     freight.receive(w)
@@ -401,11 +407,11 @@ def test_player_nourishment_routines_and_warning_before_death() -> None:
     do(w, n, "carry", "water", units=3)
     with pytest.raises(Invalid):
         do(w, n, "eat", units=2)
-    w.at += DAY
-    economy.daily(w)
+    clock.advance(w, DAY)
     assert not w.people[n].hunger and n not in w.economy.days_worked
-    w.at += DAY
-    economy.daily(w)
+    while w.at < 2 * DAY:
+        w.stopping = 0
+        clock.advance(w, 2 * DAY)
     assert w.economy.danger[n] and w.people[n].health == 100
     w.routines = True
     do(w, n, "ration", units=3)

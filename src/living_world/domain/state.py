@@ -13,7 +13,7 @@ from ..mechanics import draw as draw
 from . import knowledge
 from .development import Development
 from .making import Design, Workshop
-from .resources import Batch, Economy, Parcel, Quote, WaterClaim
+from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
 from .ties import Identity, Society
 from .ways import Permission, Way
 
@@ -236,6 +236,7 @@ class WorkOrder(Record):
 
 
 class Task(Record):
+    loads: list[Consignment] = []
     parcel: Parcel | None = None
     water: WaterClaim | None = None
     quote: Quote | None = None
@@ -319,7 +320,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 16
+    version: int = 17
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
