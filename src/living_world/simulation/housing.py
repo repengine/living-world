@@ -6,12 +6,8 @@ from ..domain.resources import Asset, Home
 from ..domain.state import Invalid, World
 from ..domain.ties import Lodging
 from ..domain.ways import Move, Party
-from . import needs
+from . import households, needs
 from .biography import milestone
-
-
-def residents(w: World, home: str) -> int:
-    return sum(1 for p in w.people.values() if p.home == home and p.alive and not p.away)
 
 
 def adult(w: World, n: str, *, continuing: bool = False) -> bool:
@@ -28,7 +24,7 @@ def vacant(w: World, home: str, guests: list[str]) -> bool:
     house = w.economy.homes[home]
     if (roof := w.economy.assets.get(home + " roof")) and not roof.condition:
         return False
-    held = {k for k, p in w.people.items() if p.home == home and p.alive}
+    held = set(households.members(w, home))
     for k, offer in w.society.lodging.items():
         if offer.home == home and offer.consent and not offer.declined and offer.expires > w.day:
             held.update([k, *offer.companions])

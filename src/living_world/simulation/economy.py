@@ -11,7 +11,7 @@ from ..domain.accounts import transfer as transfer
 from ..domain.presence import can_work
 from ..domain.resources import Field, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
-from . import freight, housing, payroll, production, provision, shelter, survival, water
+from . import freight, households, housing, payroll, production, provision, shelter, survival, water
 from .production import chart, equip
 from .production import trade as trade
 from .proposals import Submit
@@ -169,12 +169,11 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
                 payroll.claim(w, town, n, 2)
         e.before_meals[town] = survival.stocktake(w, town, names)
         m.throughput = provision.relief_limit(w, town)
-        meals = names
-        rationing = stock["food"] < len(residents) * 3
-        if rationing:
-            mark = e.food_line.get(town, 0)
-            at = next((i for i, k in enumerate(residents) if w.people[k].claim_order > mark), 0)
-            meals = residents[at:] + residents[:at]
+        meals = (
+            households.rotation(w, residents, e.food_line.get(town, 0))
+            if stock["food"] < len(residents) * 3
+            else names
+        )
         provision.settle_meals(w, town, meals)
         e.after[town] = survival.stocktake(w, town, names)
         if w.day % 30 == 0 and m.delegate:
@@ -214,7 +213,7 @@ def perform(w: World, t: Task) -> None:
     if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")
     if verb in {"store", "retrieve"}:
-        pantry = provision.pantry_account(w, n, verb, item, units)
+        pantry = households.pantry_account(w, n, verb, item, units)
         if verb == "retrieve":
             transfer(w, pantry, n, item, units)
         else:

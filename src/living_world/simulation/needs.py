@@ -1,8 +1,7 @@
 """Personal intake, shortfalls and the value of seeking supplies."""
 
-from ..domain.presence import at_home
 from ..domain.state import Need, World
-from . import sources
+from . import households, sources
 
 
 def requirement(w: World, n: str) -> int:
@@ -34,9 +33,8 @@ def need_to_travel(w: World, n: str, topic: Need) -> int:
             return 0
         return drink_value(w, n)
     short = need(w, n)
-    home = at_home(w, n)
-    if home and e.homes[home].pooled:
-        short -= e.stock[home + " pantry"].get("food", 0)
+    if short:
+        short -= households.prospect(w, n)
     return provision_value(w, n, short)
 
 

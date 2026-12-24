@@ -136,6 +136,7 @@ class Home(Record):
     pooled: bool = True
     rent: int = 0
     owner: str = ""
+    served: int = 0
     reserve: int = 2
     capacity: int = 36
 

@@ -28,6 +28,7 @@ from . import (
     directions,
     economy,
     freight,
+    households,
     housing,
     intake,
     kin,
@@ -37,7 +38,6 @@ from . import (
     politics,
     prices,
     production,
-    provision,
     recovery,
     relationships,
     residence,
@@ -576,7 +576,7 @@ def inquiry(w: World, text: str) -> str:
     if "who" in lower and ("here" in lower or "near" in lower):
         return ", ".join(nearby(w)) or "You see nobody close enough to speak to."
     if "pantry" in lower or "household store" in lower:
-        amount = provision.pantry_food(w, p.name)
+        amount = households.pantry_food(w, p.name)
         if amount is None:
             return "You cannot inspect a shared pantry here."
         if not amount:

@@ -12,7 +12,7 @@ from ..domain.resources import Batch
 from ..domain.state import H, Task
 from ..domain.ties import Offer, Report, bounded, remember
 from ..mechanics import draw
-from . import geography, kin, projects
+from . import geography, households, kin, projects
 from .handoffs import give
 from .proposals import Submit
 from .relationships import find, react
@@ -389,13 +389,7 @@ def _needs_partner(w: World, n: str) -> bool:
         return False
     if p.inventory.get("fuel") and any(p.inventory.get(x) for x in ("grain", "fish", "flour")):
         return False
-    home = w.economy.homes.get(p.home)
-    return not (
-        home
-        and home.pooled
-        and home.town == p.town
-        and w.economy.stock[p.home + " pantry"].get("food", 0)
-    )
+    return not households.prospect(w, n)
 
 
 def _contribute(

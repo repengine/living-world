@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from ..domain.accounts import cash, consume, increase, transfer
-from ..domain.presence import at_home, at_service, can_work, capable_adult
+from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Access, Batch, Home
 from ..domain.state import DAY, Invalid, World
-from . import needs, payroll, production, survival, water
+from . import households, needs, payroll, production, survival, water
 from .access import ledger, settle
 from .exchange import spot
 from .relationships import react
@@ -149,54 +149,16 @@ def house(w: World, label: str, home: Home, members: list[str]) -> None:
             )
 
 
-def free_space(w: World, home: str) -> int:
-    pantry = home + " pantry"
-    # Withdrawals remain on the shelf until collected. Do not spend their space twice.
-    reserved = sum(
-        t.units
-        for t in w.tasks.values()
-        if t.proof == home and t.verb in {"store", "retrieve"} and t.item != "coins"
-    )
-    return w.economy.homes[home].capacity - sum(w.economy.stock[pantry].values()) - reserved
-
-
-def pantry_food(w: World, n: str) -> int | None:
-    """Portions a member here may withdraw, exclusive of holds and any protected share."""
-    label = at_home(w, n)
-    if not label or n in w.civic.imprisoned or not w.economy.homes[label].pooled:
-        return None
-    home = w.economy.homes[label]
-    qty = w.economy.stock[label + " pantry"].get("food", 0)
-    return qty if n == home.delegate else min(4, max(0, qty - home.reserve))
-
-
-def pantry_account(w: World, n: str, verb: str, item: str, units: int) -> str:
-    e = w.economy
-    label = at_home(w, n)
-    if not label or not e.homes[label].pooled or not can_work(w, n):
-        raise Invalid("No shared household store here or no time to visit it.")
-    home = e.homes[label]
-    pool = label + " pantry"
-    if verb == "store" and item != "coins" and units > free_space(w, label):
-        raise Invalid("There is no room left in the pantry.")
-    if (
-        verb == "retrieve"
-        and n != home.delegate
-        and (item != "food" or units > (pantry_food(w, n) or 0))
-    ):
-        raise Invalid("No authority for that withdrawal")
-    return pool
-
-
 def private_recourse(w: World, n: str, needed: int, book: Access) -> int:
     """Only the share eaten at home can be drawn directly from the common table."""
-    label = at_home(w, n)
-    if label and n not in w.civic.imprisoned and w.economy.homes[label].pooled:
+    label = households.table(w, n)
+    if label:
         pool = label + " pantry"
         qty = min(w.economy.stock[pool].get("food", 0), needed)
         if qty:
             transfer(w, pool, n, "food", qty)
             book.pantry += qty
+            w.economy.homes[label].served = w.people[n].claim_order
             needed -= qty
     return needed
 
@@ -228,9 +190,7 @@ def common_table(w: World, town: str, claims: dict[str, int], books: dict[str, A
             book.limits.append("relief unavailable")
         elif balance < price:
             book.limits.append("unfunded relief")
-    mark = e.relief_line.get(town, 0)
-    at = next((i for i, k in enumerate(applicants) if w.people[k].claim_order > mark), 0)
-    applicants = applicants[at:] + applicants[:at]
+    applicants = households.rotation(w, applicants, e.relief_line.get(town, 0))
     while applicants and stock and (donated or authorized and balance >= price):
         for n in applicants:
             if not stock:
@@ -310,15 +270,16 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
     names = [n for n in names if not w.people[n].born_today(w.day)]
     records: dict[str, Access] = {}
     awaiting = {}
-    for n in names:
-        p = w.people[n]
+    shares = households.meal_shares(w, {n: needs.need(w, n) for n in names if w.manages_needs(n)})
+    for n in [*shares, *(k for k in names if k not in shares)]:
         book = records[n] = e.access.pop(n) if n in e.access else ledger(w, n)
         book.willing = w.manages_needs(n)
         if n in w.travel or not book.willing:
             continue
         short = needs.need(w, n)
         if short:
-            lack = private_recourse(w, n, short, book)
+            earmarked = shares.get(n, 0)
+            lack = short - earmarked + private_recourse(w, n, earmarked, book)
             if lack:
                 awaiting[n] = lack
                 if not at_service(w, n, "market"):

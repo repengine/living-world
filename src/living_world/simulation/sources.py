@@ -1,9 +1,9 @@
 """Finite supplies and the standing rights that govern withdrawals."""
 
 from ..domain.accounts import consume, free_cistern, free_jar, free_water, increase, spring_water
-from ..domain.presence import at_home
 from ..domain.resources import Resource
 from ..domain.state import Invalid, Task, World
+from . import households
 
 available = free_water
 
@@ -59,7 +59,7 @@ def use_held(w: World, n: str, units: int, purpose: str) -> None:
 def stored(w: World, n: str) -> str:
     if free_jar(w, n) > 0:
         return n
-    if (home := at_home(w, n)) and free_cistern(w, home) > 0:
+    if (home := households.table(w, n)) and free_cistern(w, home) > 0:
         return home
     return ""
 
@@ -170,7 +170,7 @@ def permitted(w: World, n: str, name: str, household: bool, units: int, shared: 
                     saved += units
             if saved:
                 continue
-            home = at_home(w, k)
+            home = households.table(w, k)
             if stores.get(home, 0):
                 stores[home] -= 1
             else:

@@ -247,7 +247,11 @@ def test_a_guardian_can_see_whether_their_partial_purchase_reached_the_table(
         gift = next(e for e in story if e.number == plan.delivery)
         assert gift.site == "Inn" and gift.resolution and gift.resolution.attended == {k: 60}
         assert gift.resolution.journey == pickup.resolution.journey
+    _, warning = db.run("bring", Command(kind="wait", until=DAY))
+    assert warning.at == 19 * H and warning.warned_intake == 0
+    assert not warning.economy.eaten.get(n) and not warning.manages_needs(n)
     rev, night = db.run("bring", Command(kind="wait", until=DAY))
+    assert night.at == DAY
     intake = night.economy.exposures[k]
     assert intake.access
     assert intake.eaten == 3 and intake.access.guardian == qty and intake.access.pantry == 3 - qty

@@ -13,6 +13,7 @@ from . import (
     errands,
     freight,
     geography,
+    households,
     occupation,
     parties,
     production,
@@ -239,7 +240,7 @@ def _terms(w: World, t: Task) -> int:
         return freight.bind(w, t)
     if t.verb in {"store", "retrieve"}:
         t.proof = p.home
-        pool = provision.pantry_account(w, n, t.verb, t.item, t.units)
+        pool = households.pantry_account(w, n, t.verb, t.item, t.units)
         t.holds = {pool if t.verb == "retrieve" else n: {t.item: t.units}}
         t.effort = 1
     if t.verb == "mint":
@@ -439,7 +440,7 @@ def validate(w: World, t: Task) -> None:
     if t.verb in {"store", "retrieve"}:
         if t.proof != w.people[t.actor].home:
             raise Invalid("The household changed.")
-        provision.pantry_account(w, t.actor, t.verb, t.item, t.units)
+        households.pantry_account(w, t.actor, t.verb, t.item, t.units)
     if t.verb == "inspect":
         from .politics import document
 

@@ -7,7 +7,7 @@ from ..domain.accounts import available, increase, transfer
 from ..domain.presence import at_home, at_service, can_work, together
 from ..domain.resources import Parcel
 from ..domain.state import DAY, H, Task, World
-from . import access, attendance, exchange, needs, payroll, provision, timing
+from . import access, attendance, exchange, households, needs, payroll, timing
 from .access import book
 from .handoffs import acknowledge
 from .proposals import Submit
@@ -41,6 +41,14 @@ def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
         and (not w.manages_needs(n) or n == w.player and (who != n or t.proof or t.verb != "provision"))
     ):
         raise Invalid("The standing instruction has ended.")
+
+
+def _meal_fund(w: World, t: Task, who: str) -> str:
+    """Common funds may cover a member's own missing meals only."""
+    purse = households.account(w, t.actor)
+    if not purse or purse != t.proof + " pantry" or who != t.actor:
+        raise Invalid("Permission to use the household fund has changed.")
+    return purse
 
 
 def bind(w: World, t: Task) -> int:
@@ -79,9 +87,8 @@ def bind(w: World, t: Task) -> int:
         if left and can_collect:
             payer = n
             if t.verb == "provision" and t.proof:
-                if not at_home(w, n) or t.proof != p.home or not e.homes[p.home].pooled:
-                    raise Invalid("The household fund is out of reach.")
-                payer = t.proof + " pantry"
+                payer = _meal_fund(w, t, who)
+                left = min(left, needs.need(w, n))
             q = exchange.quote(w, who, t.item, left, True, payer=payer)
             if q.amount:
                 t.quote = q
@@ -112,12 +119,7 @@ def validate(w: World, t: Task) -> None:
         q = t.quote
         if q.buyer != who or q.item != t.item or q.amount != parcel.purchased:
             raise Invalid("The purchase covers a different parcel.")
-        if q.payer != n and (
-            not t.proof
-            or q.payer != t.proof + " pantry"
-            or at_home(w, n) != t.proof
-            or not w.economy.homes[t.proof].pooled
-        ):
+        if q.payer != n and (q.payer != _meal_fund(w, t, who) or q.amount > needs.need(w, n)):
             raise Invalid("Permission to use the household fund has changed.")
         exchange.check_quote(w, q, n)
     if parcel.barter and w.economy.markets[t.town].delegate != parcel.issuer:
@@ -199,10 +201,7 @@ def supply(w: World, t: Task) -> None:
 
 
 def _queue(w: World, town: str, names: list[str]) -> list[str]:
-    order = sorted(names, key=lambda k: w.people[k].claim_order)
-    cursor = w.economy.food_line.get(town, 0)
-    start = next((i for i, n in enumerate(order) if w.people[n].claim_order > cursor), 0)
-    return order[start:] + order[:start]
+    return households.rotation(w, names, w.economy.food_line.get(town, 0))
 
 
 def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
@@ -226,11 +225,7 @@ def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
     if not missing or n == w.player:
         return None
     t.units = missing
-    if (
-        (home := at_home(w, n))
-        and w.economy.homes[home].pooled
-        and available(w, home + " pantry", "coins") >= price
-    ):
+    if (home := households.table(w, n)) and available(w, home + " pantry", "coins") >= price:
         t.proof = home
         return t
     if w.economy.owed(shop, n) >= price:
@@ -308,7 +303,9 @@ def rounds(w: World, *, submit: Submit) -> None:
     for town, names in towns.items():
         shop = town + " market"
         queue = _queue(w, town, names)
-        communal = {h: e.stock[h + " pantry"].get("food", 0) for h in families if e.homes[h].pooled}
+        shares = households.meal_shares(
+            w, {n: needs.need(w, n) for n in queue if w.manages_needs(n) and n not in expected}
+        )
         surplus = available(w, shop, "food") > 4 * len(names)
         neighbors: dict[str, int] = {}
         for n in queue:
@@ -325,10 +322,8 @@ def rounds(w: World, *, submit: Submit) -> None:
                 ):
                     continue
             home = at_home(w, n)
-            if home and short and communal.get(home, 0):
-                share = min(short, communal[home])
-                communal[home] -= share
-                short -= share
+            if short:
+                short -= shares.get(n, 0)
                 if not short:
                     continue
             access = book(w, n)
@@ -386,11 +381,11 @@ def weekly(w: World, *, submit: Submit) -> None:
             )
         elif (
             home
-            and e.homes[home].pooled
+            and households.table(w, n)
             and e.pledge.get(n)
             and p.age >= 18
             and p.inventory.get("food", 0) > 6
-            and provision.free_space(w, home) > 0
+            and households.free_space(w, home) > 0
         ):
             t = Task(actor=n, verb="store", item="food", routine=True)
         else:

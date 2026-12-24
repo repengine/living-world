@@ -5,9 +5,21 @@ from dataclasses import dataclass
 from ..domain import Invalid
 from ..domain.accounts import available
 from ..domain.participation import Delivery
-from ..domain.presence import at_home, at_service, can_work, together
+from ..domain.presence import at_service, can_work, together
 from ..domain.state import DAY, CarePlan, H, Task, World
-from . import agenda, appeals, errands, itineraries, journeys, kin, meals, migration, needs, production
+from . import (
+    agenda,
+    appeals,
+    errands,
+    households,
+    itineraries,
+    journeys,
+    kin,
+    meals,
+    migration,
+    needs,
+    production,
+)
 from .access import responsible
 from .decisions import Ask, Question, decide
 from .proposals import Submit
@@ -249,18 +261,10 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
             continue
         if not (short := meals.forecast(w, n)):
             continue
-        home = w.economy.homes.get(p.home)
-        if home and home.pooled and at_home(w, n):
-            pantry = p.home + " pantry"
-            share = w.economy.stock[pantry].get("food", 0)
-            if at_service(w, g, "market"):
-                share += w.economy.cash[pantry] // w.economy.markets[p.town].prices["food"]
-            occupants = sum(
-                person.home == p.home and person.alive and not person.away and person.town == p.town
-                for person in w.people.values()
-            )
-            if share >= short * occupants:
-                continue
+        # A household right is separate from ability to spend the common
+        # fund or the intention of another household member to buy food.
+        if households.prospect(w, n) >= short:
+            continue
         c = w.care_plans.get(n)
         if not c or c.settled or c.day != w.day or c.carer != g:
             source = w.emit(

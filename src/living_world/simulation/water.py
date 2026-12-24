@@ -9,7 +9,7 @@ from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Task, World
 from ..mechanics import attempt
-from . import attendance, itineraries, timing
+from . import attendance, households, itineraries, timing
 from .needs import drink_value
 from .production import learn
 from .proposals import Submit
@@ -132,7 +132,7 @@ def water_view(w: World, n: str) -> str:
         info.append(
             "You choose when to drink. Use ‘drink’ with stored water, or authorize meals and water."
         )
-    if label := inside(w, n):
+    if label := households.table(w, n):
         info.append(f"At {label} the household has {free_cistern(w, label)} of {PANTRY} available.")
     if at_service(w, n, "water"):
         for kind in ("well", "cistern"):
@@ -313,7 +313,7 @@ def carrying(w: World, n: str, item: str, target: str, units: int) -> WaterClaim
     if item != "water" or not 1 <= units <= JAR:
         raise Invalid("Carry one to three measures of water")
     household = target == "home"
-    name = inside(w, n) if household else target or n
+    name = households.table(w, n) if household else target or n
     if not name or (
         not household and name != n and (not together(w, n, name) or name in w.civic.imprisoned)
     ):

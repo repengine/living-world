@@ -11,6 +11,7 @@ from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
     clock,
+    households,
     livelihoods,
     meals,
     needs,
@@ -388,7 +389,7 @@ def test_a_pantry_report_distinguishes_spendable_food_from_the_protected_share()
     accounts.endow(w, pool, 0, {"food": 3})
     stock = e.stock[pool]["food"]
     home.reserve = stock - 1
-    assert provision.pantry_food(w, n) == stock
+    assert households.pantry_food(w, n) == stock
     other = next(r.name for r in w.people.values() if r.home == p.home and r.name != n)
     home.delegate = other
     assert "one portion" in play.inquiry(w, "What can I take from the pantry?")
@@ -397,7 +398,7 @@ def test_a_pantry_report_distinguishes_spendable_food_from_the_protected_share()
     clock.begin(w, Task(actor=n, verb="retrieve", item="food"))
     assert "No portions" in play.inquiry(w, "pantry")
     activities.stop(w, n)
-    assert provision.pantry_food(w, n) == 1
+    assert households.pantry_food(w, n) == 1
     assert "food costs" in play.inquiry(w, "What prices are posted?")
     p.site = "Harbor"
     assert "cannot inspect" in play.inquiry(w, "pantry")
