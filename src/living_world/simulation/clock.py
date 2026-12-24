@@ -701,6 +701,28 @@ def _day(w: World, ask: Ask) -> None:
                 )
 
 
+def deadlines(w: World) -> list[int]:
+    """Specific commitments, arrivals and reviews in addition to the daily rounds."""
+    c = w.civic
+    return [
+        *(a.dispatch_at for a in w.appeals.values() if not a.dispatched and w.at < a.dispatch_at),
+        *(m.due for m in w.society.notices if m.due > w.at),
+        *(t.stopover.due if t.stopover else t.due for t in w.travel.values()),
+        *(p.return_at for p in w.people.values() if p.return_at > w.at),
+        *c.imprisoned.values(),
+        *(a.next_attendance() for a in w.tasks.values()),
+        *(lot.due for lot in w.economy.freight if lot.due > w.at),
+        *(s.until for s in w.society.stays.values()),
+        *(min(a.expiry, a.reconsider) for a in c.applications.values()),
+        *(o.due for o in c.hearings),
+        *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
+        *(a.due for a in w.appeals.values()),
+        *(o.due for o in w.orders),
+        *(q.due for q in w.revisit),
+        *([c.army.due] if c.army else []),
+    ]
+
+
 def advance(w: World, until: int, ask: Ask = disabled) -> None:
     if until <= w.at:
         raise Invalid("Time must advance.")
@@ -729,27 +751,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 midnight,
                 shift,
                 collection,
-                *(
-                    a.dispatch_at
-                    for a in w.appeals.values()
-                    if not a.dispatched and w.at < a.dispatch_at
-                ),
-                *(m.due for m in w.society.notices if m.due > w.at),
-                *(t.stopover.due if t.stopover else t.due for t in w.travel.values()),
-                *(p.return_at for p in w.people.values() if p.return_at > w.at),
-                *c.imprisoned.values(),
                 *debt_times,
-                *(a.next_attendance() for a in w.tasks.values()),
-                *(lot.due for lot in w.economy.freight if lot.due > w.at),
                 exchange_at,
-                *(s.until for s in w.society.stays.values()),
-                *(min(a.expiry, a.reconsider) for a in c.applications.values()),
-                *(o.due for o in c.hearings),
-                *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
-                *(a.due for a in w.appeals.values()),
-                *(o.due for o in w.orders),
-                *(q.due for q in w.revisit),
-                *([c.army.due] if c.army else []),
+                *deadlines(w),
             ]
         )
         if at <= w.at:

@@ -14,8 +14,9 @@ from living_world.simulation.production import withdraw
 def _days(w: World, days: int) -> None:
     for _ in range(days):
         boundary = (w.day + 1) * DAY
-        if w.appeals or w.revisit or w.civic.hearings or w.orders:
-            # An outstanding deadline must run before the next social review.
+        if clock.deadlines(w):
+            # This isolated social control cannot skip pending work, even a new
+            # kind of appointment created by an earlier encounter.
             clock.advance(w, boundary)
         else:
             w.at = boundary
