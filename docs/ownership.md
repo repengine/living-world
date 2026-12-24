@@ -100,3 +100,16 @@ use the same capacity in [resources](../src/living_world/domain/resources.py).
 A proposed [contribution](../src/living_world/simulation/contributions.py)
 goes through the ordinary scheduler. The daily boundary can settle only
 the lease against an existing deposit.
+
+### Meal authority and timing
+
+The chair can issue a limited [mandate](../src/living_world/simulation/mandates.py)
+at the council to a deputy who is there. This delegates discretion. A release
+requires a decision at the stalls by an available official. The merchant
+can post a separate daily offer before leaving. The applicant occupies
+time collecting the reserved food. [Relief](../src/living_world/simulation/relief.py)
+checks the identity, term and remaining authority again before payment.
+[Dining](../src/living_world/simulation/dining.py) binds each serving and
+rechecks the diner's right at the table. The caller checks restrict both
+effects, procurement and settlement. The exposure study observes only
+daily intake values after the clock has advanced.

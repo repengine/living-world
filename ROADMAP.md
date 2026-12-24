@@ -145,6 +145,7 @@ and generation of new regions in Phase 18.
 ### Implementation
 
 - [x] `4B.2` Allow disagreement over scarce household supplies. Resolve competing claims without double use or automatic consent.
+- [ ] Reconcile the food and drink actually used during a crossing, including a reversal before intake and a departure near midnight. Distinguish carrying a drink from serving it on the spot.
 - [ ] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [ ] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
@@ -155,10 +156,10 @@ and generation of new regions in Phase 18.
 
 - [ ] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
 - [x] Keep the tenancy separate from presence and household office. Follow a chosen deposit through arrival, cancellation, a second resident's review and the rent due.
-- [ ] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
-- [ ] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
+- [x] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
+- [x] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
 - [ ] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
-- [ ] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
+- [x] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
 - [x] `4A.3` Give the player a warning while an attainable remedy remains, then show what was consumed and what harm persists.
 
 ### Behavioral acceptance

@@ -2063,3 +2063,52 @@ Public funds still require a present official. The existing weekly
 tax is an automatic assessment and collection. Authority to appoint
 a new steward, change a lease or collect contested taxes needs separate
 review in Phase 13. No mortality, supply or confirmation study was run.
+
+### A place at the table and authority to release food · world 65
+
+At e847f72, the isolated offline `make ci` on world 64 passed 1,088 tests
+and failed six. The failures included a hunger death in the blockade
+comparison, a change in wage receipts, three changes to the timing or
+subject of practice and one unacknowledged intake warning. Coverage was
+95.56%. This was a failed build. No policy, supply or mortality tuning
+was applied to match those outcomes.
+
+At a056688 the first evening stock count precedes the ordinary queue.
+Settlement no longer inspects a stall or arranges food on a sleeper's
+behalf. Eating occupies fifteen minutes with the stated portions held.
+The last ordinary purchase needs an hour plus time to eat. The applicant
+collects authorized relief separately. Under pressure the chair can
+delegate up to the agreed number of coins for that day. Prior posting
+makes surplus available when the merchant is asleep. A decision to
+refuse leaves the money untouched. These are simple offline policies.
+Testing a previously issued mandate does not show a chair choosing to
+delegate or a deputy independently deciding to travel for office.
+
+In new seed 42 district worlds with other donations disabled, two
+deputies walked from different councils to different markets. After
+authorization and an affirmative decision each applicant received two
+portions, ate two and missed one. No prior budget and refusal each left
+three missing. At a ninety-second counter a one-second delay removed
+the last opportunity. The 17 [relief](../../tests/test_relief.py)
+and 10 [dining](../../tests/test_dining.py) checks include controlled
+interruptions, a competing withdrawal, player orders and replay.
+The 128 focused need, access and recovery checks passed before the final
+presentation edits. Follow-up cases confirmed warnings, release of the
+freight slot and payment of elapsed time after a project expired.
+
+The new clock changes which shifts, samples and studies are available.
+Alys and Tove begin the baking comparisons with prior familiarity. They
+still choose whether to pursue the aim, buy flour and try a technique.
+The unmodified history also shows Tove learning to grind through work,
+trying a method at a cost and improving during further work. A separate
+comparison follows Ruan's active aim after one personal shift and its
+subsequent fulfillment. The six targeted practice, intention and
+execution comparisons passed across the two runs, including both layouts.
+The defunded employer history needs further review. A public service
+shift paid Ewan three coins while his original employer still owed him.
+The blockade test remains open. No new endurance evidence is claimed.
+
+At 589226e the strengthened caller checks exposed the intake study's
+replacement of the daily settlement function. It now observes completed
+daily records and checks both totals against the endpoint. The 102
+ownership checks and a two-day intake comparison passed. E4 remains open.
