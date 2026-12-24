@@ -10,7 +10,7 @@ from living_world.domain import Invalid, accounts, development
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import ambitions, clock, exchange, livelihoods, play, social
+from living_world.simulation import ambitions, clock, exchange, livelihoods, payroll, play, social
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled, personal
 
 
@@ -223,7 +223,7 @@ def test_unpaid_work_changes_expectations_and_an_actual_choice() -> None:
     prior = d.aims["independence"]
     p.traits["independence"] = 55
     accounts.transfer(w, p.town, market, "coins", p.arrears)
-    exchange.pay_old_claims(w)
+    payroll.pay_old_claims(w)
     assert not p.arrears
     w.at += DAY
     ambitions.assess(w, n, disabled)

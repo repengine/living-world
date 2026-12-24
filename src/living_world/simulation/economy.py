@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..domain import accounts
 from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
 from ..domain.resources import Field, Home, Market
 from ..domain.state import DATA, TOWNS, Invalid, Task, World
-from . import exchange, freight, production, provision, shelter, survival, water
+from . import freight, payroll, production, provision, shelter, survival, water
 from .production import can_work as can_work
 from .production import chart, equip
 from .production import trade as trade
@@ -39,25 +38,8 @@ def settle(w: World, n: str, town: str, home: str) -> None:
 
 
 def inherit(w: World, n: str, heir: str) -> None:
-    p = w.people[n]
     e = w.economy
-    # An unclaimed worker's right to pay lapses. An employer's estate passes
-    # open obligations to its successor. Rights against oneself cancel.
-    for payer, claims in e.arrears.items():
-        amount = claims.pop(n, 0)
-        if amount:
-            p.arrears -= amount
-            if heir and payer != heir:
-                accounts.increase(claims, heir, amount)
-                w.people[heir].arrears += amount
-            else:
-                accounts.increase(e.lapsed, n, amount)
-    for worker, amount in e.arrears.pop(n, {}).items():
-        if heir and heir != worker:
-            accounts.increase(e.arrears.setdefault(heir, {}), worker, amount)
-        else:
-            w.people[worker].arrears -= amount
-            accounts.increase(e.lapsed, worker, amount)
+    payroll.inherit(w, n, heir)
     for pad in e.fields.values():
         if pad.owner == n:
             pad.owner = heir or pad.town
@@ -208,7 +190,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
     if before_work:
         before_work(w)
     if not w.day % 7:
-        exchange.pay_old_claims(w)
+        payroll.pay_old_claims(w)
         for label, members in groups.items():
             if members:
                 provision.house(w, label, e.homes[label], members)
@@ -224,7 +206,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
         for n in names:
             p = w.people[n]
             if p.age >= 65:
-                exchange.claim(w, town, n, 2)
+                payroll.claim(w, town, n, 2)
         e.before_meals[town] = survival.stocktake(w, town, names)
         m.throughput = provision.relief_limit(w, town)
         meals = names

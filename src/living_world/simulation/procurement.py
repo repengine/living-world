@@ -7,7 +7,7 @@ from ..domain.accounts import available, increase, transfer
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access, Parcel
 from ..domain.state import DAY, H, Task, World
-from . import attendance, dependents, exchange, needs, production, provision, timing
+from . import attendance, dependents, exchange, needs, payroll, production, provision, timing
 from .proposals import Submit
 
 ORDERS = {"provide", "redeem", "provision", "swap"}
@@ -70,9 +70,10 @@ def bind(w: World, t: Task) -> int:
     elif t.verb == "redeem":
         parcel.price = e.markets[t.town].prices[t.item]
         parcel.issuer = e.markets[t.town].delegate
-        debt = e.arrears.get(market, {}).get(n, 0)
+        debt = e.owed(market, n)
         parcel.earned = min(desired, debt // parcel.price, available(w, market, t.item))
         if parcel.earned:
+            parcel.claims = payroll.allocate(w, market, n, parcel.price * parcel.earned)
             t.holds = {market: {t.item: parcel.earned}}
     else:
         left = desired
@@ -130,10 +131,8 @@ def validate(w: World, t: Task) -> None:
         raise Invalid("The person offering the exchange has changed.")
     if parcel.earned:
         e = w.economy
-        if (
-            e.arrears.get(t.town + " market", {}).get(n, 0) < parcel.price * parcel.earned
-            or e.markets[t.town].delegate != parcel.issuer
-        ):
+        payroll.check(w, t.town + " market", n, parcel.claims, parcel.price * parcel.earned)
+        if e.markets[t.town].delegate != parcel.issuer:
             raise Invalid("The unpaid wage or issuing office has changed.")
 
 
@@ -164,11 +163,6 @@ def supply(w: World, t: Task) -> None:
     value = parcel.earned * parcel.price
     if parcel.earned:
         transfer(w, shop, who, t.item, parcel.earned)
-        claims = e.arrears[shop]
-        claims[n] -= value
-        if not claims[n]:
-            del claims[n]
-        p.arrears -= value
         increase(e.in_kind, n, parcel.earned)
         b.earned += parcel.earned
     p.labor -= t.effort
@@ -191,7 +185,8 @@ def supply(w: World, t: Task) -> None:
         kind,
         text,
         audience=[n, who],
-        causes=[t.agreement, c.source if c else 0],
+        causes=[t.agreement, c.source if c else 0, *parcel.claims],
+        settlements=payroll.settle(w, shop, n, parcel.claims, in_kind=True) if value else [],
         movement=w.assistance(n, who, t.item, total) if n != who else None,
         changes={
             t.item: total,
@@ -247,7 +242,7 @@ def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
     ):
         t.proof = home
         return t
-    if w.economy.arrears.get(shop, {}).get(n, 0) >= price:
+    if w.economy.owed(shop, n) >= price:
         t.verb = "redeem"
         return t
     if p.inventory.get("grain", 0):

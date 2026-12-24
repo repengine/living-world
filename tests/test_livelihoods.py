@@ -15,6 +15,7 @@ from living_world.simulation import (
     exchange,
     kin,
     livelihoods,
+    payroll,
     play,
     politics,
     production,
@@ -172,7 +173,7 @@ def test_local_person_can_decline_a_posted_shift_from_private_evidence() -> None
     p = w.people[n]
     p.hunger = 2
     accounts.transfer(w, SHOP, "outside", "coins", w.economy.cash[SHOP])
-    exchange.claim(w, SHOP, n, 17)
+    payroll.claim(w, SHOP, n, 17)
     w.local, w.model = True, MODEL
     seen = []
 

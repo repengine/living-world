@@ -14,6 +14,7 @@ from living_world.simulation import (
     freight,
     kin,
     livelihoods,
+    payroll,
     production,
     provision,
 )
@@ -293,7 +294,7 @@ def test_hiring_wages_and_unfilled_contract() -> None:
     clock.advance(w, w.tasks[b].due)
     assert w.people[a].inventory["ore"] and w.people[b].arrears == 6
     economy.transfer(w, "outside", a, "coins", 15)
-    exchange.pay_old_claims(w)
+    payroll.pay_old_claims(w)
     assert not w.people[b].arrears
     assert w.people[a].coins == 9
     # Odo is collecting water and Hugh then has a shift of his own.
@@ -314,7 +315,7 @@ def test_worker_can_accept_meals_against_arrears_without_duplicate_pay() -> None
     w = opening()
     n = "Alys"
     economy.transfer(w, SHOP, "outside", "coins", accounts.cash(w, SHOP))
-    assert not exchange.claim(w, SHOP, n, 5)
+    assert not payroll.claim(w, SHOP, n, 5)
     from living_world.domain.state import Task
 
     clock.begin(w, Task(actor=n, verb="redeem", item="food", units=2))
@@ -324,7 +325,7 @@ def test_worker_can_accept_meals_against_arrears_without_duplicate_pay() -> None
     assert w.people[n].arrears == 3
     before = w.people[n].coins
     economy.transfer(w, "outside", SHOP, "coins", 10)
-    exchange.pay_old_claims(w)
+    payroll.pay_old_claims(w)
     assert w.people[n].coins == before + 3
     w.check()
 
@@ -537,10 +538,10 @@ def test_estate_transfers_unpaid_work_and_cancels_self_claims() -> None:
     e = w.economy
     for source in (SHOP, "Jon", "Vera"):
         economy.transfer(w, source, "outside", "coins", accounts.cash(w, source))
-    exchange.claim(w, SHOP, "Jon", 4)
-    exchange.claim(w, "Jon", "Vera", 1)
-    exchange.claim(w, "Jon", "Ruan", 2)
-    exchange.claim(w, "Vera", "Jon", 3)
+    payroll.claim(w, SHOP, "Jon", 4)
+    payroll.claim(w, "Jon", "Vera", 1)
+    payroll.claim(w, "Jon", "Ruan", 2)
+    payroll.claim(w, "Vera", "Jon", 3)
     economy.inherit(w, "Jon", "Vera")
     assert e.arrears[SHOP] == {"Vera": 4}
     assert e.arrears["Vera"] == {"Ruan": 2}
@@ -562,7 +563,7 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early
     p.age = 8
     p.labor = 0
     economy.transfer(w, guardian, "outside", "coins", w.people[guardian].coins)
-    assert not exchange.claim(w, SHOP, guardian, 8)
+    assert not payroll.claim(w, SHOP, guardian, 8)
     from living_world.simulation import dependents
     from living_world.simulation.decisions import disabled
 
@@ -589,12 +590,12 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early
     assert w.people[guardian].arrears == 8 and p.inventory["food"] == early_relief
     # Cash arrives while the creditor is collecting. It can only pay the unclaimed balance.
     economy.transfer(w, "outside", SHOP, "coins", 8)
-    exchange.claim(w, SHOP, guardian, 0)
+    payroll.collect(w, SHOP, guardian)
     assert w.people[guardian].coins == 8 - expected and w.people[guardian].arrears == expected
     clock.advance(w, H)
     assert w.care_plans[child].delivered == e.in_kind[guardian] == expected
     assert p.inventory["food"] == 3 and not w.people[guardian].arrears
-    exchange.pay_old_claims(w)
+    payroll.pay_old_claims(w)
     assert w.people[guardian].coins == 8 - expected and w.people[guardian].labor == 7
     check_economy(w)
 

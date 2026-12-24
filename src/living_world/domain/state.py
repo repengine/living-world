@@ -21,7 +21,7 @@ from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import Attendance, Basis, Delivery
-from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
+from .resources import Batch, Consignment, Economy, Parcel, Quote, Settlement, WaterClaim
 from .ties import Identity, Society
 from .ways import Directions, Party, Permission, Way
 
@@ -101,6 +101,7 @@ class Event(Record):
     until: int = 0
     movement: Movement | None = None
     resolution: Resolution | None = None
+    settlements: list[Settlement] = []
     journey_intent: JourneyIntent | None = None
     journey_result: JourneyResult | None = None
     choice: str = ""
@@ -545,7 +546,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 44
+    version: int = 45
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -673,6 +674,7 @@ class World(Record):
         check: Check | None = None,
         movement: Movement | None = None,
         journey_intent: JourneyIntent | None = None,
+        settlements: list[Settlement] | None = None,
         choice: str = "",
         channel: knowledge.Channel = "observation",
         practice: str = "",
@@ -704,6 +706,7 @@ class World(Record):
             check=check,
             movement=movement,
             journey_intent=journey_intent,
+            settlements=settlements or [],
             choice=choice,
             skill=skill or practice,
             beneficiary=beneficiary,

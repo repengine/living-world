@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from ..domain.accounts import available, consume, transfer
 from ..domain.presence import at_service, present
 from ..domain.state import DAY, H, Invalid, Task, WorkOrder, World
-from . import freight, water
+from . import freight, payroll, water
 from .decisions import Ask, weigh
 from .proposals import Submit
 
@@ -246,16 +246,8 @@ def complete(w: World, t: Task) -> None:
     if order:
         if order.price:
             transfer(w, order.payer, order.supplier, "coins", order.price)
-        transfer(w, order.payer, t.actor, "coins", order.wage)
+        payroll.commission(w, t.actor, order, t.decision)
         del w.civic.service["contract " + order.station]
-        w.emit(
-            t.actor,
-            "public payment",
-            f"{order.payer} paid {order.wage} coins to {t.actor} and {order.price} for supplies.",
-            causes=[order.mandate, t.decision],
-            public=True,
-            changes={"wage": order.wage, "supplies": order.price},
-        )
     if t.verb == "repair":
         return
     changes = {spec.material: -spec.quantity, "hours": -spec.hours}

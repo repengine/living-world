@@ -11,9 +11,9 @@ from typing import Literal
 
 from ..domain.accounts import close_store, free_jar, increase, inventory, open_store, room, transfer
 from ..domain.presence import at_service
-from ..domain.resources import Batch, Load
+from ..domain.resources import Batch, Load, Settlement
 from ..domain.state import H, Invalid, Stop, Task, World
-from . import attendance, directions, geography, production
+from . import attendance, directions, geography, payroll, production
 from .decisions import Ask
 from .passage import PACK
 from .proposals import Submit
@@ -180,9 +180,7 @@ def deliver(w: World, t: Task) -> None:
     close_store(w, key)
     del e.loads[n]
     if load.performance and b.payer:
-        from .provision import pay
-
-        pay(w, b, load.performance)
+        payroll.wage(w, b, load.performance)
 
 
 def attached(w: World, b: Batch) -> bool:
@@ -248,6 +246,17 @@ def finish(w: World, b: Batch, performance: int) -> None:
         "load ready",
         f"{b.worker} is due back with the result of {b.skill}.",
         causes=[performance, load.source],
+        settlements=[
+            Settlement(
+                performance=performance,
+                payer=b.payer,
+                recipient=b.worker,
+                stage="awaiting delivery",
+                balance=b.wage,
+            )
+        ]
+        if b.payer
+        else [],
         changes={"earned": b.wage, "load": sum(w.economy.stock[b.container].values())},
         audience=[b.worker],
     )
@@ -417,8 +426,7 @@ def leave(w: World, n: str, source: int) -> None:
         return
     b = load.order
     if b and load.performance and b.payer:
-        increase(e.arrears.setdefault(b.payer, {}), n, b.wage)
-        w.people[n].arrears += b.wage
+        payroll.wage(w, b, load.performance, defer=True)
     if any(e.stock[load.account].values()):
         key = deposit(w, load.town, load.town, source, w.people[n].site)
         for item, qty in e.stock[load.account].items():

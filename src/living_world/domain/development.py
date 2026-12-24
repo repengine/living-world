@@ -259,7 +259,7 @@ def progress(
     ):
         raise Invalid("Independent work needs a completed shift.")
     if interest == "savings" and (
-        e.kind not in {"wage", "service", "paid arrears", "sale"}
+        e.kind not in {"wage", "service", "paid arrears", "sale", "public payment"}
         or e.actor != n
         or e.changes.get("coins", 0) <= 0
         or amount != p.coins

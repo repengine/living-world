@@ -401,12 +401,23 @@ def verify(w: World) -> None:
     expected.subtract(e.spoiled)
     if expected != Counter(totals(w)):
         raise Invalid("Unbalanced coin or goods")
-    if any(
-        k not in w.people or amount <= 0
-        for claims in e.arrears.values()
-        for k, amount in claims.items()
-    ):
-        raise Invalid("Unknown payroll creditor")
+    seen: set[int] = set()
+    totals_due: Counter[str] = Counter()
+    for payer, creditors in e.payables.items():
+        cash(w, payer)
+        for person, debts in creditors.items():
+            if person not in w.people or person == payer or not debts:
+                raise Invalid("Unknown payroll creditor")
+            for source, balance in debts.items():
+                if (
+                    not 0 < source <= w.serial
+                    or source in seen
+                    or balance.amount <= 0
+                    or (balance.worker and balance.worker not in w.people)
+                ):
+                    raise Invalid("Invalid or duplicate unpaid performance")
+                seen.add(source)
+                totals_due[person] += balance.amount
     for n, p in w.people.items():
-        if p.arrears != sum(s.get(n, 0) for s in e.arrears.values()):
+        if p.arrears != totals_due[n]:
             raise Invalid("Unbalanced outstanding wages")

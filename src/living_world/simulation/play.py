@@ -458,8 +458,7 @@ def suggestions(w: World) -> list[str]:
     if p.labor and (short := needs.need(w, n)):
         if (
             at_service(w, n, "market")
-            and w.economy.arrears.get(p.town + " market", {}).get(n, 0)
-            >= w.economy.markets[p.town].prices["food"]
+            and w.economy.owed(p.town + " market", n) >= w.economy.markets[p.town].prices["food"]
         ):
             out.append(f"redeem {short} food")
         if meals.offer(w, n, n, short):

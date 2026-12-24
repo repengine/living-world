@@ -72,7 +72,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
     # show what this budget will actually buy.
     margin = max(0, wallet - needs.need(w, n))
     means = {
-        "redeem": w.economy.arrears.get(p.town + " market", {}).get(n, 0),
+        "redeem": w.economy.owed(p.town + " market", n),
         "swap": available(w, n, "grain"),
         "buy": margin,
     }
@@ -129,7 +129,7 @@ def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
     supply = free + (min(stock, p.coins // unit) if unit else 0)
     if supply:
         scores["provide"] = 40 + concern + 5 * min(c.need, supply)
-    if stock and w.economy.arrears.get(seller, {}).get(guardian, 0) >= unit:
+    if stock and w.economy.owed(seller, guardian) >= unit:
         scores["redeem earnings"] = 44 + concern
     if (
         p.labor >= 2

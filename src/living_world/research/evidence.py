@@ -176,6 +176,7 @@ class Trace:
                 self.effects[key].append(e)
             return
         sources = set(e.causes)
+        sources.update(item.performance for item in e.settlements)
         if r := e.resolution:
             sources.update([r.decision, r.attempt])
         roots: set[int] = set()
@@ -213,10 +214,20 @@ def facts(choice: Event, row: list[Event]) -> dict[str, object]:
     progress = Progress(choice, row)
     owned, participated = progress.activities, progress.participated
     performed = {number for r in owned + participated if r.completed for number in r.results}
-    direct = [e for e in row if e.number in performed]
+    # A till can discharge old claims during today's transaction. Only
+    # changes to the identified entitlement belong to its performance.
+    direct = [e for e in row if e.number in performed and e.kind != "paid arrears"]
+    received = {e.number for e in direct if e.settlements}
+    settlements = [
+        {"event": e.number, **s.model_dump()}
+        for e in row
+        for s in e.settlements
+        if s.performance in performed or e.number in received
+    ]
     return {
         "performance": progress.status(choice, row),
         "journeys": list(progress.journeys.values()),
+        "settlements": settlements,
         "activities": [r.model_dump() for r in owned],
         "participated": [r.model_dump() for r in participated],
         "results": [e.number for e in direct],

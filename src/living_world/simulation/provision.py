@@ -6,8 +6,8 @@ from ..domain.accounts import cash, consume, increase, transfer
 from ..domain.presence import at_home, at_service
 from ..domain.resources import Access, Batch, Home, MarketVisit
 from ..domain.state import DAY, Invalid, World
-from . import freight, needs, production, survival, water
-from .exchange import claim, spot
+from . import freight, needs, payroll, production, survival, water
+from .exchange import spot
 from .social import react
 from .sources import depart as depart
 
@@ -115,39 +115,13 @@ def output(
             causes=[batch.entitlement, p.routine.outcome],
         )
     if not batch.container:
-        pay(w, batch, p.routine.outcome, routine=routine, entitlement=grant.performance if grant else 0)
+        payroll.wage(w, batch, p.routine.outcome, entitlement=grant.performance if grant else 0)
     e.days_worked[n] = w.day
     increase(e.task_log.setdefault(n, {}), skill, 1)
     from .staffing import establish
 
     establish(w, n, skill, p.routine.outcome)
     return hours
-
-
-def pay(w: World, b: Batch, performance: int, *, routine: bool = False, entitlement: int = 0) -> None:
-    n, skill = b.worker, b.skill
-    p = w.people[n]
-    payer, due = b.payer, b.wage
-    paid = claim(w, payer, n, due)
-    increase(w.economy.wages, n, paid)
-    if (
-        b.privilege
-        or not routine
-        or n == w.player
-        or paid < due
-        or "savings" in p.development.aims
-        or "pay from " + payer in p.development.outlook
-    ):
-        from .exchange import pay_experience
-
-        receipt = w.emit(
-            n,
-            "wage",
-            f"{payer} paid {n} {paid} for {skill}.",
-            changes={"earned": due, "coins": paid},
-            causes=[b.authority, performance, entitlement],
-        )
-        pay_experience(w, n, payer, receipt, paid, due)
 
 
 def eligible(w: World, n: str, town: str) -> bool:

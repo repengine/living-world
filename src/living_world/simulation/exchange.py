@@ -7,86 +7,13 @@ from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import at_service, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
+from . import payroll
 from .outcomes import lapse
 from .production import TASKS, can_work, plan, produce
 from .proposals import Submit
 from .social import react
 
 PARTIES = {"give", "aid", "barter", "hire", "teach", "lend", "repay"}
-
-
-def pay_experience(w: World, n: str, payer: str, source: int, paid: int, due: int) -> None:
-    p = w.people[n]
-    if n == w.player:
-        return
-    if paid < due or "pay from " + payer in p.development.outlook:
-        development.interpret(
-            p,
-            source,
-            w.at,
-            "pay from " + payer,
-            1 if paid >= due else -1,
-            "relieved"
-            if paid >= due
-            else "uneasy"
-            if p.traits.get("loyalty", 50) > 65
-            else "resentful",
-            f"{payer} paid {paid} of {due} coins.",
-            lasting=paid < due,
-        )
-    if paid:
-        development.progress(
-            w,
-            n,
-            "savings",
-            "purse",
-            source,
-            p.coins,
-            "Earnings brought my savings to the amount I wanted.",
-        )
-
-
-def claim(w: World, payer: str, n: str, owed: int) -> int:
-    """A wage is earned for work done. A creditor retains the shortfall."""
-    e = w.economy
-    ledger = e.arrears.setdefault(payer, {})
-    total = owed + ledger.get(n, 0)
-    pending = w.tasks.get(n)
-    reserved = (
-        pending.parcel.earned * pending.parcel.price
-        if pending and pending.parcel and payer == pending.town + " market"
-        else 0
-    )
-    paid = min(cash(w, payer), max(0, total - reserved))
-    if paid:
-        transfer(w, payer, n, "coins", paid)
-    if total > paid:
-        if n not in ledger:
-            w.emit(
-                n, "arrears", f"{payer} cannot meet {n}'s pay in full.", changes={"owed": total - paid}
-            )
-        ledger[n] = total - paid
-    else:
-        if n in ledger:
-            receipt = w.emit(
-                n, "paid arrears", f"{payer} has paid what it owed {n}.", changes={"coins": paid}
-            )
-            pay_experience(w, n, payer, receipt, paid, total)
-            person = w.people[n]
-            if n != w.player:
-                person.development.trigger = receipt
-                person.development.due = w.day + 1
-            del ledger[n]
-    w.people[n].arrears += owed - paid
-    increase(e.payroll, payer, paid)
-    return paid
-
-
-def pay_old_claims(w: World) -> None:
-    for account, ledger in w.economy.arrears.items():
-        for name in sorted(ledger):
-            if w.people[name].alive:
-                claim(w, account, name, 0)
 
 
 def quote(
@@ -594,17 +521,7 @@ def finish(w: World, t: Task) -> None:
     hours = produce(w, t.actor, t.item, b.employer, batch=b, charged=t.charged)
     if not hours:
         raise Invalid("The work or its inputs are unavailable.")
-    paid = claim(w, b.employer, t.actor, b.wage)
-    event = w.emit(
-        t.actor,
-        "service",
-        f"{t.actor} completed {t.item} and received {paid} of {b.wage}.",
-        audience=[t.actor, b.employer],
-        causes=[b.authority, w.people[t.actor].routine.outcome],
-        changes={"hours": -hours, "coins": paid, "earned": b.wage},
-    )
+    event = payroll.wage(w, b, w.people[t.actor].routine.outcome, service=True, hours=hours)
     w.economy.days_worked[t.actor] = w.day
-    increase(w.economy.wages, t.actor, paid)
     increase(w.economy.task_log.setdefault(t.actor, {}), t.item, 1)
     react(w, b.employer, t.actor, "kept", event)
-    pay_experience(w, t.actor, b.employer, event, paid, b.wage)

@@ -242,6 +242,26 @@ class Lease(Record):
     source: int
 
 
+class Payable(Record):
+    """An allowance has no worker. An heir may own a worker's unpaid claim."""
+
+    worker: str
+    amount: int
+
+
+class Settlement(Record):
+    """One change to a particular entitlement, regardless of who later owns it."""
+
+    performance: int
+    payer: str
+    recipient: str
+    stage: Literal["awaiting delivery", "due", "cash", "redemption", "succession", "lapsed"]
+    balance: int
+    coins: int = 0
+    redeemed: int = 0
+    lapsed: int = 0
+
+
 class Parcel(Record):
     """Held goods plus any additional collection, with a named owner and destination."""
 
@@ -249,6 +269,7 @@ class Parcel(Record):
     held: int = 0
     purchased: int = 0
     earned: int = 0
+    claims: dict[int, int] = {}
     barter: int = 0
     issuer: str = ""
     price: int = 0
@@ -450,7 +471,19 @@ class Economy(Record):
     freight: list[Cargo] = []
     demand: dict[str, int] = {}
     contracts: list[Lease] = []
-    arrears: dict[str, dict[str, int]] = {}
+    # payer -> current creditor -> performance event -> outstanding claim
+    payables: dict[str, dict[str, dict[int, Payable]]] = {}
+
+    def owed(self, payer: str, creditor: str) -> int:
+        return sum(bill.amount for bill in self.payables.get(payer, {}).get(creditor, {}).values())
+
+    @property
+    def arrears(self) -> dict[str, dict[str, int]]:
+        return {
+            payer: {name: self.owed(payer, name) for name in creditors}
+            for payer, creditors in self.payables.items()
+        }
+
     lapsed: dict[str, int] = {}
     experience: dict[str, dict[str, int]] = {}
     last_experience: dict[str, int] = {}
