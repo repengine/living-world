@@ -70,7 +70,7 @@ def review(
         return
     n = m.delegate
     grain = freight.standing(w, town)
-    regular = freight.mandated(w, town) and w.day % 4 in {0, 1}
+    regular = freight.mandated(w, town) and w.day % freight.TRADE_PERIOD in {0, 1}
     if not regular and not grain:
         return
     if n in w.suspended or n in w.travel:
@@ -99,10 +99,10 @@ def review(
             plans.supply_review(w, town, ask, submit=submit)
         finally:
             w.cause = previous
-    if regular and w.day % 4 == 0:
+    if regular and w.day % freight.TRADE_PERIOD == 0:
         freight.publish(w, town)
     freight.draw_grain(w, town, submit=submit)
-    if regular and w.day % 4 == 1:
+    if regular and w.day % freight.TRADE_PERIOD == 1:
         if n in w.tasks:
             visits.defer(w, n, "trade")
         else:

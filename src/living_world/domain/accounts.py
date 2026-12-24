@@ -155,6 +155,14 @@ def set_aside(w: World, owner: str, item: str, units: int) -> None:
         increase(inventory(w, owner), item, -units)
 
 
+def record_issue(w: World, owner: str, item: str, units: int) -> None:
+    """Record a local withdrawal only when the goods leave market ownership for local use."""
+    if item != "coins" and owner.endswith(" market"):
+        town = owner.removesuffix(" market")
+        if market := w.economy.markets.get(town):
+            increase(market.issues.setdefault(w.day, {}), item, units)
+
+
 def transfer(w: World, source: str, destination: str, item: str, units: int) -> None:
     """Both account lookups and the balance check precede any mutation."""
     if type(units) is not int or units <= 0 or source == destination or not item:
@@ -170,6 +178,8 @@ def transfer(w: World, source: str, destination: str, item: str, units: int) -> 
             raise Invalid(f"Insufficient {item}")
         before[item] -= units
         increase(after, item, units)
+        if destination in w.people:
+            record_issue(w, source, item, units)
     increase(w.economy.flows, item, units)
 
 
@@ -198,6 +208,7 @@ def consume(w: World, n: str, item: str, units: int) -> None:
         _change(w, n, -units)
     else:
         inventory(w, n)[item] -= units
+        record_issue(w, n, item, units)
     increase(w.economy.consumed, item, units)
 
 

@@ -182,6 +182,7 @@ class Quote(Record):
 
 
 class Market(Record):
+    issues: dict[int, dict[str, int]] = {}
     carts: dict[str, int] = {}
     receipts: list[AccountLine] = []
     delegate: str

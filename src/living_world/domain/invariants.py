@@ -425,6 +425,13 @@ def check_loads(w: World) -> None:
 def check_economy(w: World) -> None:
     accounts.verify(w)
     check_loads(w)
+    if any(
+        not 0 <= day <= w.day
+        or any(not item or item == "coins" or units <= 0 for item, units in local.items())
+        for market in w.economy.markets.values()
+        for day, local in market.issues.items()
+    ):
+        raise Invalid("Invalid daily market issues.")
     verify_water(w)
     e = w.economy
     c = w.civic

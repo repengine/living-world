@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from ..domain.accounts import close_store, free_jar, increase, inventory, room, transfer
+from ..domain.accounts import close_store, free_jar, increase, inventory, record_issue, room, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Stop, Task, World
@@ -204,6 +204,9 @@ def deliver(w: World, t: Task) -> None:
         del e.loads[n]
         return
     if load.performance:
+        # The shop learns which supplies were spent when this job actually returns.
+        for item, qty in b.supplies().get(b.account, {}).items():
+            record_issue(w, b.account, item, qty)
         for item, qty in contents.items():
             transfer(w, key, b.account, item, qty)
             increase(e.markets[t.town].output, item, qty)

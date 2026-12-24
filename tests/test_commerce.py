@@ -22,14 +22,19 @@ def test_ordinary_trade_takes_real_goods_to_the_landing_before_booking_and_depar
     db.start("trade", w)
     _, decision = db.run("trade", Command(kind="advance", until=DAY))
     trip = decision.tasks[N]
-    assert trip.verb == shipping.CONSIGN and trip.holds == {SHOP: {"wool": 2}}
-    assert accounts.possessed(decision, SHOP)["wool"] == 10
+    assert trip.verb == shipping.CONSIGN and trip.holds == {SHOP: {"boards": 2}}
+    assert accounts.possessed(decision, SHOP)["boards"] == 9
+    assert decision.economy.markets[TOWN].issues[0]["wool"] == 2
+    assert (
+        accounts.available(decision, SHOP, "wool") == 10
+        and freight.surplus(decision, TOWN, "wool") == 0
+    )
     initial = decision.economy.cash[SHOP]
     _, out = db.run("trade", Command(kind="advance", until=DAY + 60))
     load = out.economy.loads[N]
-    assert load.outbound and load.manifest == {"wool": 2}
-    assert not freight.expected(out, TOWN, "wool")
-    assert accounts.possessed(out, SHOP)["wool"] == 8
+    assert load.outbound and load.manifest == {"boards": 2}
+    assert not freight.expected(out, TOWN, "boards")
+    assert accounts.possessed(out, SHOP)["boards"] == 7
     assert out.tasks[N].item == "Harbor" and out.tasks["Odo"].item == "Market"
     assert not freight.expected(out, TOWN, "flour") and not freight.load(out, TOWN + " outside")
     assert out.economy.cash[SHOP] == initial
@@ -37,7 +42,7 @@ def test_ordinary_trade_takes_real_goods_to_the_landing_before_booking_and_depar
     assert docking.people["Odo"].site == "Market" and docking.tasks["Odo"].item == "Ford"
     booking = docking.tasks[N]
     assert docking.people[N].site == "Harbor" and booking.verb == "dispatch"
-    assert booking.holds[load.account] == {"wool": 2} and booking.holds[SHOP] == {"coins": 49}
+    assert booking.holds[load.account] == {"boards": 2} and booking.holds[SHOP] == {"coins": 49}
     assert booking.due == docking.at + 2 * H and freight.load(docking, TOWN + " outside") == 72
     assert (
         not freight.incoming(docking, TOWN, "flour") and freight.expected(docking, TOWN, "flour") == 63
@@ -47,9 +52,9 @@ def test_ordinary_trade_takes_real_goods_to_the_landing_before_booking_and_depar
     assert {(x.item, x.units) for x in sent.economy.freight if x.agent == N} == {
         ("flour", 63),
         ("parts", 7),
-        ("wool", 2),
+        ("boards", 2),
     }
-    assert sent.economy.cash[SHOP] == initial - 49 + 4 and not sent.economy.loads[N].manifest
+    assert sent.economy.cash[SHOP] == initial - 49 + 6 and not sent.economy.loads[N].manifest
     assert sent.people[N].labor == docking.people[N].labor - 2
     assert sent.tasks[N].item == "Market"
     rev, done = db.run("trade", Command(kind="advance", until=sent.tasks[N].due + 60))
@@ -75,7 +80,7 @@ def test_early_market_terms_are_neither_payment_nor_a_guarantee_of_sale(change: 
     if change == "mandate":
         freight.handover(w, TOWN, "Bess", w.serial)
     elif change == "competing use":
-        accounts.consume(w, SHOP, "wool", 1)
+        accounts.consume(w, SHOP, "boards", 2)
     elif change == "closure":
         w.blocked["outside"] = 2
     elif change == "delivery":
@@ -84,23 +89,23 @@ def test_early_market_terms_are_neither_payment_nor_a_guarantee_of_sale(change: 
     if change == "interrupted":
         clock.advance(w, w.at + H)
         activities.stop(w, N, suspend=True)
-        assert accounts.possessed(w, load.account) == {"wool": 2}
-        accounts.consume(w, SHOP, "wool", 1)
+        assert accounts.possessed(w, load.account) == {"boards": 2}
+        accounts.consume(w, SHOP, "boards", 2)
         with pytest.raises(Invalid, match="reserve"):
             activities.resume(w, N)
         activities.stop(w, N, paused=True)
     clock.advance(w, DAY + 3 * H)
     lots = {x.item: x.units for x in e.freight if x.agent == N}
     if change == "competing use":
-        assert lots == {"wool": 1, "flour": 63, "parts": 7}
-        assert e.stock[SHOP]["wool"] == 8 and e.cash[SHOP] == cash - 49 + 2
+        assert lots == {"boards": 1, "flour": 63, "parts": 7}
+        assert e.stock[SHOP]["boards"] == 6 and e.cash[SHOP] == cash - 49 + 3
         assert N not in e.loads
     elif change == "delivery":
-        assert lots == {"wool": 2, "flour": 3, "parts": 7}
-        assert e.cash[SHOP] == cash - 9 + 4 and N not in e.loads
+        assert lots == {"boards": 2, "flour": 3, "parts": 7}
+        assert e.cash[SHOP] == cash - 9 + 6 and N not in e.loads
     else:
         assert not lots and e.cash[SHOP] == cash
-        assert e.loads[N].outbound and accounts.possessed(w, load.account) == {"wool": 2}
+        assert e.loads[N].outbound and accounts.possessed(w, load.account) == {"boards": 2}
         assert freight.load(w, TOWN + " outside") == 0
     w.check()
 
@@ -242,3 +247,61 @@ def test_a_standing_mandate_discloses_the_journey_and_cannot_read_distant_books(
     with pytest.raises(Invalid):
         clock.begin(w, Task(actor=N, verb="reserve", item="trade"))
     w.check()
+
+
+@pytest.mark.parametrize("item", ["wool", "parts"])
+@pytest.mark.parametrize(("business", "expected"), [("cancel", 5), ("buy", 0), ("sell", 6)])
+def test_local_use_and_time_to_replace_goods_change_the_next_export_offer(
+    item: str, business: str, expected: int
+) -> None:
+    w = opening()
+    w.at = DAY - H - 1
+    m = w.economy.markets[TOWN]
+    for product in [*freight.STAPLES, "wool"]:
+        target = m.needs[product] + 5 * int(item == product)
+        if target > accounts.available(w, SHOP, product):
+            accounts.endow(w, SHOP, 0, {product: target - accounts.available(w, SHOP, product)})
+    accounts.endow(w, "Jon", 5, {item: 1})
+    verb = "sell" if business == "sell" else "buy"
+    clock.begin(w, Task(actor="Jon", verb=verb, item=item))
+    assert not m.issues
+    if business == "cancel":
+        activities.stop(w, "Jon")
+    clock.advance(w, DAY)
+    assert m.issues == ({0: {item: 1}} if business == "buy" else {})
+    assert freight.forecast_use(w, TOWN, item) == (7 if business == "buy" else 0)
+    exported = sum(
+        q.units for task in w.tasks.values() for q in task.loads if q.item == item and q.seller == SHOP
+    )
+    assert exported == expected
+    if business == "buy":
+        # At the same price and stock, earlier replacement makes some of the same goods saleable.
+        accounts.endow(w, SHOP, 0, {item: 3})
+        assert freight.surplus(w, TOWN, item) == 0
+        w.economy.land[TOWN].travel_days = 1
+        assert freight.surplus(w, TOWN, item) == 2
+    w.check()
+
+
+def test_returned_supplies_do_not_count_as_use_and_remote_production_waits_for_a_report() -> None:
+    w = opening(layout="districts")
+    n = "Bess"
+    w.player = n
+    m = w.economy.markets[TOWN]
+    w.economy.assets[w.economy.tools[n]].site = "Yard"
+    clock.begin(w, Task(actor=n, verb="work", item="build", work_for="paid", travel_to=True))
+    clock.advance(w, 9 * 60)
+    assert w.economy.loads[n].manifest == {"wood": 2} and not m.issues
+    cancelled = w.model_copy(deep=True)
+    activities.stop(cancelled, n)
+    clock.begin(cancelled, Task(actor=n, verb="deliver load"))
+    clock.advance(cancelled, cancelled.tasks[n].due)
+    assert n not in cancelled.economy.loads and not cancelled.economy.markets[TOWN].issues
+    clock.advance(w, 270 * 60 - 1)
+    assert w.economy.loads[n].performance and not m.issues
+    clock.advance(w, 270 * 60)
+    assert m.issues == {0: {"wood": 2}}
+    w.check()
+    m.issues[0]["coins"] = 1
+    with pytest.raises(Invalid, match="market issues"):
+        w.check()

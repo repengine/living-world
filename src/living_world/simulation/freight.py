@@ -25,9 +25,13 @@ STAPLES = {"flour": 150, "parts": 14, "fuel": 36, "grain": 360}
 BIDS = {"grain": 1, "fish": 2, "wool": 2, "boards": 3, "cloth": 4, "parts": 3}
 
 
+TRADE_PERIOD = 4
+
+
 def post(w: World, town: str, population: int) -> None:
     e = w.economy
     m = e.markets[town]
+    m.issues = {day: goods for day, goods in m.issues.items() if day >= w.day - TRADE_PERIOD}
     stock = e.stock[town + " market"]
     m.needs = {
         "food": max(6, population * 4),
@@ -319,11 +323,26 @@ def reserve_floor(w: World, town: str) -> int:
     return people * (until + uncertainty)
 
 
+def forecast_use(w: World, town: str, item: str) -> int:
+    """Allow for local use at the last trading period's rate until a replacement could arrive.
+
+    Quotes precede loading by a day. A decision at the landing has to last until
+    the following round plus transit. No unreceived cargo is counted as stock.
+    """
+    elapsed = min(TRADE_PERIOD, w.day)
+    if not elapsed:
+        return 0
+    issues = w.economy.markets[town].issues
+    spent = sum(issues.get(day, {}).get(item, 0) for day in range(w.day - elapsed, w.day))
+    horizon = TRADE_PERIOD + w.economy.land[town].travel_days
+    return (spent * horizon + elapsed - 1) // elapsed
+
+
 def surplus(w: World, town: str, item: str, *, carried: int = 0) -> int:
     """One stock and one local reserve across every destination and transport route."""
-    keep = w.economy.markets[town].needs[item]
+    keep = w.economy.markets[town].needs[item] + forecast_use(w, town, item)
     if item == "grain":
-        keep = max(grain_target(w, town), reserve_floor(w, town))
+        keep = max(keep, grain_target(w, town), reserve_floor(w, town))
     return max(0, w.economy.stock[town + " market"].get(item, 0) + carried - keep)
 
 
@@ -332,7 +351,7 @@ def publish(w: World, town: str) -> None:
     m.quoted_demand.clear()
     m.quoted_surplus.clear()
     m.quote_day = w.day
-    m.quote_expiry = w.day + 4
+    m.quote_expiry = w.day + TRADE_PERIOD
     if not active(w, town) or not authorized(w, town):
         return
     if not m.mandate_author:
