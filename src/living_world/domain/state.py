@@ -20,6 +20,8 @@ from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
 from .deliberation import Comparison
 from .development import Development
+from .employment import Application as Application
+from .employment import Post as Post
 from .experience import Note
 from .impressions import Influence
 from .invariants import check_economy, check_journeys, check_kin
@@ -314,33 +316,6 @@ class Concession(Record):
     last_period: int = -1
     performance: int = 0
     authority: int = 0
-
-
-class Post(Record):
-    """Standing terms for authorized work, including jobs with restricted access."""
-
-    town: str
-    name: str
-    skill: str
-    public: bool
-    wage: int = Field(gt=0)
-    capacity: int = Field(ge=0)
-    minimum: int = Field(default=0, ge=0)
-    scope: Literal["payroll", "office"] = "payroll"
-    members: dict[str, int] = {}
-
-
-class Application(Record):
-    applicant: str
-    town: str
-    role: str
-    recipient: str
-    event: int
-    authority: int
-    expiry: int
-    terms: str
-    experience: int
-    reconsider: int = 0
 
 
 class Civic(Record):
@@ -868,7 +843,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 154
+    version: int = 155
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1127,6 +1102,8 @@ class World(Record):
         return self.serial
 
     def check(self) -> None:
+        for applicant, paper in self.civic.applications.items():
+            paper.check(self, applicant)
         for person, occurrence in self.reconsider.items():
             if (
                 person not in self.people

@@ -37,6 +37,7 @@ from . import (
     directions,
     economy,
     freight,
+    hiring_desk,
     households,
     housing,
     intake,
@@ -501,9 +502,14 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Personal aims": [p.goal],
         "Staffing": [post.terms for post in staffing.notices(w, n)]
         + [
+            dated(p, w.at, m) + " · " + m.text
+            for m in p.memories
+            if m.occurrence in {"application", "application read", "application withdrawn"}
+        ]
+        + [
             f"{a.applicant} applied for {a.role}. The papers expire at {timestamp(a.expiry)}."
             for a in w.civic.applications.values()
-            if a.applicant == n or a.recipient == n and together(w, n, a.applicant) and p.town == a.town
+            if a.applicant == n or a.known(n) and hiring_desk.here(w, n, a)
         ],
         "Inheritance claims": [
             f"You can contest {k}’s estate before {timestamp((w.society.probate[k].at + 31) * DAY)}."
@@ -551,15 +557,15 @@ def suggestions(w: World) -> list[str]:
     out = lodging.options(w, n)
     if n in w.suspended:
         out.extend(["resume", "cancel"])
-    if n in w.civic.applications:
+    if (filed := w.civic.applications.get(n)) and hiring_desk.here(w, n, filed):
         out.append("withdrawal")
     for form in w.civic.applications.values():
-        if form.recipient == n and together(w, n, form.applicant) and form.town == p.town:
+        if hiring_desk.answerable(w, n, form):
             out.extend(["appoint " + form.applicant, "reject " + form.applicant])
     for post in staffing.board(w, n):
         out.append("apply " + post.name)
     for post in w.civic.posts:
-        if n in post.members and post.town == p.town:
+        if n in post.members and post.town == p.town and at_service(w, n, post.office):
             out.append("quit " + post.name)
     if custody.ready(w, n):
         out.append("collect")

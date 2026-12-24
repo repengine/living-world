@@ -7,22 +7,20 @@ from collections.abc import Iterable
 from ..domain import Invalid, content_digest
 from ..domain.accounts import cash
 from ..domain.deliberation import Prospect
-from ..domain.presence import at_service, capable_adult, together
+from ..domain.presence import at_service, can_address, capable_adult
 from ..domain.state import DAY, Application, H, Post, Task, World
+from . import hiring_desk
 from .decisions import Ask, weigh
-from .mandates import authority, signer
+from .hiring_desk import PAPERS as PAPERS
+from .hiring_desk import name as name
+from .mandates import authority
 from .proposals import Submit
 
-PAPERS = {"apply", "appoint", "reject"}
-VERBS = PAPERS | {"withdrawal", "quit"}
+VERBS = hiring_desk.BUSINESS
 
 
 def terms(r: Post) -> str:
     return content_digest(r.model_dump(exclude={"members"}))
-
-
-def service(r: Post) -> str:
-    return "council" if r.public else "market"
 
 
 def vacancy(w: World, r: Post) -> Prospect:
@@ -33,7 +31,7 @@ def vacancy(w: World, r: Post) -> Prospect:
         raise Invalid("There is no funded post.")
     if len(r.members) >= r.capacity:
         raise Invalid("There is no vacant position.")
-    where = service(r)
+    where = r.office
     return Prospect(
         method="apply",
         town=r.town,
@@ -102,16 +100,16 @@ def board(w: World, n: str) -> list[Post]:
     ]
 
 
-def name(w: World, town: str, label: str) -> Post:
-    r = next((r for r in w.civic.posts if r.town == town and r.name == label), None)
-    if not r:
-        raise Invalid("Name a posted position here.")
-    return r
-
-
 def application(w: World, t: Task) -> Application:
     a = w.civic.applications.get(t.target)
-    if not a or t.actor != a.recipient or a.expiry <= w.at or t.agreement and a.event != t.agreement:
+    if (
+        not a
+        or not a.received
+        or t.actor != a.recipient
+        or a.expiry <= w.at
+        or t.agreement
+        and a.event != t.agreement
+    ):
         raise Invalid("No current application addressed to you.")
     return a
 
@@ -134,7 +132,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
     else:
         a = application(w, t)
         r = name(w, town, a.role)
-        if a.town != town or signer(w, town, r.public) != n:
+        if not hiring_desk.answerable(w, n, a) or a.office != r.office:
             raise Invalid("The application belongs to a different office.")
         if t.verb == "appoint":
             author, signature = opening(w, t.target, r)
@@ -143,7 +141,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
         if starting:
             t.agreement = a.event
             t.item = r.name
-    if not at_service(w, n, service(r)):
+    if not at_service(w, n, r.office):
         raise Invalid("Bring the papers to the hiring office.")
 
 
@@ -151,16 +149,7 @@ def consider(w: World, a: Application, ask: Ask, *, submit: Submit) -> None:
 
     n, k = a.recipient, a.applicant
     r = name(w, a.town, a.role)
-    if (
-        n == w.player
-        or n in w.tasks
-        or n in w.suspended
-        or n in w.civic.imprisoned
-        or not at_service(w, n, service(r))
-        or signer(w, a.town, r.public) != n
-    ):
-        return
-    if not together(w, n, k) or k in w.civic.imprisoned:
+    if n == w.player or n in w.tasks or n in w.suspended:
         return
     try:
         check(w, Task(actor=n, verb="appoint", target=k))
@@ -183,7 +172,7 @@ def consider(w: World, a: Application, ask: Ask, *, submit: Submit) -> None:
         },
         ask,
         kind="recruitment decision",
-        causes=(a.event, a.authority),
+        causes=(a.event, a.received, a.authority),
     )
     submit(w, Task(actor=n, verb=decision, target=k, decision=src, agreement=a.event))
 
@@ -203,10 +192,16 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     n = t.actor
     p = w.people[n]
     if t.verb == "withdrawal":
-        if n not in w.civic.applications:
+        if n not in w.civic.applications or not hiring_desk.here(w, n, w.civic.applications[n]):
             raise Invalid("No outstanding application.")
         a = w.civic.applications.pop(n)
-        w.emit(n, "withdrawal", f"{n} withdrew the application for {a.role}.", causes=[a.event])
+        w.emit(
+            n,
+            "application withdrawn",
+            f"{n} withdrew the application for {a.role}.",
+            audience=[n, a.recipient] if a.received and hiring_desk.authorized(w, a) else [n],
+            causes=[a.event],
+        )
         return
     if t.verb == "quit":
         r = name(w, p.town, t.item)
@@ -226,11 +221,12 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     if t.verb == "apply":
         r = name(w, p.town, t.item)
         due = w.at + 2 * DAY
+        heard = can_address(w, n, t.target)
         src = w.emit(
             n,
             "application",
             f"{n} applied to the {r.name} for {r.wage} coins per completed shift.",
-            audience=[n, t.target] if together(w, n, t.target) else [n],
+            audience=[n, t.target] if heard else [n],
             causes=[t.agreement],
             until=due,
             urgent=t.target == w.player,
@@ -240,6 +236,9 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
             town=p.town,
             role=r.name,
             recipient=t.target,
+            office=r.office,
+            site=p.site,
+            received=src if heard else 0,
             event=src,
             authority=t.agreement,
             terms=t.proof,
@@ -253,7 +252,7 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     a = application(w, t)
     k = a.applicant
     r = name(w, a.town, a.role)
-    if not together(w, n, k) or k in w.civic.imprisoned:
+    if not hiring_desk.answerable(w, n, a):
         raise Invalid("The applicant is no longer here to hear the answer.")
     if t.verb == "appoint":
         result = w.emit(
@@ -262,7 +261,7 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
             f"{n} appointed {k} to the {r.name} at {r.wage} per completed shift.",
             public=True,
             urgent=k == w.player,
-            causes=[a.event, t.decision],
+            causes=[a.event, a.received, t.decision],
         )
         r.members[k] = result
         w.people[k].preferred_trade = r.skill
@@ -275,7 +274,7 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
             "application refused",
             reason,
             audience=[n, k],
-            causes=[a.event, t.decision],
+            causes=[a.event, a.received, t.decision],
             urgent=k == w.player,
         )
         update(w, k, result, reason)
@@ -289,7 +288,19 @@ def reviews(w: World, ask: Ask, *, submit: Submit) -> None:
             reason = f"{n}'s application for {a.role} lapsed without an appointment."
             src = w.emit(n, "application lapsed", reason, causes=[a.event])
             update(w, n, src, reason)
-        elif a.reconsider <= w.at:
+            continue
+        new = not a.received and hiring_desk.authorized(w, a)
+        if new:
+            a.received = w.emit(
+                a.recipient,
+                "application read",
+                f"{a.recipient} read {n}’s application for {a.role}.",
+                audience=[a.recipient],
+                causes=[a.event],
+                until=a.expiry,
+                urgent=a.recipient == w.player,
+            )
+        if new or a.reconsider <= w.at:
             a.reconsider = w.at + H
             consider(w, a, ask, submit=submit)
 

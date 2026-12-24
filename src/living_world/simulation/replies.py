@@ -56,7 +56,7 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         source = appeal.source if appeal and n in appeal.witnesses else None
     elif verb in {"appoint", "reject", "withdrawal"}:
         filing = w.civic.applications.get(n if verb == "withdrawal" else k)
-        source = filing.event if filing and n in (filing.applicant, filing.recipient) else None
+        source = filing.event if filing and filing.known(n) else None
     elif verb == "quit":
         source = staffing.name(w, p.town, t.item).members.get(n)
     elif verb == "host":

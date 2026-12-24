@@ -12,6 +12,7 @@ from ..domain.accounts import claims
 from ..domain.presence import present
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Task, World
+from . import hiring_desk
 
 FILINGS = {
     "nominate",
@@ -60,6 +61,8 @@ def venue(w: World, t: Task) -> str:
     travel and the usual participation checks at the encounter.
     """
     verb = t.verb
+    if verb in hiring_desk.BUSINESS:
+        return hiring_desk.venue(w, t)
     if verb == "inspect" and t.item in w.civic.archives:
         return "council"
     if verb == "travel":

@@ -122,9 +122,11 @@ def bind(w: World, t: Task) -> int:
         raise Invalid("Choose a positive amount.")
     replies.identify(w, t)
     if t.verb in DECLARATIONS:
+        from .geography import check
         from .politics import procedure
 
         procedure(w, t, starting=True)
+        check(w, t)
         if t.batch or t.holds or t.locks or t.roles or t.effort:
             raise Invalid("A decision alone cannot claim resources or perform work.")
         return 0
