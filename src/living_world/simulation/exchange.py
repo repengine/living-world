@@ -277,7 +277,8 @@ def barter(w: World, t: Task) -> dict[str, dict[str, int]]:
     """Trade hand to hand. Only a seen posting can determine an open rate."""
     n, k, offer, units = t.actor, t.target, t.item, t.units
     want = t.in_return
-    if not want or offer not in freight.BASE or want.item not in freight.BASE or offer == want.item:
+    values = freight.customary(w)
+    if not want or offer not in values or want.item not in values or offer == want.item:
         raise Invalid("Choose two different goods to exchange.")
     partner = prices.known(w, k)
     board = prices.known(w, n) or partner
@@ -290,7 +291,7 @@ def barter(w: World, t: Task) -> dict[str, dict[str, int]]:
         received = units * board.prices[offer] // board.prices[want.item]
     # For an explicit offer, customary values suffice when no market
     # has been observed. The other party can have different evidence.
-    valuation = partner.prices if partner else board.prices if board else freight.BASE
+    valuation = partner.prices if partner else board.prices if board else values
     if received * valuation[want.item] > units * valuation[offer]:
         raise Invalid(f"{k} will not exchange that much {want.item} for the offer.")
     remaining = available(w, k, want.item) - received

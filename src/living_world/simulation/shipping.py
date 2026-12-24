@@ -15,6 +15,7 @@ from .freight import (
     STAPLES,
     active,
     closed,
+    customary,
     expected,
     grain_target,
     import_price,
@@ -94,8 +95,9 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
     lanes: dict[str, int] = {}
     offered: dict[str, int] = {}
     ordered: dict[tuple[str, str], int] = {}
+    goods = customary(w)
     for q in loads:
-        if q.units <= 0 or q.item not in BASE or q.price <= 0 or q.buyer == q.seller:
+        if q.units <= 0 or q.item not in goods or q.price <= 0 or q.buyer == q.seller:
             raise Invalid("An authorized buyer must offer a price for an actual load.")
         if q.store and (q.seller != shop or q.store != _sales_account(w, t)):
             raise Invalid("This carrier has no authority over the goods.")

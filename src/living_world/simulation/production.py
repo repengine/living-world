@@ -796,11 +796,12 @@ def plan(
         supply(k) < v for k, v in raw.items() if k != "water"
     ):
         return None
-    return Batch(
+    batch = Batch(
         worker=n,
         town=town,
         account=account,
         skill=skill,
+        implements=equipment.required(w, skill),
         rank=rank,
         hours=hours,
         station=station,
@@ -817,6 +818,11 @@ def plan(
         outputs=outputs,
         detail=detail,
     )
+    if batch.implements:
+        held = inv if batch.lender == account else inventory(w, batch.lender)
+        if any(held.get(k, 0) < qty for k, qty in batch.supplies()[batch.lender].items()):
+            return None
+    return batch
 
 
 def sources(w: World, b: Batch) -> bool:
@@ -955,6 +961,8 @@ def produce(
     if price or improvised or skill != trade(p.work) or "straw" in inputs:
         increase(market.fallback, detail, 1)
     experience = detail + (" by hand" if improvised else " with equipment" if equipped else "")
+    if b.implements:
+        experience += " using " + ", ".join(b.implements)
     if skill in {"till", "fish", "chop", "graze", "gather", "haul"}:
         experience += " in " + weather
     changes = {"hours": -hours, **{k: -v for k, v in inputs.items()}, **outputs}

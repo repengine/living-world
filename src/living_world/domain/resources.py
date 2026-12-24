@@ -29,6 +29,7 @@ class Batch(Record):
     stage: str = ""
     price: dict[str, int] = {}
     inputs: dict[str, int] = {}
+    implements: dict[str, int] = {}
     providers: dict[str, str] = {}
     raw: dict[str, int] = {}
     # Living capital must be available, but is not consumed by this operation.
@@ -55,7 +56,12 @@ class Batch(Record):
     def places(self) -> list[str]:
         return [k for k in (self.plot, self.station) if k]
 
-    def supplies(self) -> dict[str, dict[str, int]]:
+    @property
+    def lender(self) -> str:
+        """An employer can provide materials without lending personal equipment."""
+        return self.account if self.account == self.town + " market" else self.worker
+
+    def supplies(self, *, consumed_only: bool = False) -> dict[str, dict[str, int]]:
         result: dict[str, dict[str, int]] = {self.account: {}}
         for item, qty in self.inputs.items():
             owner = self.providers.get(item, self.account)
@@ -66,6 +72,10 @@ class Batch(Record):
             result[self.town + " seed"] = {"grain": self.seed}
         if self.grain:
             result[self.account]["grain"] = self.grain
+        if not consumed_only:
+            for item, qty in self.implements.items():
+                held = result.setdefault(self.lender, {})
+                held[item] = held.get(item, 0) + qty
         if self.container:
             contents: dict[str, int] = {}
             for row in result.values():
@@ -111,6 +121,15 @@ class Field(Record):
     tended_day: int = -1
     rotation: int = -1
     previous: int = 0
+
+
+class Implement(Record):
+    """Units lent to one operation and returned intact with its output."""
+
+    methods: dict[str, PositiveInt]
+    personal: NonNegativeInt = 0
+    market: NonNegativeInt = 0
+    price: PositiveInt
 
 
 class Equipment(Record):
@@ -422,6 +441,7 @@ class KitchenStep(Record):
     effort: int
     cart: str
     drawn: int
+    implements: dict[str, int]
     worker: str
     skill: str
     station: str
@@ -532,6 +552,7 @@ class Economy(Record):
     spoiled: dict[str, int] = {}
     storage: dict[str, Storage] = {}
     equipment: dict[str, Equipment] = {}
+    implements: dict[str, Implement] = {}
     dates: StockDates = {}
     land: dict[str, Territory] = {}
     fields: dict[str, Field] = {}

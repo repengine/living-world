@@ -15,7 +15,7 @@ def volume(w: World, b: Batch) -> int:
         field = w.economy.fields[b.plot]
         grain = production.crop(field, b.rank // 2 if b.improvised else b.rank)
         result = grain + grain // 5
-    return max(outbound, result)
+    return max(outbound, result + sum(b.implements.values()))
 
 
 def cart(w: World, b: Batch, *, committed: frozenset[str] = frozenset()) -> str:
@@ -57,7 +57,11 @@ def unpack(w: World, t: Task) -> Batch:
             if key != "source:water"
         ):
             raise Invalid("Visit the source to check the harvest.")
-        actual = production.plan(w, b.worker, b.skill, b.account, b.plot)
+        # The source is here. The supplies listed in the order have already
+        # left the shop, so inspect the physical load when quoting again.
+        actual = production.plan(
+            w, b.worker, b.skill, b.account, b.plot, projected=inventory(w, load.account)
+        )
         if not actual or actual.raw != b.raw or actual.outputs != b.outputs:
             raise Invalid("The local source cannot support the proposed batch.")
     b.container = load.account

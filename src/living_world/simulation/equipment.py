@@ -90,8 +90,18 @@ def select(
     return hand
 
 
+def required(w: World, skill: str) -> dict[str, int]:
+    return {
+        item: spec.methods[skill]
+        for item, spec in w.economy.implements.items()
+        if skill in spec.methods
+    }
+
+
 def ready(w: World, b: Batch) -> bool:
     """The bound tool still has the promised function, holder and provenance."""
+    if b.implements != required(w, b.skill):
+        return False
     if not b.station:
         return not b.price
     spec = w.economy.equipment.get(b.skill)

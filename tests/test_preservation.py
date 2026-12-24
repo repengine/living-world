@@ -165,7 +165,7 @@ def test_a_failed_work_trip_returns_only_the_surviving_inputs_and_no_payment(tmp
     db.enter("origin", "carry", actor=n)
     _, out = db.run("carry", Command(kind="action", text="travel for work paid roast"))
     load = out.economy.loads[n]
-    assert out.at == 5 * DAY and out.tasks[n].item == "Mill" and load.manifest == {"fuel": 1}
+    assert out.at == 5 * DAY and out.tasks[n].item == "Mill" and load.manifest == {"fuel": 1, "pan": 1}
     [loss] = [
         x for x in out.events if x.actor == n and load.source in x.causes and x.kind == "spoilage"
     ]
@@ -179,9 +179,13 @@ def test_a_failed_work_trip_returns_only_the_surviving_inputs_and_no_payment(tmp
     assert n not in blocked.tasks and not blocked.economy.loads[n].performance
     _, back = db.run("carry", Command(kind="action", text="walk to Market"))
     fuel = accounts.available(back, shop, "fuel")
+    pans = accounts.available(back, shop, "pan")
     revision, done = db.run("carry", Command(kind="action", text="deliver load"))
     assert accounts.available(done, shop, "fuel") == fuel + 1
-    assert any(x.kind == "supplies returned" and x.changes == {"fuel": 1} for x in done.events)
+    assert accounts.available(done, shop, "pan") == pans + 1
+    assert any(
+        x.kind == "supplies returned" and x.changes == {"fuel": 1, "pan": 1} for x in done.events
+    )
     assert n not in done.economy.loads and load.account not in done.economy.stock
     assert not done.economy.wages.get(n) and done.economy.spoiled["fish"] == 3
     assert db.replay("carry") == revision

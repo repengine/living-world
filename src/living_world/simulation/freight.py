@@ -28,6 +28,10 @@ BIDS = {"grain": 1, "fish": 2, "wool": 2, "boards": 3, "cloth": 4, "parts": 3}
 TRADE_PERIOD = 4
 
 
+def customary(w: World) -> dict[str, int]:
+    return BASE | {item: spec.price for item, spec in w.economy.implements.items()}
+
+
 def post(w: World, town: str, population: int) -> None:
     e = w.economy
     m = e.markets[town]
@@ -43,8 +47,9 @@ def post(w: World, town: str, population: int) -> None:
         "cloth": 6,
         "scrap": 4,
         **STAPLES,
+        **{item: max(1, spec.market) for item, spec in e.implements.items()},
     }
-    for k, base in BASE.items():
+    for k, base in customary(w).items():
         reserve = m.needs[k]
         opening = stock.get(k, 0)
         misses = m.unfilled.get(k, 0)

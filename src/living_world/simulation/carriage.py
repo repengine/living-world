@@ -206,11 +206,12 @@ def deliver(w: World, t: Task) -> None:
         return
     if load.performance:
         # The shop learns which supplies were spent when this job actually returns.
-        for item, qty in b.supplies().get(b.account, {}).items():
+        for item, qty in b.supplies(consumed_only=True).get(b.account, {}).items():
             record_issue(w, b.account, item, qty)
         for item, qty in contents.items():
             transfer(w, key, b.account, item, qty)
-            increase(e.markets[t.town].output, item, qty)
+            if produced := qty - b.implements.get(item, 0):
+                increase(e.markets[t.town].output, item, produced)
         if load.seed:
             production.reserve_seed(w, t.town, b.account, load.seed)
     else:

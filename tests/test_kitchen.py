@@ -40,13 +40,18 @@ def test_fresh_water_work_and_return_are_distinct_from_the_time_to_buy_and_eat(t
     _, arrived = db.run("walk", Command(kind="action", text="travel for work paid hearth"))
     assert arrived.at == step.finish - 60 and arrived.people[n].site == "Market"
     assert not accounts.available(arrived, SHOP, "food")
-    assert arrived.economy.loads[n].manifest == step.outputs
+    assert step.implements == {"pan": 1}
+    assert arrived.economy.loads[n].manifest == step.outputs | step.implements
     assert any(
         e.at == step.processed and e.kind == "work" and e.actor == n and e.site == "Mill"
         for e in arrived.events
     )
     rev, finished = db.run("walk", Command(kind="wait", until=step.finish))
     assert finished.economy.wages[n] == step.wage and accounts.available(finished, SHOP, "food") == 9
+    board = finished.economy.markets[T]
+    assert board.output["food"] == 9 and "pan" not in board.output
+    assert "pan" not in board.issues[0]
+    assert accounts.available(finished, SHOP, "pan") == accounts.available(w, SHOP, "pan")
     assert db.replay("walk") == rev
     finished.check()
 

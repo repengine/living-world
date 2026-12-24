@@ -46,7 +46,8 @@ def schedule(
         effort=effort,
         cart=cart,
         station=b.station,
-        inputs=b.supplies()[b.account],
+        inputs=b.supplies(consumed_only=True)[b.account],
+        implements=b.implements,
         water=water,
         drawn=drawn,
         outputs=b.outputs,
@@ -120,6 +121,15 @@ def coverage(
                 busy = frozenset(cart for cart, back in returns.items() if back > start)
                 step = schedule(w, b, start, deadline, busy)
             except Invalid:
+                continue
+            if any(
+                stock[item]
+                < qty
+                + sum(
+                    previous.implements.get(item, 0) for previous in planned if previous.finish > start
+                )
+                for item, qty in step.implements.items()
+            ):
                 continue
             if step.drawn > wet or not still_good(w, shop, stock, step):
                 continue

@@ -1,0 +1,8 @@
+{
+  "pan": {
+    "methods": {"hearth": 1, "roast": 1, "bake": 1},
+    "personal": 1,
+    "market": 12,
+    "price": 3
+  }
+}

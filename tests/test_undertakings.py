@@ -192,18 +192,27 @@ def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_
     clock.begin(w, Task(actor=n, verb="contribute", target=k))
     clock.advance(w, agreed + H)
     b = w.tasks[k].batch
-    assert b and b.supplies() == {k: {"fuel": 1}, a.store: {"grain": 1}}
+    assert b and b.supplies(consumed_only=True) == {k: {"fuel": 1}, a.store: {"grain": 1}}
+    assert b.supplies() == {k: {"fuel": 1, "pan": 1}, a.store: {"grain": 1}}
+    assert not accounts.available(w, k, "pan")
     assert not accounts.available(w, a.store, "grain") and not accounts.available(w, k, "fuel")
     assert accounts.possessed(w, a.store) == {"grain": 1}
     w.check()
     death = w.model_copy(deep=True)
     kin.death(death, n, "illness")
     assert k not in death.tasks and accounts.available(death, k, "fuel") == 1
+    assert death.society.estates[n] == k
+    assert (
+        accounts.available(death, k, "pan")
+        == accounts.possessed(w, k)["pan"] + accounts.available(w, n, "pan")
+        == 2
+    )
     assert a.store not in death.economy.stock and not death.society.kept
     death.check()
     clock.advance(w, agreed + 2 * H)
     activities.stop(w, k, suspend=True)
     assert w.people[k].labor == 1 and accounts.available(w, k, "fuel") == 1
+    assert accounts.available(w, k, "pan") == 1
     w.people[n].site = "Inn"
     with pytest.raises(Invalid, match="diner"):
         activities.resume(w, k)
@@ -213,6 +222,7 @@ def test_a_shared_recipe_binds_two_accounts_and_survives_one_remaining_hour(tmp_
     db.enter("paused", "cook", actor=k)
     rev, done = db.run("cook", Command(kind="action", text="resume"))
     assert done.at == agreed + 3 * H and done.people[k].labor == 0
+    assert accounts.available(done, k, "pan") == 1 and not done.economy.consumed.get("pan")
     assert done.society.kept == 1 and a.store not in done.economy.stock
     assert [accounts.available(done, p, "food") - accounts.available(w, p, "food") for p in (n, k)] == [
         1,

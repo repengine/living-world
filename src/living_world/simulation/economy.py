@@ -81,6 +81,7 @@ def initialize(w: World) -> None:
             "boards": 3,
             "scrap": 1,
             "cloth": 5,
+            **{item: spec.market for item, spec in e.implements.items()},
         }
     # The founding register supplies stable claim positions even when a checkpoint
     # is decoded with a different dictionary order. New residents join at the end.
@@ -99,6 +100,10 @@ def initialize(w: World) -> None:
                 town=p.town, site=p.site, owner=n, strips=4 if p.town == TOWNS[0] else 5
             )
         p.inventory["food"] = 3 + len(n) % 5
+        if p.age >= 12:
+            p.inventory.update(
+                {item: spec.personal for item, spec in e.implements.items() if spec.personal}
+            )
         p.coins = 3 + int(p.age >= 18) * (8 + sum(map(ord, n)) % 13)
         housing.register(w, n, p.town, p.home)
         equipment.endow(w, n, specialty)
