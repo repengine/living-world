@@ -242,10 +242,9 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
 
 
 def check_request(w: World, t: Task) -> CarePlan:
-    c = w.care_plans.get(t.target)
+    c = access.active(w, t.target)
     if (
         not c
-        or c.settled
         or c.carer != t.actor
         or c.decision != t.agreement
         or not responsible(w, t.actor, t.target)
@@ -272,7 +271,7 @@ def consider(w: World, n: str, ask: Ask, *, after: int = 0, submit: Submit) -> N
     if not g or n == w.player or not responsible(w, g, n):
         return
     c = w.care_plans.get(n)
-    current = c and not c.settled and c.day == w.day and c.carer == g
+    current = c and access.active(w, n) is c and c.carer == g
     if current and c:
         access.check_in(w, c, cause=after)
     short = meals.forecast(w, n)

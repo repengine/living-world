@@ -393,11 +393,6 @@ def retry(
 
 
 def rounds(w: World, early: bool, *, submit: Submit) -> None:
-    e = w.economy
-    if early:
-        e.delivered_by.clear()
-        e.water_limits.clear()
-        e.water_obstacles.clear()
     places: dict[str, list[str]] = {t: [] for t in w.towns}
     groups: dict[str, list[str]] = {}
     for n in w.living():

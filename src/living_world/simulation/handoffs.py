@@ -25,8 +25,8 @@ def acknowledge(
             access.donated(w, n, k, units)
         if event not in book.requests:
             book.requests.append(event)
-        c = w.care_plans.get(k)
-        if c and c.carer == n and not c.settled and not c.choice:
+        c = access.active(w, k)
+        if c and c.carer == n and not c.choice:
             c.choice = "provide"
             c.decision = w.cause or event
         access.credit(w, k, units, event, n)

@@ -2,7 +2,7 @@
 
 from ..domain.presence import ADULT, at_service, can_address, can_work, together
 from ..domain.resources import Access, MarketVisit
-from ..domain.state import CarePlan, MealReport, World
+from ..domain.state import DAY, CarePlan, MealReport, World
 from . import needs
 
 
@@ -43,6 +43,19 @@ def book(w: World, n: str) -> Access:
     return access[n]
 
 
+def active(w: World, ward: str, *, closing: bool = False) -> CarePlan | None:
+    """Only the relevant day can authorize, credit or settle work.
+
+    At midnight the clock finishes deliveries before closing the previous day.
+    A ward can also spend that whole boundary away, with no observed result.
+    """
+    c = w.care_plans.get(ward)
+    ending = closing or (w.at > 0 and w.at % DAY == 0 and w.economy.last_day < w.day)
+    if c and not c.settled and c.day == w.day - int(ending):
+        return c
+    return None
+
+
 def duty(w: World, n: str, ward: str) -> bool:
     """A guardian can still owe care while absent or occupied."""
     q = w.people.get(ward)
@@ -75,7 +88,7 @@ def report(w: World, c: CarePlan, source: int) -> None:
 
 def check_in(w: World, c: CarePlan, *, cause: int = 0) -> int:
     """A fresh conversation can supersede an errand or reveal only partial help."""
-    if c.settled or not contact(w, c):
+    if active(w, c.ward) is not c or not contact(w, c):
         return 0
     n = c.ward
     short = needs.need(w, n)
@@ -107,8 +120,7 @@ def donated(w: World, giver: str, ward: str, units: int) -> None:
 
 
 def credit(w: World, ward: str, units: int, source: int, donor: str) -> None:
-    c = w.care_plans.get(ward)
-    if c and not c.settled and c.day == w.day:
+    if c := active(w, ward):
         c.delivery = source
         c.delivered += units
         if donor == c.carer and contact(w, c):
@@ -118,8 +130,8 @@ def credit(w: World, ward: str, units: int, source: int, donor: str) -> None:
 
 
 def settle(w: World, ward: str, consumed: int, missed: int, book: Access) -> None:
-    c = w.care_plans.get(ward)
-    if not c or c.settled:
+    c = active(w, ward, closing=True)
+    if not c:
         return
     c.eaten, c.missed = consumed, missed
     hears = contact(w, c)

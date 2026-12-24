@@ -75,11 +75,11 @@ def validate(w: World, t: Task) -> None:
     if delivery.deadline and w.at + attendance.HANDOFF > delivery.deadline:
         raise Invalid("There is no time left to deliver.")
     if delivery.method == "provide":
-        c = w.care_plans.get(delivery.recipient)
+        c = access.active(w, delivery.recipient)
         if (
             not access.duty(w, t.actor, delivery.recipient)
             or delivery.agreement
-            and (not c or c.settled or c.carer != t.actor or c.decision != delivery.agreement)
+            and (not c or c.carer != t.actor or c.decision != delivery.agreement)
         ):
             raise Invalid("The care agreement has ended.")
     if delivery.method == "answer":
@@ -121,7 +121,7 @@ def reconsider(w: World, t: Task, source: int) -> int:
     """After returning, inspect current need before proposing to hand anything over."""
     if not t.collected or t.verb != "provide" or not t.agreement:
         return 0
-    c = w.care_plans.get(t.target)
+    c = access.active(w, t.target)
     if not c or t.actor != c.carer or t.agreement != c.decision:
         return 0
     seen = access.check_in(w, c, cause=source)

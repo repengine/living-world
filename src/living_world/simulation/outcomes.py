@@ -1,7 +1,7 @@
 """Consequences and receipts for an accepted attempt and for its wider purpose."""
 
 from ..domain.state import Journey, JourneyEnd, JourneyResult, Resolution, Task, World
-from . import housing
+from . import access, housing
 from .timing import DECLARATIONS
 
 
@@ -102,8 +102,8 @@ def conclude(
                 for client in task.clients:
                     if not w.economy.drink_credit.get(client):
                         w.economy.water_limits[client] = reason
-            if task.target in w.care_plans and w.care_plans[task.target].carer == n:
-                w.care_plans[task.target].obstacle = reason
+            if (plan := access.active(w, task.target)) and plan.carer == n:
+                plan.obstacle = reason
     finish_journey(
         w, n, j, "interrupted" if cancelled else "declined" if declined else "blocked", source, reason
     )
@@ -127,7 +127,7 @@ def abandon(w: World, t: Task, why: str) -> None:
     p = w.people[t.actor]
     if (
         t.verb in {"provide", "redeem", "prepare", "seek meals"}
-        and (plan := w.care_plans.get(t.target))
+        and (plan := access.active(w, t.target))
         and plan.carer == t.actor
     ):
         plan.obstacle = why

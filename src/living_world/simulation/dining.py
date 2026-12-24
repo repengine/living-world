@@ -144,7 +144,7 @@ def eat(w: World, t: Task) -> None:
     if helped:
         relationships.react(w, n, t.actor, "care", event)
         w.economy.aid_source[n] = event
-    if helped and (c := w.care_plans.get(n)) and not c.settled and c.carer == t.actor:
+    if helped and (c := access.active(w, n)) and c.carer == t.actor:
         access.report(w, c, event)
     b.requests.append(event)
 

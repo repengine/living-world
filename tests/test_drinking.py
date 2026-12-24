@@ -7,7 +7,7 @@ from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
-from living_world.domain.state import Command, H, Task
+from living_world.domain.state import DAY, Command, H, Task
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, water
 
@@ -136,4 +136,16 @@ def test_a_nonexistent_return_is_not_authority_to_draw_for_others() -> None:
     with pytest.raises(Invalid, match="offer"):
         clock.begin(w, Task(actor=n, verb="fetch", item="water", clients={k: 1}))
     assert not w.economy.collected
+    w.check()
+
+
+def test_an_early_drink_keeps_its_donor_until_the_day_is_settled() -> None:
+    w = opening()
+    complete_activity(w, "Vera", "fetch", "water", "Jon")
+    clock.advance(w, 5 * H)
+    assert w.economy.delivered_by["Jon"] == "Vera"
+    assert w.economy.drink_credit["Jon"] == 1
+    clock.advance(w, DAY)
+    assert w.economy.exposures["Jon"].drank and w.economy.exposures["Jon"].delivered_by == "Vera"
+    assert "Jon" not in w.economy.delivered_by and "Jon" not in w.economy.drink_credit
     w.check()

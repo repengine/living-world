@@ -353,6 +353,7 @@ class Exposure(Record):
     eaten: int
     drink_required: int
     drank: int
+    delivered_by: str = ""
     missed: int
     missed_drinks: int
     hunger: int

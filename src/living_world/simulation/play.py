@@ -521,7 +521,13 @@ def suggestions(w: World) -> list[str]:
         out.append("collect")
     out.extend("contest " + k for k in claims(w, n))
     for c in w.care_plans.values():
-        if c.carer == n and c.report and not c.settled and c.short and access.contact(w, c):
+        if (
+            c.carer == n
+            and c.report
+            and access.active(w, c.ward) is c
+            and c.short
+            and access.contact(w, c)
+        ):
             out.append(f"provide {c.short} food {c.ward}")
     from . import meals, needs
 

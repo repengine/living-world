@@ -17,7 +17,7 @@ ORDERS = {"provide", "redeem", "provision", "swap"}
 
 def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
     n = t.actor
-    c = w.care_plans.get(who)
+    c = access.active(w, who)
     if t.item != "food" or not 1 <= t.units <= 4:
         raise Invalid("Choose one to four portions of food.")
     if t.verb == "swap" and who != n:
@@ -33,7 +33,7 @@ def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
             or at_home(w, n) != at_home(w, who)
         ):
             raise Invalid("This offer only covers a present member of the household.")
-    if t.agreement and (not c or c.carer != n or c.decision != t.agreement or c.settled):
+    if t.agreement and (not c or c.carer != n or c.decision != t.agreement):
         raise Invalid("That care arrangement has ended.")
     if (
         t.routine
@@ -161,7 +161,7 @@ def supply(w: World, t: Task) -> None:
         increase(e.in_kind, n, parcel.earned)
         b.earned += parcel.earned
     p.labor -= t.effort
-    c = w.care_plans.get(who)
+    c = access.active(w, who)
     total = parcel.amount()
     if parcel.barter:
         kind = "meal exchange"

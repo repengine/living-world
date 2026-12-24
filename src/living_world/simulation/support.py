@@ -88,7 +88,7 @@ def decide(
     event = w.emit(
         n,
         kind,
-        f"{n} considered whether to {offer} for {k}.",
+        f"{n} considered helping {k}.",
         audience=[],
         counterparty=k,
         choice=offer if willing else "decline",

@@ -342,11 +342,13 @@ def test_a_newborns_first_day_starts_at_birth_with_a_real_carrier(tmp_path: Path
     carrier = next(t for t in w.tasks.values() if t.verb == "fetch" and n in t.clients)
     assert carrier.actor != "Alys" and carrier.due == w.at + H
     assert not w.economy.drink_credit.get(n)
+    _, w = db.run("family", Command(kind="advance", until=carrier.due))
+    assert w.economy.delivered_by[n] == carrier.actor and w.economy.drink_credit[n] == 1
     _, w = db.run("family", Command(kind="advance", until=281 * DAY))
     e = w.economy.exposures[n]
     assert e.eaten == e.required == 2 and e.drank == 1 and e.cared_hours
-    assert w.economy.delivered_by[n] == carrier.actor
-    assert db.replay("family") == 3
+    assert e.delivered_by == carrier.actor and n not in w.economy.delivered_by
+    assert db.replay("family") == 4
 
 
 def test_occupied_carer_can_try_again_before_committing_to_paid_work() -> None:
@@ -620,4 +622,28 @@ def test_a_suspended_mending_job_requires_the_same_person_and_duty() -> None:
     activities.resume(w, G)
     clock.advance(w, t.due)
     assert not p.labor and w.people[CHILD].clothing.maker == G
+    w.check()
+
+
+def test_absence_leaves_the_previous_report_intact_when_a_new_meal_is_due() -> None:
+    w = short()
+    play.enter(w, G, "")
+    clock.advance(w, 4 * H)
+    old = w.care_plans[CHILD]
+    assert old.report and old.short == 3
+    snapshot = old.model_copy(deep=True)
+    p = w.people[CHILD]
+    p.away = True
+    p.return_at = DAY + 6 * H
+    while w.at < DAY + 6 * H:
+        play.step(w, Command(kind="wait", until=DAY + 6 * H), disabled)
+    assert not p.away and old == snapshot and not old.settled
+    assert "provide 3 food Effie" not in play.suggestions(w)
+    # A new gift can still help. It cannot count against a different day's need.
+    complete_activity(w, G, "provide", "food", CHILD, 3)
+    assert p.inventory["food"] == 3 and old == snapshot
+    while w.at < 2 * DAY:
+        play.step(w, Command(kind="wait", until=2 * DAY), disabled)
+    assert old == snapshot and w.economy.exposures[CHILD].eaten == 3
+    assert not any(e.kind == "dependent meal" and old.source in e.causes for e in w.events)
     w.check()

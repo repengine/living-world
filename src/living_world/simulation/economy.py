@@ -204,6 +204,10 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
     for n in travelers:
         provision.nourish(w, n)
     e.travelers.clear()
+    # All diners, including travelers, have now settled the same day.
+    e.delivered_by.clear()
+    e.water_limits.clear()
+    e.water_obstacles.clear()
     # Do not retroactively disqualify last night's diners by booking tomorrow's labor.
     for town in w.towns:
         freight.draw_grain(w, town, submit=submit)

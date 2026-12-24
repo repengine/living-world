@@ -332,6 +332,7 @@ def settle(
         eaten=eaten,
         drink_required=1,
         drank=drank,
+        delivered_by=e.delivered_by.get(n, "") if drank else "",
         missed=missed,
         missed_drinks=dry,
         hunger=p.hunger,
