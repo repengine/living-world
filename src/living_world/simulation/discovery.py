@@ -15,8 +15,8 @@ def _read(w: World, n: str, offer: Prospect) -> Discovery:
     return Discovery(offer=offer, source=source, at=w.at)
 
 
-def inspect(w: World, n: str) -> list[Discovery]:
-    return _compare(w, n, staffing.notices(w, n), alert=False)
+def inspect(w: World, n: str, *, alert: bool = False) -> list[Discovery]:
+    return _compare(w, n, staffing.notices(w, n), alert=alert)
 
 
 def _compare(w: World, n: str, notices: list[Prospect], *, alert: bool) -> list[Discovery]:
@@ -25,7 +25,6 @@ def _compare(w: World, n: str, notices: list[Prospect], *, alert: bool) -> list[
     known = p.development.discoveries
     visible = {post.key(): post for post in notices}
     significant = 0
-    changed = 0
     for key, previous in known.items():
         offer = previous.offer
         if (
@@ -35,27 +34,31 @@ def _compare(w: World, n: str, notices: list[Prospect], *, alert: bool) -> list[
             or not (at_service(w, n, offer.service) or witness(w, n, offer.town, offer.site))
         ):
             continue
-        changed = previous.withdrawn = w.emit(
+        previous.withdrawn = w.emit(
             n,
             "notice removed",
             f"I no longer see the notice about {offer.subject}.",
             causes=[previous.source],
         )
         if previous.interested and not staffing.incumbent(w, n, offer):
-            significant = changed
+            significant = previous.withdrawn
     for key, actual in visible.items():
         prior = known.get(key)
-        if not prior or prior.offer != actual or not prior.current(w.at):
-            learned = known[key] = _read(w, n, actual)
-            changed = learned.source
+        was_interested = bool(prior and prior.current(w.at) and prior.interested)
+        fresh = not prior or prior.offer != actual or not prior.current(w.at)
+        if fresh:
+            known[key] = _read(w, n, actual)
         record = known[key]
         record.interested = relevance(p, actual)[0] >= ATTENTION
-        if record.interested and record.source == changed:
-            significant = changed
-    if alert and significant and n not in w.civic.applications:
-        w.reconsider[n] = significant
-    if p.focus and (significant or changed and not alert):
-        p.focus.next_review = w.day
+        if (
+            fresh and (record.interested or was_interested) or record.interested and not was_interested
+        ) and not staffing.incumbent(w, n, actual):
+            significant = record.source
+    if significant and n not in w.civic.applications:
+        if alert:
+            w.reconsider[n] = significant
+        if p.focus:
+            p.focus.next_review = w.day
     return [known[key] for key in visible]
 
 

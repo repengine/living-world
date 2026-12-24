@@ -7,7 +7,7 @@ from operations import complete_activity
 from living_world.application.answers import Receipt
 from living_world.application.journal import Ledger
 from living_world.domain.inference import Unavailable
-from living_world.domain.state import DAY, Command, Conflict, H, Invalid, World
+from living_world.domain.state import DAY, Command, Conflict, H, Invalid, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.research.__main__ import main
 from living_world.settings.coast import opening
@@ -482,3 +482,27 @@ def test_speech_keeps_whole_sentences_from_a_capped_reply() -> None:
     assert answer == "I carry water."
     answer = decisions.speech(w, "Ada", "Mira", "Hello", lambda q: Reply(choice=1, words="a" * 159))
     assert answer == "I would rather keep that to myself."
+
+
+def test_a_visitor_during_a_donation_waits_for_the_real_end_and_replays_both_actions(
+    tmp_path: Path,
+) -> None:
+    db = Ledger(tmp_path)
+    w = opening(both=False)
+    n = "Mira"
+    coins = w.people[n].coins
+    clock.begin(w, Task(actor=n, verb="donate", units=3))
+    db.start("busy", w)
+    entered, before = db.enter("busy", "visit", visitor="Blue")
+    talk = Command(kind="say", text="What work?", target=n)
+    with pytest.raises(Invalid, match="participant is unavailable"):
+        db.run("visit", talk)
+    assert db.load("visit")[0] == entered and not db.pending("visit")
+    _, available = db.run("visit", Command(kind="wait", until=before.tasks[n].due))
+    assert before.tasks[n].holds == {n: {"coins": 3}} and before.people[n].coins == coins - 3
+    [gift] = [e for e in available.events if e.kind == "gift" and e.actor == n]
+    assert gift.resolution and gift.resolution.completed and gift.resolution.elapsed == 60
+    assert n not in available.tasks and available.people[n].coins == coins - 3
+    rev, after = db.run("visit", talk)
+    assert "merchant" in after.trail[-1] and db.replay("visit") == rev == entered + 2
+    assert n in db.load("busy")[1].tasks

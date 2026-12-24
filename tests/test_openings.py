@@ -5,7 +5,7 @@ from test_opportunities import trade_post
 
 from living_world.domain.state import Command, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import clock, decisions, plans, play, staffing
+from living_world.simulation import clock, decisions, discovery, plans, play, staffing
 
 
 def initial(n: str, skill: str, site: str = "Square") -> World:
@@ -86,4 +86,37 @@ def test_an_opening_waits_for_perception_and_action_waits_for_an_actual_break(oc
     assert task.verb == "apply" and task.started == end
     choice = w.current_event(task.decision)
     assert choice and known[key].source in choice.causes and choice.at == end
+    w.check()
+
+
+@pytest.mark.parametrize("noticed", [False, True])
+def test_expiry_of_an_uninteresting_notice_alone_cannot_trigger_unrelated_business(
+    noticed: bool,
+) -> None:
+    w = opening(both=False)
+    post = trade_post(w)
+    n = "Nell"
+    p = w.people[n]
+    p.development.faculties.perception = 99 if noticed else 1
+    p.traits.update(risk=1, loyalty=99)
+    p.skills[post.skill] = 2
+    plans.review(w, n, decisions.disabled, submit=clock.begin)
+    focus = p.focus
+    assert focus and focus.chosen == "keep my present routine"
+    source, due = focus.source, focus.next_review
+    prior = w.current_event(source)
+    assert prior and prior.comparison
+    offer = prior.comparison.options["apply for assistant"]
+    assert (offer.excluded == "overlooked") != noticed
+    post.capacity = 0
+    discovery.inspect(w, n, alert=True)
+    assert (n in w.reconsider) == noticed
+    lost = next(d.withdrawn for d in p.development.discoveries.values() if d.offer.subject == post.name)
+    assert lost
+    plans.review(w, n, decisions.disabled, submit=clock.begin)
+    if noticed:
+        review = w.current_event(focus.source)
+        assert review and lost in review.causes and review.number != source
+    else:
+        assert (source, due) == (focus.source, focus.next_review)
     w.check()

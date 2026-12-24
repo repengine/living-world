@@ -336,6 +336,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> N
     ):
         return
     discovery.inspect(w, n)
+    because = because or w.reconsider.pop(n, 0)
     f = p.focus
     priority = p.development.active(p.development.priority)
     aim = priority.wish if priority else p.goal or "keep the household secure"

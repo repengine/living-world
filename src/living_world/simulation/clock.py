@@ -670,7 +670,7 @@ def _day(w: World, ask: Ask) -> None:
             and n not in w.travel
             and n not in w.civic.imprisoned
         ):
-            discovery.inspect(w, n)
+            discovery.inspect(w, n, alert=True)
         if (
             p.focus is None
             or p.focus.next_review <= w.day
