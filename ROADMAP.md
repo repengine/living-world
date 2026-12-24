@@ -73,7 +73,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Prevent resumption against a broken tool, absent person or revoked field. Bind joint ingredients to each supplier and release holdings before distribution.
 - [x] Require purpose and permission before reserving a patient. Preserve actual intake choices and bind portions, stored drinks and access to a damaged home.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
-- [ ] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments, appeals and the corresponding refusals and failures.
+- [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments, appeals and the corresponding refusals and failures.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 

@@ -436,6 +436,14 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
     else:
         claim = carrying(w, t.actor, t.item, t.target, t.units)
     if starting:
+        if t.verb == "fetch":
+            for k in t.clients:
+                t.receive(k, "provision", optional=True)
+        elif not claim.household:
+            t.receive(
+                claim.recipient,
+                "request" if authorized_delivery(w, t.actor, claim.recipient, t.units) else "offer",
+            )
         t.water = claim
         t.effort = int(bool(claim.draw))
     elif t.water != claim:
@@ -631,7 +639,11 @@ def fetch(w: World, t: Task) -> None:
     w.people[k].labor -= 1
     served = []
     for n in sorted(t.clients, key=t.clients.__getitem__):
-        if (n != k and not together(w, k, n)) or not w.manages_needs(n) or e.drink_credit.get(n):
+        if (
+            (n != k and (n not in t.participants or not together(w, k, n)))
+            or not w.manages_needs(n)
+            or e.drink_credit.get(n)
+        ):
             e.water_limits[n] = "delivery declined or unavailable"
             continue
         served.append(n)

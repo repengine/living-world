@@ -10,7 +10,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import Command, H, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin, making, play, shelter
+from living_world.simulation import activities, clock, kin, making, play, shelter
 from living_world.simulation.decisions import MODEL, Question, Receipt, Reply, disabled
 
 
@@ -70,9 +70,14 @@ def test_a_material_reservation_and_nothing_else_survives_interruption() -> None
     act(w, "give the badger to Mira")
     assert w.events[-1].kind == "declined" and making.carried(w, "Kit")
     clock.begin(w, play.parse(w, "give the badger to Ewan", "", disabled))
+    assert w.tasks["Ewan"].verb == "attend" and w.tasks["Ewan"].due == w.at + 60
+    with pytest.raises(Invalid):
+        clock.travel(w, "Ewan", "Alderwick")
+    clock.advance(w, w.at + 59)
+    activities.stop(w, "Ewan")
     clock.travel(w, "Ewan", "Alderwick")
-    clock.advance(w, w.at + 300)
-    assert w.events[-1].kind == "blocked" and making.carried(w, "Kit")
+    clock.advance(w, w.at + 1)
+    assert "Kit" not in w.tasks and making.carried(w, "Kit") and not making.carried(w, "Ewan")
     w.people["Kit"].will = "Mira"
     kin.death(w, "Kit", "a fall")
     assert making.carried(w, "Mira")[0].owner == "Mira"

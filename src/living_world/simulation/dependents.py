@@ -233,7 +233,17 @@ def review(w: World, ask: Ask) -> None:
             continue
         c.need = short
         if g != w.player:
-            decide_care(w, c, ask)
+            try:
+                decide_care(w, c, ask)
+            except Invalid as exc:
+                c.obstacle = str(exc)
+                w.emit(
+                    g,
+                    "blocked",
+                    f"The care plan could not begin. {exc}",
+                    audience=[g],
+                    causes=[c.decision, c.source],
+                )
 
 
 def rounds(w: World) -> None:

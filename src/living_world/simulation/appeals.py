@@ -229,6 +229,7 @@ def delivery(w: World, t: Task, *, starting: bool = False) -> int:
         duration = 60
         if starting:
             t.holds = {t.actor: {t.item: t.units}}
+            t.receive(t.target, "request")
     remaining = duration if starting else t.due if w.suspended.get(t.actor) is t else 0
     if w.at + remaining > a.due:
         raise Invalid("There is no time to reach the recipient before this request closes.")
@@ -303,14 +304,11 @@ def act(w: World, n: str, verb: str, item: str, target: str, units: int) -> bool
             changes={a.item: quantity},
             causes=[a.source, *a.causes],
         )
-        if a.representative and a.item == "food":
-            from .dependents import credit
+        from .handoffs import acknowledge
 
-            credit(w, target, quantity, src)
         a.attempts[n] = src
         a.causes.append(src)
-        social.react(w, target, n, "aid", src)
-        remember(w.people[n], w.at, src, "assistance", w.events[-1].text, target)
+        acknowledge(w, n, target, a.item, quantity, src)
         if not a.amount:
             del w.appeals[target]
             outcome = w.emit(

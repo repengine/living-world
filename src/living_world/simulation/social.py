@@ -450,7 +450,7 @@ def _response(w: World, n: str, k: str, accept: bool) -> None:
         remember(w.people[n], w.at, event, "agreement", f"{k} agreed to {a.kind} {a.item}.", k)
 
 
-def _repay(
+def give(
     w: World,
     n: str,
     k: str,
@@ -475,10 +475,9 @@ def _repay(
         causes=[source, initial, actor.last],
         changes={item: units},
     )
-    if not remaining:
-        actor.obligation = max(0, actor.obligation - 1)
-        react(w, k, n, "kept" if source else "aid", event)
-    remember(w.people[n], w.at, event, "gift", text, k)
+    from .handoffs import acknowledge
+
+    acknowledge(w, n, k, item, units, event, promised=bool(source), partial=bool(remaining))
     if source and not remaining:
         w.society.kept += 1
     return event
@@ -489,14 +488,14 @@ def attendees(w: World, t: Task) -> int:
     if not t.agreement or t.item not in {"visit", "gather"}:
         raise Invalid("First agree to a meeting.")
     check_pair(w, n, k)
-    t.participants = [k]
+    t.involve(k, working=False)
     if t.item == "gather":
         for m in w.living():
             if m in {n, k, w.player} or not _ready(w, m) or not together(w, n, m):
                 continue
             r = w.people[m]
             if r.age >= 10 and r.traits.get("sociability", 50) + r.reputation.get(n, 0) > 70:
-                t.participants.append(m)
+                t.involve(m, working=False)
                 if len(t.participants) == 4:
                     break
         return H
@@ -550,7 +549,7 @@ def _contribute(
         if item and item != a.item or amount <= 0 or amount + a.delivered > a.units:
             raise Invalid("Deliver only what remains of the agreed item.")
         remaining = a.units - a.delivered - amount
-        src = _repay(
+        src = give(
             w,
             n,
             k,
@@ -615,13 +614,13 @@ ADDRESSED = {
     "accuse",
     "correct",
     "will",
-    "aid",
     "forgive",
     "ask about harm",
 }
 
 VERBS = ADDRESSED.union(
     {
+        "aid",
         "accept",
         "decline",
         "fulfill",
@@ -695,7 +694,9 @@ def perform(
             b.trust = bounded(b.trust + 3)
             b.last = event
         elif verb == "aid":
-            _repay(w, n, target, item or "food", units)
+            from .exchange import counterpart
+
+            counterpart(w, n, verb, item or "food", target, units)
         elif verb in {"fulfill", "contribute"}:
             _contribute(w, n, target, verb, batch, charged, item, units)
         elif verb in {"accept", "decline"}:

@@ -265,3 +265,22 @@ intake at hand. A deliberate meal or drink reserves the portions, personal
 jar or supply in the household cistern. An absent resident cannot shelter
 under, witness damage to or repair a roof by registered address. The
 unattended structure can still suffer weather damage.
+
+## Occupation follows the role
+
+A work partner, a passive participant and a person receiving goods have
+different obligations. The scheduler binds a role to the appointment and
+records elapsed time for each participant. A joint worker contributes
+effort, a patient spends only the time and a recipient attends the last
+minute of a local collection. This minute also covers the whole of a
+simple handoff. The same interval is required for a handmade item,
+provisions, performance of a pledge, help, a gift or a debt payment.
+
+The recipient of a spontaneous gift can decline. An established right,
+an answered request and a household provision instruction have different
+sources of consent. Each still requires room in the recipient's schedule.
+A person can withdraw after taking control. When a delivery to one person
+cannot proceed, release the unspent claims. On a multi-person round a
+missed recipient leaves other handoffs intact. Payment for a purchase made
+on a recipient's behalf falls due on handover. This describes local
+collection. Delivery from a distant store requires distinct carriage.

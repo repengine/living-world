@@ -134,15 +134,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
         or q.away
         or not q.alive
         or who in w.travel
-        or (
-            who != n
-            and (
-                q.guardian != n
-                or not together(w, n, who)
-                or who == w.player
-                or who in w.civic.imprisoned
-            )
-        )
+        or (who != n and (q.guardian != n or not together(w, n, who) or who in w.civic.imprisoned))
     ):
         raise Invalid("The planned meal or recipient is unavailable.")
     if b.skill == "packing":
@@ -187,12 +179,9 @@ def finish(w: World, t: Task) -> None:
         if n != who:
             transfer(w, n, who, "food", units)
     if n != who:
-        from .dependents import credit
-        from .procurement import book
+        from .handoffs import acknowledge
 
-        book(w, who).guardian += units
-
-        w.economy.aid_source[who] = w.emit(
+        event = w.emit(
             n,
             "food aid",
             f"{n} provided {units} portions for {who}.",
@@ -201,7 +190,7 @@ def finish(w: World, t: Task) -> None:
             audience=[n, who],
             changes={"food": units},
         )
-        credit(w, who, units, w.economy.aid_source[who])
+        acknowledge(w, n, who, "food", units, event)
 
 
 def evening(w: World) -> None:

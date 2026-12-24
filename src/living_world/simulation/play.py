@@ -1039,6 +1039,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
                 "redeem",
                 "swap",
                 "give",
+                "aid",
                 "repay",
                 "inspect",
                 "teach",

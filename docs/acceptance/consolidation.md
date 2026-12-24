@@ -1137,3 +1137,24 @@ Phase 3 remains open. The current service defaults cannot establish a
 connected geography. A willing person needs to discover the destination,
 weigh travel, get there and reconsider a failed approach. Different
 paths also still treat the recipient of a handoff differently.
+
+### Participation review at 5570bf3
+
+Rules v3, format 28, seed 42. Before the change Iona's gift reserved
+Effie's time for a minute. Aid and provision of the same portion went
+through while Effie was resting. The discrepancy extended to handmade
+objects, collection, water and promised deliveries.
+
+The scheduler now admits participants at the offset dictated by their
+role. The three direct and ordered routes agree on cost, receipt,
+gratitude and care credit. The same unavailability and refusal prevent
+all three. The new controls uncovered a missing standing order and a
+repeated player check that invalidated an inherited transfer. The former
+object test allowed a recipient to start a journey during the exchange.
+It now requires withdrawal before departure and preservation of the
+object until acceptance. The first overlapping collection gets the free
+minute. A busy or withdrawing recipient of a water round cannot deprive
+the others. Checked 303 related cases with five longer histories excluded,
+then 91 cases including nine focused participation controls. Strict
+typing passed. No behavioral inference is drawn from these supplied
+offers. Movement to physically distinct workplaces remains open.

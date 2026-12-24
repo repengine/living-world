@@ -247,14 +247,27 @@ def verify(w: World) -> None:
                 or lead.due != task.due
                 or lead.started != task.started
                 or task.cause != lead.cause
-                or task.elapsed != lead.elapsed
+                or task.elapsed + lead.roles[n].after != lead.elapsed
                 or task.effort != lead.share(n)
             ):
                 raise Invalid("Unmatched participant.")
         if (
-            not set(task.passive) <= set(task.participants)
-            or n in task.participants
-            or len(set(task.participants)) != len(task.participants)
+            n in task.roles
+            or any(
+                k not in w.people
+                or (r.role == "recipient") != bool(r.basis)
+                or r.state == "missed"
+                and not r.optional
+                or r.role != "recipient"
+                and (r.after or r.state != "present" or r.optional)
+                or r.role == "recipient"
+                and r.after + 60 != task.due - task.started + task.elapsed
+                or r.state == "expected"
+                and task.started + r.after - task.elapsed <= w.at
+                or r.state == "present"
+                and task.elapsed < r.after
+                for k, r in task.roles.items()
+            )
             or any(
                 k not in w.tasks or w.tasks[k].target != n or w.tasks[k].verb != "attend"
                 for k in task.participants

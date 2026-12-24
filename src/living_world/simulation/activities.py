@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
-from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Resolution, Task, World
-from . import freight, production, provision, social
+from . import attendance, freight, production, provision, social
 
 
 def _places(t: Task) -> list[str]:
@@ -50,7 +49,7 @@ def responding(w: World, t: Task) -> bool:
     return bool(assigned and assigned.verb == "confrontation" and t.verb in POSTURES)
 
 
-def _available(w: World, t: Task) -> None:
+def _available(w: World, t: Task, *, inviting: bool = False) -> None:
     p = w.people[t.actor]
     if (
         not p.alive
@@ -66,33 +65,7 @@ def _available(w: World, t: Task) -> None:
         raise Invalid("Return to the place where work began.")
     if t.effort and (p.health <= 15 or p.labor < t.effort - t.charged):
         raise Invalid("Not enough strength or available working time.")
-    if len(set(t.participants)) != len(t.participants):
-        raise Invalid("Repeated participant.")
-    for k in t.participants:
-        if not together(w, t.actor, k) or k in w.tasks or k in w.civic.imprisoned:
-            raise Invalid("The other participant is unavailable.")
-        if t.share(k) and (w.people[k].health <= 15 or w.people[k].labor < t.share(k) - t.charged):
-            raise Invalid("Leave enough time for all participants.")
-
-
-def join(w: World, t: Task) -> None:
-    """All attendees are checked before anything is reserved or published."""
-    for k in t.participants:
-        w.tasks[k] = Task(
-            actor=k,
-            verb="attend",
-            town=t.town,
-            origin=t.origin,
-            target=t.actor,
-            item=t.item,
-            started=t.started,
-            due=t.due,
-            elapsed=t.elapsed,
-            charged=min(t.charged, t.share(k)),
-            cause=t.cause,
-            agreement=t.agreement,
-            effort=t.share(k),
-        )
+    attendance.available(w, t, inviting=inviting or w.suspended.get(t.actor) is t)
 
 
 def separate(w: World, t: Task, *, final: bool = True) -> None:
@@ -123,6 +96,11 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
         attempt=t.cause,
         participants=[t.actor, *t.participants],
         elapsed=t.elapsed + w.at - t.started,
+        attended={
+            k: t.elapsed + w.at - t.started - role.after
+            for k, role in t.roles.items()
+            if role.state == "present"
+        },
         completed=completed,
         interrupted=interrupted,
         results=[
@@ -153,6 +131,12 @@ def abandon(w: World, t: Task, why: str) -> None:
         if h and h.author == b.employer and h.signed == b.authority:
             h.committed -= b.wage
     p = w.people[t.actor]
+    if (
+        t.verb in {"provide", "redeem", "prepare", "seek meals"}
+        and (plan := w.care_plans.get(t.target))
+        and plan.carer == t.actor
+    ):
+        plan.obstacle = why
     if t.decision and p.focus and p.focus.source == t.decision:
         p.focus.status = "blocked"
         p.focus.obstacle = why
@@ -183,7 +167,20 @@ def stop(
         if w.tasks[n].verb == "attend":
             if suspend:
                 raise Invalid("You can leave the appointment with cancel, or wait until free.")
-            n = w.tasks[n].target
+            lead = w.tasks[w.tasks[n].target]
+            if lead.roles[n].optional:
+                attendee = w.tasks.pop(n)
+                account_time(w, attendee, final=True)
+                lead.roles[n].state = "missed"
+                w.emit(
+                    n,
+                    "interruption",
+                    reason or f"{n} left the handoff.",
+                    causes=[source, lead.cause],
+                    audience=[n, lead.actor],
+                )
+                return attendee
+            n = lead.actor
         task = w.tasks.pop(n)
         separate(w, task, final=not suspend)
         release(w, task)
@@ -223,7 +220,7 @@ def resume(w: World, n: str) -> Task:
         until=t.due,
         causes=[t.cause, t.interrupted],
     )
-    join(w, t)
+    attendance.join(w, t)
     return t
 
 
@@ -234,8 +231,6 @@ MINUTES = {
     "appoint": 2,
     "reject": 2,
     "inspect": 15,
-    "repay": 1,
-    "give": 1,
     "donate": 1,
     "lend": 5,
     "barter": 5,
@@ -265,7 +260,6 @@ MINUTES = {
     "family": 15,
     "partner": 15,
     "separate": 15,
-    "aid": 1,
     "contest": 60,
     "correct": 5,
     "deny": 5,
@@ -285,7 +279,6 @@ MINUTES = {
     "threaten": 1,
     "raid": 1,
     "challenge": 5,
-    "fulfill": 1,
 }
 POSTURES = {
     "strike",
@@ -319,6 +312,8 @@ DECLARATIONS = POSTURES | {
 
 
 def bind(w: World, t: Task) -> int:
+    if t.roles:
+        raise Invalid("The operation determines who can participate.")
     t.town, t.origin = w.people[t.actor].town, w.people[t.actor].site
     _available(w, t)
     if t.commission and t.commission.operation != t.verb:
@@ -329,14 +324,15 @@ def bind(w: World, t: Task) -> int:
         from .politics import procedure
 
         procedure(w, t, starting=True)
-        if t.batch or t.holds or t.locks or t.participants or t.effort:
+        if t.batch or t.holds or t.locks or t.roles or t.effort:
             raise Invalid("A decision alone cannot claim resources or perform work.")
         return 0
     duration = _terms(w, t)
     if not t.obstacle:
         if t.batch:
             t.effort = t.batch.hours
-        _available(w, t)
+        attendance.schedule(w, t, duration)
+        _available(w, t, inviting=True)
         reserve(w, t)
         try:
             if t.verb == "employment":
@@ -352,8 +348,7 @@ def bind(w: World, t: Task) -> int:
         t.batch = None
         t.holds.clear()
         t.locks.clear()
-        t.participants.clear()
-        t.passive.clear()
+        t.roles.clear()
         t.effort = 0
     return duration
 
@@ -402,7 +397,7 @@ def _terms(w: World, t: Task) -> int:
         if not t.words.strip():
             raise Invalid("Choose what to say.")
         social.check_pair(w, n, t.target)
-        t.participants = [t.target]
+        t.involve(t.target, working=False)
         return 8 + len(t.words.split()) // 2
     if t.verb == "contest":
         t.effort = 1
@@ -427,13 +422,13 @@ def _terms(w: World, t: Task) -> int:
         return H
     if t.verb in exchange.PARTIES:
         exchange.terms(w, t, starting=True)
+        if t.target in t.roles and t.roles[t.target].role == "recipient":
+            return attendance.HANDOFF
     if t.verb in social.ADDRESSED:
         # Addressing someone does not obtain their time or imply assent.
         social.check_pair(w, n, t.target)
         if t.verb == "ask about harm":
             t.effort = 1
-        if t.verb == "aid":
-            t.holds = {n: {t.item or "food": t.units}}
     if t.verb in {"buy", "sell"}:
         t.quote = exchange.quote(w, n, t.item, t.units, t.verb == "buy")
         t.holds = t.quote.holds()
@@ -478,8 +473,7 @@ def _terms(w: World, t: Task) -> int:
         if f"care:{t.target}" in w.economy.occupied:
             raise Invalid("Someone is using the required workspace.")
         patient(w, t, starting=True)
-        t.participants = [t.target]
-        t.passive = [t.target]
+        t.involve(t.target, working=False)
         hours = t.units if t.verb == "supervise" else 1
         t.batch = Batch(
             worker=n,
@@ -545,7 +539,8 @@ def _terms(w: World, t: Task) -> int:
             return 0
         social.check_pair(w, n, t.target)
         t.holds = {n: {t.item: t.units}}
-        return MINUTES[t.verb] * 60
+        t.receive(t.target, "obligation")
+        return attendance.HANDOFF
     if t.verb == "contribute":
         offer = social.find(w, n, t.target)
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
@@ -571,6 +566,7 @@ def _terms(w: World, t: Task) -> int:
         from .meals import check
 
         check(w, t, starting=True)
+        t.receive(t.target, "provision")
         assert t.batch
         return t.batch.hours * H
     if t.verb == "work":

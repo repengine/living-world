@@ -15,6 +15,7 @@ from ..mechanics import draw as draw
 from . import knowledge
 from .development import Development
 from .making import Design, Workshop
+from .participation import Attendance, Basis
 from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
 from .ties import Identity, Society
 from .ways import Permission, Way
@@ -60,6 +61,7 @@ class Resolution(Record):
     attempt: int
     elapsed: int
     participants: list[str]
+    attended: dict[str, int] = {}
     results: list[int]
     completed: bool
     interrupted: bool = False
@@ -322,12 +324,43 @@ class Task(Record):
     design: Design | None = None
     artifact: int = 0
     pieces: list[int] = []
-    participants: list[str] = []
-    passive: list[str] = []
+    roles: dict[str, Attendance] = {}
+
+    def involve(self, n: str, *, working: bool = True) -> None:
+        if n in self.roles or n == self.actor:
+            raise Invalid("Repeated participant.")
+        self.roles[n] = Attendance(role="worker" if working else "attendee")
+
+    def receive(self, n: str, basis: Basis, *, optional: bool = False) -> None:
+        if n == self.actor:
+            return
+        if n in self.roles or not basis:
+            raise Invalid("Choose one role per participant.")
+        self.roles[n] = Attendance(role="recipient", basis=basis, optional=optional)
+
+    @property
+    def participants(self) -> list[str]:
+        return [n for n, r in self.roles.items() if r.state == "present"]
+
+    @property
+    def passive(self) -> list[str]:
+        return [n for n in self.participants if self.roles[n].role != "worker"]
 
     def share(self, n: str) -> int:
-        """Presence need not cost the recipient the caregiver's work hours."""
-        return 0 if n in self.passive else self.effort
+        """Only work or practice costs the contributor an effort budget."""
+        return self.effort if n == self.actor or self.roles[n].role == "worker" else 0
+
+    def next_attendance(self) -> int:
+        if not self.roles:
+            return self.due
+        return min(
+            (
+                self.started + r.after - self.elapsed
+                for r in self.roles.values()
+                if r.state == "expected"
+            ),
+            default=self.due,
+        )
 
     holds: dict[str, dict[str, int]] = {}
     locks: list[str] = []
@@ -375,7 +408,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 27
+    version: int = 28
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

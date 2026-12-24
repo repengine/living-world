@@ -7,6 +7,7 @@ from . import (
     activities,
     ambitions,
     appeals,
+    attendance,
     correspondence,
     dependents,
     economy,
@@ -174,6 +175,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb in {"buy", "sell"}:
             exchange.trade(w, n, t.item, t.units, t.verb == "buy", t.quote)
             return
+        if t.verb in exchange.PARTIES:
+            exchange.complete(w, t)
+            return
         if t.verb == "employment":
             exchange.finish(w, t)
             return
@@ -238,7 +242,11 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     n = t.actor
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
-    seconds = activities.bind(w, t)
+    try:
+        seconds = activities.bind(w, t)
+    except attendance.Declined as exc:
+        w.emit(exc.person, "declined", str(exc), audience=[n, exc.person], causes=[t.cause, t.decision])
+        return
     t.started = w.at
     t.due = w.at + seconds
     if t.verb in activities.POSTURES:
@@ -261,7 +269,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
         _execute(w, t, ask)
         return
     w.tasks[n] = t
-    activities.join(w, t)
+    attendance.join(w, t)
 
 
 def _start_order(w: World, t: Task, ask: Ask) -> None:
@@ -345,12 +353,6 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             activities.receipt(w, t, first, False)
         if not completed:
             activities.abandon(w, t, str(exc))
-        if (
-            t.verb in {"provide", "redeem", "prepare", "seek meals"}
-            and (plan := w.care_plans.get(t.target))
-            and plan.carer == t.actor
-        ):
-            plan.obstacle = str(exc)
         if t.agreement and t.verb == "contribute":
             offer = social.find(w, t.actor, t.target)
             if offer and offer.accepted == t.agreement:
@@ -514,7 +516,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(p.return_at for p in w.people.values() if p.return_at > w.at),
                 *c.imprisoned.values(),
                 *debt_times,
-                *(a.due for a in w.tasks.values()),
+                *(a.next_attendance() for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
                 *(min(a.expiry, a.reconsider) for a in c.applications.values()),
                 *(o.due for o in c.orders),
@@ -558,6 +560,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 and w.tasks[n].verb not in {"attend", "confrontation"}
             ):
                 _execute(w, w.tasks.pop(n), ask)
+        for task in sorted(w.tasks.values(), key=lambda a: a.cause):
+            if task.roles and task.next_attendance() == at and w.tasks.get(task.actor) is task:
+                attendance.convene(w, task)
         if c.applications:
             staffing.reviews(w, ask)
         if at != midnight:

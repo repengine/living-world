@@ -22,7 +22,7 @@ def book(w: World, n: str) -> Access:
     return access[n]
 
 
-def _authority(w: World, t: Task, who: str) -> None:
+def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
     n = t.actor
     c = w.care_plans.get(who)
     if t.item != "food" or not 1 <= t.units <= 4:
@@ -30,13 +30,11 @@ def _authority(w: World, t: Task, who: str) -> None:
     if t.verb == "swap" and who != n:
         raise Invalid("A stall exchange requires your own grain.")
     if t.verb == "provide" or t.verb == "redeem" and who != n:
-        if who == w.player or not dependents.responsible(w, n, who):
+        if not dependents.responsible(w, n, who):
             raise Invalid("Choose a dependent in your care here.")
     elif n != who:
         if (
-            n == w.player
-            or who == w.player
-            or not together(w, n, who)
+            not together(w, n, who)
             or who in w.civic.imprisoned
             or not at_home(w, n)
             or at_home(w, n) != at_home(w, who)
@@ -44,7 +42,11 @@ def _authority(w: World, t: Task, who: str) -> None:
             raise Invalid("This offer only covers a present member of the household.")
     if t.agreement and (not c or c.carer != n or c.decision != t.agreement or c.settled):
         raise Invalid("That care arrangement has ended.")
-    if t.routine and (not w.manages_needs(n) or n == w.player and (t.proof or t.verb != "provision")):
+    if (
+        t.routine
+        and (starting or w.suspended.get(n) is t)
+        and (not w.manages_needs(n) or n == w.player and (who != n or t.proof or t.verb != "provision"))
+    ):
         raise Invalid("The standing instruction has ended.")
 
 
@@ -52,7 +54,7 @@ def bind(w: World, t: Task) -> int:
     """Allocate a specific parcel once. Resume cannot substitute the carer's or ward's purse."""
     n, who = t.actor, t.target or t.actor
     p = w.people[n]
-    _authority(w, t, who)
+    _authority(w, t, who, starting=True)
     parcel = t.parcel = Parcel(beneficiary=who)
     market = t.town + " market"
     e = w.economy
@@ -95,6 +97,7 @@ def bind(w: World, t: Task) -> int:
             t.holds.setdefault(n, {})[t.item] = parcel.held
     if not parcel.amount():
         raise Invalid("No portions could be obtained.")
+    t.receive(who, "offer")
     t.effort = int(parcel.amount() > parcel.held)
     validate(w, t)
     return H if t.effort else 60
@@ -183,13 +186,6 @@ def supply(w: World, t: Task) -> None:
     else:
         kind = "food aid"
         text = f"{n} provided {total} of {t.units} portions for {who}."
-    if who != n and t.verb == "provide":
-        b.guardian += total
-        if c and not c.choice:
-            c.choice = "provide"
-            c.decision = t.cause
-    elif who != n and not value:
-        b.given += total
     event = w.emit(
         n,
         kind,
@@ -211,10 +207,9 @@ def supply(w: World, t: Task) -> None:
     if t.routine and t.effort:
         e.food_line[t.town] = w.people[who].claim_order
     if who != n:
-        from .social import react
+        from .handoffs import acknowledge
 
-        dependents.credit(w, who, total, event)
-        react(w, who, n, "aid", event)
+        acknowledge(w, n, who, t.item, total, event, earned=bool(value))
 
 
 def _queue(w: World, town: str, names: list[str]) -> list[str]:
@@ -355,7 +350,7 @@ def rounds(w: World) -> None:
                 begin(w, task)
                 expected.add(n)
                 continue
-            if short and w.at % DAY == 22 * H and home and n != w.player:
+            if short and w.at % DAY == 22 * H and home and n != w.player and n not in w.tasks:
                 neighbors[n] = short
             if short and n in w.tasks and "occupied at collection" not in access.limits:
                 access.limits.append("occupied at collection")

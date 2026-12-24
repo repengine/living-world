@@ -55,3 +55,9 @@ Run from `v4/` with `.venv/bin/python -m pytest tests/test_communities_kin.py te
 3. Family tests follow a child into parenthood, a debt and creditor through succession, and inherited farmland through two transfers. The test that blocks the road checks both the absence of an immediate notice and later receipt.
 
 These are deterministic comparisons. They establish that changing the given circumstances can change the outcome. Local model evaluations, long-run population stability and sustained player experience need separate evidence.
+
+A gift and an offer of help with the same supplies require the same
+minute and the recipient's participation. A parent can provide held
+portions directly. If a purchase is needed, only the handoff at the end
+of that hour occupies the recipient. A refusal, an occupied recipient and
+a completed act have different consequences.

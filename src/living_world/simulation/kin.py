@@ -631,6 +631,8 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
             if (
                 worker == n
                 or n in t.participants
+                or n in t.roles
+                and not t.roles[n].optional
                 or n in t.holds
                 or t.batch
                 and n in t.batch.supplies()
@@ -1260,8 +1262,8 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
         t.effort = int(not p.away)
         t.proof = destination
         t.agreement = consent
-        t.participants = party[1:]
-        t.passive = [k for k in party[1:] if k != escort]
+        for k in party[1:]:
+            t.involve(k, working=k == escort)
         t.holds = supplies
     elif (t.proof, t.agreement, t.participants, t.holds) != (destination, consent, party[1:], supplies):
         raise Invalid("The destination, party, supplies or permission changed.")

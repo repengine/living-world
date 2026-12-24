@@ -284,8 +284,11 @@ def bind(w: World, t: Task) -> int:
     else:
         x = piece(w, t)
         if t.verb == "give object":
+            from .attendance import HANDOFF
+
             check(w, t)
-            return 300
+            t.receive(t.target, "offer")
+            return HANDOFF
         if t.verb == "cover roof":
             station = t.target + " roof"
             t.agreement = shelter.roof_access(w, t.actor, station)
@@ -304,7 +307,7 @@ def bind(w: World, t: Task) -> int:
             ):
                 t.obstacle = "The learner did not agree to join the lesson."
                 return 300
-            t.participants = [t.target]
+            t.involve(t.target)
     t.batch = Batch(
         worker=t.actor,
         account=t.actor,
@@ -382,7 +385,7 @@ def _share(w: World, t: Task, x: Piece) -> None:
     )
     b = q.bonds.get(n)
     willing = q.reputation.get(n, 0) >= -5 and (not b or not b.resentment and b.trust >= 0)
-    if k == w.player or k in w.tasks or not willing:
+    if teaching and (k == w.player or k in w.tasks or not willing):
         w.emit(
             k,
             "deferred" if k == w.player or k in w.tasks else "declined",

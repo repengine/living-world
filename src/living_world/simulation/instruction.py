@@ -66,7 +66,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
     ):
         raise Invalid("No willing learner and qualified teacher free for this lesson.")
     if starting:
-        t.participants = [k]
+        t.involve(k)
         t.effort = 1
         t.proof = str(teacher.skills[skill])
     elif t.participants != [k] or int(t.proof) != teacher.skills[skill]:

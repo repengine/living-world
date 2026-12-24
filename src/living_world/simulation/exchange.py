@@ -10,7 +10,7 @@ from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from .production import TASKS, can_work, plan, produce
 from .social import react
 
-PARTIES = {"give", "barter", "hire", "teach", "lend", "repay"}
+PARTIES = {"give", "aid", "barter", "hire", "teach", "lend", "repay"}
 
 
 def pay_experience(w: World, n: str, payer: str, source: int, paid: int, due: int) -> None:
@@ -341,14 +341,17 @@ def terms(w: World, t: Task, *, starting: bool = False) -> None:
         or not together(w, n, target)
         or target in w.travel
         or target == w.player
-        and verb != "repay"
+        and starting
+        and verb not in {"give", "aid", "repay"}
     ):
         raise Invalid("No available counterparty")
     b = q.bonds.get(n)
     from .reflection import reserve
 
     trust = ((b.trust - b.resentment) if b else 0) - reserve(w, target, n)
-    if verb not in {"give", "repay"} and (trust < -10 or q.age < 12 or target in w.civic.imprisoned):
+    if verb not in {"aid", "give", "repay"} and (
+        trust < -10 or q.age < 12 or target in w.civic.imprisoned
+    ):
         raise Invalid("The other party refuses those terms")
     holds: dict[str, dict[str, int]] = {}
     if verb == "repay":
@@ -397,20 +400,32 @@ def terms(w: World, t: Task, *, starting: bool = False) -> None:
             raise Invalid("The proposed barter would exceed available stores")
         holds[n] = {offer: units}
         holds[target] = {want: received}
-    elif verb == "give":
-        holds[n] = {item: units}
+    elif verb in {"aid", "give"}:
+        t.item = item or "food"
+        holds[n] = {t.item: units}
     else:
         raise Invalid("No terms for this exchange.")
     if starting:
         t.holds = holds
-        t.participants = [target]
+        if verb in {"give", "aid", "repay"}:
+            t.receive(target, "obligation" if verb == "repay" else "offer")
+        else:
+            t.involve(target, working=False)
     elif t.holds != holds or t.participants != [target]:
         raise Invalid("The exact terms of the exchange have changed.")
 
 
 def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
     t = Task(actor=n, target=target, verb=verb, item=item, units=units)
+    from . import attendance
+
     terms(w, t, starting=True)
+    attendance.available(w, t, inviting=True)
+    complete(w, t)
+
+
+def complete(w: World, t: Task) -> None:
+    n, target, verb, item, units = t.actor, t.target, t.verb, t.item, t.units
     p, q = w.people[n], w.people[target]
     if verb == "repay":
         repayment(w, n, target, units)
@@ -462,16 +477,9 @@ def counterpart(w: World, n: str, verb: str, item: str, target: str, units: int)
         )
         react(w, target, n, "kept", event)
     else:
-        transfer(w, n, target, item, units)
-        event = w.emit(
-            n,
-            "gift",
-            f"{n} gave {target} {units} {item}.",
-            movement=w.assistance(n, target, item, units),
-            audience=[n, target],
-            changes={item: -units},
-        )
-        react(w, target, n, "aid", event)
+        from .social import give
+
+        give(w, n, target, t.item, units)
 
 
 def lapse(w: World, n: str, employer: str, skill: str, source: int, reason: str) -> None:

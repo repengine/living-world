@@ -1,0 +1,120 @@
+"""Occupancy and consent follow the participant's physical role in the work."""
+
+from ..domain.participation import Attendance
+from ..domain.presence import together
+from ..domain.state import Invalid, Task, World
+
+# A hand-to-hand exchange takes this interval, including when it is the
+# final part of a longer collection. The recipient does no production.
+HANDOFF = 60
+
+
+class Declined(Invalid):
+    def __init__(self, person: str) -> None:
+        self.person = person
+        super().__init__(f"{person} declined the offer.")
+
+
+def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -> None:
+    if not together(w, t.actor, k) or k in w.tasks or k in w.civic.imprisoned:
+        raise Invalid("The other participant is unavailable.")
+    q = w.people[k]
+    if t.share(k) and (q.health <= 15 or q.labor < t.share(k) - t.charged):
+        raise Invalid("Leave enough time for all participants.")
+    if r.role != "recipient":
+        return
+    # A debt, an accepted undertaking or a person's own request already
+    # identifies the recipient's right. No such authority comes from a donor.
+    if r.basis in {"request", "obligation"}:
+        return
+    if k == w.player:
+        if inviting and not authorized(w, k, r):
+            raise Invalid("The recipient must agree first.")
+        return
+    if r.basis == "provision" and not w.manages_needs(k):
+        raise Invalid("The recipient is not expecting a delivery.")
+    if r.basis == "offer":
+        b = q.bonds.get(t.actor)
+        if q.reputation.get(t.actor, 0) < -5 or b and (b.resentment > b.trust or b.trust < 0):
+            raise Declined(k)
+
+
+def authorized(w: World, k: str, r: Attendance) -> bool:
+    return (
+        k != w.player
+        or r.basis in {"obligation", "request"}
+        or r.basis == "provision"
+        and w.manages_needs(k)
+    )
+
+
+def schedule(w: World, t: Task, seconds: int) -> None:
+    for k, r in t.roles.items():
+        if r.role != "recipient":
+            continue
+        if not authorized(w, k, r):
+            raise Invalid("The recipient must agree first.")
+        if seconds < HANDOFF:
+            raise Invalid("Allow time for the handoff.")
+        r.after = seconds - HANDOFF
+        if r.after:
+            r.state = "expected"
+
+
+def available(w: World, t: Task, *, inviting: bool = False) -> None:
+    for k, r in t.roles.items():
+        if r.state == "present":
+            check(w, t, k, r, inviting=inviting)
+
+
+def join(w: World, t: Task) -> None:
+    """A participant's own elapsed time starts at their actual engagement."""
+    for k in t.participants:
+        if k in w.tasks:
+            continue
+        w.tasks[k] = Task(
+            actor=k,
+            verb="attend",
+            town=t.town,
+            origin=t.origin,
+            target=t.actor,
+            item=t.item,
+            started=t.started,
+            due=t.due,
+            elapsed=t.elapsed - t.roles[k].after,
+            charged=min(t.charged, t.share(k)),
+            cause=t.cause,
+            agreement=t.agreement,
+            effort=t.share(k),
+        )
+
+
+def convene(w: World, t: Task) -> None:
+    """Completion at the same instant frees a participant before a new stage begins."""
+    from .activities import account_time, stop
+
+    incoming = [
+        (k, r)
+        for k, r in t.roles.items()
+        if r.state == "expected" and t.started + r.after - t.elapsed == w.at
+    ]
+    if not incoming:
+        return
+    # Check everyone before committing a single new attendance.
+    accepted = []
+    for k, r in incoming:
+        try:
+            check(w, t, k, r, inviting=True)
+        except Invalid as exc:
+            if not r.optional:
+                stop(w, t.actor, reason=f"{t.verb} interrupted. {exc}")
+                return
+            r.state = "missed"
+        else:
+            accepted.append(r)
+    for k in t.participants:
+        account_time(w, w.tasks[k])
+    account_time(w, t)
+    for role in accepted:
+        role.state = "present"
+    join(w, t)
