@@ -1,7 +1,9 @@
 """Seeking an opportunity and choosing among the offers actually seen are different decisions."""
 
-from ..domain.state import DAY, H, Need, Revisit, Stop, World
-from . import journeys, needs
+from ..domain.presence import at_service
+from ..domain.state import DAY, H, Invalid, Need, Revisit, Stop, Task, World
+from . import attendance, journeys, needs, production
+from .carriage import RETURN, work_stops
 from .decisions import Ask
 from .proposals import Submit
 
@@ -81,3 +83,57 @@ def defer(w: World, person: str, topic: Need) -> None:
         audience=[actor],
     )
     w.revisit.append(Revisit(actor=actor, person=person, topic=topic, source=source, due=t.due))
+
+
+def start_work(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
+    """An advertised shift requires observing terms at the market before accepting."""
+    from .production import work_account
+
+    n = t.actor
+    if t.units != 1:
+        raise Invalid("Choose one journey for your own work.")
+    t.item = t.item or production.intention(w.people[n])
+    if not t.work_for:
+        t.work_for = "private" if work_account(w, n, t.item) == n else "paid"
+    if t.work_for != "private" and not at_service(w, n, "market"):
+        proposal = t.model_copy(update={"due": 0, "cause": 0})
+        steps = [Stop(destination="market", task=proposal)]
+    else:
+        steps = work_stops(w, t)
+        if len(steps) == 1 and steps[0].destination == "site:" + w.people[n].site:
+            t.travel_to = False
+            submit(w, t, ask=ask)
+            return
+    trip = journeys.embark(
+        w,
+        n,
+        f"work on {t.item}",
+        steps,
+        decision=t.decision or t.cause,
+        directed=n == w.player,
+        ask=ask,
+        submit=submit,
+    )
+    t.cause = trip.source
+
+
+def return_load(w: World, n: str, *, submit: Submit) -> None:
+
+    if n == w.player or n in w.tasks or n in w.journeys or n in w.suspended:
+        return
+    load = w.economy.loads[n]
+    steps = [
+        Stop(destination="market", task=Task(actor=n, verb=RETURN), seconds=attendance.HANDOFF),
+        journeys.home(w, n),
+    ]
+    p = w.people[n]
+    journeys.consider(
+        w,
+        n,
+        "bring back the load",
+        steps,
+        value=12 + p.traits.get("honesty", 50) // 5 + (load.order.wage * 2 if load.order else 0),
+        decision=load.performance or load.source,
+        reason="I took responsibility for these supplies.",
+        submit=submit,
+    )

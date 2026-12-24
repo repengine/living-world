@@ -122,7 +122,7 @@ def bind(w: World, t: Task) -> int:
             if t.verb == "employment":
                 w.economy.contracts = [c for c in w.economy.contracts if c.source != t.agreement]
             elif t.verb == "work" and t.batch and t.batch.payer:
-                from .livelihoods import accept
+                from .shifts import accept
 
                 accept(w, t.batch)
         except Invalid:
@@ -363,7 +363,7 @@ def _terms(w: World, t: Task) -> int:
         assert t.batch
         return t.batch.hours * H
     if t.verb == "work":
-        from .livelihoods import quote_shift
+        from .shifts import quote_shift
 
         t.batch = quote_shift(w, t)
         return t.batch.hours * H if t.batch else 0
@@ -403,7 +403,7 @@ def validate(w: World, t: Task) -> None:
 
         reserve_drink(w, t)
     if t.verb == "work":
-        from .livelihoods import recheck
+        from .shifts import recheck
 
         recheck(w, t)
     if t.verb == "collect":

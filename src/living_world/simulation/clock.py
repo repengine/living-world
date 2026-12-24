@@ -41,6 +41,7 @@ from . import (
     staffing,
     survival,
     timing,
+    visits,
     water,
     ways,
 )
@@ -317,7 +318,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         if not t.journey:
             passage.check(w, n, t.item, departure=False)
     if t.verb == "work" and t.travel_to:
-        carriage.start(w, t, ask, submit=begin)
+        visits.start_work(w, t, ask, submit=begin)
         return
     if not t.journey and (t.travel_to or t.verb in {"travel", "leave", "migrate"}):
         if t.verb in {"leave", "migrate"}:

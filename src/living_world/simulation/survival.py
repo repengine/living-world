@@ -4,7 +4,7 @@ from ..domain import development
 from ..domain.accounts import increase
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import mandates, needs, production, sources, water
+from . import mandates, needs, production, shifts, sources, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -24,7 +24,6 @@ def marker(w: World, *, close: bool = False) -> None:
 
 def stocktake(w: World, town: str, names: list[str], *, until: int | None = None) -> Stores:
     """One conservative market kitchen schedule, with no borrowing or future freight."""
-    from . import livelihoods
 
     e = w.economy
     shop = town + " market"
@@ -108,7 +107,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
             b = production.plan(w, person.name, method, shop, projected=stock)
             if not b or b.station in occupied or b.hours > hours or b.raw.get("water", 0) > wet:
                 continue
-            if not livelihoods.offer(w, b) or b.wage > remaining:
+            if not shifts.offer(w, b) or b.wage > remaining:
                 continue
             start = flour_ready if "flour" in b.inputs else w.at
             finish = start + b.hours * H

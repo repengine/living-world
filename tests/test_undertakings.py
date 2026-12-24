@@ -9,7 +9,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, play, projects, social
+from living_world.simulation import activities, clock, kin, play, projects, shifts, social
 from living_world.simulation.decisions import disabled
 
 
@@ -115,13 +115,14 @@ def test_a_real_intervening_harvest_cancels_work_without_a_betrayal() -> None:
 
     b = production.plan(w, "Giles", "till", "Alderwick market", bid.plot)
     assert b
-    from living_world.simulation import livelihoods
 
     # The third party works with an actual public authorization.
     w.economy.hiring["Alderwick market"].expires = w.day + 1
-    assert livelihoods.offer(w, b)
-    livelihoods.accept(w, b)
+    assert shifts.offer(w, b)
+    authority = w.economy.hiring["Alderwick market"]
+    assert not authority.committed and b.wage > 0
     clock.begin(w, Task(actor="Giles", verb="work", item="till", batch=b, routine=True))
+    assert authority.committed == b.wage
     clock.advance(w, w.at + b.hours * H)
     crop = w.economy.fields[bid.plot]
     assert crop.harvest_event and not crop.sown

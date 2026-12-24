@@ -9,10 +9,22 @@ from ..domain.accounts import consume, increase, spring_water, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
-from . import ambitions, carriage, geography, mandates, production, provision, sources, water
+from . import (
+    ambitions,
+    cargo,
+    carriage,
+    geography,
+    mandates,
+    production,
+    provision,
+    sources,
+    visits,
+    water,
+)
 from .decisions import Ask, Question, decide, disabled, personal
 from .mandates import at_desk, authority, authorized, signer
 from .proposals import Submit
+from .shifts import offer
 
 HOURS = (6, 12, 17)
 
@@ -24,146 +36,6 @@ class Opening:
     skill: str
     reason: str
     urgency: int
-
-
-def offer(w: World, b: Batch) -> bool:
-    """A quote carries the actual payer and signer until this shift ends."""
-    paused = w.suspended.get(b.worker)
-    if (
-        not authorized(w, b.worker, b.skill)
-        or not (at_service(w, b.worker, "market") or carriage.attached(w, b))
-        or (paused and paused.verb == "work" and paused.batch and paused.batch.payer)
-        or w.economy.days_worked.get(b.worker) == w.day
-        or b.account != b.town + " market"
-    ):
-        return False
-    payer, wage = mandates.wage(w, b.worker, b.skill)
-    b.privilege, b.premium, b.period, b.entitlement = "", 0, -1, 0
-    for key, grant in w.civic.concessions.items():
-        period = w.day // grant.period
-        if (
-            grant.town == b.town
-            and grant.skill == b.skill
-            and w.civic.custody.get(key) == b.worker
-            and period > grant.last_period
-        ):
-            b.privilege, b.premium, b.period, b.entitlement = key, grant.share, period, grant.authority
-            wage += grant.share
-            break
-    willing = authority(w, b.town, payer == b.town)
-    if not willing or willing.committed + wage > willing.limit:
-        return False
-    b.payer, b.wage, b.employer, b.authority = payer, wage, willing.author, willing.signed
-    return True
-
-
-def accept(w: World, b: Batch) -> None:
-    # Requote before accepting a caller's proposed terms. A prepared batch
-    # cannot increase the wage, invent an employer or borrow another title.
-    quoted = b.model_copy()
-    if not offer(w, quoted) or quoted != b:
-        raise Invalid("The offered shift or compensation changed.")
-    h = w.economy.hiring.get(b.payer)
-    if (
-        not h
-        or h.revoked
-        or h.signed != b.authority
-        or h.author != b.employer
-        or h.expires <= w.day
-        or h.committed + b.wage > h.limit
-    ):
-        raise Invalid("The payroll authorization has changed.")
-    h.committed += b.wage
-
-
-def contribution(w: World, n: str, batch: Batch) -> bool:
-    """Permission for voluntary processing of market stores, never a second wage."""
-    return bool(
-        batch.account == batch.town + " market"
-        and batch.worker == n
-        and batch.outputs
-        and not batch.payer
-        and (at_service(w, n, "market") or carriage.attached(w, batch))
-        and authority(w, batch.town)
-    )
-
-
-def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
-    """A proposed method or quote cannot specify the yield, time or price."""
-    from .production import work_account
-
-    n = t.actor
-    p = w.people[n]
-    shop = p.town + " market"
-    proposed = t.batch
-    t.item = t.item or production.intention(p)
-    if t.units != 1:
-        raise Invalid("Choose one shift at a time.")
-    if t.work_for:
-        account = n if t.work_for == "private" else shop
-    elif proposed:
-        account = proposed.account
-    else:
-        account = work_account(w, n, t.item)
-    if account not in (shop, n):
-        raise Invalid("This work needs an agreement with the beneficiary.")
-    if n in w.economy.loads and account == shop:
-        carried = carriage.unpack(w, t)
-        if not carried.payer:
-            recheck(w, t.model_copy(update={"batch": carried}))
-        return carried
-    if account == shop and not at_service(w, n, "market"):
-        raise Invalid("Visit the market to check the work order and collect supplies.")
-    b = production.plan(w, n, t.item, account, t.target, anticipate=planning)
-    if not b:
-        t.obstacle = "Not enough time, materials or access for this work."
-        return None
-    if account == shop:
-        if t.work_for == "voluntary":
-            if not contribution(w, n, b):
-                raise Invalid("The market has not authorized this contribution.")
-            grant = authority(w, p.town)
-            assert grant
-            t.proof = grant.author
-            t.agreement = grant.signed
-        else:
-            bare = b.model_copy()
-            if not offer(w, b):
-                t.obstacle = "No authorized paid shift is available."
-                return None
-            if proposed and not proposed.payer and proposed == bare:
-                proposed = None
-            if b.privilege:
-                t.locks.append(f"share {b.privilege} {b.period}")
-    elif t.item in production.EMPLOYED:
-        raise Invalid("This work needs an employer.")
-    if b.account == n and not planning:
-        carriage.prepare_water(w, b)
-    if proposed and proposed != b:
-        raise Invalid("The proposed work, output or compensation changed.")
-    return b
-
-
-def recheck(w: World, t: Task) -> None:
-    b = t.batch
-    if not b or not authorized(w, t.actor, t.item):
-        raise Invalid("This post is no longer held.")
-    if b.account == t.actor:
-        return
-    if not (carriage.attached(w, b) if b.container else at_service(w, t.actor, "market")):
-        raise Invalid("The place of work has changed.")
-    if b.payer:
-        if w.economy.days_worked.get(t.actor) == w.day:
-            raise Invalid("The day's paid shift has been taken.")
-    else:
-        grant = authority(w, b.town)
-        if (
-            not contribution(w, t.actor, b)
-            or not grant
-            or grant.author != t.proof
-            or grant.signed != t.agreement
-        ):
-            raise Invalid("Permission for this contribution changed.")
 
 
 def perform_shift(w: World, t: Task) -> None:
@@ -190,7 +62,7 @@ def perform_shift(w: World, t: Task) -> None:
     if not hours:
         raise Invalid("The shift could not be completed.")
     if b.container:
-        carriage.finish(w, b, w.people[t.actor].routine.outcome)
+        cargo.finish(w, b, w.people[t.actor].routine.outcome)
 
 
 @dataclass
@@ -588,7 +460,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled, *, s
         if n == w.player and not w.routines or n in w.suspended or not production.can_work(w, n):
             continue
         if n in e.loads:
-            carriage.return_load(w, n, submit=submit)
+            visits.return_load(w, n, submit=submit)
             continue
         if e.days_worked.get(n) == w.day or p.routine.day == w.day:
             if (

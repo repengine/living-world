@@ -6,7 +6,7 @@ from living_world.domain import accounts
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, mandates, politics
+from living_world.simulation import activities, appeals, clock, mandates, politics, shifts
 
 
 def docket(w: World, actor: str = "Alys", subject: str = "levy") -> int:
@@ -161,7 +161,7 @@ def test_a_share_is_earned_only_by_qualifying_work_once_per_period(
     n: str, skill: str, label: str
 ) -> None:
     from living_world.domain.state import Concession
-    from living_world.simulation import livelihoods, production
+    from living_world.simulation import production
 
     w = opening()
     p = w.people[n]
@@ -173,7 +173,7 @@ def test_a_share_is_earned_only_by_qualifying_work_once_per_period(
         w.civic.records[label] = "Worker's allotment."
     grant = w.civic.concessions[label]
     sample = production.plan(w, n, skill, p.town + " market")
-    assert sample and livelihoods.offer(w, sample)
+    assert sample and shifts.offer(w, sample)
     sample.wage += 1
     with pytest.raises(Invalid, match="compensation"):
         clock.begin(w, Task(actor=n, verb="work", item=skill, batch=sample, routine=True))
@@ -197,7 +197,7 @@ def test_a_share_is_earned_only_by_qualifying_work_once_per_period(
         z.at = day * DAY
         z.people[n].labor = 8
         candidate = sample.model_copy()
-        assert livelihoods.offer(z, candidate)
+        assert shifts.offer(z, candidate)
         assert candidate.premium == (grant.share if day == grant.period else 0)
         assert z.counters["share"] == 1
     w.check()

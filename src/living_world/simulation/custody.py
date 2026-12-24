@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain.accounts import available, close_store, open_store, transfer
 from ..domain.presence import at_service, present
+from ..domain.resources import Load
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit
 from . import attendance
@@ -98,8 +99,6 @@ def deliver(w: World, t: Task) -> None:
     goods = t.holds.get(key, {})
     offsite = d.owner == d.town and not at_service(w, t.actor, "market")
     if offsite and (items := {k: q for k, q in goods.items() if k != "coins"}):
-        from .carriage import recover
-
         recover(w, t.actor, t.cause, key, items)
     for item, count in goods.items():
         if item == "coins" or not offsite:
@@ -134,3 +133,15 @@ def rounds(w: World, *, submit: Submit) -> None:
                 submit(w, Task(actor=n, verb="collect", routine=True))
             except Invalid as exc:
                 w.emit(n, "collection unavailable", str(exc), causes=[d.source])
+
+
+def recover(w: World, n: str, source: int, storage: str, goods: dict[str, int]) -> None:
+
+    town = w.people[n].town
+    load = Load(
+        town=town, source=source, author=n, authority=source, manifest=goods.copy(), capacity=PACK
+    )
+    w.economy.loads[n] = load
+    open_store(w, load.account)
+    for item, qty in goods.items():
+        transfer(w, storage, load.account, item, qty)
