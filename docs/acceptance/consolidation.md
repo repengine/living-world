@@ -2558,3 +2558,40 @@ Offline seed 42 unless specified. No inference or confirmation studies.
   185 focused checks passed. This is a conservative forecast of issues,
   not knowledge of future purchases. Keep the history comparison open
   for the full suite. No calibration to a population outcome.
+
+
+### Phase 4 — Repairs, alternative lodging and arrival times
+
+- 6618c23, world 97. Full offline CI reached 1,349 passes and one
+  failure in the matched 33-day comparison. Final market parts tied at
+  26 in one pair. The prior checks of supply and cumulative inventory
+  passed to that point. Retain the test unchanged.
+- 4938ff9, world 98. Replaced the follow-up verb with successive
+  scheduled stops. A part acquired in one hour still needs the walk
+  to the relocated well and two hours of repair. Closing the way or
+  completing the job earlier leaves a paid part unused. 197 focused
+  checks and six additional comparisons passed. The boundary check
+  caught a research call into journey internals. The script now uses
+  the public submission path.
+- f418612, world 99. In the compact two-town opening, seed 42, Fara
+  had the same initial evidence with and without supplies. After
+  discovery and walking she bought wood, substituted a board or came
+  away empty. Iona sought cloth for Effie at different distances and
+  kept it when the intended wearer left. 224 focused checks and six
+  additional checks passed.
+- 1fcbb12 and 329bbac, world 100, same seed. Overnight comparisons
+  change access, price, host presence, crowding, weather and time.
+  Bess pursued another advertised offer after a failed handoff. A
+  58-minute walk let her meet Fara. At 61 minutes Fara had left
+  to seek work and Bess lost two hours of undisturbed rest. Harri
+  chose a nearby room, chose to stay at a greater distance, and
+  had no feasible offer on the longest route. In paired 27-hour
+  histories Fara spent two on wood and finished at 06:30. Alys saw
+  the change on her next approach. Two guests paid four in all.
+  Without supplies neither booking happened, Alys had more than
+  two hours of disturbed sleep and wages remained five in both.
+  Both histories replayed. An initial check missed the second of
+  exposure before the decision. The corrected interval and all
+  29 repeated checks passed, then 11 with the late arrival.
+  These are offline decisions under starting conditions. Overnight
+  fees do not measure the long-term viability of an inn.

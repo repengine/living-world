@@ -538,8 +538,19 @@ meet for the ordinary handoff interval. The guest holds the fee, the
 house holds the last bed and interruption releases both. Completion
 confers use for a day. A new notice cannot change that agreement.
 Expiry divides the clock even during sleep. Inspection and warnings
-use the observer's circumstances. Personal choice of alternatives and
-journeys for repairs remain under review.
+use the observer's circumstances. Sleepers compare the hours they can
+still rest with the walk, price, risk and expected cover. Arrival
+can teach them that a host has left, changed terms or lost a bed.
+A new review excludes this failed approach during the search.
+No reservation is made from afar.
+
+An errand can have successive stops. The application submits the first
+task through the scheduler. The journey binds the remaining purpose,
+including the original building or beneficiary. Each stop requires
+another admission and reservation. The resident compares actual offers
+on arrival at the market. A paid purchase stands if a later walk or
+repair fails. Standing research interventions follow the same physical
+path. They do not demonstrate personal deliberation.
 
 Merchants retain local issues for a normal trading cycle plus transit.
 Before releasing a surplus they protect the greater of the last such

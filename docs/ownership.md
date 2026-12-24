@@ -201,3 +201,11 @@ owns a limited right to sleep under posted terms. An invitation to
 join the household remains with lodging and housing. Directions owns
 the observer's copy of a notice. Reservations, participation and
 elapsed exposure use the shared scheduler and recovery rules.
+
+
+[Maintenance](../src/living_world/simulation/maintenance.py) owns
+residents' responses to damage. Shelter owns the actual use of supplies.
+[Refuge](../src/living_world/simulation/refuge.py) weighs staying or
+seeking another place before sleep. Both use journeys and appointments
+to review conditions after walking. A stop can fail without invalidating
+a purchase or work already completed at an earlier stop.

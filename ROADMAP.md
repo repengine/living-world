@@ -166,6 +166,8 @@ and generation of new regions in Phase 18.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
 - [x] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.
 - [x] Keep the results of completed work visible during immediate errands. Verify cooking and the visiting shift by the supplies used and goods produced.
+- [x] Compare the walk and fee with staying put. Distinguish preferring to stay from having no destination in reach.
+- [x] Seek alternative materials at the shop and return to the original building or person. Keep unused purchases if circumstances change.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
 - [x] Tie the signed tariff, fee, guest and occupied bed to a limited stay. Compare other property, interrupted handoff, expired access and no right to pantry goods.
 - [x] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
@@ -177,7 +179,7 @@ and generation of new regions in Phase 18.
 - [x] Keep the tenancy separate from presence and household office. Follow a chosen deposit through arrival, cancellation, a second resident's review and the rent due.
 - [x] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
 - [x] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
-- [ ] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
+- [x] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
 - [x] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
 - [x] `4A.3` Give the player a warning while an attainable remedy remains, then show what was consumed and what harm persists.
 
@@ -190,7 +192,7 @@ and generation of new regions in Phase 18.
 - [x] Deliver dated market circulars. Separate what a merchant has heard from authority to release goods and charge the buyer at departure.
 - [x] Trace why prospective partners request, accept or refuse particular terms. Follow a change of circumstances back to the requester.
 - [x] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
-- [ ] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
+- [x] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 
 ### Insufficient evidence
 
