@@ -126,7 +126,7 @@ and generation of new regions in Phase 18.
 - [x] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
 - [x] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
-## Phase 4 — Survival and access [Active]
+## Phase 4 — Survival and access [Complete]
 
 **Objective.** A household can recognize a shortage, act on what it knows and live with the material and social cost of the response.
 
@@ -160,7 +160,7 @@ and generation of new regions in Phase 18.
 - [x] Separate a quiet trading period from an entire replacement interval when assessing repeated and intermittent issues for export.
 - [x] Recheck household shares after a pause when someone else is feeding the diner and a new claimant wakes.
 - [x] Distinguish a private need for another helper from an outstanding promise and the original transfer still due.
-- [ ] Recheck the 33-day blockade comparison under negotiated trade. Establish what changed before interpreting inventory or labor.
+- [x] Recheck the 33-day blockade comparison under negotiated trade. Establish what changed before interpreting inventory or labor.
 - [x] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
 - [x] Keep the age of actual stock through booking, expiry, processing, carriage, interrupted work and delivery. Reconstruct bills across a customer branch.
 - [x] Reconcile the kitchen estimate with the journeys, equipment, other claims and time required to deliver usable meals.
@@ -197,11 +197,16 @@ and generation of new regions in Phase 18.
 - [x] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
 - [x] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 
+[Acceptance 4 at 8b29361](docs/acceptance/consolidation.md)
+covers the household decisions and the four unchanged blockade controls. Carry
+longer-term choices about work, enterprise and office into Phases 6, 10, 11 and 13.
+The interpretation of absence and news now needs the Phase 5 witness boundary.
+
 ### Insufficient evidence
 
 A stocked market, a purchase, an assigned guardian or a relief event alone cannot establish that the dependent ate. Resolve access failures before tuning mortality or yields.
 
-## Phase 5 — Knowledge and memory [Provisional]
+## Phase 5 — Knowledge and memory [Active]
 
 **Objective.** Each person can act on an incomplete, changing understanding of actual events, including events the player never witnessed.
 

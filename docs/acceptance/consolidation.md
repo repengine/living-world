@@ -2678,3 +2678,99 @@ neither general rumor transmission nor a duty to answer.
   integrated controls with a prescribed initial request. Independent
   discovery is covered separately in the first meal and volunteer
   comparisons. More general contract terms belong to Phase 8.
+
+
+### Acceptance 4 — 8b29361
+
+Separate review of world 105 in the consolidation worktree, fresh compact
+and district settings, offline policy, seed 42 unless a linked comparison
+specifies otherwise. Compared the full survival requirement with the paths
+from warning through choice, time, custody and consumption. Rechecked the
+overlapping claims and premature requests found in the prior review.
+
+- **4A.** [Warnings and remedies](../../tests/test_intake.py) and
+  [exposure](../../tests/test_recovery.py) follow a player through a
+  remaining opportunity to act, the missed deadline and lasting harm.
+  Sleep already taken survives interruption. Rain, roof condition, clothing,
+  illness and injury can change the benefit of the same time in bed.
+- **4B.** [Shared meals](../../tests/test_dining.py), [household terms](../../tests/test_households.py)
+  and [relief](../../tests/test_relief.py) distinguish a claim at the
+  table, permission to take food away and delegated release. Reviewed
+  who bears the cost on either side of a crossing, after a reversal,
+  with a newly awake diner and with an absent chair. A deposit can survive
+  a move even though access to the old pantry does not.
+- **4C.** In [the autumn comparison](../../tests/test_harvest.py), from
+  day index 272, Jon lost four strips. Odo proposed 36 flour at two coins
+  each. Mira accepted. A competing consignment lost capacity. Loading
+  took an hour and transport another day. Workers used all 36 and fuel
+  to make 108 portions. Ruan bought and ate three and still bore earlier
+  harm. Compared a usable harvest, missing cookware and metalworking with
+  and without ore. These comparisons establish substitution within the
+  available facilities and trading relationships.
+- **4D.** [Before the first missed meal](../../tests/test_first_meal.py)
+  Effie had no hunger yet. At 04:00 Iona identified a need for three
+  portions and approached Ewan. Compared help, refusal, interruption in
+  the final minute and nobody within reach. Only an open route left the
+  last opportunity for relief. The last meal took the final fifteen
+  minutes. Closing the approach left three missed portions despite stock.
+  The meal did not settle the missed drink. Separate [care histories](../../tests/test_dependents.py)
+  and [a second carer](../../tests/test_nourishment.py) check displaced
+  wages and a later purchase, redundant delivery, a returning witness
+  and the cost of a journey already taken.
+- **4E.** [Other helpers](../../tests/test_volunteers.py) compare
+  another volunteer at hand with one asleep, after a missed return.
+  A timely handoff gave no reason to approach the second person.
+  Applied the same distinction to scarce parts and to [finding shelter](../../tests/test_refuge.py).
+  [Paid stays](../../tests/test_stays.py) and [household invitations](../../tests/test_hospitality.py)
+  test withdrawal, refusals, a fee already at risk, lost capacity and
+  another host. A roof, a bed, an invitation and shared food remain
+  distinct.
+
+Revisited [the four blockade histories](../../tests/test_communities_economy.py)
+without changing their assertions. Both towns ran for 33 days with parts
+and flour independently closed until day index 34 or accessible. Preserve
+the earlier world 96 tie in stock plus use and the subsequent failure
+of a final-stock comparison despite the longer forecast interval. The
+replacement estimate alone did not settle the comparison.
+
+In the world 100 diagnostic (1fcbb12, 329bbac) both markets together
+started with six parts. Checked outside dispatches against receipts.
+The last column sums 33 daily closing stocks.
+
+| Accessible imports | Made | Imported | Used | Closing | Sum of stocks |
+|---|---:|---:|---:|---:|---:|
+| Both goods | 49 | 7 | 42 | 20 | 870 |
+| Flour only | 54 | 0 | 41 | 19 | 770 |
+| Parts only | 49 | 13 | 40 | 28 | 868 |
+| Neither | 54 | 0 | 36 | 24 | 780 |
+
+A shorter comparison at d94281f with flour closed found an early
+difference on the second day. With parts available Mira ordered seven.
+Seven on hand and seven expected met the target of fourteen. At the
+market Iona found no usual repair offer, leased land and fenced three
+strips. Without imports the shift was available. She worked four hours
+and earned five. Both histories included care, sleep and three portions
+transferred. This explains a difference in opportunities. It cannot
+show that Iona knew about a shipment, declined a job she could have
+taken or changed her lifelong ambition.
+
+At 8b29361 the same four controls passed with lower cumulative and
+closing parts stock, lower stock plus use and different repair or
+forge hours under isolation. Both flour closures increased grinding.
+The table above belongs to the earlier diagnostic. Several rules changed
+between revisions. No single cause is inferred from their endpoints.
+
+Worktree `make ci` passed with 1,411 Python tests in 1,408.32 seconds,
+95.62% overall and 95.29% consolidated coverage, strict checks and
+zero ownership exceptions. The separate focused and compliance runs
+passed 182 and 38 checks. Automated offline browser checks restored two
+branches after restart and exercised 158 commands as Kestrel and 151
+as Bess. Both completed interrupted orders for two portions after
+two hours of work. The three and four blocked events respectively
+are observed outcomes. They do not count as successful effects.
+
+Accept 4A–4E at their specified evidence levels. The household and
+provisioning outcomes rely on setting terms and existing businesses.
+Revisit independent occupations, enterprises, succession and governing
+authority in their own phases. No human play, real model evidence,
+demographic calibration or E4 confirmation is claimed.

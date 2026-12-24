@@ -603,3 +603,20 @@ volunteer and a missed handoff can prompt another approach. Seeing
 someone still there before their deadline gives no reason on its own
 to treat their promise as broken. Expiry records an unfulfilled request.
 Only actual intake establishes that a person ate or drank.
+
+
+### Using the survival record
+
+The [separate review at 8b29361](acceptance/consolidation.md)
+follows an unmet need across the daily boundary. A personal warning depends
+on what the person can already see and what remains possible. The closing
+exposure records intake and harm even when later help succeeds. A previous
+report can explain a carer's concern. It cannot establish what a child ate
+in the meantime.
+
+Read the offer of a shift separately from the choice to take it. Incoming
+cargo can affect a posted shift before anyone has unloaded usable stock.
+A worker can react to finding no offer without ever having seen the order.
+The same distinction matters for a household preparing to receive goods
+or waiting for help. The next review concerns which facts were personally
+observable and which need a communication channel.
