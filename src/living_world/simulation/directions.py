@@ -13,7 +13,7 @@ from ..domain.accounts import unclaimed
 from ..domain.presence import present
 from ..domain.state import DAY, Invalid, World
 from ..domain.ways import Directions, SupplyReport, Way
-from . import geography, ways
+from . import geography, prices, ways
 
 
 class Unknown(Invalid):
@@ -73,6 +73,8 @@ def learn(w: World, n: str, *, encounter: str = "") -> Directions:
     if not present(w, n, town):
         raise Inaccessible("You cannot check the local paths from here.")
     chart = p.directions.get(town) or Directions()
+    if board := prices.visible(w, n):
+        chart.board = board
     network = w.ways[town]
     posted = network[site].directory
     locations = visible(w, n)

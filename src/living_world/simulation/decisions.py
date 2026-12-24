@@ -13,6 +13,7 @@ from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
 from ..domain.state import Person, World, timestamp
+from . import prices
 
 
 def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
@@ -242,9 +243,13 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
     if topic.intersection(
         {"price", "prices", "buy", "sell", "market", "food", "supplies", "fuel", "grain"}
     ):
-        market = w.economy.markets[p.town]
-        for item in sorted(topic.intersection(market.prices)) or ["food"]:
-            notes.append(f"Today the public price for {item} is {market.prices[item]} coins.")
+        if board := prices.known(w, n):
+            for item in sorted(topic.intersection(board.prices)) or ["food"]:
+                notes.append(
+                    f"At {timestamp(board.at)} I saw {item} posted at {board.site} for {board.prices[item]} coins."
+                )
+        else:
+            notes.append("I have not seen any posted prices here.")
     if topic.intersection({"repair", "roof", "house", "damage", "storm"}):
         asset = w.economy.assets.get(p.home + " roof")
         if asset and asset.town == p.town:

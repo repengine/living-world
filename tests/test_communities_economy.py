@@ -5,6 +5,7 @@ from operations import complete_activity
 
 from living_world.domain import accounts
 from living_world.domain.invariants import check_economy
+from living_world.domain.participation import Tender
 from living_world.domain.state import DAY, TOWNS, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
@@ -252,10 +253,10 @@ def test_bilateral_terms_defaults_gifts_and_repayment() -> None:
     with pytest.raises(Invalid):
         do(w, a, "barter", "wood", b)
     with pytest.raises(Invalid):
-        do(w, a, "barter", "grain:flour", b)
+        complete_activity(w, a, "barter", "grain", b, in_return=Tender(item="flour"))
     economy.endow(w, a, 0, {"grain": 8})
     economy.endow(w, b, 0, {"wool": 4})
-    do(w, a, "barter", "grain:wool", b, 4)
+    complete_activity(w, a, "barter", "grain", b, 4, in_return=Tender(item="wool"))
     assert w.people[a].inventory["wool"] == 2 and w.people[b].inventory["grain"] == 4
     with pytest.raises(Invalid):
         do(w, a, "lend", target=b)

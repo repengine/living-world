@@ -95,6 +95,8 @@ def resume(w: World, n: str) -> Task:
 
 
 def bind(w: World, t: Task) -> int:
+    if t.in_return and t.verb != "barter":
+        raise Invalid("A counteroffer needs an exchange.")
     if t.roles:
         raise Invalid("The operation determines who can participate.")
     t.town, t.origin = w.people[t.actor].town, w.people[t.actor].site

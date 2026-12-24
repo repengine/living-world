@@ -79,9 +79,19 @@ class SupplyReport(Record):
     available: int = Field(ge=0)
 
 
+class PriceList(Record):
+    """A person's view of one market at one instant."""
+
+    site: str
+    at: int = Field(ge=0)
+    prices: dict[str, int]
+    bids: dict[str, int]
+
+
 class Directions(Record):
     """A resident's last information. A reported address can be out of date."""
 
+    board: PriceList | None = None
     paths: dict[str, Way] = {}
     destinations: dict[str, str] = {}
     sources: dict[str, int] = {}

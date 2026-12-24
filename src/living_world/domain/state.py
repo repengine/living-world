@@ -20,7 +20,7 @@ from .calendar import timestamp as timestamp
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
-from .participation import Attendance, Basis, Delivery, Role
+from .participation import Attendance, Basis, Delivery, Role, Tender
 from .resources import Batch, Consignment, Economy, Parcel, Quote, Settlement, WaterClaim
 from .ties import Identity, Society
 from .ways import Directions, Move, Party, Permission, Way
@@ -335,6 +335,7 @@ class Task(Record):
     docket: Batch | None = None
     cart: str = ""
     travel_to: bool = False
+    in_return: Tender | None = None
     delivery: Delivery | None = None
     collected: int = Field(default=0, ge=0)
     actor: str
@@ -566,7 +567,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 52
+    version: int = 53
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

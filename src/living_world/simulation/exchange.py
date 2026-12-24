@@ -7,7 +7,7 @@ from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import at_service, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
-from . import payroll
+from . import freight, payroll, prices
 from .handoffs import give
 from .outcomes import lapse
 from .production import TASKS, can_work, plan, produce
@@ -273,6 +273,32 @@ def defaults(w: World, *, submit: Submit) -> None:
                 p.focus.next_review = w.day
 
 
+def barter(w: World, t: Task) -> dict[str, dict[str, int]]:
+    """Trade hand to hand. Only a seen posting can determine an open rate."""
+    n, k, offer, units = t.actor, t.target, t.item, t.units
+    want = t.in_return
+    if not want or offer not in freight.BASE or want.item not in freight.BASE or offer == want.item:
+        raise Invalid("Choose two different goods to exchange.")
+    partner = prices.known(w, k)
+    board = prices.known(w, n) or partner
+    received = want.units
+    if received is None:
+        if not board:
+            raise Invalid(
+                "Neither of you has seen the rates. Name both quantities or visit the market."
+            )
+        received = units * board.prices[offer] // board.prices[want.item]
+    # For an explicit offer, customary values suffice when no market
+    # has been observed. The other party can have different evidence.
+    valuation = partner.prices if partner else board.prices if board else freight.BASE
+    if received * valuation[want.item] > units * valuation[offer]:
+        raise Invalid(f"{k} will not exchange that much {want.item} for the offer.")
+    remaining = available(w, k, want.item) - received
+    if received < 1 or remaining < (3 if want.item == "food" else 0) or available(w, n, offer) < units:
+        raise Invalid("The proposed barter would exceed available stores")
+    return {n: {offer: units}, k: {want.item: received}}
+
+
 def terms(w: World, t: Task, *, starting: bool = False) -> None:
     """Ask both sides before reserving anyone's goods, then bind the exact exchange."""
     n, target, item, units, verb = t.actor, t.target, t.item, t.units, t.verb
@@ -329,20 +355,7 @@ def terms(w: World, t: Task, *, starting: bool = False) -> None:
             raise Invalid("Borrower will not accept the loan")
         holds[n] = {"coins": units}
     elif verb == "barter":
-        offer, _, want = item.partition(":")
-        prices = w.economy.markets[p.town].prices
-        if offer not in prices or want not in prices or offer == want:
-            raise Invalid("Choose two different quoted goods")
-        received = units * prices[offer] // prices[want]
-        remainder = q.inventory.get(want, 0) - received
-        if (
-            received < 1
-            or remainder < (3 if want == "food" else 0)
-            or p.inventory.get(offer, 0) < units
-        ):
-            raise Invalid("The proposed barter would exceed available stores")
-        holds[n] = {offer: units}
-        holds[target] = {want: received}
+        holds = barter(w, t)
     elif verb in {"aid", "give"}:
         t.item = item or "food"
         holds[n] = {t.item: units}
@@ -399,7 +412,8 @@ def complete(w: World, t: Task) -> None:
         w.economy.loan_source.setdefault(target, {})[n] = event
         react(w, target, n, "aid", event)
     elif verb == "barter":
-        offer, _, want = item.partition(":")
+        assert t.in_return
+        offer, want = item, t.in_return.item
         received = t.holds[target][want]
         transfer(w, n, target, offer, units)
         transfer(w, target, n, want, received)

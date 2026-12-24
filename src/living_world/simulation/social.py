@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid, development
 from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Evidence, learn, withdraw
-from ..domain.presence import together
+from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import H, Task
 from ..domain.ties import Offer, Report, bounded, remember
@@ -381,8 +381,11 @@ def _needs_partner(w: World, n: str) -> bool:
     p = w.people[n]
     if not p.hunger or p.inventory.get("food"):
         return False
-    price = w.economy.markets[p.town].prices.get("food", 1)
-    if w.economy.stock[p.town + " market"]["food"] and p.coins >= price:
+    if (
+        at_service(w, n, "market")
+        and w.economy.stock[p.town + " market"]["food"]
+        and p.coins >= w.economy.markets[p.town].prices["food"]
+    ):
         return False
     if p.inventory.get("fuel") and any(p.inventory.get(x) for x in ("grain", "fish", "flour")):
         return False

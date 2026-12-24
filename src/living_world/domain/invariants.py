@@ -538,6 +538,13 @@ def check_journeys(w: World) -> None:
             or not 0 < d.seen <= w.serial
             or any(not 0 < source <= d.seen for source in d.sources.values())
             or not d.destinations.keys() <= d.sources.keys()
+            or d.board is not None
+            and (
+                d.board.site not in w.ways[town]
+                or d.board.at > w.at
+                or d.board.bids.keys() != d.board.prices.keys()
+                or any(price <= 0 for price in (*d.board.prices.values(), *d.board.bids.values()))
+            )
             or any(
                 key not in w.economy.land[town].resources
                 or report.source > w.serial

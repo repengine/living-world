@@ -9,6 +9,7 @@ from operations import complete_activity, inn_layout
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
+from living_world.domain.participation import Tender
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, conflict, kin, play, politics
@@ -374,7 +375,7 @@ def test_barter_needs_both_tenders_and_renegotiation_after_a_rate_change() -> No
     accounts.endow(w, a, 0, {"grain": 4})
     accounts.endow(w, b, 0, {"wool": 2})
     before = accounts.totals(w)
-    t = Task(actor=a, verb="barter", target=b, item="grain:wool", units=4)
+    t = Task(actor=a, verb="barter", target=b, item="grain", units=4, in_return=Tender(item="wool"))
     clock.begin(w, t)
     assert t.holds == {a: {"grain": 4}, b: {"wool": 2}} and b in w.tasks
     assert accounts.totals(w) == before

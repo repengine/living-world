@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import freight, mandates, offices, politics, production, staffing
+from . import freight, mandates, offices, politics, prices, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
 from .production import TRIALS, trade
 from .proposals import Submit
@@ -74,7 +74,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         and goal.subject not in w.economy.methods.get(n, [])
     ):
         material = TRIALS[goal.subject]
-        price = w.economy.markets[p.town].prices.get(material)
+        price = prices.estimate(w, n, material)
         if p.labor >= 3 and p.inventory.get(material, 0) >= 1:
             res["try improving " + goal.subject] = goal.priority
         elif (
@@ -240,7 +240,9 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         sample = choice.split()[-1]
         if not trial or TRIALS.get(trial.subject) != sample:
             return "I no longer plan this experiment."
-        price = w.economy.markets[p.town].prices[sample]
+        price = prices.estimate(w, n, sample)
+        if not price:
+            return "I have not seen the cost of the sample."
         submit(w, Task(actor=n, verb="buy", item=sample, limit=price, decision=source))
         trial.next_step = w.day + 1
     elif choice.startswith("try improving "):
@@ -480,6 +482,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
         if (
             p.labor >= 3
             and not p.inventory.get("parts")
+            and at_service(w, n, "market")
             and e.stock[t + " market"].get("parts")
             and p.coins >= e.markets[t].prices["parts"] + 5
         ):
@@ -495,6 +498,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
         if (
             p.labor >= 2
             and not p.inventory.get("boards")
+            and at_service(w, n, "market")
             and p.coins > e.markets[t].prices["boards"] + 4
         ):
             if any(e.projects[k].remaining for k in (t + " well", t + " cistern") if k in e.projects):

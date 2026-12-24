@@ -18,6 +18,13 @@ class Attendance(Record):
     optional: bool = False
 
 
+class Tender(Record):
+    """The good requested in return. Leave quantity open to use observed rates."""
+
+    item: str = Field(min_length=1)
+    units: int | None = Field(default=None, gt=0)
+
+
 class Delivery(Record):
     """A proposed handoff after collection. No rights over the recipient or supplier."""
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
-from ..domain.participation import Delivery
+from ..domain.participation import Delivery, Tender
 from ..domain.presence import at_home, at_service, capable_adult, together, walking
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
@@ -23,6 +23,7 @@ from . import (
     occupation,
     offices,
     politics,
+    prices,
     production,
     provision,
     relationships,
@@ -305,6 +306,16 @@ def _deliveries(w: World, n: str) -> list[str]:
     return list(p.expecting.values())
 
 
+def instruction(t: Task) -> str:
+    quantity = str(t.units) if t.units > 1 or t.in_return else ""
+    terms = ""
+    if terms_in_return := t.in_return:
+        terms = f"for {terms_in_return.units or 'the quoted amount of'} {terms_in_return.item} with"
+    return (
+        " ".join(filter(None, (t.verb, quantity, t.item, terms, t.target))) + " · " + timestamp(t.due)
+    )
+
+
 def notebook(w: World) -> dict[str, list[str]]:
     n = w.player
     p = w.people[n]
@@ -422,12 +433,7 @@ def notebook(w: World) -> dict[str, list[str]]:
                 for payer, h in w.economy.hiring.items()
                 if h.author == n
             ],
-            *(
-                " ".join(filter(None, (t.verb, str(t.units) if t.units > 1 else "", t.item, t.target)))
-                + " · "
-                + timestamp(t.due)
-                for t in w.orders
-            ),
+            *(instruction(t) for t in w.orders),
         ],
     }
 
@@ -567,6 +573,11 @@ def inquiry(w: World, text: str) -> str:
         return p.goal
     if any(term in lower for term in ("delivery", "deliveries", "shipment", "cargo")):
         return " ".join(_deliveries(w, p.name)) or "You have no known deliveries due."
+    if "barter" in lower:
+        return (
+            "Meet the person with the goods. Allow five minutes. Use ‘barter AMOUNT GOODS for AMOUNT GOODS with PERSON’. "
+            "Leave out the second amount to use a rate one of you has seen."
+        )
     if "price" not in lower and any(
         term in lower for term in ("grain", "trade", "mandate", "delegate")
     ):
@@ -579,12 +590,11 @@ def inquiry(w: World, text: str) -> str:
     if "market" in lower or "price" in lower:
         if p.away or p.name in w.travel:
             raise Invalid("You cannot see the stalls.")
-        if not at_service(w, p.name, "market"):
+        if not (board := prices.known(w, p.name)):
             return directions.stalls(w, p.name, "for posted prices")
-        return (
-            ", ".join(f"{k} costs {v}" for k, v in w.economy.markets[p.town].prices.items())
-            or "No prices posted yet."
-        )
+        label = "Current prices" if at_service(w, p.name, "market") else "Last seen"
+        lines = ", ".join(f"{k} costs {v} (sell for {board.bids[k]})" for k, v in board.prices.items())
+        return f"{label} at {board.site} · {timestamp(board.at)}. {lines}"
     if "water" in lower or "spring" in lower or "thirst" in lower:
         info = economy.water_view(w, w.player)
         if not at_service(w, p.name, "water"):
@@ -903,7 +913,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     tail = re.sub(r"^(to |for |at |the )+", "", tail.strip())
     names = {k.lower(): k for k in [*w.people, *w.towns, *w.ways[p.town], *tools, *w.economy.homes]}
     units = 10 if mapped == "order" and tail == "grain" else 1
-    count = re.search(r"\b(\d+)\b", tail)
+    count = re.match(r"(\d+)\b", tail) if mapped == "barter" else re.search(r"\b(\d+)\b", tail)
     if count:
         units = int(count[1])
         if not 1 <= units <= 10000:
@@ -993,6 +1003,13 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
                     .strip()
                 )
                 break
+    if mapped == "barter":
+        offer, _, wanted = tail.removesuffix(" with").partition(" for ")
+        match = re.fullmatch(r"(?:(\d+) )?([a-z][a-z -]*)", wanted)
+        if not offer or not match or not target or match[1] and not 1 <= int(match[1]) <= 10000:
+            raise Invalid("Name both goods and the person you want to trade with.")
+        tender = Tender(item=match[2], units=int(match[1]) if match[1] else None)
+        return Task(actor=n, verb=mapped, units=units, item=offer, target=target, in_return=tender)
     if mapped == "decline" and tail == "lodging":
         return Task(actor=n, verb="host", item="decline", target=target)
     if mapped == "send" and target and tail == "home":
