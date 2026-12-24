@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Literal
 
 from pydantic import Field
@@ -12,7 +13,7 @@ from ..domain import Conflict as Conflict
 from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
-from . import knowledge, perception, presence
+from . import knowledge, lots, perception, presence
 from .agreements import Agreement
 from .calendar import SEASONS as SEASONS
 from .calendar import YEAR as YEAR
@@ -139,6 +140,7 @@ class Event(Record):
     engagement: Engagement | None = None
     resolution: Resolution | None = None
     settlements: list[Settlement] = []
+    stock: list[lots.Use] = []
     terms: Agreement | None = None
     journey_intent: JourneyIntent | None = None
     journey_result: JourneyResult | None = None
@@ -155,14 +157,18 @@ class Event(Record):
     def for_viewer(self, n: str) -> Event | None:
         """A glimpse never discloses the settlement, the parties' private words or other viewers."""
         if n in self.audience:
+            # The origin of a seller’s supplies is an accounting record, not a disclosure.
             if self.check and self.check.comparisons:
                 return self.model_copy(
                     update={
                         "observations": [],
+                        "stock": [],
                         "check": self.check.model_copy(update={"comparisons": {}}),
                     }
                 )
-            return self if not self.observations else self.model_copy(update={"observations": []})
+            if self.observations or self.stock:
+                return self.model_copy(update={"observations": [], "stock": []})
+            return self
         for part in self.observations:
             if n in part.viewers:
                 return Event(
@@ -848,7 +854,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 170
+    version: int = 171
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1002,6 +1008,7 @@ class World(Record):
         engagement: Engagement | None = None,
         journey_intent: JourneyIntent | None = None,
         settlements: list[Settlement] | None = None,
+        stock: Iterable[lots.Flow | None] = (),
         terms: Agreement | None = None,
         choice: str = "",
         comparison: Comparison | None = None,
@@ -1073,6 +1080,7 @@ class World(Record):
             engagement=engagement,
             journey_intent=journey_intent,
             settlements=settlements or [],
+            stock=lots.record(self, stock, self.serial) if stock else [],
             terms=terms,
             choice=choice,
             comparison=comparison,

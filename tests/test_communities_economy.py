@@ -414,7 +414,7 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
         do(w, n, "ship", "boards", "outside", 1)
     economy.endow(w, n, 0, {"fish": 4})
     do(w, n, "ship", "fish", "outside", 4)
-    assert e.freight[-1].dates == {w.day + 5: 4}
+    assert e.freight[-1].dates == {w.day + 5: {0: 4}}
     w.at += 5 * DAY
     arrivals.receive(w)
     assert e.spoiled["fish"] == 4 and not e.freight

@@ -1,6 +1,6 @@
 """Personal intake and time left to act. A known route is no promise of stock."""
 
-from ..domain import rations
+from ..domain import lots, rations
 from ..domain.presence import at_service, can_work, present
 from ..domain.state import DAY, H, Invalid, Stop, World, timestamp
 from . import attendance, dining, directions, exchange, itineraries, needs, parties, sources, timing
@@ -19,7 +19,7 @@ def freshness(w: World, n: str) -> list[str]:
     return [
         f"Use {qty} {item} before {timestamp(due * DAY)}."
         for item, dates in sorted(w.economy.dates.get(n, {}).items())
-        for due, qty in sorted(dates.items())
+        for due, qty in sorted(lots.quantities(dates).items())
     ]
 
 

@@ -178,10 +178,11 @@ def record_issue(w: World, owner: str, item: str, units: int) -> None:
             increase(market.issues.setdefault(w.day, {}), item, units)
 
 
-def transfer(w: World, source: str, destination: str, item: str, units: int) -> None:
+def transfer(w: World, source: str, destination: str, item: str, units: int) -> lots.Flow | None:
     """Both account lookups and the balance check precede any mutation."""
     if type(units) is not int or units <= 0 or source == destination or not item:
         raise Invalid("A transfer needs distinct accounts and a positive quantity")
+    received = None
     if item == "coins":
         if cash(w, source) < units or cash(w, destination) < 0:
             raise Invalid("Insufficient funds")
@@ -190,10 +191,11 @@ def transfer(w: World, source: str, destination: str, item: str, units: int) -> 
     else:
         inventory(w, destination)
         dates = lots.take(w, source, item, units)
-        lots.put(w, destination, item, units, dates)
+        received = lots.put(w, destination, item, units, dates)
         if destination in w.people:
             record_issue(w, source, item, units)
     increase(w.economy.flows, item, units)
+    return received
 
 
 def endow(w: World, n: str, coins: int, goods: dict[str, int]) -> None:
@@ -214,22 +216,26 @@ def endow(w: World, n: str, coins: int, goods: dict[str, int]) -> None:
         increase(w.economy.endowed, item, qty)
 
 
-def consume(w: World, n: str, item: str, units: int) -> None:
+def consume(w: World, n: str, item: str, units: int) -> lots.Flow | None:
     if units <= 0 or available(w, n, item) < units:
         raise Invalid("Invalid consumption")
+    issued = None
     if item == "coins":
         _change(w, n, -units)
     else:
-        lots.take(w, n, item, units)
+        if dates := lots.take(w, n, item, units):
+            issued = lots.Flow("", item, dates)
         record_issue(w, n, item, units)
     increase(w.economy.consumed, item, units)
+    return issued
 
 
-def make(w: World, n: str, item: str, units: int) -> None:
+def make(w: World, n: str, item: str, units: int) -> lots.Flow | None:
     if item == "coins" or units <= 0:
         raise Invalid("Invalid output")
-    lots.put(w, n, item, units)
+    received = lots.put(w, n, item, units)
     increase(w.economy.produced, item, units)
+    return received
 
 
 def claims(t: Task) -> dict[str, dict[str, int]]:
@@ -495,9 +501,7 @@ def verify(w: World) -> None:
             if not prior < entry.event <= w.serial or entry.at > w.at or not entry.received:
                 raise Invalid("Invalid production entry.")
             prior = entry.event
-    lots.verify(w)
-    for active in reservations(w):
-        lots.check(w, claims(active), active.reserved_dates)
+    lots.verify(w, ((claims(t), t.reserved_dates) for t in reservations(w)))
     seen: set[int] = set()
     totals_due: Counter[str] = Counter()
     for payer, creditors in e.payables.items():

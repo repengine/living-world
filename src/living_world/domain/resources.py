@@ -351,7 +351,9 @@ class Consignment(Record):
         return "outside" if "outside" in {self.seller, self.buyer} else "road"
 
 
-type Dates = dict[int, int]
+# Expiry day, then the receipt that last identified these particular goods.
+# Zero is the unrecorded origin of starting stock or external additions.
+type Dates = dict[int, dict[int, int]]
 type StockDates = dict[str, dict[str, Dates]]
 
 

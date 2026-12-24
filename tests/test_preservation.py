@@ -30,7 +30,7 @@ def test_a_fresh_delivery_does_not_substitute_for_perished_material_mid_shift(
     w.at = (day + 1) * DAY - H
     clock.begin(w, Task(actor=N, verb="work", item="roast", work_for="private"))
     t = w.tasks[N]
-    assert t.reserved_dates == {N: {"fish": {5: 1}}}
+    assert t.reserved_dates == {N: {"fish": {5: {0: 1}}}}
     accounts.endow(w, N, 0, {"fish": 1})
     db = Ledger(tmp_path)
     db.start("cook", w)
@@ -38,12 +38,12 @@ def test_a_fresh_delivery_does_not_substitute_for_perished_material_mid_shift(
     assert db.replay("cook") == revision
     e = after.economy
     assert N not in after.tasks and not after.issuing
-    assert e.dates[N]["fish"] == {day + 5: 1}
+    assert e.dates[N]["fish"] == {day + 5: {0: 1}}
     food = after.people[N].inventory["food"]
     outcome = [x for x in after.events if x.actor == N and x.kind in {"interruption", "work"}]
     [result] = outcome
     if day == 3:
-        assert food == 2 and e.dates[N]["food"] == {day + 6: 2}
+        assert food == 2 and e.dates[N]["food"] == {day + 6: {result.number: 2}}
         assert result.kind == "work" and e.consumed["fish"] == 1
         assert not e.spoiled.get("fish") and not after.people[N].inventory["fuel"]
     else:
@@ -63,16 +63,16 @@ def test_eating_uses_the_booked_portion_and_a_new_booking_takes_the_oldest_first
     w.at = DAY
     accounts.endow(w, N, 0, {"food": 1})
     clock.begin(w, Task(actor=N, verb="eat"))
-    assert w.tasks[N].reserved_dates == {N: {"food": {6: 1}}}
+    assert w.tasks[N].reserved_dates == {N: {"food": {6: {0: 1}}}}
     accounts.transfer(w, "Ewan", N, "food", 1)
     if pause:
         activities.stop(w, N, suspend=True)
-        assert w.economy.dates[N]["food"] == {5: 1, 6: 1}
+        assert w.economy.dates[N]["food"] == {5: {0: 1}, 6: {0: 1}}
         assert not w.suspended[N].reserved_dates
         activities.resume(w, N)
-        assert w.tasks[N].reserved_dates == {N: {"food": {5: 1}}}
+        assert w.tasks[N].reserved_dates == {N: {"food": {5: {0: 1}}}}
     clock.advance(w, w.tasks[N].due)
-    assert w.economy.dates[N]["food"] == {6 if pause else 5: 1}
+    assert w.economy.dates[N]["food"] == {6 if pause else 5: {0: 1}}
     assert w.economy.eaten[N] == 1
     w.check()
 
@@ -95,25 +95,25 @@ def test_cargo_is_not_redated_on_departure_delay_or_delivery(held: bool) -> None
     accounts.endow(w, N, 0, {"fish": 2})
     complete_activity(w, N, "ship", "fish", other, 3)
     [lot] = e.freight
-    assert lot.dates == {5: 1, 9: 2}
+    assert lot.dates == {5: {0: 1}, 9: {0: 2}}
     if held:
         clock.block(w, "road", 6)
     w.at = lot.due
     future = w.model_copy(deep=True)
-    future.economy.freight[0].dates = {w.day + 5: 3}
+    future.economy.freight[0].dates = {w.day + 5: {0: 3}}
     with pytest.raises(Invalid, match="dated stock"):
         future.check()
     arrivals.receive(w)
     [loss] = [x for x in w.events if x.kind == "cargo spoiled"]
     assert loss.changes == {"fish": -1} and lot.source in loss.causes
-    assert e.spoiled["fish"] == 1 and lot.units == 2 and lot.dates == {9: 2}
+    assert e.spoiled["fish"] == 1 and lot.units == 2 and lot.dates == {9: {0: 2}}
     if held:
         assert e.freight and lot.held and not e.deliveries.get("fish")
         w.at = 9 * DAY
         arrivals.receive(w)
         assert not e.deliveries.get("fish") and e.spoiled["fish"] == 3
     else:
-        assert e.deliveries["fish"] == 2 and e.dates[shop]["fish"][9] == 2
+        assert e.deliveries["fish"] == 2 and e.dates[shop]["fish"][9] == {0: 2}
     assert not e.freight
     arrivals.receive(w)
     assert e.deliveries.get("fish", 0) + e.spoiled["fish"] == 3
@@ -134,7 +134,7 @@ def test_unattended_deposit_expires_and_a_players_note_lists_only_their_remainin
     w.at = 5 * DAY
     preservation.age(w)
     assert k not in w.society.deposits and k not in w.economy.stock
-    assert w.economy.spoiled["fish"] == 3 and w.economy.dates[N]["fish"] == {6: 2}
+    assert w.economy.spoiled["fish"] == 3 and w.economy.dates[N]["fish"] == {6: {0: 2}}
     preservation.age(w)
     assert w.economy.spoiled["fish"] == 3
     w.check()
@@ -153,7 +153,7 @@ def test_an_unbalanced_or_impossible_age_register_cannot_publish(error: str) -> 
         if error == "future":
             dates[6] = dates.pop(5)
         else:
-            dates[5] += 1
+            dates[5][0] += 1
     with pytest.raises(Invalid, match="dates|dated stock"):
         w.check()
 

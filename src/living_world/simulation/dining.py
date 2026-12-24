@@ -120,8 +120,8 @@ def eat(w: World, t: Task) -> None:
         raise Invalid("Allow the full meal interval.")
     n = t.diner
     b = access.book(w, n)
-    for owner, goods in t.holds.items():
-        consume(w, owner, "food", goods["food"])
+    portions = [consume(w, owner, "food", goods["food"]) for owner, goods in t.holds.items()]
+    used = {source for flow in portions if flow for row in flow.dates.values() for source in row}
     shared = t.holds.get(t.proof, {}).get("food", 0)
     if shared:
         b.pantry += shared
@@ -141,7 +141,8 @@ def eat(w: World, t: Task) -> None:
         counterparty=n if helped else "",
         changes={"food": -t.units, "pantry": shared, "from helper": gift},
         movement=w.assistance(t.actor, n, "food", gift) if gift else None,
-        causes=list(b.requests),
+        causes=[receipt for receipt in b.requests if receipt in used],
+        stock=portions,
     )
     if gift:
         access.donated(w, t.actor, n, gift)

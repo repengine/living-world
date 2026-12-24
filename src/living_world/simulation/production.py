@@ -712,10 +712,8 @@ def produce(
                 collect(w, town, v, skill)
         else:
             withdraw(res[k], v)
-    for k, v in inputs.items():
-        consume(w, b.providers.get(k, b.store), k, v)
-    for k, v in outputs.items():
-        make(w, b.store, k, v)
+    goods = [consume(w, b.providers.get(k, b.store), k, v) for k, v in inputs.items()]
+    goods.extend(make(w, b.store, k, v) for k, v in outputs.items())
     p.labor -= hours - charged
     if tool and equipped:
         tool.condition = max(
@@ -741,6 +739,7 @@ def produce(
         changes=changes,
         practice=skill,
         signal=Signal(visible, demonstration=skill, products=tuple(outputs)),
+        stock=goods,
         beneficiary=account,
     )
     if opening is not None:
