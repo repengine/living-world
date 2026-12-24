@@ -244,9 +244,6 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     elif choice.startswith("try improving "):
         skill = choice.split()[-1]
         submit(w, Task(actor=n, verb="experiment", item=skill, decision=source))
-        if (ambition := p.development.active("mastery")) and skill == ambition.subject:
-            ambition.attempts += 1
-            ambition.next_step = w.day + min(90, 7 * ambition.attempts)
     elif choice.startswith(("invite a successor for ", "seek command under ")):
         key = choice.removeprefix("invite a successor for ").removeprefix("seek command under ")
         schedule("nominate", key, target=n if choice.startswith("seek") else "")

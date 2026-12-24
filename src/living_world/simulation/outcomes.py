@@ -105,6 +105,10 @@ def conclude(
     finish_journey(
         w, n, j, "interrupted" if cancelled else "declined" if declined else "blocked", source, reason
     )
+    if not cancelled:
+        for stop in j.intended():
+            if stop.task:
+                p.development.impeded(stop.task.decision, stop.task.target, reason, w.day, w.serial)
     if j.party:
         housing.release(w, j.party, failure=w.serial if not cancelled else 0)
     elif not cancelled:

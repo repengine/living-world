@@ -41,7 +41,7 @@ class Ambition(Record):
     origin: int = 0
     started: int = 0
     next_step: int = 0
-    attempts: int = 0
+    attempt_sources: list[int] = []
     baseline: int = 0
     review_event: int = 0
     progress: int = 0
@@ -53,6 +53,10 @@ class Ambition(Record):
     proof: int = 0
     end: int = 0
     end_day: int = 0
+
+    @property
+    def attempts(self) -> int:
+        return len(self.attempt_sources)
 
 
 class Development(Record):
@@ -74,6 +78,15 @@ class Development(Record):
     def active(self, kind: str) -> Ambition | None:
         a = self.aims.get(kind)
         return a if a and a.stage == "active" else None
+
+    def impeded(self, decision: int, subject: str, reason: str, day: int, event: int) -> None:
+        """Revisit a purpose dependent on an activity that could not proceed."""
+        for a in self.aims.values():
+            if decision and a.origin == decision and a.subject == subject:
+                a.obstacle = reason
+                a.review_event = self.trigger = event
+                self.due = min(self.due, day + 1)
+                a.next_step = day + 1
 
     def feeling(self, day: int) -> list[Impression]:
         return sorted((i for i in self.outlook.values() if day < i.until), key=lambda i: -i.event)
@@ -109,6 +122,9 @@ class Development(Record):
                 or a.latest
                 and not a.origin < a.latest <= serial
                 or a.target <= 0
+                or a.attempt_sources != sorted(set(a.attempt_sources))
+                or any(not a.origin < src <= serial for src in a.attempt_sources)
+                or (a.attempt_sources and a.interest not in {"mastery", "companionship"})
                 or (a.receipts[-1] if a.receipts else 0) != a.latest
                 or a.receipts != sorted(set(a.receipts))
                 or (a.receipts and a.receipts[0] <= a.origin)
@@ -207,7 +223,15 @@ def end(w: World, p: Person, a: Ambition, reason: str, *, proof: int = 0) -> Non
         f"{p.name} {'achieved' if proof else 'gave up'} a personal aim to {a.wish}. {reason}",
         audience=[],
         channel="inference",
-        causes=[a.origin, a.reconsidered, *a.receipts, proof, a.review_event, d.trigger],
+        causes=[
+            a.origin,
+            a.reconsidered,
+            *a.attempt_sources,
+            *a.receipts,
+            proof,
+            a.review_event,
+            d.trigger,
+        ],
     )
     if proof:
         interpret(p, a.end, w.at, "achievement", 1, "proud", a.wish, lasting=True)
@@ -282,3 +306,24 @@ def progress(
     a.progress = amount if interest in {"savings", "mastery"} else a.progress + amount
     if a.progress >= a.target and (interest != "solvency" or subject not in p.debts):
         end(w, p, a, detail, proof=event)
+
+
+def attempted(w: World, n: str, event: int) -> None:
+    """Keep an overture or trial distinct from progress toward the underlying wish."""
+    e = w.current_event(event)
+    if not e or e.actor != n or e.kind not in {"invitation", "letter sent", "trial"}:
+        raise Invalid("An attempt needs a personal action.")
+    trial = e.kind == "trial"
+    interest = "mastery" if trial else "companionship"
+    subject = e.skill if trial else e.counterparty
+    a = w.people[n].development.active(interest)
+    if n == w.player or not a or a.subject != subject:
+        return
+    if event <= (a.attempt_sources[-1] if a.attempt_sources else a.origin):
+        raise Invalid("An attempt needs a new event.")
+    # Trial intervals grow to 90 days after 13 tries. Two unanswered approaches
+    # prompt reconsideration. Keep the sources required for each decision.
+    limit = 13 if trial else 2
+    a.attempt_sources = [*a.attempt_sources, event][-limit:]
+    a.next_step = w.day + (min(90, 7 * a.attempts) if trial else 21)
+    a.obstacle = ""

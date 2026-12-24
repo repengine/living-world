@@ -153,6 +153,7 @@ def test_failed_method_can_still_teach_when_it_actually_improves_the_skill(
     learned = w.events[aim.proof - 1]
     assert aim.origin < bought.number < trial.number < aim.proof < aim.end
     assert trial.check and trial.check.result == "cost" and trial.changes["flour"] == -1
+    assert aim.attempt_sources == [trial.number] and aim.receipts == [learned.number]
     assert trial.number in learned.causes and learned.kind == "learned"
     assert learned.skill == aim.subject == "bake" and learned.changes["proficiency"] == aim.target
     assert aim.subject not in w.economy.methods.get(p.name, [])

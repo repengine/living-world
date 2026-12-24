@@ -261,6 +261,7 @@ def experiment(w: World, n: str, skill: str, *, charged: int = 0) -> None:
         skill=skill,
         changes={material: -1, "hours": -3},
     )
+    development.attempted(w, n, source)
     if n != w.player:
         inspired = test.result == "success" or (
             test.result != "setback" and p.development.faculties.creativity >= 60

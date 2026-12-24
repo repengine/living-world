@@ -6,7 +6,7 @@ from ..domain import DAY, Invalid
 from ..domain.development import Ambition, end
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
-from . import mandates, production
+from . import letterwriting, mandates, production
 from .decisions import Ask, Question, decide, reasons
 from .proposals import Submit
 
@@ -354,6 +354,7 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
         or a.attempts >= 2
         or not can_work(w, n)
         or n in w.suspended
+        or n in w.journeys
     ):
         return
     k = a.subject
@@ -363,9 +364,14 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
         if not free_listener(w, n, k):
             return
         task = Task(actor=n, verb="visit", target=k, cause=a.origin)
-    elif k in p.addresses and p.coins >= 4 and w.blocked.get("road", 0) <= w.day:
+    elif k in p.addresses:
         text = f"I miss our time together. How have you been? I am in {p.town}."
-        task = Task(actor=n, verb="write", item=text, target=k, cause=a.origin)
+        task = Task(actor=n, verb="write", item=text, target=k, decision=a.origin)
+        why = letterwriting.consider(w, task, a.priority, a.motive, submit=submit)
+        if why and why != "could not start":
+            a.obstacle = why
+            a.next_step = w.day + 2
+        return
     else:
         a.obstacle = "I have no way to reach them today."
         a.next_step = w.day + 7
@@ -376,9 +382,6 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
         a.obstacle = str(exc)
         a.next_step = w.day + 2
         return
-    a.attempts += 1
-    a.next_step = w.day + 21
-    a.obstacle = ""
 
 
 def preferences(w: World, p: Person, options: dict[str, tuple[int, str]], role: str) -> None:

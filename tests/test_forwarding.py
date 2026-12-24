@@ -7,8 +7,9 @@ import pytest
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid
 from living_world.domain.state import DAY, Command, H, Task, World
+from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, correspondence, decisions, play
+from living_world.simulation import ambitions, clock, correspondence, decisions, play
 
 
 def through(db: Ledger, line: str, until: int) -> tuple[int, World]:
@@ -161,3 +162,86 @@ def test_expired_mail_returns_on_a_separate_round_without_disclosing_the_new_add
     sent, failed = sender.mailbox
     assert failed.kind == "letter returned" and failed.at > sent.at and "Alderwick" not in failed.text
     assert not w.people["Ruan"].mailbox
+
+
+@pytest.mark.parametrize("suspended", [True, False])
+def test_someone_who_misses_a_friend_must_reach_the_new_desk_before_posting(suspended: bool) -> None:
+    w = opening(36)
+    p = w.people["Alys"]
+    b = bond(p, "Ruan")
+    b.affection, b.trust = 80, 65
+    w.people["Ruan"].town = p.addresses["Ruan"] = "Alderwick"
+    w.services[p.town]["post"] = "Harbor"
+    at = 40 * DAY + 14 * H
+    w.at = at - 1
+    if suspended:
+        w.blocked["road"] = 41
+    before = p.coins
+    ambitions.assess(w, p.name, decisions.disabled)
+    wish = p.development.aims["companionship"]
+    clock.advance(w, at)
+    assert w.tasks[p.name].verb == "move" and not wish.attempts
+    arrive = w.tasks[p.name].due
+    clock.advance(w, arrive)
+    assert p.site == "Harbor" and not wish.attempts
+    if suspended:
+        assert p.name not in w.tasks and not p.mailbox and p.coins == before
+        assert "pass is suspended" in wish.obstacle
+        assert wish.review_event > wish.origin and wish.next_step == 41
+        assert p.development.trigger == wish.review_event
+    else:
+        task = w.tasks[p.name]
+        assert task.verb == "write" and task.due == arrive + H
+        clock.advance(w, task.due)
+        [sent] = p.mailbox
+        assert p.coins == before - 1 and wish.attempt_sources == [sent.event]
+        assert not wish.progress and not wish.proof and not wish.receipts
+    w.check()
+
+
+def test_reply_at_a_distant_desk_can_be_interrupted_without_losing_the_question() -> None:
+    w = opening(36)
+    p = w.people["Ruan"]
+    p.traits["sociability"] = 100
+    clock.begin(w, Task(actor="Alys", verb="write", target=p.name, item="Are you still in port?"))
+    clock.advance(w, 7 * H)
+    [question] = p.mailbox
+    w.services[p.town]["post"] = "Inn"
+    clock.advance(w, 14 * H)
+    before = p.coins
+    walk = w.tasks[p.name]
+    assert walk.verb == "move" and walk.item == "Inn" and walk.due > w.at
+    clock.advance(w, walk.due)
+    writing = w.tasks[p.name]
+    assert p.site == "Inn" and writing.agreement == question.event and writing.due == w.at + H
+    assert writing.holds == {p.name: {"coins": 1}}
+    w.services[p.town]["post"] = "Square"
+    clock.advance(w, writing.due)
+    assert p.mailbox == [question] and p.coins == before
+    assert p.awaiting["Alys"] == question.event and p.name not in w.tasks
+    assert not any(m.kind == "letter" for m in w.society.notices)
+    w.check()
+
+
+def test_another_question_arriving_during_writing_is_not_answered_retroactively() -> None:
+    w = opening(36)
+    p = w.people["Ruan"]
+    p.traits["sociability"] = 100
+    play.enter(w, "Alys", "")
+
+    def wait(until: int) -> None:
+        while w.at < until:
+            play.step(w, Command(kind="wait", until=until), decisions.disabled)
+
+    play.step(w, Command(kind="action", text="Write Ruan, Are you still in port?"), decisions.disabled)
+    wait(7 * H + H // 2)
+    play.step(w, Command(kind="action", text="Write Ruan, Will you travel?"), decisions.disabled)
+    wait(14 * H)
+    first = p.awaiting["Alys"]
+    assert w.tasks[p.name].agreement == first
+    wait(15 * H)
+    old, new, sent = p.mailbox
+    assert old.event == first and p.awaiting["Alys"] == new.event
+    [reply] = [m for m in w.society.notices if m.kind == "letter"]
+    assert reply.source == sent.event and reply.reply_to == first
+    w.check()

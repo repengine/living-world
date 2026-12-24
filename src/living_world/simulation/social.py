@@ -265,6 +265,8 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
         causes=[p.bonds[k].last if k in p.bonds else 0],
         urgent=True,
     )
+    if kind in {"visit", "gather"}:
+        development.attempted(w, n, event)
     w.society.offers.append(
         Offer(
             actor=n,

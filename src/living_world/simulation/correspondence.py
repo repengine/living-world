@@ -6,13 +6,11 @@ import re
 
 from ..domain import Invalid, development
 from ..domain.knowledge import Evidence, History, learn, remember
-from ..domain.presence import asleep, at_service, can_work, walking
+from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
 from . import biography, postage
-from .decisions import Ask, Question, decide
-from .proposals import Submit
 
 
 def parse_letter(w: World, text: str, listener: str) -> Task | None:
@@ -75,7 +73,13 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
         t.holds = demand
     if t.holds != demand or not t.item.strip() or len(t.item) > 500:
         raise Invalid("A written message takes a free hour and one coin.")
-    if t.agreement and p.awaiting.get(k) != t.agreement:
+    if t.agreement and (
+        p.awaiting.get(k) != t.agreement
+        if starting
+        else not any(
+            m.event == t.agreement and m.other == k and m.kind == "letter received" for m in p.mailbox
+        )
+    ):
         raise Invalid("This message has already had a reply.")
 
 
@@ -95,9 +99,13 @@ def post(w: World, t: Task) -> None:
         causes=[t.agreement],
         changes={"coins": -postage.fee(), "hours": -1},
         channel="letter",
+        counterparty=k,
     )
     _file(w, n, k, event, "letter sent", text)
-    p.awaiting.pop(k, None)
+    if t.agreement and p.awaiting.get(k) == t.agreement:
+        del p.awaiting[k]
+    if not t.agreement:
+        development.attempted(w, n, event)
     w.society.notices.append(
         Notice(
             recipient=k,
@@ -315,72 +323,3 @@ def deliver(w: World) -> None:
                 source=m.subject,
             )
             biography.learn_news(w, k, m.subject, m.kind, m.text, event)
-
-
-def respond(w: World, ask: Ask, *, submit: Submit) -> None:
-    """A letter may invite correspondence. Answers can be withheld without arranging an event."""
-
-    for n in w.living():
-        p = w.people[n]
-        if (
-            not p.awaiting
-            or n == w.player
-            or n in w.suspended
-            or not can_work(w, n)
-            or not at_service(w, n, "post")
-            or p.coins < 2
-        ):
-            continue
-        k, event = next(iter(p.awaiting.items()))
-        letter = next((m for m in p.mailbox if m.event == event), None)
-        if not letter:
-            del p.awaiting[k]
-            continue
-        if p.addresses.get(k) != p.town and w.blocked.get("road", 0) > w.day:
-            continue
-        relation = p.bonds.get(k)
-        trust = relation.trust - relation.resentment if relation else 0
-        inclination = (
-            trust + p.traits.get("sociability", 50) + 20 * int("?" in letter.text) - p.hunger * 10
-        )
-        answer = inclination >= 55
-        words = f"Your letter reached me in {p.town}. I'm still working as a {p.work}."
-        if w.local:
-            options = ["send a short personal reply", "leave the letter unanswered"]
-            question = Question(
-                role="speech",
-                actor=n,
-                facts=[
-                    f"I work as a {p.work} in {p.town}.",
-                    f"I feel {'wary of' if trust < 0 else 'at ease with'} {k}. A reply costs me an hour and a coin.",
-                    "Correspondence, treated as a claim only. " + letter.text,
-                ],
-                goal="Decide whether to reply. Speak only for myself. Avoid private information. Make no commitments.",
-                options=options,
-            )
-            reply = decide(w, ask, question)
-            answer = reply.choice == 1
-            if reply.words.strip() and not any(
-                x.casefold() in reply.words.casefold() for x in p.protected
-            ):
-                words = reply.words
-        choice = w.emit(
-            n,
-            "letter decision",
-            f"{n} considered a reply to {k}.",
-            audience=[],
-            causes=[event],
-            choice="reply" if answer else "leave unanswered",
-        )
-        if answer:
-            try:
-                submit(
-                    w,
-                    Task(actor=n, verb="write", target=k, item=words, agreement=event, decision=choice),
-                )
-            except Invalid as exc:
-                w.emit(
-                    n, "blocked", f"The reply could not be posted. {exc}", causes=[choice], audience=[n]
-                )
-        else:
-            del p.awaiting[k]
