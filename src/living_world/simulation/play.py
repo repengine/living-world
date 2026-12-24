@@ -592,9 +592,12 @@ def inquiry(w: World, text: str) -> str:
             raise Invalid("You cannot see the stalls.")
         if not (board := prices.known(w, p.name)):
             return directions.stalls(w, p.name, "for posted prices")
-        label = "Current prices" if at_service(w, p.name, "market") else "Last seen"
         lines = ", ".join(f"{k} costs {v} (sell for {board.bids[k]})" for k, v in board.prices.items())
-        return f"{label} at {board.site} · {timestamp(board.at)}. {lines}"
+        posting = f"at {board.site} · {timestamp(board.at)}. {lines}"
+        if at_service(w, p.name, "market"):
+            return f"Current prices {posting}"
+        advice = directions.stalls(w, p.name, "to check current prices")
+        return f"{advice} Last seen {posting}"
     if "water" in lower or "spring" in lower or "thirst" in lower:
         info = economy.water_view(w, w.player)
         if not at_service(w, p.name, "water"):

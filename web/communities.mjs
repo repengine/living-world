@@ -472,9 +472,11 @@ async function journey(page, mode, name, line) {
     await act("walk to Market");
     await ask("What prices are posted at the market today?");
     assert.match(await readScene(), /Visit the stalls at Square/);
+    assert.match(await readScene(), /Last seen at Square · Year [0-9]+, day [0-9]+ · [0-9]+:[0-9]+/);
     await returnToSquare();
     await ask("What prices are posted at the market today?");
     supplies++;
+    assert.match(await readScene(), /Current prices at Square/);
     assert.match(await readScene(), /food costs/);
     if (visitor) {
       await act("sell 1 food");

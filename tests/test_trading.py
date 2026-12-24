@@ -77,6 +77,7 @@ def test_a_changed_posting_can_only_influence_people_who_saw_it(tmp_path: Path) 
     assert Ledger(tmp_path).replay("look") == rev
     remembered = play.inquiry(back, "prices")
     assert "Last seen at Market" in remembered and "wool costs 2" in remembered
+    assert "Visit the stalls at Market" in remembered and "Current prices at" not in remembered
     assert not prices.known(back, "Vera")
     back.economy.markets["Greyhaven"].prices["wool"] = 4
     assert play.inquiry(back, "prices") == remembered
