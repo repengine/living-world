@@ -3,9 +3,9 @@
 from ..domain.accounts import consume, free_cistern, free_water, increase, spring_water
 from ..domain.accounts import free_jar as free_jar
 from ..domain.accounts import room as room
-from ..domain.invariants import JAR as JAR
-from ..domain.invariants import PANTRY as PANTRY
 from ..domain.presence import at_home, at_service, together
+from ..domain.resources import JAR as JAR
+from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
 from ..mechanics import attempt

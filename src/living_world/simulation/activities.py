@@ -328,7 +328,7 @@ def bind(w: World, t: Task) -> int:
     _available(w, t)
     if t.commission and t.commission.operation != t.verb:
         raise Invalid("This authorization covers a different undertaking.")
-    if t.units <= 0:
+    if type(t.units) is not int or t.units <= 0:
         raise Invalid("Choose a positive amount.")
     if t.verb in DECLARATIONS:
         from .politics import procedure

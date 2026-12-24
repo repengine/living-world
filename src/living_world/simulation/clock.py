@@ -225,9 +225,14 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb in politics.VERBS:
             politics.perform(w, t)
             return
-        if appeals.act(w, t) or economy.perform(w, t) or social.perform(w, t):
-            return
-        raise Invalid("That method needs clarification.")
+        if t.verb in appeals.VERBS:
+            appeals.act(w, t)
+        elif t.verb in economy.VERBS:
+            economy.perform(w, t)
+        elif t.verb in social.VERBS:
+            social.perform(w, t)
+        else:
+            raise Invalid("That method needs clarification.")
 
 
 def turn_back(w: World, n: str, *, cause: int = 0) -> None:

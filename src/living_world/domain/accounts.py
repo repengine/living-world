@@ -6,7 +6,8 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid
-from .state import H
+from .calendar import H
+from .resources import JAR, PANTRY
 
 if TYPE_CHECKING:
     from .state import Task, World
@@ -63,8 +64,6 @@ def free_cistern(w: World, home: str) -> int:
 
 
 def room(w: World, name: str, household: bool = False) -> int:
-    from .invariants import JAR, PANTRY
-
     container = w.economy.cisterns if household else w.economy.jar
     incoming = sum(
         t.water.draw + t.water.shared

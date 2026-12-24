@@ -383,3 +383,9 @@ spends no participant time and creates no performance record. Research
 records it separately from an unavailable option and from interruption
 after an attempt starts. A study screening a proposed trip can establish
 permission to begin. It cannot infer success or continued access.
+
+A due activity requires a positive quantity and the recorded actor.
+Availability is checked at binding and resumption, then after removing
+the activity from the schedule at the instant of delivery. Material,
+civic, social and request handlers have disjoint responsibilities. A
+handler cannot fall through to a different settlement operation.

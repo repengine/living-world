@@ -13,7 +13,12 @@ from ..domain import Invalid as Invalid
 from ..domain import Record as Record
 from ..mechanics import draw as draw
 from . import knowledge
+from .calendar import SEASONS as SEASONS
+from .calendar import YEAR as YEAR
+from .calendar import H as H
+from .calendar import timestamp as timestamp
 from .development import Development
+from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import Attendance, Basis
 from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
@@ -21,15 +26,7 @@ from .ties import Identity, Society
 from .ways import Directions, Permission, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
-H = 3600
-YEAR = 365
-SEASONS = ("spring", "summer", "autumn", "winter")
 DATA = ROOT / "settings/greyhaven"
-
-
-def timestamp(seconds: int) -> str:
-    day, t = divmod(seconds, DAY)
-    return f"Year {day // YEAR + 1}, day {day % YEAR + 1} · {t // H:02}:{t // 60 % 60:02}"
 
 
 class Command(Record):
@@ -342,6 +339,9 @@ class Task(Record):
         """Material effects belong to the clock's active, due attempt."""
         if (
             not self.cause
+            or self.actor not in w.people
+            or type(self.units) is not int
+            or self.units <= 0
             or self.cause != w.cause
             or self.due != w.at
             or not self.origin
@@ -656,7 +656,6 @@ class World(Record):
         return self.serial
 
     def check(self) -> None:
-        from .invariants import check_economy, check_kin
 
         if (
             self.version != type(self).model_fields["version"].default
@@ -776,7 +775,6 @@ class World(Record):
         ):
             raise Invalid("Inconsistent community checkpoint")
         self.workshop.check(self)
-        from .invariants import check_journeys
 
         check_journeys(self)
         check_economy(self)

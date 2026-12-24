@@ -655,24 +655,17 @@ VERBS = ADDRESSED.union(
 ) - {"ask about harm"}
 
 
-def perform(w: World, t: Task) -> bool:
+def perform(w: World, t: Task) -> None:
     t.require_completion(w)
-    n, verb, item, target, units = t.actor, t.verb, t.item, t.target, t.units
-    batch, charged = t.batch, t.charged
-    if verb not in VERBS:
-        return False
+    if t.verb not in VERBS:
+        raise Invalid("Unknown social activity.")
+    n, verb, item, target = t.actor, t.verb, t.item, t.target
     p = w.people[n]
-    if (
-        units <= 0
-        or not p.alive
-        or (verb != "return" and (p.away or n in w.travel or n in w.civic.imprisoned))
-    ):
-        raise Invalid("No time or opportunity for that action")
     if verb in {"host", "shelter", "evacuate", "send", "relocate"}:
         kin.lodging(w, n, verb, item, target)
-        return True
+        return
     if verb in {"migrate", "leave", "return"}:
-        kin.move(w, n, verb, item, units)
+        kin.move(w, n, verb, item, t.units)
     elif verb == "contest":
         kin.contest(w, n, target)
     else:
@@ -704,12 +697,11 @@ def perform(w: World, t: Task) -> bool:
             b.trust = bounded(b.trust + 3)
             b.last = event
         elif verb in {"fulfill", "contribute"}:
-            _contribute(w, n, target, verb, batch, charged, item, units)
+            _contribute(w, n, target, verb, t.batch, t.charged, item, t.units)
         elif verb in {"accept", "decline"}:
             _response(w, n, target, verb == "accept")
         else:
-            _offer(w, n, target, verb, item, units)
-    return True
+            _offer(w, n, target, verb, item, t.units)
 
 
 def _family_interest(w: World, n: str) -> int:

@@ -549,3 +549,15 @@ def test_a_paused_action_does_not_claim_an_unusable_tool_or_absent_recipient() -
         )
         assert receipt.completed and receipt.elapsed == w.at
         w.check()
+
+
+def test_one_owner_for_each_settlement_operation_and_one_validation_of_quantity() -> None:
+    from living_world.simulation import appeals, economy, social
+
+    owners = (appeals.VERBS, economy.VERBS, politics.VERBS, social.VERBS)
+    assert len(set.union(*owners)) == sum(map(len, owners))
+    w = opening()
+    for verb in ("ration", "gift", "request", "tax"):
+        with pytest.raises(Invalid, match="positive amount"):
+            clock.begin(w, Task(actor="Luz", verb=verb, units=0))
+    assert not w.events and not w.tasks

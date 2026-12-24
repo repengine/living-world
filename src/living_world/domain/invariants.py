@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import Invalid, accounts
+from .calendar import H
+from .resources import JAR, PANTRY
 
 if TYPE_CHECKING:
     from .state import World
-JAR = 3
-PANTRY = 8
+
 ADULT = 18
 FAMILY = {"partner", "family", "adopt"}
 
@@ -235,8 +236,6 @@ def check_kin(w: World) -> None:
 
 
 def verify_water(w: World) -> None:
-    from .state import H
-
     e = w.economy
     if (
         e.collected != sum(e.jar.values()) + sum(e.cisterns.values()) + e.spilled + e.consumed_water

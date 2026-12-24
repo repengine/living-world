@@ -97,7 +97,8 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Separate the question and response protocol from the local process. Bind private replies to the actor and role, and keep fixed sampler receipts distinct.
 - [x] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Preserve independent measurements and the archived worker.
 - [x] Separate access evidence from inventory. Test unseen, empty and stocked stalls and prior consumption.
-- [ ] Review similar records, repeated blocks and cycles. Keep scheduling authority and lower-level calculations independent.
+- [x] Review similar records and cycles. Remove the circular state, time and accounting dependencies and route each delivery to its owner.
+- [ ] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
 - [ ] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
 ## Phase 4 — Survival and access [Provisional]

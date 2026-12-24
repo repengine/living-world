@@ -155,3 +155,12 @@ what each person learned. Keep research attribution downstream of those facts.
 When two paths disagree, locate the missing representation or shared rule.
 Remove competing implementations as callers move. Demonstrate transfer beyond
 the motivating example and record residual gaps in the [register](capabilities.md).
+
+## Dependency review
+
+Time units and timestamps live in the [calendar](../src/living_world/domain/calendar.py).
+Water capacities live with resource records. State validation consumes
+accounting and invariant checks. Neither needs the world module at runtime.
+The clock dispatches each accepted delivery directly to its rule owner.
+Simulation still has mutual dependencies between policy, scheduling and
+delivery. Direction of control and direction of import both need review.

@@ -1400,3 +1400,22 @@ Offline, default 42 and individual fixture seeds. Strict compliance passed.
 establishes specific provenance and retrieval properties. It leaves
 unresolved who can choose trips for other services and how loss of access
 changes the next decision.
+
+### Structural review on 9aa6279 and this change · rules 37
+
+The three-module domain cycle ran through hour and container constants.
+The constants now live with calendar and resource definitions. The
+reviewed material and social block tried the wrong procedure before
+reaching the right one. Explicit dispatch preserves due-task checks and
+requires a unique owner. On default 42 and fixture seeds the 203 nearby
+controls passed, six deselected. Added disjointness and quantity controls.
+No calibration or change to legitimate activity costs.
+
+A deposit reserves identifiable property. An asset can wear out or be
+carried. Waterworks track flow and stored supplies. They share a town,
+site, owner and source but have different lifetimes and constraints.
+Exposure records one person's day and harm. Totals count inputs and
+shortfalls over many days. The common counters are deliberately compared
+independently. An import cycle across scheduling and rule modules still
+needs decomposition. Passing the dependency checks does not settle that
+architectural question.

@@ -751,14 +751,14 @@ def document(w: World, n: str, item: str) -> str:
     return owner
 
 
-def perform(w: World, task: Task) -> bool:
+def perform(w: World, task: Task) -> None:
     from .activities import POSTURES
 
     if task.verb not in POSTURES:
         task.require_completion(w)
     n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
     if verb not in VERBS:
-        return False
+        raise Invalid("Unknown civic activity.")
     from . import social
 
     p = w.people[n]
@@ -906,7 +906,7 @@ def perform(w: World, task: Task) -> bool:
             if observed:
                 c.suspicion.setdefault(target, {})[n] = e
                 social.react(w, target, n, "theft", e)
-            return True
+            return
         evidence = 0
         if verb == "free":
             if target not in c.imprisoned:
@@ -934,7 +934,6 @@ def perform(w: World, task: Task) -> bool:
         begin(w, n, target or item, verb == "raid")
     else:
         incident(w, n, verb, target)
-    return True
 
 
 def hold(w: World, n: str, source: int) -> None:

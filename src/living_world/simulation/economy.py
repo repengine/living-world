@@ -261,25 +261,20 @@ def work_account(w: World, n: str, skill: str) -> str:
     return n
 
 
-def perform(w: World, t: Task) -> bool:
+def perform(w: World, t: Task) -> None:
     """Settle a clock-authorized household or maintenance activity."""
     t.require_completion(w)
-    n, verb, item, target, units = t.actor, t.verb, t.item, t.target, t.units
-    batch, charged = t.batch, t.charged
-    if verb not in VERBS:
-        return False
-    if n not in w.people or type(units) is not int or units <= 0:
-        raise Invalid("Choose a resident and a positive amount")
+    if t.verb not in VERBS:
+        raise Invalid("Unknown material activity.")
+    n, verb, item, units = t.actor, t.verb, t.item, t.units
     p = w.people[n]
     e = w.economy
-    if not p.alive or p.away or n in w.travel:
-        raise Invalid("The person is not here")
     if verb in water.VERBS or (verb == "repair" and item in {"well", "cistern"}):
         water.perform(w, t)
-        return True
+        return
     if verb == "eat":
         provision.eat(w, n, units)
-        return True
+        return
     if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")
     if verb in {"store", "retrieve"}:
@@ -302,16 +297,15 @@ def perform(w: World, t: Task) -> bool:
         w.emit(n, "rations", f"{n} set aside {units} meals a day.", changes={"portions": units})
     elif verb == "repair":
         if w.edition == "E2" and (item == "roof" or item.endswith(" roof")):
-            shelter.mend(w, n, batch=batch, charged=charged)
+            shelter.mend(w, n, batch=t.batch, charged=t.charged)
         elif item == "clothes":
-            shelter.clothe(w, n, target or n, batch, charged)
+            shelter.clothe(w, n, t.target or n, t.batch, t.charged)
         else:
-            production.mend(w, n, item, n, batch=batch, charged=charged)
+            production.mend(w, n, item, n, batch=t.batch, charged=t.charged)
     elif verb == "salvage":
-        production.salvage(w, n, item, target, charged=charged)
+        production.salvage(w, n, item, t.target, charged=t.charged)
     elif verb == "experiment":
-        production.experiment(w, n, item, charged=charged)
-    return True
+        production.experiment(w, n, item, charged=t.charged)
 
 
 def market(w: World, town: str) -> dict[str, object]:

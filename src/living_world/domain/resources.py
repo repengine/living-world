@@ -6,6 +6,9 @@ from pydantic import ConfigDict
 
 from ..domain import Record
 
+JAR = 3
+PANTRY = 8
+
 
 class Batch(Record):
     """One material operation with an identified payer, method and workspace."""

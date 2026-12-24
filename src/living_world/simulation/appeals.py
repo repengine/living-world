@@ -8,6 +8,8 @@ from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
 from . import attendance, politics, social, water
 
+VERBS = {"request", "answer", "delay", "explain", "refuse", "volunteer"}
+
 
 def present(w: World, a: Appeal, n: str) -> bool:
     return (
@@ -263,19 +265,17 @@ def check_request(w: World, t: Task) -> None:
         raise Invalid("You need a listener nearby.")
 
 
-def act(w: World, task: Task) -> bool:
+def act(w: World, task: Task) -> None:
     task.require_completion(w)
     n, verb, item, target, units = task.actor, task.verb, task.item, task.target, task.units
-    if verb in {"request", "answer"} and units < 1:
-        raise Invalid("State a positive quantity.")
+    if verb not in VERBS:
+        raise Invalid("Unknown request activity.")
     if verb == "request":
         open_request(w, n, item, units, target, addressed=True)
-        return True
+        return
     if verb == "delay" and n in w.appeals:
         _delay(w, w.appeals[n], target)
-        return True
-    if verb not in {"answer", "refuse", "volunteer", "explain", "delay"}:
-        return False
+        return
     a = w.appeals.get(target)
     if not a or not present(w, a, n) or n in a.refused:
         raise Invalid("There is no current request you can answer.")
@@ -346,7 +346,6 @@ def act(w: World, task: Task) -> bool:
                 until=a.due,
             )
         )
-    return True
 
 
 def request_help(w: World) -> None:
