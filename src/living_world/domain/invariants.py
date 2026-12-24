@@ -640,6 +640,7 @@ def check_markets(w: World) -> None:
 
 def check_economy(w: World) -> None:
     check_markets(w)
+    w.economy.shipments.check(w.economy.freight, w.economy.outside_routes)
     if any(
         h.offer
         and (h.offer.host not in w.people or not 0 <= h.offer.source <= w.serial or h.offer.fee <= 0)

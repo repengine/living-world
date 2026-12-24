@@ -23,7 +23,7 @@ def _receipt(w: World, lot: Cargo) -> None:
     if owner == town + " market" and site != w.services[town]["market"]:
         owner = custody.deposit(w, town, town, lot.source, site, held=True)
     goods = lots.put(w, owner, lot.item, lot.units, lot.dates)
-    increase(w.economy.deliveries, lot.item, lot.units)
+    increase(w.economy.shipments.between(lot.sender, lot.buyer).received, lot.item, lot.units)
     d = w.society.deposits.get(owner)
     audience = [lot.agent] if _witness(w, lot, lot.agent) else []
     if owner in w.people:
@@ -91,6 +91,7 @@ def receive(w: World) -> None:
             continue
         if lost := lots.expired(lot.dates, w.day):
             increase(w.economy.spoiled, lot.item, lost)
+            increase(w.economy.shipments.between(lot.sender, lot.buyer).spoiled, lot.item, lost)
             expired = {due: lot.dates.pop(due) for due in list(lot.dates) if due <= w.day}
             lots.retire(w, lot.item, expired)
             lot.units -= lost

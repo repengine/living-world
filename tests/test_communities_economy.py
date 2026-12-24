@@ -69,14 +69,37 @@ def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
 def test_four_matched_33_day_blockades_shift_real_labor() -> None:
     worlds = {}
     stocks: dict[tuple[bool, bool], list[int]] = {}
+    available: dict[tuple[bool, bool], list[int]] = {}
+    retained: dict[tuple[bool, bool], list[int]] = {}
     for parts in (False, True):
         for flour in (False, True):
             w = opening()
             w.blocked = {k: 34 for k, cut in (("parts", parts), ("flour", flour)) if cut}
             series = stocks[parts, flour] = []
+            supply = available[parts, flour] = []
+            net = retained[parts, flour] = []
+            e = w.economy
+            opening_stock = sum(e.stock[t + " market"]["parts"] for t in w.towns)
             for day in range(1, 34):
                 clock.advance(w, day * DAY)
                 series.append(sum(w.economy.stock[t + " market"]["parts"] for t in w.towns))
+                # Count only receipts from outside. Shipping between towns cannot
+                # create a part, and a sale to an outside buyer removes one.
+                flows = e.shipments
+                flows.check(e.freight, e.outside_routes)
+                imports = flows.imports.received.get("parts", 0)
+                exported = flows.exports.sent.get("parts", 0)
+                within = sum(x.units for x in e.freight if x.item == "parts" and x.route == "road")
+                supply.append(opening_stock + e.produced.get("parts", 0) + imports)
+                on_hand = sum(accounts.possessed(w, t + " market").get("parts", 0) for t in w.towns)
+                assert on_hand >= series[-1]
+                net.append(on_hand + e.consumed.get("parts", 0))
+                assert supply[-1] == net[-1] + exported + within
+                assert accounts.possessed(w, "outside")["parts"] == e.opening[
+                    "parts"
+                ] - opening_stock - flows.imports.sent.get("parts", 0) + flows.exports.received.get(
+                    "parts", 0
+                )
             w.check()
             e = w.economy
             worlds[parts, flour] = e
@@ -84,31 +107,43 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
             for k, cut in (("parts", parts), ("flour", flour)):
                 assert bool(e.deliveries.get(k, 0)) != cut
                 assert bool(e.outside_sold.get(k, 0)) != cut
+                assert bool(e.shipments.imports.received.get(k, 0)) != cut
                 if cut:
                     assert not any(lot.item == k for lot in e.freight)
     for blocked in (False, True):
         assert worlds[blocked, True].work["grind"] > worlds[blocked, False].work["grind"]
-        # A shortage need not increase repair hours. Empty stocks may stop
-        # work. Verify the material deficit and substitution separately.
+        # Check actual output, labor and the material shortage separately.
         for cut in (False, True):
             e = worlds[cut, blocked]
             assert e.work["forge"] and e.work["repair"]
             assert e.produced["parts"] > 0 and e.consumed["parts"] > 0
         open_market, isolated = worlds[False, blocked], worlds[True, blocked]
-        assert (
-            isolated.produced["parts"] < open_market.produced["parts"] + open_market.deliveries["parts"]
-        )
-        assert (isolated.work["repair"], isolated.work["forge"]) != (
-            open_market.work["repair"],
-            open_market.work["forge"],
-        )
+        assert isolated.produced["parts"] > open_market.produced["parts"]
+        assert isolated.work["forge"] > open_market.work["forge"]
+        assert isolated.work["repair"] > open_market.work["repair"]
+        assert sum(available[True, blocked]) < sum(available[False, blocked])
+        assert sum(retained[True, blocked]) < sum(retained[False, blocked])
         # Count the inventory available across the whole interval. A final
         # balance by itself cannot show how much stock was used in the meantime.
         restricted, open_days = stocks[True, blocked], stocks[False, blocked]
         assert sum(restricted) < sum(open_days)
-        assert (
-            restricted[-1] + isolated.consumed["parts"] < open_days[-1] + open_market.consumed["parts"]
-        )
+        imported = open_market.shipments.imports.received["parts"]
+        assert not isolated.shipments.exports.sent.get("parts")
+        if blocked:
+            # With flour also cut, extra work catches up by the last day.
+            # Completed exports and units still in transit explain
+            # the reversal in total retained parts, despite a lower stock.
+            exports = open_market.shipments.exports
+            assert isolated.produced["parts"] == open_market.produced["parts"] + imported
+            assert exports.sent["parts"] > exports.received["parts"] > 0
+            assert isolated.consumed["parts"] > open_market.consumed["parts"]
+            assert retained[True, blocked][-1] - retained[False, blocked][-1] == exports.sent["parts"]
+        else:
+            assert isolated.produced["parts"] < open_market.produced["parts"] + imported
+            assert (
+                restricted[-1] + isolated.consumed["parts"]
+                < open_days[-1] + open_market.consumed["parts"]
+            )
         assert sum(isolated.stock[t + " market"]["parts"] for t in (COAST, TOWN)) < sum(
             open_market.stock[t + " market"]["parts"] for t in (COAST, TOWN)
         )
@@ -406,6 +441,7 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
     w.at += 2 * DAY
     arrivals.receive(w)
     assert e.deliveries["boards"] == 32
+    assert e.shipments.internal.received["boards"] == 32 and not e.shipments.imports.received
     e.demand["boards"] = 1
     with pytest.raises(Invalid):
         do(w, n, "ship", "boards", "outside", 2)
@@ -415,9 +451,12 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
     economy.endow(w, n, 0, {"fish": 4})
     do(w, n, "ship", "fish", "outside", 4)
     assert e.freight[-1].dates == {w.day + 5: {0: 4}}
+    assert e.shipments.exports.sent == {"boards": 1, "fish": 4}
     w.at += 5 * DAY
     arrivals.receive(w)
     assert e.spoiled["fish"] == 4 and not e.freight
+    assert e.shipments.exports.received == {"boards": 1}
+    assert e.shipments.exports.spoiled == {"fish": 4}
     w.check()
 
 

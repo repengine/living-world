@@ -7,6 +7,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveInt
 from ..domain import Record
 from .expectations import Expectation
 from .recovery import Recovery
+from .shipments import Shipments
 
 PACK = 12
 JAR = 3
@@ -659,6 +660,7 @@ class Economy(Record):
     homes: dict[str, Home] = {}
     markets: dict[str, Market] = {}
     freight: list[Cargo] = []
+
     circulars: list[Circular] = []
     demand: dict[str, int] = {}
     contracts: list[Lease] = []
@@ -686,8 +688,20 @@ class Economy(Record):
     last_day: int = -1
     endowed: dict[str, int] = {}
     flows: dict[str, int] = {}
-    deliveries: dict[str, int] = {}
-    outside_sold: dict[str, int] = {}
+    shipments: Shipments = Shipments()
+
+    @property
+    def deliveries(self) -> dict[str, int]:
+        return self.shipments.delivered
+
+    @property
+    def outside_sold(self) -> dict[str, int]:
+        return self.shipments.imports.sent
+
+    @property
+    def routes(self) -> dict[str, int]:
+        return self.shipments.routes
+
     lost_crops: int = 0
     loan_due: dict[str, dict[str, int]] = {}  # absolute seconds
     loan_source: dict[str, dict[str, int]] = {}
@@ -703,7 +717,6 @@ class Economy(Record):
     outside_routes: dict[str, int] = {}
     route_day: int = -1
     route_load: dict[str, int] = {}
-    routes: dict[str, int] = {}
     last_harvest: dict[str, int] = {}
     eaten: dict[str, int] = {}
     relief: dict[str, int] = {}

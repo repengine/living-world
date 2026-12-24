@@ -120,6 +120,14 @@ def test_cargo_is_not_redated_on_departure_delay_or_delivery(held: bool) -> None
     assert not e.freight
     arrivals.receive(w)
     assert e.deliveries.get("fish", 0) + e.spoiled["fish"] == 3
+    activity = e.shipments.internal
+    assert activity.sent == {"fish": 3} and not e.outside_sold
+    assert activity.spoiled == {"fish": 3 if held else 1}
+    assert activity.received == ({} if held else {"fish": 2})
+    corrupt = w.model_copy(deep=True)
+    corrupt.economy.shipments.imports.received["fish"] = 1
+    with pytest.raises(Invalid, match="shipment"):
+        corrupt.check()
     w.check()
 
 

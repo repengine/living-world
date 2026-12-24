@@ -314,10 +314,8 @@ def _depart(w: World, t: Task, q: Consignment) -> int:
             del manifest[item]
     if buyer == "outside":
         e.demand[item] -= units
-    if seller == "outside":
-        increase(e.outside_sold, item, units)
+    increase(e.shipments.between(seller, buyer).sent, item, units)
     increase(e.route_load, lane, units)
-    increase(e.routes, route + " " + item, units)
     if route == "outside":
         increase(e.outside_routes, town, units)
     destination = buyer.removesuffix(" market") if buyer.endswith(" market") else town

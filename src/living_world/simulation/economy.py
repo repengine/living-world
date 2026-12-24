@@ -327,6 +327,7 @@ def report(w: World) -> dict[str, object]:
         "freight": [x.model_dump() for x in e.freight],
         "routes": dict(e.routes),
         "deliveries": dict(e.deliveries),
+        "shipments": e.shipments.model_dump(),
         "lost_crops": e.lost_crops,
         "nutrition_days": e.ration_days,
         "missed_meals": e.missed_meals,

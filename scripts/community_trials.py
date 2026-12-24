@@ -47,6 +47,7 @@ def metrics(w: World) -> dict[str, object]:
         in_kind=sum(e.in_kind.values()),
         routes=e.routes,
         deliveries=e.deliveries,
+        shipments=e.shipments.model_dump(),
         shipped_outside=e.outside_routes,
         professions=dict(Counter(p.work for p in active)),
         age_bands=dict(
