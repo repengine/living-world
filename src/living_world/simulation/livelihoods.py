@@ -10,7 +10,7 @@ from ..domain.deliberation import Alternative, Comparison
 from ..domain.impressions import Influence
 from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Batch, Field
-from ..domain.state import H, Stop, Task, World
+from ..domain.state import H, Task, World
 from . import (
     agenda,
     ambitions,
@@ -380,8 +380,6 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
 
     p = w.people[n]
     r = p.routine
-    from . import journeys
-
     calendar = agenda.Agenda(w, n)
     if not at_service(w, n, "market"):
         raise Invalid("Work offers can only be inspected at the market.")
@@ -431,9 +429,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         r.blocked = "repairing equipment"
         return
     shift = None
-    steps: list[Stop] = []
     if choice in choices:
-        shift, steps = choices[choice]
+        shift, _ = choices[choice]
     reason = scores[choice][1]
     author = shift.employer if shift else ""
     # Repeating a choice after a new review starts a separate opportunity.
@@ -471,38 +468,11 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     r.reason = reason
     r.authority = author
     r.blocked = ""
-    if shift and steps:
-        for at in steps:
-            if at.task and at.task.verb == "work":
-                at.task.decision = r.source
-                at.task.expectation = reviewed.expectation
-        journeys.embark(
-            w,
-            n,
-            f"work on {shift.skill}",
-            steps,
-            due=(w.day + 1) * DAY,
-            decision=r.source,
-            ask=ask,
-            submit=submit,
-        )
-    elif shift:
-        journeys.with_return(
-            w,
-            Task(
-                actor=n,
-                verb="work",
-                item=shift.skill,
-                batch=shift,
-                routine=True,
-                decision=r.source,
-                expectation=reviewed.expectation,
-            ),
-            f"work on {shift.skill}",
-            ask=ask,
-            submit=submit,
-        )
-        view.accept(shift)
+    if shift:
+        if started := proposals.undertake(
+            w, n, choice, r.source, ask, expectation=reviewed.expectation, submit=submit
+        ):
+            view.accept(started)
     elif choice == "lease":
         submit(w, Task(actor=n, verb="lease", routine=True, decision=r.source))
 
