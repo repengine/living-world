@@ -129,3 +129,27 @@ def test_a_real_intervening_harvest_cancels_work_without_a_betrayal() -> None:
     assert crop.harvest_event in cancellation.causes and not w.society.broken
     assert not w.people["Jori"].concerns and not w.people["Willa"].concerns
     w.check()
+
+
+def test_sequential_collectors_can_leave_but_cannot_receive_their_share_at_a_distance() -> None:
+    w = opening()
+    p, q = w.people["Ruan"], w.people["Alys"]
+    initial = p.inventory["food"]
+    social.perform(w, p.name, "project", "gather", q.name, 1)
+    social.perform(w, q.name, "accept", "", p.name, 1)
+    for n, k in ((p, q), (q, p)):
+        clock.begin(w, Task(actor=n.name, verb="contribute", target=k.name))
+        clock.advance(w, w.at + 2 * H)
+        if n == p:
+            p.site = "Keep"
+    assert w.society.kept and p.inventory["food"] == initial
+    (account,) = w.society.deposits
+    count = w.economy.stock[account]["food"]
+    assert count > 0
+    kin._collect(w)
+    assert p.inventory["food"] == initial
+    w.check()
+    p.site = q.site
+    kin._collect(w)
+    assert p.inventory["food"] == initial + count and not w.society.deposits
+    w.check()

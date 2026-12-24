@@ -152,6 +152,7 @@ def check_kin(w: World) -> None:
                 or not all(offer.accepted < src <= w.serial for src in offer.receipts)
             )
             or offer.town not in w.towns
+            or offer.site not in w.ways[offer.town]
             or offer.kind not in FAMILY | {"visit", "gather", "pledge", "project"}
             or any(not w.people[k].alive for k in pair)
             or (
@@ -202,6 +203,8 @@ def check_kin(w: World) -> None:
     for key, d in w.society.deposits.items():
         if (
             d.town not in w.towns
+            or d.site
+            and d.site not in w.ways[d.town]
             or d.owner not in w.people
             and d.owner not in w.towns
             or not 0 < d.source <= w.serial

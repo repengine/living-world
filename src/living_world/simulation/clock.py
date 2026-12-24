@@ -56,7 +56,9 @@ def deliver(w: World, t: Task) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
-    if t.verb == "teach":
+    if t.verb == "meet":
+        social.meet(w, t)
+    elif t.verb == "teach":
         from .instruction import lesson
 
         lesson(w, t)
@@ -207,7 +209,7 @@ MINUTES = {
     "denounce": 2,
     "nominate": 5,
     "ask about harm": 60,
-    "forgive": 60,
+    "forgive": 5,
     "write": 60,
     "intercept": 60,
     "buy": 60,
@@ -235,9 +237,19 @@ MINUTES = {
     "support": 2,
     "oppose": 2,
     "petition": 5,
-    "visit": 30,
-    "gather": 60,
+    "visit": 2,
+    "gather": 2,
     "project": 10,
+    "pledge": 5,
+    "family": 15,
+    "partner": 15,
+    "separate": 15,
+    "aid": 1,
+    "contest": 60,
+    "correct": 5,
+    "deny": 5,
+    "accuse": 5,
+    "gossip": 5,
     "adopt": 30,
     "repair": 120,
     "repair road": 120,

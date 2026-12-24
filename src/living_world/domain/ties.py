@@ -161,6 +161,7 @@ class Offer(Record):
     accepted: int = 0
     due: int = 0
     contributions: dict[str, int] = {}
+    site: str = ""
     plot: str = ""
     landlord: str = ""
     beneficiary: str = ""
@@ -188,6 +189,7 @@ class Lodging(Record):
 
 
 class Deposit(Record):
+    site: str = ""
     town: str
     owner: str
     source: int

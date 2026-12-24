@@ -9,6 +9,7 @@ from ..domain.invariants import ADULT, FAMILY
 from ..domain.knowledge import Concern, Evidence, learn, observed, withdraw
 from ..domain.presence import together
 from ..domain.resources import Batch
+from ..domain.state import H, Task
 from ..domain.ties import Offer, Report, bond, bounded, remember
 from ..mechanics import draw
 from . import kin, projects
@@ -342,6 +343,7 @@ def _offer(w: World, n: str, k: str, kind: str, item: str, units: int) -> None:
             event=event,
             expires=w.day + 4,
             town=p.town,
+            site=p.site,
             plot=plot,
             landlord=owner,
             beneficiary=beneficiary,
@@ -380,7 +382,7 @@ def _response(w: World, n: str, k: str, accept: bool) -> None:
         raise Invalid("Only the invited person can agree")
     if accept and not projects.eligibility(w, a):
         raise Invalid("The field is no longer available.")
-    if accept and w.people[n].town != a.town:
+    if accept and (w.people[n].town != a.town or w.people[n].site != a.site):
         raise Invalid("This was proposed for a different settlement")
     if accept and a.kind in FAMILY and not kin.eligible(w, k, n, a.kind, a.item):
         raise Invalid("Changed circumstances prevent this agreement")
@@ -403,8 +405,19 @@ def _response(w: World, n: str, k: str, accept: bool) -> None:
         w.society.offers.remove(a)
         kin.join(w, a)
     elif a.kind in {"visit", "gather"}:
+        from .clock import begin
+
         w.society.offers.remove(a)
-        _meet(w, k, n, a.kind, event)
+        try:
+            begin(w, Task(actor=k, verb="meet", target=n, item=a.kind, agreement=event, cause=event))
+        except Invalid as exc:
+            w.emit(
+                k,
+                "meeting deferred",
+                f"{n} and {k} were unable to meet. {exc}",
+                audience=[n, k],
+                causes=[event],
+            )
     else:
         a.due = w.day + 3
         if a.kind == "project" and not a.plot:
@@ -448,18 +461,30 @@ def _repay(
     return event
 
 
-def _meet(w: World, n: str, k: str, kind: str, source: int) -> None:
-    people = [n, k]
-    if kind == "gather":
+def attendees(w: World, t: Task) -> int:
+    n, k = t.actor, t.target
+    if not t.agreement or t.item not in {"visit", "gather"}:
+        raise Invalid("First agree to a meeting.")
+    _check_pair(w, n, k)
+    t.participants = [k]
+    if t.item == "gather":
         for m in w.living():
             if m in {n, k, w.player} or not _ready(w, m) or not together(w, n, m):
                 continue
             r = w.people[m]
             if r.age >= 10 and r.traits.get("sociability", 50) + r.reputation.get(n, 0) > 70:
-                people.append(m)
-                r.labor -= 1
-                if len(people) == 5:
+                t.participants.append(m)
+                if len(t.participants) == 4:
                     break
+        return H
+    return H // 2
+
+
+def meet(w: World, t: Task) -> None:
+    n, kind, source = t.actor, t.item, t.agreement
+    people = [n, *t.participants]
+    if not t.participants or t.target not in people or not source:
+        raise Invalid("The company has dispersed.")
     activity = w.people[n].pastime
     text = f"{', '.join(people)} met for {activity}."
     event = w.emit(n, kind, text, audience=people, causes=[source])
@@ -541,7 +566,7 @@ def _contribute(
             "joint work",
             f"{k} and {n} finished their {a.item} project{details}.",
             changes=output,
-            audience=[n, k],
+            audience=[n, k] if together(w, n, k) else [n],
             causes=list(a.contributions.values()),
         )
         react(w, k, n, "work", event)
@@ -603,7 +628,7 @@ def perform(
     if (
         units <= 0
         or not p.alive
-        or (verb != "return" and (p.away or n in w.travel or n in w.civic.imprisoned or p.labor < 1))
+        or (verb != "return" and (p.away or n in w.travel or n in w.civic.imprisoned))
     ):
         raise Invalid("No time or opportunity for that action")
     if verb in {"host", "shelter", "evacuate", "send", "relocate"}:
@@ -614,7 +639,8 @@ def perform(
     elif verb == "contest":
         kin.contest(w, n, target)
     else:
-        _check_pair(w, n, target)
+        if verb != "contribute":
+            _check_pair(w, n, target)
         if verb == "will":
             kin.bequeath(w, n, target)
         elif verb == "separate":
@@ -650,8 +676,6 @@ def perform(
             _response(w, n, target, verb == "accept")
         else:
             _offer(w, n, target, verb, item, units)
-    if verb not in {"care", "contribute", "leave", "return"}:
-        p.labor -= 1
     return True
 
 
@@ -744,7 +768,8 @@ def _outstanding(w: World) -> None:
                     causes=[a.event],
                 )
             elif k != w.player and _ready(w, k) and together(w, n, k) and n not in w.civic.imprisoned:
-                perform(w, k, "accept" if _willing(w, a) else "decline", "", n, 1)
+                if n not in w.tasks and w.people[k].site == a.site and w.people[k].town == a.town:
+                    _response(w, k, n, _willing(w, a))
             continue
         if a.plot and not projects.eligibility(w, a):
             field = w.economy.fields.get(a.plot)
@@ -799,7 +824,8 @@ def _dispatch(w: World, a: Offer, person: str) -> None:
         or not _ready(w, person)
         or not projects.ready(w, a, person)
         or person in a.contributions
-        or not together(w, n, k)
+        or a.kind == "pledge"
+        and not together(w, n, k)
     ):
         return
     recipient = k if person == n else n
@@ -829,10 +855,21 @@ def _dispatch(w: World, a: Offer, person: str) -> None:
             )
 
 
+def _start(w: World, n: str, verb: str, item: str, target: str, units: int) -> None:
+    from .clock import begin
+
+    try:
+        begin(w, Task(actor=n, verb=verb, item=item, target=target, units=units))
+    except Invalid as exc:
+        w.emit(n, "obstacle", f"I could not {verb} with {target}. {exc}")
+
+
 def _initiative(w: World, n: str, circle: list[str]) -> None:
     """A periodic opportunity. Hunger, duty, unresolved injury and taste can all displace it."""
     p = w.people[n]
-    neighbors = [k for k in circle if k != n and k not in w.civic.imprisoned]
+    neighbors = [
+        k for k in circle if together(w, n, k) and k not in w.civic.imprisoned and k not in w.tasks
+    ]
     if not neighbors:
         return
     contact = p.traits.get("sociability", 50)
@@ -853,7 +890,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
         ]
         if known:
             partner = max(known, key=lambda k: p.reputation.get(k, 0))
-            perform(w, n, "project", "supper", partner, 1)
+            _start(w, n, "project", "supper", partner, 1)
             return
     for k in neighbors:
         q = w.people[k]
@@ -874,7 +911,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             and p.inventory.get("food", 0) >= 2
             and benefit >= 85
         ):
-            perform(w, n, "aid", "food", k, 1)
+            _start(w, n, "aid", "food", k, 1)
             return
         if (
             b
@@ -882,7 +919,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             and w.day - b.last_day >= 30
             and b.gratitude + p.traits.get("empathy", 50) > b.resentment + p.traits.get("pride", 50)
         ):
-            perform(w, n, "forgive", "", k, 1)
+            _start(w, n, "forgive", "", k, 1)
             return
     if p.hunger >= 2 or p.grief >= 30:
         return
@@ -896,10 +933,10 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
         ):
             for ward in w.people[p.partner].children:
                 if kin.eligible(w, n, p.partner, "adopt", ward) and p.traits.get("empathy", 50) > 65:
-                    perform(w, n, "adopt", ward, p.partner, 1)
+                    _start(w, n, "adopt", ward, p.partner, 1)
                     return
         if b and b.resentment > 35 and b.hostility_since >= 0 and w.day - b.hostility_since >= 30:
-            perform(w, n, "separate", "", p.partner, 1)
+            _start(w, n, "separate", "", p.partner, 1)
             return
         if (
             kin.eligible(w, n, p.partner, "family")
@@ -908,7 +945,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             and not find(w, n, p.partner)
             and draw(w, "family plans", 100) <= _family_interest(w, n)
         ):
-            perform(w, n, "family", "", p.partner, 1)
+            _start(w, n, "family", "", p.partner, 1)
             return
     available = [
         k
@@ -942,7 +979,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
                     - abs(p.age - q.age)
                 )
 
-            perform(w, n, "partner", "", max(partners, key=appeal), 1)
+            _start(w, n, "partner", "", max(partners, key=appeal), 1)
             return
     if contact < 20 and not p.bonds:
         return
@@ -976,7 +1013,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
             ):
                 continue
             try:
-                perform(w, n, "gossip", r.subject, k, 1)
+                _start(w, n, "gossip", r.subject, k, 1)
             except Invalid:
                 continue
             return
@@ -988,7 +1025,7 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
         and w.season in {"summer", "autumn"}
         and projects.field(w, n, k)
     ):
-        perform(w, n, "project", "till", k, 1)
+        _start(w, n, "project", "till", k, 1)
     elif (
         w.people[k].home == p.home
         and (
@@ -1006,16 +1043,16 @@ def _initiative(w: World, n: str, circle: list[str]) -> None:
         and p.labor >= 2
         and w.economy.land[p.town].resources["wild"].stock >= 64
     ):
-        perform(w, n, "project", "gather", k, 1)
+        _start(w, n, "project", "gather", k, 1)
     elif (
         w.people[k].home == p.home
         and w.people[k].hunger
         and p.inventory.get("food", 0) > 1
         and p.customs.get("sharing", 50) > 50
     ):
-        perform(w, n, "pledge", "food", k, 1)
+        _start(w, n, "pledge", "food", k, 1)
     elif p.last_exchange + 10 < w.day and contact >= 20:
-        perform(w, n, "gather" if contact >= 70 and w.day - p.last_exchange > 60 else "visit", "", k, 1)
+        _start(w, n, "gather" if contact >= 70 and w.day - p.last_exchange > 60 else "visit", "", k, 1)
 
 
 def daily(w: World) -> None:

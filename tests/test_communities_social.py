@@ -6,7 +6,7 @@ from living_world.domain.accounts import totals, transfer
 from living_world.domain.state import DAY, Invalid, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import kin, social
+from living_world.simulation import clock, kin, social
 from living_world.simulation.production import withdraw
 
 
@@ -207,12 +207,20 @@ def test_gathering_requires_agreement_then_links_only_those_present() -> None:
     social.perform(w, "Alys", "gather", "", "Ruan", 1)
     assert not w.people["Alys"].bonds
     social.perform(w, "Ruan", "accept", "", "Alys", 1)
-    audience = w.events[-1].audience
+    assert "gather" not in w.counters and not w.people["Alys"].bonds
+    attendees = set(w.tasks)
+    assert "Jon" in attendees and w.player not in attendees
+    clock.advance(w, 3599)
+    assert not w.counters.get("gather") and attendees <= w.tasks.keys()
+    clock.advance(w, 3600)
+    gathering = next(e for e in w.events if e.kind == "gather")
+    audience = gathering.audience
+    assert set(audience) == attendees
     assert w.player not in audience and len(audience) > 2
     assert not w.people[w.player].bonds
     for witness in audience:
         assert w.people[witness].last_exchange == 0
-    assert w.people["Ruan"].bonds["Alys"].last == w.serial
+    assert w.people["Ruan"].bonds["Alys"].last == gathering.number
 
 
 def test_private_preferences_change_help_and_family_planning() -> None:
@@ -227,6 +235,8 @@ def test_private_preferences_change_help_and_family_planning() -> None:
     assert q.inventory["food"] == amount
     p.customs["sharing"] = 85
     social._initiative(w, p.name, [p.name, q.name])
+    assert q.inventory["food"] == amount
+    clock.advance(w, w.tasks[p.name].due)
     assert q.inventory["food"] == amount + 1
     q.hunger = 0
     p.hunger = 3
@@ -294,6 +304,8 @@ def test_resentful_neighbors_only_pool_their_supper_when_both_need_it() -> None:
     for w in (stuck, choice):
         assert w.people["Ruan"].bonds["Alys"].resentment > 0
         social.daily(w)
+        assert not w.society.offers
+        clock.advance(w, w.tasks["Alys"].due)
         assert w.society.offers[0].actor == "Alys" and w.society.offers[0].item == "supper"
     assert stuck.society.offers == choice.society.offers
     for w in (stuck, choice):
@@ -313,6 +325,7 @@ def test_resentful_neighbors_only_pool_their_supper_when_both_need_it() -> None:
 def test_accepted_supper_fails_if_grain_is_gone_without_faking_betrayal() -> None:
     w = _grudge()
     social.daily(w)
+    clock.advance(w, w.tasks["Alys"].due)
     _days(w, 1)
     agreement = w.society.offers[0]
     assert agreement.accepted
@@ -387,6 +400,9 @@ def test_correction_changes_willingness_to_help_without_exposing_the_truth() -> 
     social.perform(w, "Hale", "correct", hungry.name, helper.name, 1)
     for branch in (w, unchanged):
         social._initiative(branch, helper.name, [helper.name, hungry.name])
+        if helper.name in branch.tasks:
+            assert hungry.inventory["food"] == before
+            clock.advance(branch, branch.tasks[helper.name].due)
         assert "theft" not in branch.counters
         branch.check()
     assert unchanged.people[hungry.name].inventory["food"] == before

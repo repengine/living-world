@@ -444,6 +444,12 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
         branch.check()
     assert well.drawn + cistern.drawn > spent
     assert lost.economy.missed_drinks > e.missed_drinks
+    # Stored food and dry preparation can bridge the first days after the water fails.
+    assert lost.economy.work.get("roast", 0) > e.work.get("roast", 0)
+    assert lost.economy.work.get("bake", 0) < e.work.get("bake", 0)
+    for branch in w, lost:
+        clock.advance(branch, 37 * DAY)
+        branch.check()
     assert lost.economy.missed_meals > e.missed_meals
 
 

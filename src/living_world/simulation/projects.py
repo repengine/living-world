@@ -68,7 +68,7 @@ def ready(w: World, a: Offer, n: str) -> bool:
 def bind(w: World, t: Task, a: Offer) -> Batch:
     n = t.actor
     p = w.people[n]
-    if a.town != p.town or w.day > a.due or not eligibility(w, a):
+    if a.town != p.town or a.site != p.site or w.day > a.due or not eligibility(w, a):
         raise Invalid("The agreed land, access or season changed.")
     if not ready(w, a, n):
         raise Invalid("Wait for the preceding contribution and an open work period.")
@@ -132,6 +132,10 @@ def contribute(w: World, a: Offer, b: Batch | None, charged: int, n: str) -> str
     ):
         raise Invalid("The exact agreed work must take place.")
     if a.item == "supper":
+        from ..domain.presence import together
+
+        if n == a.target and not together(w, n, a.actor):
+            raise Invalid("The other diner has not arrived.")
         return _pot(w, a, b, charged)
     if b.skill != a.item or not production.produce(w, n, a.item, b.account, batch=b, charged=charged):
         raise Invalid("The agreed batch could not be completed.")
@@ -151,6 +155,10 @@ def settle(w: World, a: Offer, *, success: bool = False) -> dict[str, int]:
     """Divide completed output or release actual deposits on lapse or death."""
     if not a.store:
         return {}
+
+    def destination_for(n: str) -> str:
+        return deposit(w, a.town, n, a.accepted, a.site)
+
     from .kin import deposit
 
     store = w.economy.stock[a.store]
@@ -164,12 +172,11 @@ def settle(w: World, a: Offer, *, success: bool = False) -> dict[str, int]:
             )
             for n, amount in ((a.actor, first), (a.target, qty - first)):
                 if amount:
-                    transfer(w, a.store, n, item, amount)
+                    transfer(w, a.store, destination_for(n), item, amount)
     else:
         for n, goods in a.goods.items():
             for item, qty in goods.items():
-                here = w.people[n].town == a.town and n not in w.travel and not w.people[n].away
-                destination = n if here else deposit(w, a.town, n, a.accepted)
+                destination = destination_for(n)
                 transfer(w, a.store, destination, item, qty)
     if any(store.values()):
         raise Invalid("Unsettled joint property.")

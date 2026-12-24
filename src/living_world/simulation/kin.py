@@ -426,20 +426,21 @@ def _notify(w: World, n: str, names: list[str], source: int, kind: str, text: st
             )
 
 
-def deposit(w: World, town: str, owner: str, source: int) -> str:
+def deposit(w: World, town: str, owner: str, source: int, site: str = "") -> str:
     """A title can pass at once. Possessions must be collected where they were left."""
     k = owner
     while k in w.people and not w.people[k].alive:
         k = w.society.estates.get(k, "")
     if not k:
         return town + " market"
-    p = w.people[k]
-    if not p.away and p.town == town and k not in w.travel and k not in w.civic.imprisoned:
+    from ..domain.presence import present
+
+    if present(w, k, town, site) and k not in w.civic.imprisoned:
         return k
     account = f"estate {source} for {k} in {town}"
     if account in w.society.deposits:
         return account
-    w.society.deposits[account] = Deposit(town=town, owner=k, source=source)
+    w.society.deposits[account] = Deposit(town=town, site=site, owner=k, source=source)
     w.economy.cash[account] = 0
     w.economy.stock[account] = {}
     return account
@@ -457,6 +458,7 @@ def _collect(w: World) -> None:
                 or p.away
                 or k in w.travel
                 or p.town != depot.town
+                or (depot.site and p.site != depot.site)
                 or k in w.civic.imprisoned
             ):
                 continue

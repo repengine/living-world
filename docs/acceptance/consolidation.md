@@ -604,3 +604,26 @@ for that exact attempt. All 39 execution and measurement tests passed.
 The first run exposed a test comparing unrelated branches by event number
 after viewpoint entry. It now checks absence of performance in that branch.
 No matched benefit claim. The other routes in the inventory remain open.
+
+### Phase 3, meetings, personal aid and succession of work after 63c1c07
+
+The first CI run of the timing correction exposed a stale follow-up field
+assertion and an early end to the two-branch drought check. The same seed 42
+history with 30 people substituted roasting after its supply loss. Both branches
+could still eat on day 36, with fewer prepared meals left in the loss branch.
+On day 37 there were 12 missed meals there and none in the control. Check the
+substitution and delayed harm. This comparison does not establish adaptation
+by individual choice.
+
+The social initiative path also gave food, exchanged accusations or delivered
+invitations directly. It now starts the same timed activities as a command.
+A declined invitation costs only the approach. Acceptance schedules shared
+recreation. Actual attendance changes the relationship. Successive work on
+a plot or in a shared store instead requires access to the agreed site, with
+an absent partner's share held for collection. This still needs a consistent
+rule for learning of distant outcomes and collecting property.
+
+Focused offline checks of timing, work, relationships, kin, personal development,
+access, dependents and the drought comparison passed (100 checks, opening
+defaults unless set in the tests). Directly established agreements test their
+execution only. The implementation remains under review.

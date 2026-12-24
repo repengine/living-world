@@ -173,11 +173,34 @@ def _terms(w: World, t: Task, seconds: int) -> int:
     t.town = p.town
     from . import exchange, instruction, making, ways
 
+    if t.verb == "meet":
+        return social.attendees(w, t)
     if t.verb == "teach":
         instruction.check(w, t, starting=True)
         return H
     if t.verb in exchange.PARTIES:
         exchange.terms(w, t, starting=True)
+    if t.verb in {
+        "visit",
+        "gather",
+        "partner",
+        "family",
+        "project",
+        "pledge",
+        "adopt",
+        "gossip",
+        "separate",
+        "deny",
+        "accuse",
+        "correct",
+        "will",
+        "aid",
+        "forgive",
+        "ask about harm",
+    }:
+        t.participants = [t.target]
+        if t.verb == "aid":
+            t.holds = {n: {t.item or "food": t.units}}
     if t.verb == "donate":
         t.holds = {n: {"coins": t.units}}
     if t.verb == "inspect":
@@ -250,7 +273,13 @@ def _terms(w: World, t: Task, seconds: int) -> int:
         if not t.item:
             t.units = pledge.units - pledge.delivered
             t.item = pledge.item
-        return 300
+        if pledge.item != t.item or t.units > pledge.units - pledge.delivered:
+            t.obstacle = "Deliver only what remains of the agreed item."
+            return 60
+        if not together(w, n, t.target):
+            raise Invalid("Find the recipient first.")
+        t.holds = {n: {t.item: t.units}}
+        return 60
     if t.verb == "contribute":
         offer = social.find(w, n, t.target)
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
