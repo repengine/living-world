@@ -12,7 +12,7 @@ from ..domain.intentions import Ambition, Stage
 from ..domain.perception import demand
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
-from . import letterwriting, mandates, methods, production
+from . import letterwriting, mandates, methods, production, prospects
 from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
 
@@ -87,7 +87,12 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
             + int(skill == role) * 3
             + d.inclination("skill in " + skill, w.day)
         )
-    if valid and interest >= 112:
+    # A method someone has actually returned to is worth comparing even
+    # for those who seldom seek novelty. Desire belongs in the ranking.
+    practiced = {k for k in valid if (seen := p.practice.get(k)) and seen.count > 1}
+    if interest < 112:
+        valid = {k: v for k, v in valid.items() if k in practiced}
+    if valid:
         skill = max(valid, key=valid.__getitem__)
         level = p.skills.get(skill, 0)
         result.append(
@@ -130,7 +135,7 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
     return [
         a
         for a in result
-        if a.priority >= 57
+        if (a.priority >= 57 or a.interest == "mastery" and a.subject in practiced)
         and a.interest not in d.aims
         and not any(
             b.interest == a.interest
@@ -257,6 +262,7 @@ def comparison(
     routine: str,
     urgent: bool,
     judgment: Literal["local", "retained", "policy"],
+    satisfactory: list[int],
 ) -> Comparison:
     options = {k: v for k, v in considered.items() if v.excluded}
     for a in goals:
@@ -275,19 +281,29 @@ def comparison(
             excluded="urgent needs" if urgent else a.obstacle if a.interest not in scores else "",
         )
     options[routine] = Alternative(
+        basis=satisfactory,
         reason="I need relief."
         if urgent
+        else f"I chose {production.intention(p)} over other work and got what I wanted on {len(satisfactory)} different days."
+        if satisfactory
         else "Preserve time for my existing routine."
         if goals
         else "No other aim reached consideration.",
         score=scores[""],
     )
     return Comparison(
-        options=options, choice=p.development.choice, routine=routine, urgent=urgent, judgment=judgment
+        satisfactions=satisfactory,
+        options=options,
+        choice=p.development.choice,
+        routine=routine,
+        urgent=urgent,
+        judgment=judgment,
     )
 
 
-def priorities(w: World, p: Person, eligible: list[Ambition]) -> dict[str, int]:
+def priorities(
+    w: World, p: Person, eligible: list[Ambition], satisfactory: list[int]
+) -> dict[str, int]:
     """Compare a new wish against current ones before limiting simultaneous pursuit."""
     d = p.development
     scores: dict[str, int] = {}
@@ -307,7 +323,7 @@ def priorities(w: World, p: Person, eligible: list[Ambition]) -> dict[str, int]:
     quiet = 34 + (100 - p.traits.get("ambition", 50)) // 4 + int(p.age > 60) * 9
     if p.health < 65 or p.grief:
         quiet += 12
-    scores[""] = quiet
+    scores[""] = quiet + len(satisfactory) * (1 + (100 - p.traits.get("risk", 50)) // 25)
     return scores
 
 
@@ -345,7 +361,8 @@ def assess(w: World, n: str, ask: Ask) -> None:
     new = opportunities(w, p, considered) if not urgent and n not in w.civic.imprisoned else []
     proposed = sorted(new, key=lambda a: -a.priority)
     eligible = [*d.aims.values(), *proposed]
-    scores = priorities(w, p, eligible)
+    satisfactory = prospects.satisfying_work(p, production.intention(p), w.day) if not urgent else []
+    scores = priorities(w, p, eligible, satisfactory)
     quiet = scores[""]
     ranked = sorted(scores, key=lambda key: -scores[key])
     winner = ranked[0] if not urgent else ""
@@ -426,6 +443,7 @@ def assess(w: World, n: str, ask: Ask) -> None:
         else "retained"
         if w.local and key == d.local and was == d.choice
         else "policy",
+        satisfactory,
     )
     if (
         not local
@@ -603,7 +621,11 @@ def preferences(
             value += weigh(job, "skill in " + role)
         options[job] = (value, reason)
     if "rest" in options and (
-        p.grief or d.review and d.review.outcome == "preferred routine" and p.coins >= 24
+        p.grief
+        or d.review
+        and d.review.content
+        and p.coins >= 24
+        and prospects.satisfying_work(p, role, w.day)
     ):
         value, reason = options["rest"]
         options["rest"] = (value + max(p.grief // 3, 8), reason)

@@ -21,6 +21,7 @@ class Expectation(Record):
     support: list[int] = []
     confidence: int = 0
     recent: int = 0
+    alternative: str = ""
 
     @property
     def outlook(self) -> Literal["uncertain", "hopeful", "mixed", "doubtful"]:

@@ -32,6 +32,12 @@ class Comparison(Record):
     judgment: Literal["policy", "local", "retained"] = "policy"
     presented: list[str] = []
     expectation: Expectation | None = None
+    satisfactions: list[int] = []
+
+    @property
+    def content(self) -> bool:
+        """Reasons for staying after a genuine comparison, not a personality label."""
+        return self.outcome == "preferred routine" and bool(self.satisfactions)
 
     @property
     def scores(self) -> dict[str, int]:
@@ -73,6 +79,12 @@ class Comparison(Record):
             and (
                 self.expectation.decision != number
                 or self.expectation.method != self.choice.removeprefix("own ")
+                or self.expectation.alternative
+                and (
+                    self.outcome != "preferred routine"
+                    or self.expectation.alternative == self.choice
+                    or self.expectation.alternative not in (self.presented or scores)
+                )
             )
             or self.choice not in scores
             or self.presented
@@ -83,6 +95,13 @@ class Comparison(Record):
             )
             or self.routine
             and self.routine not in self.options
+            or self.satisfactions
+            and (
+                not self.routine
+                or self.urgent
+                or self.satisfactions != sorted(set(self.satisfactions))
+                or not set(self.satisfactions) <= set(self.options[self.routine].basis)
+            )
             or self.urgent
             and len(scores) != 1
             or any(

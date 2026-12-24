@@ -65,24 +65,49 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     # A sale settled just before this delivery changes which bills can be met.
     # A sibling without that sale must not leak into the reconstructed history.
     _, morning = db.run("credit", Command(kind="advance", until=6 * DAY + 570 * 60))
-    rev, funded = db.run("credit", Command(kind="advance", until=7 * DAY))
+    rev, ordinary = db.run("credit", Command(kind="advance", until=7 * DAY))
+    completion = 6 * DAY + 647 * 60
+    assert ordinary.economy.wages[n] == 3 + 6 + 4 + 4 + 4 and not ordinary.economy.owed(shop, n)
+    assert db.replay("credit") == rev
+    # Preserve the actual prior shifts. Determine the bill for the other
+    # workers ahead of Ewan from a solvent copy of this morning. It depends
+    # on the jobs those people decided to take, even in preceding days.
+    morning.events = db.history("credit", limit=ordinary.serial, before=morning.serial + 1)
+    assert len(morning.events) == morning.serial
+    cash = accounts.cash(morning, shop)
+    rich = morning.model_copy(deep=True)
+    accounts.transfer(rich, rich.towns[0], shop, "coins", 100)
+    db.start("solvent", rich)
+    _, funded = db.run("solvent", Command(kind="advance", until=completion))
+    arrears, wage = [e for e in funded.events if e.actor == n and e.kind in {"wage", "paid arrears"}]
+    assert (arrears.kind, arrears.at, arrears.changes["coins"]) == ("paid arrears", completion, 14)
+    assert (wage.kind, wage.at, wage.changes["coins"]) == ("wage", completion, 4)
     assert funded.economy.wages[n] == 3 + 6 + 4 + 4 + 4 and not funded.economy.owed(shop, n)
-    regular = [
-        (e.at, e.kind, e.changes["coins"])
+    other = [
+        (e.at, s.coins)
         for e in funded.events
+        if e.number < arrears.number
+        for s in e.settlements
+        if s.payer == shop and s.coins
+    ]
+    ahead = sum(coins for _, coins in other)
+    assert ahead > 1
+    expected = min(18, max(0, cash - ahead))
+    actual = [
+        (e.at, e.kind, e.changes["coins"])
+        for e in ordinary.events
         if e.actor == n and e.kind in {"wage", "paid arrears"}
     ]
-    completion = 6 * DAY + 647 * 60
-    assert regular == [(completion, "paid arrears", 14), (completion, "wage", 4)]
-    assert Ledger(tmp_path).replay("credit") == rev
-
-    # This morning the regular till can cover all four bills. Give the
-    # liquidity comparison its own opening balance. The other workers
-    # collecting before Ewan will claim 48. Preserve the actual prior shifts.
-    morning.events = db.history("credit", limit=funded.serial, before=morning.serial + 1)
-    assert len(morning.events) == morning.serial
-    assert accounts.cash(morning, shop) == 67
-    accounts.transfer(morning, shop, morning.towns[0], "coins", 20)
+    assert actual == [
+        *([(completion, "paid arrears", min(expected, 14))] if expected else []),
+        (completion, "wage", max(0, expected - 14)),
+        *([(7 * DAY, "paid arrears", 18 - expected)] if expected < 18 else []),
+    ]
+    # Set the opening till one coin short of reaching Ewan at all.
+    delta = cash - (ahead - 1)
+    if delta:
+        a, b = (shop, w.towns[0]) if delta > 0 else (w.towns[0], shop)
+        accounts.transfer(morning, a, b, "coins", abs(delta))
     db.start("restricted", morning)
 
     def purchase(line: str, quantity: int) -> World:
@@ -90,7 +115,8 @@ def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
         db.run(line, Command(kind="action", text="walk to Market"))
         _, customer = db.run(line, Command(kind="action", text=f"buy {quantity} grain"))
         assert customer.people["Gwyn"].inventory["grain"] == quantity
-        assert customer.economy.cash[shop] == 33 + quantity
+        previous = sum(coins for at, coins in other if at <= customer.at)
+        assert customer.economy.cash[shop] == ahead - 1 - previous + quantity
         while customer.at < 7 * DAY:
             last_time = customer.at
             _, customer = db.run(line, Command(kind="wait", until=7 * DAY))

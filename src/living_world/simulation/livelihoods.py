@@ -445,6 +445,10 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         presented=presented,
         judgment="local" if preferred else "policy",
     )
+    if reviewed.expectation and reviewed.outcome == "preferred routine":
+        reviewed.expectation.alternative = next(
+            (k for k in (presented or ranked) if k != choice and k in choices), ""
+        )
     r.source = w.emit(
         n,
         "work decision",
