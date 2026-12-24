@@ -435,6 +435,8 @@ def _adopt(w: World, p: Person, stages: dict[str, Stage]) -> None:
         if not a.origin:
             a.origin = d.source
             a.started = w.day
+            if a.interest == "savings":
+                a.kept = a.baseline = p.coins
             if a.interest == "mastery" and a.subject in p.practice:
                 a.baseline = p.practice[a.subject].count
             a.next_step = w.day

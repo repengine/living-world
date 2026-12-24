@@ -72,7 +72,7 @@ def pay_experience(w: World, source: int, expectation: Expectation | None = None
             "savings",
             "purse",
             source,
-            p.coins,
+            paid,
             "Earnings brought my savings to the amount I wanted.",
         )
 

@@ -1,18 +1,24 @@
 """A remembered attainment must still be attributable to the right person and performance."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain import DAY, Invalid, accounts
-from living_world.domain.state import World
+from living_world.domain.state import H, World
 from living_world.settings.coast import opening
 from living_world.simulation import ambitions, clock, decisions, exchange
 
 
-def test_each_pursuit_keeps_the_terms_of_its_own_evidence_on_reload() -> None:
+def saving() -> World:
     w = opening(42, False, day=7)
     p = w.people["Ruan"]
     accounts.transfer(w, p.name, p.town + " market", "coins", p.coins - 2)
     clock.advance(w, 9 * DAY)
+    return w
+
+
+def test_each_pursuit_keeps_the_terms_of_its_own_evidence_on_reload() -> None:
+    w = saving()
     z = World.model_validate_json(w.model_dump_json())
     z.check()
     assert not z.events
@@ -64,4 +70,54 @@ def test_consecutive_payments_must_account_for_the_earlier_installment() -> None
     w.check()
     a.performance[-1].prior = 8
     with pytest.raises(Invalid, match="previous performance"):
+        w.check()
+
+
+def test_returned_coins_cannot_replenish_a_reserve_from_earnings() -> None:
+    first = saving()
+    reloaded = World.model_validate_json(first.model_dump_json())
+    n = "Ruan"
+    for w in (first, reloaded):
+        p = w.people[n]
+        a = p.development.aims["savings"]
+        assert a.baseline == 7 and a.progress == p.coins == 10 and a.target == 12
+        if w is reloaded:
+            complete_activity(w, n, "give", "coins", "Alys", 7)
+            complete_activity(w, "Alys", "give", "coins", n, 7)
+            assert p.coins == 10 and a.progress == 3
+        clock.advance(w, 9 * DAY + 12 * H)
+        assert p.coins == 15
+        last = a.performance[-1]
+        earned = w.current_event(last.event)
+        assert (
+            earned
+            and earned.kind == last.kind == "wage"
+            and earned.changes["coins"] == last.amount == 5
+        )
+        if w is first:
+            assert a.proof == last.event and a.progress == 15
+        else:
+            assert a.progress == 8 and not a.proof and p.development.priority == "savings"
+        clock.advance(w, 10 * DAY + 12 * H)
+        assert a.stage == "fulfilled"
+        assert len(a.receipts) == (3 if w is reloaded else 2)
+        assert a.progress == (12 if w is reloaded else 15)
+        w.check()
+
+
+def test_the_same_reserve_accepts_sales_and_never_exceeds_what_is_kept() -> None:
+    w = saving()
+    p = w.people["Ruan"]
+    a = p.development.aims["savings"]
+    accounts.endow(w, p.name, 0, {"grain": 1, "wood": 1})
+    for item in ("grain", "wood"):
+        previous = p.coins
+        complete_activity(w, p.name, "sell", item)
+        last = a.performance[-1]
+        assert last.kind == "sale" and last.amount == p.coins - previous == 1
+    assert a.progress == 12 and a.proof == last.event
+    assert [s.kind for s in a.performance] == ["wage", "sale", "sale"]
+    w.check()
+    a.kept += 1
+    with pytest.raises(Invalid, match="retained earnings"):
         w.check()

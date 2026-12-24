@@ -37,6 +37,8 @@ class Ambition(Record):
     baseline: int = 0
     review_event: int = 0
     performance: list[Performance] = []
+    # Existing savings can be spent. Only new earnings can add to them.
+    kept: int = 0
     obstacle: str = ""
     reconsidered: int = 0
     stage: Stage = "active"
@@ -47,6 +49,8 @@ class Ambition(Record):
 
     @property
     def progress(self) -> int:
+        if self.interest == "savings" and self.performance:
+            return self.kept
         return self.performance[-1].total(self) if self.performance else 0
 
     @property
@@ -86,19 +90,23 @@ class Ambition(Record):
             or len(self.transitions) > 13
         ):
             raise Invalid("The current intention must follow from its history.")
-        if (
-            len(self.performance) > 16
-            or len(self.performance) < 16
-            and self.performance
-            and self.performance[0].prior
-        ):
+        saving = self.interest == "savings"
+        if len(self.performance) > 16 or not saving and self.kept:
             raise Invalid("Unexplained earlier progress.")
-        earlier = 0
+        earlier = self.baseline if saving else 0
         for i, receipt in enumerate(self.performance):
             receipt.verify(w, n, self)
-            if i and (receipt.prior != earlier or receipt.at < self.performance[i - 1].at):
+            if (i or len(self.performance) < 16) and (
+                receipt.prior > earlier
+                or not saving
+                and receipt.prior != earlier
+                or i
+                and receipt.at < self.performance[i - 1].at
+            ):
                 raise Invalid("Progress must follow the previous performance.")
             earlier = receipt.total(self)
+        if saving and (not 0 <= self.kept <= earlier or not self.end and self.kept > w.people[n].coins):
+            raise Invalid("The reserve cannot exceed retained earnings and initial savings.")
         prior = 0
         day = 0
         for step in self.transitions:

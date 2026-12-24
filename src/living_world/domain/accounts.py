@@ -124,7 +124,11 @@ def cash(w: World, owner: str) -> int:
 
 def _change(w: World, owner: str, delta: int) -> None:
     if owner in w.people:
-        w.people[owner].coins += delta
+        p = w.people[owner]
+        p.coins += delta
+        if delta < 0 and (reserve := p.development.aims.get("savings")):
+            # A personal savings goal earmarks no coins and confers no lien.
+            reserve.kept = min(reserve.kept, p.coins)
     elif owner in w.treasury:
         w.treasury[owner] += delta
     else:

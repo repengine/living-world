@@ -24,7 +24,7 @@ class Performance(Record):
     answer: int = 0
 
     def total(self, a: Ambition) -> int:
-        return self.amount if a.interest in {"mastery", "savings"} else self.prior + self.amount
+        return self.amount if a.interest == "mastery" else self.prior + self.amount
 
     def verify(self, w: World, n: str, a: Ambition, *, new: bool = False) -> None:
         if not (
@@ -53,7 +53,7 @@ class Performance(Record):
             raise Invalid("Independent work needs a completed shift.")
         if a.interest == "mastery" and p.skills.get(self.subject) != self.amount:
             raise Invalid("Mastery needs a new skill level.")
-        if a.interest == "savings" and p.coins != self.amount:
+        if a.interest == "savings" and p.coins < self.total(a):
             raise Invalid("Savings require received income.")
 
     def _match(self, n: str, a: Ambition, e: Event) -> None:
@@ -92,7 +92,7 @@ class Performance(Record):
             if (
                 e.kind not in {"wage", "service", "paid arrears", "sale", "public payment"}
                 or e.actor != n
-                or not 0 < paid <= self.amount
+                or not 0 < paid == self.amount
                 or e.kind != "sale"
                 and sum(s.coins for s in e.settlements if s.recipient == n) != paid
             ):
@@ -126,10 +126,12 @@ def credit(w: World, n: str, a: Ambition, event: int, amount: int) -> bool:
         kind=e.kind,
         subject=a.subject,
         amount=amount,
-        prior=a.progress,
+        prior=a.kept if a.interest == "savings" else a.progress,
         answer=answer,
     )
     step.verify(w, n, a, new=True)
+    if a.interest == "savings":
+        a.kept = step.total(a)
     a.performance = [*a.performance, step][-16:]
     a.obstacle = ""
     return True

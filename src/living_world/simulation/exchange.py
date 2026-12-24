@@ -129,7 +129,7 @@ def spot(
                     "savings",
                     "purse",
                     source,
-                    w.people[n].coins,
+                    price * qty,
                     "I reached my savings target through a sale.",
                 )
     elif not routine:
