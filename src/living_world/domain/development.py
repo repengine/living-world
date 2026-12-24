@@ -202,6 +202,17 @@ def interaction(w: World, n: str, other: str, event: int, kind: str) -> None:
         if kind == "teaching":
             feels = "inspired" if t.get("curiosity", 50) >= 60 else "encouraged"
         interpret(w, n, event, "relationship with " + other, 1, feels, kind + " from " + other)
+    elif kind == "separation":
+        interpret(
+            w,
+            n,
+            event,
+            "relationship with " + other,
+            -1,
+            "sad",
+            "My partnership with " + other + " ended.",
+            lasting=True,
+        )
     elif kind in {"lie", "theft", "harm", "betrayal", "refusal"}:
         feels = "angry" if t.get("pride", 50) > t.get("risk", 50) else "wary"
         if kind == "refusal":

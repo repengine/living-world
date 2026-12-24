@@ -229,7 +229,7 @@ class PendingReview(Record):
             raise Invalid("A pending review needs a person and a reason.")
         for sources in (self.activities, self.aims):
             if sources != sorted(set(sources)) or any(
-                not 0 < key <= w.serial or (event := w.current_event(key)) and not event.for_viewer(n)
+                not 0 < key <= w.serial or (event := w.current_event(key)) and not perception(event, n)
                 for key in sources
             ):
                 raise Invalid("A review needs the person's own evidence.")

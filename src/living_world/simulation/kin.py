@@ -12,7 +12,7 @@ from ..domain.state import DAY, YEAR, H, Task
 from ..domain.ties import Estate, Offer, Pregnancy, bond
 from ..domain.traits import Aptitude
 from ..mechanics import attempt, draw
-from . import households, housing, loans, lodging, migration, payroll, residence, support
+from . import households, housing, loans, lodging, migration, payroll, relationships, residence, support
 from .biography import announce, milestone, welcome
 from .decisions import Ask, disabled
 from .proposals import Submit
@@ -218,9 +218,7 @@ def separate(w: World, n: str, k: str) -> None:
         person.formation = source
         person.union = 0
         person.court_after = w.day + 180
-        b = bond(person, peer)
-        b.affection = max(-100, b.affection - 30)
-        b.resentment = min(100, b.resentment + 8)
+        relationships.react(w, person.name, peer, "separation", source)
     w.society.separations += 1
 
 

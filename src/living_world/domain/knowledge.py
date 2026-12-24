@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from .state import Event, Person, World
 
 
+ACCUSATIONS = frozenset({"theft", "harm", "betrayal", "lie"})
+
+
 class Concern(Record):
     event: int
     kind: str
@@ -31,6 +34,10 @@ class Concern(Record):
     reconsider: int = 0
     awaiting: str = ""
     settled: int = 0
+
+    @property
+    def alleged_harm(self) -> bool:
+        return self.kind in ACCUSATIONS
 
 
 class Memory(Understanding):

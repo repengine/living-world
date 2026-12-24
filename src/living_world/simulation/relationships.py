@@ -2,7 +2,7 @@
 
 from ..domain import Invalid, development
 from ..domain.claims import HELP, Evidence, learn
-from ..domain.knowledge import Concern, observed
+from ..domain.knowledge import ACCUSATIONS, Concern, observed
 from ..domain.state import Event, World
 from ..domain.ties import Offer, bond, bounded, remember
 
@@ -74,7 +74,10 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
         b.resentment = max(0, b.resentment - 2 - warmth)
     elif kind == "gift" and b.resentment == 0:
         b.affection = bounded(b.affection + max(1, warmth))
-    elif kind in {"harm", "theft", "betrayal", "refusal", "lie"}:
+    elif kind == "separation":
+        b.affection = bounded(b.affection - 30)
+        b.resentment = min(100, b.resentment + 8)
+    elif kind in ACCUSATIONS or kind == "refusal":
         weight = -(
             3 + pride if kind == "refusal" else 14 + pride + (loyalty if kind == "betrayal" else 0)
         )
@@ -82,7 +85,8 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
             weight -= p.customs.get("fairness", 50) // 25
         b.resentment = min(100, b.resentment - weight)
         b.affection = bounded(b.affection + weight // 2)
-        b.remembered_harm = event
+        if kind in ACCUSATIONS:
+            b.remembered_harm = event
         if b.hostility_since < 0:
             b.hostility_since = w.day
     elif kind == "retraction":
@@ -112,7 +116,11 @@ def react(w: World, n: str, other: str, kind: str, event: int) -> None:
     if w.events and w.events[-1].number == event and n in w.events[-1].audience:
         text = w.events[-1].text
     remember(w, n, event, kind, text, other, milestone=kind in {"theft", "betrayal", "harm"})
-    if kind in {"theft", "harm", "betrayal", "lie"}:
+    earlier = p.concerns.get(other)
+    if kind in ACCUSATIONS or (
+        (kind in {"refusal", "separation"} or kind == "impeded" and weight < 0)
+        and (not earlier or earlier.settled or not earlier.alleged_harm)
+    ):
         p.concerns[other] = Concern(
             event=event,
             kind=kind,

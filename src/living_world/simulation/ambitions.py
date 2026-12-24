@@ -14,6 +14,7 @@ from ..domain.state import Person, Task, World
 from . import letterwriting, mandates, methods, priorities, production
 from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
+from .reflection import avoiding
 
 QUIET = "keep the life I have"
 URGENT = "attend to immediate needs"
@@ -109,7 +110,13 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
     ties: dict[str, int] = {}
     for k, b in p.bonds.items():
         gap = w.day - p.contacts.get(k, max(b.last_day, p.household_since))
-        if gap < 28 or k in p.losses or b.resentment > 12 or p.refusal_until.get(k, 0) > w.day:
+        if (
+            gap < 28
+            or k in p.losses
+            or avoiding(w, p.name, k)
+            or b.resentment > 12
+            or p.refusal_until.get(k, 0) > w.day
+        ):
             continue
         attachment = b.affection + b.trust // 3 + b.gratitude // 4
         if attachment < 20 and k not in p.known_children and k != p.known_partner:
@@ -225,6 +232,9 @@ def obstacle(w: World, p: Person, a: Ambition) -> str:
         return "The debt is no longer mine to settle."
     if a.interest == "companionship":
         b = p.bonds.get(a.subject)
+        if avoiding(w, p.name, a.subject):
+            a.review_event = p.concerns[a.subject].last_review
+            return "I decided to keep my distance."
         if b and b.resentment > 20:
             return "I no longer want to seek their company."
         if a.attempts >= 2 and w.day >= a.next_step:
@@ -461,6 +471,7 @@ def contact(w: World, n: str, *, submit: Submit, ask: Ask = disabled) -> None:
             prior.paused(w.day)
             and p.refusal_until.get(k, 0) <= w.day
             and k not in p.losses
+            and not avoiding(w, n, k)
             and free_listener(w, n, k)
         ):
             prior.review_event = w.emit(
@@ -485,7 +496,13 @@ def contact(w: World, n: str, *, submit: Submit, ask: Ask = disabled) -> None:
     ):
         return
     k = a.subject
-    if find(w, n, k) or p.refusal_until.get(k, 0) > w.day or k in p.losses or k in p.awaiting:
+    if (
+        avoiding(w, n, k)
+        or find(w, n, k)
+        or p.refusal_until.get(k, 0) > w.day
+        or k in p.losses
+        or k in p.awaiting
+    ):
         return
     if together(w, n, k):
         if not free_listener(w, n, k):

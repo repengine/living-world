@@ -1,6 +1,6 @@
 """Recall can lead to a decision without a player naming the person involved."""
 
-from ..domain.deliberation import Alternative
+from ..domain.deliberation import Alternative, remind
 from ..domain.knowledge import Concern, recall, remember
 from ..domain.presence import can_address, can_work
 from ..domain.recollection import situation
@@ -95,6 +95,13 @@ def _responses(w: World, n: str, k: str, c: Concern) -> tuple[dict[str, Alternat
             score=min(100, b.resentment + p.traits.get("pride", 50) // 3 + max(0, -b.trust) // 3),
         ),
     }
+    if not c.alleged_harm:
+        reasons["let it rest"] = Alternative(
+            reason="I was disappointed. That doesn't mean they wronged me.",
+            basis=sorted([c.event, *evidence]),
+            score=p.traits.get("empathy", 50) // 2 + max(0, b.trust) // 4 + len(evidence) * 12,
+        )
+        return reasons, evidence
     possible: dict[str, tuple[str, int, str]] = {}
     if c.questions < 2:
         possible["seek an explanation"] = (
@@ -153,10 +160,11 @@ def _review(w: World, n: str, k: str, c: Concern, ask: Ask, *, submit: Submit) -
 
     reasons, evidence = _responses(w, n, k, c)
     options = {label: option.score for label, option in reasons.items() if option.score is not None}
+    earlier = c.response
     c.response, c.last_review = weigh(
         w,
         n,
-        f"I remember {c.kind} by {k}.",
+        f"I remember {c.kind} involving {k}.",
         options,
         ask,
         kind="recollection",
@@ -165,11 +173,23 @@ def _review(w: World, n: str, k: str, c: Concern, ask: Ask, *, submit: Submit) -
         routine="wait and see",
     )
     c.reconsider = 0
+    if (
+        c.response != earlier
+        and (wish := p.development.aims.get("companionship"))
+        and wish.subject == k
+    ):
+        remind(w, n, c.last_review, aims=True)
     c.revisits += 1
     c.due = w.day + min(180, 14 * 2 ** min(4, c.revisits))
     if c.response == "let it rest":
         c.awaiting = ""
         c.settled = c.last_review
+        if not c.alleged_harm:
+            # A private resolution changes my disposition. It earns no trust
+            # and cannot rescind someone's refusal or reinstate a relationship.
+            b = p.bonds[k]
+            b.resentment = 0
+            b.hostility_since = -1
     elif verb := reasons[c.response].action:
         c.awaiting = ""
         submit(
