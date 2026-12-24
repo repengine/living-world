@@ -65,6 +65,14 @@ class Resolution(Record):
     journey: int = 0
 
 
+class JourneyIntent(Record):
+    """Private operational links, independent of testimony or earlier reasons to travel."""
+
+    decisions: list[int]
+    inquiry: bool
+    status: Literal["pending", "blocked", "declined"] = "pending"
+
+
 class JourneyResult(Record):
     """Status of the required stops, independent of any optional trip home."""
 
@@ -93,6 +101,7 @@ class Event(Record):
     until: int = 0
     movement: Movement | None = None
     resolution: Resolution | None = None
+    journey_intent: JourneyIntent | None = None
     journey_result: JourneyResult | None = None
     choice: str = ""
     skill: str = ""
@@ -536,7 +545,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 43
+    version: int = 44
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -663,6 +672,7 @@ class World(Record):
         until: int = 0,
         check: Check | None = None,
         movement: Movement | None = None,
+        journey_intent: JourneyIntent | None = None,
         choice: str = "",
         channel: knowledge.Channel = "observation",
         practice: str = "",
@@ -693,6 +703,7 @@ class World(Record):
             changes=changes or {},
             check=check,
             movement=movement,
+            journey_intent=journey_intent,
             choice=choice,
             skill=skill or practice,
             beneficiary=beneficiary,

@@ -33,21 +33,72 @@ def execution(events: list[Event], number: int) -> str:
     return "executed"
 
 
-def receipts(choice: Event, row: list[Event]) -> list[Resolution]:
-    return [
-        e.resolution
-        for e in row
-        if e.resolution
-        and e.resolution.decision == choice.number
-        and e.resolution.participants
-        and e.resolution.participants[0] == choice.actor
-    ]
+class Progress:
+    """Reconstruct purpose from explicit bindings, including searches and unfinished attempts."""
+
+    def __init__(self, choice: Event, row: list[Event]) -> None:
+        self.journeys: dict[int, dict[str, object]] = {}
+        self.activities: list[Resolution] = []
+        self.participated: list[Resolution] = []
+        self.other: list[Resolution] = []
+        open_trips: set[int] = set()
+        for e in row:
+            plan = e.journey_intent
+            if plan and choice.number in plan.decisions and e.actor == choice.actor:
+                self.journeys[e.number] = {
+                    "event": e.number,
+                    "inquiry": plan.inquiry,
+                    "status": plan.status,
+                }
+                if plan.status == "pending":
+                    open_trips.add(e.number)
+            if (end := e.journey_result) and end.journey in open_trips:
+                self.journeys[end.journey].update(end.model_dump())
+                open_trips.remove(end.journey)
+            if not (r := e.resolution):
+                continue
+            if r.journey and r.journey in self.journeys and r.journey not in open_trips:
+                # A walk after the required purpose ended cannot change its outcome.
+                continue
+            if (
+                r.participants
+                and r.participants[0] == choice.actor
+                and (r.decision == choice.number or r.journey in open_trips)
+            ):
+                self.activities.append(r)
+            elif choice.actor in r.participants[1:]:
+                self.participated.append(r)
+            else:
+                self.other.append(r)
+
+    def status(self, choice: Event, row: list[Event]) -> str:
+        if not self.journeys:
+            return _individual(choice, row, self)
+        trips = list(self.journeys.values())
+        if any(j["status"] == "pending" for j in trips):
+            return "pending"
+        main = [j for j in trips if not j["inquiry"]]
+        if not main:
+            # A successful lookup does not mean the rest was possible.
+            return "pending" if trips[-1]["status"] == "completed" else str(trips[-1]["status"])
+        outcomes = {j["status"] for j in main}
+        if len(outcomes) > 1:
+            return "partial"
+        if main[-1]["status"] != "completed":
+            return str(main[-1]["status"])
+        if any(execution(row, r.attempt) == "partial" for r in self.activities):
+            return "partial"
+        return "completed"
 
 
 def performance(choice: Event, row: list[Event]) -> str:
+    return Progress(choice, row).status(choice, row)
+
+
+def _individual(choice: Event, row: list[Event], progress: Progress) -> str:
     """Keep reporting the original decision separately from later actors and follow-up."""
     same = [e for e in row if e.actor == choice.actor]
-    owned = receipts(choice, row)
+    owned = progress.activities
     attempts = {
         e.number for e in same if e.kind in {"attempt", "resumed"} and choice.number in e.causes
     }
@@ -66,9 +117,7 @@ def performance(choice: Event, row: list[Event]) -> str:
         if attempts and max(attempts) > max(r.attempt for r in owned):
             return "partial"
         return "completed"
-    shared = [
-        e.resolution for e in row if e.resolution and choice.actor in e.resolution.participants[1:]
-    ]
+    shared = progress.participated
     if shared:
         if shared[-1].interrupted:
             return "interrupted"
@@ -98,6 +147,7 @@ class Trace:
         self.choices: dict[int, Event] = {}
         self.effects: dict[int, list[Event]] = {}
         self.follow: dict[int, set[int]] = {}
+        self.trips: dict[int, set[int]] = {}
 
     def record(self, e: Event, mode: str = "all") -> None:
         # A new choice does not inherit attribution for its predecessor's work.
@@ -112,10 +162,27 @@ class Trace:
                 self.effects[e.number] = []
                 self.follow[e.number] = {e.number}
             return
+        # Journeys have their own lineage. In particular, the next search
+        # can be motivated by prior work without being performance of it.
+        if intent := e.journey_intent:
+            bound = {
+                key
+                for key in intent.decisions
+                if key in self.choices and self.choices[key].actor == e.actor
+            }
+            if bound and intent.status == "pending":
+                self.trips[e.number] = bound
+            for key in bound:
+                self.effects[key].append(e)
+            return
         sources = set(e.causes)
         if r := e.resolution:
             sources.update([r.decision, r.attempt])
         roots: set[int] = set()
+        if e.resolution and e.resolution.journey:
+            roots.update(self.trips.get(e.resolution.journey, ()))
+        if e.journey_result:
+            roots.update(self.trips.pop(e.journey_result.journey, ()))
         for source in sources:
             roots.update(self.follow.get(source, ()))
         if not roots:
@@ -143,14 +210,13 @@ class Trace:
 
 
 def facts(choice: Event, row: list[Event]) -> dict[str, object]:
-    owned = receipts(choice, row)
-    participated = [
-        e.resolution for e in row if e.resolution and choice.actor in e.resolution.participants[1:]
-    ]
+    progress = Progress(choice, row)
+    owned, participated = progress.activities, progress.participated
     performed = {number for r in owned + participated if r.completed for number in r.results}
     direct = [e for e in row if e.number in performed]
     return {
-        "performance": performance(choice, row),
+        "performance": progress.status(choice, row),
+        "journeys": list(progress.journeys.values()),
         "activities": [r.model_dump() for r in owned],
         "participated": [r.model_dump() for r in participated],
         "results": [e.number for e in direct],
@@ -169,10 +235,6 @@ def facts(choice: Event, row: list[Event]) -> dict[str, object]:
             e.number for e in direct if e.kind == "ambition fulfilled" and e.actor == choice.actor
         ],
         "deliveries": [e.number for e in row if e.kind == "delivery"],
-        "other_activities": [
-            e.resolution.model_dump()
-            for e in row
-            if e.resolution and e.resolution not in owned + participated
-        ],
+        "other_activities": [r.model_dump() for r in progress.other],
         "benefit": None,
     }

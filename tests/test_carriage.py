@@ -3,32 +3,14 @@
 from pathlib import Path
 
 import pytest
+from settlements import district
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, livelihoods, passage, play, production
+from living_world.simulation import activities, clock, kin, livelihoods, passage, play
 from living_world.simulation.decisions import disabled
-
-
-def district(*, depleted: bool = False) -> World:
-    w = opening(42, False)
-    town = w.towns[0]
-    w.services[town].update(
-        {"work:build": "Yard", "work:hearth": "Mill", "market": "Market", "water": "Ford"}
-    )
-    pools = w.economy.land[town].resources
-    for raw, place in {"wild": "Wood", "wood": "Wood", "fish": "Harbor"}.items():
-        pools[raw].location = place
-    for f in w.economy.fields.values():
-        f.site = "Fields"
-    for site in ("Harbor", "Ford", "Wood", "Fields", "Yard"):
-        w.ways[town][site].origins = ["Market"]
-    if depleted:
-        production.withdraw(pools["fish"], pools["fish"].stock)
-    w.check()
-    return w
 
 
 def test_worker_lives_through_each_leg_and_is_paid_only_after_delivery(tmp_path: Path) -> None:

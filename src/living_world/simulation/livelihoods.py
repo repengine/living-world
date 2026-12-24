@@ -596,26 +596,21 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         shift, steps = choices[choice]
     reason = scores[choice][1]
     author = shift.employer if shift else ""
-    if (
-        (r.choice, r.reason, r.authority) != (choice, reason, author)
-        or crisis
-        or w.cause
-        and r.reported == w.cause
-    ):
-        r.source = w.emit(
-            n,
-            "work decision",
-            f"{n} chose {choice}. {reason.capitalize()}.",
-            choice=choice,
-            audience=[],
-            causes=[
-                shift.authority if shift else 0,
-                *sorted(evidence),
-                p.development.source,
-                *[m.event for m in p.development.feeling(w.day)[:2]],
-            ],
-            changes={k: scores[k][0] for k in ranked},
-        )
+    # Repeating a choice after a new review starts a separate opportunity.
+    r.source = w.emit(
+        n,
+        "work decision",
+        f"{n} chose {choice}. {reason.capitalize()}.",
+        choice=choice,
+        audience=[],
+        causes=[
+            shift.authority if shift else 0,
+            *sorted(evidence),
+            p.development.source,
+            *[m.event for m in p.development.feeling(w.day)[:2]],
+        ],
+        changes={k: scores[k][0] for k in ranked},
+    )
     r.unavailable = unavailable
     r.eligible = ranked.copy()
     r.disposition = "chose" if len(ranked) > 1 else "no alternative"

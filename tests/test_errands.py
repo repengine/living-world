@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from settlements import household
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -11,17 +12,6 @@ from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import clock, play
 from living_world.simulation.decisions import disabled
-
-
-def household() -> World:
-    w = opening()
-    for n in ("Fara", "Una"):
-        w.people[n].site = "Inn"
-    accounts.transfer(w, "Fara", "outside", "food", w.people["Fara"].inventory["food"])
-    accounts.transfer(w, "Una", "outside", "food", w.people["Una"].inventory["food"])
-    accounts.transfer(w, "Una", "outside", "coins", w.people["Una"].coins)
-    w.at = 4 * H - 1
-    return w
 
 
 def test_a_carer_can_discover_the_price_then_buy_and_return_without_spending_the_wards_time(

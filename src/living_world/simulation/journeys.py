@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain.presence import enough_effort
-from ..domain.state import H, Inquiry, Invalid, Journey, Stop, Task, World
+from ..domain.state import H, Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
 from ..domain.ways import Party
 from . import directions, errands, parties
 from .decisions import Ask, disabled
@@ -230,6 +230,16 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
     return True
 
 
+def _intent(stops: list[Stop], inquiry: Inquiry | None, decision: int = 0) -> JourneyIntent:
+    # In particular, looking for directions can advance an existing care
+    # decision. Evidence motivating a fresh search is not an assignment.
+    plans = inquiry.stops if inquiry else stops
+    bindings = [s.task.decision for s in plans if s.task and not s.optional and s.task.decision]
+    if decision:
+        bindings.append(decision)
+    return JourneyIntent(decisions=list(dict.fromkeys(bindings)), inquiry=bool(inquiry))
+
+
 def embark(
     w: World,
     n: str,
@@ -283,6 +293,7 @@ def embark(
         raise Invalid("Choose uncommitted work for one traveler.")
     if n == w.player and not (directed or w.routines or household and w.provisions):
         raise Invalid("The traveler must decide.")
+    intent = _intent(stops, inquiry, decision)
     directions.learn(w, n)
     try:
         quote = estimate(w, n, stops, due=due, companions=companions)
@@ -307,7 +318,8 @@ def embark(
         n,
         "travel decision",
         f"{n} intends to {purpose}." + (" Via " + ", ".join(quote.path) + "." if quote.path else ""),
-        causes=[decision, *quote.sources],
+        causes=[decision, *quote.sources, *intent.decisions],
+        journey_intent=intent,
         changes={
             "walk": quote.walking,
             "time": quote.duration,
@@ -417,14 +429,18 @@ def consider(
     except (directions.Inaccessible, directions.Unknown) as exc:
         why = str(exc)
         known = p.directions.get(p.town)
+        site = directions.directory(w, n) if seek and isinstance(exc, directions.Unknown) else ""
+        stopped = _intent(stops, inquiry)
+        stopped.status = "blocked"
         w.emit(
             n,
             "no directions" if isinstance(exc, directions.Unknown) else "route unavailable",
             f"{n} cannot set out to {purpose}. {why}",
             audience=[n],
-            causes=[decision, known.seen if known else 0],
+            causes=[decision, known.seen if known else 0, *stopped.decisions],
+            journey_intent=None if site else stopped,
         )
-        if seek and isinstance(exc, directions.Unknown) and (site := directions.directory(w, n)):
+        if site:
             search = Inquiry(
                 purpose=purpose, stops=stops, value=value, alternatives=alternatives, reason=reason
             )
@@ -450,6 +466,8 @@ def consider(
     stay = alternatives + max(0, 50 - p.health) // 2 + max(0, 2 - p.labor) * 3
     leaving = value - plan.cost
     depart = leaving > stay
+    refusal = _intent(stops, inquiry)
+    refusal.status = "declined"
     review = w.emit(
         n,
         "journey considered",
@@ -462,7 +480,8 @@ def consider(
         choice="go" if depart else "stay",
         audience=[n],
         changes={"go": leaving, "stay": stay, "walk": plan.walking, "burden": plan.cost},
-        causes=[decision, *plan.sources],
+        causes=[decision, *plan.sources, *refusal.decisions],
+        journey_intent=None if depart else refusal,
     )
     if not depart:
         return "chose to stay"
