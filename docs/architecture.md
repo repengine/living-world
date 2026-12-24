@@ -367,3 +367,14 @@ the day. A later return cannot supply a missing result for a period of absence.
 The last report can remain visible to a carer after its authority expires.
 A separate issue remains for the evidence used in scheduling a scarce draw
 and for private requests which outlive the need that prompted them.
+
+A report of water rationing belongs to the observer, site and day.
+The person can allow time for an expected queue. Collection still uses
+the actual source on arrival. A routine request for help can lapse on
+intake. Only the person and helpers informed of that change can use it
+as evidence. A request for goods in its own right survives a meal.
+
+Work estimates use the employer responsible for each offer. Private and
+paid practice can both matter to a learner. An aim to produce for oneself
+still requires the right output. Settlement distinguishes town pay,
+pensions and the market's unpaid bills.

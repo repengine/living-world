@@ -2178,3 +2178,32 @@ A nine-day trace of the drought also found a missed promise of water followed
 by refused food despite supplies at the market. Investigate that sequence,
 what each person could see and whether the promise was still needed before
 drawing conclusions about scarcity. Phase 4 and E4 remain open.
+
+### Private evidence, requests and earnings · 79ccc9c, 83c4975, bddad6d · worlds 72–74
+
+Offline seed 42. Two people in different districts could act on a previously
+seen queue. The same supply without the visit, a changed location and
+yesterday's report did not convey present knowledge. Collection rechecked
+the site. The nine agenda checks passed.
+
+In the six-day drought comparison the first day's 29 missed drinks
+remained. The earlier history also lost nine portions of food. A volunteer
+was faulted after the requester had found her own drink. Recording intake
+for a contingent request preserved trust and the later choice to buy,
+deliver and eat three portions. No meals were lost in that comparison.
+Replay, the explicit transfer controls, 424 focused checks and the second
+drought regression passed. A volunteer could still promise to draw from
+a distant source using information never seen.
+
+The arrears failure exposed an assumption about which work the town pays
+for. An unentered worker earned three from town work alongside fourteen
+in private arrears. With town hiring withdrawn he chose private production
+between unpaid deliveries. A separate player branch completed a fourth
+sale and reconciled all eighteen in receipts. Both histories require the
+first three unpaid bills. A second paired test changed only cash on hand
+after five days. Both kinds of work remained available. With no cash the
+worker chose paid work first, then returned to personal production. The
+old snapshot had depended on an arbitrary difference in the value of
+practice. Seven payroll checks and the revised intentions replay passed
+after that finding. Strict typing and ownership checks passed. The full
+run at bddad6d is pending. Phase 4 and E4 remain open.

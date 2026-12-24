@@ -128,3 +128,8 @@ validates and carries out a booked collection or service. Only
 a drink. Only a completed activity can spend the reserved measure.
 The ownership checks guard these calls and the two different effects.
 Access selects the relevant day for all statements about a care plan.
+
+[Needs](../src/living_world/simulation/needs.py) records satisfaction
+of a contingent request on actual intake through dining or water.
+[Appeals](../src/living_world/simulation/appeals.py) owns its terms,
+witnesses and settlement. Receipt of goods alone cannot settle a need.

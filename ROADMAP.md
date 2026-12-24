@@ -148,8 +148,11 @@ and generation of new regions in Phase 18.
 - [x] Reconcile the food and drink actually used during a crossing, including a reversal before intake and a departure near midnight.
 - [x] Distinguish carrying a drink from serving it on the spot. Follow willing and unavailable helpers across different journeys.
 - [x] Settle the day's actual care. Preserve the carrier in the previous day's record and leave unobserved days unreported after an absence.
+- [x] Use dated observations to decide whether to leave early for a drink. Check scarcity on arrival.
+- [x] Distinguish a conditional request from an outstanding transfer. Retain the intended terms and settle only actual intake.
+- [x] Compare the actual payer and opportunity to practice when household spending competes with work.
 - [ ] Check what a distant volunteer knows about the source. Trace an appeal through a competing errand, independent intake and any outstanding promise.
-- [ ] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
+- [x] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
