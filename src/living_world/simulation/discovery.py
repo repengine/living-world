@@ -2,8 +2,10 @@
 
 from ..domain.deliberation import Alternative, Discovery, Prospect
 from ..domain.presence import at_service, witness
-from ..domain.state import DAY, Event, Person, World
-from . import staffing
+from ..domain.state import DAY, Event, Invalid, Person, Stop, Task, World
+from . import itineraries, staffing, timing
+from .attendance import free_until
+from .proposals import Opportunity
 
 ATTENTION = 200
 
@@ -113,8 +115,63 @@ def assess(w: World, n: str, offer: Prospect) -> Alternative:
     return Alternative(reason=reason, basis=sorted(set(basis)), score=score)
 
 
+def basis(w: World, n: str, subject: str) -> str:
+    """Only a change known to the applicant can reopen a declined offer."""
+    p = w.people[n]
+    for lead in p.development.discoveries.values():
+        offer = lead.offer
+        if offer.town == p.town and offer.subject == subject and lead.current(w.at):
+            return repr((lead.source, p.arrears // 5, p.skills.get(offer.skill), p.coins < 8))
+    return ""
+
+
+def visits(w: World, n: str) -> dict[str, Opportunity]:
+    """A remembered offer can justify a visit. Only the terms found on arrival justify filing."""
+    p = w.people[n]
+    result: dict[str, Opportunity] = {}
+    for lead in p.development.discoveries.values():
+        post = lead.offer
+        if post.town != p.town or not lead.current(w.at) or at_service(w, n, post.service):
+            continue
+        label = f"check the {post.service} about {post.subject}"
+        app = Task(actor=n, verb=post.method, item=post.subject)
+        option = assess(w, n, post)
+        visit = Stop(
+            destination=post.service, review="personal", seconds=60 * timing.MINUTES[post.method]
+        )
+        deadline = free_until(w, n, post.until - 1)
+        grounds = basis(w, n, post.subject)
+        if option.score is not None:
+            try:
+                quote = itineraries.estimate(w, n, [visit], due=deadline, preview=True)
+                option.reason += (
+                    f" Last seen at {post.site}. The walk would take {quote.walking // 60} minutes."
+                )
+                option.score -= quote.cost
+                option.basis = sorted(set(option.basis).union(quote.sources))
+                grounds = repr((grounds, quote.path, quote.cost))
+                if p.considered.get(label) == grounds:
+                    option.score = None
+                    option.excluded = "already reviewed"
+            except Invalid as exc:
+                option.reason += " " + str(exc)
+                option.excluded = "unreachable"
+                option.score = None
+        result[label] = Opportunity(app, option, grounds, visit, deadline)
+    return result
+
+
 def applications(w: World, n: str) -> dict[str, Alternative]:
-    return {"apply for " + post.subject: assess(w, n, post) for post in staffing.notices(w, n)}
+    result = {}
+    for post in staffing.notices(w, n):
+        rating = assess(w, n, post)
+        if rating.score is not None:
+            by = free_until(w, n, post.until - 1)
+            if w.at + timing.MINUTES[post.method] * 60 > by:
+                rating.excluded = "insufficient time"
+                rating.score = None
+        result["apply for " + post.subject] = rating
+    return result
 
 
 type Board = dict[str, Prospect]

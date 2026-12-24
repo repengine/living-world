@@ -24,6 +24,16 @@ def arrive(w: World, visit: Arrival, ask: Ask, *, submit: Submit) -> None:
     """A visit makes observation possible. It cannot commit the person to a transaction."""
     n, stop = visit.actor, visit.stop
 
+    if stop.review == "personal":
+        # A review after the other arrivals can still lead to declining or looking elsewhere.
+        w.reconsider[n] = w.emit(
+            n,
+            "inquiry",
+            f"I came to check the terms at the {stop.destination}.",
+            audience=[n],
+            causes=[visit.event, visit.decision],
+        )
+        return
     if stop.review == "shelter":
         from . import recovery
 

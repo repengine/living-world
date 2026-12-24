@@ -692,7 +692,7 @@ class Stop(Record):
 
     destination: str
     review: Literal[
-        "", "work", "provisions", "household", "relief", "trade", "materials", "shelter"
+        "", "work", "provisions", "household", "relief", "trade", "materials", "shelter", "personal"
     ] = ""
     sleep: SleepSearch | None = None
     mending: RepairNeed | None = None
@@ -868,7 +868,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 153
+    version: int = 154
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

@@ -18,7 +18,6 @@ from . import (
     politics,
     prices,
     production,
-    staffing,
 )
 from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
@@ -167,10 +166,10 @@ def alternatives(
     ):
         res["arrange an inheritance"] = 40 + p.age // 2
     seen = discovery.applications(w, n)
-    learning = instruction.possibilities(w, n)
+    offers = instruction.possibilities(w, n) | discovery.visits(w, n)
     if opportunities is not None:
-        opportunities.update(learning)
-    seen.update((choice, offer.assessment) for choice, offer in learning.items())
+        opportunities.update(offers)
+    seen.update((choice, offer.assessment) for choice, offer in offers.items())
     if observed is not None:
         observed.update(seen)
     for option, a in seen.items():
@@ -507,8 +506,20 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> N
     w.cause = src
     try:
         if selected := opportunities.get(choice):
-            selected.action.decision = src
-            submit(w, selected.action, ask=ask)
+            if selected.visit:
+                journeys.embark(
+                    w,
+                    n,
+                    choice,
+                    [selected.visit],
+                    decision=src,
+                    due=selected.by,
+                    ask=ask,
+                    submit=submit,
+                )
+            else:
+                selected.action.decision = src
+                submit(w, selected.action, ask=ask)
             p.considered[choice] = selected.grounds
             f.obstacle = ""
         else:
@@ -626,22 +637,7 @@ def evidence(w: World, n: str, choice: str) -> str:
         key = choice.removeprefix("file a claim on ").removeprefix("inspect the survey of ")
         return str((p.town, p.site, p.readings.get(key), w.civic.leaders[p.town]))
     if choice.startswith("apply for "):
-        role = staffing.name(w, p.town, choice.removeprefix("apply for "))
-        return str(
-            (
-                staffing.terms(role),
-                tuple(
-                    known.source
-                    for known in p.development.discoveries.values()
-                    if known.offer.subject == role.name and known.offer.town == p.town
-                ),
-                p.arrears // 5,
-                len(role.members),
-                p.skills.get(role.skill),
-                p.coins < 8,
-                w.civic.leaders[p.town] if role.public else w.economy.markets[p.town].delegate,
-            )
-        )
+        return discovery.basis(w, n, choice.removeprefix("apply for "))
     if choice in {"seek civilian work", "use my strongest trade"}:
         return str(
             (

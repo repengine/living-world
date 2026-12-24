@@ -20,6 +20,8 @@ class Opportunity:
     action: Task
     assessment: Alternative
     grounds: str
+    visit: Stop | None = None
+    by: int = 0
 
 
 @dataclass(frozen=True)
