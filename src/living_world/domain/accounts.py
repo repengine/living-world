@@ -238,6 +238,7 @@ def consume(w: World, n: str, item: str, units: int) -> lots.Flow | None:
         _change(w, n, -units)
     else:
         if dates := lots.take(w, n, item, units):
+            lots.retire(w, item, dates)
             issued = lots.Flow("", item, dates)
         record_issue(w, n, item, units)
     increase(w.economy.consumed, item, units)

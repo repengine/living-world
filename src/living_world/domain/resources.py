@@ -649,6 +649,8 @@ class Economy(Record):
     equipment: dict[str, Equipment] = {}
     implements: dict[str, Implement] = {}
     dates: StockDates = {}
+    # Outstanding receipts span stores, reservations and freight, irrespective of owner.
+    outstanding: dict[str, Dates] = {}
     land: dict[str, Territory] = {}
     fields: dict[str, Field] = {}
     assets: dict[str, Asset] = {}

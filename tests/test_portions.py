@@ -101,3 +101,24 @@ def test_a_returning_carer_cannot_substitute_other_portions_for_an_identified_pu
         )
     assert Ledger(tmp_path).replay("visit") == rev
     end.check()
+
+
+def test_the_remaining_claim_survives_loss_of_the_original_event_window(tmp_path: Path) -> None:
+    w, first, second = two_receipts()
+    clock.begin(w, Task(actor=N, verb="eat", units=1))
+    db = Ledger(tmp_path)
+    db.start("book", w)
+    rev, _ = db.run("book", Command(kind="advance", until=w.tasks[N].due))
+    restored = Ledger(tmp_path).load("book")[1]
+    assert not restored.current_event(first) and not restored.current_event(second)
+    day = restored.economy.outstanding["food"][5]
+    assert day[first] == 1 and day[second] == 2
+    again = restored.model_copy(deep=True)
+    actual = again.economy.dates[N]["food"][5]
+    actual[first], actual[second] = actual[second], actual[first]
+    with pytest.raises(Invalid, match="outstanding receipts"):
+        again.check()
+    accounts.consume(restored, N, "food", 1)
+    assert first not in day and day[second] == 2
+    restored.check()
+    assert db.replay("book") == rev

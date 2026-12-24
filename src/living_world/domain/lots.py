@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -55,6 +54,30 @@ def _remove(day: dict[int, int], source: int, units: int) -> None:
         del day[source]
 
 
+def _merge(register: dict[str, Dates], item: str, dates: Dates) -> None:
+    row = register.setdefault(item, {})
+    for due, batch in dates.items():
+        day = row.setdefault(due, {})
+        for source, quantity in batch.items():
+            _add(day, source, quantity)
+
+
+def retire(w: World, item: str, dates: Dates) -> None:
+    """Only actual disposition or a replacement receipt extinguishes the original claim."""
+    if not dates:
+        return
+    balance = w.economy.outstanding
+    row = balance.get(item, {})
+    for due, batch in dates.items():
+        day = row.get(due, {})
+        for source, quantity in batch.items():
+            _remove(day, source, quantity)
+        if not day:
+            del row[due]
+    if not row:
+        del balance[item]
+
+
 def date(w: World, owner: str, item: str, units: int, dates: Dates | None = None) -> Dates:
     if not marked(w, item) or not units:
         return {}
@@ -62,13 +85,10 @@ def date(w: World, owner: str, item: str, units: int, dates: Dates | None = None
         days = w.economy.storage[item].lifetime
         assert days
         dates = {w.day + days + 1: {0: units}}
+        _merge(w.economy.outstanding, item, dates)
     if not _valid(w, dates, units):
         raise Invalid("The dates do not match the stock.")
-    row = w.economy.dates.setdefault(owner, {}).setdefault(item, {})
-    for due, batch in dates.items():
-        target = row.setdefault(due, {})
-        for source, qty in batch.items():
-            _add(target, source, qty)
+    _merge(w.economy.dates.setdefault(owner, {}), item, dates)
     return dates
 
 
@@ -104,6 +124,13 @@ def record(w: World, flows: Iterable[Flow | None], receipt: int) -> list[Use]:
     for flow in flows:
         if not flow:
             continue
+        if flow.store:
+            retire(w, flow.item, flow.dates)
+            _merge(
+                w.economy.outstanding,
+                flow.item,
+                {day: {receipt: amount} for day, amount in quantities(flow.dates).items()},
+            )
         for due, batch in sorted(flow.dates.items()):
             for source, amount in sorted(batch.items()):
                 if source >= receipt or amount <= 0:
@@ -189,7 +216,7 @@ def check(
     w: World,
     goods: dict[str, dict[str, int]],
     dates: StockDates,
-    booked: Counter[tuple[int, str, int]],
+    booked: dict[str, Dates],
     *,
     issued: int | None = None,
 ) -> None:
@@ -204,16 +231,16 @@ def check(
                 or max(row) > latest + 1 + (w.economy.storage[item].lifetime or 0)
             ):
                 raise Invalid("Invalid dated stock.")
+            _merge(booked, item, row)
             for due, batch in row.items():
-                for source, qty in batch.items():
+                for source in batch:
                     if source and (event := w.current_event(source)):
                         issued_qty = sum(
                             line.units
                             for line in event.stock
                             if line.store and line.expires == due and line.item == item
                         )
-                        booked[source, item, due] += qty
-                        if booked[source, item, due] > issued_qty:
+                        if booked[item][due][source] > issued_qty:
                             raise Invalid("The receipt cannot account for these dated goods.")
     for owner, items in goods.items():
         if any(
@@ -227,7 +254,7 @@ def verify(w: World, holds: Iterable[tuple[dict[str, dict[str, int]], StockDates
     if w.issuing:
         raise Invalid("Publish after the transaction has settled.")
     goods = {n: p.inventory for n, p in w.people.items()} | w.economy.stock
-    booked: Counter[tuple[int, str, int]] = Counter()
+    booked: dict[str, Dates] = {}
     check(w, goods, w.economy.dates, booked)
     for reserved, dates in holds:
         check(w, reserved, dates, booked)
@@ -240,3 +267,5 @@ def verify(w: World, holds: Iterable[tuple[dict[str, dict[str, int]], StockDates
                 booked,
                 issued=lot.sent,
             )
+    if booked != w.economy.outstanding:
+        raise Invalid("Dated goods must reconcile with the outstanding receipts.")

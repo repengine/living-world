@@ -91,7 +91,8 @@ def receive(w: World) -> None:
             continue
         if lost := lots.expired(lot.dates, w.day):
             increase(w.economy.spoiled, lot.item, lost)
-            lot.dates = {due: qty for due, qty in lot.dates.items() if due > w.day}
+            expired = {due: lot.dates.pop(due) for due in list(lot.dates) if due <= w.day}
+            lots.retire(w, lot.item, expired)
             lot.units -= lost
             w.emit(
                 lot.agent,
@@ -102,6 +103,7 @@ def receive(w: World) -> None:
                 site=lot.site,
                 causes=[lot.source],
                 changes={lot.item: -lost},
+                stock=(lots.Flow("", lot.item, expired),),
             )
             if not lot.units:
                 _notify(w, lot)

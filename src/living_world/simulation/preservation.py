@@ -9,7 +9,7 @@ from . import custody, occupation
 
 def waste(w: World, owner: str, item: str, qty: int) -> None:
     """Remove damaged goods once, without reporting a sale or productive consumption."""
-    lots.take(w, owner, item, qty)
+    lots.retire(w, item, lots.take(w, owner, item, qty))
     e = w.economy
     increase(e.spoiled, item, qty)
     if owner.endswith(" market") and item == "food":
