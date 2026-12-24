@@ -159,3 +159,11 @@ the subsequent crossing, spoilage, receipt and notice. [Transport](../src/living
 owns capacity and entrusted loads shared by jobs, sales and collection.
 [Accounts](../src/living_world/domain/accounts.py) records actual local
 issues. Freight uses that history to estimate future demand.
+
+
+[Lots](../src/living_world/domain/lots.py) owns the stock dates and
+dated withdrawals used by accounts and freight. [Preservation](../src/living_world/simulation/preservation.py)
+settles storage losses and interrupts work that has lost its inputs.
+[Frames](../src/living_world/application/frames.py) supplies the same
+bounded ancestry to the history reader and event trace. [Journal](../src/living_world/application/journal.py)
+reconstructs the chosen prefix for the [decision audit](../scripts/community_audit.py).

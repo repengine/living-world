@@ -139,7 +139,7 @@ and generation of new regions in Phase 18.
 - [x] Reconcile exposure during the day with the weather used at the next daily boundary. Investigate shortfalls when an earlier errand and a shift compete with a later trip for drinking water.
 - [x] `4A.2` Connect sleep, fatigue, health and illness to capacity, recovery and the risks of leaving shelter.
 - [x] `4B.1` Derive access from possession, residence, pooling rules, protected shares, delegation and individual permission at the time of use.
-- [ ] `4C.1` Account for food and water from source through storage, processing, transport and consumption, including waste.
+- [x] `4C.1` Account for food and water from source through storage, processing, transport and consumption, including waste.
 - [x] `4D.1` Represent responsibility for a dependent separately from the practical ability and willingness to provide care.
 
 ### Implementation
@@ -157,7 +157,9 @@ and generation of new regions in Phase 18.
 - [x] Reconcile overlapping market exports against one local reserve through departure.
 - [x] Follow a paid shipment from a particular landing through notice, collection and carriage to usable stock.
 - [x] Let an occupied merchant revisit the books, carry local goods and recheck authority, demand and space when loading. Protect actual local use through the replacement delay.
-- [ ] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
+- [x] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
+- [x] Keep the age of actual stock through booking, expiry, processing, carriage, interrupted work and delivery. Reconstruct bills across a customer branch.
+- [ ] Reconcile the kitchen estimate with the journeys, equipment, other claims and time required to deliver usable meals.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
 - [x] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.

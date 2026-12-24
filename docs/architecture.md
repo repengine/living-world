@@ -429,3 +429,29 @@ Reports reach a witness or follow the post. Promised, shipped and
 uncollected quantities matter to the next order. Only goods at the
 shop can be sold there. An order for the player to trade authorizes
 the trip and handling described on the market notice.
+
+
+### Stock age and payment histories
+
+Markets know public route closures. A charter to trade still permits
+local business during a shipping interruption. If every wholesale
+connection is closed there is no ordinary trade visit. An outstanding
+specific instruction still has its own checks.
+
+[The setting](../settings/greyhaven/preservation.json) describes
+storage losses and the last usable day. Withdrawals use the oldest
+available goods first. Each hold keeps its own dated portions through
+revalidation. A later delivery cannot replace spoiled inputs. A pause
+releases the goods and resuming needs a new reservation. Midnight
+interrupts work with expired inputs before completion. Unused stock
+retains its dates through return, payment in kind, inheritance and
+custody changes. In transit a consignment reconciles losses at its
+expected arrival and on subsequent days of delay. Until then its
+manifest describes what left. Production creates new dated output only
+on successful work. This is an estimate of deterioration in the chosen
+setting. It has no continuous temperature model.
+
+To attribute later settlement to earlier performance, a research trace
+replays the selected ancestry from its founding events. Each parent
+stops at the precise fork. Branch replay alone still checks only its
+own frames and agreement with the parent checkpoint.

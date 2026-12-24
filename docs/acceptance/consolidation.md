@@ -2336,3 +2336,51 @@ before leaving the shop.
   passed. This is a conservative estimate. It can overstate future
   use after an exceptional opening day. No behavior over other seasons,
   general commercial planning or benefit under E4 is inferred.
+
+
+### Phase 4 · Local trade, dated supplies and inherited claims
+
+- At a40564a the unmodified 33-day comparison passed in the isolated
+  CI run, including the deficit, real substitute labor, cumulative
+  stock and final stock checks. This resolves the comparison at
+  that revision. It is a seed 42 two-town comparison of parts and flour
+  access. No inference, study expansion, confirmation or E4 claim.
+  The run failed overall with 1,255 passing and four failing tests in
+  1,204 s. Restoring wholesale trade changed the cash, timing and
+  priorities behind two wage cases, skill practice and personal aims.
+- c3c7e8c and 81618a6. A merchant can still seek a neighboring bid
+  during a coastal closure. With no second town there is no trading
+  trip. Closing the whole mandate in the wage comparison had also
+  stopped ordinary local business. Even a pre-freight snapshot at
+  78507dd had insufficient cash for the expected partial wage. The
+  revised comparison follows the same unpaid performances in two
+  histories. A visitor buys thirteen grain at the counter before the
+  next delivery in one. The shop clears three old bills and pays one
+  of four on the new shift, then the remaining three later. Without
+  that sale it pays two against the oldest bill at delivery and zero
+  on the new shift. The audit had omitted inherited decisions. A
+  separate open comparison retains the actual exports and private
+  shifts. The practice comparison checks a costly trial without skill
+  credit through day nine and the later milling shift through day ten.
+- b25385f, world 85. A fish from the opening day and a fresher delivery were held
+  apart. Cooking before expiry yielded two meals. A later start lost
+  the original fish, stopped the work and released the fuel. An older
+  arrival could not replace a portion booked for eating. Suspending
+  and resuming changed which portion was available first. A three-fish
+  shipment lost one in transit. A delay lost the rest. A recorded
+  player trip across midnight reached the mill with only fuel. The
+  carrier returned it without a wage. A manually jumped freight test
+  originally skipped outstanding activities. The isolated comparison
+  now starts loading outside a routine opening and inspects the
+  receiving rule directly. Only the player case demonstrates the full
+  journey. The complete crossing and household cases remain separate.
+- In the autonomous cash comparison Ruan took paid work, then private
+  work the next day, sooner than the old day-eight observation. With
+  dated stores his later review put saving above mastery. The test
+  checks the still-active aim immediately after the paid shift, the
+  separate private receipt, then the priority and evidence for
+  deferral. These are offline policy observations. Focused results
+  with these changes were 61 trade, wage and execution checks, ten
+  personal development checks and 27 carriage, receipt and spoilage
+  checks. A comprehensive rerun is pending. Projection of feasible
+  processing, harvest substitution and lodging remain open.
