@@ -180,8 +180,6 @@ class Person(Identity):
     debts: dict[str, int] = {}
     inventory: dict[str, int] = {}
     skills: dict[str, int] = {}
-    study: str = ""
-    tutor_event: int = 0
     goal: str = ""
     known_docs: list[str] = []
     readings: dict[str, str] = {}
@@ -568,7 +566,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 54
+    version: int = 55
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

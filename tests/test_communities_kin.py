@@ -253,7 +253,7 @@ def test_departure_blockade_and_a_move() -> None:
     w.check()
 
 
-def test_automatic_move_and_apprenticeship() -> None:
+def test_autonomous_movement_and_mentoring_after_completed_instruction() -> None:
     w = opening()
     p = w.people["Sela"]
     p.traits["independence"] = 85
@@ -277,17 +277,23 @@ def test_automatic_move_and_apprenticeship() -> None:
     child = w.people["Effie"]
     child.born = 242 - 30 * 150
     _day(w, 242)
-    assert child.age == 12 and child.apprentice and child.apprentice_since == 242
-    tutor = child.apprentice
+    assert child.age == 12 and not child.mentorship
+    tutor = w.tasks[child.name].target
     assert w.tasks[tutor].verb == "teach"
     advance(w, w.tasks[tutor].due)
-    assert child.work == "student" and child.skills.get(child.study, 0)
-    w.people[tutor].town = w.towns[1]
+    first = w.people[child.name].mentorship
+    assert first and first.teacher == tutor and first.since == first.last == 242
+    assert child.work == "student" and child.skills.get(first.skill, 0)
+    assert first.practice in next(e.causes for e in w.events if e.number == first.source)
+    begin(w, Task(actor=tutor, verb="move", item="Inn"))
     _day(w, 452)
-    assert not child.apprentice
-    _day(w, 482)
-    assert child.apprentice and child.apprentice != tutor
-    advance(w, w.tasks[child.apprentice].due)
+    assert w.people[tutor].site == "Inn"
+    assert not child.mentorship
+    alternate = w.tasks[child.name].target
+    assert alternate != tutor
+    advance(w, w.tasks[alternate].due)
+    later = w.people[child.name].mentorship
+    assert later and later.teacher == alternate and later.source > first.source
     _day(w, 512)
     assert child.formation
     w.check()

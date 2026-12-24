@@ -487,6 +487,10 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
+    if completed and t.verb == "teach":
+        from .instruction import reconsider
+
+        reconsider(w, w.events[first], ask)
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         for traveler in [t.actor, *t.participants]:
             if present(w, traveler, t.town):

@@ -77,7 +77,8 @@ def test_filing_the_application_does_not_perform_the_signers_work(
 def test_pending_practice_is_neither_instruction_nor_learning(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
     db.start("town", openings())
-    db.run("town", Command(kind="advance", until=DAY + H - 1))
+    _, before = db.run("town", Command(kind="advance", until=DAY + H - 1))
+    assert not before.people["Kit"].mentorship and not before.society.mentorships
     for actor in ["Iona", "Kit"]:
         pending = decision(db, actor, "study decision")
         assert pending["performance"] == "pending" and pending["pending"] and not pending["learned"]
@@ -105,7 +106,8 @@ def test_pending_practice_is_neither_instruction_nor_learning(tmp_path: Path) ->
 def test_a_later_lesson_is_not_another_hour_for_the_same_request(interrupt: bool) -> None:
     w = openings()
     clock.advance(w, DAY + H)
-    assert w.people["Kit"].apprentice == "Iona"
+    link = w.people["Kit"].mentorship
+    assert link and link.teacher == "Iona" and link.skill == "repair"
     if "Iona" in w.tasks:
         clock.advance(w, w.tasks["Iona"].due)
     # A second opportunity to ask. Both people choose again.
@@ -131,3 +133,22 @@ def test_a_later_lesson_is_not_another_hour_for_the_same_request(interrupt: bool
     assert second["performance"] == ("interrupted" if interrupt else "participated")
     assert not second["learned"]
     w.check()
+
+
+def test_entering_a_resident_can_cancel_the_initial_practice_without_any_continuing_link(
+    tmp_path: Path,
+) -> None:
+    db = Ledger(tmp_path)
+    db.start("town", openings())
+    db.run("town", Command(kind="advance", until=DAY + H - 1))
+    for person in ("Kit", "Iona"):
+        db.enter("town", person, actor=person)
+        rev, after = db.run(person, Command(kind="action", text="cancel"))
+        assert after.at == DAY + H - 1 and not after.society.mentorships
+        assert (
+            not after.people["Kit"].mentorship
+            and "Iona" not in after.tasks
+            and "Kit" not in after.tasks
+        )
+        assert not [e for e in db.history(person, viewer=person) if e.kind in ("mentorship", "lesson")]
+        assert db.replay(person) == rev

@@ -316,7 +316,6 @@ def test_an_instructor_can_pass_on_a_method_and_a_level_in_one_lesson() -> None:
     w = opening()
     learner = w.people["Effie"]
     learner.age = 14
-    learner.apprentice = "Jon"
     learner.work = "farmer"
     learner.skills["till"] = 2
     w.people["Jon"].skills["till"] = 4

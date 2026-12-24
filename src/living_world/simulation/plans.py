@@ -44,7 +44,7 @@ def motives(w: World, p: Person) -> dict[str, int]:
         "belonging": min(100, max(0, w.day - contact) * p.traits.get("sociability", 50) // 14),
         "security": min(100, max(0, 15 - p.coins) * 3 + obligations + p.arrears),
         "autonomy": min(100, p.traits.get("ambition", 50) // 2 + p.arrears),
-        "curiosity": p.traits.get("curiosity", 50) // 2 + int(p.apprentice != "") * 15,
+        "curiosity": p.traits.get("curiosity", 50) // 2 + int(p.mentorship is not None) * 15,
     }
 
 

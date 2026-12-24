@@ -667,9 +667,8 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
             continue
         if r.guardian == n:
             _guardian(w, k)
-        if r.apprentice == n:
-            r.apprentice = r.study = ""
-            r.tutor_event = 0
+        if r.mentorship and r.mentorship.teacher == n:
+            r.mentorship = None
     for offer in list(w.society.offers):
         if n in (offer.actor, offer.target):
             w.society.offers.remove(offer)
@@ -954,9 +953,8 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
             continue
         age_days = w.day - p.born
         p.age = max(0, age_days // YEAR)
-        if p.age >= ADULT and (p.guardian or p.apprentice or age_days == ADULT * YEAR):
-            p.guardian = p.apprentice = p.study = ""
-            p.tutor_event = 0
+        if p.age >= ADULT and (p.guardian or age_days == ADULT * YEAR):
+            p.guardian = ""
             if p.voice == "young":
                 p.voice = "outgoing" if p.traits.get("sociability", 50) > 60 else "reserved"
             p.formation = milestone(

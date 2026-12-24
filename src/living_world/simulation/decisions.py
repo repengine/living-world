@@ -160,7 +160,16 @@ def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
 
 
 SHAREABLE_MEMORIES = frozenset(
-    {"birth", "inheritance", "apprenticeship", "partnership", "guardian", "death", "learned trade"}
+    {
+        "birth",
+        "inheritance",
+        "apprenticeship",
+        "mentorship",
+        "partnership",
+        "guardian",
+        "death",
+        "learned trade",
+    }
 )
 
 
@@ -239,8 +248,10 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
         notes.append(record)
     if topic.intersection({"work", "job", "trade", "living", "occupation", "profession"}):
         notes.append(f"My actual occupation is {p.work}. If asked, give that job directly.")
-        if p.apprentice:
-            notes.append(f"My instructor is {p.apprentice}.")
+        if p.mentorship:
+            notes.append(
+                f"I studied {p.mentorship.skill} with {p.mentorship.teacher}. We talked about further lessons."
+            )
     if topic.intersection(
         {"price", "prices", "buy", "sell", "market", "food", "supplies", "fuel", "grain"}
     ):
@@ -333,8 +344,8 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
     ):
         article = "an" if p.work[:1].lower() in "aeiou" else "a"
         lines.append(f"I’m {article} {p.work}.")
-        if p.apprentice:
-            lines.append(f"I’m learning from {p.apprentice}.")
+        if p.mentorship:
+            lines.append(f"I’ve studied {p.mentorship.skill} with {p.mentorship.teacher}.")
     else:
         return []
     return [

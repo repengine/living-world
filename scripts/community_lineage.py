@@ -25,6 +25,8 @@ KIN = {
     "custom",
     "adoption",
     "apprenticeship",
+    "mentoring request",
+    "mentorship",
     "learned trade",
     "learned",
     "lesson",

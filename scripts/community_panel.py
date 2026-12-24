@@ -64,7 +64,8 @@ class Trial(BaseModel):
     digest: str = ""
     mode: str = ""
     towns: int = 0
-    apprenticeships: int = 0
+    apprenticeships: int | None = None  # Historical trials counted the initial request
+    mentorships: int | None = None
     journeys: int = 0
     tenure: int = 0
     unions: int = 0
@@ -117,6 +118,7 @@ class Trial(BaseModel):
             max(self.months.values(), default=0),
             sum(a["kind"] == "severe" for a in self.alerts),
             self.apprenticeships,
+            self.mentorships,
             self.journeys,
             self.tenure,
             self.unions,
@@ -203,7 +205,7 @@ def main() -> None:
             "justice",
         )
         participation_rows.writerow(["arm", "seed", *kinds])
-        columns = "arm seed days error living greyhaven alderwick births deaths deprivation food water mixed unknown missed required missed_drinks resident_days away_days greyhaven_empty alderwick_empty peak_rolling peak_fixed severe_onsets apprenticeships relocations elections unions digest".split()
+        columns = "arm seed days error living greyhaven alderwick births deaths deprivation food water mixed unknown missed required missed_drinks resident_days away_days greyhaven_empty alderwick_empty peak_rolling peak_fixed severe_onsets apprenticeships mentorships relocations elections unions digest".split()
         out.writerow(columns)
         groups.writerow(
             [

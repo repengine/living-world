@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from ..domain import Invalid
 from ..domain.presence import together
-from ..domain.state import H, Task, World
+from ..domain.state import Event, H, Person, Task, World
+from ..domain.ties import Mentorship
 from . import production
 from .biography import milestone
 from .decisions import Ask, disabled, weigh
@@ -29,8 +30,12 @@ def willing(w: World, n: str, k: str, skill: str) -> bool:
         and p.hunger < 5
         and k not in w.civic.imprisoned
         and regard >= -10
-        and (not p.apprentice or p.apprentice == n or regard >= 15)
-        and (p.apprentice == n or p.skills.get(skill) or p.traits.get("curiosity", 50) + regard >= 25)
+        and (
+            p.mentorship
+            and p.mentorship.covers(n, skill)
+            or p.skills.get(skill)
+            or p.traits.get("curiosity", 50) + regard >= 25
+        )
     )
 
 
@@ -74,9 +79,9 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
     elif t.participants != [k] or int(t.proof) != teacher.skills[skill]:
         raise Invalid("The terms of instruction changed.")
     if t.agreement:
-        p = w.people[k]
-        if p.tutor_event != t.agreement or p.apprentice != n or p.study != skill:
-            raise Invalid("The apprenticeship has ended.")
+        link = w.people[k].mentorship
+        if not link or link.source != t.agreement or not link.covers(n, skill):
+            raise Invalid("The mentoring arrangement has ended.")
 
 
 def lesson(w: World, t: Task) -> None:
@@ -134,25 +139,19 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
     p = w.people[n]
     if n == w.player or not production.can_work(w, n):
         return
-    if p.apprentice and not together(w, n, p.apprentice):
-        if w.day > p.apprentice_since + 180:
-            p.apprentice = p.study = ""
-            p.tutor_event = 0
-        return
+    link = p.mentorship
+    if link and w.day > link.last + 180 and not together(w, n, link.teacher):
+        p.mentorship = link = None
     choices: dict[str, tuple[str, str]] = {}
     pause = "keep my time free"
     ratings = {pause: 40 + min(50, 10 * p.hunger + 20 * p.thirst)}
     for k, r in w.people.items():
-        if (
-            not together(w, n, k)
-            or r.age < 18
-            or (p.apprentice and p.apprentice != k)
-            or k in w.civic.imprisoned
-        ):
+        if not together(w, n, k) or r.age < 18 or k in w.civic.imprisoned:
             continue
-        if k not in p.contacts and k not in p.bonds and r.home != p.home and k != p.apprentice:
+        known = link if link and link.teacher == k else None
+        if k not in p.contacts and k not in p.bonds and r.home != p.home and not known:
             continue
-        skill = p.study if p.apprentice else production.trade(r.work)
+        skill = known.skill if known else production.trade(r.work)
         if skill == "home" or not willing(w, k, n, skill):
             continue
         if p.skills.get(skill, 0) >= production.potential(p.aptitude.get(skill, 50)):
@@ -164,7 +163,7 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
             + p.traits.get("curiosity", 50) // 3
             + int(k == p.guardian) * 20
             + int(p.home == r.home) * 10
-            + int(p.apprentice == k) * 20
+            + int(known is not None) * 20
             + p.reputation.get(k, 0) // 3
         )
     if not choices:
@@ -181,6 +180,18 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
         return
     k, skill = choices[choice]
     submit(w, Task(actor=n, verb="study", target=k, item=skill, decision=src), ask=ask)
+
+
+def free_time(p: Person) -> int:
+    return 42 + p.hunger * 8 + p.thirst * 20 + max(0, 4 - p.labor) * 10
+
+
+def interest(teacher: Person, learner: str) -> int:
+    return (
+        (teacher.traits.get("empathy", 50) + teacher.traits.get("diligence", 50)) // 2
+        + int(learner in teacher.known_children) * 15
+        + teacher.reputation.get(learner, 0)
+    )
 
 
 def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
@@ -230,10 +241,8 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
         k,
         f"{n} asked me to help with {skill}.",
         {
-            pause: 42 + q.hunger * 8 + q.thirst * 20 + max(0, 4 - q.labor) * 10,
-            accept: (q.traits.get("empathy", 50) + q.traits.get("diligence", 50)) // 2
-            + int(n in q.known_children) * 15
-            + q.reputation.get(n, 0),
+            pause: free_time(q),
+            accept: interest(q, n),
         },
         ask,
         kind="study decision",
@@ -242,19 +251,6 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     if judgment != accept:
         w.emit(k, "declined", f"{k} declined the request.", audience=[n, k], causes=[request, teacher])
         return
-    # An explicit request for a single lesson cannot silently bind the pupil
-    # to a career or a continuing relationship.
-    if n != w.player and not p.apprentice:
-        p.apprentice, p.apprentice_since, p.study = k, w.day, skill
-        p.tutor_event = milestone(
-            w,
-            n,
-            "apprenticeship",
-            f"{n} agreed to study {skill} with {k}.",
-            k,
-            causes=[request, teacher, p.formation, p.care_root],
-        )
-        w.society.apprenticeships += 1
     submit(
         w,
         Task(
@@ -262,8 +258,94 @@ def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
             verb="teach",
             item=skill,
             target=n,
-            agreement=p.tutor_event if p.apprentice == k and p.study == skill else 0,
+            agreement=p.mentorship.source if p.mentorship and p.mentorship.covers(k, skill) else 0,
             cause=request,
             decision=teacher,
         ),
     )
+
+
+def reconsider(w: World, practice: Event, ask: Ask) -> None:
+    """After a completed lesson both parties may express an interest in continuing.
+
+    This records a preference. It grants neither person any of the other's time.
+    """
+    n, k, skill = practice.counterparty, practice.actor, practice.skill
+    performed = practice.resolution
+    if (
+        practice.kind != "lesson"
+        or not performed
+        or not performed.completed
+        or performed.attended != {n: H}
+        or not together(w, n, k)
+    ):
+        return
+    p, q = w.people[n], w.people[k]
+    if p.mentorship and p.mentorship.covers(k, skill):
+        p.mentorship.last = w.day
+        return
+    if (
+        w.player in (n, k)
+        or p.mentorship
+        or p.skills.get(skill, 0)
+        >= min(practice.changes["level"], production.potential(p.aptitude.get(skill, 50)))
+    ):
+        return
+    propose = f"ask {k} about continuing to learn {skill}"
+    choice, pupil = weigh(
+        w,
+        n,
+        f"I practised {skill} with {k}. I could arrange more lessons or leave it here.",
+        {
+            "leave it here": free_time(p),
+            propose: (p.traits.get("curiosity", 50) + p.aptitude.get(skill, 50)) // 2
+            + p.reputation.get(k, 0)
+            + 10 * int(p.learned_from.get(skill, 0) > practice.number),
+        },
+        ask,
+        kind="mentoring decision",
+        causes=(practice.number, p.learned_from.get(skill, 0)),
+    )
+    if choice != propose:
+        return
+    request = w.emit(
+        n,
+        "mentoring request",
+        f"{n} asked {k} about continuing to study {skill}.",
+        audience=[n, k],
+        counterparty=k,
+        skill=skill,
+        causes=[practice.number, pupil],
+    )
+    continue_teaching = f"offer to teach {n} again by arrangement"
+    choice, teacher = weigh(
+        w,
+        k,
+        f"After practising {skill}, {n} asked about further lessons.",
+        {"keep my time free": free_time(q), continue_teaching: interest(q, n)},
+        ask,
+        kind="mentoring decision",
+        causes=(request, practice.number),
+    )
+    if choice != continue_teaching:
+        w.emit(
+            k,
+            "declined",
+            f"{k} declined to arrange further lessons.",
+            audience=[n, k],
+            counterparty=n,
+            causes=[request, teacher],
+        )
+        return
+    agreed = milestone(
+        w,
+        n,
+        "mentorship",
+        f"{n} and {k} want to continue studying {skill} together. Each lesson needs a fresh agreement.",
+        k,
+        causes=[practice.number, request, teacher],
+    )
+    p.mentorship = Mentorship(
+        teacher=k, skill=skill, since=w.day, last=w.day, practice=practice.number, source=agreed
+    )
+    w.society.mentorships += 1

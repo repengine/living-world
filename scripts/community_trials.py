@@ -54,7 +54,7 @@ def metrics(w: World) -> dict[str, object]:
         arrivals=w.society.arrivals,
         departures=w.society.departures,
         adoptions=w.society.adoptions,
-        apprenticeships=w.society.apprenticeships,
+        mentorships=w.society.mentorships,
         kept=w.society.kept,
         broken=w.society.broken,
         harm=sum(b.resentment > 0 for p in active for b in p.bonds.values()),

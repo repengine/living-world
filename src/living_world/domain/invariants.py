@@ -79,8 +79,13 @@ def check_kin(w: World) -> None:
             or (p.died >= 0 and p.alive)
             or any(x not in w.people or n not in w.people[x].children for x in p.parents)
             or any(x not in w.people or n not in w.people[x].parents for x in p.children)
-            or p.apprentice
-            and p.apprentice not in w.people
+            or p.mentorship
+            and (
+                p.mentorship.teacher not in w.people
+                or p.mentorship.teacher == n
+                or not 0 <= p.mentorship.since <= p.mentorship.last <= w.day
+                or not 0 < p.mentorship.practice < p.mentorship.source <= w.serial
+            )
             or any(k == n or k not in w.people for k in p.bonds)
         ):
             raise Invalid("Invalid family or acquaintance")

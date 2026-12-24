@@ -66,6 +66,20 @@ class Report(Record):
     invented: bool = False
 
 
+class Mentorship(Record):
+    """Mutual interest after practice, without an appointment or an obligation."""
+
+    teacher: str = Field(min_length=1)
+    skill: str = Field(min_length=1)
+    since: int = Field(ge=0)
+    last: int = Field(ge=0)
+    practice: int = Field(gt=0)
+    source: int = Field(gt=0)
+
+    def covers(self, teacher: str, skill: str) -> bool:
+        return (self.teacher, self.skill) == (teacher, skill)
+
+
 class Identity(Memory):
     mailbox: list[History] = []
     awaiting: dict[str, int] = {}
@@ -112,8 +126,7 @@ class Identity(Memory):
     family_after: int = 0
     court_after: int = 0
     aptitude: dict[str, int] = {}
-    apprentice: str = ""
-    apprentice_since: int = -1
+    mentorship: Mentorship | None = None
     learned_from: dict[str, int] = {}
     prior_work: str = ""
     household_since: int = 0
@@ -244,7 +257,7 @@ class Society(Record):
     unions: int = 0
     separations: int = 0
     adoptions: int = 0
-    apprenticeships: int = 0
+    mentorships: int = 0
     projects: int = 0
     last_kin: int = -1
     last_social: int = -1

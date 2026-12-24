@@ -228,6 +228,8 @@ class Trace:
             "instruction request",
             "application",
             "apprenticeship",
+            "mentoring request",
+            "mentorship",
             "appointment",
             "petition",
             "testimony",

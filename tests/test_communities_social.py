@@ -270,7 +270,7 @@ def test_offline_social_policies_age_and_reload() -> None:
     _days(w, 500)
     _days(copy, 500)
     assert copy.model_dump() == w.model_dump()
-    assert w.society.unions and w.society.births and w.society.apprenticeships
+    assert w.society.unions and w.society.births and w.society.mentorships
     assert w.counters["visit"] and w.counters["lesson"] and w.counters["custom"]
     assert w.counters["testimony"]
     assert all(
