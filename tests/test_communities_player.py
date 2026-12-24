@@ -140,9 +140,16 @@ def test_interrupted_long_wait_keeps_goal_and_watch() -> None:
     play.enter(w, "", "Kestrel")
     turn(w, "food", "watch")
     turn(w, "90 days", "wait")
+    # Food was produced in sight. The watch must use what the player actually saw.
+    result = w.current_event(w.stopping)
+    assert result and result.kind == "work" and result.changes["food"] > 0
+    sight = result.for_viewer(w.player)
+    assert sight and w.at == 10 * H and w.stop_reason == sight.text
+    assert "food" in sight.text and "food" not in result.text
+    assert not sight.stock and not sight.changes
+    assert w.waiting == 90 * DAY and w.watches == ["food"]
     for day in range(2):
-        if day:
-            turn(w, "continue", "wait")
+        turn(w, "continue", "wait")
         assert w.at == day * DAY + 19 * H and "Before midnight" in w.stop_reason
         assert w.waiting == 90 * DAY and w.watches == ["food"]
         turn(w, "continue", "wait")

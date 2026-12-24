@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -89,25 +90,56 @@ def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another
     assert sent.at == 279 * DAY + H and answer.number in sent.causes
     assert not accounts.available(w, SHOP, "flour") and not accounts.available(w, SHOP, "food")
     assert examine(w)[1] == 0
+    clock.advance(w, 280 * DAY + 16 * H - 60)
+    delegated = w.model_copy(deep=True)
+    # Change spending authority before the chair leaves. The applicants, decision and
+    # distribution are still up to the people there that evening.
+    complete_activity(delegated, "Ada", "reserve", "relief", "Nell", 2)
     clock.advance(w, 281 * DAY)
+    clock.advance(delegated, 281 * DAY)
     received = find(w, "delivery", "flour")
     assert received.causes == [sent.number] and received.at == sent.at + DAY
     shifts = [e for e in w.events if e.town == T and e.kind == "work" and e.changes.get("flour", 0) < 0]
     assert all(e.at > received.at and e.changes["fuel"] < 0 for e in shifts)
     assert sum(-e.changes["flour"] for e in shifts) == received.changes["flour"] == 36
     assert sum(e.changes["food"] for e in shifts) == 108
-    assert examine(w) == (0, 3)
-    meal = w.economy.exposures["Ruan"]
-    assert meal.access and meal.access.purchased == 3 and meal.hunger > 0 and meal.health < 100
-    assert (
-        sum(
-            -e.changes["food"]
-            for e in w.events
-            if e.kind == "meal" and e.beneficiary == "Ruan" and e.at > shifts[0].at
-        )
-        == 3
-    )
-    w.check()
+    batches = {e.number for e in shifts}
+    assert examine(w) == (1, 3) and examine(delegated) == (0, 3)
+    for end, portions in ((w, 2), (delegated, 3)):
+        purchased = end.economy.exposures["Ruan"]
+        assert purchased.access and purchased.access.purchased == 3
+        assert purchased.hunger > 0 and purchased.health < 100
+        serving(end, "Ruan", 3, batches)
+        una = end.economy.exposures["Una"]
+        assert una.access and una.access.donated == una.eaten == portions
+        assert una.access.public == 0 and una.missed == 3 - portions
+        assert ("relief unavailable" in una.limits) == (end is w)
+        assert una.food_injury == (2 if end is w else 0)
+        serving(end, "Una", portions, batches)
+        end.check()
+    assert not any(e.kind == "public meals" and e.town == T and e.at > received.at for e in w.events)
+    terms = find(delegated, "relief terms")
+    [decision] = [
+        e for e in delegated.events if e.kind == "relief decision" and terms.number in e.causes
+    ]
+    assert decision.actor == "Nell" and decision.choice == "release meals"
+    [issued] = [e for e in delegated.events if e.kind == "public meals" and terms.number in e.causes]
+    assert issued.actor == "Pip" and issued.changes == {"food": 1, "coins": -2}
+    assert any(decision.number in e.causes and e.number in issued.causes for e in delegated.events)
+    assert issued.number in serving(delegated, "Pip", 3, batches)
+
+
+def serving(w: World, n: str, portions: int, batches: set[int]) -> set[int]:
+    """Follow what the diner actually ate back to the bakers using the imported flour."""
+    meals = [e for e in w.events if e.kind == "meal" and e.beneficiary == n and e.at > 280 * DAY]
+    assert sum(-e.changes["food"] for e in meals) == portions
+    assert sum(x.units for e in meals for x in e.stock) == portions
+    receipts = {x.source for e in meals for x in e.stock}
+    for key in receipts:
+        receipt = w.current_event(key)
+        assert receipt and receipt.stock and all(line.source in batches for line in receipt.stock)
+        assert all(key in meal.causes for meal in meals if any(x.source == key for x in meal.stock))
+    return receipts
 
 
 @pytest.mark.parametrize("interrupted,cookware", [(False, True), (True, False)])
