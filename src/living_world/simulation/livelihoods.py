@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
-from ..domain.accounts import consume, increase, spring_water
+from ..domain.accounts import consume, spring_water
 from ..domain.deliberation import Alternative, Comparison
 from ..domain.impressions import Influence
 from ..domain.presence import at_service, can_work, tool_here
@@ -30,6 +30,7 @@ from . import (
 from .decisions import Ask, Question, decide, disabled, personal
 from .mandates import at_desk, authority, authorized, signer
 from .proposals import Submit
+from .shifts import deposited
 from .work_options import Proposals
 
 HOURS = (6, 12, 17)
@@ -58,15 +59,8 @@ def perform_shift(w: World, t: Task) -> None:
         hours = production.produce(
             w, t.actor, t.item, b.account, batch=b, charged=t.charged, routine=t.routine
         )
-        if hours and b.account != t.actor:
-            increase(w.economy.markets[b.town].fallback, "second shift", 1)
-            w.emit(
-                t.actor,
-                "contribution",
-                f"{t.actor} contributed {b.detail} to {b.account} without pay.",
-                causes=[w.people[t.actor].routine.outcome, t.agreement],
-                changes=b.outputs,
-            )
+        if hours and b.account != t.actor and not b.container:
+            deposited(w, b, w.people[t.actor].routine.outcome, t.agreement)
     if not hours:
         raise Invalid("The shift could not be completed.")
     if b.container:

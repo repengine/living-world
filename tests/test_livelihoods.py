@@ -259,6 +259,13 @@ def test_the_same_batch_can_be_made_for_different_accounts(tmp_path: Path, mode:
             )
         assert (q.coins > p.coins) == (mode == "paid")
         assert (n in after.economy.days_worked) == (mode == "paid")
+        assert not after.economy.markets[p.town].fallback.get("second shift")
+        received = [e for e in after.events if e.actor == n and e.kind == "market contribution"]
+        assert len(received) == int(mode == "voluntary")
+        if received:
+            [supply] = received
+            assert supply.changes == b.outputs
+            assert q.routine.outcome in supply.causes
         assert db.replay(branch) == rev
 
 

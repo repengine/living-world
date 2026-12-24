@@ -242,6 +242,8 @@ def deliver(w: World, t: Task) -> None:
         record_output(w, t.town, opening, event, returned=b.implements)
     if load.performance and b.payer:
         payroll.wage(w, b, load.performance, expectation=load.expectation)
+    elif load.performance:
+        shifts.deposited(w, b, load.performance, load.authority, delivery=event, contents=contents)
 
 
 def water_trip(w: World, b: Batch, site: str, chart: Directions) -> bool:

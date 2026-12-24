@@ -187,3 +187,38 @@ def test_short_direct_walk_remembers_the_source_left_behind() -> None:
     play.step(w, Command(kind="action", text="travel for work private gather"), disabled)
     assert w.at == 150 * 60 and w.people["Kit"].site == "Square"
     w.check()
+
+
+def test_volunteer_output_credits_the_market_only_on_the_actual_return() -> None:
+    w = district()
+    n = "Bess"
+    market = w.people[n].town + " market"
+    before = accounts.available(w, market, "boards")
+    play.enter(w, n, "")
+    play.step(w, Command(kind="order", text="in 1 hour, travel for work voluntary build"), disabled)
+    clock.advance(w, H + 271 * 60)
+    assert w.people[n].site == "Yard" and w.tasks[n].verb == "move"
+    load = w.economy.loads[n]
+    assert load.performance and load.manifest == {"boards": 3}
+    assert accounts.available(w, market, "boards") == before
+    assert not any(e.kind == "market contribution" for e in w.events)
+    w.check()
+
+    stopped = World.model_validate_json(w.model_dump_json())
+    activities.stop(stopped, n)
+    until = H + 287 * 60
+    clock.advance(stopped, until)
+    assert n not in stopped.journeys and stopped.economy.loads[n].manifest == load.manifest
+    assert accounts.available(stopped, market, "boards") == before
+    assert not any(e.kind == "market contribution" for e in stopped.events)
+    stopped.check()
+
+    clock.advance(w, until)
+    [delivered, credit] = [
+        e for e in w.events if e.actor == n and e.kind in {"load delivered", "market contribution"}
+    ]
+    assert {load.performance, delivered.number} <= set(credit.causes)
+    assert delivered.at == credit.at == until and credit.changes == {"boards": 3}
+    assert accounts.available(w, market, "boards") == before + 3 and n not in w.economy.loads
+    assert not w.economy.wages.get(n) and w.people[n].site == "Market"
+    w.check()

@@ -1,6 +1,7 @@
 """Quote a shift against one authority, then validate and commit the accepted terms."""
 
 from ..domain import Invalid
+from ..domain.accounts import increase
 from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Task, World
@@ -144,3 +145,38 @@ def recheck(w: World, t: Task) -> None:
             or grant.signed != t.agreement
         ):
             raise Invalid("Permission for this contribution changed.")
+
+
+def deposited(
+    w: World,
+    b: Batch,
+    performance: int,
+    authorization: int,
+    *,
+    delivery: int = 0,
+    contents: dict[str, int] | None = None,
+) -> None:
+    """Only a market receipt can count output. Goods in transit are still in custody."""
+    n = b.worker
+    if (
+        b.payer
+        or b.account != b.town + " market"
+        or not performance
+        or (contents is not None) != bool(delivery)
+    ):
+        raise Invalid("A contribution requires market work and its delivery.")
+    received = {
+        k: min(q, contents.get(k, 0)) if contents is not None else q for k, q in b.outputs.items()
+    }
+    delivered = {k: q for k, q in received.items() if q > 0}
+    if not delivered:
+        return
+    if w.economy.days_worked.get(n) == w.day:
+        increase(w.economy.markets[b.town].fallback, "second shift", 1)
+    w.emit(
+        n,
+        "market contribution",
+        f"{n} delivered the result of {b.detail} to {b.account} without pay.",
+        causes=[performance, authorization, delivery],
+        changes=delivered,
+    )
