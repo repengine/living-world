@@ -194,7 +194,7 @@ def repayment(w: World, n: str, target: str, units: int) -> None:
     )
     loans.post(w, n, target, -units, event)
     react(w, target, n, "repayment", event)
-    development.progress(w, n, "solvency", target, event, units, "The creditor received the balance.")
+    development.progress(w, n, "solvency", target, event, units, "I paid all I knew I owed.")
 
 
 def due_events(w: World) -> list[int]:

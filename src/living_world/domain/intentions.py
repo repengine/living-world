@@ -10,7 +10,7 @@ from .attainment import Performance
 if TYPE_CHECKING:
     from .state import World
 
-Stage = Literal["active", "deferred", "suspended", "fulfilled", "abandoned"]
+Stage = Literal["active", "deferred", "suspended", "fulfilled", "presumed", "abandoned"]
 
 
 class Transition(Record):
@@ -43,6 +43,8 @@ class Ambition(Record):
     reconsidered: int = 0
     stage: Stage = "active"
     transitions: list[Transition] = []
+    # The audit can distinguish these outcomes. The actor can only see the assessment.
+    correction: int = 0
     proof: int = 0
     end: int = 0
     end_day: int = 0
@@ -64,6 +66,11 @@ class Ambition(Record):
     @property
     def attempts(self) -> int:
         return len(self.attempt_sources)
+
+    def outcome(self, stage: Stage) -> str:
+        if self.interest == "solvency" and stage in {"fulfilled", "presumed"}:
+            return "ambition assessed"
+        return "ambition " + stage
 
     def record(self, stage: Stage, event: int, day: int, why: str) -> None:
         if self.transitions and self.stage == stage:
@@ -90,6 +97,20 @@ class Ambition(Record):
             or len(self.transitions) > 13
         ):
             raise Invalid("The current intention must follow from its history.")
+        if self.correction:
+            revised = w.current_event(self.correction)
+            if (
+                not 0 < self.end < self.correction <= w.serial
+                or self.stage != "presumed"
+                or revised
+                and (
+                    revised.actor != n
+                    or revised.kind != "ambition corrected"
+                    or self.end not in revised.causes
+                    or revised.audience
+                )
+            ):
+                raise Invalid("An earlier assessment can only change on new evidence.")
         saving = self.interest == "savings"
         if len(self.performance) > 16 or not saving and self.kept:
             raise Invalid("Unexplained earlier progress.")
@@ -129,8 +150,8 @@ class Ambition(Record):
                 or e.audience
                 or e.channel != "inference"
                 or (
-                    e.kind != "ambition " + step.stage
-                    if step.stage in {"abandoned", "fulfilled"}
+                    e.kind != self.outcome(step.stage)
+                    if step.stage in {"abandoned", "fulfilled", "presumed"}
                     else e.kind != "personal review"
                     or not e.comparison
                     or self.wish not in e.comparison.options

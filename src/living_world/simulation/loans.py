@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from ..domain import DAY, Invalid
+from ..domain import DAY, Invalid, development
 from ..domain.accounts import transfer
 from ..domain.credit import Advice, Balance
 from ..domain.deliberation import remind
@@ -23,6 +23,12 @@ def _learn(w: World, notice: Advice, receipt: int) -> None:
     if not entry.amount and k not in p.debts and not entry.released:
         del p.balances[k]
     if n != w.player and event.kind == "account statement" and entry.receipt == receipt:
+        if (
+            notice.change > 0
+            and entry.amount
+            and (revision := development.revise_settlement(w, n, k, notice.issued, receipt))
+        ):
+            remind(w, n, revision, aims=True)
         remind(w, n, receipt, aims=True)
         remind(w, n, receipt)
 
@@ -79,6 +85,7 @@ def post(w: World, n: str, k: str, change: int, source: int, *, due: int = 0, de
         creditor=k,
         change=change,
         issued=source,
+        at=record.at,
         due=e.loan_due.get(n, {}).get(k, 0),
         claim=e.loan_source.get(n, {}).get(k, 0),
     )

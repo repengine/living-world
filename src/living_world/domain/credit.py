@@ -17,6 +17,7 @@ class Advice(Record):
     debtor: str
     creditor: str
     issued: int
+    at: int
     claim: int
     due: int
     change: int
@@ -26,7 +27,7 @@ class Advice(Record):
             return f"{self.debtor} no longer owes {self.creditor}."
         when = f" Due {timestamp(self.due)}." if self.due else ""
         unit = "coin" if self.change == 1 else "coins"
-        return f"Charge to {self.debtor} payable to {self.creditor}, {self.change} {unit}.{when}"
+        return f"Charge to {self.debtor} payable to {self.creditor}, {self.change} {unit}. Entered {timestamp(self.at)}.{when}"
 
     def valid(self, w: World) -> bool:
         record = w.current_event(self.issued)
@@ -35,6 +36,8 @@ class Advice(Record):
             and self.creditor in w.people
             and self.debtor != self.creditor
             and 0 <= self.claim <= self.issued <= w.serial
+            and 0 <= self.at <= w.at
+            and (not record or record.at == self.at)
             and self.issued > 0
             and self.due >= 0
             and (

@@ -117,7 +117,7 @@ class Development(Record):
                 raise Invalid("An open ambition cannot claim fulfillment.")
         for a in self.former:
             if (
-                a.stage not in {"fulfilled", "abandoned"}
+                a.stage not in {"fulfilled", "abandoned", "presumed"}
                 or not a.origin < a.end <= serial
                 or not a.started <= a.end_day <= day
             ):
@@ -126,7 +126,11 @@ class Development(Record):
                 if not a.origin < a.proof < a.end or a.latest != a.proof or a.progress < a.target:
                     raise Invalid("Completion needs a later material result.")
             elif a.proof:
-                raise Invalid("Abandonment cannot claim performance.")
+                raise Invalid("A belief or an abandonment cannot claim performance.")
+            elif a.stage == "presumed" and (
+                a.interest != "solvency" or not a.origin < a.latest < a.end or a.progress < a.target
+            ):
+                raise Invalid("A presumed settlement needs payment of the known balance.")
         for a in [*self.aims.values(), *self.former]:
             a.check(w, n)
             if (
@@ -235,13 +239,18 @@ def end(w: World, p: Person, a: Ambition, reason: str, *, proof: int = 0) -> Non
         raise Invalid("Only an open intention can end.")
     if proof and (proof != a.latest or proof <= a.origin or a.progress < a.target):
         raise Invalid("A desired outcome needs evidence from performance.")
-    stage: Literal["fulfilled", "abandoned"] = "fulfilled" if proof else "abandoned"
-    a.proof = proof
+    stage: Literal["fulfilled", "abandoned", "presumed"] = "fulfilled" if proof else "abandoned"
+    if proof and a.interest == "solvency":
+        if a.subject in p.known_debts:
+            raise Invalid("There is still a known balance.")
+        if a.subject in p.debts:
+            stage = "presumed"
+    a.proof = proof if stage == "fulfilled" else 0
     a.end_day = w.day
     a.end = w.emit(
         p.name,
-        "ambition " + stage,
-        f"{p.name} {'achieved' if proof else 'gave up'} a personal aim to {a.wish}. {reason}",
+        a.outcome(stage),
+        f"{p.name} {'believes they achieved' if proof else 'gave up'} a personal aim to {a.wish}. {reason}",
         audience=[],
         channel="inference",
         causes=[
@@ -275,8 +284,25 @@ def progress(
         return
     if not credit(w, n, a, event, amount):
         return
-    if a.progress >= a.target and (interest != "solvency" or subject not in p.debts):
+    if a.progress >= a.target and (interest != "solvency" or subject not in p.known_debts):
         end(w, p, a, detail, proof=event)
+
+
+def revise_settlement(w: World, n: str, creditor: str, issued: int, receipt: int) -> int:
+    """An earlier charge, disclosed now, can overturn a personal conclusion."""
+    p = w.people[n]
+    for a in reversed(p.development.former):
+        if a.interest != "solvency" or a.subject != creditor or a.correction or not a.latest:
+            continue
+        if a.stage == "abandoned" or issued > a.latest:
+            continue
+        reason = f"I thought I had paid {creditor} in full. I learned of an earlier charge."
+        a.correction = w.emit(
+            n, "ambition corrected", reason, causes=[a.end, receipt], audience=[], channel="inference"
+        )
+        interpret(w, n, a.correction, "achievement", -1, "surprised", reason)
+        return a.correction
+    return 0
 
 
 def attempted(w: World, n: str, event: int) -> None:

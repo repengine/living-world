@@ -144,7 +144,8 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
         if (a.priority >= 57 or a.interest == "mastery" and a.subject in practiced)
         and a.interest not in d.aims
         and not any(
-            b.interest == a.interest
+            a.interest != "solvency"
+            and b.interest == a.interest
             and b.subject == a.subject
             and (
                 w.day - b.end_day < (91 if b.stage == "abandoned" else 60)
