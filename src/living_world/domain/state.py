@@ -117,6 +117,8 @@ class Routine(Record):
     deliberated: str = ""
     chosen_by: str = ""
     unavailable: list[str] = []
+    search: int = 0
+    reported: int = 0
 
 
 class Person(Identity):
@@ -378,9 +380,18 @@ class Stop(Record):
     """A believed destination and an unbound proposal. Holds start on arrival."""
 
     destination: str
+    review: Literal["", "work", "provisions"] = ""
     task: Task | None = None
     seconds: int = Field(default=0, ge=0)
     optional: bool = False
+
+
+class Revisit(Record):
+    topic: Literal["drink", "food"]
+    person: str
+    actor: str
+    due: int
+    source: int
 
 
 class Journey(Record):
@@ -435,7 +446,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 30
+    version: int = 31
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -462,6 +473,7 @@ class World(Record):
     company: dict[str, int] = {}
     tasks: dict[str, Task] = {}
     journeys: dict[str, Journey] = {}
+    revisit: list[Revisit] = []
     suspended: dict[str, Task] = {}
     watches: list[str] = []
     orders: list[Task] = []

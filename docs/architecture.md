@@ -79,8 +79,10 @@ known addresses, posted paths and observed closures from actual access.
 travel costs and alternatives. A journey holds proposed stops. The clock
 occupies a person for one leg or activity at a time. The water rounds
 exercise travel to a remote source and delivery back to the household.
-The default coast still places its services together. Work, services
-and supply routes need wider exercise. The recipient's role governs consent
+[Visits](../src/living_world/simulation/visits.py) calls a new local
+review at the end of the trip to work or shop. A recorded deferral can
+trigger another review after competing work finishes. Remote production,
+authority and supply routes still need wider exercise. The recipient's role governs consent
 even when player control changes during the handoff. The loss of an
 optional participant leaves the rest of a round intact.
 

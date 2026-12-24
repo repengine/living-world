@@ -1211,3 +1211,20 @@ The direct and ordered walks are execution controls. The regular
 work opportunities and the need for supplies are still poorly connected
 to movement. Reviewed 149 short checks and nine journey cases. No inference,
 confirmation seeds or long histories used for these comparisons.
+
+### Visiting the market · after 5af9e74 · rules 31
+
+On the dispersed coast, seed 42, a 6 a.m. visit precedes Bess’s decision
+to build. Withdrawal of hiring authority during the walk removes the
+work, wage and output. Starting at 18:59:59, Ruan leaves with the same
+evidence for a well-stocked and an empty stall. Only the first history
+leads to a purchase. The first attempt left him thirsty. He was shopping
+when the water round began and never reconsidered. The follow-up now
+records the interference and reopens the choice at 20:30 after his return.
+Both histories replay with actual intake measured.
+
+The first pass of 244 checks exposed a broken household round when two
+people became free at the same instant. Reopening their claims together
+restored the shared trip and respected the scarce-supply control. The
+twelve focused checks passed. Market visits establish local work and
+personal purchases. Transporting a commission across sites remains open.

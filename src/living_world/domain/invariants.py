@@ -405,6 +405,14 @@ def check_economy(w: World) -> None:
 
 
 def check_journeys(w: World) -> None:
+    if any(
+        q.person not in w.people
+        or q.actor not in w.people
+        or q.due <= w.at
+        or not 0 < q.source <= w.serial
+        for q in w.revisit
+    ) or len({(q.topic, q.person) for q in w.revisit}) != len(w.revisit):
+        raise Invalid("Lost the reason or time for reconsideration.")
     for n, j in w.journeys.items():
         if (
             n not in w.people

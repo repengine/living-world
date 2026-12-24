@@ -556,6 +556,9 @@ def distribute(w: World, town: str, names: list[str], groups: dict[str, list[str
             k, reason = helper(w, n, groups.get(p.home, []), loads)
             if not k:
                 e.water_limits[n] = reason
+                from .visits import defer
+
+                defer(w, n, "drink")
                 continue
         if not local and loads.get(k, 0) >= room(w, k):
             e.water_limits[n] = "carrier jar full"
@@ -637,8 +640,6 @@ def morning(w: World, names: list[str]) -> list[str]:
 
 def before_work(w: World, town: str, names: list[str]) -> None:
     """An occupied carer can reconsider when free. Never jump a queue for scarce water."""
-    if available(w, town) < len(names):
-        return
     e = w.economy
     affected = [
         n
@@ -646,7 +647,12 @@ def before_work(w: World, town: str, names: list[str]) -> None:
         if not e.drink_credit.get(n)
         and e.water_limits.get(n) in {"no able carrier", "no willing carrier", "carrier unavailable"}
     ]
-    if not affected:
+    retry(w, town, names, affected)
+
+
+def retry(w: World, town: str, names: list[str], affected: list[str]) -> None:
+    """Reopen the household round without bypassing those waiting for scarce water."""
+    if not affected or w.at % DAY < 20 * H and available(w, town) < len(names):
         return
     groups: dict[str, list[str]] = {}
     for n in names:

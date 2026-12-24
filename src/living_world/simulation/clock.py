@@ -542,6 +542,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(politics.closing(o) for o in c.orders if w.at < politics.closing(o)),
                 *(a.due for a in w.appeals.values()),
                 *(o.due for o in w.orders),
+                *(q.due for q in w.revisit),
                 *([c.army.due] if c.army else []),
             ]
         )
@@ -593,6 +594,10 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for o in list(w.orders):
             if o.due == at:
                 _start_order(w, o, ask)
+        if w.revisit:
+            from .visits import reconsider
+
+            reconsider(w)
         for a in list(w.appeals.values()):
             if a.due == at:
                 appeals.settle(w, a)

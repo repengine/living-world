@@ -8,7 +8,9 @@ The local routes in your notebook include nearby signs and destinations
 listed where you are. A walk may involve several paths. A closure or loss
 of permission can leave you at the last place you reached. If a household
 member sets out for water, check whether they have returned. Water still
-on the road is unavailable to those at home.
+on the road is unavailable to those at home. Residents can go to the stalls
+to check jobs or food. A journey can be worthwhile even if the offer is
+gone by the time they arrive.
 
 ## Try it in play
 

@@ -239,3 +239,73 @@ def test_one_day_of_distributed_service_without_a_player() -> None:
     assert all(not p.thirst for p in w.people.values())
     assert any(e.kind == "water aid" and e.site == "Square" for e in w.events)
     w.check()
+
+
+def test_visit_precedes_commitment_and_a_revoked_offer_changes_the_decision() -> None:
+    w = dispersed()
+    n = "Bess"
+    p = w.people[n]
+    shop = p.town + " market"
+    w.at = 6 * H - 1
+    clock.advance(w, 6 * H + 1)
+    assert w.tasks[n].item == "Market" and p.routine.search and not p.routine.reported
+    assert n not in w.economy.days_worked and not w.economy.hiring[shop].committed
+    changed = w.model_copy(deep=True)
+    changed.economy.hiring[shop].revoked = True
+    for z in w, changed:
+        clock.advance(z, 6 * H + 15 * 60)
+        r = z.people[n].routine
+        assert r.search < r.reported < r.source
+        event = next(e for e in z.events if e.number == r.source)
+        assert r.reported in event.causes and event.site == "Market"
+        clock.advance(z, 11 * H)
+        assert z.people[n].site == "Square"
+        z.check()
+    assert p.routine.choice == "build" and w.economy.wages[n] > 0
+    assert p.coins > changed.people[n].coins
+    assert any(
+        e.kind == "work" and e.actor == n and e.site == "Market" and e.changes["boards"]
+        for e in w.events
+    )
+    assert not any(e.kind == "work" and e.actor == n for e in changed.events)
+    assert n not in changed.economy.wages
+
+
+def test_unknown_stock_does_not_change_a_search_but_changes_what_is_bought_and_eaten(
+    tmp_path: Path,
+) -> None:
+    n = "Ruan"
+    db = Ledger(tmp_path)
+    departures = []
+    for line, stock in (("empty", 0), ("food", 7)):
+        w = dispersed()
+        p = w.people[n]
+        shop = p.town + " market"
+        w.at = 19 * H - 1
+        accounts.consume(w, n, "food", p.inventory["food"])
+        accounts.consume(w, shop, "food", w.economy.stock[shop]["food"] - stock)
+        db.start(line, w)
+        _, leaving = db.run(line, Command(kind="advance", until=19 * H + 1))
+        departures.append([(e.text, e.changes) for e in db.history(line) if e.actor == n])
+        assert leaving.tasks[n].item == "Market" and leaving.people[n].coins == p.coins
+        _, occupied = db.run(line, Command(kind="advance", until=20 * H + 1))
+        if stock:
+            assert occupied.tasks[n].verb == "provision" and occupied.tasks[n].quote
+            assert any(q.topic == "drink" and q.actor == n for q in occupied.revisit)
+        else:
+            assert occupied.tasks[n].verb == "move"
+        rev, after = db.run(line, Command(kind="advance", until=DAY))
+        assert not after.people[n].thirst and not after.revisit
+        assert after.people[n].hunger == (0 if stock else 3)
+        assert after.people[n].coins == p.coins - (3 if stock else 0)
+        if stock:
+            turns = [e for e in db.history(line, limit=500) if e.actor == n]
+            deferred = next(e for e in turns if e.kind == "deferred")
+            reviewed = next(e for e in turns if e.kind == "reconsidered")
+            bought = next(e for e in turns if e.kind == "food collection")
+            drink = next(e for e in turns if e.kind == "collection")
+            assert deferred.at < bought.at < reviewed.at < drink.at
+            assert deferred.number in reviewed.causes
+            assert (bought.site, reviewed.site, drink.site) == ("Market", "Square", "Ford")
+        assert db.replay(line) == rev
+    assert departures[0] == departures[1]

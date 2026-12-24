@@ -317,3 +317,10 @@ fills a jar. Handover of the water already held occupies the recipient
 at the destination. Losing contact or closing the return route leaves
 the water with its carrier. Entering an autonomous journey leaves the
 next voluntary step to the player.
+
+An intention to seek work or provisions ends in a new decision at the
+market. The price and hiring authority may have changed. A refusal or an
+empty market can still cost the time spent getting there. An occupied
+resident can defer a missed collection until the competing activity is
+due. Finishing the appointment wakes another review, subject to actual
+availability, authority, time left and current need.

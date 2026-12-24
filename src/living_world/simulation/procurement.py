@@ -219,7 +219,7 @@ def _queue(w: World, town: str, names: list[str]) -> list[str]:
     return order[start:] + order[:start]
 
 
-def _own(w: World, n: str, missing: int, surplus: bool) -> Task | None:
+def personal(w: World, n: str, missing: int, surplus: bool) -> Task | None:
     """A personal order uses only one's purse or entitlements at this address."""
     p = w.people[n]
     town = p.town
@@ -345,15 +345,28 @@ def rounds(w: World) -> None:
                 if not short:
                     continue
             access = book(w, n)
-            task = _own(w, n, short, surplus)
+            if not at_service(w, n, "market"):
+                from .visits import supplies
+
+                if short and production.can_work(w, n) and supplies(w, n, short):
+                    expected.add(n)
+                    continue
+                task = None
+            else:
+                task = personal(w, n, short, surplus)
             if task:
-                begin(w, task)
+                from .journeys import with_return
+
+                with_return(w, task, "collect food", household=True)
                 expected.add(n)
                 continue
             if short and w.at % DAY == 22 * H and home and n != w.player and n not in w.tasks:
                 neighbors[n] = short
             if short and n in w.tasks and "occupied at collection" not in access.limits:
                 access.limits.append("occupied at collection")
+                from .visits import defer
+
+                defer(w, n, "food")
         for n, short in neighbors.items():
             for k in families[at_home(w, n)]:
                 if candidate := _neighbor(w, k, n, short):

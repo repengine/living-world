@@ -125,6 +125,14 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
             if route.legs:
                 task = Task(actor=n, verb="move", item=route.legs[0])
             else:
+                if stop.review:
+                    if stop.task or len(j.stops) > 1:
+                        raise Invalid("A review must precede a fresh choice.")
+                    from .visits import arrive
+
+                    w.journeys.pop(n)
+                    arrive(w, n, stop, source, j.decision, ask)
+                    return True
                 if stop.task is None:
                     j.stops.pop(0)
                     continue
@@ -164,6 +172,8 @@ def embark(
     """Register the intended sequence, never future consent, tools or yields."""
     if n in w.journeys or n in w.tasks or n in w.travel or n in w.suspended:
         raise Invalid("Finish or cancel the earlier activity first.")
+    if any(stop.review and (stop.task or index != len(stops) - 1) for index, stop in enumerate(stops)):
+        raise Invalid("Reconsider before planning more work.")
     if not stops or any(
         s.task
         and (
@@ -239,6 +249,7 @@ def consider(
     due: int = 0,
     decision: int = 0,
     household: bool = False,
+    ask: Ask = disabled,
     alternatives: int = 0,
     reason: str = "",
 ) -> str:
@@ -283,5 +294,57 @@ def consider(
     )
     if not depart:
         return "chose to stay"
-    ok = embark(w, n, purpose, stops, due=due, household=household, decision=review)
+    ok = embark(w, n, purpose, stops, due=due, household=household, decision=review, ask=ask)
     return "" if ok else "could not start"
+
+
+def return_home(w: World, n: str, *, cause: int = 0, household: bool = False) -> None:
+    """Consider shelter after finishing, losing or declining the purpose of a trip."""
+    from ..domain.presence import at_home, present
+    from ..domain.state import DAY
+
+    p = w.people[n]
+    if at_home(w, n) or not present(w, n, p.town) or p.home not in w.economy.homes:
+        return
+    shelter = w.economy.homes[p.home]
+    if shelter.town != p.town:
+        return
+    need = (
+        12
+        + int(w.weather[p.town] in {"rain", "frost", "storm"}) * 15
+        + int(p.age < 18 or bool(p.known_children)) * 10
+    )
+    consider(
+        w,
+        n,
+        "return home",
+        [Stop(destination="home:" + p.home)],
+        value=need,
+        due=(w.day + 1) * DAY,
+        decision=cause,
+        household=household,
+        reason="My household and shelter are there.",
+    )
+
+
+def with_return(
+    w: World, t: Task, purpose: str, *, household: bool = False, ask: Ask = disabled
+) -> None:
+    """Do the same work here, recording a proposed return when away from home."""
+    from ..domain.presence import at_home
+    from .clock import begin
+
+    n = t.actor
+    if at_home(w, n) or n == w.player or n in w.suspended:
+        begin(w, t, ask=ask)
+        return
+    p = w.people[n]
+    embark(
+        w,
+        n,
+        purpose,
+        [Stop(destination="site:" + p.site, task=t), home(w, n)],
+        decision=t.decision or t.cause,
+        ask=ask,
+        household=household,
+    )

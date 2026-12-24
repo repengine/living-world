@@ -514,6 +514,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
 
     p = w.people[n]
     r = p.routine
+    from . import journeys
+
     scores = alternatives(w, n, board, view)
     ranked = sorted(scores, key=lambda k: -scores[k][0])
     role = production.intention(p)
@@ -569,7 +571,12 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
         return
     reason = scores[choice][1]
     author = shift.employer if shift else ""
-    if (r.choice, r.reason, r.authority) != (choice, reason, author) or crisis:
+    if (
+        (r.choice, r.reason, r.authority) != (choice, reason, author)
+        or crisis
+        or w.cause
+        and r.reported == w.cause
+    ):
         r.source = w.emit(
             n,
             "work decision",
@@ -592,9 +599,11 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
     r.authority = author
     r.blocked = ""
     if shift:
-        begin(
+        journeys.with_return(
             w,
             Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, decision=r.source),
+            f"work on {shift.skill}",
+            ask=ask,
         )
         view.accept(shift)
     elif choice == "lease":
@@ -660,6 +669,11 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
                     )
             continue
         if p.age < 18 and production.trade(p.work) == "home":
+            continue
+        if not at_service(w, n, "market"):
+            from .visits import employment
+
+            employment(w, n, ask)
             continue
         choose(w, n, notice(w, town, len(residents), view), ask, view)
 
