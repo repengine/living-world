@@ -536,19 +536,17 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         from .instruction import reconsider
 
         reconsider(w, w.events[first], ask)
+    result = w.events[first].number if t.journey and t.delivery and completed else w.serial
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
-        for traveler in [t.actor, *t.participants]:
-            if present(w, traveler, t.town):
-                directions.learn(w, traveler)
+        if completed:
+            for traveler in t.participants:
+                if present(w, traveler, t.town):
+                    directions.observe(w, traveler, result)
+            result = directions.observe(w, t.actor, result)
+        else:
+            directions.learn(w, t.actor)
     if t.journey:
-        journeys.advance(
-            w,
-            t,
-            completed,
-            w.events[first].number if t.delivery and completed else w.serial,
-            ask,
-            submit=begin,
-        )
+        journeys.advance(w, t, completed, result, ask, submit=begin)
     if group:
         journeys.relocate(w, group, w.events[first].number, submit=begin)
 

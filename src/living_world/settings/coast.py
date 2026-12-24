@@ -5,16 +5,21 @@ from pydantic import TypeAdapter
 from ..domain import ROOT, Rules
 from ..domain.development import Development
 from ..domain.resources import Equipment, Implement, Storage
-from ..domain.state import DATA, TOWNS, Concession, Person, Post, Survey, World
+from ..domain.state import DATA, DAY, TOWNS, Concession, Invalid, Person, Post, Survey, World
 from ..domain.traits import Aptitude, Traits
 from .layout import Layout, select
 
 
-def founding(seed: int = 42, both: bool = True, *, layout: str | Layout = "compact") -> World:
+def founding(
+    seed: int = 42, both: bool = True, *, layout: str | Layout = "compact", day: int = 0
+) -> World:
     """Reuse only the audited names, profiles and household groupings of the old fixture."""
     chart = select(layout) if isinstance(layout, str) else layout
     towns = list(TOWNS) if both else [TOWNS[0]]
+    if day < 0:
+        raise Invalid("The opening day cannot be negative.")
     w = World(
+        at=day * DAY,
         seed=seed,
         layout=chart.label,
         towns=towns,
@@ -126,11 +131,14 @@ def authorities(w: World) -> None:
             w.people[debtor].debts[lender] = 15
 
 
-def opening(seed: int = 42, both: bool = True, *, layout: str | Layout = "compact") -> World:
+def opening(
+    seed: int = 42, both: bool = True, *, layout: str | Layout = "compact", day: int = 0
+) -> World:
+    """Start on a calendar day before dating lives, contracts and perishable stock."""
     from ..simulation import economy, kin
 
     chart = select(layout) if isinstance(layout, str) else layout
-    w = founding(seed, both, layout=chart)
+    w = founding(seed, both, layout=chart, day=day)
     kin.initialize(w)
     economy.initialize(w)
     authorities(w)

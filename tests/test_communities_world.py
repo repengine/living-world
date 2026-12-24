@@ -435,7 +435,13 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
 
     plans.market_review(w, choose, submit=clock.begin)
     plans.market_review(w, choose, submit=clock.begin)
-    assert len(calls) == 1 and not w.events[-1].audience
+    # Other chairs can observe their own springs during this review.
+    [assessment, recommendation] = [
+        e for e in w.events if e.actor == "Mira" and e.kind in {"deliberation", "supply decision"}
+    ]
+    assert len(calls) == 1 and not assessment.audience and not recommendation.audience
+    assert recommendation.causes == [assessment.number] and recommendation.changes == {"stock": 5}
+    assert assessment.choice == calls[0].options[1]
     assert "grain Greyhaven" not in w.civic.service
     accounts.consume(w, market, "grain", 5)
     plans.market_review(w, choose, submit=clock.begin)

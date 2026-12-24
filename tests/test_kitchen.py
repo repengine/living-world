@@ -50,6 +50,9 @@ def test_fresh_water_work_and_return_are_distinct_from_the_time_to_buy_and_eat(t
     assert finished.economy.wages[n] == step.wage and accounts.available(finished, SHOP, "food") == 9
     board = finished.economy.markets[T]
     assert board.output["food"] == 9 and "pan" not in board.output
+    [line] = board.production
+    assert line.received == {"food": 9} and line.at == step.finish
+    assert next(e for e in finished.events if e.number == line.event).kind == "load delivered"
     assert "pan" not in board.issues[0]
     assert accounts.available(finished, SHOP, "pan") == accounts.available(w, SHOP, "pan")
     assert db.replay("walk") == rev

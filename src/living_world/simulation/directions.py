@@ -194,6 +194,20 @@ def report(w: World, n: str, resource: str) -> SupplyReport | None:
     return None
 
 
+def observe(w: World, n: str, source: int) -> int:
+    """Everyone present can see the same supplies, regardless of the purpose of the trip."""
+    learn(w, n)
+    return inspect(w, n, source)
+
+
+def latest(w: World, n: str, resource: str) -> SupplyReport | None:
+    """Read a source here or use a dated observation of the source the person knows."""
+    town = w.people[n].town
+    if present(w, n, town, geography.address(w, town, "source:" + resource)):
+        observe(w, n, 0)
+    return report(w, n, resource)
+
+
 def current_service(w: World, n: str, resource: str) -> SupplyReport | None:
     """Today's observed terms at the known source, with no guarantee they still apply."""
     last = report(w, n, resource)

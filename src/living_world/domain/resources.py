@@ -208,7 +208,14 @@ class Quote(Record):
         return {self.seller: {self.item: self.amount}, self.payer: {"coins": self.price * self.amount}}
 
 
+class ProductionEntry(Record):
+    event: PositiveInt
+    at: NonNegativeInt
+    received: dict[str, PositiveInt]
+
+
 class Market(Record):
+    production: list[ProductionEntry] = []
     issues: dict[int, dict[str, int]] = {}
     carts: dict[str, int] = {}
     receipts: list[AccountLine] = []

@@ -9,7 +9,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from ..domain.accounts import close_store, free_jar, increase, inventory, record_issue, room, transfer
+from ..domain.accounts import (
+    close_store,
+    free_jar,
+    inventory,
+    record_issue,
+    record_output,
+    room,
+    transfer,
+)
 from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Stop, Task, World
@@ -204,14 +212,13 @@ def deliver(w: World, t: Task) -> None:
         close_store(w, key)
         del e.loads[n]
         return
+    opening = e.stock[b.account].copy()
     if load.performance:
         # The shop learns which supplies were spent when this job actually returns.
         for item, qty in b.supplies(consumed_only=True).get(b.account, {}).items():
             record_issue(w, b.account, item, qty)
         for item, qty in contents.items():
             transfer(w, key, b.account, item, qty)
-            if produced := qty - b.implements.get(item, 0):
-                increase(e.markets[t.town].output, item, produced)
         if load.seed:
             production.reserve_seed(w, t.town, b.account, load.seed)
     else:
@@ -220,7 +227,7 @@ def deliver(w: World, t: Task) -> None:
                 # Damaged supplies cannot be returned or charged to an innocent carrier.
                 if remaining := min(qty, inventory(w, key).get(item, 0)):
                     transfer(w, key, owner, item, remaining)
-    w.emit(
+    event = w.emit(
         n,
         "load delivered" if load.performance else "supplies returned",
         f"{n} brought the result of {b.skill} back to the market."
@@ -232,6 +239,8 @@ def deliver(w: World, t: Task) -> None:
     )
     close_store(w, key)
     del e.loads[n]
+    if load.performance:
+        record_output(w, t.town, opening, event, returned=b.implements)
     if load.performance and b.payer:
         payroll.wage(w, b, load.performance)
 

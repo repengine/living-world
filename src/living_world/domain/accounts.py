@@ -10,7 +10,7 @@ from ..domain import Invalid
 from . import lots
 from .calendar import H
 from .lots import inventory as inventory
-from .resources import JAR, PACK, PANTRY
+from .resources import JAR, PACK, PANTRY, ProductionEntry
 
 if TYPE_CHECKING:
     from .state import Task, World
@@ -150,6 +150,24 @@ def set_aside(w: World, task: Task, owner: str, item: str, units: int) -> None:
             task.reserved_dates.setdefault(owner, {})[item] = dates
     else:
         lots.put(w, owner, item, -units, task.reserved_dates.get(owner, {}).get(item, {}))
+
+
+def record_output(
+    w: World, town: str, before: dict[str, int], event: int, *, returned: dict[str, int] | None = None
+) -> None:
+    """Book only the net goods the market has received from this performance."""
+    market = w.economy.markets[town]
+    store = w.economy.stock[town + " market"]
+    restored = returned or {}
+    received = {
+        k: added
+        for k, qty in store.items()
+        if (added := qty - before.get(k, 0) - restored.get(k, 0)) > 0
+    }
+    if received:
+        market.production.append(ProductionEntry(event=event, at=w.at, received=received))
+        for item, qty in received.items():
+            increase(market.output, item, qty)
 
 
 def record_issue(w: World, owner: str, item: str, units: int) -> None:
@@ -471,6 +489,12 @@ def verify(w: World) -> None:
     expected.subtract(e.spoiled)
     if expected != Counter(totals(w)):
         raise Invalid("Unbalanced coin or goods")
+    for m in e.markets.values():
+        prior = 0
+        for entry in m.production:
+            if not prior < entry.event <= w.serial or entry.at > w.at or not entry.received:
+                raise Invalid("Invalid production entry.")
+            prior = entry.event
     lots.verify(w)
     for active in reservations(w):
         lots.check(w, claims(active), active.reserved_dates)

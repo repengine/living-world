@@ -5,7 +5,16 @@ from __future__ import annotations
 from typing import Final
 
 from ..domain import development
-from ..domain.accounts import consume, increase, inventory, make, spring_water, transfer, unclaimed
+from ..domain.accounts import (
+    consume,
+    increase,
+    inventory,
+    make,
+    record_output,
+    spring_water,
+    transfer,
+    unclaimed,
+)
 from ..domain.presence import at_service, can_work, tool_here
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
@@ -897,6 +906,7 @@ def produce(
     res = e.land[town].resources
     if not sources(w, b):
         return 0
+    opening = e.stock[account].copy() if account == town + " market" and not b.container else None
     if (
         skill == "till"
         and tend(
@@ -955,9 +965,6 @@ def produce(
         )
     market = e.markets[town]
     increase(e.work, skill, hours)
-    if account == town + " market" and not b.container:
-        for k, v in outputs.items():
-            increase(market.output, k, v)
     if price or improvised or skill != trade(p.work) or "straw" in inputs:
         increase(market.fallback, detail, 1)
     experience = detail + (" by hand" if improvised else " with equipment" if equipped else "")
@@ -974,6 +981,8 @@ def produce(
         practice=skill,
         beneficiary=account,
     )
+    if opening is not None:
+        record_output(w, town, opening, source)
     if account == n and outputs:
         development.progress(
             w, n, "independence", skill, source, 1, "I produced goods on my own account."

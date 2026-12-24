@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, can_address, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import freight, mandates, offices, politics, prices, production, staffing
+from . import directions, freight, mandates, offices, politics, prices, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
 from .production import TRIALS, trade
 from .proposals import Submit
@@ -585,6 +585,8 @@ def official_choice(
     facts: list[str],
     policy: int,
     signature: str,
+    *,
+    evidence: tuple[int, ...] = (),
 ) -> int:
     key = topic + " assessment " + w.people[n].town
     if w.signatures.get(key) == signature:
@@ -609,6 +611,7 @@ def official_choice(
         f"{n} weighed {', '.join(options)} and chose to {options[policy]}. Priority was {goal} {' '.join(facts)}",
         audience=[],
         changes={option: int(i == policy) for i, option in enumerate(options)},
+        causes=list(evidence),
         choice=options[policy],
     )
     if topic == "supply":
@@ -627,9 +630,8 @@ def water_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     from .sources import priority
 
     n = w.civic.leaders.get(town, "")
-    spring = w.economy.land[town].resources["water"]
     people = max(1, w.economy.markets[town].needs["food"] // 4)
-    if priority(w, town) or spring.stock > 2 * people:
+    if priority(w, town):
         w.signatures.pop("water assessment " + town, None)
         return
     if (
@@ -639,8 +641,14 @@ def water_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
         or not at_service(w, n, "council")
     ):
         return
+    water = directions.latest(w, n, "water")
+    if not water or water.day != w.day:
+        return
+    if water.available > 2 * people:
+        w.signatures.pop("water assessment " + town, None)
+        return
     p = w.people[n]
-    critical = spring.stock < people
+    critical = water.available < people
     source = official_choice(
         w,
         ask,
@@ -648,11 +656,12 @@ def water_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
         "water",
         ["reserve drinking water for thirty days", "retain open use"],
         [
-            f"I chair {town}. The spring has {spring.stock} measures for {people} residents.",
+            f"I chair {town}. I last saw {water.available} unclaimed measures at the spring today for {people} residents.",
             "Each needs a drink daily. Work can exhaust the spring before everyone drinks. Priority can reduce baking and harvests.",
         ],
         0 if critical or p.traits.get("empathy", 50) + p.traits.get("diligence", 50) > 75 else 1,
-        str((n, critical, spring.stock == 0)),
+        str((n, critical, water.available == 0)),
+        evidence=(water.source,),
     )
     if source > 0:
         submit(w, Task(actor=n, verb="reserve", item="water", decision=source))
@@ -689,8 +698,8 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     ready = stock["food"]
     inventory = grain + stock["flour"] + stock["fish"]
     days = (ready + inventory * 3) // (3 * pop)
-    shift = e.before.get(town)
-    usable = shift.processable if shift and shift.day == w.day else 0
+    prior = [x for x in market.production if x.at // DAY == w.day - 1 and "food" in x.received]
+    supplied = sum(x.received["food"] for x in prior)
     unmet = market.unmet.get("food", 0)
     eta = min(
         ((x.due - w.at + DAY - 1) // DAY for x in e.freight if x.buyer == shop and x.item == "grain"),
@@ -715,7 +724,7 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
             eta >= 0 and eta <= days,
             ready == 0 and days == 0,
             unmet > 0,
-            ready + usable < 3 * pop,
+            ready + supplied < 3 * pop,
         )
     )
     if w.signatures.get("supply assessment " + town) == sig:
@@ -728,7 +737,13 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     facts = [
         f"I manage {town}'s market for {pop} residents. We have {grain} grain against a reserve target of {target}.",
         f"We have {ready} portions and sold {market.last.get('food', 0)} recently. With milling, fuel and water, supplies may last {ready // (3 * pop)} to {days} days. {impending}",
-        f"The market left {unmet} portions unfilled. Cooking could add about {usable} portions this shift before competing claims.",
+        f"The market left {unmet} portions unfilled. "
+        + (
+            f"Yesterday the market received {supplied} portions from local work."
+            if prior
+            else "There is no entry for food produced yesterday."
+        )
+        + " Today's output is uncertain.",
         f"{pending} grain already ordered or awaiting collection. "
         + (
             f"Expected in {eta} days."
@@ -752,6 +767,7 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
         facts,
         0 if buy else 1,
         sig,
+        evidence=tuple(x.event for x in prior),
     )
     if source > 0:
         submit(w, Task(actor=n, verb="reserve", item="grain", decision=source))

@@ -35,6 +35,7 @@ def customary(w: World) -> dict[str, int]:
 def post(w: World, town: str, population: int) -> None:
     e = w.economy
     m = e.markets[town]
+    m.production = [x for x in m.production if x.at // DAY >= w.day - TRADE_PERIOD]
     m.issues = {day: goods for day, goods in m.issues.items() if day >= w.day - TRADE_PERIOD}
     stock = e.stock[town + " market"]
     m.needs = {
