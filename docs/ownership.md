@@ -292,3 +292,14 @@ claimed correction. Recollection owns the distinction between a dated
 source and an uncertain reconstruction. Notebook owns the choice to
 consult and the resulting private revision. Conversation owns the
 subsequent choice to tell someone and the physical act of speech.
+
+
+[Staffing](../src/living_world/simulation/staffing.py) owns vacancy
+terms, qualification and the appointing decision. [Discovery](../src/living_world/simulation/discovery.py)
+owns a reader's attention and assessment. [Instruction](../src/living_world/simulation/instruction.py)
+finds possible teachers from evidence. [Reconsideration](../src/living_world/simulation/reconsideration.py)
+passes a reason to ordinary planning after simultaneous work settles.
+[Work options](../src/living_world/simulation/work_options.py) keeps
+the result of asking production and scheduling what a shift requires.
+These are separate from [mandates](../src/living_world/simulation/mandates.py),
+which checks the authority under which the work can proceed.

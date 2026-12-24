@@ -780,3 +780,30 @@ reach, word duration and hearing rules. No message supplies a player's reply.
 A trusted acquaintance asking about work may hear about a new kind of work
 personally performed since a shared encounter, and about an active intention
 to improve at it. Practice and an intention do not confer a job title.
+
+
+### Perceiving a possible livelihood
+
+A posting, a person's reading of its terms, their ability to qualify
+and their willingness to apply are distinct. An advertised opportunity
+has a place, an authority, terms and a lifetime. A discovery is a dated
+copy. Closing an office elsewhere does not update the reader's belief.
+The player can see a requirement they lack. Only qualified applications
+are suggested. A person may also learn of a possible teacher from a
+household trade, an answer, a lesson or work they can see. A request
+can be declined even when the person was right about the skill.
+
+Keep a private comparison for choices about ambitions, shifts and
+personal plans. Retain individual sources and reasons for screening,
+the scored alternatives and, for a model, which choices it saw.
+Separate no alternative from an actual preference. The limit on
+concurrent pursuits applies after comparison. A trusted example,
+learning enough for a known post or acquiring a missing sample can
+prompt a new review as soon as the person is free. Keep its source
+across a save and check it against the person's own evidence.
+
+Payroll membership restricts shifts for that employer. Reserving a
+service to an office requires separate authority. A paid shift binds
+the appointment under which it began. Private work has its own terms.
+An appointment can inform a preference. The occupation changes only
+after the corresponding work is actually done.

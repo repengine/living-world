@@ -3070,3 +3070,56 @@ Only a similar later episode can supply a mistaken date. The correction
 demonstrated here is a resident checking their own earlier writing.
 It does not show general comprehension of free-form speech, the full
 development of a relationship or the later playable-season gate.
+
+
+### Reviewing recall and tracing the first opportunity to work
+
+- At 802cf41 the complete offline check passed 1,558 tests in
+  1,775.68 seconds with 95.72% overall coverage and 95.46% runtime
+  coverage. The library restored two branches. The visitor and resident
+  browser runs replayed 158 and 151 commands.
+- Review of the private record found that checking a date, changing
+  the subject from food to money and asking again erased the benefit
+  of checking. Forty further entries could also make a valid history
+  fail validation. World 141 at 1ee082d retains checked sources by event
+  when displaced. An old page may pass out of the notebook. Replacing
+  the facts while checking invalidates the attempt. Four [controls](../../tests/test_checked_dates.py)
+  and their neighboring cases passed.
+- The Phase 6 source review found a limit on three ambitions applied
+  before discovery, leisure credited by default, teaching candidates
+  selected from their current hidden trades and one post controlling
+  other employers. Worlds 142–149 at e38fabc through 2e34518 separate
+  these rules. [Two review instants](../../tests/test_deliberation.py)
+  show Ruan weighing a low balance with two or three existing goals.
+  No pressure produces no such proposal. This isolates the comparison.
+  A stub choosing continuity only checks the local interface.
+- In worlds 150–151 at c96bc18 and 5a93c15, one coast settlement,
+  seed 42, an open position and a working incumbent suffice for Sol
+  and Sela to discover possible teachers. These are separate offline
+  histories. No one assigns a student or supplies their decision.
+  At ten on day one a visible example prompted a request. After an
+  hour of joint work the new proficiency prompted an application.
+  Mira made the appointments. The next day Sol worked and earned
+  seven coins in fishing. Sela's repair post had no call for a shift.
+  She chose weaving to meet demand for cloth. A busy observer waited
+  for a break through reload. The comparisons replayed.
+- Faster responses to new material changed the ordinary market by
+  day five. Existing controls assumed a call for paid fishing and
+  a shortage of flour. We retained the supplied histories with checks
+  on actual demand, then established each shortage in separate
+  starting conditions. Cash alone varies between Ruan's two choices
+  when both shifts exist. Tove's use of newly learned milling was
+  checked through day ten, including both sides of the earlier shift.
+  Thirty-six focused checks passed in that comparison group.
+- A second Phase 5 review caught Ruan reporting familiar fishing as
+  new in the changed 91-day history. World 152 at c061f05 compares
+  the most recent previous visit and the current trade. The receipt
+  of a multi-result activity can be on its first event. Match the
+  actual work by result number and verify completion, positive elapsed
+  time and the competing options. The seasonal return and two isolated
+  contrasts passed. Six focused date and work checks passed again in
+  the working tree. Phase 5 still awaits the separate final review.
+
+These are offline histories. Reading a vacancy, seeing someone work
+and having a chance to apply are separate. Changes between visits and
+opportunities unrelated to employment still require examination.

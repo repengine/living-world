@@ -286,16 +286,16 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 ### Integration
 
 - [ ] `6C.4` Require evidence appropriate to the particular aim before granting objective progress. Allow a mistaken personal assessment to coexist.
-- [ ] `6E.2` Carry intention into negotiation, commitments, use of time and material consequences. A decision alone cannot change a person's occupation.
+- [x] `6E.2` Carry intention into negotiation, commitments, use of time and material consequences. A decision alone cannot change a person's occupation.
 - [ ] `6E.3` Feed missed work, treatment, relationships, leisure and learning back into subsequent priorities.
-- [ ] `6B.4` Record what was discoverable, perceived, filtered out and considered before selection. Keep private reasons out of other viewpoints.
+- [x] `6B.4` Record what was discoverable, perceived, filtered out and considered before selection. Keep private reasons out of other viewpoints.
 
 ### Behavioral acceptance
 
-- [ ] `6D.3` Compare no opportunity, an unseen one, an overlooked option, inability to act and an informed refusal. Hold the offered terms fixed where possible.
+- [x] `6D.3` Compare no opportunity, an unseen one, an overlooked option, inability to act and an informed refusal. Hold the offered terms fixed where possible.
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
 - [ ] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
-- [ ] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
+- [x] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
 - [ ] `6B.6` Compare a full set of current intentions with a free slot. Give the person evidence of a new opportunity in each and trace the choice to investigate, displace, defer or decline. Repeat with no credible lead.
 - [ ] `6E.4` Show through ordinary interaction how a changed intention affects another person's plans and a later encounter.
 
