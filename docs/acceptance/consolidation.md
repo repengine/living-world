@@ -803,3 +803,24 @@ purchase. The direct and delayed packing checks finish a minute apart and
 provide exactly three portions in exchange for two hours.
 183 focused checks passed. Ordinary adult provision, remaining household
 support and public decisions are still under review. Phase 3 remains active.
+
+### Phase 3 — Competing for food and household storage
+
+Base `2b7522e`, rules 15, development seed 42, offline. The earlier
+settlement could buy, barter, sell and move goods without an interval.
+An exhausted child could exchange grain. Evening reviews now reserve a
+parcel and the time to get it. Direct and automatic visits compete for
+the same goods. A visit ending one second after the last shopping round
+displaces a two-portion order. Rotating a claim changes who can see and
+obtain the last portion. A second deposit fails while the last shelf is
+reserved. Withdrawal of permission before completion returns the goods.
+The prior migration test removed three portions after the new shopping
+round. Separate stocked departure and short-supply travel now distinguish
+the evening meal from the following day's journey.
+
+208 focused tests passed. Four additional checks cover displacement,
+space and a two-day recomputation of actual intake. The historical study
+hook had covered only travelers since group meals were introduced.
+It now observes all settled person-days and checks the endpoint. No trial
+panel or previous study was regenerated. Public spending and freight
+remain open.

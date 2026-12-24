@@ -93,3 +93,18 @@ takes five minutes. A purchase or collecting earned pay takes an hour. The
 quantity and purse are fixed when reserved. Working for food binds a batch
 and its actual labor. The stall must still be authorized at completion.
 Food received is distinct from food eaten. The daily record keeps both.
+
+An evening order uses the current stall and the same quoted stock,
+money, time and effort as a direct purchase. Repeated reviews before close
+allow a late collection if there is still an hour free. A household
+contribution reserves space until put away. A withdrawal still occupies
+that space until collected. Pledged membership can permit a transfer of
+credit. Shopping takes a person's time. Automatic player provision
+covers personal food purchases and taking a share at the table. It does
+not pledge relatives' funds or convert goods or debt.
+
+Daily intake sums earlier meals and portions now eaten. A share at the
+household table can be eaten at home. Public relief allocates ready food
+to people attending the stall. Neither operation creates a portable
+supply for the following day. The intake study observes each actual
+settlement, including the traveler path.

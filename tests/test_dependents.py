@@ -239,7 +239,7 @@ def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, ho
         assert cold.changes["hours"] == -hours
         if not clothed:
             assert p.clothing.warning in cold.causes
-    provision.nourish(w, n, [])
+    provision.nourish(w, n)
     exposure = w.economy.exposures[n]
     assert exposure.sheltered == dry and exposure.cold_hours == hours and not exposure.harm
     w.check()
@@ -370,10 +370,11 @@ def test_midnight_migration_cannot_take_yesterdays_dinner_or_tomorrows_travel_fo
     clock.advance(w, 2 * DAY + 23 * H)
     p = w.people[n]
     assert not w.society.lodging[n].due
-    while p.inventory.get("food", 0) > 1:
-        accounts.consume(w, n, "food", 1)
-    assert p.inventory["food"] == 1
+    # Tonight's shopping is already complete. A short traveller who has
+    # subsequently used three portions cannot buy more from the road.
+    assert w.economy.access[n].purchased == 3 and p.inventory["food"] == 4
     road = w.model_copy(deep=True)
+    accounts.consume(road, n, "food", 3)
     del road.society.lodging[n]
     clock.travel(road, n, road.towns[1])
     for branch in [w, road]:

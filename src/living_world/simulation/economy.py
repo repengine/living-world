@@ -188,6 +188,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             e.away_days += 1
             e.drink_credit.pop(n, None)
             e.eaten.pop(n, None)
+            e.access.pop(n, None)
     if not w.day % 30:
         # Personal reserves and shared pantries have smaller, less frequently
         # opened stores. Both lose surplus or perishable stock.
@@ -250,16 +251,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
             mark = e.food_line.get(town, 0)
             at = next((i for i, k in enumerate(residents) if w.people[k].claim_order > mark), 0)
             meals = residents[at:] + residents[:at]
-        provision.settle_meals(w, town, meals, groups, rationing=rationing)
-        if w.day % 7 == 0:
-            for n in names:
-                p = w.people[n]
-                if not p.alive or n == w.player:
-                    continue
-                if p.inventory.get("grain", 0) > 40:
-                    exchange.spot(
-                        w, n, "grain", min(14, p.inventory["grain"] - 40), False, routine=True
-                    )
+        provision.settle_meals(w, town, meals)
         e.after[town] = survival.stocktake(w, town, names)
         if w.day % 30 == 0 and m.delegate:
             w.emit(
@@ -271,7 +263,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None) -> None:
                 changes={"food": stock["food"], "grain": stock["grain"], "price": m.prices["food"]},
             )
     for n in travelers:
-        provision.nourish(w, n, [])
+        provision.nourish(w, n)
     e.travelers.clear()
 
 
@@ -310,7 +302,7 @@ def perform(
     if verb in exchange.PARTIES:
         exchange.counterpart(w, n, verb, item, target, units)
         return True
-    if not can_work(w, n):
+    if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")
     if verb == "work":
         skill = item or trade(p.work)
@@ -329,15 +321,8 @@ def perform(
     elif verb in {"buy", "sell"}:
         exchange.trade(w, n, item, units, verb == "buy")
     elif verb in {"store", "retrieve"}:
-        home = e.homes.get(p.home)
-        if not home or home.town != p.town or not home.pooled:
-            raise Invalid("No shared household store here")
-        pantry = p.home + " pantry"
+        pantry = provision.pantry_account(w, n, verb, item, units)
         if verb == "retrieve":
-            if n != home.delegate and (
-                item != "food" or units > 4 or units + home.reserve > e.stock[pantry].get("food", 0)
-            ):
-                raise Invalid("No authority for that withdrawal")
             transfer(w, pantry, n, item, units)
         else:
             transfer(w, n, pantry, item, units)

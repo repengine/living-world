@@ -496,3 +496,19 @@ def test_blocked_supply_controls(label: str) -> None:
             assert who != row["original_delegate"]
     if label == "insolvent":
         assert not any(kind == "dispatch" and at == 0 for _, at, kind, _ in entries)
+
+
+def test_intake_study_sees_every_diner_even_when_no_portions_are_missed(tmp_path: Path) -> None:
+    import json
+    import zlib
+
+    import community_exposure as study
+
+    reference = control((42, 2, True, "development"))
+    with patch.object(study, "DAYS", 2):
+        study.measure(tmp_path, "development", 42, str(reference["digest"]))
+    result = json.loads(zlib.decompress((tmp_path / "development-42.intake").read_bytes()))
+    assert result["days"] == 2 * len(opening().people)
+    assert result["missed"] == reference["missed"]
+    for history in result["founders"].values():
+        assert all(v // 4 in {2, 3} for v in bytes.fromhex(history)[1:])

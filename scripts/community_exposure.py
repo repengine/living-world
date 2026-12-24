@@ -18,25 +18,28 @@ DAYS = 18250
 
 
 def measure(folder: Path, arm: str, seed: int, expected: str) -> None:
-    original = provision.nourish
+    original = provision.settle_meals
     founder = {n: bytearray(DAYS + 1) for n in opening(seed).people}
     required = days = missed = 0
 
-    def observe(w: World, n: str, members: list[str]) -> None:
+    def observe(w: World, town: str, names: list[str]) -> None:
         nonlocal required, days, missed
-        before = w.economy.missed_meals
-        need = 2 if w.people[n].age < 8 else 3
-        original(w, n, members)
-        lost = w.economy.missed_meals - before
-        assert 0 <= lost <= need
-        days += 1
-        required += need
-        missed += lost
-        if n in founder:
-            assert not founder[n][w.day]
-            founder[n][w.day] = need * 4 + lost
+        original(w, town, names)
+        for n in names:
+            if w.people[n].born_today(w.day):
+                continue
+            meal = w.economy.exposures[n]
+            if meal.day != w.day or not 0 <= meal.missed <= meal.required <= 3:
+                raise ValueError("Missing or inconsistent daily intake")
+            days += 1
+            required += meal.required
+            missed += meal.missed
+            if n in founder:
+                if founder[n][w.day]:
+                    raise ValueError("Intake counted twice")
+                founder[n][w.day] = meal.required * 4 + meal.missed
 
-    with patch.object(provision, "nourish", observe):
+    with patch.object(provision, "settle_meals", observe):
         row = control((seed, DAYS, True, "development"))
     if row.get("digest") != expected or missed != row["missed"]:
         raise ValueError(f"{arm} {seed} failed endpoint check")

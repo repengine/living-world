@@ -6,7 +6,7 @@ import pytest
 
 from living_world.application.journal import Ledger
 from living_world.domain import accounts
-from living_world.domain.state import DAY, Command, H, World
+from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
@@ -14,6 +14,7 @@ from living_world.simulation import (
     livelihoods,
     meals,
     politics,
+    procurement,
     provision,
     survival,
     water,
@@ -46,7 +47,7 @@ def test_each_affordable_portion_can_reach_effie(funds: int) -> None:
     accounts.transfer(w, T, "outside", "coins", w.treasury[T] - funds)
     initial = w.economy.stock[S]["food"]
     before = accounts.totals(w)
-    provision.nourish(w, "Effie", ["Effie", "Kit", "Iona", "Ewan"])
+    provision.nourish(w, "Effie")
     meal = w.economy.exposures["Effie"]
     assert meal.required == 3 and meal.eaten == funds and meal.missed == 3 - funds
     assert meal.access and meal.access.public == funds and meal.access.public_funds == funds
@@ -66,7 +67,7 @@ def test_public_funds_rotate_between_households_instead_of_the_first_claimant(re
     accounts.transfer(w, T, "outside", "coins", w.treasury[T] - 1)
     for i in (1, 2):
         w.at = i * DAY
-        provision.settle_meals(w, T, names, {})
+        provision.settle_meals(w, T, names)
         assert sum(w.economy.exposures[n].eaten for n in names) == 1
         if i == 1:
             accounts.transfer(w, "outside", T, "coins", 1)
@@ -89,7 +90,7 @@ def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> N
         w.player = "Ada"
     before = w.treasury[T]
     provision.public_stores(w, T)
-    provision.nourish(w, "Luz", [])
+    provision.nourish(w, "Luz")
     assert (w.treasury[T] < before) == (chair == "present")
     assert w.economy.exposures["Luz"].eaten == 3 * int(chair == "present")
     assert bool(w.economy.relief.get(T)) == (chair == "present")
@@ -97,14 +98,26 @@ def test_the_chair_must_be_available_for_discretionary_spending(chair: str) -> N
     w.check()
 
 
-def test_last_portion_is_visible_to_only_the_first_customer() -> None:
+@pytest.mark.parametrize("first", ["Luz", "Ruan"])
+def test_last_portion_is_visible_to_only_the_first_customer(first: str) -> None:
     w = opening()
-    for k in ("Luz", "Ruan"):
+    w.at = 19 * H
+    names = ["Ruan", "Luz"]
+    second = next(n for n in names if n != first)
+    for k in names:
         isolate(w, k)
+        w.people[k].labor = 1
         accounts.transfer(w, "outside", k, "coins", 3)
     accounts.consume(w, S, "food", w.economy.stock[S]["food"] - 1)
-    provision.settle_meals(w, T, ["Luz", "Ruan"], {}, rationing=True)
-    a, b = (w.economy.exposures[k] for k in ("Luz", "Ruan"))
+    w.economy.food_line[T] = w.people[second].claim_order
+    procurement.rounds(w)
+    assert w.tasks[first].holds[S] == {"food": 1} and second not in w.tasks
+    assert w.people[first].inventory["food"] == 0
+    clock.advance(w, 20 * H)
+    assert w.people[first].labor == 0 and w.people[second].labor == 1
+    assert w.economy.food_line[T] == w.people[first].claim_order
+    provision.settle_meals(w, T, names)
+    a, b = (w.economy.exposures[k] for k in (first, second))
     assert a.access and b.access and a.access.stock == 1 and b.access.stock == 0
     assert a.eaten == 1 and b.eaten == 0
     assert "short ready stores" in a.limits and "empty ready stores" not in a.limits
@@ -253,3 +266,50 @@ def test_shift_snapshots_survive_segments_and_do_not_count_reset_hours_twice(tmp
     assert e.closing[T].hours < e.previous_morning[T].hours and not e.closing[T].processable
     assert e.previous_morning[T].intended == 90 and e.after[T].food == e.morning[T].food
     assert e.closing[T].withdrawals >= e.previous_morning[T].withdrawals
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_a_shift_can_displace_even_an_affordable_collection(late: bool) -> None:
+    w = opening()
+    isolate(w, "Ruan")
+    p = w.people["Ruan"]
+    p.labor = 2
+    accounts.transfer(w, "outside", "Ruan", "coins", w.economy.markets[T].prices["boards"] + 2)
+    accounts.transfer(w, T, "outside", "coins", w.treasury[T])
+    w.economy.donate[w.economy.markets[T].delegate] = False
+    w.at = 22 * H + int(late)
+    clock.begin(w, Task(actor="Ruan", verb="buy", item="boards"))
+    clock.advance(w, 23 * H)
+    if late:
+        assert w.tasks["Ruan"].verb == "buy"
+        assert "occupied at collection" in w.economy.access["Ruan"].limits
+    else:
+        assert w.tasks["Ruan"].verb == "provision"
+    clock.advance(w, DAY)
+    record = w.economy.exposures["Ruan"]
+    assert record.access and record.access.purchased == record.eaten
+    assert record.eaten == (0 if late else 2)
+    w.check()
+
+
+def test_pantry_space_is_reserved_and_access_is_rechecked_when_goods_arrive() -> None:
+    w = opening()
+    home = w.people["Vera"].home
+    cupboard = w.economy.stock[home + " pantry"]
+    w.economy.homes[home].capacity = sum(cupboard.values()) + 1
+    before = accounts.totals(w)
+    clock.begin(w, Task(actor="Vera", verb="store", item="food"))
+    with pytest.raises(Invalid, match="room"):
+        clock.begin(w, Task(actor="Jon", verb="store", item="food"))
+    activities.stop(w, "Vera", suspend=True)
+    clock.begin(w, Task(actor="Jon", verb="store", item="food"))
+    with pytest.raises(Invalid, match="room"):
+        activities.resume(w, "Vera")
+    w.economy.homes[home].pooled = False
+    clock.advance(w, H)
+    assert accounts.totals(w) == before
+    assert any(x.actor == "Jon" and x.kind == "blocked" for x in w.events)
+    assert w.people["Jon"].labor == 7
+    with pytest.raises(Invalid, match="No shared household"):
+        activities.resume(w, "Vera")
+    w.check()

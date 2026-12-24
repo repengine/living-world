@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
-from ..domain.presence import together
+from ..domain.presence import at_service, together
 from ..domain.resources import AccountLine, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from .production import TASKS, can_work, plan, produce
@@ -91,6 +91,8 @@ def quote(w: World, n: str, item: str, units: int, buy: bool, *, payer: str = ""
     town = w.people[n].town
     m = w.economy.markets[town]
     shop = town + " market"
+    if not at_service(w, n, "market"):
+        raise Invalid(f"Visit the stalls at {w.services[town]['market']} first.")
     if item not in m.prices or units <= 0:
         raise Invalid("No posted price for that order")
     price = m.prices[item] if buy else m.bids[item]
@@ -116,6 +118,8 @@ def check_quote(w: World, q: Quote, n: str) -> None:
     m = w.economy.markets[q.town]
     if (
         q.town != w.people[n].town
+        or not at_service(w, n, "market")
+        or n in w.civic.imprisoned
         or m.delegate != q.issuer
         or cash(w, q.payer) < q.amount * q.price
         or available(w, q.seller, q.item) < q.amount

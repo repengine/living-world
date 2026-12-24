@@ -4,7 +4,7 @@ import pytest
 
 from living_world.domain import accounts
 from living_world.domain.invariants import check_economy
-from living_world.domain.state import DAY, TOWNS, H, Invalid, World
+from living_world.domain.state import DAY, TOWNS, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
     clock,
@@ -473,17 +473,23 @@ def test_short_kitchen_recruits_leftover_hours_and_household_relief() -> None:
     p.labor = 0
     p.guardian = ""
     treasury = w.treasury[COAST]
-    provision.household_recourse(w, child, 2, [child])
+    provision.household_recourse(w, child, 2)
     assert w.treasury[COAST] < treasury
     economy.transfer(w, COAST, "outside", "coins", w.treasury[COAST])
     p.hunger = 4
     e.markets[COAST].throughput = 1
-    provision.household_recourse(w, child, 1, [child])
+    provision.household_recourse(w, child, 1)
     assert e.markets[COAST].fallback["surplus relief"]
     assert not e.markets[COAST].throughput
     economy.endow(w, child, 0, {"grain": 1})
-    provision.household_recourse(w, child, 1, [child])
-    assert e.markets[COAST].fallback["grain barter"]
+    with pytest.raises(Invalid, match="collect"):
+        clock.begin(w, Task(actor=child, verb="swap", item="food"))
+    assert not e.markets[COAST].fallback.get("grain barter")
+    economy.endow(w, n, 0, {"grain": 1})
+    clock.begin(w, Task(actor=n, verb="swap", item="food"))
+    assert not e.markets[COAST].fallback.get("grain barter")
+    clock.advance(w, w.at + H)
+    assert e.markets[COAST].fallback["grain barter"] == 1
     check_economy(w)
 
 
@@ -544,7 +550,7 @@ def test_worker_may_feed_dependent_on_wages_but_never_spends_players_claim(early
         if qty := w.people[n].inventory.get("food", 0):
             accounts.consume(w, n, "food", qty)
     if early_relief:
-        provision.household_recourse(w, child, early_relief, [child])
+        provision.household_recourse(w, child, early_relief)
     assert guardian not in e.in_kind and p.inventory["food"] == early_relief
     expected = 3 - early_relief
     controlled = w.model_copy(deep=True)

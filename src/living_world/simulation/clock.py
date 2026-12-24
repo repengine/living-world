@@ -18,6 +18,7 @@ from . import (
     meals,
     plans,
     politics,
+    procurement,
     provision,
     reflection,
     shelter,
@@ -145,10 +146,8 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "seek meals":
             dependents.request(w, t)
             return
-        if t.verb in {"provide", "redeem", "provision"}:
-            from .procurement import supply
-
-            supply(w, t)
+        if t.verb in procurement.ORDERS:
+            procurement.supply(w, t)
             return
         if t.verb == "prepare":
             meals.finish(w, t)
@@ -488,7 +487,11 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             (w.day * DAY + hour * H for hour in livelihoods.HOURS if w.at % DAY < hour * H), midnight
         )
         collection = next(
-            (w.day * DAY + hour * H for hour in (1, 3, 4, 5, 14, 16, 20) if w.at % DAY < hour * H),
+            (
+                w.day * DAY + hour * H
+                for hour in (1, 3, 4, 5, 14, 16, 18, 19, 20, 21, 22, 23)
+                if w.at % DAY < hour * H
+            ),
             midnight,
         )
         c = w.civic
@@ -534,7 +537,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                     if w.economy.drink_credit.get(k) and w.economy.delivered_by.get(k) == t.actor
                 ]
             water.settle_queue(w, rounds, delivered)
-        for n in sorted(w.tasks.copy()):
+        # Honor reservations in acceptance order. A household's place in the
+        # next round must not depend on the alphabetical order of its members.
+        for n in sorted(w.tasks, key=lambda name: w.tasks[name].cause):
             if (
                 n in w.tasks
                 and w.tasks[n].due == at
@@ -575,6 +580,11 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 reflection.review(w, ask)
             elif at % DAY in {4 * H, 16 * H}:
                 dependents.review(w, ask)
+            elif at % DAY == 18 * H:
+                if (w.day + 1) % 7 == 0:
+                    procurement.weekly(w)
+            elif at % DAY // H in procurement.HOURS:
+                procurement.rounds(w)
             else:
                 water.rounds(w, at % DAY == 5 * H)
         elif at == shift:

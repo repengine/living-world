@@ -70,7 +70,7 @@ def test_exposure_illness_and_last_harm(food: bool, drink: bool, kind: str) -> N
             p.health = 16
             act(w, n, "carry", "water")
             p.health = 8
-        provision.nourish(w, n, [n])
+        provision.nourish(w, n)
         if w.day == 1:
             assert p.alive and p.health == 8
             assert (n in e.danger) == (not food)
@@ -95,7 +95,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     spring(w, 0)
     for day in (1, 2):
         w.at = day * DAY
-        provision.nourish(w, n, [])
+        provision.nourish(w, n)
     assert (p.hunger, p.thirst, p.health) == (0, 2, 90)
     assert e.required_meals == 6 and not e.missed_meals and e.missed_drinks == 2
     assert e.exposures[n].limits == ["empty source"]
@@ -106,7 +106,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     for day in (3, 4):
         w.at = day * DAY
         act(w, n, "carry", "water")
-        provision.nourish(w, n, [])
+        provision.nourish(w, n)
     assert p.hunger == 6 and p.thirst == 0
     assert n in e.danger and n not in e.dehydrated
     w.routines = True
@@ -116,7 +116,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
         water.distribute(w, T, [n], {})
         w.stopping = 0
         clock.advance(w, w.at + H)
-        provision.nourish(w, n, [])
+        provision.nourish(w, n)
     assert n not in e.danger and p.health > 84
     w.check()
 
@@ -192,7 +192,7 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
         water.distribute(branch, T, [n], {p.home: household})
         assert not branch.economy.drink_credit
         clock.advance(branch, H)
-        provision.nourish(branch, n, household)
+        provision.nourish(branch, n)
     assert unsupported.economy.exposures[n].wealth == "week"
     assert supported.economy.exposures[n].wealth == "short"
     assert unsupported.economy.exposures[n].limits == ["no able carrier"]
@@ -202,7 +202,7 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
     assert supported.economy.land[T].resources["water"].stock == 0
     act(w, "Vera", "carry", "water", n)
     assert not water.available(w, T)
-    provision.nourish(w, n, [n])
+    provision.nourish(w, n)
     assert not p.thirst and w.economy.jar[n] == 0
     w.check()
 
@@ -215,7 +215,7 @@ def test_no_teleporting_household_aid_and_no_drink_from_origin_in_transit() -> N
     economy.transfer(w, "Vera", "outside", "coins", p.coins)
     economy.consume(w, "Vera", "food", p.inventory["food"])
     before = w.people["Jon"].inventory.copy()
-    provision.household_recourse(w, "Vera", 2, ["Vera", "Jon"])
+    provision.household_recourse(w, "Vera", 2)
     assert w.people["Jon"].inventory == before
     with pytest.raises(Invalid):
         act(w, "Jon", "carry", "water", "Vera")
@@ -223,7 +223,7 @@ def test_no_teleporting_household_aid_and_no_drink_from_origin_in_transit() -> N
     spring(w, 2)
     clock.travel(w, "Jon", "Alderwick")
     assert water.available(w, T) == 2 and w.economy.eaten["Jon"] == 1
-    provision.nourish(w, "Jon", [])
+    provision.nourish(w, "Jon")
     assert water.available(w, T) == 2 and w.economy.exposures["Jon"].traveler
     assert w.economy.exposures["Jon"].drank == 0
     w.check()
@@ -468,7 +468,7 @@ def test_claim_sources_reconcile_mixed_day_and_changing_capacity() -> None:
     spring(w, 0)
     w.blocked["road"] = 3
     e.before_meals[T] = survival.stocktake(w, T, [n])
-    provision.nourish(w, n, [])
+    provision.nourish(w, n)
     row = e.exposures[n]
     assert row.missed == 3 and row.missed_drinks == 1 and row.source
     assert row.limits[0] == "empty ready stores"

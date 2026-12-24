@@ -7,7 +7,7 @@ from ..domain.accounts import available, increase, set_aside
 from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Resolution, Task, World
-from . import economy, production, social
+from . import economy, production, provision, social
 
 
 def _claims(t: Task) -> dict[str, dict[str, int]]:
@@ -369,10 +369,10 @@ def _terms(w: World, t: Task) -> int:
         t.batch = job
         t.verb = "prepare"
         t.item = job.skill
-    if t.verb in {"provide", "redeem", "provision"}:
-        from .procurement import bind
+    from . import procurement
 
-        return bind(w, t)
+    if t.verb in procurement.ORDERS:
+        return procurement.bind(w, t)
     if t.verb in {"fetch", "carry"}:
         from .water import trip
 
@@ -432,7 +432,8 @@ def _terms(w: World, t: Task) -> int:
         t.effort = 1
     if t.verb in {"store", "retrieve"}:
         t.proof = p.home
-        t.holds = {p.home + " pantry" if t.verb == "retrieve" else n: {t.item: t.units}}
+        pool = provision.pantry_account(w, n, t.verb, t.item, t.units)
+        t.holds = {pool if t.verb == "retrieve" else n: {t.item: t.units}}
         t.effort = 1
     if t.verb == "mint":
         t.holds = {n: {"iron": 1}}
@@ -622,18 +623,20 @@ def validate(w: World, t: Task) -> None:
         patient(w, t)
     if t.verb == "employment":
         exchange.appointment(w, t)
-    if t.verb in {"provide", "redeem", "provision"}:
-        from .procurement import validate as check_parcel
+    from . import procurement
 
-        check_parcel(w, t)
+    if t.verb in procurement.ORDERS:
+        procurement.validate(w, t)
     if t.verb == "prepare":
         from .meals import check
 
         check(w, t)
     if t.quote:
         exchange.check_quote(w, t.quote, t.actor)
-    if t.verb in {"store", "retrieve"} and t.proof != w.people[t.actor].home:
-        raise Invalid("The household changed.")
+    if t.verb in {"store", "retrieve"}:
+        if t.proof != w.people[t.actor].home:
+            raise Invalid("The household changed.")
+        provision.pantry_account(w, t.actor, t.verb, t.item, t.units)
     if t.verb == "inspect":
         from .politics import document
 
