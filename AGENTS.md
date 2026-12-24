@@ -9,6 +9,11 @@ of the older engines, their saves and personal development tools.
   scope and acceptance requirements. [ROADMAP.md](ROADMAP.md) is the only work
   sequence. Keep the first unfinished phase active. Later work can proceed where
   useful, but acceptance is sequential. A short checklist cannot narrow the design.
+- In Phases 4–19 review the design ranges, numbered work, insufficient
+  evidence and every corresponding register row together. Preserve requirement
+  IDs and minimum evidence. Add new findings without deleting original scope.
+  One correction or history can cover several requirements. Trace each claimed
+  effect and leave unverified work open.
 - Read [architecture](docs/architecture.md) for current ownership and known
   bypasses, [capabilities](docs/capabilities.md) for required and demonstrated
   behavior, and [development](docs/development.md) for checks. Verify against

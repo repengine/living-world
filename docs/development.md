@@ -52,6 +52,22 @@ result to a small counterexample before running a bigger panel. Follow the
 design's study gates, privacy rules and cost limits. CI uses no live inference.
 The E4 confirmation seeds remain reserved pending register verification.
 
+## Follow a requirement through review
+
+From Phase 4 onward the design lists each capability's task range and minimum
+evidence. For example, `4A.1–3` identifies three obligations under `4A`. Find
+those IDs in the roadmap and the `4A` row in the register. Read the objective
+and insufficient evidence before choosing work. Check the actual rule and its
+other callers. A single change may cover several items across phases. Mark
+only what the evidence supports and retain the earliest open phase.
+
+Keep IDs with their original meaning if work moves within a phase. Add an
+unnumbered checkbox for a newly discovered defect or follow-up. For an expanded
+design requirement extend the range with a new ID, or give a new capability
+its own range and register row. Preserve existing obligations and evidence
+levels. Avoid duplicate trials when the same history answers several questions.
+Resolve unnumbered findings before phase acceptance too.
+
 ## Record a decision about readiness
 
 1. Review the change separately from implementation. Trace each route to the
@@ -76,6 +92,9 @@ The E4 confirmation seeds remain reserved pending register verification.
    what still holds in later phases.
 
 The checker validates ordering, declared evidence, file links and a revision
-reference. Reviewers must verify the revision, the substance of the evidence
-and the coverage of the original requirement. A tag requires passing evidence
-for its claims. A phase transition alone never justifies a release.
+reference. In Phases 4–19 it also reconciles design IDs with tasks and claims,
+rejects reduced evidence requirements and blocks closing a row with unchecked
+obligations. Reviewers must verify the tested revision, the substance of the
+evidence and whether the work still meets the original requirement.
+A tag requires passing evidence for its claims. A phase transition alone never
+justifies a release.

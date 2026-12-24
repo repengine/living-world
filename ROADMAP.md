@@ -24,6 +24,14 @@ and [Python findings](docs/acceptance/v4-python-audit.md).
 test local reasoning in 16, actual participation in 17 and setting independence
 in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 
+**Reading Phases 4–19.** Start with the objective and the limits on evidence.
+Each numbered item belongs to a design capability. For example, `4D.2` is
+part of `4D` in the register. Keep IDs with their requirements when editing.
+Use one change or comparison to address related items wherever possible.
+Add unnumbered tasks for new findings. No item implies a separate commit,
+simulation or test. Check off only the work actually demonstrated. Revisit
+provisional evidence under the shared rules before accepting a phase.
+
 ## Phase 0 — Consolidation baseline [Complete]
 
 - [x] Preserve prior requirements and observations at a95cab7 and reproduce the offline audit.
@@ -79,87 +87,662 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 
 ## Phase 4 — Survival and access [Provisional]
 
-- [x] Separate exposure, harm and access to meals, drink, clothing, care and shelter. Track competing claims, processing, transport and alternative hosts.
-- [x] Follow one dependent through partial relief, a guardian's decision, actual intake, displaced labor and an inaccessible remedy.
-- [ ] Recheck displaced care, alternative helpers, transport and deadlines under the common scheduler. Preserve the partial relief and legitimate refusal controls.
+**Objective.** A household can recognize a shortage, act on what it knows and live with the material and social cost of the response.
+
+### Architecture
+
+- [x] `4A.1` Distinguish hunger, thirst, accumulated exposure and injury in the existing food, water, clothing, care and shelter controls.
+- [ ] `4A.2` Connect sleep, fatigue, health and illness to capacity, recovery and the risks of leaving shelter.
+- [ ] `4B.1` Derive access from possession, residence, pooling rules, protected shares, delegation and individual permission at the time of use.
+- [ ] `4C.1` Account for food and water from source through storage, processing, transport and consumption, including waste.
+- [ ] `4D.1` Represent responsibility for a dependent separately from the practical ability and willingness to provide care.
+
+### Implementation
+
+- [ ] `4B.2` Allow disagreement over scarce household supplies. Resolve competing claims without double use or automatic consent.
+- [ ] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
+- [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
+- [ ] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
+- [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
+- [ ] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
+
+### Integration
+
+- [ ] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
+- [ ] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
+- [ ] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
+- [ ] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
+- [ ] `4A.3` Give the player a warning while an attainable remedy remains, then show what was consumed and what harm persists.
+
+### Behavioral acceptance
+
+- [x] `4D.4` Retain the demonstrated dependent case linking partial relief, a guardian's decision, actual intake, lost work and an inaccessible remedy.
+- [ ] `4D.5` Reconstruct the first missed meal from before the warning. Distinguish success, reasonable refusal, failed delivery and no feasible help with the new schedule.
+- [ ] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
+- [ ] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
+
+### Insufficient evidence
+
+A stocked market, a purchase, an assigned guardian or a relief event alone cannot establish that the dependent ate. Resolve access failures before tuning mortality or yields.
 
 ## Phase 5 — Knowledge and memory [Provisional]
 
-- [x] Record sourced observations, claims, conflicting beliefs and delayed communication per person.
-- [x] Recall a betrayal without a prompt and count one shift once over ten days away.
-- [ ] Apply consistent reach, channel, distance and delay to dialogue, interaction, handoffs, witnesses, knowledge and projections. Compare actual separation with reunion and legitimate remote contact.
-- [ ] Demonstrate all four memory forms, including life interpretation, retrieval under changed circumstances, mistaken recollection and correction.
+**Objective.** Each person can act on an incomplete, changing understanding of actual events, including events the player never witnessed.
+
+### Architecture
+
+- [x] `5A.1` Record sourced observations, claims, delayed messages and conflicting accounts per observer in the existing interactions.
+- [ ] `5B.1` Separate historical truth, attributed statements, uncertain belief and deliberate deception. Preserve supporting and contradictory evidence.
+- [ ] `5C.1` Distinguish recent experience, episodic memory, personal knowledge and autobiographical interpretation. Define what survives consolidation.
+- [ ] `5C.2` Link every retained experience to one or more genuine events, with each person's own interpretation.
+
+### Implementation
+
+- [ ] `5A.2` Determine who can see, hear or receive a report using position, distance, channel, travel time and barriers.
+- [ ] `5A.3` Handle failed delivery, interception, forwarding and delayed arrival. Remove automatic witness status for absent account holders.
+- [ ] `5B.2` Retain speaker, route, time and confidence through rumor, dispute, retraction and correction.
+- [ ] `5C.3` Consolidate repetitions by distinct source events. Check for repeated credit from `last_outcome` or retellings of the same incident.
+- [ ] `5C.4` Retrieve by relevant people, places, work, obligations, concerns and emotional significance without a scripted topic.
+- [ ] `5D.1` Allow lost detail and mistaken recollection. Preserve the original episode when later evidence changes its meaning.
+
+### Integration
+
+- [ ] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
+- [ ] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
+- [ ] `5D.2` Connect repeated experiences to expectations and life interpretation. Follow their effect on later recall and planning.
+- [ ] `5D.3` Preserve distinct private histories across save, interruption, branching and a change of viewpoint.
+
+### Behavioral acceptance
+
+- [x] `5C.5` Count one shift once after ten days away. Preserve independent review of a betrayal in the controlled history.
+- [ ] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
+- [ ] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
+- [ ] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
+
+### Insufficient evidence
+
+A transcript, an accumulating event count or a test that names the betrayer in advance cannot establish selective recall or a continuing sense of self.
 
 ## Phase 6 — Personal development [Provisional]
 
-- [x] Connect needs and personal history to concurrent intentions and proof of actual progress in the initial set of activities.
-- [ ] Generalize discovery and reconsideration beyond fixed categories. Trace opportunity, motive, choice, consent and subsequent action separately from job assignment.
-- [ ] Contrast a real alternative declined with no opportunity, an unseen option and inability to act. Trace freely chosen change, persistence, abandonment and credible contentment across seasons.
+**Objective.** People can form, pursue and change ambitions for reasons of their own, including staying with a life they find satisfying.
+
+### Architecture
+
+- [ ] `6A.1` Represent interacting physical and emotional needs, temperament, learned dispositions, values, attachments and aversions.
+- [ ] `6A.2` Keep personal expectations, unresolved experiences and uncertainty separate from objective capability and outcome.
+- [x] `6C.1` Tie concurrent intentions to needs, personal history and evidence of progress in the activities already covered.
+- [ ] `6B.1` Generate possible actions from perceived circumstances, available capabilities and known constraints across occupations and social roles.
+- [ ] `6D.1` Represent satisfaction, disappointment and contentment separately from urgency or an empty set of alternatives.
+
+### Implementation
+
+- [ ] `6C.2` Allow short-term wishes and long-term ambitions to coexist, compete for resources and change priority across different horizons.
+- [ ] `6C.3` Create, pursue, defer, suspend, resume, abandon and finish intentions. Preserve the reason for each change.
+- [ ] `6B.2` Recognize unfamiliar opportunities through observation, conversation, demand, teaching and another person's changing circumstances.
+- [ ] `6B.3` Let a skilled employee notice independent demand, a failing employer or a possible change of trade. Allow interests unrelated to work.
+- [ ] `6A.3` Let success, rejection, loss and repeated experience change confidence, attachment, expectations and willingness to take a risk.
+- [ ] `6D.2` Permit people to keep familiar routines despite a genuine alternative, or to change course without deprivation or an imposed crisis.
+- [ ] `6E.1` Reconsider when circumstances materially change. Avoid waiting for an arbitrary periodic review after a known opportunity expires or opens.
+
+### Integration
+
+- [ ] `6C.4` Require evidence appropriate to the particular aim before granting objective progress. Allow a mistaken personal assessment to coexist.
+- [ ] `6E.2` Carry intention into negotiation, commitments, use of time and material consequences. A decision alone cannot change a person's occupation.
+- [ ] `6E.3` Feed missed work, treatment, relationships, leisure and learning back into subsequent priorities.
+- [ ] `6B.4` Record what was discoverable, perceived, filtered out and considered before selection. Keep private reasons out of other viewpoints.
+
+### Behavioral acceptance
+
+- [ ] `6D.3` Compare no opportunity, an unseen one, an overlooked option, inability to act and an informed refusal. Hold the offered terms fixed where possible.
+- [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
+- [ ] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
+- [ ] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
+- [ ] `6E.4` Show through ordinary interaction how a changed intention affects another person's plans and a later encounter.
+
+### Insufficient evidence
+
+Extra goal categories, personality scores, assigned careers or idle reviews cannot establish agency. A goal stored without consequences for time, choices or relationships remains unproven.
 
 ## Phase 7 — Open attempts [Provisional]
 
-- [x] Exercise reusable crafting designs, owned objects, expression and a stubbed interpretation route.
-- [x] Make and give a toy, repair a leaking inn and traverse a guarded route. Check downstream effects, failure, consent, interruption and replay.
-- [ ] Validate reusable, versioned method proposals and composition beyond the current processes. Demonstrate unfamiliar material and non-material attempts by different people, physical reach, real downstream uses and appropriate clarification.
+**Objective.** A person can describe an unforeseen attempt, discover a feasible method and leave a result that other parts of the world can use.
+
+### Architecture
+
+- [ ] `7A.1` Translate intent from the actor's evidence into proposed goals, targets, constraints and alternatives without asserting effects.
+- [ ] `7B.1` Compose existing capabilities in dependency order. Resolve each stage through the same authority, agreement and activity rules used by policies.
+- [x] `7C.1` Preserve reusable crafting designs, owned objects, simple expression and the existing stubbed interpretation route.
+- [ ] `7C.2` Define a versioned declarative method with inputs, tools, skill, time, conditions, risk, properties and downstream uses.
+
+### Implementation
+
+- [ ] `7A.2` Clarify materially ambiguous intent or a genuinely new setting law. Let harmless expression remain easy and preserve the player's words.
+- [ ] `7B.2` Combine movement, carrying, acquisition and transfer with building, transformation, modification or repair.
+- [ ] `7B.3` Combine observation, investigation and experimentation with communication, persuasion, teaching or negotiation.
+- [ ] `7B.4` Support organizing, scheduling, delegating, cooperating, concealing, obstructing, trespassing and resisting through applicable rules.
+- [ ] `7C.3` Allow local inference to propose a missing method. Reject executable content, impossible inputs, invented consent and conflicts with setting law.
+- [ ] `7C.4` Persist validated methods and their versions for later use by people who can learn them. Keep accepted decisions replayable offline.
+- [ ] `7D.1` Charge the actual time and effort, bind workspace and materials, and resolve uncertainty once. Preserve interrupted stages and costs on failure.
+- [ ] `7D.2` Establish physical properties, custody, ownership and permitted changes for the result. Apply those properties when used later.
+
+### Integration
+
+- [ ] `7D.3` Recheck target access, consent, inputs and elapsed time after a dependency changes. Release unused holds and explain a blocked step.
+- [ ] `7E.1` Let a witnessed creation, use or gift become a source of knowledge, demand or further investigation for other people.
+- [ ] `7A.3` Show foreseeable risk, uncertainty, clarification and the observed outcome through play without hidden evidence.
+
+### Behavioral acceptance
+
+- [x] `7D.4` Retain making and giving a toy, repairing a leaking inn and traversing a guarded route, including refusal, interruption and replay.
+- [ ] `7C.5` Try an unfamiliar material action outside the original vocabulary. Reuse its validated method on a different object and test an invalid variation.
+- [ ] `7B.5` Try an unfamiliar non-material plan with dependencies and an independently refusing participant. Show the remaining feasible steps.
+- [ ] `7E.2` Have another person discover and apply a result for a different purpose. Trace the invented toy toward trade only if demand emerges.
+
+### Insufficient evidence
+
+More aliases, a longer recipe list, a plausible success sentence or an object with no operative properties cannot establish open adjudication.
 
 ## Phase 8 — Agreements [Provisional]
 
-- [ ] Reconcile the interrupted work on partial fulfillment, shared output and changes of access with the common activity and opportunity rules. Trace blocked contributions before interpreting failure.
-- [ ] Negotiate independent terms, counteroffers, schedules, dependencies, evidence, partial performance and breach.
-- [ ] Kit's extra shift must occur for the intended beneficiary. Ewan can contest performance and must perform his own obligation separately.
+**Objective.** People can negotiate commitments, organize their time around them and disagree about whether either side performed.
+
+### Architecture
+
+- [ ] `8A.1` Identify parties, beneficiaries, representatives and the authority each has to commit labor, funds or property.
+- [ ] `8A.2` Represent goods, services, quantity, quality, payment, instruction or other reciprocal service in reusable terms.
+- [ ] `8C.1` Attach location, schedule, duration, deadline, prerequisites, performance evidence and dependencies to each obligation.
+- [ ] `8D.1` Distinguish performance, notification, acknowledgment, subjective satisfaction and the independent choice to reciprocate.
+
+### Implementation
+
+- [ ] `8B.1` Allow an offer, counteroffer, refusal, expiration or withdrawal. Require each party to accept the same current terms.
+- [ ] `8B.2` Preserve prior terms, work and accrued claims when negotiating a revision, applying cancellation rights or terminating an agreement.
+- [ ] `8C.2` Schedule each person's contribution against real availability, capacity, materials and competing duties. Handle missed appointments.
+- [ ] `8C.3` Credit partial fulfillment only against the outstanding amount for the correct undertaking, place, time and beneficiary.
+- [ ] `8D.2` Let parties dispute quality or interpretation, seek a remedy, forgive a breach or decline further service.
+- [ ] `8E.1` Let personal promises without objective measures acquire meaning through acknowledgment and subsequent assessment.
+- [ ] `8A.3` Record cancellation rights, dispute procedures and agreed consequences. Identify which remedies need an independent decision or enforcement.
+
+### Integration
+
+- [ ] `8C.4` Reconcile the interrupted agreement work on joint stores, crops and partial performance with shared scheduling, access and delivery. Identify blocked contributions before judging a breach.
+- [ ] `8D.3` Preserve accepted work across interruption. Separate attempted help, inability to complete, intentional nonperformance and contested outcomes.
+- [ ] `8E.2` Carry obligations, missed appointments, reminders and changed trust into later decisions and the player's notebook.
+- [ ] `8B.3` Bind speech and written replies to the actual offer version. A new counterparty or changed term requires a new decision.
+
+### Behavioral acceptance
+
+- [ ] `8C.5` In Kit's apprenticeship compare unrelated roof work, wrong beneficiary, partial, interrupted and correct additional shifts using normal elapsed time.
+- [ ] `8C.6` Compare work at the agreed site with work done elsewhere or after the deadline. Check the record each party can obtain when one missed the shift.
+- [ ] `8D.4` Let Ewan independently acknowledge or contest Kit's work, then separately choose whether to give the promised lesson. Verify actual instruction and what Kit learns.
+- [ ] `8B.4` Transfer the rules to a different service or delivery with a changed deadline, revised terms and reciprocal nonperformance.
+- [ ] `8E.3` Trace a forgotten debt into a later self-initiated decision. Compare a reminder, forgiveness and an inaccessible creditor.
+
+### Insufficient evidence
+
+A promise in dialogue, matching words, presence at work, an acknowledgment or unrelated useful work cannot discharge the agreed obligation.
 
 ## Phase 9 — Social life [Planned]
 
-- [ ] Distinguish contact, trust, affection, respect, rivalry, attraction, fear and dependence. Ground claims and protect voluntary player decisions.
-- [ ] Compare friendship, hostility and indifference through actual visits, correspondence, aid, testimony, intimacy, estrangement and reconciliation.
+**Objective.** Encounters and shared history can change each person's willingness to trust, cooperate, disclose, reconcile or walk away.
+
+### Architecture
+
+- [ ] `9A.1` Represent familiarity, trust, affection, respect, attraction, dependence, obligation, rivalry, fear and resentment separately in each direction.
+- [ ] `9A.2` Ground relationship changes in experiences someone actually had or reports they interpreted. Preserve uncertainty and mixed feelings.
+- [ ] `9B.1` Interpret speech in the context of the exchange, the speaker's knowledge, the listener's history and the matter under discussion.
+- [ ] `9C.1` Give each participant control over initiating, answering, postponing, ending or avoiding contact.
+
+### Implementation
+
+- [ ] `9B.2` Distinguish an offer, promise, question, quotation, joke, threat, lie and refusal. Bind consequential speech to the actual offer or decision.
+- [ ] `9B.3` Preserve each party's understanding when manipulation or misunderstanding changes what they believe was said.
+- [ ] `9A.3` Allow insults, repetition, apology and changed behavior to affect distinct judgments. Eliminate automatic goodwill for contact.
+- [ ] `9C.2` Support voluntary visits, correspondence, shared meals, gifts and invitations with real travel, timing, costs and attendance.
+- [ ] `9D.1` Let friendship, courtship, partnership and family formation develop through independent choices.
+- [ ] `9D.2` Support guarded cooperation, reconciliation, separation, estrangement and bereavement without requiring a preferred resolution.
+
+### Integration
+
+- [ ] `9E.1` Carry remembered reasons into recommendations, employment, material support, withheld information and political testimony.
+- [ ] `9C.3` Reconsider a visit or request when duty, illness, distance, changing affection or a missed invitation intervenes.
+- [ ] `9B.4` Route a consequential letter through delivery or interception. Let each party act on their own evidence and discover a misunderstanding without sharing private knowledge.
+- [ ] `9D.3` Preserve player control of speech, feelings, allegiance and voluntary commitments. Show observable consequences without revealing hidden attitudes.
+- [ ] `9A.4` Retrieve shared history from each person's perspective after separation, including acts known to only one of them.
+
+### Behavioral acceptance
+
+- [ ] `9E.2` Compare friendly, indifferent and hostile histories under otherwise similar circumstances. Follow later help, disclosure, refusal or cooperation.
+- [ ] `9B.5` Exercise a hostile conversation and an ambiguous quoted promise. Verify no automatic trust gain, binding agreement or political advantage.
+- [ ] `9C.4` Let a reluctant neighbor weigh shared history against another obligation. Transfer the decision to someone with different ties and resources.
+- [ ] `9E.3` Compare later recommendations, disclosures or testimony after apology, reliable follow-through or a repeated offense. Trace which remembered event made a difference.
+- [ ] `9D.4` Return after a long absence. Let an intervening friendship, conflict or loss shape the conversation and willingness to meet again.
+
+### Insufficient evidence
+
+Relationship scores, scheduled dialogue and repeated visits alone cannot prove a social life. Forced attraction, forgiveness or allegiance fails acceptance.
 
 ## Phase 10 — Work and production [Planned]
 
-- [ ] Bind products to undertakings, inputs, workspace capacity, contributors, applicable skills, quality, custody and delivery.
-- [ ] Demonstrate an actual commissioned hull, real instruction, and downstream costs of an absent blacksmith with and without alternatives.
+**Objective.** A particular undertaking can depend on other people's work, scarce equipment, applicable skills and real delivery terms.
+
+### Architecture
+
+- [ ] `10A.1` Give a job, commission or private undertaking an identity, responsible parties, deliverable, current stage and terms of ownership.
+- [ ] `10A.2` Distinguish who owns, holds, may modify and can deliver unfinished work, including an interrupted or cancelled commission.
+- [ ] `10B.1` Describe recipes and alternative methods through required skills, usable inputs, equipment, sites, time, capacity and relevant output properties.
+- [ ] `10C.1` Track named contributions and dependencies between stages. Replace generic partnership mappings and attendance credit.
+
+### Implementation
+
+- [ ] `10B.2` Check workspace rights, travel, equipment suitability and finite concurrent capacity before binding each stage.
+- [ ] `10B.3` Consume actual quantities, track waste and quality, and propagate wear, maintenance and failure into later feasibility.
+- [ ] `10B.4` Permit feasible substitution at changed cost, time, skill requirement or quality. Reconsider when a substitute also fails.
+- [ ] `10C.2` Support division of labor, parallel and dependent operations, handover and replacement of a worker with retained progress.
+- [ ] `10C.3` Separate useful contributions, failed effort, rework and waiting. Associate material changes and credit with the correct undertaking.
+- [ ] `10D.1` Model instruction, practice, feedback and demonstrated learning. Establish which prior techniques transfer and which still need practice.
+- [ ] `10A.3` Transfer custody and title under the commission, including refusal, late delivery, unpaid work and disputed quality.
+
+### Integration
+
+- [ ] `10D.2` Apply actual capability to later work and teaching. Tie employment performance and pay to the agreed contribution.
+- [ ] `10B.5` Take an unfamiliar method such as whittling a toy into repeat production. Recheck skill, wood, tool access and the quality another person actually receives.
+- [ ] `10E.1` Let shortages and delayed repairs affect suppliers, equipment users, delivery dates, prices and subsequent business decisions.
+- [ ] `10A.4` Keep work in progress, collections, liabilities and accepted contributions consistent across interruption, death and replay.
+- [ ] `10B.6` Show a worker or commissioner what is known to be missing and what can still be changed through ordinary play.
+
+### Behavioral acceptance
+
+- [ ] `10C.4` Build a commissioned hull on a particular slip. Verify authorized access, materials, named measurable work and which vessel each contribution improves.
+- [ ] `10A.5` Compare competing commissions for the same capacity. Trace possession, final owner, actual delivery and payment for each.
+- [ ] `10E.2` Remove the blacksmith and follow failures, repair delays, substitution, prices and revised orders. Compare a second reachable specialist under equal demand.
+- [ ] `10D.3` Demonstrate a tailor learning sailmaking through real practice and later working independently. Transfer the learning rules to another craft.
+
+### Insufficient evidence
+
+Joint attendance, an output count or a skill increment alone cannot establish who did the work, what they learned or who received the result.
 
 ## Phase 11 — Livelihoods and enterprises [Planned]
 
-- [ ] Replace central labor reassignment with personal work, acknowledged instructions, offers, hiring and negotiated terms. Separate procurement, demand and poverty.
-- [ ] Follow pricing, credit, piecework, wages, investment, competition, independent work, ownership and insolvency through the boatmaker case.
+**Objective.** People can recognize demand, make competing offers, earn livelihoods and continue, change or lose a business for reasons they can experience.
+
+### Architecture
+
+- [ ] `11A.1` Represent demand as observable orders, unmet requests, sales or other evidence. Distinguish need, willingness and ability to pay.
+- [ ] `11B.1` Replace settlement-wide labor assignment with voluntary arrangements traceable to people, agreed obligations or authorized standing work.
+- [ ] `11C.1` Keep market balances, finite resources, freight capacity and prices consistent across household, public and business purchases.
+- [ ] `11D.1` Separate ownership, management, control of funds, credit, employment and rights to future income.
+
+### Implementation
+
+- [ ] `11A.2` Let a producer recognize a constraint and consider expansion, training, hiring, subcontracting, substitution or declining work.
+- [ ] `11A.3` Make openings discoverable through plausible channels. Let potential workers learn of terms and decide whether to inquire.
+- [ ] `11B.2` Support independent production, household responsibilities, wage work, piece rates, commissions, temporary labor and seasonal hiring.
+- [ ] `11B.3` Negotiate apprenticeship and skilled subcontracting with actual instruction or delivery, duties and reciprocal terms.
+- [ ] `11B.4` Have employers weigh expected returns, costs, working conditions and alternatives. Require a willing employer to bear hiring costs.
+- [ ] `11B.5` Let workers weigh treatment, pay, risk, satisfaction, relationships, personal ambitions and alternatives when staying, renegotiating or resigning.
+- [ ] `11C.2` Recheck valid spending authority, order expiry, usable equipment, reachable inputs, dispatch and actual receipt. Distinguish procurement from delivery.
+- [ ] `11C.3` Let observed demand, scarcity, purchasing power, contracts, supplier reputation and competition change prices and production choices.
+- [ ] `11D.2` Support partnerships, commercial investment and cooperative ownership with enforceable shares, decisions and liabilities.
+- [ ] `11D.3` Track credit, repayment, arrears, default and insolvency through creditor claims and the disposition of remaining assets.
+
+### Integration
+
+- [ ] `11E.1` Follow an undertaking from recognized demand through procurement, negotiation, hiring, production, delivery, payment and subsequent choices.
+- [ ] `11B.6` Feed actual conditions, instruction and rewards into confidence, resentment, trust and ambition over repeated work.
+- [ ] `11C.4` Trace the effect on households and competing firms when a supplier disappears, substitutes become affordable or an order fails.
+- [ ] `11C.5` Follow lost lodging income and repairs at the inn, or a gifted toy prompting demand for better tools. Check how observed demand changes spending and risk.
+- [ ] `11E.2` Separate purchase, inheritance, retirement and death from appointment to management. Revisit generational consequences in Phase 15.
+
+### Behavioral acceptance
+
+- [ ] `11A.4` Let the boatmaker recognize a production constraint and the tailor learn of the opportunity through a plausible channel. Trace their independent assessments.
+- [ ] `11B.7` Compare failed negotiation with satisfying long employment. Trace negotiated pay, conditions and duties through sailmaking, named contributions to boats, sales and later choices.
+- [ ] `11B.8` Establish circumstances for resentment and resignation, independent clothing work, competing production and a voluntary partnership.
+- [ ] `11D.4` Compare workshop purchase, inheritance and peaceful operation under another owner. Identify consent, title and debts in each case.
+- [ ] `11E.3` Demonstrate business failure despite competent staff. Identify the actual constraint and let those affected reconsider their livelihood.
+- [ ] `11E.4` Transfer the same rules to a materially different enterprise. Show which opportunities a player could discover, take or decline and what continued without them.
+
+### Insufficient evidence
+
+A posted vacancy, assigned labor, an abstract profit score or a prescribed boatmaker ending cannot establish enterprise. Exercise the controlled alternatives without imposing their frequency in autonomous history.
 
 ## Phase 12 — Recreation, culture and learning [Planned]
 
-- [ ] Support voluntary companionship, recreation, worship, exploration, hobbies, performance and experimentation with time and material costs.
-- [ ] Trace leisure for its own sake, vocational change, imperfect instruction, lost knowledge and rediscovery from surviving evidence.
+**Objective.** People can spend their time on something they value, teach or discover a technique and leave knowledge that may outlast them.
+
+### Architecture
+
+- [ ] `12A.1` Give interests and preferences personal histories. Support pleasure, curiosity, identity and companionship independently of earnings.
+- [ ] `12B.1` Connect shared customs, worship, festivals and other gatherings to organizers, participants, places, calendars and means of invitation.
+- [ ] `12C.1` Distinguish a particular work, a performance, access to it and each observer's interpretation.
+- [ ] `12D.1` Separate knowing a method, having practiced it and being able to reproduce it under different conditions.
+- [ ] `12E.1` Identify who can demonstrate a technique and what can still be learned from surviving objects or records.
+
+### Implementation
+
+- [ ] `12A.2` Offer rest, play, collecting, crafts and personal projects as voluntary uses of scarce time and resources.
+- [ ] `12A.3` Let curiosity motivate travel and exploration. Respect routes, risk, duties and what a traveler can learn.
+- [ ] `12B.2` Let people arrange games, competitions and gatherings. Check attendance, space, materials and competing appointments as plans change.
+- [ ] `12C.2` Enable storytelling, performance and making art with preparation, practice, materials and an audience where appropriate.
+- [ ] `12D.2` Let study, observation, informal instruction, mistakes, feedback and practice change later attempts.
+- [ ] `12D.3` Support independent experimentation and procedural improvements. Validate effects against real inputs, work and outcomes.
+- [ ] `12E.2` Let a learner retain only part of what was taught. Preserve the possibility of propagating a mistake.
+
+### Integration
+
+- [ ] `12B.3` Let participation and an absence noticed by others affect familiarity, invitations and the survival of a custom.
+- [ ] `12C.3` Let a viewer seek out, discuss, dislike or share a work based on actual exposure. Preserve ownership and access.
+- [ ] `12D.4` Apply a learned improvement in a different undertaking. Check its limits when a material, tool or working condition changes.
+- [ ] `12E.3` Remove access to the last teacher. Determine what a newcomer can still do before and after examining surviving evidence.
+
+### Behavioral acceptance
+
+- [ ] `12A.4` Follow a freely chosen hobby into a friendship, skill, undertaking or livelihood and identify why the next decision changed.
+- [ ] `12A.5` Follow a quiet life where someone keeps choosing a satisfying pastime despite viable alternatives and no commercial benefit.
+- [ ] `12B.4` Compare an accessible gathering with one missed through competing duties. Show what participants and the absent player can each learn.
+- [ ] `12E.4` Demonstrate a lost craft, rediscovery through a surviving source and a history in which recovery remains out of reach.
+
+### Insufficient evidence
+
+A leisure label, attendance bonus, unlocked recipe or global discovery flag says little about what someone enjoyed, experienced or learned.
 
 ## Phase 13 — Associations and authority [Planned]
 
-- [ ] Unify membership, property, rights, duties, delegated spending, recruitment, collective procedures and contested succession.
-- [ ] Demonstrate a disputed appointment, failed proposal, public works, organizing, incident-bound investigation and a change in authority.
+**Objective.** People can form, contest and reshape collective arrangements whose powers and duties survive changes of membership.
+
+### Architecture
+
+- [ ] `13A.1` Share membership, decision procedures, duties and rights across households, workshops, businesses, clubs, religious groups, guilds, councils, factions and public bodies.
+- [ ] `13A.2` Distinguish assets held collectively, property under management and members' personal possessions and debts.
+- [ ] `13B.1` Record each standing instruction's author, delegated scope, term and conditions for revocation. Identify decisions requiring fresh approval.
+- [ ] `13C.1` Specify how a group may propose, object, decide, delegate, remove officers and revise its own procedures.
+- [ ] `13D.1` Give each incident, allegation, witness statement and finding a distinct history with authorized readers.
+- [ ] `13E.1` Persist institutional records, ongoing obligations and offices independently of their current holders.
+
+### Implementation
+
+- [ ] `13A.3` Enable members to form, join, leave or compete with a group. Apply its admission, contribution and withdrawal terms.
+- [ ] `13B.2` Require a genuine vacancy, recruitment, eligibility and approval for an office or job. Prevent unilateral guard appointments.
+- [ ] `13B.3` Recheck mandates and available funds at expenditure. An unavailable official leaves a duty unmet unless somebody else holds valid authority.
+- [ ] `13C.2` Determine eligibility, notice, quorum and votes under the applicable rules. Give objections and failed votes concrete consequences.
+- [ ] `13C.3` Carry an approved proposal through funding, responsible people, procurement, scheduled contributions and delivery.
+- [ ] `13D.2` Allow collective bargaining, rival organizing, migration, dissent and resistance when people have reason and means to act.
+- [ ] `13D.3` Account for diversion by someone with practical access. Preserve the difference between ability to move funds and legitimate authority.
+
+### Integration
+
+- [ ] `13D.4` Bind hearings and investigations to the relevant incident, available testimony and contested evidence. Preserve contradictory accounts.
+- [ ] `13D.5` Let findings, resistance or changes in support lead to sanctions, removal or reform through the applicable procedure.
+- [ ] `13E.2` On departure or death, resolve vacancies, continuing instructions and access to records. Prevent a former holder from exercising expired powers.
+- [ ] `13A.4` Transfer the rules of membership and control to a voluntary association with different property and voting arrangements.
+
+### Behavioral acceptance
+
+- [ ] `13B.4` Follow a disputed appointment and compare a valid delegation with an unavailable official whose work remains undone.
+- [ ] `13C.4` Compare a failed public proposal with a successful collective undertaking. Trace actual work, spending and who benefits.
+- [ ] `13D.6` Follow diverted funds through discovery, a contested investigation and its aftermath. Show what an ordinary member can learn and contest.
+- [ ] `13E.3` Demonstrate legitimate succession, including how the incoming member learns of a duty and how another claimant can object.
+
+### Insufficient evidence
+
+A title, vote count or balance change cannot establish who had power to act, who agreed, what was carried out or what others could challenge.
 
 ## Phase 14 — Conflict and recovery [Planned]
 
-- [ ] Connect law, custody, surrender, positioning, equipment, injury, treatment and disability to other activities and motives.
-- [ ] Exercise lasting defeat, professional change, a false accusation, de-escalation and organized conflict with real logistics.
+**Objective.** A dispute can end in avoidance, agreement, force or a legal process that leaves people with lasting physical, social and economic consequences.
+
+### Architecture
+
+- [ ] `14A.1` Connect participants' grievances, perceived risks and goals to the options each can recognize and pursue.
+- [ ] `14B.1` Apply the same physical rules to campaign encounters and independent conflicts. Establish positions, reach, equipment, assistance, readiness and opportunities to act.
+- [ ] `14C.1` Track wounds, functional impairment, treatment, lasting disability and recovery over elapsed time.
+- [ ] `14D.1` Separate incident truth from accusation, testimony, official finding, enforcement authority and personal belief.
+- [ ] `14E.1` Identify leaders, participants, duties, routes, supplies and the limits of command in organized violence.
+
+### Implementation
+
+- [ ] `14A.2` Allow intimidation, negotiation, avoidance, surrender and escape. Give each affected person a chance to respond where feasible.
+- [ ] `14B.2` Resolve only consequential uncertainty. Disclose foreseeable stakes, commit the seeded result once and apply actual injury within physical limits.
+- [ ] `14B.3` Charge movement, repeated attacks, defense and assistance against the same clock. Recheck fatigue, positioning and interruption.
+- [ ] `14C.2` Give treatment a practitioner, access, materials, elapsed care and a possible failure. Retain remaining impairment after partial recovery.
+- [ ] `14D.2` Support investigation, arrest, trial, confinement and release under applicable rules. Allow disputed testimony and challenges to mistaken findings.
+- [ ] `14D.3` Require actual access and custody to constrain movement or work. Recheck authority and scheduled obligations at release.
+- [ ] `14E.2` Let participants obey, refuse or withdraw and require actual movement and consumption for an organized action.
+
+### Integration
+
+- [ ] `14A.3` Let a concession or threat affect later trust, willingness to cooperate and the possibility of renewed conflict.
+- [ ] `14C.3` Apply changed capacity to occupations, caregiving, income and future training. Expose feasible accommodations and other work.
+- [ ] `14D.4` Preserve the effects of lost time, public accusation and later correction on different witnesses and employers.
+- [ ] `14E.3` Interrupt supply, leadership or a route and trace the resulting choices and costs to combatants and other residents.
+
+### Behavioral acceptance
+
+- [ ] `14A.4` Resolve a conflict without violence. Contrast a nearby case where the same approach fails for a reason known to a participant.
+- [ ] `14B.4` Follow a failed duel through injury, material loss and a later decision. Recover across the decisive action without a second roll.
+- [ ] `14C.4` Demonstrate a wounded worker changing profession and compare a case where treatment or adaptation permits continued practice.
+- [ ] `14D.5` Trace a persistent unjust accusation through conflicting testimony and a possible correction. Let a player discover and contest what is knowable.
+- [ ] `14E.4` Compare an organized operation with and without usable supplies. Account for displaced work, depleted stores and continuing social effects.
+
+### Insufficient evidence
+
+A damage total, arrest flag, narration of victory or automatic return to health cannot demonstrate the consequences of conflict.
 
 ## Phase 15 — Generations [Planned]
 
-- [ ] Connect upbringing, education, guardianship, marriage, migration, aging and bereavement to continuity.
-- [ ] Trace three generations of ownership, management, obligations, practical knowledge, institutions and independent successors through continuity and loss.
+**Objective.** Three generations can inherit property, knowledge and responsibilities unevenly while choosing lives of their own.
+
+### Architecture
+
+- [ ] `15A.1` Connect childhood, upbringing, experience, education, aging and independence to actual capabilities, obligations and choices.
+- [ ] `15B.1` Keep family ties, residence, guardianship, household membership and practical care distinct as circumstances change.
+- [ ] `15C.1` Represent wills, applicable custom, ownership, debt, competing claims and disputes at the time of death.
+- [ ] `15D.1` Separate ownership, management, employment, office and practical knowledge. Identify the procedure for transferring each.
+- [ ] `15E.1` Give a successor their own motives, experiences, beliefs, commitments and relationships before and after control changes.
+
+### Implementation
+
+- [ ] `15A.2` Let guardians and children make decisions about care, instruction and work within their capacities. Account for time, means and missed opportunities.
+- [ ] `15A.3` Let experience, increasing independence and later loss of capacity change who can support whom and on what terms.
+- [ ] `15B.2` Handle adoption, guardianship, marriage and separation through individual decisions and applicable rights.
+- [ ] `15B.3` Reconcile residence, household access, duties and displaced dependents after migration, death or household division.
+- [ ] `15C.2` Establish the estate, settle valid debts and requests, retain disputed assets and account for the final distribution.
+- [ ] `15C.3` Allow people to discover, dispute and resolve incompatible claims. Preserve remaining obligations and evidence of the decision.
+- [ ] `15D.2` Enable continuation, division, closure or a change in purpose when owners retire, become insolvent or die.
+- [ ] `15E.2` Transmit practical skills, traditions, family history and institutional knowledge through people, records and surviving artifacts with limited access.
+
+### Integration
+
+- [ ] `15B.4` Let bereavement and changed ties affect support, education, residence and work beyond the immediate family.
+- [ ] `15D.3` Follow the boatmaker's workshop through purchase or inheritance. Resolve who can actually operate it, employ the tailor and honor outstanding commissions.
+- [ ] `15D.4` Require separate selection or delegation for offices. Check the limits of a title when office requires an independent appointment.
+- [ ] `15E.3` On protagonist death, branch to a living eligible successor. Show only what they already knew or subsequently learned.
+
+### Behavioral acceptance
+
+- [ ] `15A.4` Reconstruct at least three generations through education, work, aging and changing dependencies. Identify where independent choices altered the course of a family.
+- [ ] `15C.4` Compare clear succession with disputed inheritance and show how a surviving creditor or dependent can respond.
+- [ ] `15D.5` Contrast peaceful continuation under a new owner with a credible loss of a business or institution despite a lawful transfer.
+- [ ] `15E.4` Show a craft or tradition preserved in one line and lost or rediscovered in another. Distinguish family stories from established history.
+
+### Insufficient evidence
+
+A replacement person, heir label or continuous family balance cannot show transmission of skill, authority, personal understanding or a viable livelihood.
 
 ## Phase 16 — Local intelligence [Planned]
 
-- [ ] Allocate routine, personal, local and extended attention by context and stakes. Preserve privacy, costs and resumable input-bound decisions.
-- [ ] Freeze 200 pairs, 800 first presentations and 40 conversations. Require 98% valid first replies, 90% correct pairs and 95% order agreement. Report disclosures, skipped choices, family failures and blind preference assessment separately.
+**Objective.** Individuals can give consequential choices more thought without gaining knowledge, authority or a better outcome simply because the player is involved.
+
+### Architecture
+
+- [ ] `16A.1` Decide attention from circumstances available before the outcome. Preserve the reasons and alternatives visible at that point.
+- [ ] `16A.2` Distinguish competent routines under standing authority, personal policy for familiar choices, local deliberation for novelty or conflict and extended deliberation for significant decisions.
+- [ ] `16B.1` Isolate each actor's context, evidence and retrieval. Configure models separately for interpretation, deliberation and other responsibilities.
+- [ ] `16C.1` Bind each decision receipt to the exact request, relevant evidence, options, order and configuration. Separate resumable jobs from published results.
+
+### Implementation
+
+- [ ] `16A.3` Increase retrieval depth, alternatives and interpretation for complex exchanges, direct interaction and consequential offscreen developments.
+- [ ] `16A.4` Record opportunities missed before review, skipped reviews, redundant reasoning, waits, deferrals, refusals and actual attempts separately.
+- [ ] `16B.2` Keep private simulation, interpretation and research local. Separate explicitly authorized creation and presentation. Allow no paid trial or fallback.
+- [ ] `16B.3` Validate model proposals against the actor's actual capabilities, evidence, permissions and physical costs through the shared execution path.
+- [ ] `16C.2` Bound retries, persist accepted answers and resume interrupted work without duplicate commitment. Reject reuse after relevant inputs change.
+- [ ] `16C.3` Meter initial, retried, failed, interrupted and reused answers by role with tokens, waits, elapsed and inference time, RAM, GPU and disk use.
+- [ ] `16D.1` Freeze 200 fresh objective pairs with changed evidence and both presentation orders. Define the answer criteria before collecting responses.
+- [ ] `16E.1` Prepare 40 two-exchange conversations covering refusal, changed authority, orders, private debt, false reports and old promises.
+
+### Integration
+
+- [ ] `16A.5` Compare direct and offscreen decisions at different stakes. Account for which alternatives reached each actor and how the eventual outcome affected them.
+- [ ] `16B.4` Check that richer attention never transfers hidden facts, guarantees agreement or lowers costs. Inspect prompts and ordinary views separately.
+- [ ] `16C.4` Interrupt around submission and acceptance. Reconcile costs, decisions and offline replay with uninterrupted work. Keep a failed local arm identifiable.
+- [ ] `16D.2` Review preference-sensitive choices blind and separately from objective correctness. Attribute harms and downstream changes using the recorded choices.
+- [ ] `16E.2` Carry the actual first exchange into the second. Recheck new evidence, standing authority, agreement terms and obligations before acting.
+
+### Behavioral acceptance
+
+- [ ] `16D.3` Score all 800 initial responses including invalid ones. Require at least 98% valid first replies, 90% of pairs correct in both states at fixed order and 95% order agreement.
+- [ ] `16D.4` Report all-four success, failures by decision family and harms. Show when changed evidence justifies a changed choice and when order alone changed it.
+- [ ] `16E.3` Evaluate all 40 conversations for grounding, uncertainty, refusal, consistency and private disclosures. Check what the player can actually learn or negotiate.
+- [ ] `16A.6` Audit 200 consequential decisions and a separate 200 private decisions if available. Disclose shortfalls, overlap, repeated actors and how often important options never entered consideration.
+- [ ] `16C.5` Reconstruct representative real local results from receipts offline, including a failure and an interruption. Keep policy and stub evidence separate.
+
+### Insufficient evidence
+
+A valid response, favorable outcome, replay or high average score cannot establish attention, good judgment or privacy. Inspect omitted opportunities and consequential failures.
 
 ## Phase 17 — Player experience [Planned]
 
-- [ ] Connect creation, history, entry, notebook, free text, Direction, inquiry, time, orders, watches, mechanics and prose to the common world. Isolate the inspector.
-- [ ] Exercise desktop and mobile, politics, work, social life, investigating and ignoring a mystery. Compare absence and return. Separate human and automated evidence.
+**Objective.** A player can enter a world with a past, live different lives, leave people to their own affairs and discover what became of them.
+
+### Architecture
+
+- [ ] `17A.1` Connect quick premise and guided creation to one resumable campaign process using the same world and journal as later play.
+- [ ] `17B.1` Use the same history for playerless advancement, resident entry, newcomer creation and a successor branch. Validate eligibility before control changes.
+- [ ] `17C.1` Distinguish Action, Dialogue, Inquiry, Time and Direction. Preserve the player's words, emotion, loyalty and voluntary decisions.
+- [ ] `17D.1` Bind watches, appointments and standing instructions to knowable conditions, legitimate authority and the shared clock.
+- [ ] `17E.1` Separate personal knowledge, chronological history, mechanics records and the private research inspector at the source of each view.
+- [ ] `17F.1` Preserve independent activity, events, memories and changes of place while the player is absent or ignores an opportunity.
+
+### Implementation
+
+- [ ] `17A.2` Generate geography, people, organizations, material systems, secrets and historical relationships with consistent references and provenance.
+- [ ] `17A.3` Resume interrupted creation, review and approval without redoing accepted work. Keep optional subscription creation and narration behind separate authorization.
+- [ ] `17A.4` Let a player review and revise a spoiler-safe premise and starting conditions before approving an actual playable world.
+- [ ] `17B.2` Enter as an existing resident with a real past or as a newcomer with appropriate initial access. Preserve the parent history and separate saves.
+- [ ] `17B.3` Recover unfinished play across restart. After death, offer an eligible successor with their own perspective, claims and obligations.
+- [ ] `17C.2` Interpret free-text action through shared planning and execution, including an unfamiliar attempt, clarification and physical failure.
+- [ ] `17C.3` Deliver dialogue to actual listeners who respond independently. Ground inquiries in available knowledge and distinguish asking someone from consulting the notebook.
+- [ ] `17C.4` Allow free-text time requests, limited waits and changes of plan. Preserve time already spent and work still in progress.
+- [ ] `17C.5` Apply compatible explicitly authored Direction separately from attempts. Branch for historical changes. Let guidance affect pacing or emphasis within established truth.
+- [ ] `17D.2` Allow scheduling, cancellation and revision of watches, appointments and instructions. Account for refusal, missing authority and late delivery.
+- [ ] `17D.3` Interrupt time advancement for an observable development while action remains possible. Explain what interrupted the wait and let the player respond or continue.
+- [ ] `17E.2` Present prose-first scenes grounded in real positions, events and testimony. Preserve uncertainty, misleading claims and the difference between attempts and outcomes.
+- [ ] `17E.3` Provide a personal notebook of people, relationships, possessions, employment, commitments and known information. Keep unknown changes private.
+- [ ] `17E.4` Make creation, play, review and recovery accessible on desktop and mobile with keyboard navigation, readable status and usable controls.
+
+### Integration
+
+- [ ] `17A.5` Trace an approved starting fact into material access, an obligation or a later opportunity. Check that withheld information stays hidden after loading.
+- [ ] `17B.4` Verify independent branches, save recovery and offline replay through the public application, including a change of viewpoint.
+- [ ] `17C.6` Exercise compatible Direction, a request to rewrite the past and an ordinary attempt with similar wording. Show what changed and under whose authority.
+- [ ] `17D.4` Follow a warning to a timely intervention and compare a late or declined response. Show what others did during both waits.
+- [ ] `17E.5` Reconcile the prose, notebook, mechanics record and history after changed testimony or a delayed report. Check ordinary routes for leaks without using the inspector to play.
+
+### Behavioral acceptance
+
+- [ ] `17F.2` Play substantially different lives in the same setting, including ordinary work, a relationship, political involvement and an investigation.
+- [ ] `17F.3` Deliberately ignore the main controversy. Discover later political and personal changes that occurred independently of the player.
+- [ ] `17F.4` Meet someone, become involved, work together or make a meaningful commitment and develop a particular relationship through actual play.
+- [ ] `17F.5` Leave for a season and pursue unrelated activities elsewhere. Return to discover changes in livelihood, relationships, reputation and place through available channels.
+- [ ] `17F.6` Ground the returning conversation in genuine intervening experiences. If the person moved or died, follow what can be learned of their absence.
+- [ ] `17F.7` Compare different conduct with an uninvolved history. Explain which changes the player caused, what arose independently and which causes remain uncertain.
+- [ ] `17E.6` Assess human understanding and actionability separately from automated desktop and mobile journeys. Retain the longer participation study for Phase 19.
+
+### Insufficient evidence
+
+Scripted clicks, attractive prose or a recap from hidden state cannot establish that the player could understand, affect and rediscover another person's continuing life.
 
 ## Phase 18 — Settings [Planned]
 
-- [ ] Support Greyhaven and Alderwick, Veyra, Far Lantern and resumable generated settings with validated people, institutions, environment, laws, technology and historical truth.
-- [ ] Test differing livelihoods, techniques, restricted access, social consequences, consistent frontier expansion and spoiler-safe approval through the same rules.
+**Objective.** Different societies, technologies and genres can support playable lives through one set of rules and validated setting definitions.
+
+### Architecture
+
+- [ ] `18A.1` Define geography, calendars, environment, laws, institutions, materials, methods and technologies as validated setting data.
+- [ ] `18A.2` Keep people, property, authority, knowledge, scheduling and consequences under their shared owners. Remove setting-specific branches from common rules.
+- [ ] `18B.1` Describe supernatural capabilities and advanced technology by prerequisites, costs, limits, effects and countermeasures.
+- [ ] `18C.1` Apply the same definitions, identity rules and validators to authored settings, generated campaigns and newly explored places.
+
+### Implementation
+
+- [ ] `18A.3` Check that occupations, supplies, routes, access rights and institutional procedures refer to real entities and support the intended starting conditions.
+- [ ] `18A.4` Interpret local calendars and travel conditions through elapsed world time. Preserve deadlines and historical order across transitions.
+- [ ] `18B.2` Apply methods through shared reservations and execution. Revalidate skill, equipment, environment, access and available defenses when circumstances change.
+- [ ] `18B.3` Make special effects consequential for ordinary work, safety and later choices. Expose only what observers can learn about their use.
+- [ ] `18C.2` Resume generation of people, infrastructure, institutions and history. Allow spoiler-safe approval without leaking private knowledge.
+- [ ] `18C.3` Extend the frontier with consistent geography, routes, resources and prior connections. Reject contradictions without rewriting established history.
+
+### Integration
+
+- [ ] `18D.1` Connect labor, trade, scarce supplies, households, enterprise and generational change across Greyhaven and Alderwick.
+- [ ] `18D.2` Connect Veyra's political households, military controversy, religion and investigation to employment, family obligations and an uninvolved life.
+- [ ] `18D.3` Connect Far Lantern's orbital infrastructure, technical professions, life support, corporate authority and restricted access to daily activity.
+- [ ] `18C.4` Generate and enter a new campaign, extend its geography and return to the original location. Reconcile travel, prior facts, obligations and replay.
+
+### Behavioral acceptance
+
+- [ ] `18D.4` Compare a material shortage, an access dispute and a personal opportunity across the three reference settings and a newly generated world. Explain differences through local circumstances.
+- [ ] `18B.4` Demonstrate a successful unfamiliar method, a missing prerequisite and an effective countermeasure with persistent effects outside the encounter.
+- [ ] `18A.5` Change a local law or material definition in a fresh setting. Check that ordinary actors and players encounter corresponding differences without changes to shared code.
+- [ ] `18D.5` Demonstrate a viable ordinary livelihood in each society and an independent consequence of ignoring a prominent issue.
+
+### Insufficient evidence
+
+Renamed materials, a special resolver per genre, a validated file or a generated introduction cannot establish that the same engine can sustain different societies.
 
 ## Phase 19 — Continuity and scale [Planned]
 
-- [ ] Run development controls through 1, 7, 30 and 33 days, a season, 1 and 5 years, 20 fifty-year histories and five centuries. Reconstruct twenty lives. Benchmark before local trials.
-- [ ] Register twelve openings and compare absent, routine, early, different and delayed action through a year. Play 100 browser turns per entry mode. Review actual human understanding separately.
-- [ ] Verify twenty unused confirmation seeds and investigate every collapse and severe month. Resolve unexplained preventable losses, unreliable decisions, inaccessible remedies, privacy or replay failures before expanding beyond the sixty-person region.
+**Objective.** Establish whether people can continue living in a connected region for generations and whether the evidence warrants an increase in population.
+
+### Architecture
+
+- [ ] `19A.1` Preserve individual identities, ownership, knowledge, intentions, obligations and opportunities across scheduling, indexing, stable routines, batching and checkpoints.
+- [ ] `19B.1` Compare matched histories at known builds and conditions. Separate mechanism, interaction and calibration effects and retain failures in the denominator.
+- [ ] `19C.1` Record a genuine opportunity before examining its outcome. Preserve eligibility, access, causal alternatives, deadlines and what the player could know.
+- [ ] `19D.1` Keep development and confirmation histories independent. Freeze builds, protocols, measures and thresholds before confirmation.
+- [ ] `19F.1` Establish depth in households and workshops, a thirty-person settlement and the sixty-person connected region before considering expansion.
+
+### Implementation
+
+- [ ] `19A.2` Benchmark local runs at 1 day, 30 days, 1 year and 5 years. Forecast by population and quiet or crisis conditions before a fifty-year local run.
+- [ ] `19A.3` Checkpoint and stop on an unsafe forecast, integrity failure or the twelve-hour ceiling. Check the final frame and reconcile interrupted costs and elapsed work.
+- [ ] `19B.2` Progress through 1, 7 and 30 days, 33-day freight comparisons, a season, one year and five years as each unanswered question warrants.
+- [ ] `19B.3` Include quiet conditions, drought, failed harvest, closed routes, a missing specialist, refusal, poverty amid plenty and simultaneous shortages.
+- [ ] `19B.4` After shorter checks hold, complete 20 matched 50-year development histories and five 100-year histories. Compare earlier references at their own revisions.
+- [ ] `19C.2` Register at least twelve genuine opportunities before inspecting outcomes. Verify the actual command, timing, affected people and pending work in each branch.
+- [ ] `19D.2` Verify 20 unused 50-year seeds against the experiment register. Treat 81301–81320 as candidates only. Exclude used 81101–81120 and 81201–81220.
+
+### Integration
+
+- [ ] `19A.4` Recover an interrupted winter across unfinished activity and a checkpoint. Compare time, decisions, costs, outcomes, opportunities and offline replay with uninterrupted history.
+- [ ] `19B.5` Report unmet portions and drinks with denominators by household, age, wealth, town, time present and days at risk. Trace costs displaced onto neighbors.
+- [ ] `19C.3` Compare unentered, uninvolved, timely, alternative and delayed branches immediately, at 7, 30 and 90 days, next season and one year. Record death and lost follow-up.
+- [ ] `19C.4` Complete two substantially different 100-turn browser journeys, one resident and one newcomer. Record human play, understanding and ability to intervene separately.
+- [ ] `19E.1` Investigate every extinction even after resettlement, every rolling 30-day window with at least 20 deprivation deaths and every town population loss of at least 25% over 30 days.
+- [ ] `19E.2` Distinguish deaths, travel and departures. From the first warning reconstruct feasible combinations of relief, discoverability, authority, time, logistics and each person's reasons.
+
+### Behavioral acceptance
+
+- [ ] `19B.6` Reconstruct at least twenty individual lives and three independent generational histories, tracing changing knowledge, livelihoods, relationships and obligations.
+- [ ] `19C.5` Establish benefit, harm, failure and independent change from actual interventions. Explain when a player lacked a timely remedy.
+- [ ] `19E.3` Branch at the last viable opportunity and compare earlier and too-late responses. Follow survival through replenishment and disclose unresolved alternatives.
+- [ ] `19D.3` Run the frozen confirmation histories only when prerequisites hold. Publish every row, failure, missing observation, distribution, worst case, chronic shortage and uncertainty. Use fresh holdouts after tuning.
+- [ ] `19F.2` Keep E4 open and expansion blocked while losses are unexplained or preventable, consequential decisions unreliable, player remedies inaccessible, privacy compromised or replay broken.
+- [ ] `19F.3` After clearance, progress to a functioning hundred-person town, multiple interdependent towns, larger regions and eventually kingdoms. Reassess individual continuity, agency and costs at each increase.
+
+### Insufficient evidence
+
+A surviving population, mean improvement, successful replay or failed search for a remedy cannot establish readiness. Account for every severe loss and the people whose opportunities disappeared.

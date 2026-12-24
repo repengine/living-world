@@ -2,6 +2,7 @@
 
 import ast
 import re
+from dataclasses import dataclass, field
 from importlib.util import resolve_name
 from pathlib import Path
 
@@ -57,11 +58,74 @@ def levels(cell: str, label: str) -> set[str]:
     return set(codes)
 
 
-def check_evidence(register: str, record: str, phases: int, complete: set[int]) -> None:
+@dataclass
+class Capability:
+    phase: int
+    minimum: set[str]
+    pending: set[str] = field(default_factory=set)
+
+
+def check_scope(design: str, roadmap: str) -> dict[str, Capability]:
+    """Track each design obligation independently of task order and additional findings."""
+    scope: dict[str, Capability] = {}
+    sections = re.split(r"^### \d+ — ", design, flags=re.M)[1:]
+    plans = re.split(r"^## Phase ", roadmap, flags=re.M)[1:]
+    work_sections = [
+        "Architecture",
+        "Implementation",
+        "Integration",
+        "Behavioral acceptance",
+    ]
+    for n, (section, plan) in enumerate(zip(sections, plans, strict=True)):
+        if n < 4:
+            continue
+        expected: set[str] = set()
+        for key, last, minimum in re.findall(
+            r"^- `(\d+[A-Z])\.1–([1-9]\d*)` .+? · (.+)$", section, re.M
+        ):
+            require(
+                key[:-1] == str(n) and key not in scope,
+                f"Misplaced or duplicate design capability: {key}",
+            )
+            scope[key] = Capability(n, levels(minimum, key))
+            require(int(last) <= len(plan.splitlines()), f"Invalid design range for {key}")
+            expected.update(f"{key}.{i}" for i in range(1, int(last) + 1))
+        require(bool(expected), f"Missing design obligations in phase {n}")
+        introduction, *bodies = re.split(r"^### .+$", plan, flags=re.M)
+        headings = re.findall(r"^### (.+)$", plan, re.M)
+        require(
+            bool(re.search(r"^\*\*Objective\.\*\* \S", introduction, re.M)),
+            f"Missing objective in phase {n}",
+        )
+        require(
+            headings == [*work_sections, "Insufficient evidence"] and bool(bodies[-1].strip()),
+            f"Check review sections in phase {n}",
+        )
+        seen: set[str] = set()
+        task_line = re.compile(r"^- \[([ x])\] `(\d+[A-Z]\.\d+)` \S", re.M)
+        require(not task_line.search(introduction + bodies[-1]), f"Misplaced design work in phase {n}")
+        for heading, body in zip(work_sections, bodies[:-1], strict=True):
+            items = task_line.findall(body)
+            require(bool(items), f"Missing design work in phase {n}: {heading}")
+            for mark, task in items:
+                require(
+                    task in expected and task not in seen, f"Unexpected or duplicate obligation: {task}"
+                )
+                seen.add(task)
+                if mark == " ":
+                    scope[task.split(".")[0]].pending.add(task)
+        require(seen == expected, f"Missing roadmap obligations: {sorted(expected - seen)}")
+    return scope
+
+
+def check_evidence(
+    register: str, record: str, phases: int, complete: set[int], scope: dict[str, Capability]
+) -> None:
     """Check the declared scope of acceptance. Human review judges the evidence."""
     _, start, table = register.partition("## Current claims\n")
     require(bool(start), "Missing capability register")
     seen: set[tuple[int, str]] = set()
+    remaining = scope.copy()
     for row in table.splitlines():
         if not row.strip() or row.startswith(("| Phase |", "| --- |")):
             continue
@@ -75,6 +139,14 @@ def check_evidence(register: str, record: str, phases: int, complete: set[int]) 
         require((n, name) not in seen, f"Duplicate capability: {name}")
         seen.add((n, name))
         needed = levels(required, name)
+        if n >= 4:
+            key = name.split()[0].strip("`")
+            claim = remaining.pop(key, None)
+            if claim is None or claim.phase != n:
+                raise ValueError(f"Unknown, misplaced or duplicate capability: {name}")
+            require(claim.minimum <= needed, f"Reduced design evidence for {key}")
+            if gap == "—":
+                require(not claim.pending, f"Unchecked obligations for {key}: {sorted(claim.pending)}")
         have = set() if shown == "—" else levels(shown, name)
         links = LINK.findall(evidence)
         if have:
@@ -88,6 +160,7 @@ def check_evidence(register: str, record: str, phases: int, complete: set[int]) 
             require(needed <= have, f"Missing required evidence: {name}")
         else:
             require(n not in complete, f"Open capability in completed phase {n}: {name}")
+    require(not remaining, f"Missing design capabilities: {sorted(remaining)}")
     require({n for n, _ in seen} == set(range(phases)), "Register must cover exactly the design phases")
     for n in complete:
         heading = rf"^### Acceptance {n} — [0-9a-f]{{7,40}}\n\n[^#\s]"
@@ -101,12 +174,14 @@ def check_documents() -> None:
         re.findall(r"^### (\d+) — ", design, re.M) == [str(n) for n in range(phases)],
         "Design must describe all twenty phases in order",
     )
-    complete = check_phases(Path("ROADMAP.md").read_text(), phases)
+    roadmap = Path("ROADMAP.md").read_text()
+    complete = check_phases(roadmap, phases)
     check_evidence(
         Path("docs/capabilities.md").read_text(),
         Path("docs/acceptance/consolidation.md").read_text(),
         phases,
         complete,
+        check_scope(design, roadmap),
     )
     for name, count in HISTORICAL.items():
         check_phases(Path(name).read_text(), count, historical=True)

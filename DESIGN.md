@@ -126,6 +126,13 @@ player could learn and do in time. Preserve reasonable inaction and failure.
 
 ## Objectives and acceptance by phase
 
+For Phases 4–19 the ranges below identify the original obligations in the
+[roadmap](ROADMAP.md) and the minimum evidence for each capability in the
+[register](docs/capabilities.md). For example, `4A.1–3` covers `4A.1` through
+`4A.3`. Preserve these IDs when refining the work. Review the full phase,
+connected demonstrations and study requirements before acceptance.
+Later milestones revisit earlier capabilities as their dependencies arrive.
+
 ### 0 — Consolidation baseline
 
 Map every existing capability, its callers, tests, ownership and disposition.
@@ -178,6 +185,12 @@ and displaced labor. Trace a dependent's first missed meal from before the warni
 through all practicable remedies, including assistance, reasonable refusal,
 failed delivery and genuinely inaccessible help. Resolve access before tuning.
 
+- `4A.1–3` Needs and exposure · S M I P
+- `4B.1–4` Household access · S M I B P
+- `4C.1–4` Provisioning · S M I B P
+- `4D.1–5` Dependent care · S M I B P
+- `4E.1–4` Helpers and shelter · S M I B P
+
 ### 5 — Knowledge and memory
 
 Connect recent experience, specific episodes, learned personal knowledge and
@@ -190,6 +203,11 @@ account holder does not witness a sale by ownership alone. One shift followed by
 ten days away yields one experience. A past betrayal can independently change a
 later decision without a test selecting the topic.
 
+- `5A.1–4` Observation and channels · S M I B P
+- `5B.1–5` Claims and beliefs · S M I B L P
+- `5C.1–5` Memory and retrieval · S M I B L P
+- `5D.1–4` Identity and return · S M I B L P
+
 ### 6 — Personal development
 
 Connect physical and emotional needs, temperament, learned dispositions, values,
@@ -201,6 +219,12 @@ defer, resume, abandon and complete intentions with evidence. Beliefs can be
 wrong. Follow several people across seasons through setbacks, a freely chosen
 change, a rejected alternative, persistence, abandonment and credible contentment.
 Expose which options went unseen or were filtered before any choice.
+
+- `6A.1–3` Motives and expectations · S M I B L P
+- `6B.1–5` Opportunity discovery · S M I B L P
+- `6C.1–5` Continuing intentions · S M I B L P
+- `6D.1–4` Contentment and choice · B L P
+- `6E.1–4` Consequences and reconsideration · S M I B L P
 
 ### 7 — Open attempts
 
@@ -216,6 +240,12 @@ or consent. Exercise unfamiliar activities beyond the initial vocabulary through
 physical results, ownership, later reuse, interruption, failure and effects on
 others. A named object needs properties relevant to what someone can do with it.
 
+- `7A.1–3` Intent and clarification · S M I P
+- `7B.1–5` Planning and composition · S M I P
+- `7C.1–5` Method extensions · S M I P
+- `7D.1–4` Execution and ownership · S M I P
+- `7E.1–2` Transfer and discovery · M I B L P
+
 ### 8 — Agreements
 
 Represent participants, beneficiaries, services, goods, quantity, quality,
@@ -225,6 +255,12 @@ refusal, withdrawal, partial performance, renegotiation, breach and forgiveness.
 Personal promises can require later acknowledgment or judgment. Compare wrong,
 correct, interrupted and missed work, disputed quality, missed appointments and
 reciprocal nonperformance through ordinary elapsed time.
+
+- `8A.1–3` Terms and authority · S M I B P
+- `8B.1–4` Negotiation and revision · S M I B L P
+- `8C.1–6` Appointments and performance · S M I B L P
+- `8D.1–4` Reciprocity and dispute · S M I B L P
+- `8E.1–3` Personal obligations · S M I B L P
 
 ### 9 — Social life
 
@@ -239,6 +275,12 @@ through later aid, disclosure, recommendations, hiring, cooperation, refusal and
 testimony. Repetition or insults cannot guarantee goodwill. The player owns
 voluntary feelings and allegiance.
 
+- `9A.1–4` Asymmetric relationships · S M I B L P
+- `9B.1–5` Meaning in conversation · S M I B P
+- `9C.1–4` Voluntary contact · S M I B L P
+- `9D.1–4` Family and change · S M I B L P
+- `9E.1–3` Social consequences · S M I B L P
+
 ### 10 — Work and production
 
 Use real undertakings, recipes and alternatives, transferable skills, workspaces,
@@ -248,6 +290,12 @@ practice, feedback and demonstrated learning. Employment requires agreed work.
 Trace a commissioned hull. Remove a smith and follow equipment failures, delays,
 substitution, prices and commercial decisions. Compare a second available
 specialist under the same demand.
+
+- `10A.1–5` Undertakings and ownership · S M I B P
+- `10B.1–6` Methods and capacity · S M I B P
+- `10C.1–4` Contributions · S M I B P
+- `10D.1–3` Teaching and skill · S M I B L P
+- `10E.1–2` Interdependent supply · S M I B L P
 
 ### 11 — Livelihoods and enterprises
 
@@ -261,6 +309,12 @@ and accounts. Let observed demand, scarcity, purchasing power, contracts,
 reputation and competition affect prices and production. Follow an enterprise
 through procurement, hiring, production, delivery, payment and subsequent choices.
 
+- `11A.1–4` Demand and initiative · S M I B L P
+- `11B.1–8` Employment and choice · S M I B L P
+- `11C.1–5` Markets and procurement · S M I B L P
+- `11D.1–4` Ownership and finance · S M I B L P
+- `11E.1–4` Enterprise continuity · S M I B L P
+
 ### 12 — Recreation, culture and learning
 
 Give time and costs to rest, companionship, games, competitions, storytelling,
@@ -270,6 +324,12 @@ knowledge and artifacts. Support learning through practice, observation, mistake
 instruction, imperfect transmission and independent discovery. Trace one hobby
 into another part of life and another that remains satisfying without revenue.
 Demonstrate improvement, lost knowledge and rediscovery from artifacts or records.
+
+- `12A.1–5` Leisure and interests · S M I B L P
+- `12B.1–4` Culture and gatherings · S M I B L P
+- `12C.1–3` Artistic work · S M I B P
+- `12D.1–4` Learning and invention · S M I B L P
+- `12E.1–4` Transmission and loss · S M I B L P
 
 ### 13 — Associations and authority
 
@@ -284,6 +344,12 @@ lifetimes. Show disputed appointment, failed proposal, successful public work,
 diversion of funds, contested investigation and legitimate succession. No
 self-appointment or unauthorized spending by absent officials.
 
+- `13A.1–4` Membership and property · S M I B L P
+- `13B.1–4` Delegation and appointments · S M I B P
+- `13C.1–4` Collective decisions · S M I B P
+- `13D.1–6` Dissent and accountability · S M I B L P
+- `13E.1–3` Institutional continuity · S M I B L P
+
 ### 14 — Conflict and recovery
 
 Connect positioning, equipment, assistance, fatigue, injury and uncertainty to
@@ -294,6 +360,12 @@ leaders, participants, supplies and logistics. Demonstrate a wounded worker
 changing trade, a persistent false accusation with conflicting accounts, a lost
 duel with lasting costs and a conflict resolved peacefully.
 
+- `14A.1–4` Conflict and alternatives · S M I B P
+- `14B.1–4` Physical encounters · S M I B P
+- `14C.1–4` Injury and recovery · S M I B L P
+- `14D.1–5` Justice and custody · S M I B L P
+- `14E.1–4` Organized force · S M I B L P
+
 ### 15 — Generations
 
 Connect childhood, upbringing, education, independence, aging, adoption,
@@ -303,6 +375,12 @@ employment, skills and office distinct. Organizations may survive, fail, divide
 or change purpose. Give successors personal knowledge, relationships, motives
 and obligations. Trace continuity and loss across at least three generations,
 including traditions, records, family history and practical knowledge.
+
+- `15A.1–4` Upbringing and independence · S M I B L P
+- `15B.1–4` Household change · S M I B L P
+- `15C.1–4` Estates and claims · S M I B L P
+- `15D.1–5` Business and institutional succession · S M I B L P
+- `15E.1–4` Personal continuity · S M I B L P
 
 ### 16 — Local intelligence
 
@@ -315,6 +393,12 @@ without granting knowledge, cheaper actions or consent. Isolate contexts, bound
 retries, bind receipts to exact inputs and configure models independently by role.
 Measure changed-evidence reasoning, option order, independent refusal, missed
 opportunities, privacy, dialogue, recovery and offline replay.
+
+- `16A.1–6` Attention and consideration · S M I B P
+- `16B.1–4` Context and privacy · S M I P
+- `16C.1–5` Job integrity and costs · S M I
+- `16D.1–4` Choice quality · S M I B
+- `16E.1–3` Conversation and refusal · S M I B P
 
 ### 17 — Player experience
 
@@ -331,6 +415,13 @@ Keep the private inspector separate. On accessible desktop and mobile, play
 different lives including ordinary work, relationships, investigation, politics
 and deliberate avoidance of the principal controversy.
 
+- `17A.1–5` Creation and approval · S M I P
+- `17B.1–4` Entry and control · S M I P
+- `17C.1–6` Free expression and Direction · S M I B P
+- `17D.1–4` Time and intervention · S M I B P
+- `17E.1–6` Scenes and private knowledge · S M I P
+- `17F.1–7` Lives and winter return · S M I B L P
+
 ### 18 — Settings
 
 Greyhaven and Alderwick exercise interdependent labor, enterprise, trade,
@@ -345,6 +436,11 @@ Expand frontiers without contradicting established connections or facts.
 Demonstrate the same underlying principles in all three settings and a newly
 generated world without setting-specific branches in common rules.
 
+- `18A.1–5` Setting definitions · S M I P
+- `18B.1–4` Methods and powers · S M I B P
+- `18C.1–4` Generated worlds and frontiers · S M I P
+- `18D.1–5` Reference societies · S M I B P
+
 ### 19 — Continuity and scale
 
 Establish depth in households and workshops, then a thirty-person settlement
@@ -354,6 +450,13 @@ regions and eventually kingdoms. Optimize with scheduling, indexed retrieval,
 stable routines, independent batches and reconstructable checkpoints. Retain
 individual identities, ownership, knowledge, commitments and opportunities
 at every scale.
+
+- `19A.1–4` Fidelity and performance · S M I B L
+- `19B.1–6` Development histories · S M I B L
+- `19C.1–5` Participation · S M I B L P
+- `19D.1–3` Confirmation · S M I B L
+- `19E.1–3` Losses and remedies · S M I B L P
+- `19F.1–3` Expansion · S M I B L P
 
 ## Mandatory connected demonstrations
 
