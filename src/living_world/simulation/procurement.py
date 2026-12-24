@@ -17,14 +17,14 @@ ORDERS = {"provide", "redeem", "provision", "swap"}
 
 def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
     n = t.actor
-    c = access.active(w, who)
     if t.item != "food" or not 1 <= t.units <= 4:
         raise Invalid("Choose one to four portions of food.")
     if t.verb == "swap" and who != n:
         raise Invalid("A stall exchange requires your own grain.")
     if t.verb == "provide" or t.verb == "redeem" and who != n:
-        if not access.responsible(w, n, who):
-            raise Invalid("Choose a dependent in your care here.")
+        access.require_care(w, n, who, t.agreement)
+    elif t.agreement:
+        raise Invalid("That care arrangement has ended.")
     elif n != who:
         if (
             not together(w, n, who)
@@ -33,8 +33,6 @@ def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
             or at_home(w, n) != at_home(w, who)
         ):
             raise Invalid("This offer only covers a present member of the household.")
-    if t.agreement and (not c or c.carer != n or c.decision != t.agreement):
-        raise Invalid("That care arrangement has ended.")
     if (
         t.routine
         and (starting or t.paused(w))

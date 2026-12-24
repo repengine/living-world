@@ -755,6 +755,8 @@ class Journey(Record):
         plan = self.stops[0].task
         return bool(
             plan
+            and plan.actor == leg.actor
+            and plan.agreement == leg.agreement
             and plan.verb == leg.verb
             and plan.item == leg.item
             and plan.target == leg.target
@@ -862,7 +864,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 159
+    version: int = 160
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

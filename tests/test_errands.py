@@ -80,8 +80,15 @@ def test_a_planned_purchase_does_not_commit_either_counterparty(obstacle: str) -
         else:
             w.people[k].reputation[n] = -20
     clock.advance(w, 5 * H + 32 * 60)
-    if obstacle in {"recipient", "relationship"}:
+    if obstacle in {"recipient", "relationship", "authority"}:
         assert w.people[n].coins == initial - 3 and w.people[n].inventory["food"] == 3
+        if obstacle == "authority":
+            purchase, failure = [
+                e for e in w.events if e.actor == n and e.kind in {"purchase", "journey impeded"}
+            ]
+            assert purchase.site == "Square" and purchase.at == 5 * H + 15 * 60
+            assert failure.site == "Inn" and failure.at == purchase.at + 15 * 60
+            assert "dependent" in failure.text
     else:
         assert w.people[n].coins == initial and not w.people[n].inventory["food"]
     assert not c.delivered and not w.people[k].inventory.get("food")
@@ -339,3 +346,15 @@ def test_returning_to_the_same_address_does_not_reveal_a_missed_meal_report(tmp_
     c.report.source = c.settled
     with pytest.raises(Invalid, match="report"):
         w.check()
+
+
+def test_a_former_guardian_cannot_set_out_under_an_old_arrangement() -> None:
+    w = household()
+    n, k = "Fara", "Una"
+    w.people[k].guardian = "Dain"
+    coins = w.people[n].coins
+    plan = Delivery(method="provide", recipient=k, budget=3)
+    with pytest.raises(Invalid, match="dependent"):
+        clock.begin(w, Task(actor=n, verb="buy", item="food", delivery=plan))
+    assert n not in w.tasks and n not in w.journeys and w.people[n].coins == coins
+    w.check()

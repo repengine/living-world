@@ -2,7 +2,7 @@
 
 from ..domain.presence import ADULT, at_service, can_address, can_work, together
 from ..domain.resources import Access, MarketVisit
-from ..domain.state import DAY, CarePlan, MealReport, World
+from ..domain.state import DAY, CarePlan, Invalid, MealReport, World
 from . import needs
 
 
@@ -69,6 +69,16 @@ def responsible(w: World, n: str, ward: str) -> bool:
         and n not in w.civic.imprisoned
         and ward not in w.civic.imprisoned
     )
+
+
+def require_care(w: World, n: str, ward: str, agreement: int) -> None:
+    """Check the authority for a proposal or handoff at the actual meeting."""
+    if not responsible(w, n, ward):
+        raise Invalid("Choose a dependent in your care here.")
+    if agreement:
+        c = active(w, ward)
+        if not c or c.carer != n or c.decision != agreement:
+            raise Invalid("That care arrangement has ended.")
 
 
 def contact(w: World, c: CarePlan) -> bool:

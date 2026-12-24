@@ -2,7 +2,7 @@
 
 from ..domain import Invalid
 from ..domain.knowledge import remember
-from ..domain.presence import can_address, present, witness
+from ..domain.presence import can_address, free_listener, present, witness
 from ..domain.state import Appeal, Task, World
 from .access import responsible
 
@@ -72,4 +72,19 @@ def can_extend(w: World, a: Appeal, helper: str) -> bool:
         and w.people[a.author].town == a.town
         and a.author not in w.civic.imprisoned
         and (not a.representative or (a.person != w.player and responsible(w, a.author, a.person)))
+    )
+
+
+def check_in(w: World, t: Task, source: int) -> int:
+    """An absent or occupied recipient cannot explain what happened while away."""
+    if not free_listener(w, t.actor, t.target):
+        raise Invalid("The recipient is unavailable here.")
+    if (a := w.appeals.get(t.target)) and a.source == t.agreement:
+        return 0
+    return w.emit(
+        t.actor,
+        "request closed",
+        f"{t.actor} found that {t.target}'s earlier request for {t.item} was no longer open.",
+        audience=[t.actor],
+        causes=[t.agreement, source],
     )

@@ -7,7 +7,7 @@ from ..domain.participation import Delivery
 from ..domain.presence import can_answer, can_work, together
 from ..domain.resources import PACK
 from ..domain.state import Invalid, Journey, Stop, Task, World
-from . import access, agenda, attendance, directions, itineraries, needs, prices, timing
+from . import access, agenda, attendance, directions, itineraries, needs, prices, request_news, timing
 
 
 @dataclass(frozen=True)
@@ -74,8 +74,10 @@ def stops(w: World, t: Task) -> list[Stop]:
     k = request.recipient
     if not together(w, n, k):
         raise Invalid("Agree where to meet before setting out.")
-    if request.method == "provide" and (t.item != "food" or not access.duty(w, n, k)):
-        raise Invalid("Choose a dependent in your care.")
+    if request.method == "provide":
+        if t.item != "food":
+            raise Invalid("Choose food for a dependent.")
+        access.require_care(w, n, k, request.agreement)
     if request.method == "answer" and (
         not (a := w.appeals.get(k))
         or a.source != request.agreement
@@ -118,7 +120,7 @@ def stops(w: World, t: Task) -> list[Stop]:
 
 
 def validate(w: World, t: Task) -> None:
-    """Recheck the intended recipient, purchase terms and time while the pickup is held."""
+    """The buyer obtains their own goods on agreed terms. No remote check of the recipient."""
     delivery = t.delivery
     if not delivery and not t.collected:
         return
@@ -130,33 +132,18 @@ def validate(w: World, t: Task) -> None:
     if len(trip.stops) < 2:
         raise Invalid("The collection needs a planned delivery.")
     next_task = trip.stops[1].task
-    if not next_task or (next_task.verb, next_task.target, next_task.item, next_task.units) != (
-        delivery.method,
-        delivery.recipient,
-        t.item,
-        t.units,
+    if (
+        not next_task
+        or next_task.actor != t.actor
+        or next_task.verb != delivery.method
+        or next_task.target != delivery.recipient
+        or next_task.agreement != delivery.agreement
+        or next_task.item != t.item
+        or next_task.units != t.units
     ):
         raise Invalid("The delivery terms have changed.")
     if delivery.deadline and w.at + attendance.HANDOFF > delivery.deadline:
         raise Invalid("There is no time left to deliver.")
-    if delivery.method == "provide":
-        c = access.active(w, delivery.recipient)
-        if (
-            not access.duty(w, t.actor, delivery.recipient)
-            or delivery.agreement
-            and (not c or c.carer != t.actor or c.decision != delivery.agreement)
-        ):
-            raise Invalid("The care agreement has ended.")
-    if delivery.method == "answer":
-        a = w.appeals.get(delivery.recipient)
-        if (
-            not a
-            or a.source != delivery.agreement
-            or a.item != t.item
-            or a.amount < t.units
-            or t.actor in a.refused
-        ):
-            raise Invalid("The request has changed.")
     if t.verb == "buy" and (not t.quote or t.quote.amount * t.quote.price > delivery.budget):
         raise Invalid("The order exceeds the spending limit.")
     amount = quantity(t)
@@ -184,7 +171,11 @@ def acquired(j: Journey, t: Task, event: int) -> None:
 
 def reconsider(w: World, t: Task, source: int) -> int:
     """After returning, inspect current need before proposing to hand anything over."""
-    if not t.collected or t.verb != "provide" or not t.agreement:
+    if not t.collected or not t.agreement:
+        return 0
+    if t.verb == "answer":
+        return request_news.check_in(w, t, source)
+    if t.verb != "provide":
         return 0
     c = access.active(w, t.target)
     if not c or t.actor != c.carer or t.agreement != c.decision:
