@@ -9,7 +9,7 @@ from .claims import HELP
 from .deliberation import Comparison, Discovery
 from .expectations import Assessment
 from .experience import History, current
-from .impressions import Appraisal, Impression
+from .impressions import Appraisal, Impression, Trial
 from .intentions import Ambition as Ambition
 from .intentions import Interest
 from .traits import Aptitude
@@ -178,6 +178,7 @@ def interpret(
     impression.remember(
         Appraisal(
             experience=History.from_view(view, n),
+            trial=Trial.experienced(view),
             feeling=feeling,
             reason=reason,
             direction=direction,

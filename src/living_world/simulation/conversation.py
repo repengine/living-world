@@ -7,8 +7,8 @@ from ..domain.perception import Signal
 from ..domain.presence import can_address, check_pair
 from ..domain.recollection import Recollection, record_account
 from ..domain.state import Task, World
-from . import attendance
-from .decisions import Ask, described_work, reminisce, speech, weigh
+from . import attendance, self_report
+from .decisions import Ask, reminisce, speech, weigh
 from .proposals import Submit
 from .relationships import react
 
@@ -84,6 +84,16 @@ def speak(w: World, t: Task, ask: Ask) -> None:
     answer = speech(
         w, k, n, t.words, ask, observed=t.observed_reply, memory=memory.account() if memory else ""
     )
+    account = self_report.work(w.people[k], n, w.at)
+    if account.words == answer and account.basis:
+        w.emit(
+            k,
+            "work recollection",
+            f"I chose to tell {n} about my work.",
+            audience=[],
+            channel="inference",
+            causes=[event, *account.basis],
+        )
     reply = w.emit(
         k,
         "reply",
@@ -91,7 +101,7 @@ def speak(w: World, t: Task, ask: Ask) -> None:
         audience=[k, n],
         causes=[event],
         counterparty=n,
-        skill=described_work(w.people[k], n, answer, w.at),
+        skill=account.claim(answer),
     )
     if memory and answer == memory.account():
         record_account(w.people[k], n, memory, reply)

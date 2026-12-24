@@ -2,14 +2,30 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from . import DAY, Invalid, Record
 from .expectations import Assessment
 from .experience import History
 
 if TYPE_CHECKING:
-    from .state import World
+    from .state import Event, World
+
+
+class Trial(Record):
+    """The sample actually used and the observed result, apart from how I felt."""
+
+    material: str
+    outcome: Literal["success", "cost", "setback"]
+
+    @classmethod
+    def experienced(cls, view: Event) -> Trial | None:
+        if view.kind != "trial" or not view.check:
+            return None
+        samples = [k for k, qty in view.changes.items() if k != "hours" and qty < 0]
+        if len(samples) != 1:
+            raise Invalid("A workshop trial needs an identified sample.")
+        return cls(material=samples[0], outcome=view.check.result)
 
 
 class Appraisal(Record):
@@ -18,6 +34,7 @@ class Appraisal(Record):
     reason: str
     direction: int
     result: Assessment | None = None
+    trial: Trial | None = None
     expected: bool = False
 
     @property
@@ -129,6 +146,8 @@ class Impression(Record):
             raise Invalid("Missing or repeated personal experience.")
         for item in self.evidence:
             item.experience.check(w, n)
+            if (e := w.current_event(item.experience.event)) and item.trial != Trial.experienced(e):
+                raise Invalid("The account must preserve the trial result.")
             if item.result:
                 item.result.check(w, n, item.experience.event)
                 if item.result.satisfied != (item.direction > 0):

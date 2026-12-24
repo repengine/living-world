@@ -15,9 +15,9 @@ from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
 from ..domain.presence import at_home, at_service, can_address, witness
-from ..domain.recollection import Recollection, last_visit, reconstruct, shared_memory, situation
+from ..domain.recollection import Recollection, reconstruct, shared_memory, situation
 from ..domain.state import Person, World, timestamp
-from . import notices, prices
+from . import notices, prices, self_report
 
 
 def comparison(left: str, quantity: int, right: str, threshold: int) -> str:
@@ -324,52 +324,8 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
 WORK = frozenset({"work", "job", "occupation", "profession", "livelihood"})
 
 
-def _work_account(p: Person, speaker: str, at: int | None) -> tuple[str, str]:
-    """A title can stay the same while the work itself changes."""
-    article = "an" if p.work[:1].lower() in "aeiou" else "a"
-    line = f"I’m {article} {p.work}."
-    from .production import trade
-
-    meeting = last_visit(p.episodes.get(speaker, ()), before=at)
-    usual = trade(p.work)
-    known = p.bonds.get(speaker)
-    if not meeting or not known or known.trust <= known.resentment:
-        return line, ""
-    since = meeting.event
-    mastery = p.development.active("mastery")
-    relevant = max(
-        (skill for skill, work in p.practice.items() if skill != usual and work.first > since),
-        key=lambda s: (
-            bool(mastery and mastery.subject == s),
-            p.practice[s].count,
-            p.practice[s].latest,
-        ),
-        default="",
-    )
-    if not relevant:
-        return line, ""
-    example = p.practice[relevant].current.last
-    more = f" I've also tried my hand at {relevant} work in {example.place}."
-    if mastery and mastery.subject == relevant:
-        more += " I'd like to get better at it."
-    if any(s.casefold() in more.casefold() for s in p.protected):
-        return line, ""
-    return line + more, relevant
-
-
 def work_story(p: Person, speaker: str, *, at: int | None = None) -> str:
-    return _work_account(p, speaker, at)[0]
-
-
-def described_work(p: Person, speaker: str, answer: str, at: int) -> str:
-    """Attribute only a statement actually made. It is not a credential."""
-    from .production import trade
-
-    stated, detail = _work_account(p, speaker, at)
-    if stated != answer:
-        return ""
-    skill = detail or trade(p.work)
-    return skill if skill != "home" else ""
+    return self_report.work(p, speaker, at).words
 
 
 def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
