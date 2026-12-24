@@ -60,7 +60,7 @@ class Losses:
             if event.kind == "petition":
                 # The order persists for two days. Never infer the issue from prose.
                 subject = next(
-                    (o.subject for o in w.civic.orders if o.source == event.number), "unknown"
+                    (o.subject for o in w.civic.hearings if o.source == event.number), "unknown"
                 )
                 self.petitions[subject] += 1
             if event.kind == "death":

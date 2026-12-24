@@ -17,6 +17,7 @@ from . import (
     production,
     provision,
     relationships,
+    replies,
     residence,
     social,
 )
@@ -101,6 +102,7 @@ def bind(w: World, t: Task) -> int:
         raise Invalid("This authorization covers a different undertaking.")
     if type(t.units) is not int or t.units <= 0:
         raise Invalid("Choose a positive amount.")
+    replies.identify(w, t)
     if t.verb in DECLARATIONS:
         from .politics import procedure
 
@@ -217,7 +219,6 @@ def _terms(w: World, t: Task) -> int:
     if t.verb in geography.ADDRESSED:
         # Addressing someone does not obtain their time or imply assent.
         social.check_pair(w, n, t.target)
-        social.bind_report(w, t, starting=True)
         if t.verb == "ask about harm":
             t.effort = 1
     if t.verb in {"buy", "sell"}:
@@ -321,10 +322,6 @@ def _terms(w: World, t: Task) -> int:
         if not pledge or not pledge.accepted or pledge.kind != "pledge" or pledge.actor != n:
             t.obstacle = "There is no accepted pledge to settle."
             return 0
-        if t.agreement and t.agreement != pledge.accepted:
-            t.obstacle = "That pledge no longer applies."
-            return 0
-        t.agreement = pledge.accepted
         if not t.item:
             t.units = pledge.units - pledge.delivered
             t.item = pledge.item
@@ -340,10 +337,6 @@ def _terms(w: World, t: Task) -> int:
         if not offer or not offer.accepted or offer.kind != "project" or n in offer.contributions:
             t.obstacle = "No outstanding joint work."
             return 0
-        if t.agreement and t.agreement != offer.accepted:
-            t.obstacle = "That project expired."
-            return 0
-        t.agreement = offer.accepted
         from . import projects
 
         try:
@@ -393,6 +386,7 @@ def validate(w: World, t: Task) -> None:
 
     if t.verb in staffing.PAPERS:
         staffing.check(w, t)
+    replies.identify(w, t)
     if t.verb in {"write", "intercept"}:
         from .correspondence import desk
 
@@ -478,7 +472,6 @@ def validate(w: World, t: Task) -> None:
         raise Invalid("The work was arranged elsewhere.")
     if t.verb in geography.ADDRESSED or t.verb == "fulfill":
         social.check_pair(w, t.actor, t.target)
-        social.bind_report(w, t)
     if t.agreement and t.verb in {"contribute", "fulfill"}:
         offer = relationships.find(w, t.actor, t.target)
         if not offer or offer.accepted != t.agreement or w.day > offer.due:

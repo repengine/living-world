@@ -29,7 +29,6 @@ from . import (
     residence,
     social,
     staffing,
-    timing,
     water,
     ways,
 )
@@ -280,7 +279,7 @@ def _market(w: World, n: str) -> list[str]:
     if n in offices.eligible(w, town):
         if n == w.civic.leaders[town]:
             notes.append("As chair you can try ‘purchase grain’ from public funds.")
-        if not any(o.person == n for o in w.civic.orders):
+        if not any(o.person == n for o in w.civic.hearings):
             notes.append(
                 "Request a hearing with ‘petition grain’, ‘petition accounts’ or ‘petition delegate NAME’. Others may oppose you."
             )
@@ -353,7 +352,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Local hearings": [
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."
-            for o in w.civic.orders
+            for o in w.civic.hearings
             if o.town == p.town and not p.away and n not in w.travel
         ],
         "Accounts in dispute": [
@@ -423,7 +422,12 @@ def notebook(w: World) -> dict[str, list[str]]:
                 for payer, h in w.economy.hiring.items()
                 if h.author == n
             ],
-            *(t.verb + " " + t.item + " · " + timestamp(t.due) for t in w.orders),
+            *(
+                " ".join(filter(None, (t.verb, str(t.units) if t.units > 1 else "", t.item, t.target)))
+                + " · "
+                + timestamp(t.due)
+                for t in w.orders
+            ),
         ],
     }
 
@@ -490,12 +494,12 @@ def suggestions(w: World) -> list[str]:
                 out.append("contribute " + (a.target if n == a.actor else a.actor))
             elif n == a.actor:
                 out.append("fulfill " + a.target)
-    for o in w.civic.orders:
+    for o in w.civic.hearings:
         if politics.entitled(w, o, n) and w.at <= politics.closing(o):
             out += ["support " + o.person, "oppose " + o.person]
     town = p.town
     merchant = w.economy.markets[town].delegate == n and capable_adult(w, town, n)
-    can_ask = n in offices.eligible(w, town) and not any(o.person == n for o in w.civic.orders)
+    can_ask = n in offices.eligible(w, town) and not any(o.person == n for o in w.civic.hearings)
     if "grain" in clock.outlook(w):
         if not w.civic.service.get("grain " + town):
             if merchant:
@@ -591,7 +595,7 @@ def inquiry(w: World, text: str) -> str:
         if not water.priority(w, p.town) and p.name in offices.eligible(w, p.town):
             if w.civic.leaders[p.town] == p.name:
                 rule += " As chair you can try ‘reserve water’."
-            elif not any(o.person == p.name for o in w.civic.orders):
+            elif not any(o.person == p.name for o in w.civic.hearings):
                 rule += " You can seek a hearing with ‘petition water’."
         expiry = w.economy.water_until.get(p.town)
         if expiry and expiry > w.day:
@@ -1015,7 +1019,6 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
             task.work_for = "voluntary"
         task.item = tail.partition(" ")[2].strip()
     if mapped in {"fulfill", "contribute"} and (bid := relationships.find(w, n, target)):
-        task.agreement = bid.accepted
         if mapped == "fulfill" and count and not item:
             task.item = bid.item
     return task
@@ -1105,14 +1108,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
         elif low.startswith("in ") and "," in text:
             delay, body = text.split(",", 1)
             order = parse(w, body.strip(), cmd.target, ask)
-            # Only a specific, confirmed intention can be delegated. Battle
-            # responses require the current encounter and its actual stakes.
-            if order.verb == "clarify" or order.verb in timing.POSTURES:
-                raise Invalid("Choose an explicit activity outside an immediate confrontation.")
-            order.scheduled = True
-            order.due = w.at + duration(delay[3:])
-            order.cause = w.emit(n, "authorized", text, until=order.due)
-            w.orders.append(order)
+            clock.schedule(w, order, duration(delay[3:]), text)
         else:
             raise Invalid(
                 "Try ‘authorize meals and water’, ‘authorize routines’ or ‘in 3 hours, work hearth’."

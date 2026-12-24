@@ -21,7 +21,7 @@ def test_assent_and_competing_claims() -> None:
     assert "pasture" in w.people["Giles"].known_docs
     clock.advance(w, DAY)
     clock.advance(w, w.tasks["Giles"].due)
-    petition = next(o for o in w.civic.orders if o.person == "Giles")
+    petition = next(o for o in w.civic.hearings if o.person == "Giles")
     assert petition.subject == "pasture"
     act(w, "Nico", "support", target="Giles")
     with pytest.raises(Invalid):
@@ -41,7 +41,7 @@ def test_assent_and_competing_claims() -> None:
     refused = w.model_copy(deep=True)
     for z, stance in [(w, "support"), (refused, "oppose")]:
         act(z, "Ruan", stance, target="Ewan")
-        politics.hearing(z, z.civic.orders[0], submit=clock.begin)
+        politics.hearing(z, z.civic.hearings[0], submit=clock.begin)
         z.check()
     assert w.civic.custody["lease"] == "Ruan" and refused.civic.custody["lease"] == "Ewan"
 
@@ -70,7 +70,7 @@ def test_power_finance_and_effects_of_ballots() -> None:
     for subject in ("road", "relief", "levy", "complaint", "election"):
         act(w, "Jon", "petition", subject, "Ada")
         act(w, "Mira", "support", target="Jon")
-        politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+        politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
         if subject == "road":
             assert not w.civic.construction["Greyhaven"]
             clock.advance(w, w.at + 2 * H)
@@ -88,7 +88,7 @@ def test_power_finance_and_effects_of_ballots() -> None:
         clock.advance(w, w.tasks["Mira"].due)
     act(w, "Mira", "challenge")
     w.people["Mira"].away = True
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     w.people["Mira"].away = False
     assert w.counters["adjourned"] == 1
     w.check()
@@ -257,9 +257,9 @@ def test_desperation_offers_a_risk_without_revealing_a_purse() -> None:
     assert option in plans.alternatives(w, "Mira")
     plans.implement(w, "Mira", option, submit=clock.begin)
     clock.advance(w, w.tasks["Mira"].due)
-    assert w.tasks["Mira"].verb == "petition" and not w.civic.orders
+    assert w.tasks["Mira"].verb == "petition" and not w.civic.hearings
     clock.advance(w, w.tasks["Mira"].due)
-    assert w.civic.orders[0].subject == "complaint"
+    assert w.civic.hearings[0].subject == "complaint"
     act(w, "Ada", "toll", units=3)
     assert w.civic.toll["Greyhaven"] == 3
     act(w, "Ada", "toll", "abolish")
@@ -291,7 +291,7 @@ def test_water_reserve_cost_and_consent() -> None:
     act(w, "Ada", "support", target="Jon")
     w.stopping = 0
     w.stop_reason = ""
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert "priority" in play.inquiry(w, "spring")
     act(w, "Ada", "reserve", "abolish")
     assert "Work draws first" in play.inquiry(w, "water")
@@ -365,10 +365,10 @@ def test_grain_import_needs_signature_stock_time_and_money() -> None:
     act(w, "Jon", "petition", "grain")
     act(w, "Vera", "support", target="Jon")
     agreed = w.model_copy(deep=True)
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert "grain Greyhaven" not in w.civic.service
     act(agreed, "Mira", "support", target="Jon")
-    politics.hearing(agreed, agreed.civic.orders[0], submit=clock.begin)
+    politics.hearing(agreed, agreed.civic.hearings[0], submit=clock.begin)
     assert "reserve cancel" in play.inquiry(agreed, "grain")
     act(w, "Mira", "reserve", "grain")
     with pytest.raises(Invalid):
@@ -418,12 +418,12 @@ def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: 
         assert option in plans.alternatives(w, name)
     plans.implement(w, "Mira", option, submit=clock.begin)
     clock.advance(w, w.tasks["Mira"].due)
-    assert w.tasks["Mira"].verb == "petition" and not w.civic.orders
+    assert w.tasks["Mira"].verb == "petition" and not w.civic.hearings
     clock.advance(w, w.tasks["Mira"].due)
     assert option not in plans.alternatives(w, "Mira")
     if backed:
         act(w, "Jon", "support", target="Mira")
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert first in w.events[-2].causes and w.civic.adjudicated[first] == w.serial
     assert ("Ada" in w.civic.imprisoned) == backed
     # Let the sentence and both auditors’ morning appointments finish.

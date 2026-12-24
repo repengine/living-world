@@ -93,7 +93,7 @@ def openings(w: World, rev: int) -> list[Opportunity]:
                 for act in options:
                     if act.startswith(("build ", "repair ", "prospect ")):
                         add(n, n, act, "project", 0, act, "conserve")
-            for o in w.civic.orders:
+            for o in w.civic.hearings:
                 if politics.entitled(w, o, n) and n in o.informed:
                     family = (
                         "authority"
@@ -351,7 +351,7 @@ def observation(w: World, c: Opportunity) -> dict[str, object]:
         ],
         hearing=[
             (c.resident in o.support, c.resident in o.opposition)
-            for o in w.civic.orders
+            for o in w.civic.hearings
             if o.source == c.source
         ],
         health=(p.health, q.health),

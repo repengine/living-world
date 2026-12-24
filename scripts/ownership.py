@@ -232,6 +232,11 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "application.frames.encode": PUBLICATION,
     "application.frames.verify": "application.frames application.journal",
     "simulation.passage.close": "simulation.clock._arrival simulation.kin.death",
+    "simulation.clock.schedule": "simulation.play.command",
+    "simulation.replies.identify": (
+        "simulation.clock.schedule simulation.clock.begin"
+        " simulation.activities.bind simulation.activities.validate"
+    ),
     "simulation.clock.travel": "simulation.clock.begin",
     "simulation.exchange.counterpart": "",
     "simulation.outcomes.receipt": "simulation.clock.begin simulation.clock._execute simulation.passage.close simulation.occupation.stop",
@@ -294,6 +299,11 @@ FOUNDING = "domain.accounts simulation.economy.initialize"
 STORES = FOUNDING + " simulation.housing.register simulation.custody.deposit simulation.custody.deliver"
 WRITERS = {
     "at": "simulation.clock.advance scripts.community_testimony.fixture",
+    "orders": (
+        "simulation.clock.schedule simulation.clock._start_order"
+        " simulation.play.enter simulation.play.command simulation.kin.death"
+    ),
+    "hearings": "simulation.politics.petition simulation.politics.hearing",
     "tasks": (
         "simulation.clock.begin simulation.clock._execute simulation.clock.advance"
         " simulation.occupation.separate simulation.occupation.stop simulation.activities.resume"
@@ -316,7 +326,24 @@ WRITERS = {
         " simulation.livelihoods.Outlook.accept simulation.livelihoods.forecast"
     ),
 }
-MUTATORS = {"pop", "popitem", "clear", "update", "setdefault", "__setitem__", "__delitem__"}
+MUTATORS = {
+    "append",
+    "extend",
+    "insert",
+    "remove",
+    "reverse",
+    "sort",
+    "__iadd__",
+    "__imul__",
+    "__ior__",
+    "pop",
+    "popitem",
+    "clear",
+    "update",
+    "setdefault",
+    "__setitem__",
+    "__delitem__",
+}
 FRAME_WRITE = re.compile(
     r'\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update|delete\s+from)\s+["\x60\[]?(?:main\.)?frames\b',
     re.I,

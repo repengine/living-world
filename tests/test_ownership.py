@@ -138,6 +138,11 @@ def unrelated(pay):
     [
         ("w.at += 1", "write .at"),
         ("w.tasks.pop(n)", "write .tasks"),
+        ("w.orders.append(t)", "write .orders"),
+        ("w.civic.hearings.clear()", "write .hearings"),
+        ("w.orders.extend([t])", "write .orders"),
+        ("w.orders.insert(0, t)", "write .orders"),
+        ("w.civic.hearings.remove(case)", "write .hearings"),
         ("w.people[n].inventory.update(items)", "write .inventory"),
         ("del w.travel[n]", "write .travel"),
         ("w.economy.stock[name][item] -= 1", "write .stock"),
@@ -341,6 +346,8 @@ def read(flag):
 @pytest.mark.parametrize(
     "source,symbol",
     [
+        ("clock", "schedule"),
+        ("replies", "identify"),
         ("appeals", "act"),
         ("politics", "perform"),
         ("economy", "perform"),

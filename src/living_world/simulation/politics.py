@@ -78,7 +78,7 @@ def nominate(w: World, n: str, candidate: str, subject: str = "") -> None:
     key = eligible_titles[0]
     post = c.concessions[key]
     holder = c.custody[key]
-    if any(o.subject == key for o in c.orders):
+    if any(o.subject == key for o in c.hearings):
         raise Invalid("A nomination is already open.")
     others = [
         k for k in eligible(w, p.town) if k != holder and w.people[k].skills.get(post.skill, 0) > 0
@@ -122,7 +122,7 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
     if not at_service(w, n, "council"):
         raise Invalid("Go to the council's place of business.")
     if verb in {"support", "oppose"}:
-        case = next((o for o in w.civic.orders if o.person == k and entitled(w, o, n)), None)
+        case = next((o for o in w.civic.hearings if o.person == k and entitled(w, o, n)), None)
         from .timing import MINUTES
 
         remaining = MINUTES[verb] * 60 if starting else t.due if w.suspended.get(n) is t else 0
@@ -279,7 +279,7 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         raise Invalid("Name the person to answer this complaint.")
     if not grant and subject not in {"complaint", "delegate"}:
         target = ""
-    for o in c.orders:
+    for o in c.hearings:
         if (
             o.subject == subject
             and o.town == town
@@ -290,7 +290,7 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         ):
             testify(w, o, n, True)
             return
-    if any(o.person == n for o in c.orders):
+    if any(o.person == n for o in c.hearings):
         raise Invalid("One hearing at a time per petitioner.")
     incumbent = c.custody[subject] if grant else merchant if subject == "delegate" else chair
     due = w.at + 2 * DAY
@@ -314,7 +314,7 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         until=due,
         urgent=bool(w.player) and w.player in {target, chair, merchant, c.custody.get(subject, "")},
     )
-    c.orders.append(
+    c.hearings.append(
         Hearing(
             person=n,
             respondent=target,
@@ -343,7 +343,7 @@ def unfunded_relief(w: World, n: str) -> int:
 def hearing(w: World, o: Hearing, ask: Ask = disabled, *, submit: Submit) -> None:
     c = w.civic
     t = o.town
-    c.orders.remove(o)
+    c.hearings.remove(o)
     chair = c.leaders[t]
     subject = o.subject
     residents = eligible(w, t)
@@ -676,10 +676,10 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
         if item in c.concessions:
             raise Invalid("Use a crew nomination for the lease.")
         petition(w, n, item, target)
-        if verb == "challenge" and any(o.person == n and o.subject == "election" for o in c.orders):
+        if verb == "challenge" and any(o.person == n and o.subject == "election" for o in c.hearings):
             c.votes[n] = 1
     elif verb in {"support", "oppose"}:
-        case = next((o for o in c.orders if o.town == t and o.person == target), None)
+        case = next((o for o in c.hearings if o.town == t and o.person == target), None)
         if not case or n in case.support + case.opposition:
             raise Invalid("There is no new vote here for that claim.")
         testify(w, case, n, verb == "support")
@@ -864,7 +864,7 @@ def daily(w: World, ask: Ask = disabled, *, submit: Submit) -> None:
             public=True,
             changes={"coins": collected, "withheld": resisted},
         )
-        if c.mandate[t] < 25 and not any(o.town == t for o in c.orders):
+        if c.mandate[t] < 25 and not any(o.town == t for o in c.hearings):
             for k in eligible(w, t):
                 if (
                     k in (w.player, chair)

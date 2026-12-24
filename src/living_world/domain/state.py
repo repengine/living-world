@@ -282,7 +282,7 @@ class Civic(Record):
     rate: dict[str, int] = {}
     records: dict[str, str] = {}
     custody: dict[str, str] = {}
-    orders: list[Hearing] = []
+    hearings: list[Hearing] = []
     army: Expedition | None = None
     construction: dict[str, int] = {}
     claims: dict[str, int] = {}
@@ -346,6 +346,7 @@ class Task(Record):
     routine: bool = False
     town: str = ""
     agreement: int = 0
+    anchored: bool = False
     elapsed: int = 0
     charged: int = 0
     batch: Batch | None = None
@@ -547,7 +548,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 50
+    version: int = 51
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -811,6 +812,20 @@ class World(Record):
             or any(
                 p.return_at and (not p.alive or not p.away or p.return_at < 0)
                 for p in self.people.values()
+            )
+            or any(
+                not t.scheduled
+                or not self.player
+                or t.actor != self.player
+                or t.due <= self.at
+                or not 0 < t.cause <= self.serial
+                or t.anchored
+                and not 0 <= t.agreement < t.cause
+                or t.holds
+                or t.locks
+                or t.roles
+                or t.batch
+                for t in self.orders
             )
             or bool(self.tasks.keys() & self.travel.keys())
             or any(

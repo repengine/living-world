@@ -258,7 +258,7 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
                     else "keeps out rain."
                 )
             )
-    for o in w.civic.orders:
+    for o in w.civic.hearings:
         if o.town == p.town and (
             o.person.lower() in topic
             or topic.intersection({"hearing", "dispute", "claim", "petition", o.subject})

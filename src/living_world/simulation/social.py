@@ -67,20 +67,6 @@ def select_report(w: World, n: str, listener: str, subject: str, verb: str) -> R
     return selected
 
 
-def bind_report(w: World, t: Task, *, starting: bool = False) -> None:
-    if t.verb not in {"correct", "gossip", "accuse"}:
-        return
-    if not t.item or t.item not in w.people or t.item in {t.actor, t.target}:
-        raise Invalid("Name a third person as the subject")
-    if t.verb == "accuse":
-        return
-    known = select_report(w, t.actor, t.target, t.item, t.verb)
-    if starting:
-        t.agreement = known.heard
-    elif t.agreement != known.heard:
-        raise Invalid("The original report is no longer available.")
-
-
 def _tell(w: World, n: str, listener: str, subject: str, verb: str) -> None:
     p, q = w.people[n], w.people[listener]
     if verb == "accuse":

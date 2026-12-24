@@ -36,6 +36,7 @@ from . import (
     provision,
     reflection,
     relationships,
+    replies,
     residence,
     shelter,
     social,
@@ -178,12 +179,6 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
         if t.verb == "ask about harm":
             reflection.ask_about_harm(w, t)
             return None
-        if (
-            t.verb == "forgive"
-            and t.agreement
-            and (t.target not in p.concerns or p.concerns[t.target].event != t.agreement)
-        ):
-            raise Invalid("Circumstances have changed.")
         if t.verb == "write":
             correspondence.post(w, t)
             return None
@@ -296,6 +291,8 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         raise Invalid("Choose a resident.")
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
+    if t.travel_to:
+        replies.identify(w, t, delayed=True)
     if t.delivery and not t.journey:
         steps = errands.stops(w, t)
         j = journeys.embark(
@@ -384,6 +381,19 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
     attendance.join(w, t)
 
 
+def schedule(w: World, t: Task, delay: int, words: str) -> None:
+    """Defer an explicit instruction without reserving goods, time or another person."""
+    if not w.player or t.actor != w.player or delay <= 0:
+        raise Invalid("Choose your own activity and a later time.")
+    if t.verb == "clarify" or t.verb in timing.POSTURES:
+        raise Invalid("Choose an explicit activity outside an immediate confrontation.")
+    replies.identify(w, t, delayed=True)
+    t.scheduled = True
+    t.due = w.at + delay
+    t.cause = w.emit(t.actor, "authorized", words, until=t.due, causes=[t.agreement])
+    w.orders.append(t)
+
+
 def _start_order(w: World, t: Task, ask: Ask) -> None:
     n = t.actor
     p = w.people[n]
@@ -405,7 +415,6 @@ def _start_order(w: World, t: Task, ask: Ask) -> None:
             urgent=True,
         )
         return
-    t.scheduled = True
     try:
         begin(w, t, ask=ask)
     except Invalid as exc:
@@ -644,8 +653,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 *(a.next_attendance() for a in w.tasks.values()),
                 *(lot.due for lot in w.economy.freight if lot.due > w.at),
                 *(min(a.expiry, a.reconsider) for a in c.applications.values()),
-                *(o.due for o in c.orders),
-                *(politics.closing(o) for o in c.orders if w.at < politics.closing(o)),
+                *(o.due for o in c.hearings),
+                *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
                 *(a.due for a in w.appeals.values()),
                 *(o.due for o in w.orders),
                 *(q.due for q in w.revisit),
@@ -705,7 +714,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 appeals.settle(w, a, submit=begin)
             elif a.due - H == at and not a.dispatched:
                 appeals.dispatch(w, a, submit=begin)
-        for case in list(c.orders):
+        for case in list(c.hearings):
             if case.due == at:
                 politics.hearing(w, case, ask, submit=begin)
             elif politics.closing(case) == at:

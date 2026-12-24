@@ -1,0 +1,65 @@
+"""Which existing matter a person can address, before taking time or moving.
+
+An instruction to buy something can seek a new sale. An instruction to
+accept an offer, withdraw a filing or pay a debt concerns one earlier
+event. Remembering it grants neither access nor an advance reservation.
+"""
+
+from ..domain.state import Invalid, Task, World
+from . import relationships, social, staffing
+
+
+def identify(w: World, t: Task, *, delayed: bool = False) -> None:
+    """Bind once, including rights held at founding (source zero).
+
+    A new immediate attempt with no such subject still gets the owner's
+    ordinary refusal. It cannot be stored as an open-ended authorization.
+    """
+    n, k, verb = t.actor, t.target, t.verb
+    p = w.people[n]
+    source: int | None
+    if verb in {"accept", "decline", "contribute", "fulfill"}:
+        offer = relationships.find(w, n, k)
+        source = None
+        if offer:
+            if verb in {"accept", "decline"} and not offer.accepted:
+                source = offer.event
+            elif verb in {"contribute", "fulfill"} and offer.accepted:
+                source = offer.accepted
+    elif verb in {"answer", "refuse", "volunteer", "delay", "explain"}:
+        appeal = w.appeals.get(n if verb == "delay" else k)
+        source = appeal.source if appeal and (n == appeal.person or n in appeal.witnesses) else None
+    elif verb in {"appoint", "reject", "withdrawal"}:
+        filing = w.civic.applications.get(n if verb == "withdrawal" else k)
+        source = filing.event if filing and n in (filing.applicant, filing.recipient) else None
+    elif verb == "quit":
+        source = staffing.name(w, p.town, t.item).members.get(n)
+    elif verb == "host":
+        stay = w.society.lodging.get(k)
+        source = stay.source if stay and stay.host == n and not stay.due and not stay.consent else None
+    elif verb in {"support", "oppose"}:
+        source = next((o.source for o in w.civic.hearings if o.person == k and n in o.informed), None)
+    elif verb == "repay":
+        source = w.economy.loan_source.get(n, {}).get(k, 0) if p.debts.get(k) else None
+    elif verb in {"forgive", "ask about harm"}:
+        concern = p.concerns.get(k)
+        bond = p.bonds.get(k)
+        source = (
+            concern.event if concern else bond.remembered_harm if bond and bond.resentment else None
+        )
+    elif verb in {"gossip", "correct", "accuse"}:
+        if not t.item or t.item not in w.people or t.item in {n, k}:
+            raise Invalid("Name a third person as the subject")
+        if verb == "accuse":
+            return
+        source = social.select_report(w, n, k, t.item, verb).heard
+    else:
+        return
+    if (t.anchored or t.agreement) and source != t.agreement:
+        raise Invalid("The original matter has changed or ended. Give a new instruction.")
+    if source is None:
+        if delayed:
+            raise Invalid("Choose an existing matter you know about before arranging a response.")
+        return
+    t.anchored = True
+    t.agreement = source

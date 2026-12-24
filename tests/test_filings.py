@@ -12,7 +12,7 @@ from living_world.simulation import activities, appeals, clock, mandates, politi
 def docket(w: World, actor: str = "Alys", subject: str = "levy") -> int:
     """Leave this hearing ten minutes from its deadline, before the first shift."""
     politics.petition(w, actor, subject, "")
-    hearing = w.civic.orders[-1]
+    hearing = w.civic.hearings[-1]
     hearing.due = w.at + 600
     return politics.closing(hearing)
 
@@ -36,8 +36,8 @@ def test_a_recorded_vote_requires_a_delivered_statement(subject: str, sponsor: s
     coins = w.people[sponsor].coins
     clock.advance(w, closing)
     t = w.tasks[voter]
-    assert t.due == 600 and t.verb == "support" and t.agreement == w.civic.orders[0].source
-    assert w.civic.orders[0].support == [sponsor]
+    assert t.due == 600 and t.verb == "support" and t.agreement == w.civic.hearings[0].source
+    assert w.civic.hearings[0].support == [sponsor]
     assert next(e for e in w.events if e.number == t.decision).choice == "support"
     again = World.model_validate_json(w.model_dump_json())
     for z in (w, again):
@@ -146,7 +146,7 @@ def test_restitution_uses_current_title_exact_survey_and_personal_evidence() -> 
             z.civic.records["orchard"] += " Review is outstanding."
         if mode == "transferred":
             z.economy.fields[plot].owner = "Mira"
-        case = z.civic.orders[0]
+        case = z.civic.hearings[0]
         case.due = z.at + 600
         clock.advance(z, case.due)
         assert bool(z.civic.surveys["orchard"].settled) == (mode == "owner")

@@ -29,8 +29,8 @@ def test_conflicted_chair_cannot_block_a_witnessed_recall(available: bool) -> No
     w.civic.leaders[town] = "Mira"
     complete_activity(w, "Alys", "challenge", "", "", 1)
     politics.petition(w, "Ruan", "election", "")
-    assert len(w.civic.orders) == 1
-    hearing = w.civic.orders[0]
+    assert len(w.civic.hearings) == 1
+    hearing = w.civic.hearings[0]
     assert hearing.support == ["Alys", "Ruan"]
     if not available:
         w.people["Mira"].away = True
@@ -50,7 +50,7 @@ def test_opposition_and_player_abstention_survive_replay() -> None:
     objection = w.serial
     saved = World.model_validate_json(w.model_dump_json())
     for x in (w, saved):
-        politics.hearing(x, x.civic.orders[0], submit=clock.begin)
+        politics.hearing(x, x.civic.hearings[0], submit=clock.begin)
         vote_event = next(e for e in x.events if e.kind == "ballot")
         assert objection in vote_event.causes
         assert vote_event.changes["Bess"] == -1 and "Mira" not in vote_event.changes
@@ -63,7 +63,7 @@ def test_vacancy_and_unwilling_successor() -> None:
     town = w.towns[0]
     w.civic.leaders[town] = ""
     vote(w, "Alys", "election")
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert w.civic.leaders[town]
     vote(w, "Alys", "delegate", "Cato")
     refusal = w.model_copy(deep=True)
@@ -71,9 +71,9 @@ def test_vacancy_and_unwilling_successor() -> None:
     abstain = w.model_copy(deep=True)
     abstain.player = "Cato"
     for z in (abstain, refusal):
-        politics.hearing(z, z.civic.orders[0], submit=clock.begin)
+        politics.hearing(z, z.civic.hearings[0], submit=clock.begin)
         assert z.economy.markets[town].delegate == "Mira"
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert w.economy.markets[town].delegate == "Cato"
     assert "delegate Greyhaven" in w.people["Cato"].known_docs
     assert complete_activity(w, "Cato", "resign", "delegate", "", 1)
@@ -123,7 +123,7 @@ def test_road_petition_rechecks_work_and_funds() -> None:
     accounts.transfer(poor, town, "Ada", "coins", poor.treasury[town])
     for z in (w, idle, poor):
         before = z.treasury[town]
-        politics.hearing(z, z.civic.orders[0], submit=clock.begin)
+        politics.hearing(z, z.civic.hearings[0], submit=clock.begin)
         assert z.blocked["road"] == 100
         assert bool(z.tasks) == (z is w)
         if z is w:
@@ -152,7 +152,7 @@ def test_accounts_and_authorized_spending_are_distinct() -> None:
     shop = t + " market"
     complete_activity(w, "Ada", "divert", "", "", 1)
     vote(w, "Alys", "accounts")
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert w.civic.suspicion["Alys"]["Ada"]
     accounts.consume(w, shop, "grain", w.economy.stock[shop]["grain"])
     before = w.treasury[t]
@@ -161,7 +161,7 @@ def test_accounts_and_authorized_spending_are_distinct() -> None:
     withheld = w.model_copy(deep=True)
     withheld.player = "Ada"
     for z in (w, withheld):
-        politics.hearing(z, z.civic.orders[0], submit=clock.begin)
+        politics.hearing(z, z.civic.hearings[0], submit=clock.begin)
         assert (z.treasury[t] < before) == (z is w)
         assert z.economy.cash[shop] == other
         assert not z.economy.freight
@@ -506,12 +506,12 @@ def test_past_sponsor_or_current_delegate_cannot_confer_office_by_proxy() -> Non
     # Friendship with the sponsor does not accept a post for a reluctant nominee.
     bond(w.people["Cato"], "Alys").trust = 90
     w.people["Cato"].traits.update(ambition=0, diligence=0)
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert w.economy.markets[t].delegate == "Mira"
     vote(w, "Alys", "delegate", "Cato")
     complete_activity(w, "Mira", "resign", "delegate", "", 1)
     chosen = w.economy.markets[t].delegate
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert w.economy.markets[t].delegate == chosen
     assert "changed hands" in w.events[-1].text
 
@@ -527,7 +527,7 @@ def test_direct_request_for_grain_requires_consent_and_affordable_route() -> Non
     for z in (w, blocked, held):
         politics.petition(z, "Alys", "supply", "Mira")
         assert bool(z.civic.service.get("grain " + town)) == (z is w)
-        assert not z.civic.orders
+        assert not z.civic.hearings
         assert z.events[0].audience == ["Alys", "Mira"]
         z.check()
     assert blocked.counters["supply refusal"]
@@ -619,7 +619,7 @@ def test_office_claim_and_objection_require_current_authority() -> None:
         politics.petition(w, "Alys", "water", "")
     politics.petition(w, "Ruan", "road", "")
     w.player = "Mira"
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert "authorized" in w.events[-1].text
     assert not w.civic.construction[w.towns[0]]
 
@@ -637,7 +637,7 @@ def test_empty_mandate_does_not_spend_or_infer_a_player_vote() -> None:
     assert w.economy.cash[t + " market"] == cash
     vote(w, "Alys", "delegate", "Cato")
     complete_activity(w, "Cato", "support", "", "Alys", 1)
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert freight.authorized(w, t) == "Cato" and not freight.active(w, t)
     w.check()
 
@@ -708,7 +708,7 @@ def test_cash_failure_reopens_food_request_and_expires_at_next_levy() -> None:
     vote(w, p.name, "relief")
     assert "petition for relief" not in plans.relief_options(w, p.name)
     w.at = 2 * DAY
-    politics.hearing(w, w.civic.orders[0], submit=clock.begin)
+    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     heard = w.serial
     assert politics.unfunded_relief(w, p.name) == heard
     assert "petition for relief" not in plans.relief_options(w, p.name)

@@ -304,10 +304,6 @@ def terms(w: World, t: Task, *, starting: bool = False) -> None:
     if verb == "repay":
         if not 0 < units <= p.debts.get(target, 0):
             raise Invalid("Payment exceeds the outstanding debt")
-        link = w.economy.loan_source.get(n, {}).get(target, 0)
-        if not starting and t.agreement != link:
-            raise Invalid("The original loan is no longer outstanding.")
-        t.agreement = link
         holds[n] = {"coins": units}
     elif verb == "teach":
         raise Invalid("Arrange a shared hour of instruction first.")

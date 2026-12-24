@@ -43,7 +43,7 @@ def test_site_and_interval_survive_orders_and_replay(
         task = early.tasks[n]
         assert task.verb == method and task.origin == site and task.due == deadline
         assert early.people[n].home == "Salt steps" and not early.people[n].away
-        assert not early.civic.orders
+        assert not early.civic.hearings
         assert task.holds.get(n, {}).get("coins", 0) == (4 if method == "migrate" else 0)
         assert early.people[n].coins + task.holds.get(n, {}).get("coins", 0) == w.people[n].coins
         assert (
@@ -73,7 +73,7 @@ def test_site_and_interval_survive_orders_and_replay(
     elif method == "sell":
         assert p.inventory["food"] == w.people[n].inventory["food"] - 1 and p.coins > w.people[n].coins
     else:
-        assert state.civic.orders[0].person == n and state.civic.orders[0].subject == "water"
+        assert state.civic.hearings[0].person == n and state.civic.hearings[0].subject == "water"
     state.check()
 
 

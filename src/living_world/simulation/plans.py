@@ -118,7 +118,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
                 and politics.fresh_evidence(w, n, k)
                 and not any(
                     o.subject == "complaint" and o.respondent == k and n in o.support + o.opposition
-                    for o in w.civic.orders
+                    for o in w.civic.hearings
                 )
                 and w.civic.leaders[p.town]
             ):
@@ -135,7 +135,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
         if n != survey.prior and not p.estate_source:
             continue
         if key in p.readings:
-            if not any(o.person == n for o in w.civic.orders):
+            if not any(o.person == n for o in w.civic.hearings):
                 res["file a claim on " + key] = 70
         else:
             res["inspect the survey of " + key] = 70
@@ -502,7 +502,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
     if pressure:
         empty = not e.stock[t + " market"]["food"]
         if not empty and c.leaders[t] and not politics.unfunded_relief(w, n):
-            if not any(o.person == n and o.subject == "relief" for o in c.orders):
+            if not any(o.person == n and o.subject == "relief" for o in c.hearings):
                 options["petition for relief"] = 40 + p.hunger * 5
         if empty or not c.leaders[t]:
             if (
