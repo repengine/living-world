@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from ..domain import Record, content_digest
+from ..domain import DAY, Record, content_digest
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
@@ -321,6 +321,39 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
     return notes[:6]
 
 
+WORK = frozenset({"work", "job", "occupation", "profession", "livelihood"})
+
+
+def work_story(p: Person, speaker: str) -> str:
+    """A title can stay the same while the work itself changes."""
+    article = "an" if p.work[:1].lower() in "aeiou" else "a"
+    line = f"I’m {article} {p.work}."
+    meeting = next((m for m in p.episodes.get(speaker, ()) if m.shared), None)
+    known = p.bonds.get(speaker)
+    if not meeting or not known or known.trust <= known.resentment:
+        return line
+    since = meeting.event
+    mastery = p.development.active("mastery")
+    relevant = max(
+        (skill for skill, work in p.practice.items() if work.first > since),
+        key=lambda s: (
+            bool(mastery and mastery.subject == s),
+            p.practice[s].count,
+            p.practice[s].latest,
+        ),
+        default="",
+    )
+    if not relevant:
+        return line
+    example = p.practice[relevant].current.last
+    more = f" I've also tried my hand at {relevant} work in {example.place}."
+    if mastery and mastery.subject == relevant:
+        more += " I'd like to get better at it."
+    if any(s.casefold() in more.casefold() for s in p.protected):
+        return line
+    return line + more
+
+
 def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
     """Bind documentary replies to visible evidence. Leave opinions open to free speech."""
     if not can_address(w, speaker, n):
@@ -351,11 +384,8 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
                 lines.append(f"I remember this {when}. {detail}")
                 if len(lines) == 3:
                     break
-    elif topic.intersection({"job", "occupation", "profession"}) or (
-        "work" in topic and "what" in topic and "do" in topic and "you" in topic
-    ):
-        article = "an" if p.work[:1].lower() in "aeiou" else "a"
-        lines.append(f"I’m {article} {p.work}.")
+    elif topic.intersection(WORK):
+        lines.append(work_story(p, speaker))
         if p.mentorship:
             lines.append(f"I’ve studied {p.mentorship.skill} with {p.mentorship.teacher}.")
     else:
@@ -370,10 +400,12 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
 def reminisce(w: World, n: str, other: str, words: str) -> Recollection | None:
     p = w.people[n]
     topic = set(re.findall(r"[a-z]+", words.casefold()))
-    gap = w.day - p.contacts.get(other, w.day)
+    meetings = (m.at // DAY for m in p.episodes.get(other, ()) if m.shared and m.at < w.at)
+    recent = max(p.contacts.get(other, -1), max(meetings, default=-1))
+    gap = w.day - recent if recent >= 0 else 0
     if gap < 7 and not topic.intersection({"remember", "before", "past", "met"}):
         return None
-    if shared_record(w, n, other, topic):
+    if topic.intersection(WORK) or shared_record(w, n, other, topic):
         return None
     account = shared_memory(p, w.at, other, words)
     if not account or any(s.casefold() in account.account().casefold() for s in p.protected):
@@ -451,11 +483,12 @@ def speech(
         ):
             line = "I would rather keep that to myself."
     else:
+        topic = set(re.findall(r"[a-z]+", words.casefold()))
         line = memory or (
-            f"I work as a {p.work}. What do you need?"
-            if "work" in words.lower()
-            else "What brings you here?"
+            work_story(p, speaker) if topic.intersection(WORK) else "What brings you here?"
         )
+        if any(s.casefold() in line.casefold() for s in p.protected):
+            line = "I would rather keep that to myself."
     w.replies[n] = f"{speaker} said {words[:200]!r}. I said {line!r}."
     return line
 
