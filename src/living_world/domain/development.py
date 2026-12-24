@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from . import Invalid, Record
+from .attainment import credit
 from .claims import HELP
 from .deliberation import Comparison, Discovery
 from .expectations import Assessment
@@ -137,7 +138,6 @@ class Development(Record):
                 or a.attempt_sources != sorted(set(a.attempt_sources))
                 or any(not a.origin < src <= serial for src in a.attempt_sources)
                 or (a.attempt_sources and a.interest not in {"mastery", "companionship"})
-                or (a.receipts[-1] if a.receipts else 0) != a.latest
                 or a.receipts != sorted(set(a.receipts))
                 or (a.receipts and a.receipts[0] <= a.origin)
             ):
@@ -273,56 +273,8 @@ def progress(
     a = p.development.aims.get(interest)
     if n == w.player or not a or subject != a.subject or event <= max(a.origin, a.latest):
         return
-    if not (e := w.current_event(event)) or e.at != w.at:
-        raise Invalid("Use a current performance record.")
-    if n not in e.audience:
-        raise Invalid("No evidence of personal performance.")
-    if interest == "mastery" and (
-        e.kind != "learned"
-        or e.actor != n
-        or e.skill != subject
-        or e.changes.get("proficiency") != amount
-        or p.skills[subject] != amount
-    ):
-        raise Invalid("Mastery needs a new skill level.")
-    if interest == "solvency" and (
-        e.kind != "repayment"
-        or e.actor != n
-        or e.counterparty != subject
-        or not {n, subject}.issubset(e.met)
-        or e.changes.get("debt") != -amount
-    ):
-        raise Invalid("Only repayment reduces a personal debt.")
-    if interest == "independence" and (
-        e.kind != "work"
-        or e.actor != n
-        or e.beneficiary != n
-        or e.skill != subject
-        or amount != 1
-        or e.changes.get("hours", 0) >= 0
-        or not p.practice.get(subject)
-        or p.practice[subject].latest != event
-    ):
-        raise Invalid("Independent work needs a completed shift.")
-    if interest == "savings" and (
-        e.kind not in {"wage", "service", "paid arrears", "sale", "public payment"}
-        or e.actor != n
-        or e.changes.get("coins", 0) <= 0
-        or amount != p.coins
-    ):
-        raise Invalid("Savings require received income.")
-    if interest == "companionship":
-        letter = p.received(subject, event)
-        if letter and letter.answers and letter.answers not in a.attempt_sources:
-            return
-        exchange = letter and letter.answers and letter.answers in e.causes
-        meeting = e.kind in {"visit", "gather"} and {n, subject}.issubset(e.met)
-        if amount != 1 or not (exchange or meeting):
-            raise Invalid("The aim needs shared attendance or a reply to my letter.")
-    a.latest = event
-    a.receipts = [*a.receipts, event][-16:]
-    a.obstacle = ""
-    a.progress = amount if interest in {"savings", "mastery"} else a.progress + amount
+    if not credit(w, n, a, event, amount):
+        return
     if a.progress >= a.target and (interest != "solvency" or subject not in p.debts):
         end(w, p, a, detail, proof=event)
 

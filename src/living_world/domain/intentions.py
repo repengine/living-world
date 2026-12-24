@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from . import DAY, Invalid, Record
+from .attainment import Performance
 
 if TYPE_CHECKING:
     from .state import World
@@ -35,9 +36,7 @@ class Ambition(Record):
     attempt_sources: list[int] = []
     baseline: int = 0
     review_event: int = 0
-    progress: int = 0
-    latest: int = 0
-    receipts: list[int] = []
+    performance: list[Performance] = []
     obstacle: str = ""
     reconsidered: int = 0
     stage: Stage = "active"
@@ -45,6 +44,18 @@ class Ambition(Record):
     proof: int = 0
     end: int = 0
     end_day: int = 0
+
+    @property
+    def progress(self) -> int:
+        return self.performance[-1].total(self) if self.performance else 0
+
+    @property
+    def receipts(self) -> list[int]:
+        return [s.event for s in self.performance]
+
+    @property
+    def latest(self) -> int:
+        return self.performance[-1].event if self.performance else 0
 
     @property
     def attempts(self) -> int:
@@ -75,6 +86,19 @@ class Ambition(Record):
             or len(self.transitions) > 13
         ):
             raise Invalid("The current intention must follow from its history.")
+        if (
+            len(self.performance) > 16
+            or len(self.performance) < 16
+            and self.performance
+            and self.performance[0].prior
+        ):
+            raise Invalid("Unexplained earlier progress.")
+        earlier = 0
+        for i, receipt in enumerate(self.performance):
+            receipt.verify(w, n, self)
+            if i and (receipt.prior != earlier or receipt.at < self.performance[i - 1].at):
+                raise Invalid("Progress must follow the previous performance.")
+            earlier = receipt.total(self)
         prior = 0
         day = 0
         for step in self.transitions:
