@@ -4,10 +4,11 @@ import pytest
 from operations import complete_activity
 
 from living_world.domain import accounts
-from living_world.domain.state import DAY, H, Invalid, Task, World
+from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, freight, kin, offices, politics
+from living_world.simulation import activities, appeals, clock, freight, kin, offices, play, politics
+from living_world.simulation.decisions import disabled
 
 
 def request_round(w: World) -> None:
@@ -193,7 +194,10 @@ def test_direct_help_requires_capacity_at_delivery() -> None:
         assert donor.coins == coins - int(z is not jailed)
         clock.advance(z, 18 * H)
         assert donor.labor == hours and z.people["Alys"].coins - before == int(z is not jailed)
-        assert z.events[-1].kind == ("unmet" if z is jailed else "resolved")
+        result = next(e for e in z.events if e.number == z.people["Alys"].last_appeal)
+        assert result.kind == ("unmet" if z is jailed else "resolved")
+        assert result.actor == "Alys" and result.at == (18 * H if z is jailed else 17 * H + 60)
+        assert "Alys" not in z.appeals
 
 
 def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
@@ -208,11 +212,23 @@ def test_explanation_revision_and_failure_are_not_interchangeable() -> None:
     assert w.appeals["Alys"].revised
     blocked = w.model_copy(deep=True)
     accounts.transfer(w, "Greyhaven market", "Ruan", "food", 2)
+    assert w.tasks["Alys"].verb == "rest"
+    with pytest.raises(Invalid, match="unavailable"):
+        clock.begin(w, Task(actor="Ruan", verb="answer", target="Alys", item="food", units=2))
+    assert w.people["Ruan"].inventory["food"] == 2
+    clock.advance(w, DAY)
+    assert w.at == DAY and "Alys" not in w.tasks
     complete_activity(w, "Ruan", "answer", "food", "Alys", 2)
     clock.advance(broken, 18 * H)
-    # Deliberately miss the extension, without running an intervening new day.
-    blocked.at = blocked.appeals["Alys"].due
-    appeals.settle(blocked, blocked.appeals["Alys"], submit=clock.begin)
+    # Follow the actual extension through the shortage warning and its deadline.
+    deadline = blocked.appeals["Alys"].due
+    clock.advance(blocked, deadline)
+    assert blocked.stopping and blocked.at == DAY
+    while blocked.at < deadline:
+        before = blocked.at
+        play.step(blocked, Command(kind="wait", until=deadline), disabled)
+        assert blocked.at > before
+    assert blocked.at == deadline and "Alys" not in blocked.appeals
     assert (
         w.people["Alys"].bonds["Ruan"].trust
         > blocked.people["Alys"].bonds["Ruan"].trust
@@ -232,8 +248,13 @@ def test_unmet_request_reconsiders_new_danger_and_records_refusal() -> None:
     complete_activity(w, "Ruan", "refuse", "", p.name, 1)
     refusal = w.serial
     clock.advance(w, 18 * H)
-    assert refusal in w.events[-1].causes
-    failure = w.serial
+    failure = p.last_appeal
+    unresolved = next(e for e in w.events if e.number == failure)
+    assert unresolved.kind == "unmet" and unresolved.actor == p.name and refusal in unresolved.causes
+    # Interrupt rest to test a renewed request and a different responder.
+    for actor in [p.name, "Mira"]:
+        assert w.tasks[actor].verb == "rest"
+        activities.stop(w, actor)
     p.thirst = 2
     request_round(w)
     assert w.appeals[p.name].item == "water" and failure in w.events[-1].causes
@@ -554,9 +575,17 @@ def test_private_offers_recheck_cost_and_refusals_are_witnessed() -> None:
     clock.advance(w, 18 * H)
     case = w.appeals["Ruan"]
     assert case.revised and case.blocked["Mira"]
+    # Receiving five portions before dinner can leave only two by the
+    # next collection. The same supply just before dispatch leaves a surplus.
+    early = w.model_copy(deep=True)
+    accounts.transfer(early, "Greyhaven market", "Mira", "food", 5)
+    clock.advance(early, case.due - H)
+    assert early.people["Mira"].inventory["food"] == 2
+    assert "Ruan" in early.appeals and not early.counters.get("resolved")
+    clock.advance(w, case.due - H - 1)
     accounts.transfer(w, "Greyhaven market", "Mira", "food", 5)
-    w.at = case.due - H
-    appeals.dispatch(w, case, submit=clock.begin)
+    clock.advance(w, case.due - H)
+    assert w.tasks["Mira"].verb == "answer" and w.tasks["Mira"].target == "Ruan"
     assert w.tasks["Mira"].due == w.at + 60 and not w.counters.get("resolved")
     clock.advance(w, case.due)
     assert w.counters["resolved"]

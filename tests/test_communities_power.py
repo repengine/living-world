@@ -426,9 +426,11 @@ def test_same_incident_cannot_reopen_after_verdict_but_new_evidence_can(backed: 
     politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
     assert first in w.events[-2].causes and w.civic.adjudicated[first] == w.serial
     assert ("Ada" in w.civic.imprisoned) == backed
-    # Let the sentence and both auditors’ morning appointments finish.
+    # Include the auditors' actual rest after the sentence expires.
     clock.advance(w, DAY + 3 * H)
     assert "Ada" not in w.civic.imprisoned
+    clock.advance(w, DAY + 4 * H)
+    assert not {"Ada", "Mira", "Jon"}.intersection(w.tasks)
     w = World.model_validate_json(w.model_dump_json())
     for name in ("Mira", "Jon"):
         act(w, name, "audit")
