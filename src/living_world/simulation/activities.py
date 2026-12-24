@@ -88,6 +88,7 @@ def resume(w: World, n: str) -> Task:
         f"{n} resumes {t.verb} {t.item}.".replace(" .", "."),
         until=t.due,
         causes=[t.cause, t.interrupted],
+        engagement=t.engagement(),
     )
     attendance.join(w, t)
     return t

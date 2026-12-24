@@ -90,6 +90,7 @@ def travel(
             f"{traveler} leaves for {town}. The road will take {hours} hours.",
             until=t.due,
             causes=[cause, decision, journey],
+            engagement=t.engagement(),
         )
         provision.depart(w, traveler)
         w.travel[traveler] = t
@@ -356,6 +357,9 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         return
     if t.verb == "move":
         directions.learn(w, n)
+    # A nested activity can be the answer to this very request. An older
+    # agreement may also be a cause, but cannot own every later session.
+    t.trigger = w.cause
     t.started = w.at
     t.due = w.at + seconds
     if t.verb in timing.POSTURES:
@@ -372,6 +376,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         ).replace(" .", "."),
         until=t.due,
         causes=[t.cause, t.decision, t.agreement, t.collected],
+        engagement=t.engagement(),
         audience=[n, *t.participants],
     )
     if not seconds:

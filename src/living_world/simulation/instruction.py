@@ -180,7 +180,7 @@ def consider(w: World, n: str, ask: Ask = disabled, *, submit: Submit) -> None:
     if choice == pause:
         return
     k, skill = choices[choice]
-    submit(w, Task(actor=n, verb="study", target=k, item=skill, cause=src), ask=ask)
+    submit(w, Task(actor=n, verb="study", target=k, item=skill, decision=src), ask=ask)
 
 
 def request_lesson(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:

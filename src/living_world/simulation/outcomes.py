@@ -4,6 +4,7 @@ from typing import Literal
 
 from ..domain.state import Journey, JourneyResult, Resolution, Task, World
 from . import housing
+from .timing import DECLARATIONS
 
 
 def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool = False) -> None:
@@ -12,8 +13,8 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
         w.emit(t.actor, "finished", f"{t.actor} completed {t.verb}.", audience=[])
     history = w.events[first:]
     resolution = Resolution(
-        operation=t.verb,
-        decision=t.decision,
+        **t.engagement().model_dump(),
+        declaration=t.verb in DECLARATIONS,
         attempt=t.cause,
         journey=t.journey or (t.agreement if t.verb == "travel" else 0),
         participants=[t.actor, *t.participants],

@@ -20,7 +20,7 @@ from .calendar import timestamp as timestamp
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
-from .participation import Attendance, Basis, Delivery
+from .participation import Attendance, Basis, Delivery, Role
 from .resources import Batch, Consignment, Economy, Parcel, Quote, Settlement, WaterClaim
 from .ties import Identity, Society
 from .ways import Directions, Move, Party, Permission, Way
@@ -50,14 +50,22 @@ class Movement(Record):
     payer: str = ""
 
 
-class Resolution(Record):
-    """Clock and physical receipts. A completed attempt may have an adverse outcome."""
+class Engagement(Record):
+    """An accepted start. Presence here never establishes completion."""
 
     operation: str
     decision: int
+    trigger: int = Field(default=0, ge=0)
+    roles: dict[str, Role] = {}
+
+
+class Resolution(Engagement):
+    """Clock and physical receipts. A completed attempt may have an adverse outcome."""
+
     attempt: int
     elapsed: int
     participants: list[str]
+    declaration: bool = False
     attended: dict[str, int] = {}
     results: list[int]
     completed: bool
@@ -100,6 +108,7 @@ class Event(Record):
     urgent: bool = False
     until: int = 0
     movement: Movement | None = None
+    engagement: Engagement | None = None
     resolution: Resolution | None = None
     settlements: list[Settlement] = []
     journey_intent: JourneyIntent | None = None
@@ -347,6 +356,7 @@ class Task(Record):
     town: str = ""
     agreement: int = 0
     anchored: bool = False
+    trigger: int = Field(default=0, ge=0)
     elapsed: int = 0
     charged: int = 0
     batch: Batch | None = None
@@ -377,6 +387,14 @@ class Task(Record):
             or self.obstacle
         ):
             raise Invalid("Only the clock can complete an activity after it falls due.")
+
+    def engagement(self) -> Engagement:
+        return Engagement(
+            operation=self.verb,
+            trigger=self.trigger,
+            decision=self.decision,
+            roles={k: self.roles[k].role for k in self.participants},
+        )
 
     def involve(self, n: str, *, working: bool = True) -> None:
         if n in self.roles or n == self.actor:
@@ -548,7 +566,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 51
+    version: int = 52
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -675,6 +693,7 @@ class World(Record):
         until: int = 0,
         check: Check | None = None,
         movement: Movement | None = None,
+        engagement: Engagement | None = None,
         journey_intent: JourneyIntent | None = None,
         settlements: list[Settlement] | None = None,
         choice: str = "",
@@ -707,6 +726,7 @@ class World(Record):
             changes=changes or {},
             check=check,
             movement=movement,
+            engagement=engagement,
             journey_intent=journey_intent,
             settlements=settlements or [],
             choice=choice,

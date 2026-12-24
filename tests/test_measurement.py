@@ -182,16 +182,31 @@ def test_effects_classified(tmp_path: Path) -> None:
     a.run("base", Command(kind="advance", until=5 * DAY))
     sample = panel(a, "base", 200)
     assert sample and all(r["choice"] and r["performance"] for r in sample)
-    supply = next(r for r in sample if r["deliveries"] and r["performance"] == "completed")
-    activity = supply["activities"]
+    supply = next(r for r in sample if r["deliveries"] and r["performance"] == "declared")
+    assert not supply["activities"] and not supply["participated"]
+    declarations = supply["declarations"]
+    assert isinstance(declarations, list)
+    [signed] = declarations
     assert (
-        isinstance(activity, list)
-        and activity[0]["operation"] == "reserve"
-        and activity[0]["elapsed"] == 0
+        signed["operation"] == "reserve"
+        and signed["declaration"]
+        and signed["completed"]
+        and signed["participants"] == [supply["actor"]]
+        and signed["elapsed"] == 0
+        and signed["results"]
     )
+    assert not set(signed["results"]).intersection(ids(supply["deliveries"]))
     dispatches = supply["other_activities"]
-    assert isinstance(dispatches, list) and any(
-        r["operation"] == "dispatch" and r["elapsed"] >= H for r in dispatches
+    # Here the same official also does the later work. The permission
+    # did not perform any of those trips or pay for them in advance.
+    assert isinstance(dispatches, list) and dispatches
+    assert all(
+        r["operation"] == "dispatch"
+        and r["participants"] == [supply["actor"]]
+        and r["attempt"] > signed["attempt"]
+        and r["elapsed"] >= H
+        and r["completed"]
+        for r in dispatches
     )
     assert not set(ids(supply["results"])) & set(ids(supply["deliveries"]))
     choice = Event(

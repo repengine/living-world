@@ -38,10 +38,13 @@ class Progress:
 
     def __init__(self, choice: Event, row: list[Event]) -> None:
         self.journeys: dict[int, dict[str, object]] = {}
+        self.pending: set[int] = set()
+        self.declarations: list[Resolution] = []
         self.activities: list[Resolution] = []
         self.participated: list[Resolution] = []
         self.other: list[Resolution] = []
         open_trips: set[int] = set()
+        initiated = {choice.number}
         for e in row:
             plan = e.journey_intent
             if plan and choice.number in plan.decisions and e.actor == choice.actor:
@@ -55,8 +58,14 @@ class Progress:
             if (end := e.journey_result) and end.journey in open_trips:
                 self.journeys[end.journey].update(end.model_dump())
                 open_trips.remove(end.journey)
+            if start := e.engagement:
+                if (e.actor == choice.actor and start.decision == choice.number) or (
+                    start.trigger in initiated and choice.actor in start.roles
+                ):
+                    self.pending.add(e.number)
             if not (r := e.resolution):
                 continue
+            self.pending.discard(r.attempt)
             if r.journey and r.journey in self.journeys and r.journey not in open_trips:
                 # A walk after the required purpose ended cannot change its outcome.
                 continue
@@ -65,8 +74,12 @@ class Progress:
                 and r.participants[0] == choice.actor
                 and (r.decision == choice.number or r.journey in open_trips)
             ):
-                self.activities.append(r)
-            elif choice.actor in r.participants[1:]:
+                initiated.add(r.attempt)
+                if r.declaration:
+                    self.declarations.append(r)
+                else:
+                    self.activities.append(r)
+            elif r.trigger in initiated and choice.actor in r.attended:
                 self.participated.append(r)
             else:
                 self.other.append(r)
@@ -102,6 +115,8 @@ def _individual(choice: Event, row: list[Event], progress: Progress) -> str:
     attempts = {
         e.number for e in same if e.kind in {"attempt", "resumed"} and choice.number in e.causes
     }
+    if progress.pending:
+        return "pending"
     if owned:
         if owned[-1].interrupted:
             return "interrupted"
@@ -122,6 +137,17 @@ def _individual(choice: Event, row: list[Event], progress: Progress) -> str:
         if shared[-1].interrupted:
             return "interrupted"
         return "participated" if shared[-1].completed else "blocked"
+    if progress.declarations:
+        if not progress.declarations[-1].completed:
+            return "blocked"
+        requests = {d.attempt for d in progress.declarations}
+        for e in row:
+            if requests.intersection(e.causes):
+                if e.kind == "declined":
+                    return "declined"
+                if e.kind == "instruction unavailable":
+                    return "unavailable"
+        return "declared"
     if choice.choice in {
         "keep a reserve",
         "keep my present routine",
@@ -176,9 +202,11 @@ class Trace:
                 self.effects[key].append(e)
             return
         sources = set(e.causes)
+        if start := e.engagement:
+            sources.update([start.decision, start.trigger])
         sources.update(item.performance for item in e.settlements)
         if r := e.resolution:
-            sources.update([r.decision, r.attempt])
+            sources.update([r.decision, r.attempt, r.trigger])
         roots: set[int] = set()
         if e.resolution and e.resolution.journey:
             roots.update(self.trips.get(e.resolution.journey, ()))
@@ -228,6 +256,8 @@ def facts(choice: Event, row: list[Event]) -> dict[str, object]:
         "performance": progress.status(choice, row),
         "journeys": list(progress.journeys.values()),
         "settlements": settlements,
+        "pending": sorted(progress.pending),
+        "declarations": [r.model_dump() for r in progress.declarations],
         "activities": [r.model_dump() for r in owned],
         "participated": [r.model_dump() for r in participated],
         "results": [e.number for e in direct],
