@@ -3571,3 +3571,23 @@ journeys. These checks cover decisions, material effects, player commands
 and replay. The stub captures the evidence supplied to a model. No local
 inference or human play was assessed. Keep the wider Phase 4 acceptance
 review open and preserve the later Phase 5 work.
+
+Tested the source and tests at e7457de in isolation. The documentation
+commit 2cb09a2 left that code unchanged. Governance, Ruff, strict mypy
+and TypeScript passed. The Python run under `make ci` passed 1,798 tests
+and failed one in 1,577.20 seconds. [The seasonal history](../../tests/test_development.py)
+expected Giles's settled period to start on day 7. The last period
+started on day 195. The isolated test reproduced that result on both
+d45b8bc and e7457de. Leave the separate personal history question open.
+Coverage was 95.78% overall and 95.58% for the consolidated runtime,
+measured separately from the same run after the failed assertion.
+
+Ran `make playtest` separately. The library restored both histories
+after restart and the offline visitor and resident controls replayed
+through revisions 161 and 151. Six additional disposable Playwright
+histories exercised the two fixes at 390 and 1,280 pixels. Both
+refusals displayed the lost share and held revision 5. Both completed
+meals reached revision 6. Mira's two player branches showed matching
+market information and no known delivery during loading. All six
+replayed without model calls. The active checkout also passed
+`make check-agents`, `make lint`, `make typecheck` and `make compliance`.
