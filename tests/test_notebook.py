@@ -3,11 +3,11 @@
 from pathlib import Path
 
 import pytest
-from operations import complete_activity
+from operations import complete_activity, through
 
 from living_world.application.journal import Ledger
 from living_world.domain import DAY, Invalid
-from living_world.domain.state import Command, Task, World
+from living_world.domain.state import Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, notebook, play
 
@@ -62,3 +62,47 @@ def test_copying_again_after_an_interruption_requires_the_original_memory() -> N
         activities.resume(later, "Alys")
     assert not later.people["Alys"].record
     w.check()
+
+
+@pytest.mark.parametrize(
+    ("actor", "reader", "message", "subject"),
+    [
+        ("Alys", "Ruan", "give 1 food Ruan", "aid"),
+        ("Nell", "Bess", "pledge 2 coins Bess", "agreement"),
+    ],
+)
+@pytest.mark.parametrize("confident", [False, True])
+def test_a_resident_can_prefer_memory_or_choose_to_keep_a_record(
+    tmp_path: Path,
+    actor: str,
+    reader: str,
+    message: str,
+    subject: str,
+    confident: bool,
+) -> None:
+    w = opening()
+    if confident:
+        w.people[reader].development.faculties.memory = 100
+    db = Ledger(tmp_path)
+    db.start("base", w)
+    db.enter("base", "visit", actor=actor)
+    db.run("visit", Command(kind="action", text=message))
+    _, started = through(db, "visit", 14 * H)
+    person = started.people[reader]
+    [memory] = [m for m in person.episodes[actor] if m.kind == subject]
+    [choice] = [e for e in started.events if e.kind == "notebook decision" and e.actor == reader]
+    assert memory.event in choice.causes and not choice.audience and not person.record
+    assert choice.choice == ("rely on memory" if confident else "make an entry")
+    assert (reader in started.tasks) != confident
+    rev, end = through(Ledger(tmp_path), "visit", 14 * H + 60)
+    entries = end.people[reader].record
+    if confident:
+        assert not entries
+    else:
+        assert started.tasks[reader].agreement == memory.event
+        [written] = [e for e in end.events if e.kind == "written" and e.actor == reader]
+        assert written.resolution and written.resolution.decision == choice.number
+        assert entries[written.number].copy_of == memory and written.audience == [reader]
+        assert memory.event in written.causes and written.text not in end.trail
+    assert not end.people[actor].record
+    assert Ledger(tmp_path).replay("visit") == rev

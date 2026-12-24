@@ -2,7 +2,11 @@
 
 from ..domain import DAY, Invalid
 from ..domain.experience import History, Note
+from ..domain.presence import can_work
 from ..domain.state import Person, Task, World
+from . import attendance, timing
+from .decisions import Ask, weigh
+from .proposals import Submit
 
 
 def _recent(p: Person, at: int) -> list[History]:
@@ -49,3 +53,49 @@ def write(w: World, t: Task) -> None:
     record[written] = note
     if len(record) > 40:
         del record[min(record)]
+
+
+def _occasion(p: Person, at: int) -> History | None:
+    """Weigh events that had personal meaning or established an obligation."""
+    dated = {note.copy_of.event for note in p.record.values() if note.copy_of}
+    active = {prior.event for prior in p.development.feeling(at // DAY)}
+    return max(
+        (
+            m
+            for m in p.memories
+            if m.shared
+            and m.event not in dated
+            and 0 <= at - m.at <= DAY
+            and (m.event in active or m.weight > 1)
+        ),
+        key=lambda m: (m.weight, m.event in active, m.event),
+        default=None,
+    )
+
+
+def consider(w: World, ask: Ask, *, submit: Submit) -> None:
+    """A shared encounter can compete for spare time after correspondence."""
+    for n in w.living():
+        p = w.people[n]
+        if n == w.player or n in w.journeys or n in w.suspended or not can_work(w, n):
+            continue
+        if not (m := _occasion(p, w.at)):
+            continue
+        minutes = timing.MINUTES["record"]
+        finish = w.at + 60 * minutes
+        if finish > m.at + DAY or attendance.free_until(w, n, finish) < finish:
+            continue
+        choice, decision = weigh(
+            w,
+            n,
+            f"I could spend {minutes} minute recording the {m.kind} involving {m.other} while it is fresh.",
+            {
+                "rely on memory": p.development.faculties.memory + 10 * (p.hunger + p.thirst),
+                "make an entry": p.traits.get("diligence", 50) + m.weight,
+            },
+            ask,
+            kind="notebook decision",
+            causes=(m.event,),
+        )
+        if choice == "make an entry":
+            submit(w, Task(actor=n, verb="record", agreement=m.event, proof=m.other, decision=decision))

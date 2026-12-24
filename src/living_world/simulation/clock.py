@@ -859,6 +859,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 attribution.review(w)
                 disclosures.discuss(w, ask, submit=begin)
             recovery.consider(w, submit=begin)
+            if at % DAY == 14 * H:
+                journal.consider(w, ask, submit=begin)
         if w.player and not w.people[w.player].alive:
             break
         _situation(w)
