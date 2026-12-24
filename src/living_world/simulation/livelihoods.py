@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
-from ..domain.accounts import consume, transfer
+from ..domain.accounts import consume, increase, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Field, Hiring
 from ..domain.state import H, Task, World
@@ -104,8 +104,11 @@ def offer(w: World, b: Batch) -> bool:
     """A quote carries the actual payer and signer until this shift ends."""
     from .staffing import authorized
 
+    paused = w.suspended.get(b.worker)
     if (
         not authorized(w, b.worker, b.skill)
+        or not at_service(w, b.worker, "market")
+        or (paused and paused.verb == "work" and paused.batch and paused.batch.payer)
         or w.economy.days_worked.get(b.worker) == w.day
         or b.account != b.town + " market"
     ):
@@ -147,6 +150,113 @@ def accept(w: World, b: Batch) -> None:
     ):
         raise Invalid("The payroll authorization has changed.")
     h.committed += b.wage
+
+
+def contribution(w: World, n: str, batch: Batch) -> bool:
+    """Permission for voluntary processing of market stores, never a second wage."""
+    return bool(
+        batch.account == batch.town + " market"
+        and batch.worker == n
+        and batch.outputs
+        and not batch.payer
+        and at_service(w, n, "market")
+        and authority(w, batch.town)
+    )
+
+
+def quote_shift(w: World, t: Task) -> Batch | None:
+    """A proposed method or quote cannot specify the yield, time or price."""
+    from .economy import work_account
+
+    n = t.actor
+    p = w.people[n]
+    shop = p.town + " market"
+    proposed = t.batch
+    t.item = t.item or production.intention(p)
+    if t.units != 1:
+        raise Invalid("Choose one shift at a time.")
+    if t.work_for:
+        account = n if t.work_for == "private" else shop
+    elif proposed:
+        account = proposed.account
+    else:
+        account = work_account(w, n, t.item)
+    if account not in (shop, n):
+        raise Invalid("This work needs an agreement with the beneficiary.")
+    b = production.plan(w, n, t.item, account, t.target)
+    if not b:
+        t.obstacle = "Not enough time, materials or access for this work."
+        return None
+    if account == shop:
+        if t.work_for == "voluntary":
+            if not contribution(w, n, b):
+                raise Invalid("The market has not authorized this contribution.")
+            grant = authority(w, p.town)
+            assert grant
+            t.proof = grant.author
+            t.agreement = grant.signed
+        else:
+            bare = b.model_copy()
+            if not offer(w, b):
+                t.obstacle = "No authorized paid shift is available."
+                return None
+            if proposed and not proposed.payer and proposed == bare:
+                proposed = None
+            if b.privilege:
+                t.locks.append(f"share {b.privilege} {b.period}")
+    elif t.item in production.EMPLOYED:
+        raise Invalid("This work needs an employer.")
+    if proposed and proposed != b:
+        raise Invalid("The proposed work, output or compensation changed.")
+    return b
+
+
+def recheck(w: World, t: Task) -> None:
+    from .staffing import authorized
+
+    b = t.batch
+    if not b or not authorized(w, t.actor, t.item):
+        raise Invalid("This post is no longer held.")
+    if b.account == t.actor:
+        return
+    if not at_service(w, t.actor, "market"):
+        raise Invalid("The place of work has changed.")
+    if b.payer:
+        if w.economy.days_worked.get(t.actor) == w.day:
+            raise Invalid("The day's paid shift has been taken.")
+    else:
+        grant = authority(w, b.town)
+        if (
+            not contribution(w, t.actor, b)
+            or not grant
+            or grant.author != t.proof
+            or grant.signed != t.agreement
+        ):
+            raise Invalid("Permission for this contribution changed.")
+
+
+def perform_shift(w: World, t: Task) -> None:
+    """One delivery path identifies who receives the goods and who owes pay."""
+    b = t.batch
+    if not b:
+        raise Invalid("This shift has no agreed method.")
+    if b.payer:
+        hours = provision.output(w, t.actor, t.item, batch=b, charged=t.charged, routine=t.routine)
+    else:
+        hours = production.produce(
+            w, t.actor, t.item, b.account, batch=b, charged=t.charged, routine=t.routine
+        )
+        if hours and b.account != t.actor:
+            increase(w.economy.markets[b.town].fallback, "second shift", 1)
+            w.emit(
+                t.actor,
+                "contribution",
+                f"{t.actor} contributed {b.detail} to {b.account} without pay.",
+                causes=[w.people[t.actor].routine.outcome, t.agreement],
+                changes=b.outputs,
+            )
+    if not hours:
+        raise Invalid("The shift could not be completed.")
 
 
 @dataclass
@@ -446,6 +556,9 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
         if needed and needed > (view.water if skill in {"bake", "hearth"} else view.spring):
             shift = None
             continue
+        if private and skill in production.EMPLOYED:
+            shift = None
+            continue
         if not private and not offer(w, shift):
             shift = None
             continue
@@ -511,6 +624,7 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
                 and w.at % DAY == 17 * H
                 and view.stock["food"] < 3 * len(residents)
                 and e.extra_shift.get(n)
+                and at_service(w, n, "market")
                 and p.labor >= 2
                 and authority(w, town)
             ):
@@ -528,7 +642,15 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
                     )
                     begin(
                         w,
-                        Task(actor=n, verb="work", item=kind, batch=batch, routine=True, cause=source),
+                        Task(
+                            actor=n,
+                            verb="work",
+                            item=kind,
+                            work_for="voluntary",
+                            batch=batch,
+                            routine=True,
+                            decision=source,
+                        ),
                     )
             continue
         if p.age < 18 and production.trade(p.work) == "home":

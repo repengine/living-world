@@ -7,7 +7,7 @@ from ..domain.accounts import available, increase, set_aside
 from ..domain.presence import together
 from ..domain.resources import Batch
 from ..domain.state import H, Resolution, Task, World
-from . import economy, freight, production, provision, social
+from . import freight, production, provision, social
 
 
 def _claims(t: Task) -> dict[str, dict[str, int]]:
@@ -529,8 +529,6 @@ def _terms(w: World, t: Task) -> int:
         from .livelihoods import claim_land
 
         return claim_land(w, t)
-    skill = ""
-    field = ""
     if t.verb == "explain":
         from .appeals import explanation
 
@@ -580,62 +578,20 @@ def _terms(w: World, t: Task) -> int:
             t.obstacle = str(exc)
             return 60
         return t.batch.hours * H
-    if t.verb == "work" and n == w.player:
-        contract = next(
-            (c for c in w.economy.contracts if c.worker == n and c.task == t.item and c.due == w.day),
-            None,
-        )
-        if contract:
-            batch = production.plan(w, n, t.item, contract.employer)
-            if not batch:
-                raise Invalid("You do not have the time or supplies for that shift.")
-            t.target = batch.employer = batch.payer = contract.employer
-            t.verb = "employment"
-            batch.wage = contract.wage
-            t.agreement = batch.authority = contract.source
-            t.batch = batch
-
-    if t.verb == "employment":
-        exchange.appointment(w, t)
-        if not any(
-            c.source == t.agreement
-            and c.worker == n
-            and c.task == t.item
-            and c.employer == t.target
-            and c.town == t.town
-            and c.site == t.origin
-            and c.due == w.day
-            and t.batch
-            and t.batch.wage == c.wage
-            for c in w.economy.contracts
-        ):
-            raise Invalid("No current appointment for that shift.")
+    if t.verb == "employment" or (t.verb == "work" and not t.work_for and not t.batch):
+        if hired := exchange.hire_shift(w, t):
+            return hired.hours * H
     if t.verb == "prepare":
         from .meals import check
 
-        check(w, t)
-    if t.verb in {"employment", "prepare"} and t.batch:
+        check(w, t, starting=True)
+        assert t.batch
         return t.batch.hours * H
     if t.verb == "work":
-        skill = t.item or production.intention(p)
-        t.item = skill
-        field = t.target
-    if skill:
-        if t.batch is None:
-            t.batch = production.plan(w, n, skill, economy.work_account(w, n, skill), field)
-        if t.batch is None:
-            t.obstacle = "Not enough time, materials or access for this work."
-            return 60
-        if t.batch.account == p.town + " market":
-            from . import livelihoods
+        from .livelihoods import quote_shift
 
-            if not t.routine and not livelihoods.offer(w, t.batch):
-                t.batch = None
-                t.obstacle = "No authorized paid shift is available."
-                return 60
-            if t.batch.privilege:
-                t.locks.append(f"share {t.batch.privilege} {t.batch.period}")
-        return t.batch.hours * H
+        t.batch = quote_shift(w, t)
+        return t.batch.hours * H if t.batch else 60
     if t.verb not in MINUTES:
         raise Invalid("No physical method has been agreed for this action.")
     return MINUTES[t.verb] * 60
@@ -659,8 +615,10 @@ def validate(w: World, t: Task) -> None:
         from .correspondence import desk
 
         desk(w, t)
-    if t.verb == "work" and t.batch and not staffing.authorized(w, t.actor, t.item):
-        raise Invalid("This post is no longer held.")
+    if t.verb == "work":
+        from .livelihoods import recheck
+
+        recheck(w, t)
     if t.verb == "collect":
         from .custody import check
 

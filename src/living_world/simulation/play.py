@@ -892,6 +892,14 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     if mapped == "move" and item not in w.ways[p.town]:
         raise Invalid("Choose a known place.")
     task = Task(actor=n, verb=mapped, item=item, target=target, units=units)
+    if mapped == "work" and (mode := tail.partition(" ")[0]) in {"private", "paid", "voluntary"}:
+        if mode == "private":
+            task.work_for = "private"
+        elif mode == "paid":
+            task.work_for = "paid"
+        else:
+            task.work_for = "voluntary"
+        task.item = tail.partition(" ")[2].strip()
     if mapped in {"fulfill", "contribute"} and (bid := social.find(w, n, target)):
         task.agreement = bid.accepted
         if mapped == "fulfill" and count and not item:

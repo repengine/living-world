@@ -113,12 +113,19 @@ def prepare(w: World, n: str, who: str = "", *, cause: int = 0) -> bool:
     return True
 
 
-def check(w: World, t: Task) -> None:
+def check(w: World, t: Task, *, starting: bool = False) -> None:
     b = t.batch
     n = t.actor
     p = w.people[n]
     who = t.target
+    if who not in w.people:
+        raise Invalid("Choose a beneficiary.")
     q = w.people[who]
+    if starting:
+        actual = offer(w, n, who, t.units) if t.item == "packing" else production.plan(w, n, t.item, n)
+        if not actual or (t.item != "packing" and not actual.outputs.get("food")) or b != actual:
+            raise Invalid("The preparation or food yield changed.")
+        b = t.batch = actual
     if (
         not b
         or not production.can_work(w, n)

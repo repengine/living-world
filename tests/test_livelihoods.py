@@ -218,3 +218,96 @@ def test_no_hidden_supply_or_water_in_roasting() -> None:
     clock.advance(w, 2 * H)
     assert shop["food"] == before + 8 and not w.economy.water_used
     w.check()
+
+
+@pytest.mark.parametrize("mode", ["private", "paid", "voluntary"])
+def test_the_same_batch_can_be_made_for_different_accounts(tmp_path: Path, mode: str) -> None:
+    w = opening()
+    n = "Bess"
+    p = w.people[n]
+    accounts.endow(w, n, 0, {"wood": 2})
+    shop = w.economy.stock[SHOP]
+    db = Ledger(tmp_path)
+    db.start("home", w)
+    account = n if mode == "private" else SHOP
+    b = production.plan(w, n, "build", account)
+    assert b
+    for branch in ("direct", "ordered"):
+        db.enter("home", branch, actor=n)
+        action = f"work {mode} build"
+        if branch == "ordered":
+            db.run(branch, Command(kind="order", text="in 1 minute, " + action))
+            _, before = db.run(branch, Command(kind="wait", until=b.hours * H + 59))
+            assert not before.economy.wages and before.tasks[n].batch
+            cmd = Command(kind="wait", until=b.hours * H + 60)
+        else:
+            cmd = Command(kind="action", text=action)
+        rev, after = db.run(branch, cmd)
+        q = after.people[n]
+        stall = after.economy.stock[SHOP]
+        assert after.at == b.hours * H + 60 * int(branch == "ordered") and q.labor == p.labor - b.hours
+        for current, previous, receives in [
+            (q.inventory, p.inventory, mode == "private"),
+            (stall, shop, mode != "private"),
+        ]:
+            assert current.get("wood", 0) == previous.get("wood", 0) - 2 * int(receives)
+            assert current.get("boards", 0) == previous.get("boards", 0) + b.outputs["boards"] * int(
+                receives
+            )
+        assert (q.coins > p.coins) == (mode == "paid")
+        assert (n in after.economy.days_worked) == (mode == "paid")
+        assert db.replay(branch) == rev
+
+
+@pytest.mark.parametrize("verb", ["work", "employment", "prepare"])
+def test_a_prepared_batch_is_only_a_proposal(verb: str) -> None:
+    w = opening()
+    n = "Vera"
+    boss = "Jon"
+    owner = {"employment": boss, "work": SHOP, "prepare": n}[verb]
+    accounts.endow(w, owner, 20, {"grain": 3, "fuel": 1})
+    if verb == "employment":
+        economy.perform(w, boss, "hire", "hearth", n, 8)
+        w.at = DAY + 6 * H
+    b = production.plan(w, n, "hearth", owner)
+    assert b
+    job = Task(
+        actor=n, verb=verb, item="hearth", target=n if verb == "prepare" else "", batch=b, routine=True
+    )
+    if verb == "employment":
+        job.target = b.employer = b.payer = boss
+        b.wage = 8
+        job.agreement = b.authority = w.economy.contracts[-1].source
+    b.outputs["food"] = 200
+    b.hours = 1
+    before = accounts.totals(w)
+    with pytest.raises(Invalid):
+        clock.begin(w, job)
+    assert not w.tasks and not w.economy.occupied and not w.economy.wages
+    assert before == accounts.totals(w)
+    w.check()
+
+
+def test_suspended_payroll_and_revoked_voluntary_supply() -> None:
+    w = opening()
+    n = "Bess"
+    clock.begin(w, Task(actor=n, verb="work", item="build"))
+    clock.advance(w, H)
+    hired = activities.stop(w, n, suspend=True)
+    assert hired.batch
+    committed = w.economy.hiring[SHOP].committed
+    clock.begin(w, Task(actor=n, verb="work", item="gather", work_for="paid"))
+    clock.advance(w, w.tasks[n].due)
+    assert w.events[-1].kind == "blocked" and not w.economy.wages
+    assert w.economy.hiring[SHOP].committed == committed
+    activities.resume(w, n)
+    clock.advance(w, w.tasks[n].due)
+    assert w.economy.wages[n] == hired.batch.wage
+    before = w.economy.stock[SHOP]["wood"]
+    clock.begin(w, Task(actor=n, verb="work", item="build", work_for="voluntary"))
+    activities.stop(w, n, suspend=True)
+    livelihoods.revoke(w, TOWN, "Mira")
+    with pytest.raises(Invalid, match="Permission"):
+        activities.resume(w, n)
+    assert w.economy.stock[SHOP]["wood"] == before
+    w.check()

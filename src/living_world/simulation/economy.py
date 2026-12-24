@@ -10,7 +10,7 @@ from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
 from ..domain.accounts import transfer as transfer
 from ..domain.resources import Batch, Field, Home, Market
-from ..domain.state import DATA, TOWNS, Invalid, World
+from ..domain.state import DATA, TOWNS, Invalid, Task, World
 from . import exchange, freight, production, provision, shelter, survival, water
 from .production import can_work as can_work
 from .production import chart, equip
@@ -304,19 +304,17 @@ def perform(
     if verb != "ration" and not can_work(w, n):
         raise Invalid("No available working time")
     if verb == "work":
-        skill = item or production.intention(p)
-        if skill not in production.TASKS or units != 1:
-            raise Invalid("Choose a single familiar kind of work")
-        if (batch.account if batch else work_account(w, n, skill)) != n:
-            hours = provision.output(
-                w, n, skill, routine=False, requested=target, batch=batch, charged=charged
-            )
-        elif skill in {"guard", "service", "trade", "haul"}:
-            raise Invalid("No further paid shift available")
-        else:
-            hours = production.produce(w, n, skill, n, requested=target, batch=batch, charged=charged)
-        if not hours:
-            raise Invalid("Not enough time, materials or access for this work")
+        from . import livelihoods
+
+        shift = Task(
+            actor=n, verb=verb, item=item, target=target, units=units, batch=batch, charged=charged
+        )
+        shift.batch = livelihoods.quote_shift(w, shift)
+        if not shift.batch:
+            raise Invalid(shift.obstacle)
+        if shift.batch.payer:
+            livelihoods.accept(w, shift.batch)
+        livelihoods.perform_shift(w, shift)
     elif verb in {"buy", "sell"}:
         exchange.trade(w, n, item, units, verb == "buy")
     elif verb in {"store", "retrieve"}:

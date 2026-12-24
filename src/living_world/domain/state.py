@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field
 
 from ..domain import DAY as DAY
@@ -303,6 +305,7 @@ class Task(Record):
     started: int = 0
     cause: int = 0
     scheduled: bool = False
+    work_for: Literal["", "private", "paid", "voluntary"] = ""
     routine: bool = False
     town: str = ""
     agreement: int = 0
@@ -372,7 +375,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 22
+    version: int = 23
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

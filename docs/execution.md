@@ -200,3 +200,13 @@ Writing for dispatch occupies an hour at the post with one coin reserved
 and an address chosen from the sender's knowledge. Resuming the same letter
 does not update it to a more recent address. Searching at the sorting desk
 takes an hour of effort even if there is no letter to intercept.
+
+
+A preferred occupation suggests a default for an unqualified work command.
+A due private appointment has priority. Workers can specify the account.
+[Livelihoods](../src/living_world/simulation/livelihoods.py) validates an
+offered batch against a fresh physical quote before taking supplies. The
+market may authorize a voluntary contribution. Revoking that permission
+prevents resumption. A previously accepted paid shift retains its wage and
+precludes a second payroll commitment during suspension. A worker without
+a funded payer may earn an enforceable arrears claim.

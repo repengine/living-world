@@ -83,8 +83,7 @@ def output(
     skill: str,
     *,
     routine: bool = True,
-    requested: str = "",
-    batch: Batch | None = None,
+    batch: Batch,
     charged: int = 0,
 ) -> int:
     """One employer-paid shift. Additional private work uses the worker's own ingredients."""
@@ -92,13 +91,6 @@ def output(
     p = w.people[n]
     town = p.town
     key = town + " market"
-    if batch is None:
-        from . import livelihoods
-
-        batch = production.plan(w, n, skill, key, requested)
-        if not batch or not livelihoods.offer(w, batch):
-            return 0
-        livelihoods.accept(w, batch)
     if not batch.payer or not batch.employer:
         return 0
     grant = w.civic.concessions.get(batch.privilege)
@@ -110,9 +102,7 @@ def output(
         or batch.premium != grant.share
     ):
         return 0
-    hours = production.produce(
-        w, n, skill, key, routine=routine, requested=requested, batch=batch, charged=charged
-    )
+    hours = production.produce(w, n, skill, key, routine=routine, batch=batch, charged=charged)
     if not hours:
         return 0
     if grant:

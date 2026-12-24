@@ -28,6 +28,7 @@ _GROUPS: Final = {
     "home": "student,traveler",
 }
 JOBS = {job: skill for skill, group in _GROUPS.items() for job in group.split(",")}
+EMPLOYED = frozenset({"guard", "service", "trade", "haul"})
 TASKS = frozenset(_GROUPS) | {"mine", "hearth", "gather", "service", "roast"}
 TOOLS = frozenset(
     {

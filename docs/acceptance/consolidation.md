@@ -997,3 +997,24 @@ including holds. The corrected test checks the separate coin, release and
 net cost. These are access and time controls, with no claim about the
 recipient's beliefs. The same review found a caller-supplied production
 quote could increase predicted output. That remains open pending correction.
+
+
+### Review of eab4c83 · commercial terms and output
+
+Seed 42. The original routine probe raised a caller-supplied gathering
+yield to 200 and the market received the food. A split completion path
+read the absence of a payer as permission for unpaid work. Rules 23
+derive the method from the actual worker, beneficiary, site and supplies.
+Attempted changes to a cooking batch now fail before reservation across
+ordinary, hired and dependent work. Six direct and delayed resident
+branches made boards for self, pay or contribution with the same cost.
+All replayed. Suspending a paid shift blocked a second wage. Withdrawing
+supply permission prevented resuming a donation. 122 focused tests
+passed, four longer cases excluded. These controls demonstrate execution
+after the choice. The reasons for taking extra work need further review.
+
+Full isolated CI at 59a57c6 passed 657 Python cases at 95% overall
+coverage and reached the automated browser. The visitor order conflicted
+with 72 of 72 freight units already claimed. The old script assumed a
+successful order and the market notice omitted the capacity constraint.
+No demand or supply was retuned. Follow up the player evidence separately.

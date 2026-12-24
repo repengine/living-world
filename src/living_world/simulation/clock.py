@@ -178,21 +178,8 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "lease":
             livelihoods.lease(w, t)
             return
-        if t.routine and t.verb == "work":
-            if t.batch and not t.batch.payer:
-                from .production import produce
-
-                hours = produce(
-                    w, n, t.item, t.batch.account, batch=t.batch, charged=t.charged, routine=True
-                )
-                if hours and t.batch.account != n:
-                    from ..domain.accounts import increase
-
-                    increase(w.economy.markets[p.town].fallback, "second shift", 1)
-            else:
-                hours = provision.output(w, n, t.item, batch=t.batch, charged=t.charged)
-            if not hours:
-                raise Invalid("The shift could not be completed.")
+        if t.verb == "work":
+            livelihoods.perform_shift(w, t)
             return
         for fn in (appeals.act, politics.perform):
             if fn(w, n, t.verb, t.item, t.target, t.units):

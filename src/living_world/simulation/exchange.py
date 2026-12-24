@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain import development
 from ..domain.accounts import available, cash, increase, transfer
 from ..domain.presence import at_service, together
-from ..domain.resources import AccountLine, Lease, Quote
+from ..domain.resources import AccountLine, Batch, Lease, Quote
 from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from .production import TASKS, can_work, plan, produce
 from .social import react
@@ -519,32 +519,55 @@ def contracts(w: World) -> None:
             )
             pending.append(c)
             continue
-        b = plan(w, c.worker, c.task, c.employer)
-        if not b:
-            lapse(
+        try:
+            begin(
                 w,
-                c.worker,
-                c.employer,
-                c.task,
-                c.source,
-                "The worker, time or supplies were unavailable.",
+                Task(
+                    actor=c.worker,
+                    verb="employment",
+                    item=c.task,
+                    target=c.employer,
+                    cause=c.source,
+                    agreement=c.source,
+                ),
             )
-            continue
-        b.payer = b.employer = c.employer
-        b.wage, b.authority = c.wage, c.source
-        begin(
-            w,
-            Task(
-                actor=c.worker,
-                verb="employment",
-                item=c.task,
-                target=c.employer,
-                cause=c.source,
-                agreement=c.source,
-                batch=b,
-            ),
-        )
+        except Invalid as exc:
+            lapse(w, c.worker, c.employer, c.task, c.source, str(exc))
     w.economy.contracts = pending
+
+
+def hire_shift(w: World, t: Task) -> Batch | None:
+    """Bind the same appointment for a resident taking control or an unattended diary."""
+    c = next(
+        (
+            c
+            for c in w.economy.contracts
+            if c.worker == t.actor
+            and c.task == t.item
+            and c.due == w.day
+            and (t.verb == "work" or (c.source == t.agreement and c.employer == t.target))
+        ),
+        None,
+    )
+    if not c:
+        if t.verb == "work":
+            return None
+        raise Invalid("No current appointment for that shift.")
+    if c.town != t.town or c.site != t.origin:
+        raise Invalid("The appointment is elsewhere.")
+    b = plan(w, t.actor, c.task, c.employer)
+    if not b:
+        raise Invalid("The worker, time or supplies were unavailable.")
+    b.employer = b.payer = c.employer
+    b.wage, b.authority = c.wage, c.source
+    if t.batch and t.batch != b:
+        raise Invalid("The proposed shift differs from the appointment.")
+    t.batch = b
+    t.target = c.employer
+    t.verb = "employment"
+    t.agreement = c.source
+    appointment(w, t)
+    return b
 
 
 def appointment(w: World, t: Task) -> None:
