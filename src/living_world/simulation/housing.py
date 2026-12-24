@@ -6,7 +6,7 @@ from ..domain.resources import Asset, Home
 from ..domain.state import Invalid, World
 from ..domain.ties import Lodging
 from ..domain.ways import Move, Party
-from . import accommodation, needs
+from . import accommodation, needs, postage
 from .biography import milestone
 
 
@@ -174,3 +174,4 @@ def change_home(w: World, n: str, home: str, *, cause: int = 0) -> None:
     p.formation = milestone(
         w, n, "settled", f"{n} moved from {old} to {home} in {p.town}.", causes=[cause, p.formation]
     )
+    postage.register_move(w, n, p.former_town, p.formation)

@@ -3,6 +3,7 @@
 from ..domain.accounts import transfer
 from ..domain.presence import at_service, can_work, crossing_time, together, witness
 from ..domain.state import DAY, H, Invalid, World
+from ..domain.ties import Notice, Postmark, Registration
 from . import routes
 
 
@@ -34,14 +35,16 @@ def transit(origin: str, destination: str) -> int:
     return 6 * H if origin == destination else DAY
 
 
-def connection(w: World, origin: str, destination: str, posted: int, site: str = "") -> bool:
-    """Can a regular carrier reach the desk or a local stop on this round?
+def connection(
+    w: World, origin: str, destination: str, posted: int, site: str = "", *, collection: str = ""
+) -> int | None:
+    """Earliest possible arrival at a desk or a local stop on this round.
 
     Check the actual paths within the elapsed interval. A round can wait for a link
     to open. It cannot enter on a resident's private permit or borrow a later round.
     """
     if origin not in w.services or destination not in w.services or posted > w.at:
-        return False
+        return None
     start = max(posted, w.at - transit(origin, destination))
     current = w.services[origin]["post"]
 
@@ -52,9 +55,11 @@ def connection(w: World, origin: str, destination: str, posted: int, site: str =
                 return at + leg.seconds
         return w.at + 1
 
+    if collection:
+        start = arrival(origin, collection, current, start)
     if origin != destination:
         if w.blocked.get("road", 0) > w.day:
-            return False
+            return None
         depart = arrival(origin, current, w.services[origin]["crossing"], start)
         start = arrival(
             destination,
@@ -63,14 +68,15 @@ def connection(w: World, origin: str, destination: str, posted: int, site: str =
             depart + crossing_time(w, origin),
         )
         current = w.services[destination]["post"]
-    return start <= w.at and (not site or arrival(destination, current, site, start) <= w.at)
+    reached = arrival(destination, current, site, start) if site else start
+    return reached if reached <= w.at else None
 
 
 def reachable(w: World, recipient: str, origin: str, destination: str, posted: int) -> bool:
     """An addressed bag goes to one town. A sealed official circular can reach any serving desk."""
     p = w.people[recipient]
     town = destination or p.town
-    return witness(w, recipient, town) and connection(w, origin, town, posted, p.site)
+    return witness(w, recipient, town) and connection(w, origin, town, posted, p.site) is not None
 
 
 def check_desk(w: World, n: str) -> None:
@@ -102,3 +108,88 @@ def round_day(w: World, origin: str, destination: str) -> int:
     """First nightly call on a return circuit after the carrier could reach the door."""
     delay = transit(origin, destination) if origin == destination else crossing_time(w, origin)
     return (w.at + delay + DAY - 1) // DAY
+
+
+def register_move(w: World, n: str, previous: str, source: int) -> None:
+    """Only a new registered residence changes the service for sealed mail.
+
+    Both sorting desks must receive the change. A visit, a stay at an
+    inn or a letter addressed to the wrong town conveys no such authority.
+    """
+    p = w.people[n]
+    if not previous or previous == p.town:
+        return
+    for desk in (p.town, previous):
+        w.society.notices.append(
+            Notice(
+                kind="registration",
+                subject=n,
+                recipient=n,
+                source=source,
+                town=p.town,
+                collection=p.site,
+                address=desk,
+                posted=w.at,
+                due=w.at + transit(p.town, desk),
+                text="Change of postal address.",
+            )
+        )
+
+
+def file(w: World, m: Notice) -> bool:
+    """Process only the address forms actually received by this desk."""
+    table = w.society.forwarding.get(m.address, {})
+    prior = table.get(m.recipient)
+    if prior and prior.filing >= m.source:
+        return True
+    if connection(w, m.town, m.address, m.posted, collection=m.collection) is None:
+        return False
+    event = w.emit(
+        "",
+        "registration received",
+        f"The sorting desk at {m.address} recorded a changed address.",
+        town=m.address,
+        site=w.services[m.address]["post"],
+        channel="letter",
+        causes=[m.source],
+        audience=[],
+    )
+    w.society.forwarding.setdefault(m.address, {})[m.recipient] = Registration(
+        destination=m.town, filing=m.source, receipt=event
+    )
+    return True
+
+
+def redirect(w: World, m: Notice) -> bool:
+    """Start a new leg from the office named on the current bag. Keep the original seal and deadline."""
+    desk = m.destination
+    entry = w.society.forwarding.get(desk, {}).get(m.recipient)
+    if (
+        not entry
+        or entry.destination == desk
+        or (m.relays and m.relays[-1].registration >= entry.filing)
+    ):
+        return False
+    if w.blocked.get("road", 0) > w.day:
+        m.due = min(w.at + DAY, m.expires)
+        return True
+    due = w.at + transit(desk, entry.destination)
+    source = w.emit(
+        "",
+        "mail forwarded",
+        f"The desk in {desk} forwarded sealed post to {entry.destination}.",
+        town=desk,
+        site=w.services[desk]["post"],
+        channel="letter",
+        audience=[],
+        until=due,
+        causes=[*m.evidence(), entry.receipt],
+    )
+    m.relays.append(
+        Postmark(
+            registration=entry.filing, town=desk, destination=entry.destination, sent=w.at, event=source
+        )
+    )
+    m.at_desk = None
+    m.due = min(due, m.expires)
+    return True

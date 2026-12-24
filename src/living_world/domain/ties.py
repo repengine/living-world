@@ -249,6 +249,20 @@ class Estate(Record):
     ruling: Literal["open", "held", "adjusted", "upheld"] = "open"
 
 
+class Registration(Record):
+    destination: str
+    filing: int = Field(gt=0)
+    receipt: int = Field(gt=0)
+
+
+class Postmark(Record):
+    registration: int = Field(gt=0)
+    town: str
+    destination: str
+    sent: int = Field(ge=0)
+    event: int = Field(gt=0)
+
+
 class Notice(Record):
     town: str
     posted: int
@@ -258,6 +272,9 @@ class Notice(Record):
     shipment: int = 0
     pickup: Pickup | None = None
     attempted: list[str] = []
+    collection: str = ""
+    relays: list[Postmark] = []
+    at_desk: int | None = None
     recipient: str
     source: int
     subject: str
@@ -265,8 +282,24 @@ class Notice(Record):
     kind: str
     text: str
 
+    @property
+    def departure(self) -> str:
+        return self.relays[-1].town if self.relays else self.town
+
+    @property
+    def sent(self) -> int:
+        return self.relays[-1].sent if self.relays else self.posted
+
+    @property
+    def destination(self) -> str:
+        return self.relays[-1].destination if self.relays else self.address
+
+    def evidence(self) -> list[int]:
+        return [self.source, *(leg.event for leg in self.relays)]
+
 
 class Society(Record):
+    forwarding: dict[str, dict[str, Registration]] = {}
     notices: list[Notice] = []
     lodging: dict[str, Lodging] = {}
     stays: dict[str, Stay] = {}

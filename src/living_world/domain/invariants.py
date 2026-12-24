@@ -11,6 +11,7 @@ from .resources import JAR, PANTRY, Circular, Posting
 
 if TYPE_CHECKING:
     from .state import World
+    from .ties import Notice
 
 FAMILY = {"partner", "family", "adopt"}
 
@@ -36,6 +37,44 @@ def related(w: World, x: str, y: str) -> bool:
         or bool(_ancestry(w, x) & _ancestry(w, y))
         or (a.guardian != "" and a.guardian == b.guardian)
     )
+
+
+def _valid_mail(w: World, m: Notice) -> bool:
+    """Check the address, original deadline and chain of sealed forwarding legs."""
+    if m.at_desk is not None and (
+        m.kind not in {"letter", "returned"} or not m.sent <= m.at_desk <= w.at
+    ):
+        return False
+    if m.kind == "registration":
+        return (
+            not m.relays
+            and m.recipient == m.subject
+            and m.address in w.towns
+            and m.collection in w.ways.get(m.town, {})
+        )
+    if m.collection:
+        return False
+    if m.kind not in {"letter", "returned"}:
+        return (
+            m.kind in {"birth", "death", "inheritance", "consignment"}
+            and not m.relays
+            and not m.address
+        )
+    if m.address not in w.towns or not m.due <= m.expires or m.sent >= m.due:
+        return False
+    town, at, event, registered = m.address, m.posted, m.source, 0
+    for leg in m.relays:
+        if (
+            leg.town != town
+            or leg.destination not in w.towns
+            or leg.destination == town
+            or not at < leg.sent <= w.at
+            or not event < leg.event <= w.serial
+            or not registered < leg.registration < leg.event
+        ):
+            return False
+        town, at, event, registered = leg.destination, leg.sent, leg.event, leg.registration
+    return True
 
 
 def check_kin(w: World) -> None:
@@ -299,6 +338,14 @@ def check_kin(w: World) -> None:
                 or pickup.deposit.owner not in {p.name, pickup.deposit.town}
             ):
                 raise Invalid("Unattributed collection report.")
+    for town, entries in w.society.forwarding.items():
+        if town not in w.towns or any(
+            k not in w.people
+            or address.destination not in w.towns
+            or not 0 < address.filing < address.receipt <= w.serial
+            for k, address in entries.items()
+        ):
+            raise Invalid("Invalid forwarding registration.")
     for notice in w.society.notices:
         if (
             notice.pickup
@@ -308,6 +355,7 @@ def check_kin(w: World) -> None:
                 or notice.pickup.evidence != notice.source
                 or notice.pickup.deposit.owner not in {notice.recipient, notice.town}
             )
+            or not _valid_mail(w, notice)
             or notice.town not in w.towns
             or notice.posted > w.at
             or notice.posted >= notice.due
@@ -315,7 +363,7 @@ def check_kin(w: World) -> None:
             or notice.recipient not in w.people
             or not 0 < notice.source <= w.serial
         ):
-            raise Invalid("Invalid family notice")
+            raise Invalid("Invalid family notice or postal route")
     for n, estate in w.society.probate.items():
         if (
             n not in w.people

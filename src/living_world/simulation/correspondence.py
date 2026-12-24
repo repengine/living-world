@@ -124,8 +124,8 @@ def intercept(w: World, t: Task) -> None:
         if m.kind == "letter"
         and m.recipient == t.target
         and n not in {m.subject, m.recipient}
-        and m.town == p.town
-        and m.posted <= w.at < min(m.posted + 3 * H, m.due)
+        and m.departure == p.town
+        and m.sent <= w.at < min(m.sent + 3 * H, m.due)
         and n not in m.attempted
     ]
     p.labor -= 1
@@ -154,7 +154,7 @@ def intercept(w: World, t: Task) -> None:
             "tampering",
             f"A clerk caught {n} trying to take mail.",
             public=True,
-            causes=[m.source],
+            causes=m.evidence(),
             check=check,
             changes={"hours": -1},
         )
@@ -165,7 +165,7 @@ def intercept(w: World, t: Task) -> None:
         n,
         "letter intercepted",
         f"{n} read a letter from {m.subject} to {m.recipient}. “{m.text}”",
-        causes=[m.source, witness],
+        causes=[*m.evidence(), witness],
         check=None if identified else check,
         changes={} if identified else {"hours": -1},
     )
@@ -173,50 +173,89 @@ def intercept(w: World, t: Task) -> None:
 
 
 def _return(w: World, m: Notice) -> None:
-    w.society.notices.remove(m)
-    if w.people[m.subject].alive:
-        w.society.notices.append(
-            Notice(
-                town=m.address,
-                subject=m.recipient,
-                recipient=m.subject,
-                kind="returned",
-                text=f"The post could not reach {m.recipient}.",
-                source=m.source,
-                posted=w.at,
-                due=w.at + DAY,
-            )
+    if not w.people[m.subject].alive:
+        return
+    location = m.destination if m.at_desk is not None else m.departure
+    due = w.at + postage.transit(location, m.town)
+    event = w.emit(
+        "",
+        "post unclaimed",
+        "A sealed letter could not be delivered.",
+        town=location,
+        site=w.services[location]["post"],
+        channel="letter",
+        audience=[],
+        causes=m.evidence(),
+        until=due,
+    )
+    w.society.notices.append(
+        Notice(
+            town=location,
+            address=m.town,
+            subject=m.recipient,
+            recipient=m.subject,
+            kind="returned",
+            text=f"The post could not reach {m.recipient}.",
+            source=event,
+            posted=w.at,
+            due=due,
+            expires=due + 7 * DAY,
         )
+    )
+
+
+def _arrives(w: World, m: Notice) -> bool:
+    """The desk can redirect a sealed bag without consulting the addressee's whereabouts."""
+    k = m.recipient
+    origin, sent = m.departure, m.sent
+    next_round = w.at + DAY
+    if m.address:
+        if m.at_desk is None:
+            m.at_desk = postage.connection(w, origin, m.destination, sent)
+        if m.at_desk is None:
+            m.due = min(next_round, m.expires)
+            return False
+        if postage.redirect(w, m):
+            return False
+        origin, sent = m.destination, m.at_desk
+    if (not m.destination or w.people[k].town == m.destination) and (asleep(w, k) or walking(w, k)):
+        next_round = w.tasks[k].due
+    elif postage.reachable(w, k, origin, m.destination, sent):
+        return True
+    m.due = min(next_round, m.expires) if m.expires else next_round
+    return False
 
 
 def deliver(w: World) -> None:
-    for m in list(w.society.notices):
+    # File forms before sorting letters on the same round.
+    for m in sorted(w.society.notices, key=lambda notice: notice.kind != "registration"):
         if w.at < m.due:
             continue
         k = m.recipient
         p = w.people[k]
         if not p.alive or (m.expires and m.expires <= w.at):
+            w.society.notices.remove(m)
             if m.kind == "letter":
                 _return(w, m)
-            else:
+            continue
+        if m.kind == "registration":
+            if postage.file(w, m):
                 w.society.notices.remove(m)
+            else:
+                m.due = w.at + DAY
             continue
-        if asleep(w, k) or walking(w, k):
-            free = w.tasks[k].due
-            m.due = min(free, m.expires) if m.expires else free
-            continue
-        if not postage.reachable(w, k, m.town, m.address, m.posted):
-            m.due = min(w.at + DAY, m.expires) if m.expires else w.at + DAY
+        if not _arrives(w, m):
             continue
         w.society.notices.remove(m)
         if m.kind == "letter":
-            text = f"From {m.subject}, written at {timestamp(m.posted)} in {m.town} · “{m.text}”"
+            marks = "".join(f" · Forwarded from {r.town} at {timestamp(r.sent)}" for r in m.relays)
+            text = f"From {m.subject}, written at {timestamp(m.posted)} in {m.town}{marks} · “{m.text}”"
             event = w.emit(
                 k,
                 "letter received",
                 text,
                 channel="letter",
-                causes=[m.source],
+                causes=m.evidence(),
                 urgent=True,
                 counterparty=m.subject,
             )
@@ -245,12 +284,12 @@ def deliver(w: World) -> None:
                 p.focus.next_review = w.day
         elif m.kind == "returned":
             event = w.emit(
-                k, "letter returned", m.text, channel="letter", causes=[m.source], urgent=True
+                k, "letter returned", m.text, channel="letter", causes=m.evidence(), urgent=True
             )
             _file(w, k, m.subject, event, "letter returned", m.text)
         elif m.kind == "consignment":
             event = w.emit(
-                k, "freight notice", m.text, channel="letter", causes=[m.source], urgent=True
+                k, "freight notice", m.text, channel="letter", causes=m.evidence(), urgent=True
             )
             p.expecting.pop(m.shipment, None)
             if m.pickup:
@@ -261,7 +300,7 @@ def deliver(w: World) -> None:
                 "family notice",
                 f"News reached {k}. {m.text}",
                 channel="letter",
-                causes=[m.source],
+                causes=m.evidence(),
                 urgent=True,
             )
             remember(
