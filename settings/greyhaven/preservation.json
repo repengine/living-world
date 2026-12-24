@@ -1,0 +1,6 @@
+{
+  "food": {"lifetime": 4, "rate": 8},
+  "fish": {"lifetime": 4, "rate": 4, "divisor": 8},
+  "flour": {"rate": 25, "period": 30},
+  "grain": {"rate": 65, "period": 30, "capacity": 110}
+}

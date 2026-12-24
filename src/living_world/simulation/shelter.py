@@ -4,6 +4,7 @@ from ..domain.accounts import consume, free_cistern, increase
 from ..domain.presence import at_home, at_service, can_work
 from ..domain.resources import Batch
 from ..domain.state import DAY, Invalid, Task, World
+from . import preservation
 from .production import learn
 from .proposals import Submit
 from .ways import roof_access
@@ -110,8 +111,7 @@ def weather(w: World, groups: dict[str, list[str]]) -> None:
             pantry = e.stock[label + " pantry"]
             waste = min(pantry.get("food", 0), 2 if sky == "storm" else 1)
             if waste:
-                pantry["food"] -= waste
-                increase(e.spoiled, "food", waste)
+                preservation.waste(w, label + " pantry", "food", waste)
             storage = min(free_cistern(w, label), 1)
             if storage:
                 e.cisterns[label] -= storage

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..domain import lots
 from ..domain.accounts import cash, increase, inventory, transfer
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import PACK, Cargo, Consignment
@@ -262,7 +263,6 @@ def _depart(w: World, t: Task, q: Consignment) -> None:
     route = q.route
     lane = town + " " + route
     chart = e.land[town]
-    sending = inventory(w, q.store or seller)
     if e.route_day != w.day:
         e.route_day = w.day
         e.route_load.clear()
@@ -272,7 +272,7 @@ def _depart(w: World, t: Task, q: Consignment) -> None:
     transfer(w, payer, seller, "coins", price)
     if tariff:
         transfer(w, payer, town, "coins", tariff)
-    sending[item] -= units
+    dates = lots.take(w, q.store or seller, item, units)
     if q.store:
         manifest = e.loads[agent].manifest
         manifest[item] -= units
@@ -317,6 +317,7 @@ def _depart(w: World, t: Task, q: Consignment) -> None:
             )
     e.freight.append(
         Cargo(
+            dates=dates,
             destination=destination,
             site=w.services[destination]["landing"],
             sender=seller,

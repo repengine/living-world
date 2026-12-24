@@ -1,6 +1,7 @@
 """Delivery to a particular place and communication to the interested people."""
 
-from ..domain.accounts import increase, inventory
+from ..domain import lots
+from ..domain.accounts import increase
 from ..domain.knowledge import witness
 from ..domain.resources import Cargo
 from ..domain.state import DAY, World
@@ -21,7 +22,7 @@ def _receipt(w: World, lot: Cargo) -> None:
         owner = custody.deposit(w, town, owner, lot.source, site)
     if owner == town + " market" and site != w.services[town]["market"]:
         owner = custody.deposit(w, town, town, lot.source, site, held=True)
-    increase(inventory(w, owner), lot.item, lot.units)
+    lots.put(w, owner, lot.item, lot.units, lot.dates)
     increase(w.economy.deliveries, lot.item, lot.units)
     d = w.society.deposits.get(owner)
     audience = [lot.agent] if _witness(w, lot, lot.agent) else []
@@ -87,20 +88,24 @@ def receive(w: World) -> None:
         if lot.due > w.at:
             pending.append(lot)
             continue
-        if lot.item in {"food", "fish"} and w.at - lot.sent > 4 * DAY:
-            increase(w.economy.spoiled, lot.item, lot.units)
+        if lost := lots.expired(lot.dates, w.day):
+            increase(w.economy.spoiled, lot.item, lost)
+            lot.dates = {due: qty for due, qty in lot.dates.items() if due > w.day}
+            lot.units -= lost
             w.emit(
                 lot.agent,
                 "cargo spoiled",
-                f"The {lot.item} consignment for {lot.buyer} spoiled en route.",
+                f"{lost} {lot.item} for {lot.buyer} spoiled en route.",
                 audience=[lot.agent] if _witness(w, lot, lot.agent) else [],
                 town=lot.destination,
                 site=lot.site,
                 causes=[lot.source],
-                changes={lot.item: -lot.units},
+                changes={lot.item: -lost},
             )
-            _notify(w, lot)
-        elif closed(w, lot.route, lot.item):
+            if not lot.units:
+                _notify(w, lot)
+                continue
+        if closed(w, lot.route, lot.item):
             pending.append(lot)
             if not lot.held:
                 lot.held = True

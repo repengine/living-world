@@ -43,7 +43,9 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
         for e in control.events
     )
     assert Ledger(tmp_path).replay("control") == 2
-    _, midway = db.run("first", Command(kind="advance", until=8 * DAY))
+    # Stop immediately after the paid shift. A later personal choice should
+    # be able to finish the ambition as soon as the cash constraint eases.
+    _, midway = db.run("first", Command(kind="advance", until=6 * DAY))
     for history, choice in ((control, "own fish"), (midway, "fish")):
         review = next(
             e for e in history.events if e.actor == n and e.kind == "work decision" and e.at >= 5 * DAY
@@ -51,6 +53,22 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
         assert {"fish", "own fish"} <= review.changes.keys()
         assert review.choice == choice
     assert midway.people[n].development.aims["independence"].receipts == first.receipts
+    assert any(
+        e.actor == n
+        and e.kind == "work"
+        and e.beneficiary == "Greyhaven market"
+        and e.skill == "fish"
+        and e.number not in first.receipts
+        for e in midway.events
+    )
+    assert midway.people[n].coins > shared.people[n].coins
+    _, recovered = db.run("first", Command(kind="advance", until=8 * DAY))
+    done = next(a for a in recovered.people[n].development.former if a.interest == "independence")
+    assert done.stage == "fulfilled" and done.receipts[:1] == first.receipts
+    assert any(
+        e.number == done.proof and e.kind == "work" and e.beneficiary == n and e.skill == "fish"
+        for e in recovered.events
+    )
     _, w = db.run("first", Command(kind="advance", until=14 * DAY))
 
     def get(n: str, interest: str) -> development.Ambition:
@@ -71,7 +89,16 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
         assert (
             personal_work.origin == ongoing.origin and ongoing.subject == personal_work.subject == skill
         )
-        assert ongoing.stage == "active" and not ongoing.proof
+        assert not ongoing.proof
+        if n == "Ruan" and count == 2:
+            assert ongoing.stage == "deferred" and ongoing.reconsidered > personal_work.end
+            priority = recovered.people[n].development.aims["savings"]
+            change = events[ongoing.reconsidered]
+            assert change.kind == "personal review" and change.choice == priority.wish
+            assert change.changes[priority.wish] > change.changes[ongoing.wish]
+            assert ongoing.origin in change.causes and not change.audience
+        else:
+            assert ongoing.stage == "active"
         assignments = [
             e
             for e in events.values()
@@ -103,7 +130,7 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     assert not any(
         events[a.end].audience or events[a.origin].audience for a in (payment, personal_work)
     )
-    assert Ledger(tmp_path).replay("first") == 2
+    assert Ledger(tmp_path).replay("first") == 3
     personal_work.proof = personal_work.origin
     with pytest.raises(Invalid, match="material result"):
         w.check()

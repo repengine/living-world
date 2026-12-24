@@ -47,7 +47,7 @@ def reserve(w: World, t: Task) -> None:
         t.batch.carried_water = 0
     for owner, items in holds.items():
         for item, qty in items.items():
-            set_aside(w, owner, item, qty)
+            set_aside(w, t, owner, item, qty)
     for key in places:
         w.economy.occupied[key] = t.actor
 

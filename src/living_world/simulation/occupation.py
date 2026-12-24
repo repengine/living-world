@@ -12,7 +12,8 @@ def places(t: Task) -> list[str]:
 def release(w: World, t: Task) -> None:
     for owner, items in claims(t).items():
         for item, qty in items.items():
-            set_aside(w, owner, item, -qty)
+            set_aside(w, t, owner, item, -qty)
+    t.reserved_dates = {}
     for key in places(t):
         del w.economy.occupied[key]
 

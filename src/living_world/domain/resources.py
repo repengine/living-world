@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import ConfigDict, NonNegativeInt
+from pydantic import ConfigDict, NonNegativeInt, PositiveInt
 
 from ..domain import Record
 from .recovery import Recovery
@@ -231,7 +231,22 @@ class Consignment(Record):
         return "outside" if "outside" in {self.seller, self.buyer} else "road"
 
 
+type Dates = dict[int, int]
+type StockDates = dict[str, dict[str, Dates]]
+
+
+class Storage(Record):
+    """The exposed lifetime is measured in complete days after production."""
+
+    lifetime: PositiveInt | None = None
+    rate: PositiveInt
+    period: PositiveInt = 1
+    capacity: PositiveInt = 1
+    divisor: PositiveInt = 1
+
+
 class Cargo(Record):
+    dates: Dates = {}
     destination: str
     site: str
     sender: str
@@ -500,6 +515,8 @@ class Economy(Record):
     produced: dict[str, int] = {}
     consumed: dict[str, int] = {}
     spoiled: dict[str, int] = {}
+    storage: dict[str, Storage] = {}
+    dates: StockDates = {}
     land: dict[str, Territory] = {}
     fields: dict[str, Field] = {}
     assets: dict[str, Asset] = {}

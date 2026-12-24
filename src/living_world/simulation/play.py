@@ -397,9 +397,14 @@ def notebook(w: World) -> dict[str, list[str]]:
             *([f"Partner · {p.known_partner}"] if p.known_partner else []),
         ],
         "Local conditions": [f"{timestamp(w.at)} · {text}" for text in clock.outlook(w).values()],
-        "Eating and drinking": [line for line in (intake.report(w, n), intake.reminder(w, n)) if line]
-        if p.alive and not p.away and n not in w.travel
-        else [],
+        "Eating and drinking": [
+            *(
+                [line for line in (intake.report(w, n), intake.reminder(w, n)) if line]
+                if p.alive and not p.away and n not in w.travel
+                else []
+            ),
+            *(intake.freshness(w, n) if p.alive else []),
+        ],
         "Water": [economy.water_view(w, n)] if p.alive else [],
         "Market notices": _market(w, n),
         "Expected deliveries": _deliveries(w, n),

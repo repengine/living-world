@@ -1,7 +1,7 @@
 """Personal intake and time left to act. A known route is no promise of stock."""
 
 from ..domain.presence import at_service, can_work, present
-from ..domain.state import DAY, H, Invalid, Stop, World
+from ..domain.state import DAY, H, Invalid, Stop, World, timestamp
 from . import attendance, dining, directions, exchange, itineraries, needs, parties, sources, timing
 
 
@@ -11,6 +11,15 @@ def remaining(w: World, n: str) -> tuple[int, int]:
         max(0, needs.requirement(w, n) - w.economy.eaten.get(n, 0)),
         int(not w.economy.drink_credit.get(n)),
     )
+
+
+def freshness(w: World, n: str) -> list[str]:
+    """Only the batches still in this person's hands, excluding reserved inputs."""
+    return [
+        f"Use {qty} {item} before {timestamp(due * DAY)}."
+        for item, dates in sorted(w.economy.dates.get(n, {}).items())
+        for due, qty in sorted(dates.items())
+    ]
 
 
 def report(w: World, n: str) -> str:

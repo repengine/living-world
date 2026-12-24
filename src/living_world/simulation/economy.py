@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from ..domain import lots
 from ..domain.accounts import consume as consume
 from ..domain.accounts import endow as endow
 from ..domain.accounts import totals
@@ -18,6 +19,7 @@ from . import (
     households,
     housing,
     payroll,
+    preservation,
     production,
     provision,
     shelter,
@@ -117,6 +119,7 @@ def initialize(w: World) -> None:
         if home.pooled:
             e.stock[name + " pantry"] = {"food": len(members.split()) * 2}
             e.cash[name + " pantry"] = 8
+    lots.founding(w)
     e.opening = totals(w)
     for town in w.towns:
         freight.post(w, town, sum(p.town == town for p in w.people.values()))
@@ -142,10 +145,10 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
         # Personal reserves and shared pantries have smaller, less frequently
         # opened stores. Both lose surplus or perishable stock.
         for label, home in e.homes.items():
-            provision.decay(e.stock[label + " pantry"], home.capacity, e.spoiled, w.day)
+            preservation.decay(w, label + " pantry", home.capacity)
         for resident in w.people.values():
             if resident.alive:
-                provision.decay(resident.inventory, 18, e.spoiled, w.day)
+                preservation.decay(w, resident.name, 18)
     by_town: dict[str, list[str]] = {town: [] for town in w.towns}
     groups: dict[str, list[str]] = {label: [] for label in e.homes}
     travelers = []
@@ -161,8 +164,7 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
     shelter.exposure(w)
     for town, residents in by_town.items():
         m = e.markets[town]
-        stock = e.stock[town + " market"]
-        m.food_loss += provision.decay(stock, m.capacity, e.spoiled, w.day)
+        preservation.decay(w, town + " market", m.capacity)
         production.renew(w, town)
         water.renewable(w, town)
         freight.post(w, town, len(residents))

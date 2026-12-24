@@ -40,6 +40,7 @@ from . import (
     passage,
     plans,
     politics,
+    preservation,
     procurement,
     provision,
     recovery,
@@ -469,6 +470,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     prior = w.cause
     w.cause = t.cause
     attendees = [w.tasks.pop(k) for k in t.participants]
+    prior_issue = w.issuing
+    w.issuing = t.reserved_dates
     occupation.release(w, t)
     first = len(w.events)
     completed = False
@@ -523,6 +526,7 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             if offer and offer.accepted == t.agreement:
                 offer.impediments[t.actor] = event
     finally:
+        w.issuing = prior_issue
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
@@ -724,6 +728,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         w.at = at
         # Expiration precedes arrivals, work, hearings and the new day's roster.
         politics.release(w)
+        if at == midnight:
+            preservation.age(w)
         for n in sorted(w.travel.copy()):
             if leg := w.travel.get(n):
                 stop = leg.stopover

@@ -30,29 +30,6 @@ def relief_limit(w: World, town: str) -> int:
     return e.stock[town + " market"]["food"] // 8 if willing else 0
 
 
-def decay(stores: dict[str, int], capacity: int, losses: dict[str, int], day: int) -> int:
-    """Deterioration accelerates outside covered storage."""
-    lost = 0
-    for k, limit, rate in (
-        ("food", capacity, 8),
-        ("fish", capacity // 8, 4),
-        ("flour", capacity, 25),
-        ("grain", capacity * 110, 65),
-    ):
-        qty = stores.get(k, 0)
-        if not qty:
-            continue
-        loss = min(qty, max(0, qty - limit) // 3 + min(qty, limit) // rate)
-        if k in {"flour", "grain"} and day % 30:
-            continue
-        if loss:
-            stores[k] -= loss
-            increase(losses, k, loss)
-            if k == "food":
-                lost += loss
-    return lost
-
-
 def output(
     w: World,
     n: str,

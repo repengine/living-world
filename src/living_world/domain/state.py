@@ -22,7 +22,17 @@ from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
 from .participation import MEAL_MINUTES, Attendance, Basis, Delivery, ExpectedDelivery, Role, Tender
 from .recovery import Recovery, Rest
-from .resources import Batch, Consignment, Economy, Parcel, Quote, Release, Settlement, WaterClaim
+from .resources import (
+    Batch,
+    Consignment,
+    Economy,
+    Parcel,
+    Quote,
+    Release,
+    Settlement,
+    StockDates,
+    WaterClaim,
+)
 from .ties import Identity, Pickup, Society
 from .ways import Directions, Move, Party, Permission, Way
 
@@ -333,6 +343,7 @@ class WorkOrder(Record):
 
 class Task(Record):
     move: Move | None = None
+    reserved_dates: StockDates = {}
     tenders: list[Consignment] = []
     loads: list[Consignment] = []
     parcel: Parcel | None = None
@@ -774,7 +785,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 84
+    version: int = 85
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -821,6 +832,7 @@ class World(Record):
     events: list[Event] = Field(default_factory=list, exclude=True)
     stopping: int = 0
     cause: int = Field(default=0, exclude=True)
+    issuing: StockDates = Field(default_factory=dict, exclude=True)
     local: bool = False
     model: str = ""
     next_turn: int = 0

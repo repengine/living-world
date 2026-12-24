@@ -200,14 +200,7 @@ def deliver(w: World, t: Task) -> None:
             w.economy.tools.setdefault(d.owner, name)
         else:
             part.site = d.site
-    if (
-        not any(w.economy.stock[key].values())
-        and not any(a.depot == key for a in w.economy.assets.values())
-        and not w.economy.cash[key]
-        and not any(p.holder == key for p in w.workshop.pieces.values())
-    ):
-        close_store(w, key)
-        del w.society.deposits[key]
+    clear_empty(w, key)
     receipt = w.emit(
         t.actor,
         "property collection" if d.owner == d.town else "estate collection",
@@ -234,3 +227,14 @@ def deliver(w: World, t: Task) -> None:
         w.workshop.pieces[k].source = receipt
     for name in t.equipment:
         w.economy.assets[name].source = receipt
+
+
+def clear_empty(w: World, key: str) -> None:
+    if (
+        not any(w.economy.stock[key].values())
+        and not any(a.depot == key for a in w.economy.assets.values())
+        and not w.economy.cash[key]
+        and not any(p.holder == key for p in w.workshop.pieces.values())
+    ):
+        close_store(w, key)
+        del w.society.deposits[key]

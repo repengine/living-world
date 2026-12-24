@@ -7,7 +7,9 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from ..domain import Invalid
+from . import lots
 from .calendar import H
+from .lots import inventory as inventory
 from .resources import JAR, PACK, PANTRY
 
 if TYPE_CHECKING:
@@ -110,14 +112,6 @@ def close_store(w: World, name: str) -> None:
     del e.stock[name]
 
 
-def inventory(w: World, owner: str) -> dict[str, int]:
-    if owner in w.people:
-        return w.people[owner].inventory
-    if owner in w.economy.stock:
-        return w.economy.stock[owner]
-    raise Invalid(f"No store for {owner}")
-
-
 def cash(w: World, owner: str) -> int:
     if owner in w.people:
         return w.people[owner].coins
@@ -145,14 +139,17 @@ def increase(table: dict[str, int], item: str, delta: int) -> None:
     table[item] = table.get(item, 0) + delta
 
 
-def set_aside(w: World, owner: str, item: str, units: int) -> None:
-    """Move into an existing activity hold. Releasing is the inverse, never a sale."""
+def set_aside(w: World, task: Task, owner: str, item: str, units: int) -> None:
+    """Holds take specific goods. Release restores the original dates."""
     if units > available(w, owner, item):
         raise Invalid(f"Insufficient {item}")
     if item == "coins":
         _change(w, owner, -units)
+    elif units > 0:
+        if dates := lots.take(w, owner, item, units):
+            task.reserved_dates.setdefault(owner, {})[item] = dates
     else:
-        increase(inventory(w, owner), item, -units)
+        lots.put(w, owner, item, -units, task.reserved_dates.get(owner, {}).get(item, {}))
 
 
 def record_issue(w: World, owner: str, item: str, units: int) -> None:
@@ -173,11 +170,9 @@ def transfer(w: World, source: str, destination: str, item: str, units: int) -> 
         _change(w, source, -units)
         _change(w, destination, units)
     else:
-        before, after = inventory(w, source), inventory(w, destination)
-        if before.get(item, 0) < units:
-            raise Invalid(f"Insufficient {item}")
-        before[item] -= units
-        increase(after, item, units)
+        inventory(w, destination)
+        dates = lots.take(w, source, item, units)
+        lots.put(w, destination, item, units, dates)
         if destination in w.people:
             record_issue(w, source, item, units)
     increase(w.economy.flows, item, units)
@@ -197,7 +192,7 @@ def endow(w: World, n: str, coins: int, goods: dict[str, int]) -> None:
         if item == "coins":
             _change(w, n, qty)
         else:
-            increase(inventory(w, n), item, qty)
+            lots.put(w, n, item, qty)
         increase(w.economy.endowed, item, qty)
 
 
@@ -207,7 +202,7 @@ def consume(w: World, n: str, item: str, units: int) -> None:
     if item == "coins":
         _change(w, n, -units)
     else:
-        inventory(w, n)[item] -= units
+        lots.take(w, n, item, units)
         record_issue(w, n, item, units)
     increase(w.economy.consumed, item, units)
 
@@ -215,7 +210,7 @@ def consume(w: World, n: str, item: str, units: int) -> None:
 def make(w: World, n: str, item: str, units: int) -> None:
     if item == "coins" or units <= 0:
         raise Invalid("Invalid output")
-    increase(inventory(w, n), item, units)
+    lots.put(w, n, item, units)
     increase(w.economy.produced, item, units)
 
 
@@ -312,6 +307,9 @@ def matching_collection(w: World, task: Task) -> bool:
 
 def verify(w: World) -> None:
     e = w.economy
+    lots.verify(w)
+    for active in reservations(w):
+        lots.check(w, claims(active), active.reserved_dates)
     if any(
         payer not in w.treasury
         and payer not in e.cash

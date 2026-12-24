@@ -215,7 +215,9 @@ def deliver(w: World, t: Task) -> None:
     else:
         for owner, goods in b.supplies().items():
             for item, qty in goods.items():
-                transfer(w, key, owner, item, qty)
+                # Damaged supplies cannot be returned or charged to an innocent carrier.
+                if remaining := min(qty, inventory(w, key).get(item, 0)):
+                    transfer(w, key, owner, item, remaining)
     w.emit(
         n,
         "load delivered" if load.performance else "supplies returned",
