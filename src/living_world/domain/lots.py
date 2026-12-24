@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import Invalid
+from .calendar import DAY
 from .resources import Dates, StockDates
 
 if TYPE_CHECKING:
@@ -96,7 +97,10 @@ def expired(dates: Dates, day: int) -> int:
     return sum(units for due, units in dates.items() if due <= day)
 
 
-def check(w: World, goods: dict[str, dict[str, int]], dates: StockDates) -> None:
+def check(
+    w: World, goods: dict[str, dict[str, int]], dates: StockDates, *, issued: int | None = None
+) -> None:
+    latest = w.day if issued is None else issued // DAY
     for owner, rows in dates.items():
         if owner not in goods or not rows:
             raise Invalid("No store for the dated goods.")
@@ -107,7 +111,7 @@ def check(w: World, goods: dict[str, dict[str, int]], dates: StockDates) -> None
                 or min(row) <= 0
                 or min(row.values()) <= 0
                 or sum(row.values()) != goods[owner].get(item, 0)
-                or max(row) > w.day + 1 + (w.economy.storage[item].lifetime or 0)
+                or max(row) > latest + 1 + (w.economy.storage[item].lifetime or 0)
             ):
                 raise Invalid("Invalid dated stock.")
     for owner, items in goods.items():
@@ -125,4 +129,9 @@ def verify(w: World) -> None:
     check(w, goods, w.economy.dates)
     for lot in w.economy.freight:
         if lot.dates or marked(w, lot.item):
-            check(w, {lot.sender: {lot.item: lot.units}}, {lot.sender: {lot.item: lot.dates}})
+            check(
+                w,
+                {lot.sender: {lot.item: lot.units}},
+                {lot.sender: {lot.item: lot.dates}},
+                issued=lot.sent,
+            )

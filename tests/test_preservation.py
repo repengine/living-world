@@ -92,6 +92,10 @@ def test_cargo_is_not_redated_on_departure_delay_or_delivery(held: bool) -> None
     if held:
         clock.block(w, "road", 6)
     w.at = lot.due
+    future = w.model_copy(deep=True)
+    future.economy.freight[0].dates = {w.day + 5: 3}
+    with pytest.raises(Invalid, match="dated stock"):
+        future.check()
     arrivals.receive(w)
     [loss] = [x for x in w.events if x.kind == "cargo spoiled"]
     assert loss.changes == {"fish": -1} and lot.source in loss.causes

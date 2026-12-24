@@ -307,9 +307,6 @@ def matching_collection(w: World, task: Task) -> bool:
 
 def verify(w: World) -> None:
     e = w.economy
-    lots.verify(w)
-    for active in reservations(w):
-        lots.check(w, claims(active), active.reserved_dates)
     if any(
         payer not in w.treasury
         and payer not in e.cash
@@ -474,6 +471,9 @@ def verify(w: World) -> None:
     expected.subtract(e.spoiled)
     if expected != Counter(totals(w)):
         raise Invalid("Unbalanced coin or goods")
+    lots.verify(w)
+    for active in reservations(w):
+        lots.check(w, claims(active), active.reserved_dates)
     seen: set[int] = set()
     totals_due: Counter[str] = Counter()
     for payer, creditors in e.payables.items():
