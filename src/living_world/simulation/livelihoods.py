@@ -6,11 +6,12 @@ from dataclasses import dataclass
 
 from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water, transfer
-from ..domain.presence import at_service, capable_adult
-from ..domain.resources import Batch, Field, Hiring
+from ..domain.presence import at_service
+from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
-from . import ambitions, carriage, geography, production, provision, sources, water
+from . import ambitions, carriage, geography, mandates, production, provision, sources, water
 from .decisions import Ask, Question, decide, disabled, personal
+from .mandates import at_desk, authority, authorized, signer
 from .proposals import Submit
 
 HOURS = (6, 12, 17)
@@ -25,86 +26,8 @@ class Opening:
     urgency: int
 
 
-def signer(w: World, town: str, public: bool) -> str:
-    return w.civic.leaders.get(town, "") if public else w.economy.markets[town].delegate
-
-
-def term(w: World, town: str, n: str, days: int) -> Hiring:
-    budget = days * 5 * sum(p.town == town and p.alive and not p.away for p in w.people.values())
-    return Hiring(author=n, expires=w.day + days, limit=budget)
-
-
-def founding_terms(w: World, town: str, n: str, public: bool = False) -> None:
-    """Pre-existing posts have the same finite terms as a new authorization."""
-    payer = town if public else town + " market"
-    w.economy.hiring[payer] = term(w, town, n, 30)
-
-
-def at_desk(w: World, town: str, n: str, public: bool) -> bool:
-    return (
-        signer(w, town, public) == n
-        and capable_adult(w, town, n)
-        and n not in w.tasks
-        and at_service(w, n, "council" if public else "market")
-    )
-
-
-def mandate(w: World, town: str, n: str, public: bool) -> str:
-    if not at_desk(w, town, n, public):
-        raise Invalid("Only the present officeholder can sign for this account.")
-    return town if public else town + " market"
-
-
-def renew(w: World, town: str, n: str, days: int = 30, *, public: bool = False) -> None:
-    """Contracted pay is separate from trade, procurement and public relief."""
-    payer = mandate(w, town, n, public)
-    if not 1 <= days <= 30:
-        raise Invalid("Choose between one and thirty days of paid shifts.")
-    h = term(w, town, n, days)
-    h.signed = w.emit(
-        n,
-        "payroll terms",
-        f"{n} posts {days} days of shifts for {payer}, up to {h.limit} coins.",
-        town=town,
-        public=True,
-        changes={"limit": h.limit, "expires": h.expires},
-    )
-    w.economy.hiring[payer] = h
-
-
-def revoke(w: World, town: str, n: str, public: bool = False) -> None:
-    payer = mandate(w, town, n, public)
-    h = w.economy.hiring.get(payer)
-    if not h or h.revoked or h.expires <= w.day:
-        raise Invalid("There is no open hiring authority.")
-    h.revoked = True
-    w.emit(
-        n,
-        "payroll terms",
-        f"{n} closes new shifts for {payer}. Existing wages still stand.",
-        town=town,
-        public=True,
-        causes=[h.signed],
-    )
-
-
-def authority(w: World, town: str, public: bool = False) -> Hiring | None:
-    h = w.economy.hiring.get(town if public else town + " market")
-    if (
-        not h
-        or h.revoked
-        or h.author != signer(w, town, public)
-        or h.expires <= w.day
-        or h.committed >= h.limit
-    ):
-        return None
-    return h
-
-
 def offer(w: World, b: Batch) -> bool:
     """A quote carries the actual payer and signer until this shift ends."""
-    from .staffing import authorized
-
     paused = w.suspended.get(b.worker)
     if (
         not authorized(w, b.worker, b.skill)
@@ -114,7 +37,7 @@ def offer(w: World, b: Batch) -> bool:
         or b.account != b.town + " market"
     ):
         return False
-    payer, wage = provision.wage(w, b.worker, b.skill)
+    payer, wage = mandates.wage(w, b.worker, b.skill)
     b.privilege, b.premium, b.period, b.entitlement = "", 0, -1, 0
     for key, grant in w.civic.concessions.items():
         period = w.day // grant.period
@@ -167,7 +90,7 @@ def contribution(w: World, n: str, batch: Batch) -> bool:
 
 def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
     """A proposed method or quote cannot specify the yield, time or price."""
-    from .economy import work_account
+    from .production import work_account
 
     n = t.actor
     p = w.people[n]
@@ -222,8 +145,6 @@ def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
 
 
 def recheck(w: World, t: Task) -> None:
-    from .staffing import authorized
-
     b = t.batch
     if not b or not authorized(w, t.actor, t.item):
         raise Invalid("This post is no longer held.")
@@ -488,9 +409,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
             20 + income + min(35, p.arrears),
             "secure a meal before risking another unpaid shift",
         )
-    from .staffing import authorized
-
-    public_role = provision.wage(w, n, role)[0] == p.town
+    public_role = mandates.wage(w, n, role)[0] == p.town
     if (
         authorized(w, n, role)
         and authority(w, p.town, public_role)
@@ -660,7 +579,9 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled, *, s
             and author != w.player
             and at_desk(w, town, author, public)
         ):
-            renew(w, town, author, public=public)
+            submit(
+                w, Task(actor=author, verb="reserve", item="staff" if public else "payroll", units=30)
+            )
     view = forecast(w, town)
     for n in residents:
         p = w.people[n]

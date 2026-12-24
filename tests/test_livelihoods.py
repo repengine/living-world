@@ -15,6 +15,7 @@ from living_world.simulation import (
     exchange,
     kin,
     livelihoods,
+    mandates,
     payroll,
     play,
     politics,
@@ -54,9 +55,9 @@ def test_early_and_late_withdrawal_retain_exact_terms() -> None:
     w = opening()
     play.enter(w, "Mira", "")
     with pytest.raises(Invalid):
-        livelihoods.renew(w, TOWN, "Bess")
+        complete_activity(w, "Bess", "reserve", "payroll", units=30)
     with pytest.raises(Invalid):
-        livelihoods.renew(w, TOWN, "Mira", 31)
+        complete_activity(w, "Mira", "reserve", "payroll", units=31)
     play.step(w, Command(kind="action", text="reserve 2 payroll"), disabled)
     h = w.economy.hiring[SHOP]
     assert h.signed and h.expires == 2
@@ -65,10 +66,10 @@ def test_early_and_late_withdrawal_retain_exact_terms() -> None:
         if branch is w:
             clock.begin(w, Task(actor="Bess", verb="work", item="build"))
         play.step(branch, Command(kind="action", text="reserve freeze payroll"), disabled)
-        assert not livelihoods.authority(branch, TOWN) and livelihoods.authority(branch, TOWN, True)
+        assert not mandates.authority(branch, TOWN) and mandates.authority(branch, TOWN, True)
     assert h.revoked and h.committed
     with pytest.raises(Invalid):
-        livelihoods.revoke(w, TOWN, "Mira")
+        complete_activity(w, "Mira", "reserve", "freeze payroll", units=1)
     with pytest.raises(Invalid):
         complete_activity(before, "Bess", "work", "build", "", 1)
     clock.begin(before, Task(actor="Bess", verb="work", item="build"))
@@ -78,7 +79,8 @@ def test_early_and_late_withdrawal_retain_exact_terms() -> None:
     assert task.batch and task.batch.authority == h.signed
     original = task.batch.wage
     accounts.transfer(w, SHOP, "outside", "coins", w.economy.cash[SHOP])
-    clock.advance(w, task.due)
+    play.step(w, Command(kind="wait", until=task.due), disabled)
+    assert w.at == task.due
     assert w.people["Bess"].arrears == original and w.economy.arrears[SHOP]["Bess"] == original
     assert not before.economy.hiring[SHOP].committed
     for branch in (before, w):
@@ -87,22 +89,22 @@ def test_early_and_late_withdrawal_retain_exact_terms() -> None:
 
 def test_standing_payroll_cannot_be_signed_from_custody_and_lapses_at_handover() -> None:
     w = opening()
-    livelihoods.renew(w, TOWN, "Ada", 1, public=True)
+    complete_activity(w, "Ada", "reserve", "staff", units=1)
     src = w.emit("Cato", "arrest", "Cato took Ada into custody.")
     politics.hold(w, "Ada", src)
-    assert livelihoods.authority(w, TOWN, True)
+    assert mandates.authority(w, TOWN, True)
     with pytest.raises(Invalid):
-        livelihoods.renew(w, TOWN, "Ada", public=True)
+        complete_activity(w, "Ada", "reserve", "staff", units=30)
     with pytest.raises(Invalid):
-        livelihoods.revoke(w, TOWN, "Ada", True)
+        complete_activity(w, "Ada", "reserve", "freeze staff", units=1)
     w.at = DAY
     politics.release(w)
-    assert not livelihoods.authority(w, TOWN, True)
+    assert not mandates.authority(w, TOWN, True)
     w.civic.leaders[TOWN] = "Mira"
-    livelihoods.renew(w, TOWN, "Mira", public=True)
+    complete_activity(w, "Mira", "reserve", "staff", units=30)
     w.civic.leaders[TOWN] = "Ada"
-    assert not livelihoods.authority(w, TOWN, True)
-    assert livelihoods.authority(w, TOWN)
+    assert not mandates.authority(w, TOWN, True)
+    assert mandates.authority(w, TOWN)
     w.economy.hiring[SHOP].committed = w.economy.hiring[SHOP].limit + 1
     with pytest.raises(Invalid, match="payroll"):
         w.check()
@@ -307,7 +309,7 @@ def test_suspended_payroll_and_revoked_voluntary_supply() -> None:
     before = w.economy.stock[SHOP]["wood"]
     clock.begin(w, Task(actor=n, verb="work", item="build", work_for="voluntary"))
     activities.stop(w, n, suspend=True)
-    livelihoods.revoke(w, TOWN, "Mira")
+    complete_activity(w, "Mira", "reserve", "freeze payroll", units=1)
     with pytest.raises(Invalid, match="Permission"):
         activities.resume(w, n)
     assert w.economy.stock[SHOP]["wood"] == before

@@ -351,7 +351,7 @@ def work_stops(w: World, t: Task) -> list[Stop]:
 def start(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
     """An advertised shift requires observing terms at the market before accepting."""
     from . import journeys
-    from .economy import work_account
+    from .production import work_account
 
     n = t.actor
     if t.units != 1:

@@ -6,7 +6,7 @@ from ..domain.accounts import consume, endow, transfer
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, H, Hearing, Invalid, Task, World
 from ..domain.ties import remember
-from . import freight, geography, timing
+from . import freight, geography, mandates, timing
 from .conflict import begin as begin
 from .conflict import corps, incident
 from .conflict import in_reach as in_reach
@@ -768,13 +768,11 @@ def perform(w: World, task: Task, *, submit: Submit) -> None:
         source = w.emit(n, "resignation", f"{n} resigns as {item}.", public=True)
         elect(w, t, source, item)
     elif verb == "reserve" and item in {"payroll", "staff", "freeze payroll", "freeze staff"}:
-        from . import livelihoods
-
         public = item.endswith("staff")
         if item.startswith("freeze"):
-            livelihoods.revoke(w, t, n, public)
+            mandates.revoke(w, t, n, public)
         else:
-            livelihoods.renew(w, t, n, days=units, public=public)
+            mandates.renew(w, t, n, days=units, public=public)
     elif verb == "reserve" and item in {"share", "hold"}:
         if w.economy.markets[t].delegate != n or not capable_adult(w, t, n):
             raise Invalid("Only the serving delegate may offer market meals.")

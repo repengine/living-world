@@ -5,7 +5,7 @@ import pytest
 from living_world.domain import accounts
 from living_world.domain.state import Command, H, Invalid, Post, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, plans, play, production, staffing
+from living_world.simulation import activities, clock, mandates, plans, play, production, staffing
 from living_world.simulation.decisions import disabled
 
 
@@ -33,18 +33,18 @@ def test_a_career_requires_opportunity_personal_choice_and_someone_willing_to_hi
         plans.review(z, p.name, disabled, submit=clock.begin)
         if z is full or z is unfunded:
             assert "apply for watch" not in plans.alternatives(z, p.name)
-            assert not z.civic.applications and not staffing.member(z, p.name, "guard")
+            assert not z.civic.applications and not mandates.member(z, p.name, "guard")
             continue
         assert p.focus and p.focus.chosen == "apply for watch"
         assert p.work == "farmer" and z.tasks[p.name].verb == "apply"
         clock.advance(z, 300)
-        assert not staffing.member(z, p.name, "guard") and p.name in z.civic.applications
+        assert not mandates.member(z, p.name, "guard") and p.name in z.civic.applications
         reply = z.tasks["Hugh"]
         assert reply.target == p.name and reply.due == 420
         assert reply.verb == ("reject" if z is refusal else "appoint")
         assert next(e for e in z.events if e.number == reply.decision).actor == "Hugh"
         clock.advance(z, 420)
-        assert staffing.member(z, p.name, "guard") == (z is not refusal)
+        assert mandates.member(z, p.name, "guard") == (z is not refusal)
         assert p.work == "farmer" and p.name not in z.economy.days_worked
         if z is refusal:
             assert p.focus.obstacle and p.focus.next_review == z.day + 1 and not p.preferred_trade
@@ -86,9 +86,9 @@ def test_private_application_neither_grants_tool_access_nor_binds_a_player_to_hi
     assert "Vera" in str(play.notebook(w)["Staffing"])
     denied = w.model_copy(deep=True)
     play.step(denied, Command(kind="action", text="reject Vera"), disabled)
-    assert p.name not in denied.civic.applications and not staffing.member(denied, p.name, "weave")
+    assert p.name not in denied.civic.applications and not mandates.member(denied, p.name, "weave")
     play.step(w, Command(kind="action", text="appoint Vera"), disabled)
-    assert staffing.member(w, p.name, "weave") and p.preferred_trade == "weave"
+    assert mandates.member(w, p.name, "weave") and p.preferred_trade == "weave"
     accounts.endow(w, town + " market", 0, {"wool": 4})
     clock.begin(w, Task(actor=p.name, verb="work", item="weave"))
     shift = w.tasks[p.name]
@@ -96,7 +96,7 @@ def test_private_application_neither_grants_tool_access_nor_binds_a_player_to_hi
     clock.advance(w, shift.due)
     assert w.economy.wages[p.name] == 6
     clock.begin(w, Task(actor=p.name, verb="quit", item="loom"))
-    assert not staffing.authorized(w, p.name, "weave")
+    assert not mandates.authorized(w, p.name, "weave")
     w.check()
 
 
@@ -121,7 +121,7 @@ def test_withdrawal_office_and_funding_change_during_review() -> None:
             assert "Ari" not in z.civic.applications
             with pytest.raises(Invalid, match="current application"):
                 activities.resume(z, "Hugh")
-        assert staffing.member(z, "Ari", "guard") == (variant == "unchanged")
+        assert mandates.member(z, "Ari", "guard") == (variant == "unchanged")
         z.check()
 
 
@@ -133,6 +133,6 @@ def test_no_quiet_assignment_on_unknown_action_or_personal_preference() -> None:
     p.skills.update(forge=4, guard=5)
     assert not plans.implement(w, p.name, "use my strongest trade", submit=clock.begin)
     assert (
-        p.work == "farmer" and p.preferred_trade == "forge" and not staffing.member(w, p.name, "guard")
+        p.work == "farmer" and p.preferred_trade == "forge" and not mandates.member(w, p.name, "guard")
     )
     w.check()

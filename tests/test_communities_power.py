@@ -4,7 +4,7 @@ from operations import complete_activity, inn_layout
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import appeals, clock, plans, play, politics
+from living_world.simulation import appeals, clock, mandates, plans, play, politics
 from living_world.simulation.decisions import disabled
 
 
@@ -191,9 +191,8 @@ def test_project_limits_and_blocked_plans() -> None:
     p = w.people["Nico"]
     p.arrears = 70
     plans.review(w, "Nico", disabled, submit=clock.begin)
-    from living_world.simulation import staffing
 
-    assert not staffing.member(w, "Nico", "guard") and p.work != "porter"
+    assert not mandates.member(w, "Nico", "guard") and p.work != "porter"
     p = w.people["Ari"]
     p.skills["forge"] = 9
     p.goal = "guard"

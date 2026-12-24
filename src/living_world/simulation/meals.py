@@ -5,7 +5,7 @@ from ..domain.accounts import increase, transfer
 from ..domain.presence import at_service, together
 from ..domain.resources import Batch
 from ..domain.state import DAY, H, Task, World
-from . import geography, livelihoods, needs, production
+from . import geography, livelihoods, mandates, needs, production
 from .proposals import Submit
 
 
@@ -25,7 +25,7 @@ def offer(w: World, n: str, who: str, short: int) -> Batch | None:
     p = w.people[n]
     town = p.town
     shop = town + " market"
-    h = livelihoods.authority(w, town)
+    h = mandates.authority(w, town)
     if (
         not h
         or not short
@@ -142,7 +142,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
     ):
         raise Invalid("The planned meal or recipient is unavailable.")
     if b.skill == "packing":
-        h = livelihoods.authority(w, b.town)
+        h = mandates.authority(w, b.town)
         if (
             not at_service(w, n, "market")
             or not h

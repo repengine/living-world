@@ -4,7 +4,7 @@ from ..domain import development
 from ..domain.accounts import increase
 from ..domain.resources import Access, Exposure, KitchenStep, Stores, Totals
 from ..domain.state import DAY, H, World
-from . import needs, production, sources, water
+from . import mandates, needs, production, sources, water
 
 
 def marker(w: World, *, close: bool = False) -> None:
@@ -69,7 +69,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
     stock = inv.copy()
     planned: list[KitchenStep] = []
     millers = cooks = 0
-    payroll = livelihoods.authority(w, town)
+    payroll = mandates.authority(w, town)
     remaining = payroll.limit - payroll.committed if payroll else 0
     occupied = set(e.occupied)
     flour_ready = w.at

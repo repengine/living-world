@@ -547,7 +547,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 49
+    version: int = 50
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

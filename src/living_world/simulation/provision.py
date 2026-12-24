@@ -53,30 +53,6 @@ def decay(stores: dict[str, int], capacity: int, losses: dict[str, int], day: in
     return lost
 
 
-def wage(w: World, n: str, skill: str) -> tuple[str, int]:
-    p = w.people[n]
-    town = p.town
-    key = town + " market"
-    from .staffing import position
-
-    if role := position(w, town, skill):
-        return (town if role.public else key), role.wage
-    payer = key
-    due = 3 + int(p.skills.get(skill, 0) > 0) + int(p.skills.get(skill, 0) >= 3)
-    # As the local purse runs low the merchant offers a smaller wage. A day of work
-    # already promised is still paid or carried in arrears.
-    if skill in {"service", "haul", "trade"}:
-        if w.treasury[town] > 600 and w.civic.leaders.get(town):
-            payer = town
-        elif cash(w, key) < 100:
-            due = min(due, 3)
-    if payer == key and cash(w, key) < 100:
-        due = max(2, due - 1)
-    if p.age < 18:
-        due -= 1
-    return payer, due
-
-
 def output(
     w: World,
     n: str,

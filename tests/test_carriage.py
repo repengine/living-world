@@ -3,13 +3,14 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 from settlements import district
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, livelihoods, passage, play
+from living_world.simulation import activities, clock, kin, mandates, passage, play
 from living_world.simulation.decisions import disabled
 
 
@@ -93,11 +94,11 @@ def test_revocation_before_acceptance_returns_supplies_after_acceptance_preserve
     for w, minute in ((before, 390), (after, 391)):
         clock.advance(w, minute * 60)
         town = w.towns[0]
-        signer = livelihoods.signer(w, town, False)
+        signer = mandates.signer(w, town, False)
         if signer in w.tasks:
             activities.stop(w, signer)
         assert w.people[signer].site == "Market"
-        livelihoods.revoke(w, town, signer)
+        complete_activity(w, signer, "reserve", "freeze payroll", units=1)
         clock.advance(w, 13 * H)
         w.check()
         assert n not in w.economy.loads

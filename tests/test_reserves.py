@@ -3,13 +3,20 @@
 from pathlib import Path
 
 import pytest
+from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.resources import Waterworks
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, directions, livelihoods, production, water
+from living_world.simulation import (
+    activities,
+    clock,
+    directions,
+    production,
+    water,
+)
 
 T = "Greyhaven"
 
@@ -123,7 +130,7 @@ def test_fieldwork_cannot_silently_change_materials_or_become_another_job() -> N
 
     harvest = opening()
     harvest.at = 182 * DAY - 2 * H
-    livelihoods.renew(harvest, T, "Mira")
+    complete_activity(harvest, "Mira", "reserve", "payroll", units=30)
     late = fieldwork(harvest)
     assert late.due > 182 * DAY
     clock.advance(harvest, 182 * DAY)

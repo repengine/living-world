@@ -6,7 +6,7 @@ from living_world.domain import accounts
 from living_world.domain.state import DAY, H, Invalid, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, politics
+from living_world.simulation import activities, appeals, clock, mandates, politics
 
 
 def docket(w: World, actor: str = "Alys", subject: str = "levy") -> int:
@@ -161,7 +161,7 @@ def test_a_share_is_earned_only_by_qualifying_work_once_per_period(
     n: str, skill: str, label: str
 ) -> None:
     from living_world.domain.state import Concession
-    from living_world.simulation import livelihoods, production, provision
+    from living_world.simulation import livelihoods, production
 
     w = opening()
     p = w.people[n]
@@ -178,7 +178,7 @@ def test_a_share_is_earned_only_by_qualifying_work_once_per_period(
     with pytest.raises(Invalid, match="compensation"):
         clock.begin(w, Task(actor=n, verb="work", item=skill, batch=sample, routine=True))
     assert not w.economy.occupied
-    usual = provision.wage(w, n, skill)[1]
+    usual = mandates.wage(w, n, skill)[1]
     clock.begin(w, Task(actor=n, verb="work", item=skill))
     shift = w.tasks[n]
     assert shift.batch and shift.batch.wage == usual + grant.share and grant.last_period == -1
@@ -245,11 +245,18 @@ def test_a_payroll_can_expire_while_its_signer_is_across_town() -> None:
     hiring.expires = 0
     w.people[n].site = "Mill"
     livelihoods.workday(w, town, [], submit=clock.begin)
-    assert not livelihoods.authority(w, town)
+    assert not mandates.authority(w, town)
     w.services[town]["market"] = "Mill"
     livelihoods.workday(w, town, [], submit=clock.begin)
-    renewed = livelihoods.authority(w, town)
+    renewed = mandates.authority(w, town)
     assert renewed and renewed.author == n and renewed.signed
+    action = next(e for e in w.events if e.number == renewed.signed)
+    assert (
+        action.resolution and action.resolution.completed and action.resolution.operation == "reserve"
+    )
+    assert action.resolution.elapsed == 0 and action.resolution.participants == [n]
+    assert any(e.number == action.resolution.attempt and e.kind == "attempt" for e in w.events)
+    assert not w.tasks and w.at == 0
 
 
 def test_delivery_must_still_fit_in_the_open_request_window() -> None:

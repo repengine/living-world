@@ -10,6 +10,7 @@ from ..domain.presence import at_service
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, Task, World
 from ..mechanics import attempt
+from .mandates import authorized
 from .sources import withdraw as withdraw
 
 # Work names are cultural labels. Economic operations and skill names are independent.
@@ -753,8 +754,6 @@ def plan(
     e = w.economy
     p = w.people[n]
     town = p.town
-    from .staffing import authorized
-
     if skill not in TASKS or skill == "home" or not can_work(w, n) or not authorized(w, n, skill):
         return None
     station = e.tools.get(n, "")
@@ -940,7 +939,6 @@ def sources(w: World, b: Batch) -> bool:
 def workplace(w: World, b: Batch) -> bool:
     """Verify the bound method. A different tool or a different field would be a new job."""
     from .geography import at_workplace
-    from .staffing import authorized
 
     n, town = b.worker, b.town
     if (
@@ -1182,3 +1180,10 @@ def rent_account(w: World, town: str, actor: str, owner: str) -> str:
 
     event = w.emit(actor, "rent held", f"The rent due to {owner} awaits collection in {town}.")
     return deposit(w, town, owner, event, site)
+
+
+def work_account(w: World, n: str, skill: str) -> str:
+    p = w.people[n]
+    if skill == intention(p) and w.economy.days_worked.get(n) != w.day:
+        return p.town + " market"
+    return n

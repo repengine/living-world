@@ -79,7 +79,7 @@ def founding(seed: int = 42, both: bool = True, *, layout: str | Layout = "compa
 
 def authorities(w: World) -> None:
     """The founding offices, rights, records and old debts belong to this setting."""
-    from ..simulation.livelihoods import founding_terms
+    from ..simulation.mandates import founding_terms
 
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):

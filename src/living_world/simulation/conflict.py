@@ -7,8 +7,8 @@ from ..domain.presence import present, together
 from ..domain.state import Expedition, H, Invalid, Stop, Task, World, draw
 from ..mechanics import attempt
 from . import journeys, parties, passage
+from .mandates import member
 from .proposals import Submit
-from .staffing import member
 
 
 def corps(w: World, town: str, site: str = "") -> list[str]:

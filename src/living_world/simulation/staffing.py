@@ -7,24 +7,11 @@ from ..domain.accounts import cash
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Application, H, Post, Task, World
 from .decisions import Ask, weigh
+from .mandates import authority, signer
 from .proposals import Submit
 
 PAPERS = {"apply", "appoint", "reject"}
 VERBS = PAPERS | {"withdrawal", "quit"}
-
-
-def position(w: World, town: str, skill: str) -> Post | None:
-    return next((r for r in w.civic.posts if r.town == town and r.skill == skill), None)
-
-
-def member(w: World, n: str, skill: str) -> bool:
-    r = position(w, w.people[n].town, skill)
-    return bool(r and n in r.members)
-
-
-def authorized(w: World, n: str, skill: str) -> bool:
-    post = position(w, w.people[n].town, skill)
-    return post is None or n in post.members
 
 
 def terms(r: Post) -> str:
@@ -37,8 +24,6 @@ def service(r: Post) -> str:
 
 def opening(w: World, n: str, r: Post) -> tuple[str, int]:
     """Vacancies have a finite payroll, an accountable recipient and stated terms."""
-    from .livelihoods import authority
-
     payroll = authority(w, r.town, r.public)
     key = r.town if r.public else r.town + " market"
     if not payroll or payroll.limit - payroll.committed < r.wage or cash(w, key) < r.wage:
@@ -83,8 +68,6 @@ def application(w: World, t: Task) -> Application:
 
 def check(w: World, t: Task, *, starting: bool = False) -> None:
     """A stale signature, changed terms or changed office requires a fresh application."""
-    from .livelihoods import signer
-
     n = t.actor
     town = w.people[n].town
     if t.verb == "apply":
@@ -115,8 +98,6 @@ def check(w: World, t: Task, *, starting: bool = False) -> None:
 
 
 def consider(w: World, a: Application, ask: Ask, *, submit: Submit) -> None:
-
-    from .livelihoods import signer
 
     n, k = a.recipient, a.applicant
     r = name(w, a.town, a.role)

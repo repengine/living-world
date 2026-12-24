@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, capable_adult, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
-from . import freight, politics, production, staffing
+from . import freight, mandates, politics, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
 from .production import TRIALS, trade
 from .proposals import Submit
@@ -94,7 +94,7 @@ def alternatives(w: World, n: str) -> dict[str, int]:
             res["seek command under " + key] = 55 + p.traits.get("ambition", 50) // 4
     if needs["security"] and p.debts and p.coins > 5:
         res["repay a creditor"] = p.traits.get("honesty", 50) + p.coins // 3
-    if p.arrears >= 15 and staffing.member(w, n, "guard"):
+    if p.arrears >= 15 and mandates.member(w, n, "guard"):
         res["seek civilian work"] = (
             p.arrears + p.traits.get("independence", 50) - p.traits.get("loyalty", 50) // 2
         )
@@ -170,7 +170,7 @@ def strongest(w: World, n: str) -> str:
         (
             skill
             for skill in p.skills
-            if skill in production.TASKS and skill != "home" and staffing.authorized(w, n, skill)
+            if skill in production.TASKS and skill != "home" and mandates.authorized(w, n, skill)
         ),
         key=p.skills.__getitem__,
         default="",
@@ -278,7 +278,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     elif choice.startswith("apply for "):
         schedule("apply", choice.removeprefix("apply for "))
     elif choice == "seek civilian work":
-        role = staffing.position(w, p.town, "guard")
+        role = mandates.position(w, p.town, "guard")
         if not role or n not in role.members:
             return "There is no such post to leave."
         schedule("quit", role.name)

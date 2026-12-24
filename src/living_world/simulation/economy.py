@@ -70,7 +70,7 @@ def initialize(w: World) -> None:
         coast = town == TOWNS[0]
         e.land[town] = chart(town, w.services[town]["market"])
         e.markets[town] = Market(delegate="Mira" if coast else "Odo")
-        from .livelihoods import founding_terms
+        from .mandates import founding_terms
 
         founding_terms(w, town, e.markets[town].delegate)
         e.cash[town + " market"] = 1850
@@ -217,13 +217,6 @@ def daily(w: World, before_work: Callable[[World], None] | None = None, *, submi
     if w.day % 4 == 1:
         for town in w.towns:
             freight.orders(w, town, submit=submit)
-
-
-def work_account(w: World, n: str, skill: str) -> str:
-    p = w.people[n]
-    if skill == production.intention(p) and w.economy.days_worked.get(n) != w.day:
-        return p.town + " market"
-    return n
 
 
 def perform(w: World, t: Task) -> None:
