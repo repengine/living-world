@@ -293,8 +293,11 @@ can reopen a missed appointment after care ends, even with an empty spring.
 Only completed meals count at ordinary sittings. The clock schedules
 the last feasible purchase, relief pickup and meal from their durations.
 [Attendance](../src/living_world/simulation/attendance.py) includes known
-promises and orders when planning sleep, collection and eating. Departure
-still credits travel supplies immediately and needs a separate review.
+promises and orders when planning sleep, collection and eating. A stop during
+a [crossing](../src/living_world/simulation/passage.py) reserves a packed
+portion or personal drink on the same clock. The traveler remains occupied.
+A reversal returns unfinished supplies. People who need feeding must wait
+for assistance at a stop where they can meet someone.
 
 
 [Personal intake](../src/living_world/simulation/intake.py) reports recorded
@@ -328,3 +331,23 @@ of the purse. Pending deposits can motivate a later review without being
 credited early. Collection and storage occupy the person executing them.
 The comparison uses an offline policy and a weekly opportunity. It does
 not establish general household governance.
+
+
+### Dependent meals and observations
+
+[Access](../src/living_world/simulation/access.py) distinguishes a legal
+duty, being in reach and learning of a shortage. A report snapshots what
+a present carer could establish. The notebook keeps its date. The clock
+reopens a missed check when conflicting work or rest ends. A return trip
+can discover that some or all of the food is already there. A superseded
+purpose keeps the purchase, the expense and the elapsed work in history.
+
+[Support](../src/living_world/simulation/support.py) compares a prospective
+helper's obligations, relationships, spare supplies and needs. A patient
+attends for the whole activity. A person under two or at health 15 or
+below needs help to eat under the present rules. This boundary is a
+simulation assumption. [Dining](../src/living_world/simulation/dining.py)
+uses the diner's stores, accessible table share and any portions the helper
+offers, in that order. It checks both people, the agreed duration and the
+same serving after interruption. The player's standing authority to accept
+a meal does not authorize nursing or voluntary work for someone else.

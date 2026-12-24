@@ -113,3 +113,10 @@ checks the identity, term and remaining authority again before payment.
 rechecks the diner's right at the table. The caller checks restrict both
 effects, procurement and settlement. The exposure study observes only
 daily intake values after the clock has advanced.
+
+
+[Support](../src/living_world/simulation/support.py) assesses whether a
+potential carer can participate and would offer the time. [Attendance](../src/living_world/simulation/attendance.py)
+binds a patient for the whole service. [Access](../src/living_world/simulation/access.py)
+retains the observer's last meal report separately from the day's result.
+The same intake owners apply during a journey and when a carer helps.

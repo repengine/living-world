@@ -2112,3 +2112,39 @@ At 589226e the strengthened caller checks exposed the intake study's
 replacement of the daily settlement function. It now observes completed
 daily records and checks both totals against the endpoint. The 102
 ownership checks and a two-day intake comparison passed. E4 remains open.
+
+
+### Packed provisions and help with a meal · 240d3fd, 80155d2 and 12991a0 · worlds 66–68
+
+Offline, seed 42. The travel review found an immediate credit on leaving
+the region and a second independent intervention attributed to a meal
+inside a crossing. The [road checks](../../tests/test_road_meals.py)
+compare turning back before and after the 900-second meal and the next
+60-second drink, crossing midnight and cancelling just the stop. Only
+a timed attempt bound to the crossing can run during it. Leaving the
+simulated region takes the packed ration away without claiming to have
+seen it eaten. The focused travel and participation run passed 191 checks.
+
+[Errands](../../tests/test_errands.py) distinguish a controlled gift of
+one or three portions from receipt by the carer of a later report.
+A sleeping player retains the earlier report across a save and replay.
+The [second-carer comparison](../../tests/test_nourishment.py) changes
+circumstances only. One parent chose to buy two portions. The other
+independently offered two from personal stores and fed the child.
+The buyer still spent two coins, an hour of labor and the walks both
+ways. On receiving the update they kept the purchase. Absence, the
+helper keeping their supplies and the child declining instead left a
+handoff to perform. In each case somebody still spent fifteen minutes
+feeding the child. The first branch had zero handed over by the returning
+carer and two eaten. The others had two handed over before any were eaten.
+
+A separate adult comparison varied the last available helper, interrupted
+the meal, changed health or access, and exercised direct and delayed
+player instructions with replay. The first saved comparison exposed a
+receipt that did not support full patient attendance. The corrected
+roles also cover supervision and nursing. A water control now follows
+the same person through collection, nursing and feeding and checks
+labor at each boundary. All 213 focused checks passed with one unrelated
+drought check deselected. This does not establish general support on
+the road, all affordable alternatives, the first missed meal or a
+season's effects. The full check at 12991a0 is pending. E4 stays open.

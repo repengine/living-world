@@ -140,20 +140,22 @@ and generation of new regions in Phase 18.
 - [x] `4A.2` Connect sleep, fatigue, health and illness to capacity, recovery and the risks of leaving shelter.
 - [x] `4B.1` Derive access from possession, residence, pooling rules, protected shares, delegation and individual permission at the time of use.
 - [ ] `4C.1` Account for food and water from source through storage, processing, transport and consumption, including waste.
-- [ ] `4D.1` Represent responsibility for a dependent separately from the practical ability and willingness to provide care.
+- [x] `4D.1` Represent responsibility for a dependent separately from the practical ability and willingness to provide care.
 
 ### Implementation
 
 - [x] `4B.2` Allow disagreement over scarce household supplies. Resolve competing claims without double use or automatic consent.
-- [ ] Reconcile the food and drink actually used during a crossing, including a reversal before intake and a departure near midnight. Distinguish carrying a drink from serving it on the spot.
+- [x] Reconcile the food and drink actually used during a crossing, including a reversal before intake and a departure near midnight.
+- [ ] Distinguish carrying a drink from serving it on the spot. Follow willing and unavailable helpers across different journeys.
 - [ ] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
-- [ ] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
+- [x] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
 - [ ] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
 
 ### Integration
 
+- [x] Keep the guardian's last report distinct from later delivery and intake. If another person feeds the child first, recheck on return and keep the cost of the trip.
 - [ ] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
 - [x] Keep the tenancy separate from presence and household office. Follow a chosen deposit through arrival, cancellation, a second resident's review and the rent due.
 - [x] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
