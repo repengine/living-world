@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 from living_world.application.journal import Ledger
+from living_world.domain import accounts
 from living_world.domain.state import Command, H, Invalid, Task
+from living_world.research.interventions import readiness
 from living_world.settings.coast import opening
 from living_world.simulation import clock, play
 
@@ -112,3 +114,35 @@ def test_a_fixed_tool_requires_permission_but_no_carrier(withdraw: bool) -> None
     assert bool(w.economy.assets["Jon plough"].original) is withdraw
     assert bool(tool.condition) is not withdraw
     w.check()
+
+
+@pytest.mark.parametrize("who,method", [("Ewan", "travel Alderwick"), ("Jon", "leave 2")])
+@pytest.mark.parametrize("fixed,spare", [(True, 0), (False, 0), (False, 1)])
+def test_passage_across_either_boundary_includes_all_carried_equipment(
+    tmp_path: Path, who: str, method: str, fixed: bool, spare: int
+) -> None:
+    w = opening()
+    name = w.economy.tools[who]
+    if fixed:
+        w.economy.assets[name].site = w.people[who].site
+    goods = sum(w.people[who].inventory.values())
+    accounts.endow(w, who, 0, {"grain": 12 - spare - goods})
+    db = Ledger(tmp_path)
+    db.start("origin", w)
+    _, before = db.enter("origin", "pack", actor=who)
+    status, _ = readiness(before, who, method)
+    if not fixed and not spare:
+        assert status == "unavailable"
+        with pytest.raises(Invalid, match="carried tools"):
+            db.run("pack", Command(kind="action", text=method))
+        return
+    assert status == "ready"
+    rev, after = db.run("pack", Command(kind="action", text=method))
+    assert after.people[who].inventory["food"] == w.people[who].inventory["food"] - 1
+    if method.startswith("travel"):
+        assert after.people[who].town == "Alderwick"
+        assert after.economy.assets[name].town == ("Greyhaven" if fixed else "Alderwick")
+        assert (name in play.inquiry(after, "my tools")) is not fixed
+    else:
+        assert after.people[who].away and name not in play.inquiry(after, "my tools")
+    assert Ledger(tmp_path).replay("pack") == rev

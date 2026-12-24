@@ -10,14 +10,20 @@ PACK = 12
 def portable(w: World, n: str, extra: int = 0) -> bool:
     """A person must carry the entire load, including any newly collected goods."""
     items = w.people[n].inventory
-    load = sum(items.values()) + sum(
-        x.holder == n and not x.installed for x in w.workshop.pieces.values()
-    )
+    goods = sum(items.values())
+    pieces = sum(x.holder == n and not x.installed for x in w.workshop.pieces.values())
+    equipment = sum(a.owner == n and a.carried for a in w.economy.assets.values())
+    load = goods + pieces + equipment
     return n not in w.economy.loads and 0 <= extra <= PACK - load
 
 
 def packed(w: World, n: str) -> bool:
     return bool(w.people[n].inventory.get("food") and portable(w, n))
+
+
+def require_pack(w: World, n: str) -> None:
+    if not packed(w, n):
+        raise Invalid(f"Pack a meal and no more than {PACK} units including carried tools and objects.")
 
 
 def duration(w: World, n: str) -> int:
@@ -37,8 +43,7 @@ def check(w: World, n: str, town: str, *, departure: bool = True) -> None:
         raise Invalid("Choose a reachable destination across the pass.")
     if not p.alive or p.away or n in w.civic.imprisoned:
         raise Invalid("You cannot travel now.")
-    if not packed(w, n):
-        raise Invalid(f"Pack a meal and no more than {PACK} units before leaving.")
+    require_pack(w, n)
     if departure and not at_service(w, n, "crossing"):
         raise Invalid("Reach the road entrance before setting out.")
 

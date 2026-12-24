@@ -66,8 +66,7 @@ def check_departure(w: World, t: Task) -> None:
     if t.verb == "leave":
         if not 1 <= t.units <= YEAR or p.pregnancy or w.blocked.get("outside", 0) > w.day:
             raise Invalid("Arrange care and an open route before departure")
-        if not passage.packed(w, n):
-            raise Invalid("Pack a meal and no more than twelve units before leaving.")
+        passage.require_pack(w, n)
     elif t.verb == "migrate":
         home = t.item or n + "'s lodging in " + p.town
         existing = w.economy.homes.get(home)
