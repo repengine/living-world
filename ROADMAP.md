@@ -157,6 +157,7 @@ and generation of new regions in Phase 18.
 - [x] Reconcile overlapping market exports against one local reserve through departure.
 - [x] Follow a paid shipment from a particular landing through notice, collection and carriage to usable stock.
 - [x] Let an occupied merchant revisit the books, carry local goods and recheck authority, demand and space when loading. Protect actual local use through the replacement delay.
+- [x] Separate a quiet trading period from an entire replacement interval when assessing repeated and intermittent issues for export.
 - [ ] Recheck the 33-day blockade comparison under negotiated trade. Establish what changed before interpreting inventory or labor.
 - [x] Trace the 33-day blockade discrepancy through dated bids, access to the landing, loading capacity, competing uses and replenishment. Preserve the original comparison.
 - [x] Keep the age of actual stock through booking, expiry, processing, carriage, interrupted work and delivery. Reconstruct bills across a customer branch.
@@ -166,7 +167,8 @@ and generation of new regions in Phase 18.
 - [x] Trace a ward's alternatives when a request brings no offer. Include a journey to seek relief and the shorter opportunity after a missed appointment.
 - [x] Keep the results of completed work visible during immediate errands. Verify cooking and the visiting shift by the supplies used and goods produced.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
-- [ ] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
+- [x] Tie the signed tariff, fee, guest and occupied bed to a limited stay. Compare other property, interrupted handoff, expired access and no right to pantry goods.
+- [x] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
 
 ### Integration
 

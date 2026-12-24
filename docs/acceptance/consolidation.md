@@ -2512,3 +2512,49 @@ charter, route and price conventions are initial conditions.
   arriving during rest waited for the seller. All 232 focused checks,
   strict typing and 38 compliance cases passed. Keep the blockade
   question and Phase 4 open.
+
+
+### Phase 4 · Bed claims, occupation and the replacement interval
+
+Offline seed 42 unless specified. No inference or confirmation studies.
+
+- f5a3a82 and a93059e, worlds 94 and 95. Pantry space no longer determines
+  sleeping capacity. Compare a floor, dry bed, temporary cover and
+  unprotected rest. 184 focused checks, a 17-case follow-up with cover
+  checks, then 76 checks and a second property's repair. At the Counting
+  house an authorized visitor used two wood and two hours. The room sign
+  and founding tariff come from the property file. These cases establish
+  execution, not discovery by a visitor or a willingness to pay.
+- At 15038bc the earlier CI run failed with 1,317 passes and three
+  failures in 1,277 s. The two cargo cases moved to day four without a
+  new buyer after the original authority expired. a72d30e gives them a
+  real notice on day three and delivery on day four. The original age,
+  delay and spoilage assertions stand. A negative case leaves edible fish
+  with the owner when the bid has expired. 13 preservation cases passed.
+- a50ed02, world 96. In a rainy branch Ruan saw a price at the square,
+  walked 15 minutes and spent one minute with Fara. Two coins changed
+  hands at completion. Three hours of sleep were dry. The preceding
+  960 seconds were exposed. Early checkout retained neither use nor a
+  refund. Ordinary play and replay, no human trial. The final place,
+  competing household claim, repricing, withdrawal, player takeover,
+  a second host, interrupted payment and expiry within sleep were checked
+  separately. 203 focused cases, strict typing and all 38 compliance
+  checks passed. These are still directed and mechanical lodging cases.
+- The other CI failure was the unchanged 33-day blockade comparison.
+  Tracing the matched histories at world 96 reproduced the equal 60
+  with flour closed. With parts trade available the towns began with
+  six, made 50, imported seven and exported three. A further unit moved
+  between towns. They consumed 36 and held 24. Under isolation they
+  made 54, consumed 34 and held 26. Cumulative market stocks were 860
+  and 806. With flour available the final totals were 68 and 66. The
+  open pair's nine deliveries included two internal units. A delivery
+  count cannot measure net imports.
+- e76477d, world 97. Odo sold three parts outside after four quiet
+  days had erased demand within a nine-day replacement interval. Two
+  small comparisons reproduced the error for wool and parts. A seller
+  proposed all four spare units after a withdrawal of three six days
+  earlier. With a seven-day replacement interval the proposal now
+  contains one unit. With a five-day interval it still contains four.
+  185 focused checks passed. This is a conservative forecast of issues,
+  not knowledge of future purchases. Keep the history comparison open
+  for the full suite. No calibration to a population outcome.

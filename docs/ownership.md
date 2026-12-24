@@ -193,3 +193,11 @@ validates proposals, answers and the remaining authority on a line.
 Tenders returns the dispatch account on the same courier service.
 [Commerce](../src/living_world/simulation/commerce.py) schedules reviews
 and visits. A price declaration does not release goods.
+
+
+[Accommodation](../src/living_world/simulation/accommodation.py) owns
+places, competing claims and dry cover. [Stays](../src/living_world/simulation/stays.py)
+owns a limited right to sleep under posted terms. An invitation to
+join the household remains with lodging and housing. Directions owns
+the observer's copy of a notice. Reservations, participation and
+elapsed exposure use the shared scheduler and recovery rules.

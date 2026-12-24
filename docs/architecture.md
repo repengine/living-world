@@ -520,3 +520,29 @@ The browser shows the observer's own completed operations at the
 current instant within the last journal page even if a new errand has
 started. Five suggestions appear initially. Additional suggestions use
 a disclosure control. Free text remains available.
+
+
+### Beds, roofs and posted terms
+
+Households hold title, pantry rights and tenancy separately from sleeping
+places. Residents have precedence after damage. A dry cover protects the
+same beds as the roof. Current guests, named invitations and physical
+handoffs compete for the remaining places. A floor under a dry roof
+prevents exposure even when crowded sleep is disturbed. A reservation
+alone gives no protection away from its site.
+
+The setting supplies the first owners' offers and public signs. The
+directory can advertise a price. Only the door reveals space. An owner
+may change or withdraw an offer where it is posted. The guest and host
+meet for the ordinary handoff interval. The guest holds the fee, the
+house holds the last bed and interruption releases both. Completion
+confers use for a day. A new notice cannot change that agreement.
+Expiry divides the clock even during sleep. Inspection and warnings
+use the observer's circumstances. Personal choice of alternatives and
+journeys for repairs remain under review.
+
+Merchants retain local issues for a normal trading cycle plus transit.
+Before releasing a surplus they protect the greater of the last such
+interval's withdrawals and the recent rate over the same future span.
+An internal delivery changes distribution. Only imports, exports and
+local production change total supply before loss and consumption.
