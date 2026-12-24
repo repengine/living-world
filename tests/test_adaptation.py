@@ -6,7 +6,7 @@ from operations import complete_activity
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import authorities, founding, opening
-from living_world.simulation import clock, economy, freight, kin, play, politics
+from living_world.simulation import arrivals, clock, economy, freight, kin, play, politics
 from living_world.simulation.decisions import disabled
 
 
@@ -90,7 +90,7 @@ def test_prepaid_shipments_are_not_reordered() -> None:
     freight.handover(w, T, "Bess", w.serial)
     assert not w.civic.service.get("grain " + T)
     w.at = next(lot.due for lot in e.freight if lot.item == "grain" and lot.buyer == S)
-    freight.receive(w)
+    arrivals.receive(w)
     assert e.cash[S] == previous and e.stock[S]["grain"] == 480
     w.check()
 
@@ -114,7 +114,7 @@ def test_three_separate_purses() -> None:
     play.step(w, Command(kind="action", text="order 6 grain"), disabled)
     assert w.people[chair].coins == personal - 3 and e.cash[S] == shop
     w.at = DAY * 5
-    freight.receive(w)
+    arrivals.receive(w)
     assert e.stock[S]["grain"] == 480
     assert w.people[chair].inventory["grain"] >= 6
     w.check()
@@ -202,7 +202,7 @@ def test_private_cargo_stays_in_town_through_inheritance_or_travel() -> None:
         else:
             p.town = OTHER
         w.at = 5 * DAY
-        freight.receive(w)
+        arrivals.receive(w)
         assert not p.inventory.get("grain")
         if died:
             assert w.people["Alys"].inventory["grain"] >= start + 6

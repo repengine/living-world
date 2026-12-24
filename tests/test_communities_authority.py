@@ -10,6 +10,7 @@ from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
     appeals,
+    arrivals,
     assistance,
     clock,
     freight,
@@ -111,8 +112,8 @@ def test_paid_freight_and_estate_are_independent_of_eligibility() -> None:
     assert successor and successor != "Effie"
     assert not w.civic.service.get("grain " + t)
     w.at = lot.due
-    freight.receive(w)
-    freight.receive(w)
+    arrivals.receive(w)
+    arrivals.receive(w)
     assert w.economy.stock[key]["grain"] == 5 + lot.units
     assert w.economy.cash[key] == balance and not w.economy.freight
     assert w.events[-1].causes == [lot.source]

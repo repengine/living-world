@@ -1,0 +1,179 @@
+"""Dated bids, travel with market property and loading at a different site."""
+
+from pathlib import Path
+
+import pytest
+
+from living_world.application.journal import Ledger
+from living_world.domain import accounts
+from living_world.domain.state import DAY, Command, H, Invalid, Task
+from living_world.settings.coast import opening
+from living_world.simulation import activities, clock, freight, shipping
+
+TOWN, N, SHOP = "Greyhaven", "Mira", "Greyhaven market"
+
+
+def test_ordinary_trade_takes_real_goods_to_the_landing_before_booking_and_departure(
+    tmp_path: Path,
+) -> None:
+    w = opening(layout="districts")
+    clock.advance(w, DAY - 1)
+    db = Ledger(tmp_path)
+    db.start("trade", w)
+    _, decision = db.run("trade", Command(kind="advance", until=DAY))
+    trip = decision.tasks[N]
+    assert trip.verb == shipping.CONSIGN and trip.holds == {SHOP: {"wool": 2}}
+    assert accounts.possessed(decision, SHOP)["wool"] == 10
+    initial = decision.economy.cash[SHOP]
+    _, out = db.run("trade", Command(kind="advance", until=DAY + 60))
+    load = out.economy.loads[N]
+    assert load.outbound and load.manifest == {"wool": 2}
+    assert not freight.expected(out, TOWN, "wool")
+    assert accounts.possessed(out, SHOP)["wool"] == 8
+    assert out.tasks[N].item == "Harbor" and out.tasks["Odo"].item == "Market"
+    assert not freight.expected(out, TOWN, "flour") and not freight.load(out, TOWN + " outside")
+    assert out.economy.cash[SHOP] == initial
+    _, docking = db.run("trade", Command(kind="advance", until=out.tasks[N].due))
+    assert docking.people["Odo"].site == "Market" and docking.tasks["Odo"].item == "Ford"
+    booking = docking.tasks[N]
+    assert docking.people[N].site == "Harbor" and booking.verb == "dispatch"
+    assert booking.holds[load.account] == {"wool": 2} and booking.holds[SHOP] == {"coins": 49}
+    assert booking.due == docking.at + 2 * H and freight.load(docking, TOWN + " outside") == 72
+    assert (
+        not freight.incoming(docking, TOWN, "flour") and freight.expected(docking, TOWN, "flour") == 63
+    )
+    assert docking.economy.loads[N].manifest == accounts.possessed(docking, load.account)
+    _, sent = db.run("trade", Command(kind="advance", until=booking.due))
+    assert {(x.item, x.units) for x in sent.economy.freight if x.agent == N} == {
+        ("flour", 63),
+        ("parts", 7),
+        ("wool", 2),
+    }
+    assert sent.economy.cash[SHOP] == initial - 49 + 4 and not sent.economy.loads[N].manifest
+    assert sent.people[N].labor == docking.people[N].labor - 2
+    assert sent.tasks[N].item == "Market"
+    rev, done = db.run("trade", Command(kind="advance", until=sent.tasks[N].due + 60))
+    assert done.people[N].site == "Market" and N not in done.economy.loads
+    assert done.people["Odo"].site == "Ford" and done.tasks["Odo"].item == "Market"
+    assert [(lot.item, lot.units) for lot in done.economy.freight if lot.agent == "Odo"] == [
+        ("flour", 48)
+    ]
+    assert any(
+        e.actor == N and e.kind == "journey considered" and e.choice == "go"
+        for e in db.history("trade", viewer=N, limit=done.serial)
+    )
+    assert Ledger(tmp_path).replay("trade") == rev
+
+
+@pytest.mark.parametrize("change", ["mandate", "competing use", "interrupted", "closure", "delivery"])
+def test_early_market_terms_are_neither_payment_nor_a_guarantee_of_sale(change: str) -> None:
+    w = opening(layout="districts")
+    clock.advance(w, DAY + 60)
+    e = w.economy
+    load = e.loads[N]
+    cash = e.cash[SHOP]
+    if change == "mandate":
+        freight.handover(w, TOWN, "Bess", w.serial)
+    elif change == "competing use":
+        accounts.consume(w, SHOP, "wool", 1)
+    elif change == "closure":
+        w.blocked["outside"] = 2
+    elif change == "delivery":
+        accounts.transfer(w, "outside", SHOP, "flour", 60)
+    clock.advance(w, w.tasks[N].due)
+    if change == "interrupted":
+        clock.advance(w, w.at + H)
+        activities.stop(w, N, suspend=True)
+        assert accounts.possessed(w, load.account) == {"wool": 2}
+        accounts.consume(w, SHOP, "wool", 1)
+        with pytest.raises(Invalid, match="reserve"):
+            activities.resume(w, N)
+        activities.stop(w, N, paused=True)
+    clock.advance(w, DAY + 3 * H)
+    lots = {x.item: x.units for x in e.freight if x.agent == N}
+    if change == "competing use":
+        assert lots == {"wool": 1, "flour": 63, "parts": 7}
+        assert e.stock[SHOP]["wool"] == 8 and e.cash[SHOP] == cash - 49 + 2
+        assert N not in e.loads
+    elif change == "delivery":
+        assert lots == {"wool": 2, "flour": 3, "parts": 7}
+        assert e.cash[SHOP] == cash - 9 + 4 and N not in e.loads
+    else:
+        assert not lots and e.cash[SHOP] == cash
+        assert e.loads[N].outbound and accounts.possessed(w, load.account) == {"wool": 2}
+        assert freight.load(w, TOWN + " outside") == 0
+    w.check()
+
+
+@pytest.mark.parametrize("decision", ["unreachable", "declined"])
+def test_trip_offers_distinguish_an_unusable_landing_from_a_refused_risk(decision: str) -> None:
+    w = opening(layout="districts")
+    clock.advance(w, DAY - 1)
+    harbor = w.ways[TOWN]["Harbor"]
+    if decision == "unreachable":
+        harbor.closed_until = 2 * DAY
+    else:
+        w.people[N].traits["risk"] = 0
+        harbor.risk = 4
+        w.people[N].skills[harbor.skill] = 0
+    clock.advance(w, DAY + H)
+    assert not any(x.agent == N for x in w.economy.freight)
+    assert not freight.expected(w, TOWN, "flour")
+    assert not any(e.actor == N and e.kind == "goods entrusted" for e in w.events)
+    considered = [
+        e.choice
+        for e in w.events
+        if e.at >= DAY and e.actor == N and e.kind == "journey considered" and "freight" in e.text
+    ]
+    if decision == "unreachable":
+        assert any(e.actor == N and e.kind == "route unavailable" for e in w.events) and not considered
+    else:
+        assert considered == ["stay"]
+    w.check()
+
+
+@pytest.mark.parametrize("payer", ["shop", "chair"])
+def test_signed_load_and_public_purchase_need_identical_travel_and_actual_loading(payer: str) -> None:
+    w = opening()
+    w.services[TOWN]["landing"] = "Harbor"
+    w.at = 4 * H
+    accounts.consume(
+        w, SHOP, "grain", accounts.available(w, SHOP, "grain") - freight.grain_target(w, TOWN) + 30
+    )
+    chair = w.civic.leaders[TOWN]
+    n = N if payer == "shop" else chair
+    w.player = n
+    shop = w.economy.cash[SHOP]
+    public = w.treasury[TOWN]
+    if payer == "shop":
+        clock.begin(w, Task(actor=N, verb="reserve", item="grain"))
+        freight.draw_grain(w, TOWN, submit=clock.begin)
+    else:
+        clock.begin(w, Task(actor=chair, verb="purchase", item="grain", travel_to=True))
+    assert w.tasks[n].item == "Harbor" and w.tasks[n].due > w.at
+    assert not freight.expected(w, TOWN, "grain")
+    accounts.transfer(w, "outside", SHOP, "grain", 6)
+    clock.advance(w, w.tasks[n].due)
+    booking = w.tasks[n]
+    assert booking.due == w.at + H and booking.loads[0].units == 24
+    assert not freight.incoming(w, TOWN, "grain")
+    assert freight.expected(w, TOWN, "grain") == 24
+    clock.advance(w, booking.due)
+    assert freight.incoming(w, TOWN, "grain") == 24
+    assert w.treasury[TOWN] == public - (8 if n == chair else 0)
+    assert w.economy.cash[SHOP] == shop - (8 if n == N else 0)
+    w.check()
+
+
+def test_market_will_not_pay_for_a_covered_order_after_loading_started() -> None:
+    w = opening()
+    w.at = 4 * H
+    cash = w.economy.cash[SHOP]
+    freight.orders(w, TOWN, submit=clock.begin)
+    end = w.tasks[N].due
+    clock.advance(w, end - 1)
+    accounts.transfer(w, "outside", SHOP, "flour", 150)
+    clock.advance(w, end)
+    assert not freight.incoming(w, TOWN, "flour") and w.economy.cash[SHOP] == cash
+    assert any(e.actor == N and e.kind == "blocked" and "shortage" in e.text for e in w.events)
+    w.check()

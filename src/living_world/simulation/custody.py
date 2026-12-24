@@ -88,7 +88,7 @@ def awaiting(w: World, town: str, item: str) -> int:
     return stores + sum(
         load.manifest.get(item, 0)
         for load in w.economy.loads.values()
-        if load.town == town and not load.order
+        if load.town == town and not load.order and not load.outbound
     )
 
 

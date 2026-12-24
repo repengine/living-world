@@ -12,7 +12,6 @@ from . import (
     carriage,
     dining,
     errands,
-    freight,
     geography,
     households,
     occupation,
@@ -22,6 +21,7 @@ from . import (
     relief,
     replies,
     residence,
+    shipping,
     social,
 )
 from .occupation import stop as stop
@@ -242,7 +242,7 @@ def _terms(w: World, t: Task) -> int:
         t.holds = t.quote.holds()
         t.effort = 1
     if t.verb in geography.CONSIGNMENTS:
-        return freight.bind(w, t)
+        return shipping.bind(w, t)
     if t.verb in {"store", "retrieve"}:
         pool = households.pantry_account(w, n, t.verb, t.item, t.units)
         if t.proof and t.proof != pool:
@@ -432,7 +432,7 @@ def validate(w: World, t: Task) -> None:
 
         patient(w, t)
     if t.verb in geography.CONSIGNMENTS:
-        freight.validate(w, t, remaining=t.due if w.suspended.get(t.actor) is t else 0)
+        shipping.validate(w, t, remaining=t.due if w.suspended.get(t.actor) is t else 0)
     if t.verb == "employment":
         exchange.appointment(w, t)
     from . import procurement

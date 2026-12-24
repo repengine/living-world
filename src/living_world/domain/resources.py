@@ -220,6 +220,7 @@ class Consignment(Record):
     units: int
     price: int
     tariff: int
+    store: str = ""
     recipient: str = ""
     mandate: int = 0
     quote: int = -1
@@ -475,6 +476,7 @@ class Load(Record):
     order: Batch | None = None
     town: str
     manifest: dict[str, int] = {}
+    outbound: bool = False
     capacity: int
     cart: str = ""
     performance: int = 0

@@ -403,6 +403,8 @@ def check_loads(w: World) -> None:
                 or e.markets[load.town].carts.get(load.cart) != load.capacity
             )
             or load.capacity <= 0
+            or load.outbound
+            and (b or load.author != n or load.performance)
             or sum(load.manifest.values()) > load.capacity
             or load.manifest != accounts.possessed(w, load.account)
             or load.performance

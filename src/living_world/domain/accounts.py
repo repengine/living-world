@@ -275,6 +275,7 @@ def matching_collection(w: World, task: Task) -> bool:
             depot.owner != depot.town
             or not load
             or load.order
+            or load.outbound
             or load.manifest
             or task.cart != load.cart
             or load.authority != depot.source

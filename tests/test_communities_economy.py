@@ -10,6 +10,7 @@ from living_world.domain.state import DAY, TOWNS, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
+    arrivals,
     clock,
     economy,
     exchange,
@@ -399,10 +400,10 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
     assert w.treasury[COAST] == initial + 2 and e.freight[0].due == w.at + 3 * DAY
     w.blocked["road"] = 5
     w.at += 3 * DAY
-    freight.receive(w)
+    arrivals.receive(w)
     assert w.events[-1].kind == "cargo held" and e.freight[0].units == 32
     w.at += 2 * DAY
-    freight.receive(w)
+    arrivals.receive(w)
     assert e.deliveries["boards"] == 32
     e.demand["boards"] = 1
     with pytest.raises(Invalid):
@@ -412,7 +413,7 @@ def test_road_tolls_delays_finite_external_bids_and_spoilage() -> None:
         do(w, n, "ship", "boards", "outside", 1)
     do(w, n, "ship", "fish", "outside", 4)
     w.at += 5 * DAY
-    freight.receive(w)
+    arrivals.receive(w)
     assert e.spoiled["fish"] == 4 and not e.freight
     w.check()
 

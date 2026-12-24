@@ -12,11 +12,11 @@ from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
+    arrivals,
     clock,
     correspondence,
     decisions,
     exchange,
-    freight,
     kin,
     plans,
     play,
@@ -88,7 +88,7 @@ def test_freight_owner_learns_of_delivery_only_when_word_returns() -> None:
     assert lot.source in p.expecting
     p.town = w.towns[1]
     w.at = lot.due
-    freight.receive(w)
+    arrivals.receive(w)
     assert n not in w.events[-1].audience and lot.source in p.expecting
     assert w.society.notices[-1].source == w.events[-1].number
     w.at += DAY

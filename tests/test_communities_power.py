@@ -4,7 +4,16 @@ from operations import complete_activity, inn_layout
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, appeals, clock, mandates, plans, play, politics
+from living_world.simulation import (
+    activities,
+    appeals,
+    arrivals,
+    clock,
+    mandates,
+    plans,
+    play,
+    politics,
+)
 from living_world.simulation.decisions import disabled
 
 
@@ -392,7 +401,7 @@ def test_grain_import_needs_signature_stock_time_and_money() -> None:
     assert len(e.freight) == 1
     act(w, "Mira", "reserve", "cancel")
     w.at = e.freight[0].due
-    freight.receive(w)
+    arrivals.receive(w)
     assert e.stock[shop]["grain"] == 480 and not e.freight
     w.check()
     accounts.transfer(agreed, shop, "Mira", "coins", agreed.economy.cash[shop])

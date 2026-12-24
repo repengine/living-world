@@ -333,6 +333,7 @@ class WorkOrder(Record):
 
 class Task(Record):
     move: Move | None = None
+    tenders: list[Consignment] = []
     loads: list[Consignment] = []
     parcel: Parcel | None = None
     release: Release | None = None
@@ -773,7 +774,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 80
+    version: int = 81
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

@@ -10,9 +10,11 @@ from . import (
     ambitions,
     appeals,
     appointments,
+    arrivals,
     assistance,
     attendance,
     carriage,
+    commerce,
     conflict,
     contributions,
     correspondence,
@@ -47,6 +49,7 @@ from . import (
     replies,
     residence,
     shelter,
+    shipping,
     social,
     staffing,
     survival,
@@ -204,7 +207,7 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> Party | None:
             carriage.deliver(w, t)
             return None
         if t.verb in geography.CONSIGNMENTS:
-            freight.finish(w, t)
+            shipping.finish(w, t)
             return None
         if t.verb == "claim":
             relief.pickup(w, t)
@@ -308,6 +311,13 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
         raise Invalid("Finish the current activity first.")
     if t.travel_to:
         replies.identify(w, t, delayed=True)
+    if (
+        not t.journey
+        and (t.verb == "dispatch" or t.verb == "purchase" and (t.travel_to or t.agreement))
+        and not at_service(w, n, "landing")
+    ):
+        commerce.arrange(w, t, ask, submit=begin)
+        return
     if t.delivery and not t.journey:
         steps = errands.stops(w, t)
         j = journeys.embark(
@@ -725,7 +735,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                 if leg.due == at:
                     _arrival(w, n)
         if at == midnight or any(lot.due == at for lot in w.economy.freight):
-            freight.receive(w)
+            arrivals.receive(w)
         rounds = sorted(
             (t for t in w.tasks.values() if t.due == at and t.verb == "fetch"),
             key=lambda trip: (trip.town, min(trip.clients.values()), w.people[trip.actor].claim_order),

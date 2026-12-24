@@ -13,13 +13,24 @@ from ..domain.accounts import close_store, free_jar, increase, inventory, room, 
 from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Invalid, Stop, Task, World
-from . import attendance, directions, geography, payroll, production, shifts, timing, transport
+from . import (
+    attendance,
+    directions,
+    freight,
+    geography,
+    payroll,
+    production,
+    shifts,
+    shipping,
+    timing,
+    transport,
+)
 from .cargo import cart, volume
 
 ISSUE = "collect supplies"
 RETURN = "deliver load"
 BORROW = "take cart"
-HANDLING = {ISSUE, RETURN, BORROW}
+HANDLING = {ISSUE, RETURN, BORROW, shipping.CONSIGN}
 
 
 def issue(w: World, t: Task, *, starting: bool) -> None:
@@ -73,8 +84,32 @@ def pickup_cart(w: World, n: str, source: int = 0) -> tuple[int, str]:
     return 0, ""
 
 
+def consignment(w: World, t: Task, *, starting: bool) -> None:
+    """Goods can leave the shop under the same signed sales authority as departure."""
+    shipping.authority(w, t)
+    shop = t.town + " market"
+    goods = shipping.outgoing(t)
+    if (
+        t.agreement
+        or not goods
+        or not at_service(w, t.actor, "market")
+        or any(amount > freight.surplus(w, t.town, item) for item, amount in goods.items())
+    ):
+        raise Invalid("The goods are no longer available for sale.")
+    size = sum(goods.values())
+    if starting:
+        t.cart = transport.cart(w, t.town, size)
+        t.locks = [t.cart] if t.cart else []
+        t.holds = {shop: goods}
+    elif t.holds != {shop: goods}:
+        raise Invalid("The consignment has changed.")
+    transport.check(w, t, size)
+
+
 def validate(w: World, t: Task, *, starting: bool = False) -> int:
-    if t.verb == BORROW:
+    if t.verb == shipping.CONSIGN:
+        consignment(w, t, starting=starting)
+    elif t.verb == BORROW:
         if starting:
             t.agreement, t.cart = pickup_cart(w, t.actor, t.agreement)
             t.locks = [t.cart]
@@ -116,6 +151,17 @@ def deliver(w: World, t: Task) -> None:
 
     e = w.economy
     n = t.actor
+    if t.verb == shipping.CONSIGN:
+        event = w.emit(
+            n,
+            "goods entrusted",
+            f"{n} took market goods to offer at the landing.",
+            changes=shipping.outgoing(t),
+            causes=[int(t.proof), t.cause],
+        )
+        entrusted = transport.entrust(w, t, t.holds, event, author=n, authority=int(t.proof))
+        entrusted.outbound = True
+        return
     if t.verb == BORROW:
         event = w.emit(
             n,
