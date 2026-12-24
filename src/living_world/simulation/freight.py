@@ -60,11 +60,18 @@ def post(w: World, town: str, population: int) -> None:
     m.unfilled = {}
 
 
-def closed(w: World, route: str, item: str) -> bool:
+def closed(w: World, route: str, item: str = "") -> bool:
     return max(w.blocked.get(item, 0), w.blocked.get(route, 0)) > w.day
 
 
 ROAD_CAPACITY = 36
+
+
+def trading_routes(w: World, town: str) -> bool:
+    """Published closures and local transport links are known before reading the books."""
+    coastal = w.economy.land[town].capacity > 0 and not closed(w, "outside")
+    inland = len(w.towns) > 1 and not closed(w, "road")
+    return coastal or inland
 
 
 def load(w: World, route: str, day: int | None = None) -> int:

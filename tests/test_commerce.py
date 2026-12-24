@@ -305,3 +305,20 @@ def test_returned_supplies_do_not_count_as_use_and_remote_production_waits_for_a
     m.issues[0]["coins"] = 1
     with pytest.raises(Invalid, match="market issues"):
         w.check()
+
+
+@pytest.mark.parametrize("other_market", [False, True])
+def test_a_merchant_checks_the_books_if_there_is_still_someone_to_trade_with(
+    other_market: bool,
+) -> None:
+    w = opening(both=other_market)
+    w.services[TOWN]["market"] = "Market"
+    w.at = DAY - 60
+    # The closure runs through tomorrow's departure window.
+    clock.block(w, "outside", 2)
+    clock.advance(w, DAY + H)
+    visits = [x for x in w.events if x.kind == "market visit" and x.actor == N]
+    assert bool(visits) == other_market
+    assert not any(x.route == "outside" for x in w.economy.freight)
+    assert freight.active(w, TOWN)
+    w.check()

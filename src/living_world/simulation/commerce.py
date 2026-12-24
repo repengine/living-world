@@ -70,7 +70,11 @@ def review(
         return
     n = m.delegate
     grain = freight.standing(w, town)
-    regular = freight.mandated(w, town) and w.day % freight.TRADE_PERIOD in {0, 1}
+    regular = (
+        freight.mandated(w, town)
+        and w.day % freight.TRADE_PERIOD in {0, 1}
+        and freight.trading_routes(w, town)
+    )
     if not regular and not grain:
         return
     if n in w.suspended or n in w.travel:
