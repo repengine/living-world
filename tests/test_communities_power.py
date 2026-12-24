@@ -96,10 +96,15 @@ def test_power_finance_and_effects_of_ballots() -> None:
     if "Mira" in w.tasks:
         clock.advance(w, w.tasks["Mira"].due)
     act(w, "Mira", "challenge")
+    # Another resident may already have petitioned about the blocked road.
+    [challenge] = [h for h in w.civic.hearings if h.person == "Mira" and h.subject == "election"]
+    pending = [h for h in w.civic.hearings if h != challenge]
     w.people["Mira"].away = True
-    politics.hearing(w, w.civic.hearings[0], submit=clock.begin)
+    politics.hearing(w, challenge, submit=clock.begin)
     w.people["Mira"].away = False
     assert w.counters["adjourned"] == 1
+    assert w.events[-1].kind == "adjourned" and challenge.source in w.events[-1].causes
+    assert w.civic.hearings == pending
     w.check()
 
 
