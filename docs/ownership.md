@@ -90,3 +90,13 @@ Only the daily boundary can charge a shortfall to the next day's labor.
 The rule for finishing a rest has the same delivery boundary as other
 activities. The [controls](../tests/test_recovery.py) check the additional
 interruption receipt and reject inconsistent active and paused intervals.
+
+
+The [household rules](../src/living_world/simulation/households.py)
+own access to shared goods and the named funds for rent. [Custody](../src/living_world/simulation/custody.py)
+records where property awaits collection. [Preparations](../src/living_world/simulation/preparations.py)
+proposes actually collecting it. Travel, freight, errands and retrieval
+use the same capacity in [resources](../src/living_world/domain/resources.py).
+A proposed [contribution](../src/living_world/simulation/contributions.py)
+goes through the ordinary scheduler. The daily boundary can settle only
+the lease against an existing deposit.

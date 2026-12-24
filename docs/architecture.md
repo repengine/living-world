@@ -302,3 +302,26 @@ only sees local availability and known routes. A suggestion cannot authorize
 an order. The [presence rules](../src/living_world/domain/presence.py)
 also own physical capacity to start work and distinguish an audible
 approach from having time to engage.
+
+
+### Household authority and provision
+
+[Households](../src/living_world/simulation/households.py) separates
+membership from reach. Forecasts allow for returning residents. Actual
+claims require presence, permission and unreserved goods. A meal share,
+a discretionary withdrawal and authority to spend a common purse are
+different rights. A paused or delayed transfer cannot switch addresses.
+A tenant can leave coins for a standing weekly charge. A pooled tenancy
+draws from its named common fund. The charge never follows the tenant
+to another address. [Custody](../src/living_world/simulation/custody.py)
+holds rent at the premises until collection. The tenant still owes any
+unpaid amount. Moving, collecting a deposit and holding office are
+separate changes.
+
+[Contributions](../src/living_world/simulation/contributions.py) compares
+keeping personal supplies with available transfers and other plans.
+A known due date can justify the trip. Only arrival allows inspection
+of the purse. Pending deposits can motivate a later review without being
+credited early. Collection and storage occupy the person executing them.
+The comparison uses an offline policy and a weekly opportunity. It does
+not establish general household governance.

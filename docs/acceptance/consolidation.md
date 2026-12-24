@@ -2022,3 +2022,44 @@ household at Salt steps could still use a common cistern. A weekly review
 could replace Jon with Vera when neither was at home. Physical capacity
 to work moved to presence at b19effc to keep access independent of
 production. No inference or confirmation seeds were used.
+
+
+### Household rights and voluntary contributions · worlds 62–64
+
+The initial comparison on seed 42 let two adults each budget for all
+of two portions. A separate household's cistern also counted as a
+drink. At 293ca53 each adult can budget for one. Seven focused access
+checks and 243 integrated checks passed. Counting only residents
+currently present initially suppressed Una's warning at the inn.
+Planning now allows for a housemate's return while actual claims still
+require presence.
+
+At de80131 the lease remains with its tenant during absence. A first
+attempt ended the right of return on moving. Three existing residence
+checks caught that error. A separate comparison showed the same final
+balance after either paying rent in advance or failing to pay it and
+being taxed. The test follows both receipts and the outstanding debt.
+The [household suite](../../tests/test_households.py) includes a private
+deposit, no deposit, a move, cancellation and inheritance. A focused
+group of 229 checks passed.
+
+At f9ba59f the [district controls](../../tests/test_contributions.py)
+advance from one second before the weekly review in a new world, seed
+42. Bran walked twelve minutes from the square to inspect the rent
+deposit. He spent an hour setting aside three coins, found no reason
+to do so in the funded comparison and retained them under pressure
+from hunger. With insufficient labor the route was unavailable.
+At the farm Vera chose a second hour of work after Jon's two coins
+failed to arrive. Lack of labor, refusal and a changed destination for
+a player order have separate controls. These are offline decisions and
+automated player commands with replay. They do not test human judgment.
+Of 313 checks one resumed a paused walk without acknowledging the
+warning on entry. Using the ordinary player command at dbc777b verified
+the warning, ten remaining minutes and a stop at the same intermediate
+site. All 52 focused checks passed.
+
+Meal allocation can still bypass occupied time at the daily boundary.
+Public funds still require a present official. The existing weekly
+tax is an automatic assessment and collection. Authority to appoint
+a new steward, change a lease or collect contested taxes needs separate
+review in Phase 13. No mortality, supply or confirmation study was run.

@@ -138,13 +138,13 @@ and generation of new regions in Phase 18.
 - [x] Reconcile partial rests, time already slept, illness, weather and testimony about an expected delivery. Carry any shortfall to the next workday.
 - [x] Reconcile exposure during the day with the weather used at the next daily boundary. Investigate shortfalls when an earlier errand and a shift compete with a later trip for drinking water.
 - [x] `4A.2` Connect sleep, fatigue, health and illness to capacity, recovery and the risks of leaving shelter.
-- [ ] `4B.1` Derive access from possession, residence, pooling rules, protected shares, delegation and individual permission at the time of use.
+- [x] `4B.1` Derive access from possession, residence, pooling rules, protected shares, delegation and individual permission at the time of use.
 - [ ] `4C.1` Account for food and water from source through storage, processing, transport and consumption, including waste.
 - [ ] `4D.1` Represent responsibility for a dependent separately from the practical ability and willingness to provide care.
 
 ### Implementation
 
-- [ ] `4B.2` Allow disagreement over scarce household supplies. Resolve competing claims without double use or automatic consent.
+- [x] `4B.2` Allow disagreement over scarce household supplies. Resolve competing claims without double use or automatic consent.
 - [ ] `4C.2` Permit partial purchases, wage redemption and partial relief. Preserve remaining need and outstanding claims.
 - [ ] `4C.3` Require real fuel, materials, equipment and time for cooking. Account for season, freight delay and spoilage before use.
 - [ ] `4D.2` Give guardians timely, attributable evidence of a dependent's needs and overlapping commitments.
@@ -154,6 +154,8 @@ and generation of new regions in Phase 18.
 ### Integration
 
 - [ ] `4D.3` Charge caregiving, collection and accompaniment to the people doing them. Follow the displaced shift and its effects on later purchases.
+- [x] Keep the tenancy separate from presence and household office. Follow a chosen deposit through arrival, cancellation, a second resident's review and the rent due.
+- [ ] Replace automatic overnight eating with occupied time, a reserved serving and a fresh check before consumption. Compare a late purchase with a completed meal.
 - [ ] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
 - [ ] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
 - [ ] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
@@ -522,6 +524,7 @@ A leisure label, attendance bonus, unlocked recipe or global discovery flag says
 
 - [ ] `13A.1` Share membership, decision procedures, duties and rights across households, workshops, businesses, clubs, religious groups, guilds, councils, factions and public bodies.
 - [ ] `13A.2` Distinguish assets held collectively, property under management and members' personal possessions and debts.
+- [ ] Revisit household office vacancies and voluntary lease change or termination. Separate assessment, collection and resistance for the weekly tax, including the collector's reach.
 - [ ] `13B.1` Record each standing instruction's author, delegated scope, term and conditions for revocation. Identify decisions requiring fresh approval.
 - [ ] `13C.1` Specify how a group may propose, object, decide, delegate, remove officers and revise its own procedures.
 - [ ] `13D.1` Give each incident, allegation, witness statement and finding a distinct history with authorized readers.
