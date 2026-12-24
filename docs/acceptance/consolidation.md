@@ -1572,3 +1572,155 @@ core rules 3, same seed and conditions. The observations and replay results
 were unchanged. The roadmap additions passed the document checks and 124
 focused offline tests on that export. The source review still reports a
 33-module import cycle. Consolidation model usage remains unmeasured.
+
+### Errands at 9988f2a · rules 41
+
+Seed 42 offline. Before the change someone could buy food here, or set
+out for their own meal elsewhere. A carer with the means to do so at
+a distant stall could not arrange a return delivery. The unentered
+comparison that had a death at day 19 reached 21 days without a missed
+meal. All four 33-day blockade comparisons passed, including the
+controls for actual deliveries, substitutions and survival.
+
+The direct and ordered board errands initially failed to search for a
+directory. They now include the detour and a fresh route check. The
+carer compares the cost of travel once. A changed spending limit at
+completion releases held coins. A later refusal keeps the purchase with
+the buyer. All 47 selected checks passed, including 14 errand checks
+with journal restarts. A separate 76-check run before the last two
+controls also covered the yearly harvest. The choice of refusal and
+the destination changes in these tests are imposed comparisons. The
+choice of remedy for the ward is independent. Initial contact still
+requires a shared site. A missed water queue needs further work.
+
+### Leaving in time at 5089db7 · rules 42
+
+Seed 42 offline. The single-settlement comparison started with one
+drink and twenty units daily replenishment before weather. Someone at
+the inn kept losing out after walking to a queue already served. Once
+people could budget a trip after going short, the 25-day history retained
+30 residents with 69 missed portions and 79 missed drinks. Timely arrival
+did not guarantee a drink. The second shortage after removing stored
+water, four blockade comparisons, both learning comparisons and the
+reversal check all passed.
+
+The eleven focused comparisons include three lengths of approach,
+taking control before departure, new private supply, changed access,
+an unknown address, a longer walk and exhausted capacity. A second
+person faced a different shortage and arrived from work via home to
+buy food. The first control takeover stopped on an earlier urgent
+event. Take control one second before departure and verify that time
+actually reaches the review. Five ownership checks in the working tree
+could not read docs/ownership.md during an independent documentation
+change. No deletion or change to those checks is part of this commit.
+
+### Shared travel at d5549f3 · rules 43
+
+The 5089db7 export passed 881 tests. Two checks injected the daily
+requirement at its old location, and a third expected the next day to
+have no scheduled response to a shortage. The corrections at f9c668d
+and eb8a575 check the revised owner, calculated shortfall and the
+one new appointment with a source in the missing meal.
+
+Seed 42 offline, district layout. A guardian with three stocked packs
+and a known correspondent chose to ask for shelter. The offer and
+reply preceded preparation. Three people walked 41 minutes from Harbor
+to Fields, spent six hours on the pass, then walked 41 more minutes
+from Yard. Their home stayed unchanged until the last second. Replay
+matched. Losing a roof, authority, space, address or host prevented
+admission. Closing a path initially surprised the test by permitting
+a longer detour. Retain it alongside the loss of both ways out.
+A second comparison followed a public muster and loss of office.
+227 selected checks passed. An unstocked family could get an offer
+but fail to set out for lack of provisions. Leave provisioning and
+the other remaining sources of movement open.
+
+### Decision audit at b78fbd8 · rules 44
+
+Seed 42 offline. At d5549f3 accepting a work order, catching fish and
+reaching a market that had moved all counted as completed work. A
+purchase could complete care after the intended recipient left. Even a
+new day of work could attach to yesterday's failed delivery.
+
+The recorded district comparison now stays pending through the order,
+walk, fishing and arrival with the goods. A minute of delivery closes it.
+Walking home adds no evidence of performance. Depletion, cancellation
+and a relocated market retain different receipts. A new shift gets a
+new choice even if the person decides to do the same thing. Repeated
+reviews can increase recorded counts without changing behavior.
+An unentered two-person errand separates looking up directions, a
+purchase, the actual exchange and later intake. A missing dependent
+blocks the purpose, a refusal declines it, one portion of three records
+partial performance. A pause stays pending through a delay. 130 focused
+checks passed and the expanded ten-case file passed separately. An
+initial test expected the move itself to choose the job. The work
+decision belongs to the trip. Earlier private links apply only to
+research. Delay, debt and later repayment still needed attribution.
+
+The clean export of d5549f3 passed make ci. The Python suite ran 900
+checks at 95.32% overall and 94.72% in the consolidated code. Both
+112-turn browser lines and restart checks passed. This predates world
+44.
+
+### Paying the right claim at 032d2ff · world 45
+
+Core rules 3, offline policies, seed 42. A fresh shift used to receive
+the total paid against its own and earlier debts. Delayed cash could
+not identify a particular performance. Balances now retain that source
+through a partial payment, an offer of goods, interruption and succession.
+Unsecured cash takes the oldest unreserved claim first. Earmarked
+commission money belongs to that commission.
+
+A distributed market started without coins. An unentered worker delivered
+on credit. One payment cleared three earlier shifts of six, four and
+four coins. One coin reached the new four-coin shift. The next weekly
+payment cleared the remaining three. Replaying the history reconciled each
+portion with its own output. A separate comparison reserved parts of
+two claims for food. Interruption released them and a later claim could
+not replace either. A successor collected a deceased worker's right once.
+The first implementation counted a two-coin allowance as wages even on a
+day with no catch. Both affected checks passed after separating workers
+from beneficiaries. 161 related checks, 70 focused audit, boundary and
+payment checks, and 38 compliance checks passed. The updated caller checks
+limit settlement and wage entry. None of this establishes that the worker
+valued the arrangement or made a good choice.
+
+A clean export of 032d2ff passed make ci. The Python suite ran 919
+checks at 95.35% overall and 94.76% in the consolidated code. Both
+browser branches and the restart checks passed.
+
+### Residence and venues at 4d0849b and 3eff854 · worlds 46 and 47
+
+Seed 42, offline, core rules 3. The initial move of household registration,
+invitation decisions and relocation out of the family rules left a stale
+daily caller. After fixing that, 206 related checks and 61 boundary checks
+passed. Preparation reaches the clock through a proposal. After release,
+a separate journey can start. A vote, promise or invitation alone cannot
+place anyone at the destination.
+
+In the distributed layout an explicit trip to sell a meal took 68 minutes.
+A filing took 20, changing residence took 72 and leaving the region took 85.
+The first comparisons found the order parser rejecting all four. Standing
+instructions now accept explicit activities, excluding immediate combat
+responses and requests for clarification. Each ordered trip waited five
+minutes first, then matched the direct interval. One second before completion
+the room fee was held, the town had yet to receive it and the old home
+remained registered. Moving the stalls during a purchase prevented the sale.
+Losing sight of a contact during a walk invalidated the last sighting without
+revealing the new address. A letter still used the postal address. An earlier
+version lost punctuation in a traveling writer's text. The corrected command
+preserves the whole message including “then”. All 134 focused checks passed.
+The district map is a controlled transfer within one setting. It establishes
+neither the quality of the decision nor life outside the simulated region.
+
+### Scope of the physical review
+
+At the user's request, finish Phase 3 against the physical action requirement
+in the design and proceed in order. Require the full trip from discovering a
+workplace or service to using it or responding to failure. Keep tests for
+different actors, redistributions, blocked access and deliberate refusal.
+After those common rules hold, compare further searches for provisions and
+refuge in Phase 4, learning about distant places in Phase 5, personal reasons
+for going or staying in Phase 6, enterprise logistics in Phases 10–11 and
+new geography in Phase 18. Retain all these obligations. Phase 3 is still
+open for the controls below and a separate review.

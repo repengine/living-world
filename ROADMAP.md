@@ -50,6 +50,14 @@ provisional evidence under the shared rules before accepting a phase.
 
 ## Phase 3 — Physical action [Active]
 
+Close this phase after a separate review of the shared physical rules,
+including a complete autonomous trip across redistributed sites and the
+case where access changes. Continue to Phase 4 when those checks hold.
+Further geography belongs with the need it serves. Compare searches for
+provisions and hosts in Phase 4, knowledge of distant sites in Phase 5,
+reasons to travel or stay in Phase 6, production and trade in Phases 10–11
+and generation of new regions in Phase 18.
+
 [Work stages and private handovers](docs/decision-examples.md) (R2, D3) offer controls for distinguishing progress from fulfillment.
 
 - [x] Reserve materials and workspace for timed production. Check progress, interruption and release in the demonstrated work paths.
@@ -91,6 +99,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Let people collect goods elsewhere for someone they have met. Compare a carer's decision with direct and scheduled errands for water and boards. Bind the purchase at the stall and the handoff on return. Verify interruption of the plan, withdrawals of consent, partial terms, actual intake and replay.
 - [x] Budget a walk backwards from a public collection after a personal shortage. Share the timetable with the clock and the drinking priority decision. Reconsider changes to the route, strength, need and player control. Arrival conveys no right to jump the queue.
 - [x] Connect a shared approach and onward walk for groups. Recheck each traveler and the invitation, then separate admission from arrival. Verify a household and a public muster under changed authority, a shared detour and loss of the last route.
+- [x] Ground directed trips in the same service and workplace requirements as local attempts. Compare direct and ordered visits, stale sightings, moving services, lodging and actual passage outside the region.
 - [ ] Carry the same constraints into departures outside the region, obtaining missing provisions, custody of a dependent and returning to a former home. Preserve individually authorized participation on each step.
 - [x] Distinguish source-specific availability from pooled cooking and drinking claims. Recheck visible availability across storage and released reservations.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
@@ -103,7 +112,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Move immediate gifts, aid, shifts and trade onto scheduled execution. Trace the water appeal through delivery. Keep balance calculations and legitimate instantaneous effects at their owners. Use one handoff interval for quotes, attendance and validation.
 - [x] Share the action start decision across ordinary play, orders, policy and disposable research controls. Separate permission, refusal, pending work and performance. Verify pass travel, real holds, interruption, replay and the in-transit population measure before reusing study evidence.
 - [x] Carry the purpose of a multi-stop attempt through the approach, work and delivery. Measure terminal outcomes separately from intermediate walks.
-- [ ] Reconcile the decision audit with the required journey outcome, including pending work, a blocked source, completed work with failed delivery, later payment and an optional return. Preserve legitimate partial progress. Transfer the check to care with a missing recipient.
+- [x] Reconcile the decision audit with the required journey outcome, including pending work, a blocked source, completed work with failed delivery, later payment and an optional return. Preserve legitimate partial progress. Transfer the check to care with a missing recipient.
 - [x] Separate the question and response protocol from the local process. Bind private replies to the actor and role, and keep fixed sampler receipts distinct.
 - [x] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Preserve independent measurements and the archived worker.
 - [x] Separate access evidence from inventory. Test unseen, empty and stocked stalls and prior consumption.
