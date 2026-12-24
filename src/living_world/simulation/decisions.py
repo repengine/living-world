@@ -13,6 +13,7 @@ from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
 from ..domain.presence import at_home, at_service, can_address, witness
+from ..domain.recollection import situation
 from ..domain.state import Person, World, timestamp
 from . import notices, prices
 
@@ -153,8 +154,13 @@ def personal(w: World, n: str, *, observed: bool = False) -> list[str]:
         *weather,
         *[
             f"I remember {m.text}"
-            for m in recall(p, w.at, limit=4)
-            if m.kind in {"work", "teaching", "aid", "repayment"}
+            for m in recall(
+                p,
+                w.at,
+                limit=4,
+                context=situation(w, n),
+                kinds=frozenset({"work", "teaching", "aid", "repayment", "agreement", "contract"}),
+            )
         ],
     ]
 

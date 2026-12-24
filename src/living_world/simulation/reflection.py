@@ -3,6 +3,7 @@
 from ..domain import Invalid
 from ..domain.knowledge import recall, remember
 from ..domain.presence import can_address, can_work
+from ..domain.recollection import situation
 from ..domain.state import Task, World
 from .decisions import Ask, Question, decide
 from .proposals import Submit
@@ -26,7 +27,7 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
             continue
         _, k, c = min(pending, key=lambda x: (x[0], x[2].event))
         b = p.bonds[k]
-        related = recall(p, w.at, person=k, limit=6)
+        related = recall(p, w.at, person=k, limit=6, context=situation(w, n))
         if k in p.losses:
             c.settled = w.emit(
                 n,

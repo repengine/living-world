@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, can_address, capable_adult, together
+from ..domain.recollection import situation
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import directions, freight, journeys, mandates, offices, politics, prices, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
@@ -397,8 +398,25 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
                         f"My hunger is {p.hunger}. My thirst is {p.thirst}. My attitude to risk is {p.traits.get('risk', 50)} out of 100. I value honesty at {p.traits.get('honesty', 50)} out of 100.",
                         *[
                             m.text
-                            for m in recall(p, w.at, topic=f.aim, limit=4)
-                            if m.kind in {"teaching", "care", "theft", "betrayal", "aid", "harm"}
+                            for m in recall(
+                                p,
+                                w.at,
+                                topic=f.aim,
+                                limit=4,
+                                context=situation(w, n),
+                                kinds=frozenset(
+                                    {
+                                        "teaching",
+                                        "care",
+                                        "theft",
+                                        "betrayal",
+                                        "aid",
+                                        "harm",
+                                        "agreement",
+                                        "contract",
+                                    }
+                                ),
+                            )
                         ],
                     ]
                     if w.edition == "E2"

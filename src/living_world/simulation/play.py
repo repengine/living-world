@@ -6,6 +6,7 @@ import re
 
 from ..domain.accounts import endow
 from ..domain.judgments import accounts_heard
+from ..domain.knowledge import recall
 from ..domain.participation import Tender
 from ..domain.presence import (
     asleep,
@@ -20,6 +21,7 @@ from ..domain.presence import (
     walking,
     witness,
 )
+from ..domain.recollection import situation
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     access,
@@ -478,6 +480,11 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Memories": ([f"My recollection · {p.background}"] if p.background else [])
         + [p.record[src] for src in sorted(p.record)]
         + [m.text for m in p.milestones[-8:]],
+        "What comes to mind": [
+            f"{timestamp(m.at)} · {m.site or m.place} · {m.text}"
+            for m in recall(p, w.at, context=situation(w, n), limit=4)
+            if m.text and not any(secret.casefold() in m.text.casefold() for secret in p.protected)
+        ],
         "Records": list(p.readings.values()),
         "Personal aims": [p.goal],
         "Staffing": [
