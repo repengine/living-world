@@ -7,7 +7,7 @@ from ..domain import Invalid
 from ..domain.deliberation import Alternative
 from ..domain.resources import Batch
 from ..domain.state import Stop, World
-from . import agenda, carriage, geography, itineraries, production, timing
+from . import agenda, carriage, geography, itineraries, methods, production, timing
 from .shifts import offer
 
 
@@ -50,7 +50,8 @@ class Proposals:
         value: int,
         reason: str,
     ) -> None:
-        evidence: set[int] = set()
+        earlier = self.options.get(option)
+        evidence = set(earlier.basis) if earlier else set()
         possible = Alternative(reason=reason, score=value)
         self.options[option] = possible
         if option == "rest":
@@ -92,6 +93,8 @@ def _consider(
     private = option.startswith("own ")
     skill = option.removeprefix("own ")
     account = n if private else p.town + " market"
+    if private and (example := methods.familiar(w, n).get(skill)):
+        evidence.add(example)
     b = production.quote(w, n, skill, account, anticipate=True, evidence=evidence)
     if not private and not offer(w, b):
         raise Invalid("No authorized paid shift is available.")

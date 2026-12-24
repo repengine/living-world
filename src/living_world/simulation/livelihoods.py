@@ -18,6 +18,7 @@ from . import (
     drinking,
     geography,
     mandates,
+    methods,
     production,
     provision,
     sources,
@@ -315,10 +316,21 @@ def alternatives(
     rest = 12 + wear + (100 - t.get("diligence", 50)) // 6 + int(p.age >= 65) * 28
     results = {"rest": (rest, "keep time for myself")}
     if p.hunger or p.coins < 3:
-        results["own gather"] = (
-            20 + income + min(35, p.arrears),
-            "secure a meal before risking another unpaid shift",
-        )
+        excluded: dict[str, Alternative] = {}
+        for lead in methods.explore(w, n, excluded=excluded):
+            b = lead.batch
+            if not (amount := b.outputs.get("food", 0)):
+                continue
+            name = "own " + b.skill
+            food = 20 + income + min(35, p.arrears)
+            results[name] = (
+                food + min(3, amount) * 2 - 2 * b.hours,
+                f"secure up to {amount} portions in {b.hours} hours before risking an unpaid shift",
+            )
+            if screened is not None:
+                screened[name] = Alternative(reason=results[name][1], basis=list(lead.evidence))
+        if screened is not None:
+            screened.update({"own " + k: a for k, a in excluded.items()})
     if role != "home":
         obstacle = regular_offer(w, n, role, view)
         if (
@@ -394,9 +406,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     presented: list[str] = []
     if w.local and n != w.player and crisis and len(ranked) > 1 and r.deliberated != situation:
         # Preserve a way to refuse or live by one's own work even in a busy market.
-        options = list(
-            dict.fromkeys([*ranked[:3], *(k for k in ("own gather", "rest") if k in scores)])
-        )
+        independent = next((k for k in ranked if k.startswith("own ")), "")
+        options = list(dict.fromkeys([*ranked[:3], *(k for k in (independent, "rest") if k)]))
         q = Question(
             role="judgment",
             actor=n,

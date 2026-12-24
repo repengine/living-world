@@ -11,7 +11,7 @@ from ..domain.impressions import Influence
 from ..domain.intentions import Ambition, Stage
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
-from . import letterwriting, mandates, production
+from . import letterwriting, mandates, methods, production
 from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
 
@@ -142,30 +142,59 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
 
 def independent_work(w: World, p: Person, considered: dict[str, Alternative]) -> Ambition | None:
     """A hoped-for yield can be wrong. Only work at the site can establish it."""
-    role = production.trade(p.work)
-    skills = [role, *sorted(p.skills, key=p.skills.__getitem__, reverse=True)]
-    if p.arrears:
-        skills.append("gather")
+
+    def description(skill: str) -> str:
+        return f"make goods from {skill} on my own account twice"
+
     motive = f"I am owed {p.arrears} coins." if p.arrears else "I can afford to try working for myself."
-    for skill in dict.fromkeys(skills):
-        wish = f"make goods from {skill} on my own account twice"
-        sources: set[int] = set()
-        try:
-            b = production.quote(w, p.name, skill, p.name, anticipate=True, evidence=sources)
-        except production.Unavailable as exc:
-            considered[wish] = Alternative(reason=motive, excluded=str(exc), basis=sorted(sources))
-            continue
-        if b.outputs:
-            considered[wish] = Alternative(reason=motive, basis=sorted(sources))
-            return Ambition(
-                interest="independence",
-                subject=skill,
-                target=2,
-                wish=wish,
-                motive=motive,
-                priority=p.traits.get("independence", 50) // 2 + 24 + min(30, p.arrears),
+    role = production.intention(p)
+    proposals: dict[str, int] = {}
+    excluded: dict[str, Alternative] = {}
+    for lead in methods.explore(w, p.name, excluded=excluded):
+        b = lead.batch
+        skill = b.skill
+        name = description(skill)
+        basis = list(lead.evidence)
+        if not (b.rank or p.arrears or lead.example):
+            considered[name] = Alternative(
+                reason=motive,
+                basis=basis,
+                excluded="I have no experience that would make this a livelihood.",
             )
-    return None
+            continue
+        practice = p.practice.get(skill)
+        familiarity = min(5, practice.count) if practice else 0
+        inclination = p.development.inclination("skill in " + skill, w.day)
+        proposals[skill] = (
+            4 * b.rank
+            + familiarity
+            + inclination
+            + int(skill == role) * 3
+            + p.aptitude.get(skill, 50) // 10
+            - b.hours
+        )
+        considered[name] = Alternative(
+            reason=f"{motive} I have rank {b.rank} and expect a shift of {b.hours} hours.",
+            basis=basis,
+        )
+    for skill, option in excluded.items():
+        option.reason = motive
+        considered[description(skill)] = option
+    if not proposals:
+        return None
+    skill = max(proposals, key=proposals.__getitem__)
+    for other in proposals:
+        if skill != other:
+            considered[description(other)].excluded = f"I prefer {skill} for my own work."
+    wish = description(skill)
+    return Ambition(
+        interest="independence",
+        subject=skill,
+        target=2,
+        wish=wish,
+        motive=considered[wish].reason,
+        priority=p.traits.get("independence", 50) // 2 + 24 + min(30, p.arrears),
+    )
 
 
 def obstacle(w: World, p: Person, a: Ambition) -> str:

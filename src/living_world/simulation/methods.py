@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from ..domain import Invalid
+from ..domain.deliberation import Alternative
 from ..domain.resources import Batch
 from ..domain.state import World
 from . import cargo, production
@@ -13,6 +14,7 @@ from . import cargo, production
 class Prospect:
     batch: Batch
     evidence: tuple[int, ...]
+    example: int
 
 
 def familiar(w: World, n: str) -> dict[str, int]:
@@ -26,20 +28,40 @@ def familiar(w: World, n: str) -> dict[str, int]:
         for skill, note in group.items():
             if note.occurrence not in {"lesson", "sighting"}:
                 continue
-            if skill not in known or note.event < known[skill]:
+            if not known.get(skill) or note.event < known[skill]:
                 known[skill] = note.event
     known.update(p.learned_from)
     known.update((skill, work.latest) for skill, work in p.practice.items())
     return {skill: known[skill] for skill in sorted(known) if skill in production.TASKS}
 
 
-def producing(w: World, n: str, item: str) -> Iterator[Prospect]:
-    """A quote may be wrong about a distant source. It confers no right to the stock."""
+def explore(w: World, n: str, *, excluded: dict[str, Alternative] | None = None) -> Iterator[Prospect]:
+    """Try each known method against personal supplies, rights and reported conditions."""
     for skill, source in familiar(w, n).items():
         evidence = {source} if source else set()
-        b = production.plan(w, n, skill, n, anticipate=True, evidence=evidence)
-        if b and b.outputs.get(item):
-            yield Prospect(b, tuple(sorted(evidence)))
+        try:
+            batch = production.quote(w, n, skill, n, anticipate=True, evidence=evidence)
+        except production.Unavailable as exc:
+            if excluded is not None:
+                excluded[skill] = Alternative(
+                    reason="Work on my own account.", excluded=str(exc), basis=sorted(evidence)
+                )
+            continue
+        if batch.outputs:
+            yield Prospect(batch, tuple(sorted(evidence)), source)
+        elif excluded is not None:
+            excluded[skill] = Alternative(
+                reason="Work on my own account.",
+                excluded="There is no finished product this shift.",
+                basis=sorted(evidence),
+            )
+
+
+def producing(w: World, n: str, item: str) -> Iterator[Prospect]:
+    """A quote may be wrong about a distant source. It confers no right to the stock."""
+    for lead in explore(w, n):
+        if lead.batch.outputs.get(item):
+            yield lead
 
 
 def here(w: World, b: Batch) -> bool:
