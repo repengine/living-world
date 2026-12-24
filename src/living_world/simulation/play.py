@@ -21,7 +21,7 @@ from ..domain.presence import (
     walking,
     witness,
 )
-from ..domain.recollection import situation
+from ..domain.recollection import dated, situation
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     access,
@@ -482,7 +482,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         + [p.record[src].body() for src in sorted(p.record)]
         + [m.text for m in p.milestones[-8:]],
         "What comes to mind": [
-            f"{timestamp(m.at)} · {m.site or m.place} · {m.text}"
+            f"{dated(p, w.at, m)} · {m.site or m.place} · {m.text}"
             for m in recall(p, w.at, context=situation(w, n), limit=4)
             if m.text and not any(secret.casefold() in m.text.casefold() for secret in p.protected)
         ],

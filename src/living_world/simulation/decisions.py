@@ -8,12 +8,12 @@ from typing import Literal
 
 from pydantic import Field
 
-from ..domain import DAY, Record, content_digest
+from ..domain import Record, content_digest
 from ..domain.inference import MODEL as MODEL
 from ..domain.inference import Unavailable
 from ..domain.knowledge import recall
 from ..domain.presence import at_home, at_service, can_address, witness
-from ..domain.recollection import situation
+from ..domain.recollection import Recollection, reconstruct, shared_memory, situation
 from ..domain.state import Person, World, timestamp
 from . import notices, prices
 
@@ -316,25 +316,8 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             if memory.kind in SHAREABLE_MEMORIES:
                 notes.append("Personal recollection: " + memory.text)
                 break
-    shared = recall(p, w.at, person=speaker, mutual=True, topic=words, limit=6)
-    for m in shared:
-        if m.kind in {
-            "theft",
-            "harm",
-            "repayment",
-            "betrayal",
-            "care",
-            "aid",
-            "joint work",
-            "visit",
-            "teaching",
-            "request for explanation",
-            "kept",
-            "invitation",
-            "agreement",
-        }:
-            notes.append(f"I remember {m.kind} involving {speaker} on day {m.at // DAY + 1}.")
-            break
+    if account := shared_memory(p, w.at, speaker, words):
+        notes.append(f"My memory of {account.episode.kind} with {speaker}. {account.account()}")
     return notes[:6]
 
 
@@ -360,11 +343,12 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
     elif topic.intersection({"news", "heard", "history", "remember", "happened"}):
         for m in reversed(p.milestones):
             if m.kind in SHAREABLE_MEMORIES:
-                when = timestamp(m.at).split(" · ")[0].lower()
+                when = reconstruct(p, w.at, m).date()
                 detail = m.text
                 if m.kind == "inheritance":
                     detail = detail.partition(" with ")[0].rstrip(".") + "."
-                lines.append(f"I remember this from {when}. {detail}")
+                when = "from " + when if when else "but I can’t place the day"
+                lines.append(f"I remember this {when}. {detail}")
                 if len(lines) == 3:
                     break
     elif topic.intersection({"job", "occupation", "profession"}) or (
@@ -383,7 +367,25 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
     ]
 
 
-def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bool = False) -> str:
+def reminisce(w: World, n: str, other: str, words: str) -> Recollection | None:
+    p = w.people[n]
+    topic = set(re.findall(r"[a-z]+", words.casefold()))
+    gap = w.day - p.contacts.get(other, w.day)
+    if gap < 7 and not topic.intersection({"remember", "before", "past", "met"}):
+        return None
+    if shared_record(w, n, other, topic):
+        return None
+    account = shared_memory(p, w.at, other, words)
+    if not account or any(s.casefold() in account.account().casefold() for s in p.protected):
+        return None
+    if (b := p.bonds.get(other)) and b.resentment > b.gratitude + b.affection:
+        return None
+    return account
+
+
+def speech(
+    w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bool = False, memory: str = ""
+) -> str:
     """The reply is attributed testimony, never an order, transfer or established observation."""
     p = w.people[n]
     if not can_address(w, speaker, n):
@@ -409,6 +411,11 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bo
             words = re.sub(re.escape(secret), "[private]", words, flags=re.I)
     options = ["answer using a fact above", "ask a relevant question", "decline to answer"]
     choices = recollections(w, n, speaker, words) if w.local and observed else []
+    if memory and w.local:
+        choices = [
+            memory,
+            *(choices or ["Could you be more specific?", "I’d rather keep that to myself."]),
+        ]
     if choices:
         q = Question(
             role="recall",
@@ -444,7 +451,7 @@ def speech(w: World, n: str, speaker: str, words: str, ask: Ask, *, observed: bo
         ):
             line = "I would rather keep that to myself."
     else:
-        line = (
+        line = memory or (
             f"I work as a {p.work}. What do you need?"
             if "work" in words.lower()
             else "What brings you here?"

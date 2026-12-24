@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from . import Invalid, Record
 from .claims import Evidence, Lead, Understanding, Unknown, learn
 from .experience import Experience, History, current
-from .recollection import compact
+from .recollection import Recollection, compact
 from .recollection import recall as recall
 from .ways import Directions
 
@@ -32,6 +32,7 @@ class Memory(Understanding):
     memories: list[History] = []
     milestones: list[History] = []
     episodes: dict[str, list[History]] = {}
+    recollections: dict[str, Recollection] = {}
     practice: dict[str, Experience] = {}
     concerns: dict[str, Concern] = {}
     last_observed: int = 0
@@ -40,6 +41,8 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
+        for other, account in self.recollections.items():
+            account.check(w, n, other)
         for index, entry in person.record.items():
             entry.check(w, n, index)
         for group in (self.memories, self.milestones, person.mailbox, *self.episodes.values()):

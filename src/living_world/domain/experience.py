@@ -12,6 +12,21 @@ if TYPE_CHECKING:
     from .state import Event, World
 
 
+class Exchange(Record):
+    """Only what passed between the two people. Household and payer accounts stay private."""
+
+    item: str
+    amount: int
+    received: bool
+
+
+def _exchange(view: Event, n: str, other: str) -> Exchange | None:
+    movement = view.movement
+    if movement and {n, other} == {movement.sender, movement.recipient} and n != other:
+        return Exchange(item=movement.item, amount=movement.amount, received=n == movement.recipient)
+    return None
+
+
 class History(Record):
     at: int
     event: int
@@ -27,6 +42,7 @@ class History(Record):
     site: str = ""
     weight: int = 1
     shared: bool = False
+    exchange: Exchange | None = None
 
     @classmethod
     def from_view(
@@ -54,6 +70,7 @@ class History(Record):
             place=view.town,
             site=view.site,
             weight=weight,
+            exchange=_exchange(view, n, other),
             shared=bool(other and other != n and other in view.met and n in view.met),
         )
 
@@ -75,6 +92,7 @@ class History(Record):
                     self.skill,
                 )
                 != (view.at, view.kind, view.text, view.town, view.site, view.channel, view.skill)
+                or self.exchange != _exchange(view, n, self.other)
                 or self.shared
                 != bool(self.other and self.other != n and n in view.met and self.other in view.met)
             ):

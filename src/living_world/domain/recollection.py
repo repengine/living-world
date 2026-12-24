@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from itertools import islice
 from typing import TYPE_CHECKING
 
-from . import DAY
+from . import DAY, Invalid, Record
+from .calendar import timestamp
 from .experience import History
 
 if TYPE_CHECKING:
@@ -164,3 +165,101 @@ def compact(p: Person, entries: list[History]) -> list[History]:
     )
     keep.update(x.event for x in islice(_distinct(ranked), 6 - len(keep)))
     return [x for x in entries if x.event in keep]
+
+
+def _similar(m: History, later: History) -> bool:
+    """The same situation can cue a second encounter even if the particulars differ."""
+    if not m.shared or not later.shared or later.at // DAY <= m.at // DAY:
+        return False
+    if (m.other, m.occurrence, m.source, m.place, m.site, m.skill) != (
+        later.other,
+        later.occurrence,
+        later.source,
+        later.place,
+        later.site,
+        later.skill,
+    ):
+        return False
+    a, b = m.exchange, later.exchange
+    if not a or not b:
+        return a == b
+    return a.item == b.item and a.received == b.received
+
+
+class Recollection(Record):
+    """A person's reconstruction. Never change the date of either source."""
+
+    episode: History
+    uncertain: bool = False
+    association: History | None = None
+    reply: int = 0
+
+    def date(self) -> str:
+        if self.uncertain and not self.association:
+            return ""
+        return timestamp((self.association or self.episode).at).split(" · ")[0].lower()
+
+    def account(self) -> str:
+        m = self.episode
+        where = f" at {m.site or m.place}" if m.site or m.place else ""
+        if transfer := m.exchange:
+            who = "You gave me" if transfer.received else "I gave you"
+            event = f"{who} {transfer.amount} {transfer.item}{where}."
+        else:
+            event = f"I remember our {m.kind}{where}."
+        if not (date := self.date()):
+            return f"{event} I can't place the day."
+        return f"{event} I think it was {date}." if self.uncertain else f"{event} That was {date}."
+
+    def check(self, w: World, n: str, other: str) -> None:
+        m = self.episode
+        m.check(w, n)
+        if second := self.association:
+            second.check(w, n)
+            if not self.uncertain or not _similar(m, second) or not m.event < second.event < self.reply:
+                raise Invalid("A mistaken date needs a distinct, similar encounter.")
+        response = w.current_event(self.reply)
+        if (
+            not m.shared
+            or m.other != other
+            or not m.event < self.reply <= w.serial
+            or response
+            and (
+                response.kind != "reply"
+                or response.actor != n
+                or response.counterparty != other
+                or self.account() not in response.text
+            )
+        ):
+            raise Invalid("A spoken recollection needs its own audience and source.")
+
+
+def reconstruct(p: Person, at: int, m: History) -> Recollection:
+    """Importance and memory sustain detail longer. A familiar setting can also mislead."""
+    span = 7 + p.development.faculties.memory + 4 * (m.weight - 1)
+    if at - m.at <= span * DAY:
+        return Recollection(episode=m)
+    associated = next(
+        (x for x in reversed(p.episodes.get(m.other, ())) if x.at <= at and _similar(m, x)), None
+    )
+    return Recollection(episode=m, uncertain=True, association=associated)
+
+
+def dated(p: Person, at: int, m: History) -> str:
+    """What can be dated from memory alone, without opening a written record."""
+    account = reconstruct(p, at, m)
+    if not account.uncertain:
+        return timestamp(m.at)
+    return f"Possibly {account.date()}" if account.association else "Date uncertain"
+
+
+def shared_memory(p: Person, at: int, other: str, topic: str) -> Recollection | None:
+    """A reunion can bring back the first important encounter without naming it."""
+    events = recall(p, at, person=other, mutual=True, topic=topic, limit=6)
+    words = _terms(topic)
+    candidate = max(
+        (m for m in events if m.occurrence not in {"speech", "reply"} and m.via == "observation"),
+        key=lambda m: (len(_terms(m.text + " " + m.kind) & words), m.weight, -m.event),
+        default=None,
+    )
+    return reconstruct(p, at, candidate) if candidate else None

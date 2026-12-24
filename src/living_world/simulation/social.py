@@ -29,7 +29,7 @@ def check_pair(w: World, n: str, k: str) -> None:
 
 def speak(w: World, t: Task, ask: Ask) -> None:
     """Words belong to the speaker. A listener may decline. Attendance proves contact alone."""
-    from .decisions import speech
+    from .decisions import reminisce, speech
 
     n, k = t.actor, t.target
     check_pair(w, n, k)
@@ -43,8 +43,14 @@ def speak(w: World, t: Task, ask: Ask) -> None:
         counterparty=k,
         signal=Signal(f"{n} spoke to {k}.", t.words, t.volume),
     )
-    answer = speech(w, k, n, t.words, ask, observed=t.observed_reply)
+    memory = reminisce(w, k, n, t.words)
+    answer = speech(
+        w, k, n, t.words, ask, observed=t.observed_reply, memory=memory.account() if memory else ""
+    )
     reply = w.emit(k, "reply", f"{k} says, “{answer}”", audience=[k, n], causes=[event], counterparty=n)
+    if memory and answer == memory.account():
+        memory.reply = reply
+        w.people[k].recollections[n] = memory
     react(w, k, n, "conversation", event)
     react(w, n, k, "conversation", reply)
 
