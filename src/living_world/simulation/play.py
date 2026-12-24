@@ -422,6 +422,14 @@ def notebook(w: World) -> dict[str, list[str]]:
         "Market notices": _market(w, n),
         "Expected deliveries": _deliveries(w, n),
         "Letters": [f"{timestamp(m.at)} · {m.text}" for m in p.mailbox],
+        "Trades I know about": [
+            *(f"At home I knew {k} for {skill}." for k, skill in p.household_trades.items()),
+            *(
+                f"{timestamp(view.at)} · {view.text}"
+                for group in p.examples.values()
+                for view in group.values()
+            ),
+        ],
         "Work experience": [
             f"{skill} · {a.count} shifts, {a.hours} hours. Last on {timestamp(a.last_at)}."
             for skill, a in p.practice.items()

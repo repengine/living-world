@@ -44,6 +44,7 @@ class Signal:
     unidentified: str = ""
     issue: str = ""
     affected: str = ""
+    demonstration: str = ""
 
     def occasion(self, at: int, town: str, site: str) -> Occasion | None:
         if not self.issue:
@@ -58,6 +59,7 @@ class Observation(Record):
     actor: str = ""
     text: str
     viewers: list[str]
+    skill: str = ""
 
 
 def audience(
@@ -129,7 +131,13 @@ def _perceive(w: World, event: Event, there: str, signal: Signal) -> Observation
         line_text = f"{actor or 'Someone'} said, “{signal.words}”"
         return Observation(channel="sound", actor=actor, text=line_text, viewers=[])
     if seen and signal.visible:
-        return Observation(channel="sight", actor=event.actor, text=signal.visible, viewers=[])
+        return Observation(
+            channel="sight",
+            actor=event.actor,
+            text=signal.visible,
+            viewers=[],
+            skill=signal.demonstration,
+        )
     return None
 
 
@@ -155,6 +163,26 @@ def _glimpses(w: World, event: Event, signal: Signal) -> list[Observation]:
     return [part for part in (named, partial) if part.viewers]
 
 
+def _attending(w: World, n: str, worker: str, signal: Signal) -> bool:
+    """Notice a relevant demonstration. Seeing the technique never shows its return."""
+    skill = signal.demonstration
+    if n == w.player and w.watching("sighting", signal.visible):
+        return True
+    p = w.people[n]
+    if skill in p.examples.get(worker, {}):
+        return False
+    d = p.development
+    if (aim := d.active("mastery")) and aim.subject == skill:
+        return True
+    return any(
+        item.interested
+        and item.offer.skill == skill
+        and p.skills.get(skill, 0) < item.offer.minimum
+        and item.current(w.at)
+        for item in d.discoveries.values()
+    )
+
+
 def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
     """Record only what escaped the exchange, once per observer at the time."""
     if (
@@ -172,9 +200,13 @@ def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:
         signal = handoff(m.sender, m.recipient)
     if signal.unidentified:
         return _glimpses(w, event, signal)
+    if signal.demonstration and (event.kind != "work" or event.skill != signal.demonstration):
+        raise Invalid("Visible practice must match the activity.")
     local: dict[str, Observation | None] = {}
     for n, p in w.people.items():
         if n in event.audience or not witness(w, n, event.town):
+            continue
+        if signal.demonstration and not _attending(w, n, event.actor, signal):
             continue
         if p.site not in local:
             local[p.site] = _perceive(w, event, p.site, signal)

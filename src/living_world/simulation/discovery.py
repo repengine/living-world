@@ -5,6 +5,8 @@ from ..domain.presence import at_service
 from ..domain.state import Person, World
 from . import staffing
 
+ATTENTION = 200
+
 
 def _read(w: World, n: str, offer: Prospect) -> Discovery:
     source = w.emit(n, "notice read", offer.terms, causes=[offer.authority], until=offer.until)
@@ -37,6 +39,7 @@ def inspect(w: World, n: str) -> list[Discovery]:
         if not prior or prior.offer != actual or not prior.current(w.at):
             learned = known[key] = _read(w, n, actual)
             changed = learned.source
+        known[key].interested = relevance(p, actual)[0] >= ATTENTION
     if changed and p.focus:
         p.focus.next_review = w.day
     return [known[key] for key in visible]
@@ -69,7 +72,7 @@ def assess(w: World, n: str, offer: Prospect) -> Alternative:
     if problem := staffing.qualifications(w, n, offer):
         return Alternative(reason=problem, excluded="unavailable", basis=basis)
     attention, relevant = relevance(p, offer)
-    if attention < 200:
+    if attention < ATTENTION:
         return Alternative(
             reason="The notice did not catch my interest.", excluded="overlooked", basis=basis
         )

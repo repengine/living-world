@@ -55,8 +55,8 @@ class Memory(Understanding):
                     or example.source != other
                     or example.other != other
                     or example.skill != skill
-                    or not example.shared
-                    or example.occurrence not in {"lesson", "reply"}
+                    or example.shared != (example.occurrence != "sighting")
+                    or example.occurrence not in {"lesson", "reply", "sighting"}
                     or (event := w.current_event(example.event))
                     and event.actor != other
                 ):
@@ -282,7 +282,9 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                         ),
                     )
                 p.last_observed = e.number
-                _retain(p, seen, seen.kind, seen.text, seen.actor)
+                note = _retain(p, seen, seen.kind, seen.text, seen.actor)
+                if seen.actor and seen.skill and seen.kind == "sighting":
+                    p.examples.setdefault(seen.actor, {}).setdefault(seen.skill, note)
     if practice:
         worker = w.people[e.actor]
         if practice != e.skill or e.actor not in e.audience or e.changes.get("hours", 0) >= 0:

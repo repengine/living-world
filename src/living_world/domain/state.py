@@ -169,6 +169,7 @@ class Event(Record):
                     urgent=self.urgent and self.counterparty == n,
                     kind="overheard" if part.channel == "sound" else "sighting",
                     text=part.text,
+                    skill=part.skill,
                     audience=[n],
                     channel=part.channel,
                     occasion=self.occasion,
@@ -866,7 +867,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 146
+    version: int = 147
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -992,6 +993,12 @@ class World(Record):
             destination=self.people[recipient].town,
         )
 
+    def watching(self, kind: str, text: str) -> bool:
+        return any(
+            term and term.casefold() in (kind + " " + text).casefold()
+            for term in [*self.watches, self.until_watch]
+        )
+
     def emit(
         self,
         actor: str,
@@ -1110,10 +1117,7 @@ class World(Record):
             "direction",
         }:
             self.trail = (self.trail + [view.text])[-18:]
-            matches = any(
-                w and w.casefold() in (view.kind + " " + view.text).casefold()
-                for w in [*self.watches, self.until_watch]
-            )
+            matches = self.watching(view.kind, view.text)
             if (view.urgent or matches) and not self.stopping:
                 self.stopping = event.number
                 self.stop_reason = view.text

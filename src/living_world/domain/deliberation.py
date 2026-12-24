@@ -99,6 +99,7 @@ class Discovery(Record):
     source: int
     at: int
     withdrawn: int = 0
+    interested: bool = False
 
     def current(self, at: int) -> bool:
         return bool(

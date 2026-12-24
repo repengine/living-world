@@ -15,6 +15,7 @@ from ..domain.accounts import (
     transfer,
     unclaimed,
 )
+from ..domain.perception import Signal
 from ..domain.presence import can_work
 from ..domain.resources import Asset, Batch, Field, Resource, Territory
 from ..domain.state import TOWNS, YEAR, Invalid, Person, World
@@ -732,6 +733,7 @@ def produce(
         f"{n} spent {hours} hours on {experience}.",
         changes=changes,
         practice=skill,
+        signal=Signal(f"{n} did {skill} work.", demonstration=skill),
         beneficiary=account,
     )
     if opening is not None:
