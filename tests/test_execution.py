@@ -13,6 +13,7 @@ from living_world.domain.participation import Tender
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, conflict, kin, play, politics
+from living_world.simulation.sources import withdraw
 
 
 @pytest.mark.parametrize(("inn", "experimenter"), [("Square", "Alys"), ("Inn", "Tove")])
@@ -595,9 +596,38 @@ def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tm
         if r["actor"] == "Tove" and r["choice"] == "try improving grind"
     ]
     assert trial_row["performance"] == "completed" and not trial_row["learned"]
-    # Inspect both sides of the subsequent milling shift.
-    _, after = db.run("trading", Command(kind="advance", until=8 * DAY))
+    # Hold learning through the experiment fixed. Compare a visible limit on
+    # grazing with the same choice when the herd can support another worker.
+    restricted = interim.model_copy(deep=True)
+    herd = restricted.economy.land[restricted.people["Tove"].town].resources["herd"]
+    withdraw(herd, herd.stock - 1)
+    db.start("limited", restricted)
+    limited_revision, after = db.run("limited", Command(kind="advance", until=8 * DAY))
     assert after.people["Tove"].skills["grind"] == 2
+    [mill] = [e for e in after.events if e.actor == "Tove" and e.kind == "work decision"]
+    assert mill.choice == "grind" and mill.comparison
+    assert "animals" in mill.comparison.options["own graze"].excluded
+    [milling] = [e for e in after.events if e.actor == "Tove" and e.kind == "work"]
+    assert (
+        milling.skill == "grind" and milling.resolution and milling.resolution.decision == mill.number
+    )
+    [gain] = [
+        e for e in after.events if e.actor == "Tove" and e.kind == "learned" and e.skill == "grind"
+    ]
+    assert milling.number in gain.causes
+    assert any(a.proof == gain.number for a in after.people["Tove"].development.former)
+    assert db.replay("limited") == limited_revision
+
+    _, diverted = db.run("trading", Command(kind="advance", until=8 * DAY))
+    [other] = [e for e in diverted.events if e.actor == "Tove" and e.kind == "work decision"]
+    assert (
+        other.choice == "own graze"
+        and other.changes["own graze"] > other.changes["grind"] == mill.changes["grind"]
+    )
+    [work] = [e for e in diverted.events if e.actor == "Tove" and e.kind == "work"]
+    assert work.skill == "graze" and work.beneficiary == "Tove" and work.changes["food"] > 0
+    p = diverted.people["Tove"]
+    assert p.skills["grind"] == 1 and not p.development.aims["mastery"].proof
     rev, end = db.run("trading", Command(kind="advance", until=10 * DAY))
     assert end.people["Tove"].skills["grind"] == 2
     assert db.replay("trading") == rev
@@ -619,7 +649,8 @@ def test_research_distinguishes_practice_from_the_experiment_that_preceded_it(tm
         for e in events
         if e.actor == "Tove" and e.kind == "learned" and e.skill == "grind" and e.number > trial.number
     )
-    assert trial.at < interim.at < later.at and trial.check and trial.check.result == "cost"
+    assert trial.at < interim.at < work.at < diverted.at < later.at
+    assert trial.check and trial.check.result == "cost"
     assert any(
         e.kind == "work" and e.number in later.causes and e.number > trial.number for e in events
     )
