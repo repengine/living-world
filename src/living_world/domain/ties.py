@@ -174,6 +174,7 @@ class Offer(Record):
 
 
 class Lodging(Record):
+    site: str = ""
     host: str
     home: str
     town: str

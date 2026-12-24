@@ -199,7 +199,14 @@ def burden(w: World, n: str, seconds: int, hazards: int) -> int:
 
 
 def route(
-    w: World, n: str, key: str, *, origin: str = "", avoid: tuple[str, ...] = (), start: int = 0
+    w: World,
+    n: str,
+    key: str,
+    *,
+    origin: str = "",
+    avoid: tuple[str, ...] = (),
+    start: int = 0,
+    companions: tuple[str, ...] = (),
 ) -> Route:
     """Least costly known walk. Equal costs use elapsed time, then the path name."""
     p = w.people[n]
@@ -234,11 +241,15 @@ def route(
             elapsed = seconds + 60 * way.minutes
             if way.protected:
                 try:
-                    grant = ways.authorized(w, n, "enter", dest)
+                    grants = [ways.authorized(w, person, "enter", dest) for person in (n, *companions)]
                 except Invalid:
                     continue
-                if grant and not any(
-                    g.source == grant and g.expires > when + 60 * way.minutes for g in w.permits
+                if any(
+                    grant
+                    and not any(
+                        g.source == grant and g.expires > when + 60 * way.minutes for g in w.permits
+                    )
+                    for grant in grants
                 ):
                     continue
             if elapsed > DAY:

@@ -6,7 +6,7 @@ from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
 from ..domain.resources import Batch
 from ..domain.state import H, Task, World
-from . import attendance, carriage, errands, freight, occupation, production, provision, social
+from . import attendance, carriage, errands, freight, occupation, parties, production, provision, social
 from .occupation import stop as stop
 from .timing import DECLARATIONS, MINUTES, POSTURES
 
@@ -144,6 +144,9 @@ def _terms(w: World, t: Task) -> int:
         from .correspondence import desk
 
         desk(w, t, starting=True)
+    if t.verb == "admit":
+        parties.admission(w, t)
+        return 0
     if t.verb in kin.MOVES:
         return kin.preparation(w, t, starting=True)
     if t.verb == "collect":
@@ -394,6 +397,8 @@ def validate(w: World, t: Task) -> None:
         from .custody import check
 
         check(w, t)
+    if t.verb == "admit":
+        parties.admission(w, t)
     if t.verb in kin.MOVES:
         kin.preparation(w, t)
 

@@ -6,7 +6,8 @@ from dataclasses import dataclass
 
 from ..domain.presence import enough_effort
 from ..domain.state import H, Inquiry, Invalid, Journey, Stop, Task, World
-from . import directions, errands
+from ..domain.ways import Party
+from . import directions, errands, parties
 from .decisions import Ask, disabled
 from .outcomes import conclude, finish_journey
 from .proposals import Submit
@@ -27,7 +28,13 @@ def home(w: World, n: str) -> Stop:
 
 
 def estimate(
-    w: World, n: str, stops: list[Stop], *, due: int = 0, avoid: tuple[str, ...] = ()
+    w: World,
+    n: str,
+    stops: list[Stop],
+    *,
+    due: int = 0,
+    avoid: tuple[str, ...] = (),
+    companions: tuple[str, ...] = (),
 ) -> Estimate:
     p = w.people[n]
     current = p.site
@@ -37,7 +44,13 @@ def estimate(
     for stop in stops:
         try:
             way = directions.route(
-                w, n, stop.destination, origin=current, start=w.at + duration, avoid=avoid
+                w,
+                n,
+                stop.destination,
+                origin=current,
+                start=w.at + duration,
+                avoid=avoid,
+                companions=companions,
             )
         except (directions.Unknown, directions.Inaccessible):
             if stop.optional:
@@ -47,7 +60,9 @@ def estimate(
             if stop.optional:
                 continue
             raise directions.Inaccessible("There is too little time to arrive and finish.")
-        if not enough_effort(p, walking + way.seconds, work + stop.effort):
+        if not enough_effort(p, walking + way.seconds, work + stop.effort) or any(
+            not enough_effort(w.people[k], walking + way.seconds) for k in companions
+        ):
             if stop.optional:
                 continue
             raise directions.Inaccessible("Too little strength for the walk and the activity.")
@@ -84,6 +99,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
 
     j = w.journeys[n]
     p = w.people[n]
+    companions = tuple(j.party.others) if j.party else ()
     while j.stops:
         stop = j.stops[0]
         if stop.optional and all(s.optional for s in j.stops):
@@ -92,7 +108,27 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
             if j.town != p.town:
                 raise Invalid("I have left the settlement.")
             # Recheck the immediate destination even for an optional return.
-            route = directions.route(w, n, stop.destination, avoid=tuple(j.unwilling))
+            if j.party:
+                parties.check(w, j.party)
+            try:
+                route = directions.route(
+                    w, n, stop.destination, avoid=tuple(j.unwilling), companions=companions
+                )
+            except directions.Unknown:
+                if (
+                    not j.onward
+                    and j.party
+                    and j.party.invitation
+                    and (board := directions.directory(w, n))
+                ):
+                    j.stops.insert(0, Stop(destination="site:" + board))
+                    # The remainder is unknown until arrival at the directory.
+                    j.expected = list(
+                        directions.route(w, n, j.stops[0].destination, companions=companions).legs
+                    )
+                    review = False
+                    continue
+                raise
             if j.due and w.at + route.seconds + stop.seconds > j.due:
                 raise directions.Inaccessible("There is too little time left.")
             if not enough_effort(p, route.seconds, stop.effort):
@@ -100,7 +136,9 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
             if review or list(route.legs) != j.expected[: len(route.legs)]:
                 # An unexpected closure or a changed notice can make the rest
                 # of the trip infeasible even if the first leg is still open.
-                remaining = estimate(w, n, j.stops, due=j.due, avoid=tuple(j.unwilling))
+                remaining = estimate(
+                    w, n, j.stops, due=j.due, avoid=tuple(j.unwilling), companions=companions
+                )
                 j.reconsiderations += 1
                 j.expected = list(remaining.path)
                 source = w.emit(
@@ -204,11 +242,29 @@ def embark(
     household: bool = False,
     ask: Ask = disabled,
     inquiry: Inquiry | None = None,
+    party: Party | None = None,
+    onward: Stop | None = None,
     submit: Submit,
 ) -> Journey:
     """Register the intended sequence, never future consent, tools or yields."""
     if n in w.journeys or n in w.tasks or n in w.travel or n in w.suspended:
         raise Invalid("Finish or cancel the earlier activity first.")
+    if party:
+        if party.leader != n or any(stop.review for stop in stops):
+            raise Invalid("The company needs one agreed purpose.")
+        parties.check(w, party)
+    if onward and (
+        not party
+        or not party.invitation
+        or not stops
+        or not stops[-1].task
+        or stops[-1].task.verb != "travel"
+        or not onward.task
+        or onward.task.verb != "admit"
+        or onward.task.actor != n
+    ):
+        raise Invalid("An onward visit needs a crossing and an invitation.")
+    companions = tuple(party.others) if party else ()
     if any(stop.task and stop.task.verb == "travel" for stop in stops[:-1]):
         raise Invalid("Check the new surroundings after crossing.")
     if any(stop.review and (stop.task or index != len(stops) - 1) for index, stop in enumerate(stops)):
@@ -229,16 +285,16 @@ def embark(
         raise Invalid("The traveler must decide.")
     directions.learn(w, n)
     try:
-        quote = estimate(w, n, stops, due=due)
+        quote = estimate(w, n, stops, due=due, companions=companions)
     except directions.Unknown:
         # An explicit undertaking already authorizes seeking its source. It
         # cannot authorize guessing the address, bypassing a permit or
         # exploring an unknown endpoint named only as a place.
         directory = directions.directory(w, n)
-        if not directory or inquiry or stops[0].destination.startswith("site:"):
+        if not directory or inquiry or not party and stops[0].destination.startswith("site:"):
             raise
         waypoint = Stop(destination="site:" + directory)
-        quote = estimate(w, n, [waypoint], due=due)
+        quote = estimate(w, n, [waypoint], due=due, companions=companions)
         stops = [waypoint, *stops]
         decision = w.emit(
             n,
@@ -265,6 +321,8 @@ def embark(
         town=w.people[n].town,
         started=w.at,
         inquiry=inquiry,
+        party=party,
+        onward=onward,
         purpose=purpose,
         source=source,
         decision=decision,
@@ -291,9 +349,6 @@ def advance(
     j = w.journeys.get(n)
     if not j or not t.journey or j.source != t.journey:
         return
-    if n == w.player and not (j.directed or w.routines or j.household and w.provisions):
-        conclude(w, n, "You have control of the next step.", source, cancelled=True)
-        return
     review = False
     if t.verb == "move":
         if j.expected and t.item == j.expected[0]:
@@ -307,9 +362,29 @@ def advance(
         if t.delivery:
             errands.acquired(j, t, source)
         j.stops.pop(0)
+        if t.verb == "travel" and j.onward:
+            j.town = w.people[n].town
+            j.stops.append(j.onward)
+            j.onward = None
+            j.expected.clear()
+            j.unwilling.clear()
+            directions.learn(w, n)
+            review = True
     else:
         conclude(w, n, "The planned activity could not be completed.", source)
         return
+    if n == w.player and not (j.directed or w.routines or j.household and w.provisions):
+        # Taking control prevents further voluntary activity. Register an
+        # already agreed arrival when the just-completed step reached the door.
+        if j.stops and not (
+            j.party
+            and j.party.invitation
+            and j.stops[0].task
+            and j.stops[0].task.verb == "admit"
+            and j.party.invitation.site == w.people[n].site
+        ):
+            conclude(w, n, "You have control of the next step.", source, cancelled=True)
+            return
     _select(w, n, source, ask, review=review, submit=submit)
 
 

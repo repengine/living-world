@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from ..domain.accounts import transfer
 from ..domain.presence import present, together
-from ..domain.state import Expedition, H, Invalid, Task, World, draw
+from ..domain.state import Expedition, H, Invalid, Stop, Task, World, draw
 from ..mechanics import attempt
-from . import passage
+from . import journeys, parties, passage
 from .proposals import Submit
 from .staffing import member
 
@@ -43,7 +43,7 @@ def _release(w: World, a: Expedition) -> None:
 
 def _occupy(w: World, a: Expedition) -> None:
     """One clock for work and encounters. A participant can only change posture."""
-    if a.phase == "march":
+    if a.phase in {"approach", "march"}:
         return
     from .occupation import stop
 
@@ -150,7 +150,7 @@ def finish(w: World, a: Expedition, text: str, *, submit: Submit) -> None:
 def in_reach(w: World, n: str, a: Expedition) -> bool:
     if not n or n in w.travel or w.people[n].away or not w.people[n].alive or n in a.withdrawn:
         return False
-    if n in w.civic.imprisoned or a.phase == "march":
+    if n in w.civic.imprisoned or a.phase in {"approach", "march"}:
         return False
     place = a.opponent if a.phase == "engaged" else a.town
     return present(w, n, place, a.site) and (a.objective == "raid" or n in a.party + a.defenders)
@@ -165,11 +165,35 @@ def combat(w: World, a: Expedition, *, submit: Submit) -> None:
         _occupy(w, a)
 
 
+def _road(w: World, a: Expedition, *, submit: Submit) -> None:
+    n = a.commander
+    if n in w.travel:
+        a.phase = "march"
+        a.due = w.travel[n].due
+        a.cause = w.emit(
+            n,
+            "march",
+            f"The column starts for {a.opponent}. A fight could kill.",
+            town=a.town,
+            audience=a.party,
+            urgent=True,
+            causes=[a.cause, w.travel[n].cause],
+            until=a.due,
+        )
+    elif n in w.journeys and n in w.tasks and w.tasks[n].verb == "move":
+        a.due = w.tasks[n].due
+    else:
+        finish(w, a, "The column failed to reach the crossing.", submit=submit)
+
+
 def _exchange(w: World, a: Expedition, *, submit: Submit) -> None:
     from . import kin, social
 
     raid = a.objective == "raid"
     place = a.opponent if a.phase in {"march", "engaged"} else a.town
+    if a.phase == "approach":
+        _road(w, a, submit=submit)
+        return
     if a.phase == "march":
         if a.commander in w.travel or not present(w, a.commander, place):
             finish(w, a, "The column cannot reach its destination.", submit=submit)
@@ -201,7 +225,7 @@ def _exchange(w: World, a: Expedition, *, submit: Submit) -> None:
     if raid and a.phase == "muster":
         for k in list(a.party):
             try:
-                passage.check(w, k, a.opponent)
+                passage.check(w, k, a.opponent, departure=False)
             except Invalid as exc:
                 a.withdrawn.append(k)
                 a.party.remove(k)
@@ -215,20 +239,29 @@ def _exchange(w: World, a: Expedition, *, submit: Submit) -> None:
         if len(a.party) < 2 or a.commander not in a.party or w.blocked.get("road", 0) > w.day:
             finish(w, a, "Without a route or provisions the expedition breaks up.", submit=submit)
             return
-        for k in a.party:
-            submit(w, Task(actor=k, verb="travel", item=a.opponent, agreement=a.origin))
-        a.phase = "march"
-        a.due = w.travel[a.commander].due
-        a.cause = w.emit(
-            a.commander,
-            "march",
-            f"The column starts for {a.opponent}. A fight could kill.",
-            town=a.town,
-            audience=a.party,
-            urgent=True,
-            causes=[a.cause],
-            until=a.due,
-        )
+        a.phase = "approach"
+        n = a.commander
+        try:
+            journeys.embark(
+                w,
+                n,
+                f"march to {a.opponent}",
+                [
+                    Stop(
+                        destination="crossing",
+                        task=Task(actor=n, verb="travel", item=a.opponent),
+                        seconds=passage.duration(w, n),
+                    )
+                ],
+                party=parties.column(a),
+                decision=a.cause,
+                directed=n == w.player,
+                submit=submit,
+            )
+        except Invalid as exc:
+            finish(w, a, f"The column cannot depart. {exc}", submit=submit)
+            return
+        _road(w, a, submit=submit)
         return
     side = a.party + a.defenders
     attacker, defenders = (a.party, a.defenders) if a.rounds % 2 == 0 else (a.defenders, a.party)

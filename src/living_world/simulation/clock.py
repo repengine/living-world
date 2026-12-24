@@ -25,6 +25,7 @@ from . import (
     meals,
     occupation,
     outcomes,
+    parties,
     passage,
     plans,
     politics,
@@ -48,36 +49,44 @@ def travel(
     n: str,
     town: str,
     *,
-    company: int = 0,
     journey: int = 0,
     cause: int = 0,
     decision: int = 0,
 ) -> Task:
-    passage.check(w, n, town)
-    p = w.people[n]
+    """Validate everyone at the crossing before spending a single travel portion."""
+    group = parties.current(w, Task(actor=n, verb="travel", item=town, journey=journey))
+    if group:
+        parties.check(w, group)
+        if group.destination != town:
+            raise Invalid("That is not the agreed crossing.")
+    people = group.members if group else [n]
+    for traveler in people:
+        passage.check(w, traveler, town)
     hours = passage.duration(w, n) // H
-    t = Task(
-        actor=n,
-        verb="travel",
-        town=p.town,
-        origin=p.site,
-        item=town,
-        started=w.at,
-        due=w.at + hours * H,
-        agreement=company,
-        journey=journey,
-        decision=decision,
-    )
-    t.cause = w.emit(
-        n,
-        "journey",
-        f"{n} leaves for {town}. The road will take {hours} hours.",
-        until=t.due,
-        causes=[company, cause, decision, journey],
-    )
-    provision.depart(w, n)
-    w.travel[n] = t
-    return t
+    for traveler in people:
+        p = w.people[traveler]
+        t = Task(
+            actor=traveler,
+            verb="travel",
+            town=p.town,
+            origin=p.site,
+            item=town,
+            started=w.at,
+            due=w.at + hours * H,
+            agreement=journey if group else 0,
+            journey=journey if traveler == n else 0,
+            decision=decision,
+        )
+        t.cause = w.emit(
+            traveler,
+            "journey",
+            f"{traveler} leaves for {town}. The road will take {hours} hours.",
+            until=t.due,
+            causes=[cause, decision, journey],
+        )
+        provision.depart(w, traveler)
+        w.travel[traveler] = t
+    return w.travel[n]
 
 
 def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
@@ -89,6 +98,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         raise Invalid("This action cannot be completed here.")
     if n in w.civic.imprisoned and t.verb not in {"resist", "yield", "petition"}:
         raise Invalid("You are still in custody.")
+    if t.verb == "admit":
+        kin.admit(w, t)
+        return
     if t.verb in staffing.VERBS:
         staffing.deliver(w, t, ask, submit=begin)
         return
@@ -240,8 +252,8 @@ def turn_back(w: World, n: str, *, cause: int = 0) -> None:
             until=leg.due,
             causes=[leg.cause, leg.agreement, cause],
         )
-        if not elapsed:
-            _arrival(w, k)
+    if w.at == trip.started:
+        _arrival(w, n)
 
 
 def _arrival(w: World, n: str) -> None:
@@ -258,10 +270,14 @@ def _arrival(w: World, n: str) -> None:
         )
         turn_back(w, n, cause=src)
         return
-    passage.close(w, n)
-    if t.journey and not t.interrupted:
-        journeys.advance(w, t, True, w.serial, disabled, submit=begin)
-    kin.arrive(w, n)
+    # Publish the whole arrival before anyone can start an onward walk.
+    members = [
+        k for k, leg in w.travel.items() if k == n or t.agreement and leg.agreement == t.agreement
+    ]
+    finished = [passage.close(w, k) for k in members]
+    for leg in finished:
+        if leg.journey and not leg.interrupted:
+            journeys.advance(w, leg, True, w.serial, disabled, submit=begin)
 
 
 def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
@@ -287,6 +303,8 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
         t.cause = j.source
         return
     if t.verb == "travel":
+        if t.agreement:
+            raise Invalid("A crossing with others needs an agreed journey.")
         if t.units != 1:
             raise Invalid("Choose one crossing at a time.")
         if not at_service(w, n, "crossing") and not t.journey:
@@ -304,9 +322,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
             )
             t.cause = j.source
             return
-        trip = travel(
-            w, n, t.item, company=t.agreement, cause=t.cause, decision=t.decision, journey=t.journey
-        )
+        trip = travel(w, n, t.item, cause=t.cause, decision=t.decision, journey=t.journey)
         t.cause, t.due = trip.cause, trip.due
         return
     if t.verb == "work" and t.travel_for_work:
@@ -456,7 +472,9 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
-        directions.learn(w, t.actor)
+        for traveler in [t.actor, *t.participants]:
+            if present(w, traveler, t.town):
+                directions.learn(w, traveler)
     if t.journey:
         journeys.advance(
             w,
@@ -636,7 +654,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         # Expiration precedes arrivals, work, hearings and the new day's roster.
         politics.release(w)
         for n in sorted(w.travel.copy()):
-            if w.travel[n].due == at:
+            if n in w.travel and w.travel[n].due == at:
                 _arrival(w, n)
         if at == midnight or any(lot.due == at for lot in w.economy.freight):
             freight.receive(w)

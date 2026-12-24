@@ -3,6 +3,7 @@
 from typing import Literal
 
 from ..domain.state import Journey, JourneyResult, Resolution, Task, World
+from . import housing
 
 
 def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool = False) -> None:
@@ -14,7 +15,7 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
         operation=t.verb,
         decision=t.decision,
         attempt=t.cause,
-        journey=t.journey,
+        journey=t.journey or (t.agreement if t.verb == "travel" else 0),
         participants=[t.actor, *t.participants],
         elapsed=t.elapsed + w.at - t.started,
         attended={
@@ -81,6 +82,8 @@ def conclude(
     w: World, n: str, reason: str, source: int, *, cancelled: bool = False, declined: bool = False
 ) -> None:
     j = w.journeys.pop(n)
+    if j.party:
+        housing.release(w, j.party)
     if j.result:
         return
     p = w.people[n]

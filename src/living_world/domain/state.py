@@ -23,7 +23,7 @@ from .making import Design, Workshop
 from .participation import Attendance, Basis, Delivery
 from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
 from .ties import Identity, Society
-from .ways import Directions, Permission, Way
+from .ways import Directions, Party, Permission, Way
 
 TOWNS = ("Greyhaven", "Alderwick")
 DATA = ROOT / "settings/greyhaven"
@@ -329,6 +329,8 @@ class Task(Record):
     cause: int = 0
     scheduled: bool = False
     journey: int = 0
+    attending: str = ""
+    passes: dict[str, int] = {}
     work_for: Literal["", "private", "paid", "voluntary"] = ""
     routine: bool = False
     town: str = ""
@@ -387,6 +389,10 @@ class Task(Record):
     def share(self, n: str) -> int:
         """Only work or practice costs the contributor an effort budget."""
         return self.effort if n == self.actor or self.roles[n].role == "worker" else 0
+
+    @property
+    def walking(self) -> bool:
+        return self.verb == "move" or self.verb == "attend" and self.attending == "move"
 
     @property
     def destination(self) -> str:
@@ -456,6 +462,8 @@ class Inquiry(Record):
 
 
 class Journey(Record):
+    party: Party | None = None
+    onward: Stop | None = None
     town: str
     started: int
     result: JourneyResult | None = None
@@ -485,7 +493,9 @@ class Journey(Record):
         )
 
     def intended(self) -> list[Stop]:
-        return self.inquiry.stops if self.inquiry else self.stops
+        if self.inquiry:
+            return self.inquiry.stops
+        return [*self.stops, self.onward] if self.onward else self.stops
 
 
 class CarePlan(Record):
@@ -526,7 +536,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 42
+    version: int = 43
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

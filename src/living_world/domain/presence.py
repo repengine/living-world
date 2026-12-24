@@ -14,7 +14,7 @@ def walking(w: World, n: str) -> bool:
     # The origin remains the fallback if the walk fails. It is not the
     # walker's physical address while they are between places.
     task = w.tasks.get(n)
-    return bool(task and task.verb == "move")
+    return bool(task and task.walking)
 
 
 def in_town(w: World, n: str, town: str) -> bool:

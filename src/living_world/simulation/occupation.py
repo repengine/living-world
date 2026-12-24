@@ -26,7 +26,7 @@ def separate(w: World, t: Task, *, final: bool = True) -> None:
 def account_time(w: World, task: Task, *, final: bool = False) -> None:
     """Charge elapsed effort, preserving the unspent part when a task is paused."""
     elapsed = w.at - task.started
-    if task.verb == "move":
+    if task.walking:
         p = w.people[task.actor]
         hours, p.on_foot = divmod(p.on_foot + elapsed, H)
         p.labor = max(0, p.labor - hours)

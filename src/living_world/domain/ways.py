@@ -11,6 +11,37 @@ from pydantic import Field
 from . import Invalid, Record
 
 
+class Invitation(Record):
+    """The terms actually offered to a traveling household."""
+
+    host: str
+    home: str
+    site: str
+    guest: str
+    consent: dict[str, int]
+    escort: str = ""
+
+
+class Party(Record):
+    """A group formed by specific invitations or a public muster."""
+
+    leader: str
+    others: list[str]
+    source: int = Field(gt=0)
+    destination: str
+    invitation: Invitation | None = None
+
+    @property
+    def members(self) -> list[str]:
+        return [self.leader, *self.others]
+
+    @property
+    def guests(self) -> list[str]:
+        if not self.invitation:
+            return []
+        return self.members if self.invitation.guest == self.leader else self.others
+
+
 class Way(Record):
     surfaces: list[str] = []
     minutes: int = Field(default=15, ge=1, le=1440)

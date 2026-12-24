@@ -198,7 +198,16 @@ def check_kin(w: World) -> None:
             or not 0 < seat.source <= w.serial
             or not 0 <= seat.consent <= w.serial
             or seat.moving
-            and (n not in w.travel or not seat.consent or seat.declined)
+            and (
+                not seat.consent
+                or seat.declined
+                or not any(
+                    trip.party
+                    and trip.party.invitation
+                    and trip.party.invitation.consent.get(n) == seat.consent
+                    for trip in w.journeys.values()
+                )
+            )
         ):
             raise Invalid("Invalid lodging arrangement")
     for key, d in w.society.deposits.items():
@@ -462,6 +471,29 @@ def check_journeys(w: World) -> None:
     ) or len({(q.topic, q.person) for q in w.revisit}) != len(w.revisit):
         raise Invalid("Lost the reason or time for reconsideration.")
     for n, j in w.journeys.items():
+        if j.party:
+            members = j.party.members
+            active = w.tasks.get(n) or w.suspended.get(n) or w.travel.get(n)
+            if (
+                j.party.leader != n
+                or len(set(members)) != len(members)
+                or not set(members) <= w.people.keys()
+                or j.party.destination not in w.towns
+                or not active
+                or active.verb == "move"
+                and active.participants != j.party.others
+                or active.verb == "travel"
+                and any(
+                    w.people[k].alive
+                    and (
+                        k not in w.travel
+                        or w.travel[k].agreement != j.source
+                        or w.travel[k].due != active.due
+                    )
+                    for k in members
+                )
+            ):
+                raise Invalid("The traveling party has become detached.")
         if (
             n not in w.people
             or j.town != w.people[n].town
@@ -472,7 +504,9 @@ def check_journeys(w: World) -> None:
             or not 0 < j.source <= w.serial
             or any(
                 a.task and (a.task.actor != n or a.task.journey or a.task.started or a.task.roles)
-                for a in j.stops + (j.inquiry.stops if j.inquiry else [])
+                for a in j.stops
+                + (j.inquiry.stops if j.inquiry else [])
+                + ([j.onward] if j.onward else [])
             )
             or sum(
                 n in tasks and tasks[n].journey == j.source

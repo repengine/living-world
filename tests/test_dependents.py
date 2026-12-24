@@ -10,7 +10,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
-from living_world.simulation import clock, kin, play, politics, water
+from living_world.simulation import clock, housing, kin, play, politics, water
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
 CHILD = "Effie"
@@ -160,7 +160,7 @@ def test_lodging_capacity_and_personal_consent_are_different(problem: str) -> No
     f = w.people["Fara"]
     w.blocked["road"] = 2
     if problem == "full":
-        w.economy.homes[f.home].capacity = kin._home_size(w, f.home)
+        w.economy.homes[f.home].capacity = housing.residents(w, f.home)
     elif problem == "unwilling":
         f.traits["empathy"] = 0
         f.customs["care"] = 0

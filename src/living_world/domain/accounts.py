@@ -283,6 +283,7 @@ def verify(w: World) -> None:
                 or n not in lead.participants
                 or lead.due != task.due
                 or lead.started != task.started
+                or task.attending != lead.verb
                 or task.cause != lead.cause
                 or task.elapsed + lead.roles[n].after != lead.elapsed
                 or task.effort != lead.share(n)

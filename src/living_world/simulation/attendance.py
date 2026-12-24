@@ -80,6 +80,7 @@ def join(w: World, t: Task) -> None:
         w.tasks[k] = Task(
             actor=k,
             verb="attend",
+            attending=t.verb,
             town=t.town,
             origin=t.origin,
             target=t.actor,
