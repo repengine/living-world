@@ -153,3 +153,28 @@ def test_private_order_and_delayed_instruction_keep_exact_charges_on_reload(tmp_
         assert event.resolution and event.resolution.completed and event.resolution.elapsed == H
         assert event.at == H + int(delayed) * 60 and len(z.economy.freight) == 1
         assert db.replay(name) == (3 if delayed else 1)
+
+
+def test_player_can_see_remaining_slots_and_recheck_after_release_or_rollover() -> None:
+    from living_world.simulation import play
+
+    w = opening()
+    play.enter(w, "", "Kestrel")
+    w.at = DAY - 2 * H
+    accounts.consume(w, S, "grain", w.economy.stock[S]["grain"] - 1)
+    w.economy.land[T].capacity = 12
+    clock.begin(w, Task(actor="Jon", verb="order", item="grain", units=10))
+    assert "Space for up to 2" in play.inquiry(w, "grain")
+    assert "order 2 grain" in play.suggestions(w)
+    clock.begin(w, Task(actor="Bess", verb="order", item="grain", units=2))
+    assert "freight route is full" in play.inquiry(w, "grain")
+    assert not any(s.startswith("order ") for s in play.suggestions(w))
+    activities.stop(w, "Bess")
+    assert "order 2 grain" in play.suggestions(w)
+    clock.advance(w, DAY - H)
+    assert "order 10 grain" in play.suggestions(w)
+    assert freight.space(w, T, "outside", w.day) == 2
+    w.people[w.player].site = "Mill"
+    assert "Space for" not in play.inquiry(w, "grain")
+    assert not any(s.startswith("order ") for s in play.suggestions(w))
+    w.check()

@@ -210,3 +210,10 @@ market may authorize a voluntary contribution. Revoking that permission
 prevents resumption. A previously accepted paid shift retains its wage and
 precludes a second payroll commitment during suspension. A worker without
 a funded payer may earn an enforceable arrears claim.
+
+
+Freight room is a public aggregate at the landing. The posted maximum
+for a personal order uses expected departure after an hour of handling.
+A household's stock is a separate question from the portions a member
+can withdraw. The inquiry and the physical withdrawal use the same
+protected reserve. Both reports exclude commitments already held.

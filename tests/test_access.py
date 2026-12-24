@@ -370,3 +370,34 @@ def test_funded_repairs_need_parts_a_worker_and_actual_service(kind: str) -> Non
         water.renewable(z, T)
         assert z.economy.projects[key].stored == (8 if z is w else 0)
         z.check()
+
+
+def test_a_pantry_report_distinguishes_spendable_food_from_the_protected_share() -> None:
+    from living_world.simulation import play
+
+    w = opening()
+    play.enter(w, "Bess", "")
+    n = w.player
+    p = w.people[n]
+    e = w.economy
+    home = e.homes[p.home]
+    pool = p.home + " pantry"
+    accounts.endow(w, pool, 0, {"food": 3})
+    stock = e.stock[pool]["food"]
+    home.reserve = stock - 1
+    assert provision.pantry_food(w, n) == stock
+    other = next(r.name for r in w.people.values() if r.home == p.home and r.name != n)
+    home.delegate = other
+    assert "one portion" in play.inquiry(w, "What can I take from the pantry?")
+    with pytest.raises(Invalid, match="authority"):
+        clock.begin(w, Task(actor=n, verb="retrieve", item="food", units=2))
+    clock.begin(w, Task(actor=n, verb="retrieve", item="food"))
+    assert "No portions" in play.inquiry(w, "pantry")
+    activities.stop(w, n)
+    assert provision.pantry_food(w, n) == 1
+    assert "food costs" in play.inquiry(w, "What prices are posted?")
+    p.site = "Harbor"
+    assert "cannot inspect" in play.inquiry(w, "pantry")
+    assert "food costs" not in play.inquiry(w, "What prices are posted?")
+    assert "No correspondence" in play.inquiry(w, "What post has arrived?")
+    w.check()

@@ -171,6 +171,7 @@ async function journey(page, mode, name, line) {
   let extraWaits = 0;
   let localJourneys = 0;
   let supplies = 0;
+  let freightChecks = 0;
   const readScene = async () => {
     const text = await read(page);
     assert.doesNotMatch(
@@ -310,7 +311,20 @@ async function journey(page, mode, name, line) {
     assert.ok((await options()).includes("interrupt"));
     await act("interrupt");
     await act("resume");
-    await act(visitor ? "order 2 grain" : "pledge 1 food " + friend);
+    let awaitingFreight = false;
+    if (visitor) {
+      await ask("How much grain can I order?");
+      freightChecks++;
+      awaitingFreight = (await readScene()).includes("freight route is full");
+      if (awaitingFreight) {
+        await write("action", "order 2 grain", "", 409);
+        assert.match(await readScene(), /No room on the route/);
+      } else {
+        await act("order 2 grain");
+      }
+    } else {
+      await act("pledge 1 food " + friend);
+    }
     await wait("until morning");
 
     await ask(visitor ? "Any deliveries due?" : "What did I promise?");
@@ -318,7 +332,14 @@ async function journey(page, mode, name, line) {
     await speak(await available(friend), "How are you managing for meals?");
     await act("buy 2 food");
     await act(visitor ? "go to the Fields" : "walk to Mill");
-    await act(visitor ? "work gather" : "buy 1 grain then grind grain");
+    if (visitor) {
+      await act("work gather");
+    } else {
+      await write("action", "buy 1 grain", "", 409);
+      assert.match(await readScene(), /Visit the stalls/);
+      await returnToSquare();
+      await act("buy 1 grain then grind grain");
+    }
     await ask("Which skills have I learned?");
     await act(
       "record I asked " + friend + " about work. Check back after the trip.",
@@ -350,6 +371,12 @@ async function journey(page, mode, name, line) {
     await act(home === "Greyhaven" ? "inspect lease" : "inspect pasture");
     await ask("What do I know from the records?");
     await offered(visitor ? /^support / : /^oppose /, "visit " + friend);
+    if (awaitingFreight) {
+      await ask("How much grain can I order?");
+      freightChecks++;
+      assert.match(await readScene(), /Space for up to/);
+      await act("order 2 grain");
+    }
     await act(visitor ? "reserve suspend" : "order 2 grain");
     await ask(
       visitor ? "Who holds the market mandate?" : "Any deliveries due?",
@@ -431,8 +458,24 @@ async function journey(page, mode, name, line) {
     await ask("What changed since the trip?");
     await act("walk to Market");
     await ask("What prices are posted at the market today?");
+    assert.match(await readScene(), /Visit the stalls at Square/);
     await returnToSquare();
-    await act(visitor ? "sell 1 food" : "retrieve 1 food");
+    await ask("What prices are posted at the market today?");
+    supplies++;
+    assert.match(await readScene(), /food costs/);
+    if (visitor) {
+      await act("sell 1 food");
+    } else {
+      await ask("What can I take from the pantry?");
+      supplies++;
+      if ((await readScene()).includes("No portions are available")) {
+        await write("action", "retrieve 1 food", "", 409);
+        assert.match(await readScene(), /Insufficient food|No authority/);
+        await act("buy 1 food");
+      } else {
+        await act("retrieve 1 food");
+      }
+    }
     await offered(/^fulfill |^contribute /, "visit " + familiar);
     await act("buy 1 grain");
     await act("work hearth");
@@ -453,8 +496,19 @@ async function journey(page, mode, name, line) {
     await ask("What have I learned?");
     await act("eat");
     await act(visitor ? "walk to the Wood" : "walk to the Market");
-    await act(visitor ? "work chop" : "buy 1 food");
+    if (visitor) await act("work chop");
     await returnToSquare();
+    if (!visitor) {
+      await ask("How is my health and how many hours of work are left?");
+      supplies++;
+      if ((await readScene()).includes("You have 0 hours of work left")) {
+        await write("action", "buy 1 food", "", 409);
+        assert.match(await readScene(), /available working time/);
+        await wait("until midnight");
+        extraWaits++;
+      }
+      await act("buy 1 food");
+    }
     await order("authorize routines");
 
     await direct(
@@ -481,7 +535,7 @@ async function journey(page, mode, name, line) {
     await wait("1 day");
     await ask("What do I remember?");
   }
-  assert.equal(turns, target + extraWaits + localJourneys + supplies);
+  assert.equal(turns, target + extraWaits + localJourneys + supplies + freightChecks);
   await link(page, "Notebook");
   assert.match(await read(page), /Commitments/);
   if (!values.quick)

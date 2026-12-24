@@ -2,6 +2,8 @@
 
 The coast setting starts from named households, usable equipment, cultivated land and existing winter stores. For the first spring, last year's grain is already in storage. Every later crop must be planted, tended and harvested. A poor crop can leave a household hungry months after the work that failed.
 
+An inquiry about the pantry reports how many portions you can withdraw at home. It excludes protected food and portions already set aside. At the landing, ask about grain before ordering. A full route can reopen with the next departure day or a cancellation. Check posted prices at the stalls.
+
 ## Try it in play
 
 Choose an adult with time, supplies and a suitable local partner where needed. A first paid shift in a person's occupation uses the local market's stock and pays a wage. Private work draws from the worker's own stock. Choose the account explicitly with `work private build`, `work paid build` or `work voluntary build`. Voluntary work contributes the boards to the market without a wage. It needs permission to use the supplies. Paid shifts need a standing offer and a free daily place on the payroll. On a signed hire the output goes to the person paying. A request may fail if circumstances change before completion.

@@ -1018,3 +1018,25 @@ coverage and reached the automated browser. The visitor order conflicted
 with 72 of 72 freight units already claimed. The old script assumed a
 successful order and the market notice omitted the capacity constraint.
 No demand or supply was retuned. Follow up the player evidence separately.
+
+
+### Player review after 78549e1 · supplies and recovery
+
+At rules 23 the seed 42 browser world had already used 72 of 72 outside
+freight units when Kestrel tried to order grain. The unattended route load
+is now part of the visible posting at the landing, including pending claims
+on tomorrow's space. The inquiry and suggestions count the same slots as
+dispatch. A smaller test followed the last two slots, release and a load
+across midnight. A failed version of the test skipped outstanding work by
+jumping the clock. The replacement starts in the evening and advances normally.
+
+The next resident run found an empty pantry on return and later no effort
+left to buy food. A question about posted prices also triggered the post
+office. Both journeys now use visible constraints, check unchanged revisions
+on refusal and return to the stalls before buying. The resident can ask
+about the share available at home and check available hours. 73 focused
+cases passed. Offline Playwright with replay and unchanged parent passed
+112 visitor and 114 resident commands from the common day-one entry. Each
+reconstructed order 410, start 412, pause 413, resume 414 and completion 423
+for two hours of gathering and two portions. These are scripted player
+controls. No human play or independent discovery is inferred.

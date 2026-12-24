@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
-from ..domain.presence import together
+from ..domain.presence import at_home, at_service, together
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
     activities,
@@ -17,6 +17,7 @@ from . import (
     kin,
     politics,
     production,
+    provision,
     social,
     staffing,
     water,
@@ -224,6 +225,8 @@ def _market(w: World, n: str) -> list[str]:
     if not p.alive or p.away or n in w.travel:
         return []
     town = p.town
+    if not at_service(w, n, "market") and not at_service(w, n, "landing"):
+        return [f"Visit the stalls at {w.services[town]['market']} for market notices."]
     m = w.economy.markets[town]
     delegate = m.delegate
     state = "active" if freight.active(w, town) else "suspended" if m.suspended else "paused"
@@ -261,11 +264,19 @@ def _market(w: World, n: str) -> list[str]:
             notes.append(
                 "Request a hearing with ‘petition grain’, ‘petition accounts’ or ‘petition delegate NAME’. Others may oppose you."
             )
-    if freight.present(w, town, n):
-        cost = freight.import_price("grain", 10) + w.civic.toll.get(town, 0)
+    if freight.present(w, town, n) and at_service(w, n, "landing"):
+        units = min(10, freight.private_space(w, town))
+        if freight.closed(w, "outside", "grain"):
+            return [*notes, "The outside grain route is closed."]
+        if not units:
+            return [
+                *notes,
+                "The freight route is full for this departure. Check again when loading will finish on a later day.",
+            ]
+        cost = freight.import_price("grain", units) + w.civic.toll.get(town, 0)
         days = w.economy.land[town].travel_days
         notes.append(
-            f"‘order 10 grain’ takes an hour and costs {cost} of your own coins. Allow at least {days} days. Supply and passage are uncertain."
+            f"Space for up to {freight.private_space(w, town)} units. ‘order {units} grain’ takes an hour and costs {cost} of your own coins. Allow at least {days} days. Supply and passage are uncertain."
         )
     return notes
 
@@ -469,12 +480,16 @@ def suggestions(w: World) -> list[str]:
                 out.insert(0, "reserve grain")
             elif can_ask:
                 out.append("petition grain")
+        room = min(10, freight.private_space(w, town))
         if (
-            p.labor
+            room
+            and p.labor
             and freight.present(w, town, n)
-            and p.coins >= freight.import_price("grain", 10) + w.civic.toll.get(town, 0)
+            and at_service(w, n, "landing")
+            and not freight.closed(w, "outside", "grain")
+            and p.coins >= freight.import_price("grain", room) + w.civic.toll.get(town, 0)
         ):
-            out.append("order 10 grain")
+            out.append(f"order {room} grain")
     if merchant and not freight.active(w, town):
         out.append("reserve trade")
     spring = w.economy.land[town].resources["water"]
@@ -508,7 +523,15 @@ def inquiry(w: World, text: str) -> str:
         return " ".join(notebook(w)["Local conditions"]) or "No current warning has reached you."
     if "who" in lower and ("here" in lower or "near" in lower):
         return ", ".join(nearby(w)) or "You see nobody close enough to speak to."
-    if "letter" in lower or "post" in lower:
+    if "pantry" in lower or "household store" in lower:
+        amount = provision.pantry_food(w, p.name)
+        if amount is None:
+            return "You cannot inspect a shared pantry here."
+        if not amount:
+            return "No portions are available to take from the pantry."
+        quantity = "one portion" if amount == 1 else f"{amount} portions"
+        return f"You may take {quantity} from the pantry. Allow an hour to collect food."
+    if re.search(r"\b(?:letters?|post|mail|postage)\b", lower):
         return (
             " ".join(notebook(w)["Letters"][-3:])
             or "No correspondence yet. Write to a contact with ‘write NAME, your message’. Allow one hour and a coin for postage."
@@ -529,6 +552,8 @@ def inquiry(w: World, text: str) -> str:
     if "market" in lower or "price" in lower:
         if p.away or p.name in w.travel:
             raise Invalid("You cannot see the stalls.")
+        if not at_service(w, p.name, "market"):
+            return f"Visit the stalls at {w.services[p.town]['market']} for posted prices."
         return (
             ", ".join(f"{k} costs {v}" for k, v in w.economy.markets[p.town].prices.items())
             or "No prices posted yet."
@@ -555,7 +580,7 @@ def inquiry(w: World, text: str) -> str:
         return f"Your clothes are at {p.clothing.condition}/{p.clothing.original}. You can repair clothes with one cloth and two hours. Worn clothes leave you exposed in frost."
     if "roof" in lower or "shelter" in lower:
         roof = w.economy.assets.get(p.home + " roof")
-        if not roof or p.away or p.name in w.travel or roof.town != p.town:
+        if not roof or not at_home(w, p.name):
             return "You cannot inspect your roof here."
         return f"The roof at {p.home} is at {roof.condition}/{roof.original}. To repair it use ‘repair roof’ with one board or two wood."
     if "tool" in lower:

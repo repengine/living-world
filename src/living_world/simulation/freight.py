@@ -79,6 +79,17 @@ def load(w: World, route: str, day: int | None = None) -> int:
     )
 
 
+def space(w: World, town: str, route: str, departure: int) -> int:
+    """Public unclaimed carrying capacity for that route on the day it will be used."""
+    capacity = w.economy.land[town].capacity if route == "outside" else ROAD_CAPACITY
+    return max(0, capacity - load(w, town + " " + route, departure))
+
+
+def private_space(w: World, town: str) -> int:
+    """One person can load one private consignment in an hour."""
+    return min(ROAD_CAPACITY, space(w, town, "outside", (w.at + H) // DAY))
+
+
 def promised(w: World, buyer: str, item: str) -> int:
     return sum(
         lot.units
@@ -156,9 +167,11 @@ def _check(w: World, t: Task, loads: list[Consignment], hours: int, *, remaining
             raise Invalid("The route is closed.")
         lane = town + " " + q.route
         increase(lanes, lane, q.units)
-        capacity = e.land[town].capacity if q.route == "outside" else ROAD_CAPACITY
-        if lanes[lane] + load(w, lane, departure) > capacity:
-            raise Invalid("No room on the route for this load.")
+        room = space(w, town, q.route, departure)
+        if lanes[lane] > room:
+            raise Invalid(
+                f"No room on the route for this load. Space for {room} units remains. Check the next departure day."
+            )
         if q.buyer == "outside":
             increase(demand, q.item, q.units)
             if demand[q.item] + promised(w, q.buyer, q.item) > e.demand.get(q.item, 0):

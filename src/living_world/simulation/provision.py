@@ -215,6 +215,16 @@ def free_space(w: World, home: str) -> int:
     return w.economy.homes[home].capacity - sum(w.economy.stock[pantry].values()) - reserved
 
 
+def pantry_food(w: World, n: str) -> int | None:
+    """Portions a member here may withdraw, exclusive of holds and any protected share."""
+    label = at_home(w, n)
+    if not label or n in w.civic.imprisoned or not w.economy.homes[label].pooled:
+        return None
+    home = w.economy.homes[label]
+    qty = w.economy.stock[label + " pantry"].get("food", 0)
+    return qty if n == home.delegate else min(4, max(0, qty - home.reserve))
+
+
 def pantry_account(w: World, n: str, verb: str, item: str, units: int) -> str:
     e = w.economy
     label = at_home(w, n)
@@ -227,7 +237,7 @@ def pantry_account(w: World, n: str, verb: str, item: str, units: int) -> str:
     if (
         verb == "retrieve"
         and n != home.delegate
-        and (item != "food" or units > 4 or units + home.reserve > e.stock[pool].get("food", 0))
+        and (item != "food" or units > (pantry_food(w, n) or 0))
     ):
         raise Invalid("No authority for that withdrawal")
     return pool

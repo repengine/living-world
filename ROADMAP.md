@@ -66,6 +66,7 @@ in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 - [x] Bind survey rulings to recorded claims and service shares to the exact paid shift and earning period. Reject altered payroll offers.
 - [x] Recheck access for immediate orders, automatic renewal, donations and written correspondence. Hold postage and a shared sorting desk through interruptions.
 - [x] Rebuild proposed production from the authorized account and actual materials. Compare private, paid and voluntary work and reject fabricated output on three initiating routes.
+- [x] Check freight room at the real departure, authorized share of food, out-of-reach and stale information. Exercise refusal and recovery through ordinary play.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 
