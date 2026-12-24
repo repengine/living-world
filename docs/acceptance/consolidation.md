@@ -2595,3 +2595,36 @@ Offline seed 42 unless specified. No inference or confirmation studies.
   29 repeated checks passed, then 11 with the late arrival.
   These are offline decisions under starting conditions. Overnight
   fees do not measure the long-term viability of an inn.
+
+
+### Phase 4 — Distant offers and alternative hosts
+
+- f4bd3d1, world 101, offline, seed 42. Remote requests used to bind
+  a house from hidden state. Contact fixtures now supply an address
+  separately. Tests retained the original timings. A caller with a
+  wrong address, an absent correspondent or an inaccessible return
+  address sees no answer. Seven new checks passed. Three of 148
+  initial checks exposed missing checks beside the host and at the
+  end of the final approach. All 31 party and residence checks passed
+  after repair. Losing beds in the other settlement does not cancel
+  the trip before anyone there can report it. In both logged histories Ruan crossed the
+  pass. After losing the place he sought another host. Both replayed.
+- 05eeb8a, world 102, same seed, compact and district openings.
+  The form and reply each cost one. Iona spent 12 minutes getting to
+  the post, an hour writing and 17 minutes returning, then packed
+  with the family after receiving a reply. Nine of 155 initial checks
+  failed. A shortcut through calendar dates had retained the earlier
+  walking effort and the first journey receipt. Run the full days,
+  identify the party's own journey and free the unrelated challenger
+  to actually test authority. A recent failed contact now counts
+  against repeating an approach even after the retry interval ends.
+  The additional comparisons initially assumed Fara would agree.
+  With the same meal of three portions, starting hunger four and
+  five left her with two and three. She accepted and refused
+  respectively. All 166 repeated checks passed, including a late
+  player submission, suspension, moved service, a closed road,
+  competing contacts and inability to afford a reachable route.
+  These responses use offline policy. A return form still has a
+  scheduled circuit and no interception. Review the channels in
+  Phase 5. No claim about the wisdom of moving or the interpretation
+  of a particular refusal follows from an arrival.

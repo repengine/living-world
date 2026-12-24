@@ -209,3 +209,12 @@ residents' responses to damage. Shelter owns the actual use of supplies.
 seeking another place before sleep. Both use journeys and appointments
 to review conditions after walking. A stop can fail without invalidating
 a purchase or work already completed at an earlier stop.
+
+
+[Postage](../src/living_world/simulation/postage.py) owns personal
+addresses, desk access, charges and physical delivery checks.
+Correspondence owns ordinary letters. Lodging owns the return forms
+and invitations. [Relocation](../src/living_world/simulation/relocation.py)
+compares potential hosts. Migration owns the review of continuing need.
+Housing owns capacity and release. Parties validates the travelers
+and the final approach to the offered building.

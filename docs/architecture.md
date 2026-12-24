@@ -557,3 +557,24 @@ Before releasing a surplus they protect the greater of the last such
 interval's withdrawals and the recent rate over the same future span.
 An internal delivery changes distribution. Only imports, exports and
 local production change total supply before loss and consumption.
+
+
+### Requests for a place to live
+
+The prospective guest has a personal address book. Founding residents
+know the initial public addresses. Subsequent signs have to be read.
+Writing uses the town the sender has learned. Only delivery binds a
+house. A local request takes the applicant's preparation time. The
+host need only be free for the decision. An addressed request goes to
+the post for the same hour and prepays both legs at the ordinary
+per-leg fee. The carrier calls on a nightly circuit after allowing
+time for the journey. Each leg checks its own addressee and destination.
+A reply in transit cannot authorize a move or inform the sender.
+
+The household can compare personal standing, remembered setbacks and
+the expected benefits and costs of leaving. A paid request does not
+reserve any other person's time. After acceptance each traveler has
+to qualify separately. A host still present can confirm a change.
+Otherwise the party carries the invitation until expiry or the actual
+entrance. Failure releases only the affected arrangements. The
+applicant can try another host if the need persists.

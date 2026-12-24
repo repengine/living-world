@@ -168,6 +168,7 @@ and generation of new regions in Phase 18.
 - [x] Keep the results of completed work visible during immediate errands. Verify cooking and the visiting shift by the supplies used and goods produced.
 - [x] Compare the walk and fee with staying put. Distinguish preferring to stay from having no destination in reach.
 - [x] Seek alternative materials at the shop and return to the original building or person. Keep unused purchases if circumstances change.
+- [x] Keep the last known address and the actual invitation separate. Fund and post a request, recheck the right at the entrance and compare alternative hosts after a lost place, a refusal or silence.
 - [ ] `4E.1` Reconsider other helpers and hosts when the preferred person declines, leaves, loses capacity or cannot be reached.
 - [x] Tie the signed tariff, fee, guest and occupied bed to a limited stay. Compare other property, interrupted handoff, expired access and no right to pantry goods.
 - [x] `4E.2` Apply clothing, shelter condition, weather and available beds to exposure and actual accommodation.
