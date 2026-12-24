@@ -16,3 +16,14 @@ class Attendance(Record):
     after: int = Field(default=0, ge=0)
     state: Literal["expected", "present", "missed"] = "present"
     optional: bool = False
+
+
+class Delivery(Record):
+    """A proposed handoff after collection. No rights over the recipient or supplier."""
+
+    recipient: str = Field(min_length=1)
+    method: Literal["give", "aid", "provide", "carry", "answer"]
+    agreement: int = Field(default=0, ge=0)
+    budget: int = Field(default=0, ge=0)
+    partial: bool = False
+    deadline: int = Field(default=0, ge=0)

@@ -15,6 +15,7 @@ from . import (
     dependents,
     directions,
     economy,
+    errands,
     exchange,
     freight,
     journeys,
@@ -269,6 +270,21 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
         raise Invalid("Choose a resident.")
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
+    if t.delivery and not t.journey:
+        steps = errands.stops(w, t)
+        j = journeys.embark(
+            w,
+            n,
+            f"bring {t.item} to {t.delivery.recipient}",
+            steps,
+            decision=t.decision or t.cause,
+            directed=n == w.player,
+            due=t.delivery.deadline,
+            ask=ask,
+            submit=begin,
+        )
+        t.cause = j.source
+        return
     if t.verb == "travel":
         if t.units != 1:
             raise Invalid("Choose one crossing at a time.")
@@ -339,7 +355,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
             "  ", " "
         ).replace(" .", "."),
         until=t.due,
-        causes=[t.cause, t.decision, t.agreement],
+        causes=[t.cause, t.decision, t.agreement, t.collected],
         audience=[n, *t.participants],
     )
     if not seconds:
@@ -441,7 +457,14 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
     if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
         directions.learn(w, t.actor)
     if t.journey:
-        journeys.advance(w, t, completed, w.serial, ask, submit=begin)
+        journeys.advance(
+            w,
+            t,
+            completed,
+            w.events[first].number if t.delivery and completed else w.serial,
+            ask,
+            submit=begin,
+        )
 
 
 def outlook(w: World) -> dict[str, str]:

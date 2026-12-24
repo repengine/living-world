@@ -20,7 +20,7 @@ from .calendar import timestamp as timestamp
 from .development import Development
 from .invariants import check_economy, check_journeys, check_kin
 from .making import Design, Workshop
-from .participation import Attendance, Basis
+from .participation import Attendance, Basis, Delivery
 from .resources import Batch, Consignment, Economy, Parcel, Quote, WaterClaim
 from .ties import Identity, Society
 from .ways import Directions, Permission, Way
@@ -315,6 +315,8 @@ class Task(Record):
     docket: Batch | None = None
     cart: str = ""
     travel_for_work: bool = False
+    delivery: Delivery | None = None
+    collected: int = Field(default=0, ge=0)
     actor: str
     verb: str
     words: str = Field(default="", max_length=3000)
@@ -457,6 +459,19 @@ class Journey(Record):
     reconsiderations: int = 0
     inquiry: Inquiry | None = None
 
+    def matches_errand(self, leg: Task) -> bool:
+        """A purchase has fixed terms. A requested handoff can shrink to the remaining need."""
+        plan = self.stops[0].task
+        return bool(
+            plan
+            and plan.verb == leg.verb
+            and plan.item == leg.item
+            and plan.target == leg.target
+            and plan.delivery == leg.delivery
+            and plan.collected == leg.collected
+            and (plan.units == leg.units or leg.collected and 0 < leg.units <= plan.units)
+        )
+
     def intended(self) -> list[Stop]:
         return self.inquiry.stops if self.inquiry else self.stops
 
@@ -499,7 +514,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 40
+    version: int = 41
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

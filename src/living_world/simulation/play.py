@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..domain.accounts import endow
+from ..domain.participation import Delivery
 from ..domain.presence import at_home, at_service, together, walking
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
 from . import (
@@ -719,6 +720,29 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         from .carriage import RETURN
 
         return Task(actor=n, verb=RETURN)
+    if water_order := re.fullmatch(r"bring (\d+) water (?:to|for) ([\w -]+)", low):
+        k = next((other for other in nearby(w) if other.casefold() == water_order[2]), "")
+        if not k or not int(water_order[1]):
+            raise Invalid("Choose a recipient here and an amount to bring.")
+        return Task(
+            actor=n,
+            verb="carry",
+            item="water",
+            units=int(water_order[1]),
+            delivery=Delivery(recipient=k, method="carry"),
+        )
+    if purchase := re.fullmatch(r"buy (\d+) ([\w -]+?) for ([\w -]+?) up to (\d+) coins?", low):
+        units, good, name, max_cost = purchase.groups()
+        k = next((other for other in nearby(w) if other.casefold() == name), "")
+        if not k or not int(max_cost) or not int(units):
+            raise Invalid("Choose a recipient here, a quantity and a spending limit.")
+        return Task(
+            actor=n,
+            verb="buy",
+            item=good,
+            units=int(units),
+            delivery=Delivery(recipient=k, method="give", budget=int(max_cost)),
+        )
     if low.startswith("travel for work "):
         job = parse(w, low.removeprefix("travel for "), listener, ask, interpret=False)
         if job.verb != "work":

@@ -1,10 +1,14 @@
 """Caregivers observe a ward's circumstances, choose a remedy and see what actually arrived."""
 
+from dataclasses import dataclass
+
 from ..domain import Invalid
+from ..domain.accounts import available
+from ..domain.participation import Delivery
 from ..domain.presence import at_home, at_service, together
 from ..domain.resources import Access
 from ..domain.state import DAY, CarePlan, H, Task, World
-from . import appeals, kin, meals, production, provision
+from . import appeals, errands, journeys, kin, meals, production, provision
 from .decisions import Ask, Question, decide
 from .proposals import Submit
 
@@ -51,7 +55,60 @@ def settle(w: World, ward: str, consumed: int, missed: int, book: Access) -> Non
             p.focus.next_review = w.day
 
 
-def options(w: World, c: CarePlan) -> dict[str, int]:
+@dataclass(frozen=True)
+class Errand:
+    task: Task
+    value: int
+    cost: int
+
+
+def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
+    n = c.carer
+    p = w.people[n]
+    if at_service(w, n, "market") or not production.can_work(w, n) or surplus(w, n) >= c.need:
+        return {}
+    wallet = available(w, n, "coins")
+    # Preserve enough to look after myself. Only the price on arrival can
+    # show what this budget will actually buy.
+    margin = max(0, wallet - provision.need(w, n))
+    means = {
+        "redeem": w.economy.arrears.get(p.town + " market", {}).get(n, 0),
+        "swap": available(w, n, "grain"),
+        "buy": margin,
+    }
+    opportunities: dict[str, Errand] = {}
+    for verb, qty in means.items():
+        if qty <= 0:
+            continue
+        task = Task(
+            actor=n,
+            verb=verb,
+            item="food",
+            units=min(c.need, qty),
+            routine=True,
+            delivery=Delivery(
+                method="provide",
+                recipient=c.ward,
+                partial=True,
+                budget=qty if verb == "buy" else 0,
+                deadline=(w.day + 1) * DAY,
+            ),
+        )
+        try:
+            steps = errands.stops(w, task)
+            plan = journeys.prospect(w, n, steps, due=(w.day + 1) * DAY)
+        except Invalid:
+            continue
+        value = 40 + concern + task.units * 5 - (5 if verb == "buy" else 0)
+        opportunities[f"{verb} at the stalls"] = Errand(task, value, plan.cost)
+    return opportunities
+
+
+def surplus(w: World, n: str) -> int:
+    return max(0, available(w, n, "food") - (provision.requirement(w, n) if w.people[n].hunger else 0))
+
+
+def options(w: World, c: CarePlan) -> tuple[dict[str, int], dict[str, Errand]]:
     guardian, n = c.carer, c.ward
     p = w.people[guardian]
     child = w.people[n]
@@ -67,9 +124,9 @@ def options(w: World, c: CarePlan) -> dict[str, int]:
         if at_service(w, guardian, "market") and production.can_work(w, guardian)
         else 0
     )
-    unit = m.prices["food"]
-    free = max(0, p.inventory.get("food", 0) - int(p.hunger > 0) * 3)
-    supply = free + min(stock, p.coins // unit)
+    unit = m.prices["food"] if at_service(w, guardian, "market") else 0
+    free = surplus(w, guardian)
+    supply = free + (min(stock, p.coins // unit) if unit else 0)
     if supply:
         scores["provide"] = 40 + concern + 5 * min(c.need, supply)
     if stock and w.economy.arrears.get(seller, {}).get(guardian, 0) >= unit:
@@ -83,6 +140,9 @@ def options(w: World, c: CarePlan) -> dict[str, int]:
         )
     ):
         scores["work for food"] = 30 + concern + int(p.coins < unit) * 6
+    offers = errands_for(w, c, concern)
+    for label, offer in offers.items():
+        scores[label] = offer.value - offer.cost
     if n not in w.appeals and w.at % DAY < 6 * H:
         scores["ask for help"] = (
             32
@@ -90,7 +150,7 @@ def options(w: World, c: CarePlan) -> dict[str, int]:
             - p.traits.get("pride", 50) // 5
             + int(bool(appeals.preferred(w, guardian))) * 14
         )
-    return scores
+    return scores, offers
 
 
 def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
@@ -101,7 +161,7 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
     if guardian in w.tasks or guardian in w.suspended or not responsible(w, guardian, n):
         c.obstacle = "Already occupied" if guardian in w.tasks else "Unavailable"
         return
-    choices = options(w, c)
+    choices, offers = options(w, c)
     ranked = sorted(choices, key=lambda k: -choices[k])
     c.options = ranked
     previous = c.decision
@@ -109,13 +169,17 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
         q.hunger > 0 or p.hunger > 0 or choices[ranked[0]] - choices[ranked[1]] <= 5
     )
     if difficult and w.local:
-        price = w.economy.markets[p.town].prices["food"]
+        price = (
+            f"A meal costs {w.economy.markets[p.town].prices['food']}."
+            if at_service(w, guardian, "market")
+            else "Travel to check the price and available supply."
+        )
         question = Question(
             actor=guardian,
             role="judgment",
             facts=[
                 f"I care for {n}. They lack {c.need} portions today. They have missed {q.hunger} portions net.",
-                f"I have {p.coins} coins, {p.inventory.get('food', 0)} portions and {p.labor} hours left. A meal costs {price}.",
+                f"I have {p.coins} coins, {p.inventory.get('food', 0)} portions and {p.labor} hours left. {price}",
                 "A handoff takes a minute, a request five minutes and collecting purchases or wages an hour. Work takes at least two hours. Help may fail.",
                 *([f"Earlier obstacle: {c.obstacle}"] if c.obstacle else []),
             ],
@@ -138,7 +202,26 @@ def decide_care(w: World, c: CarePlan, ask: Ask, *, submit: Submit) -> None:
         causes=[c.source, previous, c.delivery],
     )
     c.obstacle = ""
-    if choice in {"provide", "redeem earnings"}:
+    if choice in offers:
+        t = offers[choice].task
+        assert t.delivery
+        t.delivery.agreement = t.decision = c.decision
+        why = journeys.consider(
+            w,
+            guardian,
+            f"bring food to {n}",
+            errands.stops(w, t),
+            value=offers[choice].value,
+            alternatives=choices["defer"],
+            decision=c.decision,
+            due=t.delivery.deadline,
+            reason=f"{n} needs food.",
+            submit=submit,
+            ask=ask,
+        )
+        if why:
+            c.obstacle = why
+    elif choice in {"provide", "redeem earnings"}:
         submit(
             w,
             Task(
@@ -208,10 +291,9 @@ def review(w: World, ask: Ask, *, submit: Submit) -> None:
         home = w.economy.homes.get(p.home)
         if home and home.pooled and at_home(w, n):
             pantry = p.home + " pantry"
-            share = (
-                w.economy.stock[pantry].get("food", 0)
-                + w.economy.cash[pantry] // w.economy.markets[p.town].prices["food"]
-            )
+            share = w.economy.stock[pantry].get("food", 0)
+            if at_service(w, g, "market"):
+                share += w.economy.cash[pantry] // w.economy.markets[p.town].prices["food"]
             occupants = sum(
                 person.home == p.home and person.alive and not person.away and person.town == p.town
                 for person in w.people.values()

@@ -89,7 +89,9 @@ def pay_old_claims(w: World) -> None:
                 claim(w, account, name, 0)
 
 
-def quote(w: World, n: str, item: str, units: int, buy: bool, *, payer: str = "") -> Quote:
+def quote(
+    w: World, n: str, item: str, units: int, buy: bool, *, payer: str = "", budget: int | None = None
+) -> Quote:
     town = w.people[n].town
     m = w.economy.markets[town]
     shop = town + " market"
@@ -102,7 +104,8 @@ def quote(w: World, n: str, item: str, units: int, buy: bool, *, payer: str = ""
     price = m.prices[item] if buy else m.bids[item]
     payer = (payer or n) if buy else shop
     seller, buyer = (shop, n) if buy else (n, shop)
-    affordable = min(units, cash(w, payer) // price)
+    funds = cash(w, payer)
+    affordable = min(units, (min(funds, budget) if budget is not None else funds) // price)
     qty = min(affordable, available(w, seller, item))
     return Quote(
         town=town,

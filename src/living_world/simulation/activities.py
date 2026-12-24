@@ -6,7 +6,7 @@ from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
 from ..domain.resources import Batch
 from ..domain.state import H, Task, World
-from . import attendance, carriage, freight, occupation, production, provision, social
+from . import attendance, carriage, errands, freight, occupation, production, provision, social
 from .occupation import stop as stop
 from .timing import DECLARATIONS, MINUTES, POSTURES
 
@@ -104,6 +104,7 @@ def bind(w: World, t: Task) -> int:
         from .geography import check
 
         check(w, t)
+        errands.validate(w, t)
         reserve(w, t)
         try:
             if t.verb == "employment":
@@ -204,7 +205,9 @@ def _terms(w: World, t: Task) -> int:
         if t.verb == "ask about harm":
             t.effort = 1
     if t.verb in {"buy", "sell"}:
-        t.quote = exchange.quote(w, n, t.item, t.units, t.verb == "buy")
+        t.quote = exchange.quote(
+            w, n, t.item, t.units, t.verb == "buy", budget=t.delivery.budget if t.delivery else None
+        )
         t.holds = t.quote.holds()
         t.effort = 1
     if t.verb in freight.OPERATIONS:
@@ -362,6 +365,7 @@ def validate(w: World, t: Task) -> None:
     from .geography import check as check_access
 
     check_access(w, t)
+    errands.validate(w, t)
     from . import exchange, instruction, kin
     from .politics import procedure
 

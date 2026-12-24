@@ -481,6 +481,17 @@ def check_journeys(w: World) -> None:
             for n, t in tasks.items()
         ):
             raise Invalid("A leg has no journey.")
+        if any(
+            (t.delivery or t.collected)
+            and (
+                n not in w.journeys
+                or not w.journeys[n].matches_errand(t)
+                or t.collected
+                and not w.journeys[n].source < t.collected <= w.serial
+            )
+            for n, t in tasks.items()
+        ):
+            raise Invalid("A collection no longer matches its delivery.")
     for p in w.people.values():
         if any(
             town not in w.ways

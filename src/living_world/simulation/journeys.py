@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from ..domain.presence import enough_effort
 from ..domain.state import H, Inquiry, Invalid, Journey, Stop, Task, World
-from . import directions
+from . import directions, errands
 from .decisions import Ask, disabled
 from .outcomes import conclude, finish_journey
 from .proposals import Submit
@@ -68,6 +68,17 @@ def estimate(
     )
 
 
+def prospect(w: World, n: str, stops: list[Stop], *, due: int = 0) -> Estimate:
+    """Quote the known journey, or only an initial search when the way is unknown."""
+    directions.learn(w, n)
+    try:
+        return estimate(w, n, stops, due=due)
+    except directions.Unknown:
+        if not (site := directions.directory(w, n)):
+            raise
+        return estimate(w, n, [Stop(destination="site:" + site)], due=due)
+
+
 def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, submit: Submit) -> bool:
     """Rebuild each leg from personal evidence. Bind the proposed action only upon arrival."""
 
@@ -120,6 +131,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                     return True
                 if stop.task is None:
                     j.stops.pop(0)
+                    review = True
                     continue
                 task = stop.task.model_copy(deep=True)
                 if task.verb in {"work", "fetch", "carry"}:
@@ -216,7 +228,25 @@ def embark(
     if n == w.player and not (directed or w.routines or household and w.provisions):
         raise Invalid("The traveler must decide.")
     directions.learn(w, n)
-    quote = estimate(w, n, stops, due=due)
+    try:
+        quote = estimate(w, n, stops, due=due)
+    except directions.Unknown:
+        # An explicit undertaking already authorizes seeking its source. It
+        # cannot authorize guessing the address, bypassing a permit or
+        # exploring an unknown endpoint named only as a place.
+        directory = directions.directory(w, n)
+        if not directory or inquiry or stops[0].destination.startswith("site:"):
+            raise
+        waypoint = Stop(destination="site:" + directory)
+        quote = estimate(w, n, [waypoint], due=due)
+        stops = [waypoint, *stops]
+        decision = w.emit(
+            n,
+            "seeking directions",
+            f"{n} needs to check the directory at {directory} before continuing.",
+            causes=[decision, *quote.sources],
+            audience=[n],
+        )
     source = w.emit(
         n,
         "travel decision",
@@ -274,6 +304,8 @@ def advance(
                 j.unwilling.append(t.item)
             review = True
     elif completed:
+        if t.delivery:
+            errands.acquired(j, t, source)
         j.stops.pop(0)
     else:
         conclude(w, n, "The planned activity could not be completed.", source)

@@ -361,6 +361,8 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
                 raise Invalid("The local sources cannot fill that order.")
     else:
         claim = carrying(w, t.actor, t.item, t.target, t.units)
+        if t.collected and claim.draw:
+            raise Invalid("The collected water is no longer in the jar.")
     if starting:
         if t.verb == "fetch":
             if t.proof != "bring":

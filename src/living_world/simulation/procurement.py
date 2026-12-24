@@ -64,7 +64,7 @@ def bind(w: World, t: Task) -> int:
     desired = min(t.units, provision.need(w, who)) if t.agreement else t.units
     if not desired:
         raise Invalid("The dependent already has today's meals.")
-    can_collect = production.can_work(w, n) and at_service(w, n, "market")
+    can_collect = not t.collected and production.can_work(w, n) and at_service(w, n, "market")
     if t.verb == "swap":
         parcel.issuer = e.markets[t.town].delegate
         parcel.barter = min(desired, available(w, n, "grain"), available(w, market, "food"))
@@ -81,7 +81,7 @@ def bind(w: World, t: Task) -> int:
         left = desired
         if who != n:
             keep = 0
-            if t.routine:
+            if t.routine and not t.collected:
                 keep = provision.requirement(w, n) if t.verb == "provision" or p.hunger else 0
             parcel.held = min(left, max(0, available(w, n, t.item) - keep))
             left -= parcel.held
