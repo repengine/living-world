@@ -137,6 +137,17 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False) ->
                     j.stops.pop(0)
                     continue
                 task = stop.task.model_copy(deep=True)
+                if task.verb in {"work", "fetch", "carry"}:
+                    source = directions.inspect(w, n, source)
+                if task.travel_for_work:
+                    w.journeys.pop(n)
+                    task.cause = source
+                    try:
+                        begin(w, task, ask=ask)
+                    except Invalid as exc:
+                        w.emit(n, "journey impeded", str(exc), causes=[source, j.source], urgent=True)
+                        return False
+                    return True
             task.journey = j.source
             task.cause = source
             if task.verb != "move":
@@ -230,7 +241,6 @@ def advance(w: World, t: Task, completed: bool, source: int, ask: Ask) -> None:
             if t.item not in j.unwilling:
                 j.unwilling.append(t.item)
             review = True
-        directions.learn(w, n)
     elif completed:
         j.stops.pop(0)
     else:

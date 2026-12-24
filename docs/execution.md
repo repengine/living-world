@@ -324,3 +324,26 @@ empty market can still cost the time spent getting there. An occupied
 resident can defer a missed collection until the competing activity is
 due. Finishing the appointment, including a combat exchange, wakes another review, subject to actual
 availability, authority, time left and current need.
+
+## Work at several locations
+
+An offer at the market can name a method and price. A worker cannot take
+the contents of a remote store or secure a future harvest by choosing the
+job. Each actual transfer, walk and productive activity is a separate step
+on the ordinary clock. A worker choosing among possible shifts considers
+the known routes, other demands on time and any dated evidence about a
+source. Signs are read when making single walks as well as longer journeys.
+
+An issued order binds a particular load to its worker. The market keeps
+title until a real transformation or transfer. The worker takes a jar to a
+separate source if needed. A failed start leaves real supplies to return.
+Withdrawing terms prevents acceptance of a new shift. An accepted paid
+shift can still earn its wage. Work and delivery have separate receipts.
+The market cannot sell goods still on the road. A carrier's death separates
+the wage claim from property left at the site. Check both balances and
+actual possession after every interruption.
+
+The worker can be wrong about recovery between visits. The estimate uses
+normal growth since the last observation. Neither distant claims nor hidden
+weather-dependent growth update that observation. A person seeking food
+or a job can still lack directions, transport, permission or enough time.

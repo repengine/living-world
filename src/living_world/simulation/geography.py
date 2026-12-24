@@ -41,6 +41,10 @@ def store(w: World, town: str, owner: str) -> str:
     """A ledger balance does not put physical goods in someone's hands."""
     if owner in w.people:
         return "person:" + owner
+    if owner.startswith("load "):
+        return next(
+            ("person:" + k for k, load in w.economy.loads.items() if load.account == owner), "elsewhere"
+        )
     if owner in {town + " market", town + " seed"}:
         return "market"
     if owner.endswith(" pantry"):
@@ -59,8 +63,9 @@ def facilities(w: World, b: Batch) -> Iterator[str]:
     workplace = "work:" + b.skill
     if workplace in w.services[b.town]:
         yield workplace
-    for key in b.raw:
-        yield "source:" + key
+    for key in (*b.requires, *b.raw):
+        if key != "water" or not b.carried_water:
+            yield "source:" + key
 
 
 def requirements(w: World, t: Task) -> Iterator[str]:
@@ -69,6 +74,8 @@ def requirements(w: World, t: Task) -> Iterator[str]:
     for key in t.locks:
         if (asset := w.economy.assets.get(key)) and asset.site:
             yield "equipment:" + key
+    if t.batch and t.batch.container:
+        yield store(w, t.town, t.batch.container)
     if t.water and t.water.draw:
         yield "water"
     for owner, goods in claims(t).items():

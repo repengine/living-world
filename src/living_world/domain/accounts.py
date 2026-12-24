@@ -16,7 +16,9 @@ def unclaimed(w: World, town: str, resource: str) -> int:
     """Material left at its source. A reservation is a claim, never early extraction."""
     resource_pool = w.economy.land[town].resources[resource]
     return resource_pool.stock - sum(
-        t.batch.raw.get(resource, 0) for t in w.tasks.values() if t.town == town and t.batch
+        t.batch.raw.get(resource, 0) - (t.batch.carried_water if resource == "water" else 0)
+        for t in w.tasks.values()
+        if t.town == town and t.batch
     )
 
 
@@ -24,7 +26,7 @@ def spring_water(w: World, town: str) -> int:
     """Field and pasture work require spring water. Kitchens and drinkers can use stores."""
     spring = w.economy.land[town].resources["water"].stock
     return spring - sum(
-        t.batch.raw.get("water", 0)
+        t.batch.raw.get("water", 0) - t.batch.carried_water
         for t in w.tasks.values()
         if t.town == town and t.batch and t.batch.skill not in {"bake", "hearth"}
     )
@@ -46,6 +48,8 @@ def free_jar(w: World, n: str) -> int:
     # The donor cannot consume the same water while a handoff is pending.
     trip = w.tasks.get(n)
     pending = trip.water.shared if trip and trip.water else 0
+    if trip and trip.batch:
+        pending += trip.batch.carried_water
     if trip and trip.verb == "drink" and trip.proof == n:
         pending += 1
     return w.economy.jar.get(n, 0) - pending
@@ -68,6 +72,31 @@ def room(w: World, name: str, household: bool = False) -> int:
         if t.water and t.water.recipient == name and t.water.household == household
     )
     return (PANTRY if household else JAR) - container.get(name, 0) - incoming
+
+
+def open_store(w: World, name: str, *, monetary: bool = False) -> None:
+    """Establish an empty temporary account without inventing goods or money."""
+    e = w.economy
+    if not name or name in e.stock or name in e.cash or name in w.people:
+        raise Invalid("A new store needs a distinct name.")
+    e.stock[name] = {}
+    if monetary:
+        e.cash[name] = 0
+
+
+def close_store(w: World, name: str) -> None:
+    """Only a fully settled temporary account may disappear."""
+    e = w.economy
+    if (
+        name not in e.stock
+        or possessed(w, name)
+        or e.cash.get(name)
+        or any(name in claims(t) for t in w.tasks.values())
+        or any(piece.holder == name for piece in w.workshop.pieces.values())
+    ):
+        raise Invalid("The store has unsettled claims.")
+    e.cash.pop(name, None)
+    del e.stock[name]
 
 
 def inventory(w: World, owner: str) -> dict[str, int]:
@@ -314,6 +343,10 @@ def verify(w: World) -> None:
             or order.hours < 1
             or task.due - task.started + task.elapsed != order.hours * H
             or not 0 <= task.charged <= task.elapsed // H
+            or order.carried_water not in (0, order.raw.get("water", 0))
+            or free_jar(w, n) < 0
+            or order.container
+            and (n not in e.loads or e.loads[n].account != order.container or e.loads[n].performance)
             or order.wage < 0
             or not order.providers.keys() <= order.inputs.keys()
             or any(k not in w.people and k not in e.stock for k in order.providers.values())

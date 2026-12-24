@@ -708,6 +708,16 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         if not interpret or not w.suggestion:
             raise Invalid("No proposed method is waiting.")
         return parse(w, w.suggestion, listener, ask, interpret=False)
+    if low == "deliver load" or low == "return supplies":
+        from .carriage import RETURN
+
+        return Task(actor=n, verb=RETURN)
+    if low.startswith("travel for work "):
+        job = parse(w, low.removeprefix("travel for "), listener, ask, interpret=False)
+        if job.verb != "work":
+            raise Invalid("Choose the intended work.")
+        job.travel_for_work = True
+        return job
     if journey := ways.parse(w, low):
         return journey
     if low.startswith("record "):
@@ -970,7 +980,7 @@ def start(w: World, t: Task, ask: Ask) -> None:
         clock.advance(w, w.travel[n], ask)
         return
     clock.begin(w, t, ask=ask)
-    if n in w.journeys and t.verb == "move":
+    if n in w.journeys and (t.verb == "move" or t.travel_for_work):
         follow_route(w, n, ask)
     elif t.verb == "study" and n in w.tasks and w.tasks[n].verb == "attend":
         clock.advance(w, w.tasks[n].due, ask)
@@ -1032,6 +1042,7 @@ def command(w: World, cmd: Command, ask: Ask) -> None:
             order = parse(w, body.strip(), cmd.target, ask)
             if order.verb not in {
                 "move",
+                "deliver load",
                 "work",
                 "contribute",
                 "make",

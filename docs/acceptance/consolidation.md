@@ -1255,3 +1255,33 @@ failures, 95.31% overall coverage and 94.68% active runtime coverage.
 The library restart passed. The browser journey expected gathering at Fields
 and received a local access refusal. The wild resource was at Square.
 That browser case remains open. No gameplay or browser changes were made.
+
+### Dispersed work on d8a997e and this change · rules 32
+
+The full run on 3ba4840 had 739 passes alongside the five failures
+described above. The new enforcement on d8a997e caught three additional
+writers while developing custody. Temporary stores now open and close
+under accounts, with an explicit check for unsettled claims.
+
+Offline one-town seed 42, market, sources, workshops and fields moved,
+no player. Ewan sought a shift at 06:00, chose fishing at 06:15, took
+his order and cart at 06:16, reached Harbor at 06:31 and finished at
+10:31. His fifteen fish and Ruan’s thirteen only reached the stalls at
+10:47. The balance before delivery was zero. Ewan received seven coins.
+Separate reloads and replay preserved the load, titled contents, reserved
+delivery and wage. Bess took wood to Yard, Jon took seed to Fields.
+A depleted ground changed neither the initial choice nor the walk.
+Ewan observed the shortage there, returned the equipment unpaid, and
+excluded fishing the next morning with other options still available.
+He chose fishing again with ordinary supply.
+
+Controls include a paid shift withdrawn before acceptance and after,
+interruption, death, a private catch, and water carried to a kitchen.
+A failed check exposed a remote inquiry into an unvisited market.
+After requiring desk access or an order, 184 selected checks passed.
+The browser also exposed a direct walker forgetting the directory,
+a request to walk to the current location, and work planned with too
+little time. The subsequent 26 route and carriage checks passed.
+Both automated browser journeys reached revision 112 with replay.
+The browser used the compact setting. Other services, search after failed
+delivery, displacement and the ownership exceptions remain open.

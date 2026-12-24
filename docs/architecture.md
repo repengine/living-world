@@ -81,8 +81,12 @@ occupies a person for one leg or activity at a time. The water rounds
 exercise travel to a remote source and delivery back to the household.
 [Visits](../src/living_world/simulation/visits.py) calls a new local
 review at the end of the trip to work or shop. A recorded deferral can
-trigger another review after competing work and combat resolve. Any new deadline must be in the future. Remote production,
-authority and supply routes still need wider exercise. The recipient's role governs consent
+trigger another review after competing work and combat resolve. Any new deadline must be in the future. [Carriage](../src/living_world/simulation/carriage.py) builds stops from
+the method, implements collection and return, and keeps the principal’s
+goods in a load of finite capacity under the worker’s custody. Accounting
+owns creation and retirement of empty temporary stores. A worker can use
+a dated sighting of a resource in a later quote. Access to further services
+and the coverage of these routes across occupations still need review. The recipient's role governs consent
 even when player control changes during the handoff. The loss of an
 optional participant leaves the rest of a round intact.
 

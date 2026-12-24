@@ -119,6 +119,8 @@ class Routine(Record):
     unavailable: list[str] = []
     search: int = 0
     reported: int = 0
+    eligible: list[str] = []
+    disposition: str = ""
 
 
 class Person(Identity):
@@ -301,6 +303,9 @@ class Task(Record):
     water: WaterClaim | None = None
     quote: Quote | None = None
     commission: WorkOrder | None = None
+    docket: Batch | None = None
+    cart: str = ""
+    travel_for_work: bool = False
     actor: str
     verb: str
     words: str = Field(default="", max_length=3000)
@@ -446,7 +451,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 31
+    version: int = 32
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

@@ -114,16 +114,24 @@ def output(
             changes={"earned": batch.premium},
             causes=[batch.entitlement, p.routine.outcome],
         )
-    payer, due = batch.payer, batch.wage
-    paid = claim(w, payer, n, due)
-    increase(e.wages, n, paid)
+    if not batch.container:
+        pay(w, batch, p.routine.outcome, routine=routine, entitlement=grant.performance if grant else 0)
     e.days_worked[n] = w.day
     increase(e.task_log.setdefault(n, {}), skill, 1)
     from .staffing import establish
 
     establish(w, n, skill, p.routine.outcome)
+    return hours
+
+
+def pay(w: World, b: Batch, performance: int, *, routine: bool = False, entitlement: int = 0) -> None:
+    n, skill = b.worker, b.skill
+    p = w.people[n]
+    payer, due = b.payer, b.wage
+    paid = claim(w, payer, n, due)
+    increase(w.economy.wages, n, paid)
     if (
-        grant
+        b.privilege
         or not routine
         or n == w.player
         or paid < due
@@ -137,10 +145,9 @@ def output(
             "wage",
             f"{payer} paid {n} {paid} for {skill}.",
             changes={"earned": due, "coins": paid},
-            causes=[batch.authority, p.routine.outcome, grant.performance if grant else 0],
+            causes=[b.authority, performance, entitlement],
         )
         pay_experience(w, n, payer, receipt, paid, due)
-    return hours
 
 
 def eligible(w: World, n: str, town: str) -> bool:

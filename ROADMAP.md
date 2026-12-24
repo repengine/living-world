@@ -83,6 +83,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Ground timed operations in their physical sources, sites and equipment. Prevent contact, observation and access at a walker’s nominal address.
 - [x] Follow a personal map through more than one walk, changed directions, failure, refusal, a detour, interruption and return with a delivery. Test the same crossing through direct and standing commands.
 - [x] Separate seeking work or food from observing offers and accepting terms. Reconsider a missed collection after competing work and combat resolve at the same instant. Test hidden stock, withdrawal and intake.
+- [x] Let workers seek real orders, collect supplies, carry out a chosen method away from the stalls and deliver the result. Preserve separate titles, transport limits and evidence of depletion for the next decision.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.

@@ -234,6 +234,12 @@ async function journey(page, mode, name, line) {
     if (!["interrupt", "cancel"].includes(text)) await finishCurrent();
     return write("action", text);
   };
+  const seekWork = async (skill, attempt = "work " + skill) => {
+    await write("action", attempt, "", 409);
+    assert.match(await readScene(), /local access/);
+    await act("travel for work private " + skill);
+    assert.match(await readScene(), /at the Square/);
+  };
   const returnToSquare = async () => {
     await act("walk to the Square");
     localJourneys++;
@@ -335,7 +341,7 @@ async function journey(page, mode, name, line) {
     await act("buy 2 food");
     await act(visitor ? "go to the Fields" : "walk to Mill");
     if (visitor) {
-      await act("work gather");
+      await seekWork("gather");
     } else {
       await write("action", "buy 1 grain", "", 409);
       assert.match(await readScene(), /Visit the stalls/);
@@ -351,7 +357,6 @@ async function journey(page, mode, name, line) {
     // Household stores, a second neighbor and an offer of joint work.
     await ask("Who is in my family?");
     await ask("How much food do I have?");
-    await returnToSquare();
     await act(visitor ? "sell 1 food" : "store 1 food");
     const second = await available(neighborsAtHome[1], 1);
     await speak(
@@ -409,8 +414,8 @@ async function journey(page, mode, name, line) {
         : "What would make the road easier to use?",
     );
     await act(destination === "Greyhaven" ? "walk to Harbor" : "walk to Forge");
-    await act(destination === "Greyhaven" ? "go fishing" : "work chop");
-    await returnToSquare();
+    if (destination === "Greyhaven") await seekWork("fish", "go fishing");
+    else await seekWork("chop");
     await act("visit " + away);
     await act("buy 1 grain");
     await act("prepare a meal");
@@ -434,7 +439,13 @@ async function journey(page, mode, name, line) {
 
     await watch("clear");
     await ask("What do I carry for the journey home?");
-    await returnToSquare();
+    // An authorized trip for provisions can already have brought us back.
+    if ((await readScene()).includes("at the Square")) {
+      await write("action", "walk to Square", "", 409);
+      assert.match(await readScene(), /already at this destination/);
+    } else {
+      await returnToSquare();
+    }
     await act("buy 1 food");
     await ask("How many coins are left?");
     await speak(
@@ -498,8 +509,18 @@ async function journey(page, mode, name, line) {
     await ask("What have I learned?");
     await act("eat");
     await act(visitor ? "walk to the Wood" : "walk to the Market");
-    if (visitor) await act("work chop");
-    await returnToSquare();
+    if (visitor) {
+      await ask("How is my health and how many hours of work are left?");
+      supplies++;
+      const remaining = (await readScene()).match(/You have (\d+) hours of work left/);
+      assert.ok(remaining);
+      // Without an axe we need five hours plus the walk back to the source.
+      if (Number(remaining[1]) < 6) {
+        await wait("until midnight");
+        extraWaits++;
+      }
+      await seekWork("chop");
+    } else await returnToSquare();
     if (!visitor) {
       await ask("How is my health and how many hours of work are left?");
       supplies++;

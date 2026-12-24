@@ -39,6 +39,8 @@ def employment(w: World, n: str, ask: Ask) -> None:
             r.reason = "keep the time the trip would take"
             r.source = w.serial
             r.considered = ["rest", "look for work"]
+            r.eligible = r.considered.copy()
+            r.disposition = "chose"
             r.unavailable = []
             r.chosen_by = "policy"
         return

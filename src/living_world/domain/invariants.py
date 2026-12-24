@@ -314,8 +314,49 @@ def verify_water(w: World) -> None:
             raise Invalid("Unbalanced collection project")
 
 
+def check_loads(w: World) -> None:
+    e = w.economy
+    carts = set()
+    if {label for label in e.stock if label.startswith("load ")} != {
+        a.account for a in e.loads.values()
+    }:
+        raise Invalid("A load has no carrier.")
+    for n, load in e.loads.items():
+        b = load.order
+        if (
+            n not in w.people
+            or not w.people[n].alive
+            or w.people[n].town != load.town
+            or not 0 <= load.authority <= load.source <= w.serial
+            or not load.source
+            or load.author not in w.people
+            or load.cart
+            and (
+                load.cart in carts
+                or load.cart in e.occupied
+                or e.markets[load.town].carts.get(load.cart) != load.capacity
+            )
+            or load.capacity <= 0
+            or sum(load.manifest.values()) > load.capacity
+            or load.manifest != accounts.possessed(w, load.account)
+            or load.performance
+            and not load.source < load.performance <= w.serial
+            or b
+            and (
+                b.container
+                or b.account != load.town + " market"
+                or b.worker != n
+                or b.town != load.town
+            )
+        ):
+            raise Invalid("A carrier has lost the entrusted goods, authorization or transport.")
+        if load.cart:
+            carts.add(load.cart)
+
+
 def check_economy(w: World) -> None:
     accounts.verify(w)
+    check_loads(w)
     verify_water(w)
     e = w.economy
     c = w.civic
@@ -438,6 +479,12 @@ def check_journeys(w: World) -> None:
             or not 0 < d.seen <= w.serial
             or any(not 0 < source <= d.seen for source in d.sources.values())
             or not d.destinations.keys() <= d.sources.keys()
+            or any(
+                key not in w.economy.land[town].resources
+                or report.source > w.serial
+                or report.day > w.day
+                for key, report in d.surveyed.items()
+            )
             for town, d in p.directions.items()
         ):
             raise Invalid("Missing directions or observation.")

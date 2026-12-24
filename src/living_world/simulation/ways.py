@@ -226,6 +226,8 @@ def route(w: World, t: Task, *, starting: bool = False) -> Way:
     n = t.actor
     p = w.people[n]
     way = w.ways[p.town].get(t.item)
+    if t.item == p.site:
+        raise Invalid("You are already at this destination.")
     if not way or (way.origins and p.site not in way.origins) or (t.origin and t.origin != p.site):
         raise Invalid("No such route from here.")
     if way.closed_until > w.at:

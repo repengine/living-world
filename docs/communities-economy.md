@@ -164,3 +164,14 @@ amounts claimed by work in progress. Discontinued work releases its
 claim. Animal care and field irrigation need the spring. Cooking and
 drinking can also draw on stored water. A person resuming a field task
 must still find the same kind of work there.
+
+### Work across sites
+
+In the consolidated world, public supplies and returned goods can travel
+under the worker’s custody. [The activity record](execution.md)
+explains the division between orders, transport, actual production and
+receipt. Private production uses the worker’s own material and earnings.
+The command `travel for work paid build` seeks an order and undertakes a
+feasible trip. `travel for work private gather` uses the traveler's known
+directions. Bring an interrupted load back to the market and use
+`deliver load` to deliver its contents or return unused supplies.

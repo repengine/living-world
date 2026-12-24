@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ..domain.accounts import available, transfer
-from ..domain.presence import present
+from ..domain.accounts import available, close_store, open_store, transfer
+from ..domain.presence import at_service, present
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit
 
@@ -21,9 +21,8 @@ def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
         return k
     account = f"deposit {source} for {k} in {town} at {site}"
     if account not in w.society.deposits:
+        open_store(w, account, monetary=True)
         w.society.deposits[account] = Deposit(town=town, site=site, owner=k, source=source)
-        w.economy.cash[account] = 0
-        w.economy.stock[account] = {}
     return account
 
 
@@ -53,6 +52,8 @@ def bind(w: World, t: Task) -> int:
     if not key or t.item or t.units != 1 or t.target:
         raise Invalid("Use ‘collect’ where property is being held for you.")
     d = w.society.deposits[key]
+    if d.owner == d.town and t.actor in w.economy.loads:
+        raise Invalid("Return the earlier load first.")
     t.proof = key
     t.locks = [key]
     t.agreement = d.source
@@ -79,6 +80,8 @@ def check(w: World, t: Task) -> None:
         not d
         or d.source != t.agreement
         or not accessible(w, t.actor, d)
+        or d.owner == d.town
+        and t.actor in w.economy.loads
         or t.locks != [key]
         or any(k not in w.workshop.pieces or w.workshop.pieces[k].holder != key for k in t.pieces)
         or any(available(w, key, item) < units for item, units in t.holds.get(key, {}).items())
@@ -91,8 +94,14 @@ def deliver(w: World, t: Task) -> None:
     d = w.society.deposits[key]
     receiver = d.owner if d.owner in w.people else d.town + " market"
     goods = t.holds.get(key, {})
+    offsite = d.owner == d.town and not at_service(w, t.actor, "market")
+    if offsite and (items := {k: q for k, q in goods.items() if k != "coins"}):
+        from .carriage import recover
+
+        recover(w, t.actor, t.cause, key, items)
     for item, count in goods.items():
-        transfer(w, key, d.owner if item == "coins" else receiver, item, count)
+        if item == "coins" or not offsite:
+            transfer(w, key, d.owner if item == "coins" else receiver, item, count)
     for k in t.pieces:
         w.workshop.pieces[k].holder = receiver
     if (
@@ -100,7 +109,8 @@ def deliver(w: World, t: Task) -> None:
         and not w.economy.cash[key]
         and not any(p.holder == key for p in w.workshop.pieces.values())
     ):
-        del w.economy.cash[key], w.economy.stock[key], w.society.deposits[key]
+        close_store(w, key)
+        del w.society.deposits[key]
     receipt = w.emit(
         t.actor,
         "estate collection",

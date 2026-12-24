@@ -9,9 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from heapq import heappop, heappush
 
+from ..domain.accounts import unclaimed
 from ..domain.presence import present
 from ..domain.state import DAY, Invalid, World
-from ..domain.ways import Directions, Way
+from ..domain.ways import Directions, SupplyReport, Way
 from . import geography, ways
 
 
@@ -117,6 +118,65 @@ def learn(w: World, n: str, *, encounter: str = "") -> Directions:
     chart.seen = src
     p.directions[town] = chart
     return chart
+
+
+def inspect(w: World, n: str, source: int) -> int:
+    """At the destination the traveler can see the local supply and its existing claims."""
+    p = w.people[n]
+    town = p.town
+    chart = p.directions.get(town)
+    if not chart or not present(w, n, town):
+        return source
+    amounts = {
+        key: unclaimed(w, town, key)
+        for key in w.economy.land[town].resources
+        if geography.address(w, town, "source:" + key) == p.site
+    }
+    changed = {
+        k: qty
+        for k, qty in amounts.items()
+        if not (last := chart.surveyed.get(k))
+        or last.day != w.day
+        or last.site != p.site
+        or last.available != qty
+    }
+    if not changed:
+        return source
+    observed = w.emit(
+        n,
+        "source observed",
+        f"{n} checked supplies at {p.site}.",
+        changes=changed,
+        causes=[source],
+        audience=[n],
+    )
+    for k, qty in changed.items():
+        chart.surveyed[k] = SupplyReport(site=p.site, day=w.day, source=observed, available=qty)
+    return observed
+
+
+def expected(w: World, n: str, resource: str, evidence: set[int] | None = None) -> int:
+    """Treat normal capacity as possible until a visit supplies better evidence.
+
+    A later recovery is an optimistic estimate. Neither another worker's
+    extraction nor actual remote regeneration can update a personal report.
+    """
+    p = w.people[n]
+    town = p.town
+    key = "source:" + resource
+    if present(w, n, town, geography.address(w, town, key)):
+        return unclaimed(w, town, resource)
+    chart = p.directions.get(town)
+    pool = w.economy.land[town].resources[resource]
+    if (
+        not chart
+        or not (last := chart.surveyed.get(resource))
+        or last.site != chart.destinations.get(key)
+    ):
+        return pool.limit
+    if evidence is not None:
+        evidence.add(last.source)
+    return min(pool.limit, last.available + (w.day - last.day) * pool.growth)
 
 
 def known(w: World, n: str, key: str) -> str:

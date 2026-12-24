@@ -687,6 +687,9 @@ def death(w: World, n: str, reason: str, *, cause: int = 0) -> None:
     from .staffing import release
 
     release(w, n)
+    from .carriage import leave as leave_load
+
+    leave_load(w, n, event)
     _estate(w, n, event, kin)
     for table in (w.travel, w.destinations, w.departed, w.company, w.suspended):
         table.pop(n, None)

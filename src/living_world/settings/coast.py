@@ -111,6 +111,12 @@ def authorities(w: World) -> None:
     c = w.civic
     for town, chair in zip(w.towns, ["Ada", "Hugh"], strict=False):
         c.leaders[town] = chair
+        # A pair of handcarts and a harvest wagon can be lent at the stalls.
+        w.economy.markets[town].carts = {
+            town + " barrow": 24,
+            town + " handcart": 48,
+            town + " wagon": 3600,
+        }
 
         founding_terms(w, town, chair, public=True)
         c.mandate[town] = 65

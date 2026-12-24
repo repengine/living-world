@@ -9,8 +9,10 @@ from . import (
     ambitions,
     appeals,
     attendance,
+    carriage,
     correspondence,
     dependents,
+    directions,
     economy,
     exchange,
     freight,
@@ -42,7 +44,7 @@ def packed(w: World, n: str) -> bool:
     load = sum(items.values()) + sum(
         x.holder == n and not x.installed for x in w.workshop.pieces.values()
     )
-    return bool(items.get("food") and load <= PACK)
+    return bool(n not in w.economy.loads and items.get("food") and load <= PACK)
 
 
 def travel(w: World, n: str, town: str, *, company: int = 0) -> None:
@@ -166,6 +168,9 @@ def deliver(w: World, t: Task, ask: Ask = disabled) -> None:
         if t.verb == "seek meals":
             dependents.request(w, t)
             return
+        if t.verb in {carriage.ISSUE, carriage.RETURN}:
+            carriage.deliver(w, t)
+            return
         if t.verb in freight.OPERATIONS:
             freight.finish(w, t)
             return
@@ -245,6 +250,9 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     n = t.actor
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Finish the current activity first.")
+    if t.verb == "work" and t.travel_for_work:
+        carriage.start(w, t, ask)
+        return
     if t.verb == "move" and not t.journey:
         route = w.ways[w.people[n].town].get(t.item)
         if route and route.origins and w.people[n].site not in route.origins:
@@ -263,6 +271,8 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     except attendance.Declined as exc:
         w.emit(exc.person, "declined", str(exc), audience=[n, exc.person], causes=[t.cause, t.decision])
         return
+    if t.verb == "move":
+        directions.learn(w, n)
     t.started = w.at
     t.due = w.at + seconds
     if t.verb in activities.POSTURES:
@@ -377,6 +387,8 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             activities.account_time(w, attendee, final=True)
         w.cause = prior
+    if t.verb == "move" and (completed or t.journey) and present(w, t.actor, t.town):
+        directions.learn(w, t.actor)
     if t.journey:
         journeys.advance(w, t, completed, w.serial, ask)
 

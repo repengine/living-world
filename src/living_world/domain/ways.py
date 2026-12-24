@@ -24,6 +24,15 @@ class Way(Record):
     description: str = ""
 
 
+class SupplyReport(Record):
+    """A personal, dated estimate of the harvest still available at a source."""
+
+    site: str
+    day: int = Field(ge=0)
+    source: int = Field(gt=0)
+    available: int = Field(ge=0)
+
+
 class Directions(Record):
     """A resident's last information. A reported address can be out of date."""
 
@@ -31,6 +40,7 @@ class Directions(Record):
     destinations: dict[str, str] = {}
     sources: dict[str, int] = {}
     seen: int = 0
+    surveyed: dict[str, SupplyReport] = {}
 
 
 class Permission(Record):

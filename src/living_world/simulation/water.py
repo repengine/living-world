@@ -100,6 +100,15 @@ def collect(w: World, town: str, units: int, purpose: str = "drink") -> None:
                     break
 
 
+def use_held(w: World, n: str, units: int, purpose: str) -> None:
+    """A previous withdrawal already charged the source. Only empty the jar here."""
+    if not 0 < units <= free_jar(w, n):
+        raise Invalid("Not enough water here for this work.")
+    w.economy.jar[n] -= units
+    w.economy.consumed_water += units
+    w.emit(n, "water used", f"{n} used water from a jar for {purpose}.", changes={"water": -units})
+
+
 def stored(w: World, n: str) -> str:
     if free_jar(w, n) > 0:
         return n

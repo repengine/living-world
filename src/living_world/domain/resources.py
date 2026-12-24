@@ -24,6 +24,8 @@ class Batch(Record):
     inputs: dict[str, int] = {}
     providers: dict[str, str] = {}
     raw: dict[str, int] = {}
+    # Living capital must be available, but is not consumed by this operation.
+    requires: dict[str, int] = {}
     outputs: dict[str, int] = {}
     seed: int = 0
     grain: int = 0
@@ -35,6 +37,13 @@ class Batch(Record):
     premium: int = 0
     period: int = -1
     entitlement: int = 0
+    container: str = ""
+    # Water collected at an earlier stop travels in the worker's own jar.
+    carried_water: int = 0
+
+    @property
+    def store(self) -> str:
+        return self.container or self.account
 
     def places(self) -> list[str]:
         return [k for k in (self.plot, self.station) if k]
@@ -50,6 +59,12 @@ class Batch(Record):
             result[self.town + " seed"] = {"grain": self.seed}
         if self.grain:
             result[self.account]["grain"] = self.grain
+        if self.container:
+            contents: dict[str, int] = {}
+            for row in result.values():
+                for k, qty in row.items():
+                    contents[k] = contents.get(k, 0) + qty
+            return {self.container: contents}
         return result
 
 
@@ -150,6 +165,7 @@ class Quote(Record):
 
 
 class Market(Record):
+    carts: dict[str, int] = {}
     receipts: list[AccountLine] = []
     delegate: str
     suspended: bool = False
@@ -378,7 +394,27 @@ class Waterworks(Record):
     maintainers: list[str] = []
 
 
+class Load(Record):
+    """Supplies under another party's title. An interrupted trip still has a carrier."""
+
+    source: int
+    authority: int
+    author: str
+    order: Batch | None = None
+    town: str
+    manifest: dict[str, int] = {}
+    capacity: int
+    cart: str = ""
+    performance: int = 0
+    seed: int = 0
+
+    @property
+    def account(self) -> str:
+        return f"load {self.source}"
+
+
 class Economy(Record):
+    loads: dict[str, Load] = {}
     hiring: dict[str, Hiring] = {}
     occupied: dict[str, str] = {}
     version: Literal[1] = 1

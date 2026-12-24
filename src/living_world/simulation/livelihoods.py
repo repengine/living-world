@@ -8,8 +8,8 @@ from ..domain import DAY, Invalid
 from ..domain.accounts import consume, increase, spring_water, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Field, Hiring
-from ..domain.state import H, Task, World
-from . import ambitions, freight, geography, production, provision, water
+from ..domain.state import H, Stop, Task, World
+from . import ambitions, carriage, freight, geography, production, provision, water
 from .decisions import Ask, Question, decide, disabled, personal
 
 HOURS = (6, 12, 17)
@@ -107,7 +107,7 @@ def offer(w: World, b: Batch) -> bool:
     paused = w.suspended.get(b.worker)
     if (
         not authorized(w, b.worker, b.skill)
-        or not at_service(w, b.worker, "market")
+        or not (at_service(w, b.worker, "market") or carriage.attached(w, b))
         or (paused and paused.verb == "work" and paused.batch and paused.batch.payer)
         or w.economy.days_worked.get(b.worker) == w.day
         or b.account != b.town + " market"
@@ -159,12 +159,12 @@ def contribution(w: World, n: str, batch: Batch) -> bool:
         and batch.worker == n
         and batch.outputs
         and not batch.payer
-        and at_service(w, n, "market")
+        and (at_service(w, n, "market") or carriage.attached(w, batch))
         and authority(w, batch.town)
     )
 
 
-def quote_shift(w: World, t: Task) -> Batch | None:
+def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
     """A proposed method or quote cannot specify the yield, time or price."""
     from .economy import work_account
 
@@ -183,7 +183,14 @@ def quote_shift(w: World, t: Task) -> Batch | None:
         account = work_account(w, n, t.item)
     if account not in (shop, n):
         raise Invalid("This work needs an agreement with the beneficiary.")
-    b = production.plan(w, n, t.item, account, t.target)
+    if n in w.economy.loads and account == shop:
+        carried = carriage.unpack(w, t)
+        if not carried.payer:
+            recheck(w, t.model_copy(update={"batch": carried}))
+        return carried
+    if account == shop and not at_service(w, n, "market"):
+        raise Invalid("Visit the market to check the work order and collect supplies.")
+    b = production.plan(w, n, t.item, account, t.target, anticipate=planning)
     if not b:
         t.obstacle = "Not enough time, materials or access for this work."
         return None
@@ -206,6 +213,8 @@ def quote_shift(w: World, t: Task) -> Batch | None:
                 t.locks.append(f"share {b.privilege} {b.period}")
     elif t.item in production.EMPLOYED:
         raise Invalid("This work needs an employer.")
+    if b.account == n and not planning:
+        carriage.prepare_water(w, b)
     if proposed and proposed != b:
         raise Invalid("The proposed work, output or compensation changed.")
     return b
@@ -219,7 +228,7 @@ def recheck(w: World, t: Task) -> None:
         raise Invalid("This post is no longer held.")
     if b.account == t.actor:
         return
-    if not at_service(w, t.actor, "market"):
+    if not (carriage.attached(w, b) if b.container else at_service(w, t.actor, "market")):
         raise Invalid("The place of work has changed.")
     if b.payer:
         if w.economy.days_worked.get(t.actor) == w.day:
@@ -257,6 +266,8 @@ def perform_shift(w: World, t: Task) -> None:
             )
     if not hours:
         raise Invalid("The shift could not be completed.")
+    if b.container:
+        carriage.finish(w, b, w.people[t.actor].routine.outcome)
 
 
 @dataclass
@@ -271,7 +282,7 @@ class Outlook:
         if b.account == b.town + " market":
             for item, qty in b.outputs.items():
                 self.stock[item] = self.stock.get(item, 0) + qty
-            for item, qty in b.supplies()[b.account].items():
+            for item, qty in b.supplies().get(b.account, {}).items():
                 self.stock[item] = self.stock.get(item, 0) - qty
         self.water -= b.raw.get("water", 0)
         if b.skill not in {"hearth", "bake"}:
@@ -286,7 +297,7 @@ def forecast(w: World, town: str) -> Outlook:
         spring_water(w, town),
     )
     for t in w.tasks.values():
-        if t.town == town and t.batch and t.batch.account == town + " market":
+        if t.town == town and t.batch and not t.batch.container and t.batch.account == town + " market":
             # Reserved inputs have already left the trading floor.
             for k, v in t.batch.outputs.items():
                 view.stock[k] = view.stock.get(k, 0) + v
@@ -516,10 +527,47 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
     r = p.routine
     from . import journeys
 
-    scores = alternatives(w, n, board, view)
-    ranked = sorted(scores, key=lambda k: -scores[k][0])
+    offered = alternatives(w, n, board, view)
+    evidence: set[int] = set()
+    scores: dict[str, tuple[int, str]] = {}
+    choices: dict[str, tuple[Batch, list[Stop]]] = {}
+    unavailable = []
     role = production.intention(p)
-    shift: Batch | None = None
+    for option, (value, explanation) in offered.items():
+        if option in {"rest", "lease"}:
+            scores[option] = (value, explanation)
+            continue
+        private = option.startswith("own ")
+        skill = option.removeprefix("own ")
+        account = n if private else p.town + " market"
+        b = production.plan(w, n, skill, account, anticipate=True, evidence=evidence)
+        if not b or (private and skill in production.EMPLOYED) or (not private and not offer(w, b)):
+            unavailable.append(option)
+            continue
+        steps: list[Stop] = []
+        if geography.at_workplace(w, b):
+            needed = b.raw.get("water", 0)
+            if needed and (
+                needed > view.water or skill not in {"bake", "hearth"} and needed > view.spring
+            ):
+                unavailable.append(option)
+                continue
+        else:
+            try:
+                steps = carriage.route(w, b, routine=True)
+                steps.append(journeys.home(w, n))
+                trip = journeys.estimate(w, n, steps, due=(w.day + 1) * DAY)
+                effort = b.hours + sum(bool(stop.task and stop.task.verb == "carry") for stop in steps)
+                if effort + (p.on_foot + trip.walking) // H > p.labor:
+                    raise Invalid("The journey and work exceed available time.")
+                value -= trip.cost
+                explanation += f" with {trip.walking // 60} minutes of walking"
+            except Invalid:
+                unavailable.append(option)
+                continue
+        choices[option] = (b, steps)
+        scores[option] = (value, explanation)
+    ranked = sorted(scores, key=lambda k: -scores[k][0])
     # Local deliberation is for a consequential conflict, never an automatic response to a shortage.
     crisis = p.arrears >= 15 and (p.hunger or p.coins < 3)
     situation = str((ranked, p.arrears // 10, min(3, p.hunger), p.coins < 3, p.town, role))
@@ -541,34 +589,14 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
         r.deliberated = situation
         ranked.remove(preferred)
         ranked.insert(0, preferred)
-    considered = []
-    for choice in ranked:
-        considered.append(choice)
-        if choice in {"rest", "lease"}:
-            break
-        private = choice.startswith("own ")
-        skill = choice.removeprefix("own ")
-        account = n if private else p.town + " market"
-        if skill == role and arrange_repair(w, n):
-            r.blocked = "repairing equipment"
-            return
-        shift = production.plan(w, n, skill, account)
-        if not shift or not geography.at_workplace(w, shift):
-            shift = None
-            continue
-        needed = shift.raw.get("water", 0)
-        if needed and (needed > view.water or skill not in {"bake", "hearth"} and needed > view.spring):
-            shift = None
-            continue
-        if private and skill in production.EMPLOYED:
-            shift = None
-            continue
-        if not private and not offer(w, shift):
-            shift = None
-            continue
-        break
-    else:
+    choice = ranked[0]
+    if choice.removeprefix("own ") == role and arrange_repair(w, n):
+        r.blocked = "repairing equipment"
         return
+    shift = None
+    steps = []
+    if choice in choices:
+        shift, steps = choices[choice]
     reason = scores[choice][1]
     author = shift.employer if shift else ""
     if (
@@ -585,12 +613,15 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
             audience=[],
             causes=[
                 shift.authority if shift else 0,
+                *sorted(evidence),
                 p.development.source,
                 *[m.event for m in p.development.feeling(w.day)[:2]],
             ],
             changes={k: scores[k][0] for k in ranked},
         )
-    r.unavailable = considered[:-1]
+    r.unavailable = unavailable
+    r.eligible = ranked.copy()
+    r.disposition = "chose" if len(ranked) > 1 else "no alternative"
     r.chosen_by = "local" if choice == preferred else "policy"
     r.day = w.day
     r.choice = choice
@@ -598,7 +629,14 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
     r.reason = reason
     r.authority = author
     r.blocked = ""
-    if shift:
+    if shift and steps:
+        for at in steps:
+            if at.task and at.task.verb == "work":
+                at.task.decision = r.source
+        journeys.embark(
+            w, n, f"work on {shift.skill}", steps, due=(w.day + 1) * DAY, decision=r.source, ask=ask
+        )
+    elif shift:
         journeys.with_return(
             w,
             Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, decision=r.source),
@@ -628,6 +666,9 @@ def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> N
     for n in residents:
         p = w.people[n]
         if n == w.player and not w.routines or n in w.suspended or not production.can_work(w, n):
+            continue
+        if n in e.loads:
+            carriage.return_load(w, n)
             continue
         if e.days_worked.get(n) == w.day or p.routine.day == w.day:
             if (

@@ -6,7 +6,7 @@ from ..domain import Invalid
 from ..domain.accounts import available, claims, set_aside
 from ..domain.resources import Batch
 from ..domain.state import H, Resolution, Task, World
-from . import attendance, freight, production, provision, social
+from . import attendance, carriage, freight, production, provision, social
 
 
 def _places(t: Task) -> list[str]:
@@ -29,6 +29,7 @@ def reserve(w: World, t: Task) -> None:
                 raise Invalid(f"Insufficient {item} to set aside.")
     if t.batch and t.batch.skill == "till" and t.batch.raw.get("water") and w.weather[t.town] == "rain":
         t.batch.raw.pop("water")
+        t.batch.carried_water = 0
     for owner, items in holds.items():
         for item, qty in items.items():
             set_aside(w, owner, item, qty)
@@ -374,6 +375,8 @@ def _terms(w: World, t: Task) -> int:
     from .politics import procedure
 
     procedure(w, t, starting=True)
+    if t.verb in {carriage.ISSUE, carriage.RETURN}:
+        return carriage.validate(w, t, starting=True)
     from . import staffing
 
     if t.verb in staffing.PAPERS:
@@ -604,6 +607,8 @@ def validate(w: World, t: Task) -> None:
     from .politics import procedure
 
     procedure(w, t)
+    if t.verb in {carriage.ISSUE, carriage.RETURN}:
+        carriage.validate(w, t)
     from . import staffing
 
     if t.verb in staffing.PAPERS:
