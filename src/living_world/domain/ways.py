@@ -77,6 +77,9 @@ class SupplyReport(Record):
     day: int = Field(ge=0)
     source: int = Field(gt=0)
     available: int = Field(ge=0)
+    # Supply at a service can include more than the raw source.
+    service: int | None = Field(default=None, ge=0)
+    rationed: bool = False
 
 
 class PriceList(Record):

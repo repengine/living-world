@@ -8,10 +8,10 @@ from ..domain.presence import at_home as inside
 from ..domain.presence import at_service, can_address, can_work, together
 from ..domain.resources import JAR
 from ..domain.state import DAY, H, Invalid, Stop, Task, World
-from . import attendance, itineraries, journeys, support, timing, visits
+from . import attendance, directions, itineraries, journeys, support, timing, visits
 from .needs import drink_value
 from .proposals import Submit
-from .sources import priority, stored
+from .sources import priority, rotating, stored
 
 
 def able(w: World, n: str) -> bool:
@@ -54,14 +54,29 @@ class Trip:
         stops.append(itineraries.home(w, self.actor))
         return stops
 
-    def begin(self, w: World, queue: int, *, submit: Submit) -> str:
+    def begin(self, w: World, queue: int, *, ahead: bool, submit: Submit) -> str:
         k = self.actor
+        evidence = []
+        if ahead and not self.held and not at_service(w, k, "water"):
+            directions.learn(w, k)
+            observation = directions.current_service(w, k, "water")
+            if observation:
+                evidence.append(observation.source)
+                if observation.rationed:
+                    w.emit(
+                        k,
+                        "queue deferred",
+                        f"{k} decided to wait after seeing the shortage.",
+                        audience=[k],
+                        causes=[queue, *self.choices, *evidence],
+                    )
+                    return "waiting for the ordinary round"
         source = w.emit(
             k,
             "water plan",
             f"{k} plans to supply {len(self.clients)} drinks.",
             audience=[k],
-            causes=[queue, *self.choices],
+            causes=[queue, *self.choices, *evidence],
         )
         t = self.task(cause=source)
         if self.held or at_service(w, k, "water"):
@@ -203,12 +218,10 @@ def arrange(
 
 def pending(w: World) -> set[str]:
     committed = {n for t in w.tasks.values() if t.verb == "fetch" for n in t.clients}
+    # An announced return is known to the people who heard it. An unseen
+    # intention alone provides no reason to put off seeking another drink.
     committed.update(
-        n
-        for j in w.journeys.values()
-        for stop in j.intended()
-        if stop.task and stop.task.verb == "fetch"
-        for n in stop.task.clients
+        q.person for q in w.revisit if q.topic == "drink" and q.waiting_for and q.due > w.at
     )
     return committed
 
@@ -279,7 +292,7 @@ def distribute(
     *,
     submit: Submit,
     spare: bool = False,
-    stores_only: bool = False,
+    ahead: bool = False,
     missed: dict[str, str] | None = None,
 ) -> None:
     """A place in line is no guarantee that someone agrees or that the water holds out."""
@@ -289,12 +302,12 @@ def distribute(
     tried = {n: {missed[n]} if missed and n in missed else set[str]() for n in queue}
     while remaining:
         planned: dict[str, Trip] = {}
-        left = available(w, town)
+        left = 0 if ahead and rotating(w, town) else available(w, town)
         for n, i in remaining.items():
             local = at_service(w, n, "water")
-            draw = not stores_only and (not local or left > 0)
+            draw = not local or left > 0
             if not draw and not can_share:
-                if local and not left:
+                if local and not left and not available(w, town):
                     w.economy.water_limits[n] = "empty source"
                 continue
             trip = arrange(w, n, i, groups.get(w.people[n].home, []), planned, tried[n], draw=draw)
@@ -316,7 +329,7 @@ def distribute(
         )
         remaining = {}
         for trip in planned.values():
-            why = trip.begin(w, event, submit=submit)
+            why = trip.begin(w, event, ahead=ahead, submit=submit)
             if not why:
                 continue
             for n, index in trip.clients.items():
@@ -381,15 +394,13 @@ def retry(
     """Reopen the household round without bypassing those waiting for scarce water."""
     if not affected:
         return
-    limited = w.at % DAY < timing.DRINKS[-1] * H and available(w, town) < len(names)
-    if limited and not any(w.economy.jar.values()) and not any(stored(w, k) for k in affected):
-        return
+    ahead = w.at % DAY < timing.DRINKS[-1] * H
     groups: dict[str, list[str]] = {}
     for n in names:
         if home := inside(w, n):
             groups.setdefault(home, []).append(n)
     # Someone with a free hour now can choose water ahead of another paid shift.
-    distribute(w, town, affected, groups, submit=submit, stores_only=limited, missed=missed)
+    distribute(w, town, affected, groups, submit=submit, ahead=ahead, missed=missed)
 
 
 def rounds(w: World, early: bool, *, submit: Submit) -> None:
@@ -404,10 +415,7 @@ def rounds(w: World, early: bool, *, submit: Submit) -> None:
             groups.setdefault(home, []).append(n)
     for town, names in places.items():
         ahead = early and not priority(w, town)
-        limited = ahead and available(w, town) < len(names)
         if ahead:
             names = morning(w, names)
         if names:
-            distribute(
-                w, town, names, groups, submit=submit, spare=ahead and not limited, stores_only=limited
-            )
+            distribute(w, town, names, groups, submit=submit, spare=ahead, ahead=ahead)

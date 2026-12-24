@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.presence import enough_effort
-from ..domain.state import Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
+from ..domain.state import DAY, H, Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
 from ..domain.ways import Party
 from . import agenda, attendance, directions, errands, geography, housing, parties, passage, timing
 from .decisions import Ask, disabled
@@ -147,6 +147,15 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                     return False
                 if task.verb in {"work", "fetch", "carry"}:
                     source = directions.inspect(w, n, source)
+                if (
+                    task.verb == "fetch"
+                    and task.routine
+                    and task.proof != "jar"
+                    and w.at % DAY < timing.DRINKS[-1] * H
+                    and (observation := directions.current_service(w, n, "water"))
+                    and observation.rationed
+                ):
+                    raise Invalid("The supply is short. Wait for the ordinary drinking round.")
                 if task.verb == "work" and task.travel_to:
                     # Only here can the traveler inspect the actual board. Expand
                     # the same purpose without declaring the approach a success.

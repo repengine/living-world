@@ -126,6 +126,11 @@ def claims(w: World, town: str) -> int:
     )
 
 
+def rotating(w: World, town: str) -> bool:
+    """At the collection point, preserve enough places for the ordinary round."""
+    return not priority(w, town) and available(w, town) < claims(w, town)
+
+
 def permitted(w: World, n: str, name: str, household: bool, units: int, shared: int) -> bool:
     """Under priority, actually cover a claim or draw only from surplus.
 

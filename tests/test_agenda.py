@@ -1,6 +1,7 @@
 """Compare unentered daily choices, pickup, shelter and actual intake."""
 
 import pytest
+from operations import complete_activity
 
 from living_world.domain.state import DAY, H, World
 from living_world.settings.coast import opening
@@ -8,6 +9,7 @@ from living_world.simulation import (
     activities,
     agenda,
     clock,
+    directions,
     drinking,
     itineraries,
     production,
@@ -80,8 +82,36 @@ def test_carrier_fills_spare_room_on_a_real_round_but_cannot_jump_a_scarce_queue
     scarce = w.model_copy(deep=True)
     pool = scarce.economy.land[town].resources["water"]
     production.withdraw(pool, pool.stock - 1)
-    for instance in (w, scarce):
+    unseen = scarce.model_copy(deep=True)
+    # Give the earlier visitor a reason to wait. The unobserved variant
+    # has exactly the same hidden shortage but no report of it.
+    home = scarce.people[carrier].site
+    observed = 0
+    for instance in (w, scarce, unseen):
+        p = instance.people[carrier]
+        p.site = instance.services[town]["water"]
+        directions.learn(instance, carrier)
+        if instance is not unseen:
+            source = directions.inspect(instance, carrier, 0)
+            if instance is scarce:
+                observed = source
+        complete_activity(instance, carrier, "move", home)
+        assert p.site == home
         clock.advance(instance, 5 * H)
+    assert observed
+    assert scarce.people[carrier].on_foot == unseen.people[carrier].on_foot
+    assert any(
+        e.kind == "queue deferred" and observed in e.causes and e.actor == carrier
+        for e in scarce.events
+    )
+    assert carrier in unseen.journeys and unseen.tasks[carrier].verb == "move"
+    assert not directions.report(unseen, carrier, "water")
+    clock.advance(unseen, 6 * H)
+    report = directions.report(unseen, carrier, "water")
+    assert report and report.rationed and report.service == 1
+    assert not unseen.economy.drink_credit and sources.available(unseen, town) == 1
+    assert not unseen.economy.trips.get(carrier) and unseen.people[carrier].site != home
+    unseen.check()
     assert not scarce.economy.drink_credit and carrier not in scarce.journeys
     assert sources.available(scarce, town) == 1
     draw, offer, _ = w.journeys[carrier].stops
@@ -113,4 +143,45 @@ def test_cancelled_drink_does_not_count_at_midnight_and_the_measure_remains_avai
     assert w.tasks[n].verb == "drink" and w.tasks[n].due == DAY + 60
     clock.advance(w, DAY + 60)
     assert w.economy.drink_credit[n] == 1 and not w.economy.jar[n] and w.people[n].thirst == 1
+    w.check()
+
+
+@pytest.mark.parametrize("change", ["same", "relocated", "tomorrow"])
+def test_an_observed_queue_belongs_to_one_place_and_day(change: str) -> None:
+    w = opening(42, False, layout="districts")
+    n = "Jon"
+    p = w.people[n]
+    town = p.town
+    home = p.site
+    p.site = w.services[town]["water"]
+    pool = w.economy.land[town].resources["water"]
+    production.withdraw(pool, pool.stock - 1)
+    directions.learn(w, n)
+    observed = directions.inspect(w, n, 0)
+    complete_activity(w, n, "move", home)
+    if change == "tomorrow":
+        # Replenishment and the old queue are both observed on the ordinary clock.
+        clock.advance(w, DAY)
+        assert pool.stock > 1
+    else:
+        pool.stock += 100
+        pool.recovered += 100
+        if change == "relocated":
+            w.services[town]["water"] = "Mill"
+    p.thirst = 1
+    morning = w.day * DAY + 5 * H
+    clock.advance(w, morning)
+    if change == "same":
+        assert n not in w.journeys
+        assert any(
+            e.kind == "queue deferred" and e.actor == n and observed in e.causes for e in w.events
+        )
+        assert not w.economy.drink_credit.get(n)
+    else:
+        assert w.tasks[n].verb == "move"
+        assert w.tasks[n].item == w.services[town]["water"]
+        clock.advance(w, morning + 2 * H)
+        new = directions.current_service(w, n, "water")
+        assert new and new.source > observed and new.service and not new.rationed
+        assert w.economy.drink_credit[n] == 1 and not w.people[n].inventory.get("water")
     w.check()
