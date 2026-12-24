@@ -16,6 +16,7 @@ class Alternative(Record):
 
     reason: str
     contact: str = ""
+    method: str = ""
     basis: list[int] = []
     excluded: str = ""
     score: int | None = None

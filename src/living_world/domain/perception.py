@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -61,6 +62,7 @@ class Observation(Record):
     text: str
     viewers: list[str]
     skill: str = ""
+    products: tuple[str, ...] = ()
 
 
 def audience(
@@ -138,6 +140,7 @@ def _perceive(w: World, event: Event, there: str, signal: Signal) -> Observation
             text=signal.visible,
             viewers=[],
             skill=signal.demonstration,
+            products=signal.products,
         )
     return None
 
@@ -164,6 +167,18 @@ def _glimpses(w: World, event: Event, signal: Signal) -> list[Observation]:
     return [part for part in (named, partial) if part.viewers]
 
 
+def demand(w: World, n: str, products: Collection[str]) -> tuple[int, ...]:
+    """Current, personally heard reasons someone might need a product."""
+    p = w.people[n]
+    requests = (a.latest for a in p.requests.values() if a.item in products and a.may_answer(w.at))
+    commitments = (
+        a.meeting.event
+        for a in p.obligations.values()
+        if a.terms.item in products and a.terms.before > w.at and a.expects_action(n)
+    )
+    return tuple(sorted({*requests, *commitments}))
+
+
 def _attending(w: World, n: str, worker: str, signal: Signal) -> bool:
     """Notice a relevant demonstration. Seeing the technique never shows its return."""
     skill = signal.demonstration
@@ -181,12 +196,7 @@ def _attending(w: World, n: str, worker: str, signal: Signal) -> bool:
         return False
     if "food" in signal.products and (p.hunger or rations.need(w, n)):
         return True
-    if any(a.item in signal.products and a.may_answer(w.at) for a in p.requests.values()):
-        return True
-    return any(
-        a.terms.item in signal.products and a.terms.before > w.at and a.expects_action(n)
-        for a in p.obligations.values()
-    )
+    return bool(demand(w, n, signal.products))
 
 
 def observe(w: World, event: Event, signal: Signal | None) -> list[Observation]:

@@ -17,6 +17,8 @@ def test_a_personal_reason_to_notice_a_technique_can_outlast_a_request(
     worker: str, skill: str, item: str, condition: str, tmp_path: Path
 ) -> None:
     w = opening(42, False, day=7)
+    # The example finishes after today's final shift. Consider it now and act tomorrow.
+    w.at += 17 * H + 60
     n = "Nell"
     p = w.people[n]
     assert not p.arrears and p.coins >= 12 and not p.hunger
@@ -25,6 +27,10 @@ def test_a_personal_reason_to_notice_a_technique_can_outlast_a_request(
         accounts.endow(w, worker, 0, {"wood": 2})
         if condition != "shortage":
             accounts.endow(w, n, 0, {"wood": 2})
+    if item == "fish" and condition == "shortage":
+        # Enough above the reserve for just one catch.
+        pool = w.economy.land[p.town].resources[item]
+        production.withdraw(pool, pool.stock - (pool.limit // 5 + 6))
     if condition != "no request":
         request = Task(actor="Tarn", verb="request", target=n, item=item, units=2)
         clock.begin(w, request)
@@ -34,9 +40,12 @@ def test_a_personal_reason_to_notice_a_technique_can_outlast_a_request(
     clock.advance(w, example.due)
     source = w.people[worker].routine.outcome
     assert bool(methods.familiar(w, n).get(skill)) == (condition != "no request")
-    if item == "fish" and condition == "shortage":
-        pool = w.economy.land[p.town].resources[item]
-        production.withdraw(pool, pool.stock)
+    if condition != "no request":
+        evaluation = w.current_event(p.development.source)
+        assert evaluation and evaluation.at == w.at and not evaluation.for_viewer(worker)
+        assert {source, p.requests["Tarn"].latest} <= set(evaluation.causes)
+    else:
+        assert not p.development.source
     db = Ledger(tmp_path)
     db.start("observed", w)
     _, morning = db.run("observed", Command(kind="advance", until=8 * DAY + 6 * H))
@@ -104,3 +113,47 @@ def test_cooking_instead_of_risking_another_unpaid_shift(flour: bool, owed: bool
     else:
         assert p.inventory.get("flour", 0) == 2 * flour and p.labor == 4
     w.check()
+
+
+@pytest.mark.parametrize("donor,verb", [("Ruan", "give"), ("Jon", "aid")])
+def test_one_more_unit_can_enable_a_credible_method_before_the_next_review(
+    donor: str, verb: str, tmp_path: Path
+) -> None:
+    w = opening(42, False)
+    n = "Nell"
+    worker = "Bess"
+    accounts.endow(w, worker, 0, {"wood": 2})
+    accounts.endow(w, donor, 0, {"wood": 2})
+    for order in (
+        Task(actor="Tarn", verb="request", target=n, item="boards", units=2),
+        Task(actor=worker, verb="work", item="build", work_for="private"),
+        Task(actor=donor, verb=verb, item="wood", target=n, units=1),
+    ):
+        clock.begin(w, order)
+        clock.advance(w, order.due)
+    learner = w.people[n]
+    aim = learner.development
+    assert aim.review and aim.due > w.day and learner.inventory["wood"] == 1
+    first = w.current_event(aim.source)
+    assert first and first.at < w.at and not aim.active("independence")
+    [excluded] = [opt for opt in aim.review.options.values() if opt.method == "build"]
+    assert excluded.excluded and w.people[worker].routine.outcome in excluded.basis
+    t = Task(actor=donor, verb=verb, item="wood", target=n, units=1)
+    clock.begin(w, t)
+    db = Ledger(tmp_path)
+    db.start("second", w)
+    _, pending = db.run("second", Command(kind="advance", until=t.due - 1))
+    assert pending.people[n].development.source == first.number
+    _, received = db.run("second", Command(kind="advance", until=t.due))
+    plan = received.people[n].development
+    chosen = plan.active("independence")
+    assert chosen and chosen.subject == "build" and chosen.origin == plan.source
+    decision = received.current_event(plan.source)
+    assert decision and decision.at == t.due and first.number in decision.causes
+    [gift] = [e for e in received.events if e.movement and e.movement.recipient == n]
+    assert gift.number in decision.causes and not decision.for_viewer(donor)
+    assert not chosen.receipts and received.people[n].inventory["wood"] == 2
+    rev, end = db.run("second", Command(kind="advance", until=11 * H))
+    assert end.people[n].inventory["boards"] == 2 and not end.people[n].inventory["wood"]
+    assert end.people[n].development.aims["independence"].progress == 1
+    assert db.replay("second") == rev

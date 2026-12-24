@@ -16,6 +16,10 @@ class Prospect:
     evidence: tuple[int, ...]
     example: int
 
+    def candidate(self, arrears: int) -> bool:
+        """Everyday methods can meet an immediate need, but need a reason to become a vocation."""
+        return bool(self.batch.rank or arrears or self.example)
+
 
 def familiar(w: World, n: str) -> dict[str, int]:
     """A remembered example can justify a novice attempt. It cannot confer rank or tools."""
@@ -62,6 +66,27 @@ def producing(w: World, n: str, item: str) -> Iterator[Prospect]:
     for lead in explore(w, n):
         if lead.batch.outputs.get(item):
             yield lead
+
+
+def enabled(w: World, n: str, gains: dict[str, int]) -> bool:
+    """Only reopen a screened method if this receipt now covers a required input."""
+    p = w.people[n]
+    review = p.development.review
+    if not review:
+        return False
+    blocked = {a.method for a in review.options.values() if a.method and a.excluded}
+    if not blocked:
+        return False
+    for lead in explore(w, n):
+        b = lead.batch
+        if b.skill not in blocked or not lead.candidate(p.arrears):
+            continue
+        needs = b.supplies().get(n, {})
+        if any(
+            p.inventory.get(item, 0) - gains.get(item, 0) < required for item, required in needs.items()
+        ):
+            return True
+    return False
 
 
 def here(w: World, b: Batch) -> bool:

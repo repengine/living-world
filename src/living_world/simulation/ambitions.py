@@ -9,6 +9,7 @@ from ..domain.deliberation import Alternative, Comparison, reasons_for_review
 from ..domain.development import end
 from ..domain.impressions import Influence
 from ..domain.intentions import Ambition, Stage
+from ..domain.perception import demand
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
 from . import letterwriting, mandates, methods, production
@@ -18,6 +19,20 @@ from .proposals import Submit
 QUIET = "keep the life I have"
 URGENT = "attend to immediate needs"
 NO_PROPOSAL = "continue without another plan"
+
+
+def wants_independence(p: Person) -> bool:
+    if "independence" in p.development.aims:
+        return False
+    t = p.traits
+    autonomy = t.get("independence", 50)
+    return (
+        p.arrears >= 5
+        and autonomy >= 40
+        or autonomy >= 80
+        and t.get("ambition", 50) > 65
+        and p.coins >= 12
+    )
 
 
 def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> list[Ambition]:
@@ -85,17 +100,8 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
                 priority=valid[skill],
             )
         )
-    autonomy = t.get("independence", 50)
-    if (
-        p.arrears >= 5
-        and autonomy >= 40
-        or autonomy >= 80
-        and t.get("ambition", 50) > 65
-        and p.coins >= 12
-    ):
-        if "independence" not in d.aims:
-            if proposal := independent_work(w, p, considered):
-                result.append(proposal)
+    if wants_independence(p) and (proposal := independent_work(w, p, considered)):
+        result.append(proposal)
     ties: dict[str, int] = {}
     for k, b in p.bonds.items():
         gap = w.day - p.contacts.get(k, max(b.last_day, p.household_since))
@@ -154,10 +160,12 @@ def independent_work(w: World, p: Person, considered: dict[str, Alternative]) ->
         b = lead.batch
         skill = b.skill
         name = description(skill)
-        basis = list(lead.evidence)
-        if not (b.rank or p.arrears or lead.example):
+        leads = demand(w, p.name, b.outputs)
+        basis = sorted({*lead.evidence, *leads})
+        if not lead.candidate(p.arrears):
             considered[name] = Alternative(
                 reason=motive,
+                method=skill,
                 basis=basis,
                 excluded="I have no experience that would make this a livelihood.",
             )
@@ -167,17 +175,21 @@ def independent_work(w: World, p: Person, considered: dict[str, Alternative]) ->
         inclination = p.development.inclination("skill in " + skill, w.day)
         proposals[skill] = (
             4 * b.rank
+            + min(6, 3 * len(leads))
             + familiarity
             + inclination
             + int(skill == role) * 3
             + p.aptitude.get(skill, 50) // 10
             - b.hours
         )
+        purpose = " Someone has asked for what I can make." if leads else ""
         considered[name] = Alternative(
-            reason=f"{motive} I have rank {b.rank} and expect a shift of {b.hours} hours.",
+            method=skill,
+            reason=f"{motive} I have rank {b.rank} and expect a shift of {b.hours} hours.{purpose}",
             basis=basis,
         )
     for skill, option in excluded.items():
+        option.method = skill
         option.reason = motive
         considered[description(skill)] = option
     if not proposals:
@@ -257,6 +269,7 @@ def comparison(
             evidence.append(b.last)
         options[a.wish] = Alternative(
             reason=a.motive,
+            method=a.subject if a.interest == "independence" else "",
             basis=sorted(set(i for i in evidence if i)),
             score=None if urgent else scores.get(a.interest),
             excluded="urgent needs" if urgent else a.obstacle if a.interest not in scores else "",

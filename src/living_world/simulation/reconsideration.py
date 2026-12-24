@@ -1,15 +1,16 @@
 """Revisit options made relevant by personal evidence after simultaneous work settles."""
 
 from ..domain.deliberation import remind
+from ..domain.perception import demand
 from ..domain.presence import free_listener
 from ..domain.state import Event, World
-from . import ambitions, plans
+from . import ambitions, methods, plans
 from .decisions import Ask
 from .proposals import Submit
 from .workshop import TRIALS
 
 
-def _example(w: World, person: str, example: Event) -> None:
+def _example(w: World, person: str, example: Event, products: tuple[str, ...] = ()) -> None:
     p = w.people[person]
     d = p.development
     if person == w.player or not p.alive or p.age < 18:
@@ -18,6 +19,13 @@ def _example(w: World, person: str, example: Event) -> None:
     seen = p.examples.get(example.actor, {}).get(skill)
     if not seen or seen.event != example.number:
         return
+    if (
+        seen.occurrence == "sighting"
+        and ambitions.wants_independence(p)
+        and (reasons := demand(w, person, products))
+        and methods.familiar(w, person).get(skill) == seen.event
+    ):
+        remind(w, person, *reasons, example.number, aims=True)
     target = d.active("mastery")
     if (target and target.subject == skill) or d.openings_to_learn(skill, p.skills.get(skill, 0), w.at):
         remind(w, person, example.number)
@@ -35,10 +43,13 @@ def _material(w: World, e: Event) -> None:
     if recipient == w.player or recipient not in w.people or recipient not in e.audience:
         return
     p = w.people[recipient]
+    gains = {e.movement.item: e.movement.amount} if e.movement else e.changes
+    if p.age >= 18 and ambitions.wants_independence(p) and methods.enabled(w, recipient, gains):
+        remind(w, recipient, e.number, aims=True)
     purpose = p.development.active("mastery")
     if not purpose or not (needed := TRIALS.get(purpose.subject)):
         return
-    gain = e.movement.amount if e.movement and e.movement.item == needed else e.changes.get(needed, 0)
+    gain = gains.get(needed, 0)
     if gain > 0 and p.inventory.get(needed, 0) == gain:
         remind(w, recipient, e.number)
 
@@ -48,7 +59,7 @@ def _changed(w: World, event: Event) -> None:
     if event.kind == "work":
         for part in event.observations:
             for n in part.viewers:
-                _example(w, n, event)
+                _example(w, n, event, part.products)
     elif event.kind == "reply" and event.skill and event.counterparty:
         _example(w, event.counterparty, event)
     elif event.kind == "learned" and event.actor != w.player:
