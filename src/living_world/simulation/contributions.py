@@ -104,6 +104,7 @@ def consider(w: World, n: str, *, arrival: int = 0, submit: Submit) -> None:
     scores = {"keep supplies": keep}
     calendar = agenda.Agenda(w, n)
     reasons = []
+    sources: set[int] = set()
     for key, (t, value) in options.items():
         stop = Stop(destination="site:" + p.site, seconds=timing.MINUTES[t.verb] * 60, effort=1)
         try:
@@ -111,6 +112,7 @@ def consider(w: World, n: str, *, arrival: int = 0, submit: Submit) -> None:
         except Invalid:
             continue
         loss = calendar.displaced(future)
+        sources.update(loss.sources)
         if t.item == "coins":
             value -= max(0, needs.requirement(w, n) * 2 + t.units - p.coins) * 8
         scores[key] = value - loss.value
@@ -131,7 +133,7 @@ def consider(w: World, n: str, *, arrival: int = 0, submit: Submit) -> None:
         "household plan",
         " ".join([f"{n} chose to {choice}.", *reasons]),
         audience=[],
-        causes=[arrival],
+        causes=[arrival, *sorted(sources)],
         choice=choice,
         changes=scores,
     )

@@ -32,25 +32,30 @@ class Proposals:
         evidence: set[int] = set()
         possible = Alternative(reason=reason, score=value)
         self.options[option] = possible
-        if option in {"rest", "lease"}:
+        if option == "rest":
             return
         try:
-            b, steps, trip = _consider(w, n, option, calendar, sufficient, evidence)
+            if option == "lease":
+                trip = itineraries.estimate(
+                    w, n, [timing.labor("market", timing.LEASE_HOURS)], due=calendar.due
+                )
+            else:
+                b, steps, trip = _consider(w, n, option, calendar, sufficient, evidence)
+                self.shifts[option] = (b, steps)
         except Invalid as exc:
             possible.excluded = str(exc)
             possible.score = None
             possible.basis = sorted(evidence)
             return
-        possible.basis = sorted(evidence)
         if trip.walking:
             value -= trip.cost
             possible.reason += f" with {trip.walking // 60} minutes of walking"
         loss = calendar.displaced(trip)
+        possible.basis = sorted(evidence.union(loss.sources))
         if loss.forgone:
             self.conflicts[option] = list(loss.forgone)
             possible.reason += " at the risk of missing " + " and ".join(loss.forgone)
         possible.score = value - loss.value
-        self.shifts[option] = (b, steps)
 
 
 def _consider(

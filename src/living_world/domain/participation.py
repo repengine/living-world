@@ -1,10 +1,15 @@
 """Participant roles in a timed activity. All offsets count actual work time."""
 
-from typing import Literal
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field
 
 from . import Record
+
+if TYPE_CHECKING:
+    from .state import World
 
 MEAL_MINUTES = 15
 
@@ -62,5 +67,26 @@ class ExpectedDelivery(Record):
     town: str
     site: str
     item: str
+    request: int = Field(default=0, ge=0)
     at: int = Field(ge=0)
     source: int = Field(gt=0)
+
+    def valid(self, w: World, carrier: str, recipient: str) -> bool:
+        if (
+            carrier == recipient
+            or carrier not in w.people
+            or self.town not in w.ways
+            or self.site not in w.ways[self.town]
+            or not self.request < self.source <= w.serial
+        ):
+            return False
+        event = w.current_event(self.source)
+        return not event or (
+            event.kind == "expected delivery"
+            and event.actor == carrier
+            and event.counterparty == recipient
+            and recipient in event.audience
+            and event.site == self.site
+            and event.town == self.town
+            and (not self.request or self.request in event.causes)
+        )

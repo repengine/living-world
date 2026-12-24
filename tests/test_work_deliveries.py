@@ -120,15 +120,23 @@ def test_draw_make_return_check_and_deliver_are_separate_steps(
         assert db.replay("cooking") == 6
 
 
-def boards(*, resident: bool = False, willing: bool = True) -> World:
+def boards(
+    *,
+    resident: bool = False,
+    willing: bool = True,
+    recipient: str = "Orla",
+    trust: int = 80,
+    remaining: int = 8,
+) -> World:
     w = opening(42, False)
-    n, k = "Bess", "Orla"
+    n, k = "Bess", recipient
     p, q = w.people[n], w.people[k]
+    q.labor = remaining
     w.at = 15 * H if resident else 0
     w.services[p.town]["work:build"] = "Mill"
     p.traits["empathy"] = 95 if willing else 10
     bond(p, k).trust = 80 if willing else 0
-    bond(q, n).trust = 80
+    bond(q, n).trust = trust
     accounts.endow(w, n, 0, {"wood": 3})
     accounts.transfer(w, n, "outside", "coins", p.coins)
     if not resident:

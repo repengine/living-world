@@ -21,6 +21,7 @@ from . import (
     production,
     provision,
     sources,
+    timing,
     visits,
     water,
 )
@@ -244,9 +245,9 @@ def claim_land(w: World, t: Task) -> int:
     t.units = room
     t.proof = h.author
     t.agreement = h.signed
-    t.effort = 1
+    t.effort = timing.LEASE_HOURS
     t.holds = {t.town + " market": {"wood": 3}}
-    return H
+    return t.effort * H
 
 
 def tenancy(w: World, t: Task) -> None:
@@ -255,6 +256,8 @@ def tenancy(w: World, t: Task) -> None:
         not h
         or h.author != t.proof
         or h.signed != t.agreement
+        or t.effort != timing.LEASE_HOURS
+        or t.holds != {t.town + " market": {"wood": 3}}
         or not 0 < t.units <= lease_room(w, t.actor)
     ):
         raise Invalid("The grant, land or fencing is no longer available.")
@@ -269,7 +272,7 @@ def lease(w: World, t: Task) -> None:
     w.economy.fields[key] = Field(
         town=town, site=w.services[town].get("allotments", w.people[n].site), owner=n, strips=room
     )
-    w.people[n].labor -= 1
+    w.people[n].labor -= t.effort
     w.emit(
         n,
         "tenancy",

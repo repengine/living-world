@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 
+from ..domain.resources import PACK
 from ..domain.state import DAY, H, Invalid, Need, Stop, World
-from . import directions, itineraries, needs, timing
+from . import directions, itineraries, needs, prices, timing
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,70 @@ class Purpose:
 class Loss:
     value: int
     forgone: tuple[str, ...]
+    sources: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class Commitment:
+    purpose: str
+    site: str
+    at: int
+    value: int
+    source: int
+
+    def reachable(self, w: World, n: str, after: itineraries.Estimate) -> bool:
+        if w.at + after.duration > self.at:
+            return False
+        if self.site == after.site:
+            return True
+        try:
+            itineraries.estimate(
+                w, n, [Stop(destination="site:" + self.site)], due=self.at, after=after
+            )
+        except Invalid:
+            return False
+        return True
+
+
+def meetings(w: World, n: str) -> list[Commitment]:
+    """Consider heard appointments. An unsolicited delivery cannot command another person's day."""
+    p = w.people[n]
+    slots: dict[int, Commitment] = {}
+
+    def expect(other: str, item: str, at: int, site: str, value: int, source: int) -> None:
+        if (
+            w.at <= at < (w.day + 1) * DAY
+            and value > 0
+            and (at not in slots or (slots[at].value, -slots[at].source) < (value, -source))
+        ):
+            slots[at] = Commitment(f"meeting {other} about {item}", site, at, value, source)
+
+    for other, due in p.deliveries.items():
+        if due.town != p.town or due.at < w.at or other in p.losses:
+            continue
+        wanted = 0
+        if due.item == "food":
+            wanted = needs.meal_value(w, n, needs.need(w, n))
+        if due.item == "water":
+            wanted = needs.need_to_travel(w, n, "drink")
+        own = p.requests.get(n)
+        if own and due.request == own.source and own.pending(w.at):
+            # Use the value of the open balance. The promised quantity can still disappoint.
+            price = max(1, prices.estimate(w, n, due.item))
+            wanted = max(wanted, 5 * price * min(PACK, own.amount))
+        tie = p.bonds.get(other)
+        trust = tie.trust - tie.resentment if tie else 0
+        weight = max(0, min(100, 50 + trust // 2))
+        expect(other, due.item, due.at, due.site, wanted * weight // 100, due.source)
+    for request in p.requests.values():
+        if not request.promised or request.town != p.town or request.person in p.losses:
+            continue
+        if when := request.appointment(w.at):
+            value = p.traits.get("honesty", 50) // 4 + p.traits.get("empathy", 50) // 5
+            expect(
+                request.person, request.item, when, request.statements[-1].site, value, request.promised
+            )
+    return [slots[key] for key in sorted(slots)]
 
 
 class Agenda:
@@ -29,6 +94,11 @@ class Agenda:
         directions.learn(w, n)
         self.due = (w.day + 1) * DAY
         self.purposes: list[Purpose] = []
+        self.meetings = [
+            obligation
+            for obligation in meetings(w, n)
+            if obligation.reachable(w, n, itineraries.estimate(w, n, []))
+        ]
         if seeking != "food" and (food := needs.need_to_travel(w, n, "food")):
             self.purposes.append(
                 Purpose(
@@ -84,4 +154,10 @@ class Agenda:
         """An already unreachable errand is no argument for declining this offer."""
         after = self._best(plan)
         cost = sum(g.value for g in self.before) - sum(g.value for g in after)
-        return Loss(max(0, cost), tuple(g.name for g in self.before if g not in after))
+        missed = [a for a in self.meetings if not a.reachable(self.w, self.actor, plan)]
+        forgone = [g.name for g in self.before if g not in after]
+        return Loss(
+            max(0, cost) + sum(a.value for a in missed),
+            (*forgone, *(a.purpose for a in missed)),
+            tuple(a.source for a in missed),
+        )

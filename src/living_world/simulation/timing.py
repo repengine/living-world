@@ -7,6 +7,7 @@ from ..domain.state import DAY, H, Invalid, Stop, Task, World
 # plans for the day use the same timetable. Neither grants advance claims.
 MENDING_HOURS = 2
 TRADE_HOURS = 1
+LEASE_HOURS = 1
 DRINKS = (5, 20)
 MEALS = (19, 21, 22, 23)
 HOURS = {1, 3, 4, 14, 16, 18, *DRINKS, *MEALS}

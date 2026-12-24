@@ -119,12 +119,13 @@ def options(
         except Invalid:
             continue
         merit = value + task.handoff_units * 5 - proposal.cost
+        loss = calendar.displaced(plan)
         opportunities[proposal.label] = Offer(
             task,
-            merit - calendar.displaced(plan).value,
+            merit - loss.value,
             plan.cost,
             plan.duration,
-            (*proposal.evidence, *plan.sources),
+            (*proposal.evidence, *plan.sources, *loss.sources),
         )
     return opportunities
 

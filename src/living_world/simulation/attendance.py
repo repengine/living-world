@@ -150,9 +150,11 @@ def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int,
         audience=appeal.listeners(n) if appeal else [n, k],
         counterparty=k,
         until=at + HANDOFF,
-        causes=[source],
+        causes=[source, appeal.source if appeal else 0],
     )
-    p.deliveries[n] = ExpectedDelivery(town=p.town, site=site, item=item, at=at, source=heard)
+    p.deliveries[n] = ExpectedDelivery(
+        town=p.town, site=site, item=item, at=at, source=heard, request=appeal.source if appeal else 0
+    )
     if (
         appeal
         and appeal.author in w.events[-1].audience

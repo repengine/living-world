@@ -588,7 +588,7 @@ def consider(
             "burden": plan.cost,
             "opportunity cost": loss.value,
         },
-        causes=[decision, *plan.sources, *refusal.decisions],
+        causes=[decision, *plan.sources, *refusal.decisions, *loss.sources],
         journey_intent=None if depart else refusal,
     )
     if not depart:

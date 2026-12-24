@@ -846,7 +846,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 168
+    version: int = 169
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1264,10 +1264,7 @@ class World(Record):
                 or p.age < 0
                 or not 0 <= p.health <= 100
                 or not p.recovery.valid(self.serial)
-                or any(
-                    carrier == n or carrier not in self.people or notice.source > self.serial
-                    for carrier, notice in p.deliveries.items()
-                )
+                or any(not notice.valid(self, carrier, n) for carrier, notice in p.deliveries.items())
                 for n, p in self.people.items()
             )
         ):
