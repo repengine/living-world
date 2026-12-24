@@ -88,6 +88,7 @@ class Development(Record):
             discovery.check(w, n, key)
         if self.review:
             self.review.check(self.source)
+            self.review.grounds(w, n)
             record = w.current_event(self.source)
             if (
                 not 0 < self.source <= serial

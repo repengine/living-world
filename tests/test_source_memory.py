@@ -7,6 +7,7 @@ from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid
+from living_world.domain.deliberation import Alternative, Comparison
 from living_world.domain.knowledge import observe, remember
 from living_world.domain.state import Command, H, World
 from living_world.settings.coast import opening
@@ -77,3 +78,29 @@ def test_notebook_entries_cite_writing_and_do_not_create_beliefs(tmp_path: Path)
     w.people["Jon"].record[w.serial + 1] = note
     with pytest.raises(Invalid, match="written note"):
         w.check()
+
+
+def test_another_persons_private_deliberation_cannot_supply_a_reason() -> None:
+    w = opening()
+    secret = w.emit("Iona", "review", "I may seek another job.", audience=[], channel="inference")
+    option = Alternative(reason="I may not be here next season.", score=2, basis=[secret])
+    decision = Comparison(options={"leave": option}, choice="leave")
+
+    def compare(n: str) -> int:
+        return w.emit(
+            n,
+            "review",
+            "A choice.",
+            audience=[],
+            channel="inference",
+            choice=decision.choice,
+            comparison=decision,
+            changes=decision.scores,
+        )
+
+    with pytest.raises(Invalid, match="own evidence"):
+        compare("Ewan")
+    assert w.serial == secret
+    assert compare("Iona") == secret + 1
+    option.basis = [w.emit("Iona", "reply", "I plan to leave.", audience=["Iona", "Ewan"])]
+    assert compare("Ewan") > secret

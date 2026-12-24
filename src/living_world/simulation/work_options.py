@@ -19,6 +19,27 @@ class Proposals:
     shifts: dict[str, tuple[Batch, list[Stop]]] = field(default_factory=dict)
     conflicts: dict[str, list[str]] = field(default_factory=dict)
 
+    quotes: dict[str, Batch] = field(default_factory=dict)
+
+    def read_terms(self, w: World, n: str) -> None:
+        """The worker sees the terms offered here, regardless of where payroll was authorized."""
+        if not self.quotes:
+            return
+        text = [
+            f"{b.payer} offers {b.wage} coins for {b.hours} hours of {skill}."
+            for skill, b in self.quotes.items()
+        ]
+        source = w.emit(
+            n,
+            "shift quote",
+            " ".join(text),
+            causes=[b.authority for b in self.quotes.values()],
+            changes={k: b.wage for k, b in self.quotes.items()},
+            audience=[n],
+        )
+        for skill in self.quotes:
+            self.options[skill].basis.append(source)
+
     def assess(
         self,
         w: World,
@@ -40,7 +61,7 @@ class Proposals:
                     w, n, [timing.labor("market", timing.LEASE_HOURS)], due=calendar.due
                 )
             else:
-                b, steps, trip = _consider(w, n, option, calendar, sufficient, evidence)
+                b, steps, trip = _consider(w, n, option, calendar, sufficient, evidence, self.quotes)
                 self.shifts[option] = (b, steps)
         except Invalid as exc:
             possible.excluded = str(exc)
@@ -65,6 +86,7 @@ def _consider(
     calendar: agenda.Agenda,
     sufficient: Callable[[Batch], bool],
     evidence: set[int],
+    quotes: dict[str, Batch],
 ) -> tuple[Batch, list[Stop], itineraries.Estimate]:
     p = w.people[n]
     private = option.startswith("own ")
@@ -73,8 +95,8 @@ def _consider(
     b = production.quote(w, n, skill, account, anticipate=True, evidence=evidence)
     if not private and not offer(w, b):
         raise Invalid("No authorized paid shift is available.")
-    if b.authority:
-        evidence.add(b.authority)
+    if b.payer:
+        quotes[option] = b
     steps: list[Stop] = []
     if geography.at_workplace(w, b):
         if not sufficient(b):

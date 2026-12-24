@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from .state import World
 
 from . import Invalid, Record
+from .experience import perception
 
 
 class Alternative(Record):
@@ -45,6 +46,16 @@ class Comparison(Record):
         if self.choice == self.routine:
             return "preferred routine"
         return "chose an alternative"
+
+    def grounds(self, w: World, n: str) -> list[int]:
+        """Distinguish an observed reason from an administrative cause of the outcome."""
+        evidence = self.basis
+        for key in evidence:
+            if not (source := w.current_event(key)):
+                continue
+            if not perception(source, n):
+                raise Invalid("A comparison can only cite the person's own evidence.")
+        return evidence
 
     def check(self, number: int) -> None:
         scores = self.scores

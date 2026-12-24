@@ -854,7 +854,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 173
+    version: int = 174
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1041,7 +1041,7 @@ class World(Record):
                 or changes != comparison.scores
             ):
                 raise Invalid("A private comparison must match the decision made.")
-            prior.extend(comparison.basis)
+            prior.extend(comparison.grounds(self, actor))
         if influences:
             if (
                 actor not in self.people

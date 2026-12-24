@@ -1,10 +1,11 @@
 """A review distinguishes proposals blocked before a decision from actual refusals."""
 
 import pytest
+from operations import complete_activity
 from settlements import district
 
 from living_world.domain import DAY, Invalid, accounts
-from living_world.domain.state import World
+from living_world.domain.state import H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import clock, livelihoods, play, production
 from living_world.simulation.decisions import disabled
@@ -82,4 +83,36 @@ def test_the_worker_and_visitor_read_the_same_public_demand_but_only_at_the_mark
     assert "fish" in livelihoods.alternatives(w, n, [], livelihoods.forecast(w, town))
     assert "seeking regular fish work" in str(play.notebook(w)["Shifts requested"])
     assert not p.practice and not w.economy.wages
+    w.check()
+
+
+@pytest.mark.parametrize(
+    "worker,issuer,mandate,activity",
+    [("Nell", "Ada", "staff", "trade"), ("Ruan", "Mira", "payroll", "fish")],
+)
+def test_the_worker_can_read_a_quote_without_seeing_the_authorization(
+    worker: str,
+    issuer: str,
+    mandate: str,
+    activity: str,
+) -> None:
+    w = opening(42, False, layout="districts")
+    p = w.people[worker]
+    town = p.town
+    p.site = "Inn"
+    complete_activity(w, issuer, "reserve", mandate, units=6)
+    [signed] = [e for e in w.events if e.kind == "payroll terms"]
+    assert signed.actor == issuer and not signed.for_viewer(worker)
+    clock.begin(w, Task(actor=worker, verb="move", item=w.services[town]["market"]))
+    clock.advance(w, 6 * H)
+    decision = w.current_event(p.routine.source)
+    assert decision and decision.comparison and decision.choice == activity
+    [offer] = [e for e in w.events if e.actor == worker and e.kind == "shift quote"]
+    assert offer.site == w.services[town]["market"] and offer.at == decision.at
+    assert offer.number in decision.comparison.options[activity].basis
+    assert signed.number in offer.causes and signed.number not in decision.causes
+    assert offer.for_viewer(worker) and not offer.for_viewer(issuer)
+    clock.advance(w, 14 * H)
+    wage = next(e for e in w.events if e.actor == worker and e.kind == "wage")
+    assert signed.number in wage.causes and wage.changes["coins"] == offer.changes[activity]
     w.check()

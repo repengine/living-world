@@ -382,6 +382,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
             )
     for option, (value, explanation) in offered.items():
         proposals.assess(w, n, calendar, view.sufficient, option, value, explanation)
+    proposals.read_terms(w, n)
     r.conflicts = proposals.conflicts
     choices = proposals.shifts
     scores = {k: (a.score, a.reason) for k, a in proposals.options.items() if a.score is not None}
@@ -433,10 +434,7 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
         f"{n} chose {choice}. {reason.capitalize()}.",
         choice=choice,
         audience=[],
-        causes=[
-            shift.authority if shift else 0,
-            p.development.source,
-        ],
+        causes=[p.development.source],
         influences={k: influences[k] for k in ranked if k in influences},
         changes={k: scores[k][0] for k in ranked},
         comparison=reviewed,
