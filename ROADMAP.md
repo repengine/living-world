@@ -50,6 +50,8 @@ provisional evidence under the shared rules before accepting a phase.
 
 ## Phase 3 — Physical action [Active]
 
+[Work stages and private handovers](docs/decision-examples.md) (R2, D3) offer controls for distinguishing progress from fulfillment.
+
 - [x] Reserve materials and workspace for timed production. Check progress, interruption and release in the demonstrated work paths.
 - [x] Preserve travel progress, timed custody, combat cadence, seeded stakes and lethal outcomes. Test interrupted work on both sides of completion.
 - [x] Inventory every path that initiates or completes consequential work, including personal reviews, household routines, teaching, transfers, institutions, model proposals and orders. Define the physical requirements and any legitimate instantaneous operations.
@@ -100,6 +102,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Move immediate gifts, aid, shifts and trade onto scheduled execution. Trace the water appeal through delivery. Keep balance calculations and legitimate instantaneous effects at their owners. Use one handoff interval for quotes, attendance and validation.
 - [x] Share the action start decision across ordinary play, orders, policy and disposable research controls. Separate permission, refusal, pending work and performance. Verify pass travel, real holds, interruption, replay and the in-transit population measure before reusing study evidence.
 - [x] Carry the purpose of a multi-stop attempt through the approach, work and delivery. Measure terminal outcomes separately from intermediate walks.
+- [ ] Reconcile the decision audit with the required journey outcome, including pending work, a blocked source, completed work with failed delivery, later payment and an optional return. Preserve legitimate partial progress. Transfer the check to care with a missing recipient.
 - [x] Separate the question and response protocol from the local process. Bind private replies to the actor and role, and keep fixed sampler receipts distinct.
 - [x] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Preserve independent measurements and the archived worker.
 - [x] Separate access evidence from inventory. Test unseen, empty and stocked stalls and prior consumption.
@@ -112,6 +115,8 @@ provisional evidence under the shared rules before accepting a phase.
 ## Phase 4 — Survival and access [Provisional]
 
 **Objective.** A household can recognize a shortage, act on what it knows and live with the material and social cost of the response.
+
+[Comparison](docs/decision-examples.md) (R1, R2, D1). Separate a carer's decision, delivery, feeding and actual intake. Vary whether a second carer was already there.
 
 ### Architecture
 
@@ -153,6 +158,8 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 
 **Objective.** Each person can act on an incomplete, changing understanding of actual events, including events the player never witnessed.
 
+[Comparison](docs/decision-examples.md) (D3, D4). Repeat a private exchange in a crowd. Check which new memories a bystander can acquire and whether the parties still recognize the exchange in private.
+
 ### Architecture
 
 - [x] `5A.1` Record sourced observations, claims, delayed messages and conflicting accounts per observer in the existing interactions.
@@ -179,17 +186,20 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 ### Behavioral acceptance
 
 - [x] `5C.5` Count one shift once after ten days away. Preserve independent review of a betrayal in the controlled history.
+- [ ] `5C.6` Rebuild a compact memory after correction. Check that recent repetitions cannot displace a relevant contrary episode or convert copies into corroboration. Compare a second independent witness.
 - [ ] `5B.4` Compare an intercepted letter with delivery. Trace divergent decisions back to what each person could know at that time.
 - [ ] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
 - [ ] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
 
 ### Insufficient evidence
 
-A transcript, an accumulating event count or a test that names the betrayer in advance cannot establish selective recall or a continuing sense of self.
+A compact summary that cannot recover sources or retract a claim fails the memory check. A transcript, an accumulating event count or a test that names the betrayer in advance cannot establish selective recall or a continuing sense of self.
 
 ## Phase 6 — Personal development [Provisional]
 
 **Objective.** People can form, pursue and change ambitions for reasons of their own, including staying with a life they find satisfying.
+
+[Comparison](docs/decision-examples.md) (R1, R4, D4). Vary the persistence of a grievance, confidence in payment and interest in other work independently.
 
 ### Architecture
 
@@ -222,15 +232,18 @@ A transcript, an accumulating event count or a test that names the betrayer in a
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
 - [ ] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
 - [ ] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
+- [ ] `6B.6` Compare a full set of current intentions with a free slot. Give the person evidence of a new opportunity in each and trace the choice to investigate, displace, defer or decline. Repeat with no credible lead.
 - [ ] `6E.4` Show through ordinary interaction how a changed intention affects another person's plans and a later encounter.
 
 ### Insufficient evidence
 
-Extra goal categories, personality scores, assigned careers or idle reviews cannot establish agency. A goal stored without consequences for time, choices or relationships remains unproven.
+The absence of a free slot says nothing about awareness of an opportunity. Extra goal categories, personality scores, assigned careers or idle reviews cannot establish agency. A goal stored without consequences for time, choices or relationships remains unproven.
 
 ## Phase 7 — Open attempts [Provisional]
 
 **Objective.** A person can describe an unforeseen attempt, discover a feasible method and leave a result that other parts of the world can use.
+
+[Comparison](docs/decision-examples.md) (R3, D6). Transfer a method across compatible materials. Contrast an incompatible object and a social step that requires independent consent.
 
 ### Architecture
 
@@ -261,15 +274,18 @@ Extra goal categories, personality scores, assigned careers or idle reviews cann
 - [x] `7D.4` Retain making and giving a toy, repairing a leaking inn and traversing a guarded route, including refusal, interruption and replay.
 - [ ] `7C.5` Try an unfamiliar material action outside the original vocabulary. Reuse its validated method on a different object and test an invalid variation.
 - [ ] `7B.5` Try an unfamiliar non-material plan with dependencies and an independently refusing participant. Show the remaining feasible steps.
+- [ ] `7B.6` Let someone facing zero or one apparent method seek information or propose another approach. Recheck feasibility and consent, including a lead that proves false. Keep private world facts out of the proposal.
 - [ ] `7E.2` Have another person discover and apply a result for a different purpose. Trace the invented toy toward trade only if demand emerges.
 
 ### Insufficient evidence
 
-More aliases, a longer recipe list, a plausible success sentence or an object with no operative properties cannot establish open adjudication.
+A supplied list that already contains the missing solution cannot demonstrate discovery. More aliases, a longer recipe list, a plausible success sentence or an object with no operative properties cannot establish open adjudication.
 
 ## Phase 8 — Agreements [Provisional]
 
 **Objective.** People can negotiate commitments, organize their time around them and disagree about whether either side performed.
+
+[Comparison](docs/decision-examples.md) (D1, D3). Vary willingness on both sides of an exchange. Check their understanding of the terms with and without a witness.
 
 ### Architecture
 
@@ -311,6 +327,8 @@ A promise in dialogue, matching words, presence at work, an acknowledgment or un
 
 **Objective.** Encounters and shared history can change each person's willingness to trust, cooperate, disclose, reconcile or walk away.
 
+[Comparison](docs/decision-examples.md) (R4, D1, D2). Follow two interpretations of one encounter into a later refusal, recommendation or disclosure.
+
 ### Architecture
 
 - [ ] `9A.1` Represent familiarity, trust, affection, respect, attraction, dependence, obligation, rivalry, fear and resentment separately in each direction.
@@ -351,6 +369,8 @@ Relationship scores, scheduled dialogue and repeated visits alone cannot prove a
 
 **Objective.** A particular undertaking can depend on other people's work, scarce equipment, applicable skills and real delivery terms.
 
+[Comparison](docs/decision-examples.md) (R2, R3, D6). Follow a partly made item after the first worker leaves. Vary the next worker's skill, permission and access to the tools.
+
 ### Architecture
 
 - [ ] `10A.1` Give a job, commission or private undertaking an identity, responsible parties, deliverable, current stage and terms of ownership.
@@ -390,6 +410,8 @@ Joint attendance, an output count or a skill increment alone cannot establish wh
 ## Phase 11 — Livelihoods and enterprises [Planned]
 
 **Objective.** People can recognize demand, make competing offers, earn livelihoods and continue, change or lose a business for reasons they can experience.
+
+[Comparison](docs/decision-examples.md) (R3, D6). Observe how a queue of orders becomes evidence for change. Contrast a shortage of skills with a contested workshop.
 
 ### Architecture
 
@@ -436,6 +458,8 @@ A posted vacancy, assigned labor, an abstract profit score or a prescribed boatm
 
 **Objective.** People can spend their time on something they value, teach or discover a technique and leave knowledge that may outlast them.
 
+[Comparison](docs/decision-examples.md) (R5, D1). Follow time spent alone or with others into satisfaction, lost wages and the next voluntary meeting.
+
 ### Architecture
 
 - [ ] `12A.1` Give interests and preferences personal histories. Support pleasure, curiosity, identity and companionship independently of earnings.
@@ -475,6 +499,8 @@ A leisure label, attendance bonus, unlocked recipe or global discovery flag says
 ## Phase 13 — Associations and authority [Planned]
 
 **Objective.** People can form, contest and reshape collective arrangements whose powers and duties survive changes of membership.
+
+[Comparison](docs/decision-examples.md) (D2, D5). Hold a person's knowledge fixed while changing the mandate. Transfer the mandate to a less informed successor.
 
 ### Architecture
 
@@ -517,6 +543,8 @@ A title, vote count or balance change cannot establish who had power to act, who
 
 **Objective.** A dispute can end in avoidance, agreement, force or a legal process that leaves people with lasting physical, social and economic consequences.
 
+[Comparison](docs/decision-examples.md) (R5, D3). Separate rescue, treatment, recovery and testimony when a witness saw only part of the encounter.
+
 ### Architecture
 
 - [ ] `14A.1` Connect participants' grievances, perceived risks and goals to the options each can recognize and pursue.
@@ -557,6 +585,8 @@ A damage total, arrest flag, narration of victory or automatic return to health 
 ## Phase 15 — Generations [Planned]
 
 **Objective.** Three generations can inherit property, knowledge and responsibilities unevenly while choosing lives of their own.
+
+[Comparison](docs/decision-examples.md) (D4, D5). Contrast inherited property, a separate appointment and knowledge that disappears with the former owner.
 
 ### Architecture
 
@@ -599,29 +629,41 @@ A replacement person, heir label or continuous family balance cannot show transm
 
 **Objective.** Individuals can give consequential choices more thought without gaining knowledge, authority or a better outcome simply because the player is involved.
 
+[Comparison](docs/decision-examples.md) (R1, D2, D4). Compare an urgent routine, a minor dilemma and a major life choice with an obvious favorite.
+
+Use the [local comparison protocol](docs/local-intelligence.md). Consolidation has no measured model-use baseline at this review. Instrument the existing route before altering selection. Keep short diagnostics separate from acceptance.
+
 ### Architecture
 
 - [ ] `16A.1` Decide attention from circumstances available before the outcome. Preserve the reasons and alternatives visible at that point.
 - [ ] `16A.2` Distinguish competent routines under standing authority, personal policy for familiar choices, local deliberation for novelty or conflict and extended deliberation for significant decisions.
+- [ ] `16A.7` Separate urgency from depth. Derive both from this person's stakes, conflict, novelty, prior setbacks, doubts and known deadlines. Allow search before pruning even when no option scores well.
 - [ ] `16B.1` Isolate each actor's context, evidence and retrieval. Configure models separately for interpretation, deliberation and other responsibilities.
+- [ ] `16B.5` Bind role and requested depth to an independently qualified local configuration. Separate evidence gathering, method proposal, choice and authorized speech. Allow several roles to share a model. Exclude storage identities and privileged evidence.
 - [ ] `16C.1` Bind each decision receipt to the exact request, relevant evidence, options, order and configuration. Separate resumable jobs from published results.
+- [ ] `16C.6` Keep required decisions on the world clock. Schedule independent local work from verified snapshots, with stable publication order and checks for stale evidence. A delayed worker cannot change priority, substitute another model or silently choose policy.
 
 ### Implementation
 
 - [ ] `16A.3` Increase retrieval depth, alternatives and interpretation for complex exchanges, direct interaction and consequential offscreen developments.
 - [ ] `16A.4` Record opportunities missed before review, skipped reviews, redundant reasoning, waits, deferrals, refusals and actual attempts separately.
+- [ ] `16A.8` Wake reviews from evidence actually received, personal interests and due commitments. Retain quiet reviews, displaced work and opportunities lost without a call. Prevent repeated requests when relevant circumstances remain unchanged.
 - [ ] `16B.2` Keep private simulation, interpretation and research local. Separate explicitly authorized creation and presentation. Allow no paid trial or fallback.
 - [ ] `16B.3` Validate model proposals against the actor's actual capabilities, evidence, permissions and physical costs through the shared execution path.
 - [ ] `16C.2` Bound retries, persist accepted answers and resume interrupted work without duplicate commitment. Reject reuse after relevant inputs change.
 - [ ] `16C.3` Meter initial, retried, failed, interrupted and reused answers by role with tokens, waits, elapsed and inference time, RAM, GPU and disk use.
+- [ ] `16C.7` Before changing routing, measure the unchanged consolidation build on an isolated, unentered day. Separate cold and warm costs, natural demand, offline controls, short crisis cases and direct interaction. Reconcile per-role submissions, waits, failures, reuse and actor coverage.
 - [ ] `16D.1` Freeze 200 fresh objective pairs with changed evidence and both presentation orders. Define the answer criteria before collecting responses.
+- [ ] `16D.5` On development cases separate the effects of retrieved evidence, new method discovery, routing and model selection. Fix materiality, harm and latency criteria by role before comparing candidates. Keep confirmation independent.
 - [ ] `16E.1` Prepare 40 two-exchange conversations covering refusal, changed authority, orders, private debt, false reports and old promises.
 
 ### Integration
 
 - [ ] `16A.5` Compare direct and offscreen decisions at different stakes. Account for which alternatives reached each actor and how the eventual outcome affected them.
 - [ ] `16B.4` Check that richer attention never transfers hidden facts, guarantees agreement or lowers costs. Inspect prompts and ordinary views separately.
+- [ ] `16B.6` Vary retrieval depth under a fixed model. Preserve binding terms and contrary evidence. Invalidate summaries after corrections and test private information leaks through paraphrase, caches and simultaneous work.
 - [ ] `16C.4` Interrupt around submission and acceptance. Reconcile costs, decisions and offline replay with uninterrupted work. Keep a failed local arm identifiable.
+- [ ] `16C.8` Reverse worker completion order across a contested resource and a withdrawn offer. Interrupt, fork and resume. Compare deterministic publication with fixed replies, reject stale proposals and count discarded work once.
 - [ ] `16D.2` Review preference-sensitive choices blind and separately from objective correctness. Attribute harms and downstream changes using the recorded choices.
 - [ ] `16E.2` Carry the actual first exchange into the second. Recheck new evidence, standing authority, agreement terms and obligations before acting.
 
@@ -629,17 +671,22 @@ A replacement person, heir label or continuous family balance cannot show transm
 
 - [ ] `16D.3` Score all 800 initial responses including invalid ones. Require at least 98% valid first replies, 90% of pairs correct in both states at fixed order and 95% order agreement.
 - [ ] `16D.4` Report all-four success, failures by decision family and harms. Show when changed evidence justifies a changed choice and when order alone changed it.
+- [ ] `16D.6` Trace changed deliberation to a lawful attempt, refusal or revised intention and a later decision. Compare the same circumstances under policy and qualified local routes. Report unjustified changes, harms and cases where extra effort did not help.
 - [ ] `16E.3` Evaluate all 40 conversations for grounding, uncertainty, refusal, consistency and private disclosures. Check what the player can actually learn or negotiate.
+- [ ] `16E.4` Compare a direct exchange with an offscreen negotiation about equivalent terms. Keep distinct histories and replies. Follow agreement or refusal through actual performance and later recall without leaking either private assessment.
 - [ ] `16A.6` Audit 200 consequential decisions and a separate 200 private decisions if available. Disclose shortfalls, overlap, repeated actors and how often important options never entered consideration.
+- [ ] `16A.9` Sample uncalled opportunities independently. Vary stakes at fixed rank and rank at fixed stakes. Audit who is excluded, delayed or repeatedly selected across location, role, age and player contact. Investigate missed consequential cases.
 - [ ] `16C.5` Reconstruct representative real local results from receipts offline, including a failure and an interruption. Keep policy and stub evidence separate.
 
 ### Insufficient evidence
 
-A valid response, favorable outcome, replay or high average score cannot establish attention, good judgment or privacy. Inspect omitted opportunities and consequential failures.
+A valid response, favorable outcome, replay or high average score cannot establish attention, good judgment or privacy. Inspect omitted opportunities and consequential failures. A faster model, more calls, a high agreement rate or a handpicked dialogue cannot establish better individual judgment.
 
 ## Phase 17 — Player experience [Planned]
 
 **Objective.** A player can enter a world with a past, live different lives, leave people to their own affairs and discover what became of them.
+
+[Comparison](docs/decision-examples.md) (R4, D2, D3). Recover an intervening history through the resident's viewpoint and then a newcomer's. Keep private causes private.
 
 ### Architecture
 
@@ -693,6 +740,8 @@ Scripted clicks, attractive prose or a recap from hidden state cannot establish 
 
 **Objective.** Different societies, technologies and genres can support playable lives through one set of rules and validated setting definitions.
 
+[Comparison](docs/decision-examples.md) (D5, D6). Change succession rules and material properties in setting data and observe which methods and rights still transfer.
+
 ### Architecture
 
 - [ ] `18A.1` Define geography, calendars, environment, laws, institutions, materials, methods and technologies as validated setting data.
@@ -731,6 +780,10 @@ Renamed materials, a special resolver per genre, a validated file or a generated
 
 **Objective.** Establish whether people can continue living in a connected region for generations and whether the evidence warrants an increase in population.
 
+[Comparison](docs/decision-examples.md) (R1, D6). Look for people whose reviews repeatedly pursue an unchanged obstacle or miss an expiring opportunity while others receive attention.
+
+Use [measured demand and elapsed costs](docs/local-intelligence.md) for the tested revision, configuration and decision mix.
+
 ### Architecture
 
 - [ ] `19A.1` Preserve individual identities, ownership, knowledge, intentions, obligations and opportunities across scheduling, indexing, stable routines, batching and checkpoints.
@@ -742,6 +795,7 @@ Renamed materials, a special resolver per genre, a validated file or a generated
 ### Implementation
 
 - [ ] `19A.2` Benchmark local runs at 1 day, 30 days, 1 year and 5 years. Forecast by population and quiet or crisis conditions before a fifty-year local run.
+- [ ] `19A.5` Measure demand by role and person-day, queue delays, critical-path time, memory peaks and costs under simultaneous play and background work. Validate forecasts against each new checkpoint before extrapolating quiet and prolonged crisis conditions.
 - [ ] `19A.3` Checkpoint and stop on an unsafe forecast, integrity failure or the twelve-hour ceiling. Check the final frame and reconcile interrupted costs and elapsed work.
 - [ ] `19B.2` Progress through 1, 7 and 30 days, 33-day freight comparisons, a season, one year and five years as each unanswered question warrants.
 - [ ] `19B.3` Include quiet conditions, drought, failed harvest, closed routes, a missing specialist, refusal, poverty amid plenty and simultaneous shortages.
@@ -752,6 +806,7 @@ Renamed materials, a special resolver per genre, a validated file or a generated
 ### Integration
 
 - [ ] `19A.4` Recover an interrupted winter across unfinished activity and a checkpoint. Compare time, decisions, costs, outcomes, opportunities and offline replay with uninterrupted history.
+- [ ] `19A.6` Compare single-worker and batched schedules with the same recorded replies. Check access to deliberation, missed deadlines, repeated actors and costs at every supported scale. Report fresh model variability separately. Hold expansion if meaningful decisions disappear under load.
 - [ ] `19B.5` Report unmet portions and drinks with denominators by household, age, wealth, town, time present and days at risk. Trace costs displaced onto neighbors.
 - [ ] `19C.3` Compare unentered, uninvolved, timely, alternative and delayed branches immediately, at 7, 30 and 90 days, next season and one year. Record death and lost follow-up.
 - [ ] `19C.4` Complete two substantially different 100-turn browser journeys, one resident and one newcomer. Record human play, understanding and ability to intervene separately.
@@ -769,4 +824,4 @@ Renamed materials, a special resolver per genre, a validated file or a generated
 
 ### Insufficient evidence
 
-A surviving population, mean improvement, successful replay or failed search for a remedy cannot establish readiness. Account for every severe loss and the people whose opportunities disappeared.
+A surviving population, mean improvement, successful replay or failed search for a remedy cannot establish readiness. Account for every severe loss and the people whose opportunities disappeared. A fast run that systematically omits consequential reviews fails this comparison.

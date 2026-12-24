@@ -1536,3 +1536,39 @@ first hunger death on day 19. A dependent was at the inn, the caregiver
 had money and a stocked market was a walk away. Requests did not bring
 food. A separate failure involved repeated trips arriving after the
 spring was exhausted. Keep both controls and investigate access.
+
+### Decision attribution and attention at 3dc5c57 · planning evidence
+
+24 December 2026, isolated export, Python 3.12.3, world 40, core rules 3,
+seed 42. No consolidation model benchmark, browser play or human session.
+The [comparison protocol](../local-intelligence.md) proposes measurements.
+Earlier model tests and campaigns are historical only.
+
+**Offline measurement.** Use the one-town district from
+[carriage](../../tests/test_carriage.py), with and without depletion. Publish
+advances to elapsed minutes 390, 391, 647 and 1816. In the
+[all-choices panel](../../scripts/community_audit.py) follow Ewan's first
+fish work decision, event 108, after each advance. Both rows read completed
+at minute 390 with the order taken and the worker still traveling. In the
+depleted case the journey was blocked at event 271, no work or wage followed
+and the next choice was rest. In the stocked case the journey completed at
+event 394, payment was seven and the next choice was fishing. Both work
+reports still read completed at minute 647. Both journals replayed through
+revision four. Suspend that aggregate measure for compound outcomes pending
+a correction. Keep the demonstrated journey behavior.
+
+**Routing with a stub.** Use the two-town opening. Move all but two or one
+coins from Greyhaven market to the town. Give Ruan eight hours at each of
+days 7, 8 and 9. On days 8 and 9 submit one fishing shift through the clock
+and finish it before assessing ambitions. Select continuity whenever asked.
+Both branches reviewed on day 9. At six coins unpaid the first two scores
+were 72 and 64 and the stub was called again. At seven unpaid they were
+73 and 64 and policy chose independent production. This isolates a boundary
+in the request rule. It establishes neither which option was best nor
+the natural frequency, cost or quality of inference.
+
+Repeated both comparisons in an isolated export of f9c668d, world 42,
+core rules 3, same seed and conditions. The observations and replay results
+were unchanged. The roadmap additions passed the document checks and 124
+focused offline tests on that export. The source review still reports a
+33-module import cycle. Consolidation model usage remains unmeasured.

@@ -143,6 +143,13 @@ local transport on a request, and validates replies and costs on replay
 without constructing that transport. Isolated comparisons share a separate
 [receipt store](../src/living_world/research/samples.py).
 
+Personal reviews, work choices, care, reflection and other callers currently
+decide separately when to request a reply. The application selects one pinned
+model for all four question roles. See the [comparison protocol](local-intelligence.md)
+for the proposed separation of attention, model selection and scheduling.
+Model demand and capacity on consolidation remain unmeasured at this review.
+The [game comparisons](decision-examples.md) identify situations to test.
+
 Only the clock can invoke an exchange against its due activity. A refusal
 before work begins records the requester separately from the respondent.
 Pass travel enters through the same start check for play, orders and research.
@@ -150,7 +157,10 @@ Pass travel enters through the same start check for play, orders and research.
 transit and counting residents. An activity receipt records its journey. The separate journey result
 closes its required stops. A blocked delivery after production retains
 the actual work. After a successful trip to inspect offers, taking one
-is a new decision.
+is a new decision. At 3dc5c57 the research reader for a single attempt
+can read the journey result, while the work-decision report can still count
+a blocked trip as completed on the strength of collecting the order.
+Check both readers before studying effects.
 
 Use one authoritative operation for equivalent attempts. A proposal can come
 from a person, a policy, a model or a valid standing instruction. Preserve

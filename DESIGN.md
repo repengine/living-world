@@ -203,9 +203,13 @@ account holder does not witness a sale by ownership alone. One shift followed by
 ten days away yields one experience. A past betrayal can independently change a
 later decision without a test selecting the topic.
 
+Any derived memory must remain attributable to the person's own sources.
+Retain contradictions, correct affected summaries and test what survives
+repetition when the person next chooses.
+
 - `5A.1–4` Observation and channels · S M I B P
 - `5B.1–5` Claims and beliefs · S M I B L P
-- `5C.1–5` Memory and retrieval · S M I B L P
+- `5C.1–6` Memory and retrieval · S M I B L P
 - `5D.1–4` Identity and return · S M I B L P
 
 ### 6 — Personal development
@@ -220,8 +224,11 @@ wrong. Follow several people across seasons through setbacks, a freely chosen
 change, a rejected alternative, persistence, abandonment and credible contentment.
 Expose which options went unseen or were filtered before any choice.
 
+Let a newly perceived opportunity compete for attention even when the
+person already has several intentions. Distinguish discovery from commitment.
+
 - `6A.1–3` Motives and expectations · S M I B L P
-- `6B.1–5` Opportunity discovery · S M I B L P
+- `6B.1–6` Opportunity discovery · S M I B L P
 - `6C.1–5` Continuing intentions · S M I B L P
 - `6D.1–4` Contentment and choice · B L P
 - `6E.1–4` Consequences and reconsideration · S M I B L P
@@ -240,8 +247,11 @@ or consent. Exercise unfamiliar activities beyond the initial vocabulary through
 physical results, ownership, later reuse, interruption, failure and effects on
 others. A named object needs properties relevant to what someone can do with it.
 
+When a person sees no workable approach, allow investigation and a proposed
+method grounded in their experience. An attempt can reveal a mistaken belief.
+
 - `7A.1–3` Intent and clarification · S M I P
-- `7B.1–5` Planning and composition · S M I P
+- `7B.1–6` Planning and composition · S M I P
 - `7C.1–5` Method extensions · S M I P
 - `7D.1–4` Execution and ownership · S M I P
 - `7E.1–2` Transfer and discovery · M I B L P
@@ -394,11 +404,18 @@ retries, bind receipts to exact inputs and configure models independently by rol
 Measure changed-evidence reasoning, option order, independent refusal, missed
 opportunities, privacy, dialogue, recovery and offline replay.
 
-- `16A.1–6` Attention and consideration · S M I B P
-- `16B.1–4` Context and privacy · S M I P
-- `16C.1–5` Job integrity and costs · S M I
-- `16D.1–4` Choice quality · S M I B
-- `16E.1–3` Conversation and refusal · S M I B P
+Separate response urgency, the value of further consideration and the
+local resources used. Measure the unchanged consolidation route first.
+Preserve individual reasoning during quiet life and crises regardless of
+player proximity. Compare discovery, retrieval, policy and model effects
+separately. Keep asynchronous execution subordinate to world order and
+reject stale work. See the [local comparison protocol](docs/local-intelligence.md).
+
+- `16A.1–9` Attention and consideration · S M I B P
+- `16B.1–6` Context and privacy · S M I P
+- `16C.1–8` Job integrity and costs · S M I
+- `16D.1–6` Choice quality · S M I B
+- `16E.1–4` Conversation and refusal · S M I B P
 
 ### 17 — Player experience
 
@@ -451,7 +468,11 @@ stable routines, independent batches and reconstructable checkpoints. Retain
 individual identities, ownership, knowledge, commitments and opportunities
 at every scale.
 
-- `19A.1–4` Fidelity and performance · S M I B L
+Check whether apparent speed comes from omitted opportunities. Reconcile
+per-person coverage and costs under concurrent load. Validate forecasts
+against measured quiet and crisis histories before extending the horizon.
+
+- `19A.1–6` Fidelity and performance · S M I B L
 - `19B.1–6` Development histories · S M I B L
 - `19C.1–5` Participation · S M I B L P
 - `19D.1–3` Confirmation · S M I B L
