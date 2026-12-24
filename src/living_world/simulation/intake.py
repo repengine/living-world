@@ -1,0 +1,120 @@
+"""Personal intake and time left to act. A known route is no promise of stock."""
+
+from ..domain.presence import at_service, present
+from ..domain.state import DAY, H, Invalid, World
+from . import directions, exchange, itineraries, needs, production, sources, timing
+
+
+def remaining(w: World, n: str) -> tuple[int, int]:
+    """Intended rations may differ from what a person needs for the day."""
+    return (
+        max(0, needs.requirement(w, n) - w.economy.eaten.get(n, 0)),
+        int(not w.economy.drink_credit.get(n)),
+    )
+
+
+def report(w: World, n: str) -> str:
+    e = w.economy
+    ate = e.eaten.get(n, 0)
+    drank = e.drink_credit.get(n, 0)
+    lines = [
+        f"You have eaten {ate} of today's {needs.requirement(w, n)} portions.",
+        "You have had water today." if drank else "You have yet to drink today.",
+    ]
+    last = e.exposures.get(n)
+    if last:
+        drink = "had water" if last.drank else "went without water"
+        unit = "portion" if last.eaten == 1 else "portions"
+        lines.append(f"Yesterday you ate {last.eaten} {unit} and {drink}.")
+        if last.harm:
+            lines.append(f"That shortage cost you {last.harm} health.")
+    if lost := e.impairment.get(n):
+        lines.append(f"You still need to recover {lost} health from shortages.")
+    return " ".join(lines)
+
+
+def _errand(w: World, n: str, service: str, follow: int) -> int:
+    """Include the time to use a purchase. Return zero when no complete trip is known."""
+    left = DAY - w.at % DAY
+    if not production.can_work(w, n) or left < H + follow:
+        return 0
+    if at_service(w, n, service):
+        return H + follow
+    try:
+        trip = itineraries.estimate(w, n, [timing.labor(service, 1)], due=(w.day + 1) * DAY - follow)
+    except Invalid:
+        return 0
+    return trip.duration + follow
+
+
+def remedies(w: World, n: str) -> list[str]:
+    """Only known or locally visible possibilities. Supply can change before arrival."""
+    p = w.people[n]
+    if n in w.tasks or n in w.civic.imprisoned or not present(w, n, p.town):
+        return []
+    left = DAY - w.at % DAY
+    food, drink = remaining(w, n)
+    eating = timing.MINUTES["eat"] * 60
+    drinking = timing.MINUTES["drink"] * 60
+    advice = []
+    if drink:
+        if sources.stored(w, n):
+            if left >= drinking:
+                advice.append("Use ‘drink’ now. Allow one minute.")
+        elif duration := _errand(w, n, "water", drinking):
+            local = at_service(w, n, "water")
+            if not local or sources.permitted(w, n, n, False, 1, 0):
+                request = "carry water" if local else "travel for carry water"
+                advice.append(
+                    f"Try ‘{request}’ and then ‘drink’. Allow {(duration + 59) // 60} minutes if water is available."
+                )
+    if food and left >= eating:
+        held = min(p.inventory.get("food", 0), food)
+        if held:
+            advice.append(f"Use ‘eat {held}’ with the food you have. Allow {eating // 60} minutes.")
+        elif p.coins and (duration := _errand(w, n, "market", eating)):
+            local = at_service(w, n, "market")
+            units = exchange.quote(w, n, "food", food, True).amount if local else food
+            if units:
+                request = ("buy" if local else "travel for buy") + f" {units} food"
+                advice.append(
+                    f"Try ‘{request}’ and eat what you receive. Allow {(duration + 59) // 60} minutes if you can buy it."
+                )
+    return advice
+
+
+def reminder(w: World, n: str) -> str:
+    food, drink = remaining(w, n)
+    if not (food or drink):
+        return ""
+    text = []
+    if food:
+        text.append(f"{food} more portion" + ("s" if food != 1 else ""))
+    if drink:
+        text.append("water")
+    warning = "Before midnight you still need " + " and ".join(text) + "."
+    if (food and w.people[n].hunger) or (drink and w.people[n].thirst):
+        warning += " Going without again risks serious harm or death."
+    options = remedies(w, n)
+    if options:
+        return " ".join([warning, *options])
+    if n in w.tasks:
+        return warning + " Check your supplies when free or interrupt your activity."
+    return warning + " You may need help. A delivery only helps if you have time to receive and use it."
+
+
+def warn(w: World, n: str) -> None:
+    """One private opportunity to interrupt a long wait. New evidence stays in the notebook."""
+    if w.warned_intake == w.day:
+        return
+    earliest = timing.MEALS[0] if not w.manages_needs(n) else timing.MEALS[-2]
+    if w.at % DAY < earliest * H or not any(remaining(w, n)):
+        return
+    if w.manages_needs(n) and not needs.need(w, n) and w.economy.drink_credit.get(n):
+        return
+    if t := w.tasks.get(n):
+        if t.verb in {"fetch", "drink", "eat", "buy", "provision", "redeem", "swap", "carry"}:
+            return
+    directions.learn(w, n)
+    w.emit(n, "intake warning", reminder(w, n), audience=[n], urgent=True, until=(w.day + 1) * DAY)
+    w.warned_intake = w.day

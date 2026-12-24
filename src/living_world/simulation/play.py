@@ -19,6 +19,7 @@ from . import (
     economy,
     freight,
     housing,
+    intake,
     kin,
     lodging,
     occupation,
@@ -132,6 +133,7 @@ def enter(w: World, actor: str, visitor: str) -> None:
     w.waiting = 0
     w.waiting_watch = ""
     w.player_notices.clear()
+    w.warned_intake = -1
     w.until_watch = ""
     clock._situation(w)
     w.emit(
@@ -346,6 +348,9 @@ def notebook(w: World) -> dict[str, list[str]]:
             *([f"Partner · {p.known_partner}"] if p.known_partner else []),
         ],
         "Local conditions": [f"{timestamp(w.at)} · {text}" for text in clock.outlook(w).values()],
+        "Eating and drinking": [line for line in (intake.report(w, n), intake.reminder(w, n)) if line]
+        if p.alive and not p.away and n not in w.travel
+        else [],
         "Water": [economy.water_view(w, n)] if p.alive else [],
         "Market notices": _market(w, n),
         "Expected deliveries": _deliveries(w, n),
@@ -589,10 +594,19 @@ def inquiry(w: World, text: str) -> str:
         if not notices:
             raise Invalid("You cannot inspect the grain stores from here.")
         return " ".join([clock.outlook(w).get("grain", ""), *notices]).strip()
-    if "health" in lower or "hunger" in lower or "sleep" in lower or "fatigue" in lower:
+    if any(topic in lower for topic in ("health", "hunger", "sleep", "fatigue", "eaten", "drunk")):
         return (
             f"You have missed {_deprivation(p)}. Your health is {p.health} out of 100. You have {p.labor} hours of work left today. "
-            + recovery.describe(w, p.name)
+            + " ".join(
+                filter(
+                    None,
+                    [
+                        intake.report(w, p.name),
+                        intake.reminder(w, p.name),
+                        recovery.describe(w, p.name),
+                    ],
+                )
+            )
         )
     if "market" in lower or "price" in lower:
         if p.away or p.name in w.travel:
@@ -606,7 +620,7 @@ def inquiry(w: World, text: str) -> str:
         advice = directions.stalls(w, p.name, "to check current prices")
         return f"{advice} Last seen {posting}"
     if "water" in lower or "spring" in lower or "thirst" in lower:
-        info = economy.water_view(w, w.player)
+        info = economy.water_view(w, w.player) + " " + intake.report(w, p.name)
         if not at_service(w, p.name, "water"):
             site = directions.guidance(w, p.name, "water")
             return info + (f" Check supplies at {site}." if site else "")

@@ -21,6 +21,7 @@ from . import (
     exchange,
     freight,
     geography,
+    intake,
     journeys,
     kin,
     livelihoods,
@@ -558,6 +559,7 @@ def _situation(w: World) -> None:
                 w.player, "shortage", text, until=w.at + DAY, urgent=item in {"water", "grain", "food"}
             )
     w.player_notices = {key: t + text for key, text in current.items()}
+    intake.warn(w, w.player)
 
 
 def _day(w: World, ask: Ask) -> None:

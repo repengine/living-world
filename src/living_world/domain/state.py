@@ -586,7 +586,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 59
+    version: int = 60
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -638,6 +638,7 @@ class World(Record):
     waiting: int = 0
     waiting_watch: str = ""
     player_notices: dict[str, str] = {}
+    warned_intake: int = -1
     appeals: dict[str, Appeal] = {}
     care_plans: dict[str, CarePlan] = {}
     next_appeal: dict[str, int] = {}
