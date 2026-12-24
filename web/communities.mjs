@@ -169,6 +169,8 @@ async function journey(page, mode, name, line) {
   const counts = {};
   let turns = 0;
   let extraWaits = 0;
+  let localJourneys = 0;
+  let supplies = 0;
   const readScene = async () => {
     const text = await read(page);
     assert.doesNotMatch(
@@ -215,7 +217,25 @@ async function journey(page, mode, name, line) {
         await page.locator(".caption p").last().textContent(),
       );
   };
-  const act = (text) => write("action", text);
+  // A reply or warning may wake us in the middle of an agreed visit or shift.
+  // Use the same visible time control as a player. Preserve explicit interruption.
+  const finishCurrent = async () => {
+    let attempts = 0;
+    while ((await options()).includes("interrupt")) {
+      assert.ok(attempts++ < 8, "The current activity has not finished.");
+      await wait("until free");
+      extraWaits++;
+    }
+  };
+  const act = async (text) => {
+    if (!["interrupt", "cancel"].includes(text)) await finishCurrent();
+    return write("action", text);
+  };
+  const returnToSquare = async () => {
+    await act("walk to the Square");
+    localJourneys++;
+    assert.match(await readScene(), /at the Square/);
+  };
   const ask = (text) => write("inquiry", text);
   const wait = (text) => write("wait", text);
   const order = (text) => write("order", text);
@@ -225,6 +245,7 @@ async function journey(page, mode, name, line) {
   const offered = async (pattern, fallback) =>
     act((await options()).find((x) => pattern.test(x)) ?? fallback);
   const available = async (preferred, index = 0) => {
+    await finishCurrent();
     const people = await neighbors();
     const other = people.includes(preferred)
       ? preferred
@@ -252,6 +273,9 @@ async function journey(page, mode, name, line) {
   );
   await order("authorize meals and water");
   await act("walk to the Market");
+  assert.ok(!(await neighbors()).includes(friend), "A listener followed without traveling.");
+  await returnToSquare();
+  assert.ok((await neighbors()).includes(friend), "No reunion after returning to the square.");
   await speak(
     friend,
     visitor
@@ -304,6 +328,7 @@ async function journey(page, mode, name, line) {
     // Household stores, a second neighbor and an offer of joint work.
     await ask("Who is in my family?");
     await ask("How much food do I have?");
+    await returnToSquare();
     await act(visitor ? "sell 1 food" : "store 1 food");
     const second = await available(neighborsAtHome[1], 1);
     await speak(
@@ -321,6 +346,7 @@ async function journey(page, mode, name, line) {
 
     // Investigate a public record and plan a trip over the pass.
     await act("walk to the Hall");
+    await returnToSquare();
     await act(home === "Greyhaven" ? "inspect lease" : "inspect pasture");
     await ask("What do I know from the records?");
     await offered(visitor ? /^support / : /^oppose /, "visit " + friend);
@@ -355,6 +381,7 @@ async function journey(page, mode, name, line) {
     );
     await act(destination === "Greyhaven" ? "walk to Harbor" : "walk to Forge");
     await act(destination === "Greyhaven" ? "go fishing" : "work chop");
+    await returnToSquare();
     await act("visit " + away);
     await act("buy 1 grain");
     await act("prepare a meal");
@@ -363,6 +390,7 @@ async function journey(page, mode, name, line) {
 
     // Keep an ear open for business, follow up on evidence, offer real food.
     await act("walk to Hall");
+    await returnToSquare();
     await act(
       destination === "Greyhaven" ? "inspect lease" : "inspect pasture",
     );
@@ -377,6 +405,7 @@ async function journey(page, mode, name, line) {
 
     await watch("clear");
     await ask("What do I carry for the journey home?");
+    await returnToSquare();
     await act("buy 1 food");
     await ask("How many coins are left?");
     await speak(
@@ -402,6 +431,7 @@ async function journey(page, mode, name, line) {
     await ask("What changed since the trip?");
     await act("walk to Market");
     await ask("What prices are posted at the market today?");
+    await returnToSquare();
     await act(visitor ? "sell 1 food" : "retrieve 1 food");
     await offered(/^fulfill |^contribute /, "visit " + familiar);
     await act("buy 1 grain");
@@ -413,11 +443,18 @@ async function journey(page, mode, name, line) {
     await order("revoke meals and water");
     await ask("What tools are mine?");
     await act("work gather");
-    await act("experiment gather");
+    if (!(await options()).some((s) => s.startsWith("experiment "))) {
+      await act("buy 1 wood");
+      supplies++;
+    }
+    const trial = (await options()).find((s) => s.startsWith("experiment "));
+    assert.ok(trial, "No familiar and supplied trial in the current situation");
+    await act(trial);
     await ask("What have I learned?");
     await act("eat");
     await act(visitor ? "walk to the Wood" : "walk to the Market");
     await act(visitor ? "work chop" : "buy 1 food");
+    await returnToSquare();
     await order("authorize routines");
 
     await direct(
@@ -427,13 +464,7 @@ async function journey(page, mode, name, line) {
     );
     // A morning shift keeps its full duration after routines are authorized.
     await wait("until noon");
-    // News can interrupt a wait with the shift still in progress. Follow the
-    // visible activity to its end before choosing another voluntary act.
-    while ((await options()).includes("interrupt")) {
-      assert.ok(extraWaits < 8, "The current shift has not finished.");
-      await wait("until free");
-      extraWaits++;
-    }
+    await finishCurrent();
     await ask("What commitments are left?");
     await offered(/^(decline|refuse) /, "visit " + familiar);
     await speak(
@@ -450,7 +481,7 @@ async function journey(page, mode, name, line) {
     await wait("1 day");
     await ask("What do I remember?");
   }
-  assert.equal(turns, target + extraWaits);
+  assert.equal(turns, target + extraWaits + localJourneys + supplies);
   await link(page, "Notebook");
   assert.match(await read(page), /Commitments/);
   if (!values.quick)
@@ -584,6 +615,9 @@ try {
             ),
         ),
       );
+      const trial = events.find((e) => e.actor === name && e.kind === "trial");
+      assert.equal(trial?.changes.hours, -3);
+      assert.ok(Object.entries(trial.changes).some(([key, v]) => key !== "hours" && v === -1));
       assert.ok(witnessed("journey") >= 2);
       assert.ok(
         events.some(

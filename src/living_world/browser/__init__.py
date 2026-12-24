@@ -108,7 +108,7 @@ def _entry(w: World, story: int, rev: int, base: int, last: int, day: int | None
 
 
 def _compose(w: World, story: int, rev: int, draft: dict[str, str]) -> str:
-    here = play.nearby(w)
+    here = play.listeners(w)
     selected = draft.get("kind", "action")
     mode = selected if selected in MODES else "action"
     choices = "".join(
@@ -136,7 +136,7 @@ placeholder="{escape(MODES[mode][2])}">{escape(draft.get("text", ""))}</textarea
 
 
 def _aside(w: World, story: int) -> str:
-    here = play.nearby(w)
+    here = play.listeners(w)
     people = [
         f'<button class="person" type="button" data-person="{escape(n)}"><span class="initial" aria-hidden="true">{escape(n[:1])}</span>{escape(n)}<span class="arrow" aria-hidden="true">↗</span></button>'
         for n in here
@@ -150,6 +150,11 @@ def _aside(w: World, story: int) -> str:
         speaking += (
             f"<details><summary>{len(here) - 4} more nearby</summary>{''.join(people[4:])}</details>"
         )
+    busy = [n for n in play.nearby(w) if n not in here]
+    if busy:
+        if not here:
+            speaking = ""
+        speaking += "<p>Nearby, but a conversation must wait — " + escape(", ".join(busy)) + ".</p>"
     suggestions = f"<section><h2>Things to try</h2>{actions}</section>" if actions else ""
     if not w.ended and w.people[w.player].alive:
         questions = [
@@ -485,8 +490,8 @@ def player(a: Ledger, line: str = "") -> FastAPI:
                 return len(stories) - 1
         if kind != "resume" and (not w.player or kind not in MODES):
             raise Invalid("Use an available command.")
-        if kind == "say" and target not in play.nearby(w):
-            raise Invalid("Choose a listener who is here.")
+        if kind == "say" and target not in play.listeners(w):
+            raise Invalid("Choose a nearby listener when both of you are free.")
         if kind != "resume" and (not text or len(text) > 3000):
             raise Invalid("Write between one and 3,000 characters.")
         command = (

@@ -739,3 +739,23 @@ of hostility or kindness, which belongs to phase 9.
 library checks passed. The lost-reply control now verifies the inherited
 nomination, completes it in player time and still replays the same number of
 accepted local answers. These are stubs. No live inference was used.
+
+### Phase 3 — Ordinary interaction and interrupted journeys
+
+The isolated `e06ea9e` CI run passed 611 offline tests at 95.51% aggregate
+coverage and 94.98% consolidated coverage. It failed in the browser.
+The visit script left a listener in the Square and tried to speak from the
+Market. After `3471193`, further controls stopped at a meeting in progress
+and an unsupported trial. Earlier versions could count the submission of
+the latter without doing an experiment.
+
+Checked both routes with the new scripts, seed 42, one autonomous day,
+offline prehistory. The nearby list distinguishes busyness from absence.
+The player leaves earshot and walks back. Subsequent meetings can interrupt
+waits. The player waits until free and chooses an available experiment,
+obtaining a sample when needed. The journal verifies actual sample loss
+and work duration. Quick journeys and both full Playwright paths passed
+(110 visitor and 109 resident turns, ten replies each, replays and parent
+isolation). Additional walks, procurement and waits are counted. Automated
+evidence does not establish human assessment, self-directed development
+or season-long return. Repeat full CI after integrating the next routes.

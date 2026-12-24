@@ -7,7 +7,19 @@ import re
 from ..domain.accounts import endow
 from ..domain.presence import together
 from ..domain.state import DAY, Command, H, Invalid, Person, Task, World, timestamp
-from . import activities, appeals, clock, economy, freight, kin, politics, social, water, ways
+from . import (
+    activities,
+    appeals,
+    clock,
+    economy,
+    freight,
+    kin,
+    politics,
+    production,
+    social,
+    water,
+    ways,
+)
 from .decisions import Ask, Question, decide
 
 MATERIAL = {
@@ -108,6 +120,13 @@ def enter(w: World, actor: str, visitor: str) -> None:
 def nearby(w: World) -> list[str]:
     n = w.player
     return [k for k in w.living() if together(w, n, k)] if n else []
+
+
+def listeners(w: World) -> list[str]:
+    """A person can be visible but too busy to stop and talk."""
+    if w.player in w.tasks or w.player in w.civic.imprisoned:
+        return []
+    return [k for k in nearby(w) if k not in w.tasks and k not in w.civic.imprisoned]
 
 
 def _deprivation(p: Person) -> str:
@@ -419,6 +438,14 @@ def suggestions(w: World) -> list[str]:
         out.extend(economy.water_options(w, n))
     if p.hunger:
         out.append("eat" if p.inventory.get("food", 0) else "buy 1 food")
+    for skill in p.skills:
+        try:
+            material = production.sample(w, n, skill)
+        except Invalid:
+            continue
+        if p.inventory.get(material, 0) and production.can_work(w, n):
+            out.append("experiment " + skill)
+            break
     if nearby(w):
         out.append("visit " + nearby(w)[0])
     out.extend(["work gather", *(f"travel {t}" for t in w.towns if t != p.town), "rest 1"])

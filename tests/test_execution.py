@@ -490,6 +490,7 @@ def test_uninterpreted_words_require_both_people_but_prove_contact_only(words: s
     assert w.people[k].labor == 8 and w.people[n].labor == 8
     assert not w.counters.get("visit")
     clock.begin(w, Task(actor=k, verb="rest", units=1))
+    assert k in play.nearby(w) and k not in play.listeners(w)
     with pytest.raises(Invalid, match="unavailable"):
         play.step(w, Command(kind="say", target=k, text=words), disabled)
     assert w.tasks[k].verb == "rest" and w.counters["reply"] == 2

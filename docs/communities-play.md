@@ -94,9 +94,14 @@ when you have access to the materials, tools and recipient. Check your notebook
 for what you learned. Making supports a limited set of processes. For unfamiliar
 descriptions the local interpreter may suggest a method or ask for clarification. A sentence
 cannot create a resource, settle someone else's choice or force a success.
-**Known limitation.** Someone listed as nearby can still be at another site
-in town. Speech and gifts can reach people who miss a local event. See the
-[physical access review](acceptance/consolidation-review.md).
+
+**Nearby** lists people at your site. If someone is busy you can still see
+them, but a conversation must wait until you are both free. Try “until free”
+under **Wait** to finish your own work. Walking to another site can take you
+out of earshot. Return to the same place for a conversation or handoff.
+A suggestion to experiment requires a familiar skill, a sample and three
+hours of work. A trial can use up the sample without improving your method.
+
 The two latest observations appear with the scene. **Journal** goes further
 back through what your character witnessed. Expand a resolved check for its
 inputs, dice, result and effect. **Notebook** collects possessions, records,
