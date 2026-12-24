@@ -3195,3 +3195,73 @@ of teacher, agreement to teach or the appointment.
   checks and a final group of 23 passed. This is a bounded personal
   policy for renewed approaches. Other motives and longer continuity
   remain under review. A pause gives no evidence of contentment.
+
+
+### Following a request beyond the original conversation
+
+- In the offline review after 171e096, an unseen volunteer could
+  cancel someone else's purchase. Even a remote change of authority
+  could refund it one minute before collection. In c97eb1f, world 160,
+  Fara bought food and Jon drew water after hearing the requests in
+  person. With or without other help each returned with the same
+  supplies. In the districts comparison with seed 42, other help
+  changed the outcome on contact at 20h. Jon then drank his water.
+  Without that help a minute together completed each delivery. Cases
+  also cover partial help, sleep, lost authority, replacement terms
+  and reload. Eighty-five related checks passed.
+- A second discrepancy survived. A listener who went to the mill
+  could see three requested meals fall to two or none as Bess helped
+  in private. In 0455335, world 161, the requester knows the new balance.
+  Jon and Vera retain three until they hear otherwise. A change to
+  one listener's plans does not cancel the other's. The focused group
+  passed 131 checks. In 9afc272, world 162, a standing reply follows
+  that same account. Unsolicited water had bypassed a player’s
+  consent by borrowing an open appeal. Only a reply to the actual
+  request can use that permission. Two groups of 131 and 57 passed.
+- Initially six volunteers who accepted a promise and went elsewhere
+  to work never even considered the return trip. In 2a457d8, world 163,
+  Bess and Ewan returned from different jobs with cloth and parts
+  under the same rule. In the districts with seed 42, Jon chose to
+  walk 58 minutes from the fields and gave Alys two coins. With the
+  same distance and higher danger he chose to stay. A longer route
+  left no choice in time. When Sela covered the
+  request out of sight Jon still walked, learned of the change at
+  the inn and kept his coins. When Alys had left, Jon could find neither
+  her nor her new location there. Tests set means, traits and initial
+  encounters. Volunteers choose whether to respond, work, walk and
+  deliver. A group of 152 passed including interrupted trips and
+  exactly one minute of participation in a completed handoff. This
+  establishes no distant coordination or general contract enforcement.
+
+
+### Rechecking the clock and attribution
+
+- Full CI on 171e096, world 159, finished with six failures, 1,655
+  passes and 95.71 percent coverage in 1,843.54 seconds. Offline and
+  no historical studies. The two signatures were already complete
+  by the old check. In 362df46, seed 42, Ari could read the opening at
+  20h, applied at 21h15 and filed five minutes later. Hugh had work
+  pending one second before the actual deadline. At 21h22 his sole
+  two-minute activity appointed or rejected Ari according to his
+  prior assessment. Neither outcome gave Ari a shift or wages through
+  the former observation time. Six attribution checks passed.
+- An isolated social control could jump over a real application
+  on day 431. 30547aa uses the scheduler’s list of pending boundaries.
+  Sixteen checks passed in 322.82 seconds, retaining both sides of
+  the original social history. In 2746eb0 a direct request to a distant
+  teacher was correctly unreachable. The revised comparison also
+  checks a standing order, a sleeping teacher and a present person’s
+  refusal. Twenty-two instruction checks passed.
+- In both districts histories with outside trade and an empty shop
+  purse, 2a457d8 still showed a third unpaid delivery where the former
+  test expected only two. In a4c5cd4 the first two claims of six and
+  four remain intact. A further four follows four hours fishing and
+  an actual return with the load. With town hiring open, Ewan earned
+  three separately, deferred his independent aim, then collected
+  fourteen before a new wage of five. With hiring closed he chose
+  private work despite an available paid shift. Two coins went toward
+  a meal and twelve arrived on the weekly boundary. Both histories
+  now check the specific performances behind the settlements. The
+  version with closed trade still checks an intervening private catch
+  followed by a player’s separately paid delivery. All eleven payroll
+  checks passed. No pay rule changed.

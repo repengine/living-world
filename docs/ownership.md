@@ -313,3 +313,14 @@ applies experience and verifies performance. [Ambitions](../src/living_world/sim
 compares possible aims and schedules review. [Correspondence](../src/living_world/simulation/correspondence.py)
 binds answers and deliveries to the envelope held in the personal
 [record](../src/living_world/domain/experience.py).
+
+
+### Requests away from the meeting place
+
+`domain.requests` separates the current appeal from each listener’s
+dated statements. `simulation.request_news` updates those accounts at
+a hearing and arranges a later review. `simulation.appointments`
+returns to the ordinary journey and activity owners at that review.
+`simulation.errands` binds purchases at the source. It defers checks
+that need the other person to contact. `simulation.clock.deadlines`
+lists scheduled boundaries including outstanding reviews.

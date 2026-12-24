@@ -842,3 +842,27 @@ new overture even if the words match an expected reply. To answer,
 use `reply to NAME, your words` at the sorting desk. An exchange
 of letters can satisfy a wish for contact. No claim about goodwill
 or the truth of the words follows from delivery.
+
+
+### Keeping a promise after leaving
+
+The live appeal determines what can be delivered. Each listener
+retains the terms actually heard and dated changes. The listener’s
+calendar, notebook, deliberation and standing reply use that copy.
+A donation elsewhere cannot update them. An in-person inquiry can
+reveal a smaller balance or close the matter without identifying
+someone else who helped. Someone who is asleep cannot give the update.
+
+The carrier can commit personal funds or draw water while away.
+Check those local terms on collection. Check consent, care duties,
+the original agreement and the remaining amount at the handoff.
+A changed need can leave the carrier with purchases and spent time.
+There is no advance permission for another request or an unsolicited
+transfer. An ordinary offer of water needs the same assent as food.
+
+Each volunteer can reconsider attending at the last agreed place,
+using personal directions, time, risks, current supplies and the
+evidence for the promise. The trip shares ordinary journey planning.
+On arrival an encounter, another person's availability and an actual
+transfer remain separate conditions. An unseen move supplies no
+forwarding address.

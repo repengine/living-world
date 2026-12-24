@@ -253,6 +253,9 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] `5B.5` Follow a mistaken accusation through contradictory testimony, lingering doubt and correction without rewriting history.
 - [x] `5D.4` Return after a changed livelihood or relationship. Demonstrate what the resident recalls, misremembers, corrects and independently chooses next.
 
+- [x] Follow a request through an unseen change of circumstances, a separate purchase and the next conversation. Check the terms that each participant remembers and can still act on.
+- [x] Reconsider a promise at the remembered meeting place. Separate a decision to stay, a missed opportunity and a completed return.
+
 - [ ] Review the separate choices to remember, verify and disclose against a bystander's view and an interrupted return.
 
 ### Insufficient evidence
