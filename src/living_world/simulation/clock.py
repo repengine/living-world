@@ -422,7 +422,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task,
         t.cause = exc.record(w, t)
         return
     if t.verb == "move":
-        directions.learn(w, n)
+        directions.depart(w, n)
     # A nested activity can be the answer to this very request. An older
     # agreement may also be a cause, but cannot own every later session.
     t.trigger = w.travel[n].cause if on_road else w.cause

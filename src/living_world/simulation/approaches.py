@@ -2,7 +2,7 @@
 
 from ..domain.deliberation import Alternative
 from ..domain.state import Invalid, Stop, Task, World
-from . import itineraries
+from . import geography, itineraries, journeys
 from .attendance import free_until
 from .proposals import Opportunity
 
@@ -32,3 +32,12 @@ def assess(
             option.excluded = "unreachable"
             option.score = None
     return Opportunity(action, option, grounds, tuple(stops), by)
+
+
+def action(w: World, actions: list[Task], value: int, reason: str, basis: list[int]) -> Opportunity:
+    task = actions[0]
+    option = Alternative(reason=reason, action=task.verb, score=value, basis=sorted(set(basis) - {0}))
+    if len(actions) == 1 and not geography.venue(w, task):
+        return Opportunity(task, option, "")
+    stops = [journeys.destination(w, a) for a in actions]
+    return assess(w, task, option, stops)

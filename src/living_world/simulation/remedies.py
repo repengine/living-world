@@ -1,9 +1,8 @@
 """Responses to a shortage, using only terms the person can see or remember."""
 
-from ..domain.deliberation import Alternative
 from ..domain.presence import can_address, capable_adult
 from ..domain.state import Invalid, Task, World
-from . import approaches, freight, journeys, politics, prices, surveys, water
+from . import approaches, freight, politics, prices, surveys, water
 from .proposals import Opportunity
 
 
@@ -14,15 +13,6 @@ def supplies(w: World, n: str, verb: str, kind: str) -> list[Task]:
     if not price:
         raise Invalid("I have not seen the price of the supplies.")
     return [Task(actor=n, verb="buy", item=item, limit=price), Task(actor=n, verb=verb, item=kind)]
-
-
-def _offer(w: World, actions: list[Task], value: int, reason: str, basis: list[int]) -> Opportunity:
-    task = actions[0]
-    option = Alternative(reason=reason, action=task.verb, score=value, basis=sorted(set(basis) - {0}))
-    if task.verb == "drink":
-        return Opportunity(task, option, "")
-    stops = [journeys.destination(w, a) for a in actions]
-    return approaches.assess(w, task, option, stops)
 
 
 def _water(w: World, n: str) -> dict[str, Opportunity]:
@@ -40,7 +30,9 @@ def _water(w: World, n: str) -> dict[str, Opportunity]:
     options = {}
     if dry and not water.priority(w, town) and n != w.civic.leaders[town]:
         claim = Task(actor=n, verb="petition", item="water", target=w.civic.leaders[town])
-        options["petition for water"] = _offer(w, [claim], 63 + min(20, 5 * p.thirst), reason, basis)
+        options["petition for water"] = approaches.action(
+            w, [claim], 63 + min(20, 5 * p.thirst), reason, basis
+        )
     diligence = 55 + p.traits.get("diligence", 50) // 4
     for move in water.water_options(w, n):
         verb, _, item = move.partition(" ")
@@ -50,7 +42,9 @@ def _water(w: World, n: str) -> dict[str, Opportunity]:
             score = diligence
         else:
             continue
-        options[move] = _offer(w, [Task(actor=n, verb=verb, item=item)], score, reason, basis)
+        options[move] = approaches.action(
+            w, [Task(actor=n, verb=verb, item=item)], score, reason, basis
+        )
     for kind, job in upkeep.items():
         board = prices.known(w, n)
         [item] = water.materials(job.method)
@@ -66,7 +60,7 @@ def _water(w: World, n: str) -> dict[str, Opportunity]:
         )
         detail = f"I saw that the {kind} needed work. The last price I saw for {item} was {price}."
         actions = supplies(w, n, job.method, kind)
-        options[label] = _offer(
+        options[label] = approaches.action(
             w, actions, diligence if job.method == "repair" else 58, detail, [*basis, board.source]
         )
     return options
@@ -90,7 +84,7 @@ def offers(w: World, n: str) -> dict[str, Opportunity]:
     def petition(item: str, score: int, target: str = chair) -> None:
         label = "propose delegate " + target if item == "delegate" else "petition for " + item
         task = Task(actor=n, verb="petition", item=item, target=target)
-        options[label] = _offer(w, [task], score, reason, basis)
+        options[label] = approaches.action(w, [task], score, reason, basis)
 
     if not empty and chair:
         if not politics.unfunded_relief(w, n) and not any(
@@ -104,7 +98,7 @@ def offers(w: World, n: str) -> dict[str, Opportunity]:
         and not freight.assess(w, n, "grain", observer=n).pending
     ):
         order = Task(actor=n, verb="order", item="grain", units=6)
-        options["order six grain"] = _offer(
+        options["order six grain"] = approaches.action(
             w, [order], 74 + p.traits.get("independence", 50) // 4, reason, basis
         )
     standing = c.service.get("grain " + town)

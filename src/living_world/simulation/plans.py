@@ -8,6 +8,7 @@ from ..domain.presence import at_service, can_address, capable_adult, free_liste
 from ..domain.recollection import situation
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import (
+    approaches,
     directions,
     discovery,
     freight,
@@ -73,6 +74,14 @@ def alternatives(
     p = w.people[n]
     needs = p.needs
     res = {"keep my present routine": 25}
+    visits: dict[str, Opportunity] = {}
+
+    def consider(label: str, value: int, task: Task, reason: str, *basis: int) -> None:
+        proposal = approaches.action(w, [task], value, reason, list(basis))
+        visits[label] = proposal
+        if proposal.assessment.score is not None:
+            res[label] = proposal.assessment.score
+
     craft = trade(p.work)
     goal = p.development.active("mastery")
     if (
@@ -98,15 +107,33 @@ def alternatives(
             and p.coins >= price + max(9, sum(p.known_debts.values()))
             and not p.development.active("savings")
         ):
-            res["buy a sample of " + material] = goal.priority - 5
+            board = prices.known(w, n)
+            if board and not prices.sold_out(w, n, material):
+                consider(
+                    "buy a sample of " + material,
+                    goal.priority - 5,
+                    Task(actor=n, verb="buy", item=material, limit=price),
+                    f"I could buy {material} to practise {goal.subject} at the last price of {price}.",
+                    board.source,
+                )
     for key, grant in w.civic.concessions.items():
         if grant.town != p.town or not p.skills.get(grant.skill, 0):
             continue
         holder = w.civic.custody[key]
         if holder == n and p.age >= 55 and not grant.authority:
-            res["invite a successor for " + key] = 60 + p.age // 3
+            consider(
+                "invite a successor for " + key,
+                60 + p.age // 3,
+                Task(actor=n, verb="nominate", item=key),
+                f"I hold the {grant.name} and could propose a successor.",
+            )
         elif holder != n and p.age >= 18 and ("crew" in p.goal or not holder):
-            res["seek command under " + key] = 55 + p.traits.get("ambition", 50) // 4
+            consider(
+                "seek command under " + key,
+                55 + p.traits.get("ambition", 50) // 4,
+                Task(actor=n, verb="nominate", item=key, target=n),
+                f"I have experience in {grant.skill}. I could seek responsibility for the {grant.name}.",
+            )
     if needs["security"] and p.known_debts and p.coins > 5:
         res["repay a creditor"] = p.traits.get("honesty", 50) + p.coins // 3
     if p.arrears >= 15 and mandates.member(w, n, "guard"):
@@ -146,7 +173,12 @@ def alternatives(
         if proposal.assessment.score is not None:
             res[label] = proposal.assessment.score
     if w.blocked.get("road", 0) > w.day and w.civic.leaders[p.town]:
-        res["petition for road repairs"] = p.traits.get("diligence", 40)
+        consider(
+            "petition for road repairs",
+            p.traits.get("diligence", 40),
+            Task(actor=n, verb="petition", item="road", target=w.civic.leaders[p.town]),
+            "The road is closed.",
+        )
     for key, survey in w.civic.surveys.items():
         if survey.settled or politics.successor(w, survey.prior) != n:
             continue
@@ -154,17 +186,34 @@ def alternatives(
             continue
         if key in p.readings:
             if not any(o.person == n for o in w.civic.hearings):
-                res["file a claim on " + key] = 70
+                consider(
+                    "file a claim on " + key,
+                    70,
+                    Task(actor=n, verb="petition", item=key, target=w.civic.leaders[p.town]),
+                    "I read the survey and can file my claim.",
+                )
         else:
-            res["inspect the survey of " + key] = 70
+            consider(
+                "inspect the survey of " + key,
+                70,
+                Task(actor=n, verb="inspect", item=key),
+                "I need to read the survey before making my claim.",
+            )
     if (
         p.age >= 55
         and any(k not in p.losses and can_address(w, n, k) for k in p.known_children)
         and not p.will
     ):
         res["arrange an inheritance"] = 40 + p.age // 2
+    if p.age >= 18 and p.coins >= 35 and needs["belonging"] > 50:
+        consider(
+            "support a common table",
+            p.traits.get("empathy", 50),
+            _donation(n),
+            "I can spare a few coins for a common table.",
+        )
     seen = discovery.applications(w, n)
-    offers = remedies_seen | instruction.possibilities(w, n) | discovery.visits(w, n)
+    offers = visits | remedies_seen | instruction.possibilities(w, n) | discovery.visits(w, n)
     if opportunities is not None:
         opportunities.update(offers)
     seen.update((choice, offer.assessment) for choice, offer in offers.items())
@@ -180,8 +229,6 @@ def alternatives(
                 and p.skills[skill] > p.skills.get(production.intention(p), 0) + 1
             ):
                 res["use my strongest trade"] = 40 + needs["autonomy"]
-    if p.age >= 18 and p.coins >= 35 and needs["belonging"] > 50:
-        res["support a common table"] = p.traits.get("empathy", 50)
     for option in list(res):
         if (record := evidence(w, n, option)) and p.considered.get(option) == record:
             del res[option]
@@ -208,6 +255,10 @@ def creditor(p: Person) -> str:
     debt = p.development.active("solvency")
     known = p.known_debts
     return debt.subject if debt and debt.subject in known else max(known, key=known.__getitem__)
+
+
+def _donation(n: str) -> Task:
+    return Task(actor=n, verb="donate", units=3)
 
 
 def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
@@ -237,21 +288,9 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
             decision=source,
             submit=submit,
         )
-    elif choice.startswith("buy a sample of "):
-        trial = p.development.active("mastery")
-        sample = choice.split()[-1]
-        if not trial or trial_material(w, n, trial.subject) != sample:
-            return "I no longer plan this experiment."
-        price = prices.estimate(w, n, sample)
-        if not price:
-            return "I have not seen the cost of the sample."
-        submit(w, Task(actor=n, verb="buy", item=sample, limit=price, decision=source))
     elif choice.startswith("try improving "):
         skill = choice.split()[-1]
         submit(w, Task(actor=n, verb="experiment", item=skill, decision=source))
-    elif choice.startswith(("invite a successor for ", "seek command under ")):
-        key = choice.removeprefix("invite a successor for ").removeprefix("seek command under ")
-        schedule("nominate", key, target=n if choice.startswith("seek") else "")
     elif choice == "repay a creditor":
         k = creditor(p)
         amount = min(p.known_debts[k], p.coins - 5)
@@ -263,17 +302,11 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         if not heirs:
             return "No child is close enough to hear my will."
         schedule("will", target=max(heirs, key=lambda k: p.reputation.get(k, 0)))
-    elif choice.startswith("inspect the survey of "):
-        schedule("inspect", choice.removeprefix("inspect the survey of "))
-    elif choice.startswith(("petition ", "file a claim on ")):
-        subject = (
-            choice.removeprefix("file a claim on ")
-            if choice.startswith("file a claim on ")
-            else choice.split()[2]
-        )
-        schedule("petition", subject, w.civic.leaders[p.town])
     elif choice == "support a common table":
-        schedule("donate", units=3)
+        request = _donation(n)
+        request.decision = source
+        request.travel_to = True
+        submit(w, request)
     elif choice.startswith("apply for "):
         schedule("apply", choice.removeprefix("apply for "))
     elif choice == "seek civilian work":

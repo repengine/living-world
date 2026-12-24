@@ -200,6 +200,12 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     return chart
 
 
+def depart(w: World, n: str) -> None:
+    """Take the latest visible terms along, including work already completed here."""
+    chart = learn(w, n)
+    surveys.inspect(w, n, chart.seen)
+
+
 def observe(w: World, n: str, source: int) -> int:
     """Everyone present can see the same supplies, regardless of the purpose of the trip."""
     learn(w, n)

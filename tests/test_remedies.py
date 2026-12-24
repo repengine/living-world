@@ -164,3 +164,40 @@ def test_a_person_plans_a_purchase_and_return_from_two_dated_observations(
         result = w.current_event(job.source)
         assert result and result.resolution and result.resolution.decision == choice.number
     w.check()
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_a_nomination_has_the_same_location_costs_as_a_request_for_assistance(closed: bool) -> None:
+    w = opening(layout="districts")
+    n = "Ruan"
+    p = w.people[n]
+    w.at = 4 * H
+    p.site = "Square"
+    original = w.civic.custody["lease"]
+    if closed:
+        w.ways[TOWN]["Hall"].closed_until = DAY
+    plans.review(w, n, decisions.disabled, submit=clock.begin)
+    assert p.focus
+    choice = w.current_event(p.focus.source)
+    assert choice and choice.comparison
+    label = "seek command under lease"
+    method = choice.comparison.options[label]
+    assert method.action == "nominate"
+    if closed:
+        assert method.excluded == "unreachable" and method.score is None
+        assert not w.civic.hearings and n not in w.tasks
+    else:
+        assert choice.choice == label and "walk" in method.reason
+        assert w.tasks[n].item == "Hall" and not w.civic.hearings
+        clock.advance(w, w.tasks[n].due)
+        assert w.tasks[n].verb == "nominate" and w.tasks[n].decision == choice.number
+        due = w.tasks[n].due
+        clock.advance(w, due - 1)
+        assert not w.civic.hearings
+        clock.advance(w, due)
+        [hearing] = w.civic.hearings
+        assert hearing.person == n and hearing.subject == "lease" and p.site == "Hall"
+        event = w.current_event(hearing.source)
+        assert event and event.resolution and event.resolution.elapsed == 300
+    assert w.civic.custody["lease"] == original
+    w.check()
