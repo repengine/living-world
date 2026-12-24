@@ -15,6 +15,13 @@ from .proposals import Arrival, Submit
 
 def destination(w: World, t: Task) -> Stop:
     """Estimate the visit before seeing local terms. No distant reservations."""
+    if t.verb in {"shelter", "relocate", "send", "return"}:
+        from .residence import proposal
+
+        move = proposal(w, t)
+        if move.kind != "request":
+            raise Invalid("Complete preparations with the traveling party before setting out.")
+        t = t.model_copy(update={"move": move})
     key = geography.venue(w, t)
     if not key:
         raise Invalid("There is no known destination for that activity.")
@@ -25,6 +32,10 @@ def destination(w: World, t: Task) -> Stop:
     elif t.verb in {
         "leave",
         "migrate",
+        "shelter",
+        "relocate",
+        "send",
+        "return",
         "redeem",
         "swap",
         "teach",

@@ -31,15 +31,7 @@ def hosts(w: World, n: str) -> list[str]:
         # The sender knows who is in their own care.
         return k not in p.known_children or w.people[k].guardian != n
 
-    return sorted(
-        filter(eligible, book),
-        key=lambda k: (
-            postage.address(w, n, k) == p.town,
-            k not in p.contacts and k not in p.bonds,
-            -p.reputation.get(k, 0),
-            k,
-        ),
-    )
+    return sorted(filter(eligible, book))
 
 
 def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
@@ -48,8 +40,8 @@ def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
     local = near(w, requester, k)
     if not local and (not h.return_town or w.people[k].town != h.town):
         raise Invalid("The requester is no longer here to hear your response.")
-    capacity = housing.room(w, h, [n, *h.companions])
-    allowed = grant and capacity and housing.adult(w, k)
+    capacity = housing.adult(w, k) and housing.room(w, h, [n, *h.companions])
+    allowed = grant and capacity
     if allowed:
         h.site = w.economy.homes[h.home].site
     h.consent = w.emit(
@@ -70,7 +62,7 @@ def decide(w: World, n: str, h: Lodging, grant: bool) -> None:
     h.obstacle = (
         "declined" if capacity and not allowed else "" if allowed else "could not offer a place"
     )
-    h.due = 0 if local else w.day + 1
+    h.due = 0 if local else postage.round_day(w, h.town, h.return_town)
     if local and h.declined:
         housing.close(w, n, h)
 
@@ -136,23 +128,26 @@ def request(w: World, asker: str, n: str, k: str) -> Move:
 def ask(w: World, asker: str, move: Move, source: int) -> None:
     n, k = move.guest, move.host
     guardian = asker if asker != n else ""
-    remote = not move.home
+    remote = move.posted
     p = w.people[asker]
+    due = 0
+    if remote:
+        postage.pay(w, asker, answer=True)
+        due = postage.round_day(w, p.town, move.town)
     src = w.emit(
         asker,
         "lodging request",
         f"{asker} asks {k} about shelter for {n}."
+        + (f" Sent to {move.town} with return postage." if remote else "")
         + (" The lodging notice lists the host." if k in p.host_directory else ""),
         audience=[asker] if remote else [asker, k],
+        changes={"hours": -1, "coins": -postage.fee(answer=True)} if remote else {"hours": -1},
+        until=due * DAY,
         causes=[source, p.about_move, p.formation, w.economy.injury.get(asker, 0)],
         urgent=True,
     )
     p.labor -= 1
-    children = (
-        []
-        if guardian
-        else [r.name for r in w.people.values() if r.alive and r.guardian == n and near(w, n, r.name)]
-    )
+    children = [] if guardian else [r.name for r in w.people.values() if r.alive and r.guardian == n]
     h = Lodging(
         host=k,
         home=move.home,
@@ -164,7 +159,7 @@ def ask(w: World, asker: str, move: Move, source: int) -> None:
         continuing=move.continuing,
         companions=children,
         expires=w.day + 7,
-        due=w.day + 1 if remote else 0,
+        due=due,
     )
     w.society.lodging[n] = h
     if not remote and k != w.player:
@@ -206,6 +201,7 @@ def deliver(w: World) -> None:
                 actor,
                 "lodging reply",
                 f"Word arrived that {k} {reply} for {n}.",
+                channel="letter",
                 causes=[h.consent],
                 urgent=True,
             )
@@ -216,11 +212,27 @@ def deliver(w: World) -> None:
                 k,
                 "lodging request",
                 f"A letter from {actor} requests a bed for {n}.",
+                channel="letter",
                 causes=[h.source],
                 urgent=True,
             )
             if k != w.player:
                 decide(w, n, h, housing.accepts(w, k, actor))
+
+
+def address_book(w: World, n: str) -> list[str]:
+    p = w.people[n]
+    if n in w.society.lodging or not p.alive or p.away or n in w.travel:
+        return []
+    known = [k for k in hosts(w, n) if not near(w, n, k)]
+    if not known:
+        return []
+    return [
+        "Addresses for lodging · "
+        + ", ".join(f"{k} in {postage.address(w, n, k)}" for k in known)
+        + ". "
+        + f"Use ‘travel for shelter {known[0]}’ to visit the post. Allow an hour and {postage.fee(answer=True)} coins for the request and reply. A place depends on the host."
+    ]
 
 
 def notes(w: World, n: str) -> list[str]:

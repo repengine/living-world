@@ -37,6 +37,16 @@ def test_an_invited_household_walks_to_the_pass_and_on_to_the_door(tmp_path: Pat
         state.check()
         return state
 
+    writing = advance(DAY + 12 * 60)
+    sender = writing.tasks["Iona"]
+    assert sender.verb == "shelter" and sender.holds == {"Iona": {"coins": 2}}
+    assert sender.due == DAY + 72 * 60
+    assert writing.people["Iona"].site == "Inn" and not sender.participants
+    assert "Iona" not in writing.society.lodging
+    posted = advance(sender.due)
+    assert posted.people["Iona"].coins == w.people["Iona"].coins - 2
+    assert set(posted.society.lodging["Iona"].companions) == FAMILY - {"Iona"}
+    assert posted.tasks["Iona"].item == "Harbor"
     ready = advance(3 * DAY)
     n = "Iona"
     h = ready.society.lodging[n]
@@ -99,18 +109,12 @@ def test_an_invited_household_walks_to_the_pass_and_on_to_the_door(tmp_path: Pat
 
 
 def approach() -> World:
-    """A smaller starting history for perturbations to the accepted move."""
-    w = opening(42, layout="districts")
-    p = w.people["Iona"]
-    p.thirst = 2
-    p.contacts["May"] = 0
-    p.addresses["May"] = "Alderwick"
+    """Include the earlier visit to the post and both complete day boundaries."""
+    w = moving_household()
+    w.at = 0
     kin.daily(w, submit=clock.begin)
-    clock.advance(w, 2 * H)
-    for day in (1, 2):
-        w.at = day * DAY
-        kin.daily(w, submit=clock.begin)
     clock.advance(w, 2 * DAY + H + 60)
+    assert any(e.kind == "lodging request" and e.actor == "Iona" and e.site == "Inn" for e in w.events)
     assert w.tasks["Kit"].walking and w.tasks["Iona"].item == "Market"
     w.check()
     return w
@@ -121,6 +125,7 @@ def test_a_lost_party_member_or_grant_stops_the_whole_approach(lost: str) -> Non
     w = approach()
     n = "Iona"
     end = w.tasks[n].due
+    journey = w.journeys[n].source
     if lost == "infirm":
         w.people["Effie"].health = 15
     if lost == "refusal":
@@ -142,7 +147,11 @@ def test_a_lost_party_member_or_grant_stops_the_whole_approach(lost: str) -> Non
     assert all(w.people[k].home == "Lark cottage" and not w.people[k].seeking_home for k in FAMILY)
     assert len({w.people[k].site for k in FAMILY}) == 1
     assert len({w.people[k].on_foot for k in FAMILY}) == 1
-    result = next(e.journey_result for e in w.events if e.actor == n and e.journey_result)
+    [result] = [
+        e.journey_result
+        for e in w.events
+        if e.actor == n and e.journey_result and e.journey_result.journey == journey
+    ]
     assert result.status == ("interrupted" if lost == "stopped" else "blocked")
     w.check()
 
@@ -216,6 +225,9 @@ def test_a_muster_also_requires_a_real_approach_and_current_authority() -> None:
 
 def test_an_unrelated_action_cannot_use_another_partys_authority() -> None:
     w = approach()
+    if "Alys" in w.tasks:
+        activities.stop(w, "Alys")
+    assert "Alys" not in w.tasks and "Alys" not in w.travel
     with pytest.raises(Invalid, match="agreed"):
         clock.begin(
             w, Task(actor="Alys", verb="travel", item="Alderwick", agreement=w.journeys["Iona"].source)

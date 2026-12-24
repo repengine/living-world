@@ -5,7 +5,7 @@ from ..domain.presence import together as near
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Lodging
 from ..mechanics import draw
-from . import accommodation, housing, lodging, postage, preparations
+from . import accommodation, housing, preparations, relocation
 from .biography import milestone
 from .proposals import Submit
 
@@ -32,40 +32,7 @@ def seek(w: World, n: str, *, submit: Submit) -> None:
                     n, "journey delayed", f"{n} could not set out. {exc}", causes=[h.consent]
                 )
         return
-    candidates = lodging.hosts(w, n)
-    closed_until = w.blocked.get("road", 0)
-    if closed_until > w.day and any(postage.address(w, n, k) != p.town for k in candidates):
-        if p.route_notice != closed_until:
-            p.about_move = w.emit(
-                n,
-                "route unavailable",
-                f"{n} cannot send a lodging request across the closed pass.",
-                causes=[p.about_move, p.last_appeal],
-            )
-            p.route_notice = closed_until
-        candidates = [k for k in candidates if postage.address(w, n, k) == p.town]
-    else:
-        p.route_notice = 0
-    for k in candidates:
-        if p.lodging_retry.get(k, 0) > w.day:
-            continue
-        try:
-            submit(w, Task(actor=n, verb="shelter", target=k, cause=p.lodging_evidence.get(k, 0)))
-            return
-        except Invalid as exc:
-            p.lodging_retry[k] = w.day + 2
-            p.lodging_evidence[k] = w.emit(
-                n, "contact unavailable", f"{n} could not reach {k}. {exc}", causes=[p.about_move]
-            )
-    p.about_move = w.emit(
-        n,
-        "no lodging",
-        f"{n} has no reachable invitation at present.",
-        causes=[p.last_appeal, p.formation, p.about_move, w.economy.injury.get(n, 0)],
-    )
-    p.next_move = min(
-        [w.day + 14, *[x for x in [closed_until, *p.lodging_retry.values()] if x > w.day]]
-    )
+    relocation.inquire(w, n, submit=submit)
 
 
 def reunite(w: World, guest: str, *, submit: Submit) -> None:

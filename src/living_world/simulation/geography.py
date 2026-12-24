@@ -64,6 +64,8 @@ def venue(w: World, t: Task) -> str:
         return "crossing"
     if verb == "leave" or verb in CONSIGNMENTS:
         return "landing"
+    if t.move and t.move.kind == "request":
+        return "post" if t.move.posted else "person:" + t.move.host
     if verb in {"write", "intercept"}:
         return "post"
     if verb == "reserve":

@@ -3,7 +3,7 @@
 from ..domain.state import DAY, YEAR, H, Invalid, Task, World
 from ..domain.ties import Lodging
 from ..domain.ways import Move, Party
-from . import accommodation, housing, lodging, parties, passage
+from . import accommodation, housing, lodging, parties, passage, postage
 from .biography import milestone
 
 
@@ -129,7 +129,7 @@ def _return(w: World, n: str) -> Move:
     return lodging.request(w, n, n, p.former_host)
 
 
-def _terms(w: World, t: Task) -> Move:
+def proposal(w: World, t: Task) -> Move:
     n, verb = t.actor, t.verb
     p = w.people[n]
     if verb in {"leave", "migrate"}:
@@ -172,13 +172,15 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
     """Bind the visit, its authority and every traveler before spending the time."""
     n = t.actor
     p = w.people[n]
-    move = _terms(w, t)
+    move = proposal(w, t)
     members = move.party.members if move.party else [n]
     if move.kind == "ward":
         members.append(move.guest)
     consent = move.party.source if move.party else p.formation if move.kind == "arrival" else 0
     supplies: dict[str, dict[str, int]] = {}
-    if move.kind == "outside":
+    if move.posted:
+        supplies = postage.terms(w, n, move.town, answer=True)
+    elif move.kind == "outside":
         supplies[n] = {"food": 1}
     elif move.kind == "rental":
         supplies[n] = {"coins": 4}
@@ -189,6 +191,8 @@ def preparation(w: World, t: Task, *, starting: bool = False) -> int:
             raise Invalid("Each traveler needs a meal and a portable load.")
         supplies = {k: {"food": 1} for k in members}
     if starting:
+        if t.move and t.move != move:
+            raise Invalid("The intended request has changed.")
         if t.agreement and t.agreement != consent:
             raise Invalid("The original travel arrangement has changed.")
         t.effort = int(not p.away)

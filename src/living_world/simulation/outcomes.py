@@ -107,6 +107,11 @@ def conclude(
     )
     if j.party:
         housing.release(w, j.party, failure=w.serial if not cancelled else 0)
+    elif not cancelled:
+        for stop in j.intended():
+            if stop.task and (move := stop.task.move) and move.kind == "request":
+                housing.contact_failed(w, n, move.host, w.serial)
+                break
 
 
 def abandon(w: World, t: Task, why: str) -> None:

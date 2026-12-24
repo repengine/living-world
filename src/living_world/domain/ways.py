@@ -48,6 +48,10 @@ class Party(Record):
 class Move(Record):
     """Permission or request bound before a change of residence."""
 
+    @property
+    def posted(self) -> bool:
+        return self.kind == "request" and not self.home
+
     kind: Literal["request", "invited", "return", "rental", "title", "outside", "arrival", "ward"]
     guest: str
     home: str

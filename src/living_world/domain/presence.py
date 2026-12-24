@@ -106,3 +106,8 @@ def can_work(w: World, n: str) -> bool:
         and n not in w.travel
         and n not in w.civic.imprisoned
     )
+
+
+def crossing_time(w: World, town: str) -> int:
+    """Time on foot from one settlement to the next, including a courier."""
+    return (6 + 2 * int(w.weather[town] in {"rain", "storm", "frost"})) * H

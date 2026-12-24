@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 
 from ..domain import Invalid, development
-from ..domain.accounts import transfer
 from ..domain.knowledge import Evidence, History, learn, remember
 from ..domain.presence import asleep, at_service, can_work, walking
 from ..domain.state import DAY, H, Task, World, timestamp
@@ -62,22 +61,20 @@ def desk(w: World, t: Task, *, starting: bool = False) -> None:
     """Posting commits the address on the envelope, never the recipient's hidden location."""
     n, k = t.actor, t.target
     p = w.people[n]
-    if not at_service(w, n, "post") or not can_work(w, n):
-        raise Invalid("The sorting desk is out of reach.")
     if starting:
         t.effort = 1
     if t.verb == "intercept":
+        postage.check_desk(w, n)
         if starting:
             t.locks = ["sorting desk:" + p.town]
         return
     if starting:
         t.proof = postage.address(w, n, k)
-        t.holds = {n: {"coins": 1}}
-    destination = t.proof
-    if not destination or p.coins < 1 or not t.item.strip() or len(t.item) > 500:
+    demand = postage.terms(w, n, t.proof)
+    if starting:
+        t.holds = demand
+    if t.holds != demand or not t.item.strip() or len(t.item) > 500:
         raise Invalid("A written message takes a free hour and one coin.")
-    if destination != p.town and w.blocked.get("road", 0) > w.day:
-        raise Invalid("Post across the pass is suspended.")
     if t.agreement and p.awaiting.get(k) != t.agreement:
         raise Invalid("This message has already had a reply.")
 
@@ -86,7 +83,7 @@ def post(w: World, t: Task) -> None:
     n, k = t.actor, t.target
     p = w.people[n]
     destination = t.proof
-    transfer(w, n, p.town + " market", "coins", 1)
+    postage.pay(w, n)
     p.labor -= 1
     due = w.at + (6 * H if destination == p.town else DAY)
     text = f"To {k} in {destination} · “{t.item}”"
@@ -96,7 +93,7 @@ def post(w: World, t: Task) -> None:
         text,
         until=due,
         causes=[t.agreement],
-        changes={"coins": -1, "hours": -1},
+        changes={"coins": -postage.fee(), "hours": -1},
         channel="letter",
     )
     _file(w, n, k, event, "letter sent", text)

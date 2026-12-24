@@ -55,6 +55,16 @@ def accepts(w: World, k: str, n: str, *, continuing: bool = False) -> bool:
     )
 
 
+def contact_failed(w: World, n: str, k: str, evidence: int) -> None:
+    """The obstacle belongs to this approach. No one has refused."""
+    p = w.people[n]
+    p.about_move = evidence
+    p.lodging_evidence[k] = evidence
+    p.next_move = w.day + 1
+    if p.focus:
+        p.focus.next_review = w.day
+
+
 def close(w: World, n: str, h: Lodging, *, failure: int = 0) -> None:
     w.society.lodging.pop(n, None)
     p = w.people[h.guardian or n]

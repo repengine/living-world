@@ -1,8 +1,8 @@
 """Portable loads and physical access to an inter-settlement crossing."""
 
-from ..domain.presence import at_service
+from ..domain.presence import at_service, crossing_time
 from ..domain.resources import PACK
-from ..domain.state import Crossing, H, Invalid, Task, World
+from ..domain.state import Crossing, Invalid, Task, World
 from . import needs, outcomes
 
 
@@ -26,7 +26,7 @@ def require_pack(w: World, n: str) -> None:
 
 
 def duration(w: World, n: str) -> int:
-    return (6 + 2 * int(w.weather[w.people[n].town] in {"rain", "storm", "frost"})) * H
+    return crossing_time(w, w.people[n].town)
 
 
 def check(w: World, n: str, town: str, *, departure: bool = True) -> None:

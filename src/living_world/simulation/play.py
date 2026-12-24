@@ -406,6 +406,7 @@ def notebook(w: World) -> dict[str, list[str]]:
         "My household": [
             p.home,
             *([f"Earlier home · {p.former_home} in {p.former_town}"] if p.former_home else []),
+            *lodging.address_book(w, n),
             *lodging.notes(w, n),
             *(f"Parent · {k}" for k in p.parents),
             *(f"Child · {k}" for k in p.known_children),
