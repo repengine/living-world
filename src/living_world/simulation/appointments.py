@@ -118,7 +118,7 @@ def approach(w: World, q: Revisit, *, submit: Submit) -> None:
             w,
             n,
             f"join the {q.topic} queue on time",
-            [Stop(destination=meeting.destination, effort=1)],
+            [Stop(destination=meeting.destination, effort=1, seeks=q.topic)],
             due=meeting.by,
             decision=q.source,
             household=True,

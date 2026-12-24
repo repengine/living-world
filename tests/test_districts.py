@@ -9,7 +9,7 @@ from living_world.domain import Invalid
 from living_world.domain.state import Command, H, Stop, World
 from living_world.settings import layout
 from living_world.settings.coast import opening
-from living_world.simulation import clock, directions, exchange, journeys, play
+from living_world.simulation import clock, directions, exchange, itineraries, play
 
 
 def districts() -> World:
@@ -108,11 +108,11 @@ def test_short_walk_cannot_spend_the_last_hour_twice() -> None:
     directions.learn(w, n)
     stop = Stop(destination="water", seconds=H, effort=1)
     p.on_foot = 49 * 60 - 1
-    quote = journeys.estimate(w, n, [stop, journeys.home(w, n)])
+    quote = itineraries.estimate(w, n, [stop, itineraries.home(w, n)])
     assert quote.walking == 11 * 60 and quote.duration == H + 11 * 60 and quote.effort == 1
     p.on_foot += 1
     with pytest.raises(directions.Inaccessible, match="strength"):
-        journeys.estimate(w, n, [stop])
+        itineraries.estimate(w, n, [stop])
     assert p.labor == 1 and not w.tasks
 
 

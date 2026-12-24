@@ -38,3 +38,12 @@ def need_to_travel(w: World, n: str, topic: Need) -> int:
     if home and e.homes[home].pooled:
         short -= e.stock[home + " pantry"].get("food", 0)
     return provision_value(w, n, short)
+
+
+def home_value(w: World, n: str) -> int:
+    p = w.people[n]
+    return (
+        12
+        + int(w.weather[p.town] in {"rain", "frost", "storm"}) * 15
+        + int(p.age < 18 or bool(p.known_children)) * 10
+    )

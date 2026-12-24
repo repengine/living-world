@@ -207,7 +207,12 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
     assert supported.economy.delivered_by[n] == "Vera" and supported.people["Vera"].labor == 7
     assert supported.economy.land[T].resources["water"].stock == 0
     act(w, "Vera", "carry", "water", n)
-    assert not water.available(w, T)
+    assert not water.available(w, T) and w.economy.jar[n] == 1
+    water.distribute(w, T, [n], {}, submit=clock.begin)
+    assert w.tasks[n].verb == "attend" and any(q.person == n for q in w.revisit)
+    clock.advance(w, w.tasks[n].due)
+    assert w.tasks[n].verb == "drink" and not w.economy.drink_credit.get(n)
+    clock.advance(w, w.at + 60)
     provision.nourish(w, n)
     assert not p.thirst and w.economy.jar[n] == 0
     w.check()

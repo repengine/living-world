@@ -7,7 +7,7 @@ from ..domain.accounts import available
 from ..domain.participation import Delivery
 from ..domain.presence import at_home, at_service, together
 from ..domain.state import DAY, CarePlan, H, Task, World
-from . import appeals, errands, journeys, kin, meals, migration, needs, production
+from . import agenda, appeals, errands, itineraries, journeys, kin, meals, migration, needs, production
 from .access import responsible
 from .decisions import Ask, Question, decide
 from .proposals import Submit
@@ -34,6 +34,7 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
         "swap": available(w, n, "grain"),
         "buy": margin,
     }
+    calendar = agenda.Agenda(w, n)
     opportunities: dict[str, Errand] = {}
     for verb, qty in means.items():
         if qty <= 0:
@@ -54,11 +55,13 @@ def errands_for(w: World, c: CarePlan, concern: int) -> dict[str, Errand]:
         )
         try:
             steps = errands.stops(w, task)
-            plan = journeys.prospect(w, n, steps, due=(w.day + 1) * DAY)
+            plan = itineraries.prospect(w, n, steps, due=(w.day + 1) * DAY)
         except Invalid:
             continue
         value = 40 + concern + task.units * 5 - (5 if verb == "buy" else 0)
-        opportunities[f"{verb} at the stalls"] = Errand(task, value, plan.cost)
+        opportunities[f"{verb} at the stalls"] = Errand(
+            task, value - calendar.displaced(plan).value, plan.cost
+        )
     return opportunities
 
 

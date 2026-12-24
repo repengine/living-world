@@ -230,12 +230,13 @@ def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, ho
     n = "Jon"
     p = w.people[n]
     p.clothing.condition = 10 if clothed else 1
-    w.at = DAY - H - 1
+    w.at = DAY - H - 60
     complete_activity(w, n, "carry", "water", units=2)
-    assert w.economy.jar[n] == 2 and w.at == DAY - 1
+    assert w.economy.jar[n] == 2 and w.at == DAY - 60
     play.enter(w, n, "")
     w.provisions = True
-    clock.advance(w, DAY)
+    complete_activity(w, n, "drink")
+    assert w.at == DAY and w.economy.jar[n] == 1
     assert bool(p.clothing.condition) == clothed and p.labor == 8
     if not clothed:
         assert p.clothing.warning
@@ -253,6 +254,8 @@ def test_frost_exposure_depends_on_garment_and_home(dry: bool, clothed: bool, ho
         assert cold.changes["hours"] == -hours
         if not clothed:
             assert p.clothing.warning in cold.causes
+    assert w.tasks[n].verb == "drink" and w.tasks[n].due == w.at + 60
+    clock.advance(w, w.at + 60)
     provision.nourish(w, n)
     exposure = w.economy.exposures[n]
     assert exposure.sheltered == dry and exposure.cold_hours == hours and not exposure.harm

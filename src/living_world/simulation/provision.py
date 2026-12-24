@@ -339,8 +339,6 @@ def settle_meals(w: World, town: str, names: list[str]) -> None:
                 consume(w, n, "food", eat_now)
                 consumed += eat_now
         drank = e.drink_credit.pop(n, 0)
-        if book.willing and not drank and water.from_store(w, n):
-            drank = 1
         if not drank and n not in w.travel and not water.available(w, town):
             e.water_limits[n] = "empty source"
         settle(w, n, consumed, max(0, base - consumed), book)

@@ -10,14 +10,17 @@ from ..domain.presence import at_service, tool_here
 from ..domain.resources import Batch, Field
 from ..domain.state import H, Stop, Task, World
 from . import (
+    agenda,
     ambitions,
     cargo,
     carriage,
     geography,
+    itineraries,
     mandates,
     production,
     provision,
     sources,
+    timing,
     visits,
     water,
 )
@@ -318,6 +321,8 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
     r = p.routine
     from . import journeys
 
+    calendar = agenda.Agenda(w, n)
+    r.conflicts = {}
     offered = alternatives(w, n, board, view)
     evidence: set[int] = set()
     scores: dict[str, tuple[int, str]] = {}
@@ -336,23 +341,34 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook, *, s
             unavailable.append(option)
             continue
         steps: list[Stop] = []
-        if geography.at_workplace(w, b):
+        here = geography.at_workplace(w, b)
+        if here:
             needed = b.raw.get("water", 0)
             if needed and (
                 needed > view.water or skill not in {"bake", "hearth"} and needed > view.spring
             ):
                 unavailable.append(option)
                 continue
-        else:
-            try:
+        try:
+            if here:
+                proposed = [timing.labor("site:" + p.site, b.hours), itineraries.home(w, n)]
+            else:
                 steps = carriage.route(w, b, routine=True)
-                steps.append(journeys.home(w, n))
-                trip = journeys.estimate(w, n, steps, due=(w.day + 1) * DAY)
-                value -= trip.cost
-                explanation += f" with {trip.walking // 60} minutes of walking"
-            except Invalid:
-                unavailable.append(option)
-                continue
+                steps.append(itineraries.home(w, n))
+                proposed = steps
+            trip = itineraries.estimate(w, n, proposed, due=calendar.due)
+        except Invalid:
+            unavailable.append(option)
+            continue
+        evidence.update(trip.sources)
+        if trip.walking:
+            value -= trip.cost
+            explanation += f" with {trip.walking // 60} minutes of walking"
+        loss = calendar.displaced(trip)
+        if loss.forgone:
+            r.conflicts[option] = list(loss.forgone)
+            explanation += " at the risk of missing " + " and ".join(loss.forgone)
+            value -= loss.value
         choices[option] = (b, steps)
         scores[option] = (value, explanation)
     ranked = sorted(scores, key=lambda k: -scores[k][0])

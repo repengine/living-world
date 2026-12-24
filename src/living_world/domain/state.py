@@ -145,6 +145,7 @@ class Routine(Record):
     blocked: str = ""
     deliberated: str = ""
     chosen_by: str = ""
+    conflicts: dict[str, list[str]] = {}
     unavailable: list[str] = []
     search: int = 0
     reported: int = 0
@@ -472,6 +473,7 @@ class Stop(Record):
 
     destination: str
     review: Literal["", "work", "provisions"] = ""
+    seeks: Need | None = None
     task: Task | None = None
     seconds: int = Field(default=0, ge=0)
     effort: int = Field(default=0, ge=0)
@@ -584,7 +586,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 58
+    version: int = 59
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

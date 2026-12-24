@@ -67,7 +67,9 @@ def stored(w: World, n: str) -> str:
 def reserve_drink(w: World, t: Task, *, starting: bool = False) -> None:
     source = stored(w, t.actor)
     if (
-        t.units != 1
+        t.routine
+        and not w.manages_needs(t.actor)
+        or t.units != 1
         or t.item not in ("", "water")
         or w.economy.drink_credit.get(t.actor)
         or not source

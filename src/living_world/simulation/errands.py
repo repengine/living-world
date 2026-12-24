@@ -2,7 +2,7 @@
 
 from ..domain.accounts import room
 from ..domain.presence import together
-from ..domain.state import H, Invalid, Journey, Stop, Task, World
+from ..domain.state import Invalid, Journey, Stop, Task, World
 from . import attendance, directions, passage, timing
 
 
@@ -51,9 +51,8 @@ def stops(w: World, t: Task) -> list[Stop]:
         decision=t.decision,
         routine=t.routine,
     )
-    seconds = timing.MINUTES["buy"] * 60 if t.verb == "buy" else H
     return [
-        Stop(destination=destination, task=first, seconds=seconds, effort=1),
+        timing.labor(destination, 1, first),
         attendance.handoff(w.people[n].site, last),
     ]
 

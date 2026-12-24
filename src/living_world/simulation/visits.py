@@ -2,7 +2,7 @@
 
 from ..domain.presence import at_service
 from ..domain.state import DAY, H, Invalid, Need, Revisit, Stop, Task, World
-from . import attendance, journeys, needs, production
+from . import attendance, itineraries, journeys, needs, production, timing
 from .carriage import RETURN, work_stops
 from .decisions import Ask
 from .proposals import Submit
@@ -36,6 +36,7 @@ def employment(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         r.blocked = why
         if why == "chose to stay":
             r.day = w.day
+            r.conflicts = {}
             r.choice = "rest"
             r.reason = "keep the time the trip would take"
             r.source = w.serial
@@ -55,7 +56,7 @@ def supplies(w: World, n: str, need: int, *, submit: Submit) -> bool:
         w,
         n,
         "look for provisions",
-        [Stop(destination="market", review="provisions", seconds=H, effort=1)],
+        [timing.labor("market", 1).model_copy(update={"review": "provisions", "seeks": "food"})],
         value=value,
         due=(w.day + 1) * DAY,
         household=True,
@@ -124,7 +125,7 @@ def return_load(w: World, n: str, *, submit: Submit) -> None:
     load = w.economy.loads[n]
     steps = [
         Stop(destination="market", task=Task(actor=n, verb=RETURN), seconds=attendance.HANDOFF),
-        journeys.home(w, n),
+        itineraries.home(w, n),
     ]
     p = w.people[n]
     journeys.consider(

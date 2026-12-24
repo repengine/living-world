@@ -12,8 +12,8 @@ from typing import Literal
 from ..domain.accounts import close_store, free_jar, increase, inventory, open_store, room, transfer
 from ..domain.presence import at_service
 from ..domain.resources import Batch, Load
-from ..domain.state import H, Invalid, Stop, Task, World
-from . import attendance, directions, geography, payroll, production, shifts
+from ..domain.state import Invalid, Stop, Task, World
+from . import attendance, directions, geography, payroll, production, shifts, timing
 from .cargo import cart, volume
 from .passage import PACK
 
@@ -191,33 +191,24 @@ def route(w: World, b: Batch, *, routine: bool, decision: int = 0) -> list[Stop]
                 seconds=attendance.HANDOFF,
             )
         )
-    if remote_water and (qty := water - free_jar(w, n)) > 0:
+    spare = free_jar(w, n)
+    if routine and spare and not w.economy.drink_credit.get(n):
+        # A shift must not quietly spend the worker's intended drink.
+        spare -= 1
+    if remote_water and (qty := water - spare) > 0:
         if room(w, n) < qty:
             raise Invalid("Not enough space in the water jar.")
-        steps.append(
-            Stop(
-                destination="water",
-                task=Task(actor=n, verb="carry", item="water", units=qty),
-                seconds=H,
-                effort=1,
-            )
-        )
-    steps.append(
-        Stop(
-            destination=ref,
-            task=Task(
-                actor=n,
-                verb="work",
-                work_for=basis,
-                item=b.skill,
-                target=b.plot,
-                routine=routine,
-                decision=decision,
-            ),
-            seconds=b.hours * H,
-            effort=b.hours,
-        )
+        steps.append(timing.labor("water", 1, Task(actor=n, verb="carry", item="water", units=qty)))
+    job = Task(
+        actor=n,
+        verb="work",
+        work_for=basis,
+        item=b.skill,
+        target=b.plot,
+        routine=routine,
+        decision=decision,
     )
+    steps.append(timing.labor(ref, b.hours, job))
     if public:
         steps.append(
             Stop(destination="market", task=Task(actor=n, verb=RETURN), seconds=attendance.HANDOFF)
@@ -235,9 +226,7 @@ def work_stops(w: World, t: Task) -> list[Stop]:
     if not b:
         raise Invalid("The shift is unavailable.")
     if geography.at_workplace(w, b):
-        return [
-            Stop(destination="site:" + w.people[n].site, task=job, seconds=b.hours * H, effort=b.hours)
-        ]
+        return [timing.labor("site:" + w.people[n].site, b.hours, job)]
     return route(w, b, routine=t.routine, decision=t.decision)
 
 

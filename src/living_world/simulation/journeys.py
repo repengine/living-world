@@ -2,103 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from ..domain.presence import enough_effort
-from ..domain.state import H, Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
+from ..domain.state import Inquiry, Invalid, Journey, JourneyIntent, Stop, Task, World
 from ..domain.ways import Party
-from . import attendance, directions, errands, geography, housing, parties, passage, timing
+from . import agenda, attendance, directions, errands, geography, housing, parties, passage, timing
 from .decisions import Ask, disabled
+from .itineraries import estimate, home
+from .needs import home_value
 from .outcomes import conclude, finish_journey
 from .proposals import Arrival, Submit
-
-
-@dataclass(frozen=True)
-class Estimate:
-    path: tuple[str, ...]
-    walking: int
-    duration: int
-    cost: int
-    effort: int
-    sources: tuple[int, ...]
-    meetings: tuple[tuple[str, str, str, int], ...] = ()
-
-
-def home(w: World, n: str) -> Stop:
-    return Stop(destination="home:" + w.people[n].home, optional=True)
-
-
-def estimate(
-    w: World,
-    n: str,
-    stops: list[Stop],
-    *,
-    due: int = 0,
-    avoid: tuple[str, ...] = (),
-    companions: tuple[str, ...] = (),
-) -> Estimate:
-    p = w.people[n]
-    current = p.site
-    path: list[str] = []
-    evidence: list[int] = []
-    meetings: list[tuple[str, str, str, int]] = []
-    walking = duration = hazards = work = 0
-    for stop in stops:
-        try:
-            way = directions.route(
-                w,
-                n,
-                stop.destination,
-                origin=current,
-                start=w.at + duration,
-                avoid=avoid,
-                companions=companions,
-            )
-        except (directions.Unknown, directions.Inaccessible):
-            if stop.optional:
-                continue
-            raise
-        if due and w.at + duration + way.seconds + stop.seconds > due:
-            if stop.optional:
-                continue
-            raise directions.Inaccessible("There is too little time to arrive and finish.")
-        if not enough_effort(p, walking + way.seconds, work + stop.effort) or any(
-            not enough_effort(w.people[k], walking + way.seconds) for k in companions
-        ):
-            if stop.optional:
-                continue
-            raise directions.Inaccessible("Too little strength for the walk and the activity.")
-        work += stop.effort
-        current = directions.known(w, n, stop.destination)
-        walking += way.seconds
-        duration += way.seconds
-        if stop.task:
-            for k in stop.recipients:
-                meetings.append((k, stop.task.item, current, w.at + duration))
-        duration += stop.seconds
-        hazards += way.hazards
-        path.extend(way.legs)
-        evidence.extend(way.evidence)
-    return Estimate(
-        tuple(path),
-        walking,
-        duration,
-        directions.burden(w, n, walking, hazards),
-        work + (p.on_foot + walking) // H,
-        tuple(dict.fromkeys(evidence)),
-        tuple(meetings),
-    )
-
-
-def prospect(w: World, n: str, stops: list[Stop], *, due: int = 0) -> Estimate:
-    """Quote the known journey, or only an initial search when the way is unknown."""
-    directions.learn(w, n)
-    try:
-        return estimate(w, n, stops, due=due)
-    except directions.Unknown:
-        if not (site := directions.directory(w, n)):
-            raise
-        return estimate(w, n, [Stop(destination="site:" + site)], due=due)
 
 
 def destination(w: World, t: Task) -> Stop:
@@ -107,18 +19,16 @@ def destination(w: World, t: Task) -> Stop:
     if not key:
         raise Invalid("There is no known destination for that activity.")
     intent = t.model_copy(deep=True, update={"travel_to": False, "due": 0, "cause": 0})
-    effort = 0
     seconds = timing.MINUTES.get(t.verb, 0) * 60
     if t.verb == "travel":
         seconds = passage.duration(w, t.actor)
     elif t.verb in {"leave", "migrate", "redeem", "swap", "teach", "care", "carry", "supervise"}:
-        effort = t.units if t.verb == "supervise" else 1
-        seconds = effort * H
+        return timing.labor(key, t.units if t.verb == "supervise" else 1, intent)
     elif t.verb in {"give", "aid", "repay", "fulfill"}:
         seconds = attendance.HANDOFF
     elif t.verb in {"write", "intercept", "buy", "sell", "store", "retrieve"}:
-        effort = 1
-    return Stop(destination=key, task=intent, seconds=seconds, effort=effort)
+        return timing.labor(key, 1, intent)
+    return Stop(destination=key, task=intent, seconds=seconds)
 
 
 def approach(w: World, t: Task, ask: Ask, *, submit: Submit) -> bool:
@@ -563,7 +473,12 @@ def consider(
     # Value, including duties to others, belongs to the person considering
     # this activity. Reserves, risk and travel time belong to the whole trip.
     stay = alternatives + max(0, 50 - p.health) // 2 + max(0, 2 - p.labor) * 3
-    leaving = value - plan.cost
+    loss = agenda.Loss(0, ())
+    if stops and (stops[0].review or stops[-1].optional or stops[0].seeks):
+        loss = agenda.Agenda(w, n, seeking=stops[0].seeks).displaced(plan)
+        if loss.forgone:
+            reason += " I risk missing " + " and ".join(loss.forgone) + "."
+    leaving = value - plan.cost - loss.value
     depart = leaving > stay
     refusal = _intent(stops, inquiry)
     refusal.status = "declined"
@@ -578,7 +493,13 @@ def consider(
         + (f" {reason}" if reason else ""),
         choice="go" if depart else "stay",
         audience=[n],
-        changes={"go": leaving, "stay": stay, "walk": plan.walking, "burden": plan.cost},
+        changes={
+            "go": leaving,
+            "stay": stay,
+            "walk": plan.walking,
+            "burden": plan.cost,
+            "opportunity cost": loss.value,
+        },
         causes=[decision, *plan.sources, *refusal.decisions],
         journey_intent=None if depart else refusal,
     )
@@ -610,11 +531,7 @@ def return_home(w: World, n: str, *, cause: int = 0, household: bool = False, su
     shelter = w.economy.homes[p.home]
     if shelter.town != p.town:
         return
-    need = (
-        12
-        + int(w.weather[p.town] in {"rain", "frost", "storm"}) * 15
-        + int(p.age < 18 or bool(p.known_children)) * 10
-    )
+    need = home_value(w, n)
     consider(
         w,
         n,
@@ -639,12 +556,18 @@ def with_return(
     if at_home(w, n) or n == w.player or n in w.suspended:
         submit(w, t, ask=ask)
         return
-    p = w.people[n]
+    if t.batch:
+        hours = t.batch.hours
+    elif t.verb in {"provision", "redeem", "swap"} and not t.target:
+        hours = 1
+    else:
+        raise Invalid("Estimate the work or collection before planning the return.")
+    work = timing.labor("site:" + w.people[n].site, hours, t)
     embark(
         w,
         n,
         purpose,
-        [Stop(destination="site:" + p.site, task=t), home(w, n)],
+        [work, home(w, n)],
         decision=t.decision or t.cause,
         ask=ask,
         household=household,

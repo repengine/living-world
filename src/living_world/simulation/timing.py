@@ -1,5 +1,7 @@
 """Elapsed time for simple operations and the instantaneous decisions."""
 
+from ..domain.state import H, Invalid, Stop, Task
+
 # Recurring opportunities to join a queue. The clock and anyone making
 # plans for the day use the same timetable. Neither grants advance claims.
 DRINKS = (5, 20)
@@ -92,3 +94,10 @@ DECLARATIONS = POSTURES | {
     "toll",
     "reserve",
 }
+
+
+def labor(destination: str, hours: int, task: Task | None = None) -> Stop:
+    """Anticipate an actual work interval, including collection at a local service."""
+    if hours <= 0:
+        raise Invalid("Allow time for the work.")
+    return Stop(destination=destination, task=task, seconds=hours * H, effort=hours)

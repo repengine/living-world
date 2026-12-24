@@ -150,7 +150,7 @@ def window(w: World, n: str) -> int:
             if hour > hours:
                 before = min(before, w.day * DAY + hour * H)
                 break
-    if not w.economy.drink_credit.get(n) and not sources.stored(w, n):
+    if not w.economy.drink_credit.get(n):
         for hour in timing.DRINKS:
             if hour > hours:
                 before = min(before, w.day * DAY + hour * H)

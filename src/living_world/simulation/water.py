@@ -7,9 +7,9 @@ from ..domain.presence import at_home, at_service, together
 from ..domain.resources import JAR as JAR
 from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
-from ..domain.state import DAY, H, Invalid, Stop, Task, World
+from ..domain.state import DAY, H, Invalid, Task, World
 from ..mechanics import attempt
-from . import attendance, timing
+from . import attendance, itineraries, timing
 from .needs import drink_value
 from .production import can_work, learn
 from .proposals import Submit
@@ -262,6 +262,8 @@ def perform(w: World, t: Task) -> None:
         if item not in ("", "water") or e.drink_credit.get(n) or not from_store(w, n):
             raise Invalid("Collect a drink first or wait for the next day")
         e.drink_credit[n] = 1
+        e.water_limits.pop(n, None)
+        e.water_obstacles.pop(n, None)
         w.emit(n, "drink", f"{n} drank stored water.", changes={"drink": 1})
     elif verb == "conserve":
         if item not in ("", "water"):
@@ -439,7 +441,14 @@ def helper(w: World, n: str, members: list[str], loads: dict[str, int]) -> tuple
 
 
 def distribute(
-    w: World, town: str, names: list[str], groups: dict[str, list[str]], *, submit: Submit
+    w: World,
+    town: str,
+    names: list[str],
+    groups: dict[str, list[str]],
+    *,
+    submit: Submit,
+    spare: bool = False,
+    stores_only: bool = False,
 ) -> None:
     """Book actual one-jar trips in claim order. A place in line is no guarantee of supply."""
 
@@ -458,7 +467,24 @@ def distribute(
         if stop.task and stop.task.verb == "fetch"
         for n in stop.task.clients
     )
-    for i, n in enumerate(queue[start:] + queue[:start]):
+    ordered = queue[start:] + queue[:start]
+    # Use a held measure on the same clock as a direct request. A carer
+    # already drinking cannot simultaneously set out to carry for others.
+    for n in ordered:
+        if n in pending or e.drink_credit.get(n) or not w.manages_needs(n) or not stored(w, n):
+            continue
+        p = w.people[n]
+        if (
+            n in w.tasks
+            or n in w.travel
+            or n in w.suspended
+            or n in w.civic.imprisoned
+            or not p.alive
+            or p.away
+        ):
+            continue
+        submit(w, Task(actor=n, verb="drink", item="water", routine=True))
+    for i, n in enumerate(ordered):
         p = w.people[n]
         if (
             n in pending
@@ -473,8 +499,13 @@ def distribute(
         if not w.manages_needs(n):
             e.water_limits[n] = "no collection order"
             continue
-        if from_store(w, n):
-            e.drink_credit[n] = 1
+        if stored(w, n):
+            from .visits import defer
+
+            e.water_limits[n] = "unable to drink from storage"
+            defer(w, n, "drink")
+            continue
+        if stores_only:
             continue
         local = at_service(w, n, "water")
         if local and not left:
@@ -498,6 +529,16 @@ def distribute(
             left -= 1
     if not trips:
         return
+    # Only the early, fully supplied round permits additional requests.
+    # Fill a spare place after the selected residents, never at their expense.
+    if spare and available(w, town) >= w.population().get(town, 0):
+        for k, clients in trips.items():
+            if k in queue or k in pending or e.drink_credit.get(k) or stored(w, k):
+                continue
+            capacity = JAR if at_service(w, k, "water") else room(w, k)
+            if loads[k] < capacity:
+                clients[k] = len(queue) + w.people[k].claim_order
+                increase(loads, k, 1)
     source = w.emit(
         "",
         "water queue",
@@ -517,13 +558,15 @@ def distribute(
 
         p = w.people[k]
         others = set(clients) - {k}
-        steps = [Stop(destination="water", task=t, seconds=H, effort=1)]
+        steps = [timing.labor("water", 1, t)]
+        if k in clients:
+            steps[0].seeks = "drink"
         if others:
             t.proof = "bring"
             steps.append(
                 attendance.handoff(p.site, t.model_copy(update={"proof": "jar"}), *sorted(others))
             )
-        steps.append(journeys.home(w, k))
+        steps.append(itineraries.home(w, k))
         why = journeys.consider(
             w,
             k,
@@ -546,8 +589,10 @@ def morning(w: World, names: list[str]) -> list[str]:
     early = set()
     for n in names:
         p = w.people[n]
-        if p.thirst or (
-            p.age >= 12 and (0 < p.labor <= 5 or p.recover_until > w.day or p.sick_until > w.day)
+        if (
+            stored(w, n)
+            or p.thirst
+            or (p.age >= 12 and (0 < p.labor <= 5 or p.recover_until > w.day or p.sick_until > w.day))
         ):
             early.add(n)
         if p.guardian and (p.age < 6 or p.thirst or p.sick_until > w.day):
@@ -580,14 +625,17 @@ def before_work(w: World, town: str, names: list[str], *, submit: Submit) -> Non
 
 def retry(w: World, town: str, names: list[str], affected: list[str], *, submit: Submit) -> None:
     """Reopen the household round without bypassing those waiting for scarce water."""
-    if not affected or w.at % DAY < timing.DRINKS[-1] * H and available(w, town) < len(names):
+    if not affected:
+        return
+    limited = w.at % DAY < timing.DRINKS[-1] * H and available(w, town) < len(names)
+    if limited and not any(stored(w, k) for k in affected):
         return
     groups: dict[str, list[str]] = {}
     for n in names:
         if home := inside(w, n):
             groups.setdefault(home, []).append(n)
     # Someone with a free hour now can choose water ahead of another paid shift.
-    distribute(w, town, affected, groups, submit=submit)
+    distribute(w, town, affected, groups, submit=submit, stores_only=limited)
 
 
 def rounds(w: World, early: bool, *, submit: Submit) -> None:
@@ -606,10 +654,14 @@ def rounds(w: World, early: bool, *, submit: Submit) -> None:
         if home := inside(w, n):
             groups.setdefault(home, []).append(n)
     for town, names in places.items():
-        if early and not priority(w, town):
-            names = morning(w, names) if available(w, town) >= len(names) else []
+        ahead = early and not priority(w, town)
+        limited = ahead and available(w, town) < len(names)
+        if ahead:
+            names = morning(w, names)
         if names:
-            distribute(w, town, names, groups, submit=submit)
+            distribute(
+                w, town, names, groups, submit=submit, spare=ahead and not limited, stores_only=limited
+            )
 
 
 def fetch(w: World, t: Task) -> None:

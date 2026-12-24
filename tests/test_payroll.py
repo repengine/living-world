@@ -19,7 +19,7 @@ def defund(w: World) -> str:
     return market
 
 
-def test_distinct_work_review_follows_delivery_then_its_own_cash_through_the_weekly_run(
+def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_private_work(
     tmp_path: Path,
 ) -> None:
     w = district()
@@ -46,13 +46,14 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_through_the_wee
     ]
     [source] = delivery.economy.payables[shop][n].keys()
     assert {s["performance"] for s in before} == {source}
-    # A further five days produce a single payment covering three older
-    # jobs and part of a fourth. Weekly settlement clears the remainder.
+    # A worker can go back to fishing for their own account before an employer
+    # has the means to pay for earlier deliveries. Neither pays nor replaces them.
     _, prior = db.run("credit", Command(kind="advance", until=6 * DAY))
-    assert prior.economy.owed(shop, n) == 3
-    assert prior.economy.wages[n] == 6 + 4 + 4 + 1 + 3  # also one service for another payer
+    assert prior.economy.owed(shop, n) == 6 + 4 + 4 and not prior.economy.wages.get(n)
+    assert any(e.actor == n and e.choice == "own fish" for e in prior.events)
+    assert list(prior.economy.payables[shop][n])[0] == source
     _, after = db.run("credit", Command(kind="advance", until=7 * DAY))
-    assert not after.economy.owed(shop, n) and after.economy.wages[n] == prior.economy.wages[n] + 3
+    assert not after.economy.owed(shop, n) and after.economy.wages[n] == 6 + 4 + 4 + 4
     reports = shifts()
     assert reports[0]["id"] == order["id"] and reports[0]["activities"] == order["activities"]
     assert reports[0]["results"] == order["results"]
@@ -71,9 +72,9 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_through_the_wee
             rows[1]["coins"]
         ]
         records.append(rows)
-    assert [r[-1]["coins"] for r in records] == [6, 4, 4, 3]
+    assert [r[-1]["coins"] for r in records] == [6, 4, 4, 4]
     assert len({r[-1]["event"] for r in records[:3]}) == 1
-    assert records[-1][1]["coins"] == 1 and records[-1][1]["balance"] == 3
+    assert records[-1][1]["coins"] == 4 and records[-1][1]["balance"] == 0
     assert records[-1][-1]["event"] > records[0][-1]["event"]
     assert len({r[-1]["performance"] for r in records}) == 4
     after.check()
@@ -139,3 +140,35 @@ def test_even_balanced_totals_cannot_duplicate_a_specific_unpaid_performance() -
     w.people["Fara"].arrears += 3
     with pytest.raises(Invalid, match="duplicate unpaid"):
         w.check()
+
+
+def test_single_cash_receipt_can_span_four_claims_and_only_the_residue_reaches_weekly_settlement() -> (
+    None
+):
+    w = opening()
+    w.at = 7 * DAY - 1
+    shop = defund(w)
+    n = "Mira"
+    for qty in (6, 4, 4, 4):
+        assert not payroll.claim(w, shop, n, qty)
+    ids = list(w.economy.payables[shop][n])
+    before = w.people[n].coins
+    accounts.transfer(w, w.towns[0], shop, "coins", 15)
+    assert payroll.collect(w, shop, n) == 15
+    partial = w.events[-1]
+    assert partial.kind == "paid arrears"
+    assert [(s.performance, s.coins, s.balance) for s in partial.settlements] == list(
+        zip(ids, [6, 4, 4, 1], [0, 0, 0, 3], strict=True)
+    )
+    assert w.economy.owed(shop, n) == w.people[n].arrears == 3
+    assert w.people[n].coins == before + 15
+    accounts.transfer(w, w.towns[0], shop, "coins", 3)
+    clock.advance(w, 7 * DAY)
+    [later] = [
+        e for e in w.events if e.number > partial.number and e.kind == "paid arrears" and e.actor == n
+    ]
+    [last] = later.settlements
+    assert (last.performance, last.coins, last.balance) == (ids[-1], 3, 0)
+    assert not w.economy.owed(shop, n) and not payroll.collect(w, shop, n)
+    assert not w.economy.wages.get(n)  # These were allowances, never shifts.
+    w.check()
