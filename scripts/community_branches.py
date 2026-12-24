@@ -403,6 +403,12 @@ def horizons(at: int, days: int) -> dict[str, int]:
 
 
 def intervention(events: list[Event], resident: str, at: int) -> tuple[int, str]:
+    routes = [e for e in events if e.kind == "travel decision" and e.actor == resident and e.at == at]
+    if len(routes) > 1:
+        raise Invalid("Ambiguous intervention journeys.")
+    if len(routes) == 1:
+        number = routes[0].number
+        return number, execution(events, number)
     attempts = [
         e for e in events if e.kind in {"attempt", "journey"} and e.actor == resident and e.at == at
     ]

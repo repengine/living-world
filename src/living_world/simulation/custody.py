@@ -7,6 +7,7 @@ from ..domain.presence import at_service, present
 from ..domain.state import Invalid, Task, World
 from ..domain.ties import Deposit
 from . import attendance
+from .passage import PACK
 
 
 def deposit(w: World, town: str, owner: str, source: int, site: str) -> str:
@@ -47,7 +48,6 @@ def ready(w: World, n: str) -> str:
 
 
 def bind(w: World, t: Task) -> int:
-    from .clock import PACK
 
     key = ready(w, t.actor)
     if not key or t.item or t.units != 1 or t.target:

@@ -208,6 +208,7 @@ OWNERS = (
 CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "application.frames.encode": PUBLICATION,
     "application.frames.verify": "application.frames application.journal",
+    "simulation.clock.travel": "simulation.clock.begin simulation.kin._depart simulation.conflict.finish simulation.conflict._exchange",
     "simulation.exchange.counterpart": "",
     "simulation.economy.perform": DELIVERY,
     "simulation.social.perform": DELIVERY,

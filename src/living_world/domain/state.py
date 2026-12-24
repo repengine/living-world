@@ -62,6 +62,17 @@ class Resolution(Record):
     results: list[int]
     completed: bool
     interrupted: bool = False
+    journey: int = 0
+
+
+class JourneyResult(Record):
+    """Status of the required stops, independent of any optional trip home."""
+
+    journey: int
+    decision: int
+    elapsed: int
+    status: Literal["completed", "blocked", "declined", "interrupted"]
+    last: int
 
 
 class Event(Record):
@@ -82,6 +93,7 @@ class Event(Record):
     until: int = 0
     movement: Movement | None = None
     resolution: Resolution | None = None
+    journey_result: JourneyResult | None = None
     choice: str = ""
     skill: str = ""
     beneficiary: str = ""
@@ -420,6 +432,8 @@ class Revisit(Record):
 
 class Journey(Record):
     town: str
+    started: int
+    result: JourneyResult | None = None
     purpose: str
     source: int
     decision: int = 0
@@ -470,7 +484,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 37
+    version: int = 38
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

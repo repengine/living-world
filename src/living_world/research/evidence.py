@@ -9,6 +9,10 @@ BLOCKED = {"obstacle", "blocked", "missed order"}
 
 def execution(events: list[Event], number: int) -> str:
     """Scope execution to a single attempt. A downstream failure is a separate question."""
+    for event in events:
+        result = event.journey_result
+        if result and result.journey == number:
+            return "executed" if result.status == "completed" else result.status
     receipt = next(
         (e.resolution for e in events if e.resolution and e.resolution.attempt == number), None
     )
@@ -20,6 +24,10 @@ def execution(events: list[Event], number: int) -> str:
         return "interrupted"
     if not receipt.completed:
         return "blocked"
+    if receipt.operation == "move" and any(
+        e.number in receipt.results and e.kind == "turned back" for e in events
+    ):
+        return "setback"
     if any(e.number in receipt.results and e.changes.get("unfilled") for e in events):
         return "partial"
     return "executed"

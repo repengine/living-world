@@ -33,7 +33,10 @@ def establish(w: World, task: Task) -> None:
     """Prepare a scripted situation for a question about an observed event."""
     outcome = submit(w, task)
     if outcome == "pending" and not task.obstacle:
-        clock.advance(w, task.due)
+        if task.actor in w.journeys:
+            play.follow_route(w, task.actor, decisions.disabled)
+        elif task.due > w.at:
+            clock.advance(w, task.due)
         outcome = execution(w.events, task.cause)
     if outcome != "executed":
         raise Invalid(f"Cannot use {task.verb} as prior evidence ({outcome}).")

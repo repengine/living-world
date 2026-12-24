@@ -1419,3 +1419,28 @@ shortfalls over many days. The common counters are deliberately compared
 independently. An import cycle across scheduling and rule modules still
 needs decomposition. Passing the dependency checks does not settle that
 architectural question.
+
+### Crossing and trip results on 18a5e86 and this change · rules 38
+
+Before this change the pass ignored its entrance. A successful walk to
+a job board could be credited even when no one accepted the job. Now
+the approach, work and delivery carry a common journey reference with
+one disposition. A successful search can lead to a fresh, separate
+decision. Restoring a trip verifies its link to the active leg.
+
+Offline seed 42. Ada reached the pass via Market and Fields, two walks
+of 900 seconds, and reached Inn in the next town after another 21,600.
+Delaying departure by five minutes shifted the same trip by 300 seconds.
+The same checks covered a road closed during the approach, cancellation,
+reversal and illness in transit. The test initially assumed nobody was
+traveling when Ada arrived. Other residents had independently set out
+for work. The corrected check follows Ada's journey and verifies that
+overlap. A withdrawal before Bess reached the hiring board prevented a
+shift. With the offer intact, the work at minute 271 was still short of
+the delivery at minute 287.
+
+Eight new checks and 186 selected controls passed, two deselected. Strict
+compliance passed with no exceptions. Processing orders and imposed
+comparisons proves execution only. A party now has to be at the entrance.
+Walking a family there and on to a host, group consent en route and
+dispersed services remain open.

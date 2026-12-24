@@ -958,8 +958,11 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
 
 
 def follow_route(w: World, n: str, ask: Ask) -> None:
-    while n in w.journeys and n in w.tasks and not w.stopping and w.people[n].alive:
-        clock.advance(w, w.tasks[n].due, ask)
+    while n in w.journeys and not w.stopping and w.people[n].alive:
+        task = w.tasks.get(n) or w.travel.get(n)
+        if not task or task.journey != w.journeys[n].source:
+            break
+        clock.advance(w, task.due, ask)
 
 
 def start(w: World, t: Task, ask: Ask) -> None:
@@ -978,7 +981,7 @@ def start(w: World, t: Task, ask: Ask) -> None:
     if (n in w.tasks and not activities.responding(w, t)) or n in w.travel:
         raise Invalid("Interrupt your current activity first.")
     clock.begin(w, t, ask=ask)
-    if n in w.journeys and (t.verb == "move" or t.travel_for_work):
+    if n in w.journeys and t.cause == w.journeys[n].source:
         follow_route(w, n, ask)
     elif t.verb == "study" and n in w.tasks and w.tasks[n].verb == "attend":
         clock.advance(w, w.tasks[n].due, ask)

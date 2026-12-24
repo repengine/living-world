@@ -15,6 +15,7 @@ from ..domain.resources import Batch, Load
 from ..domain.state import H, Invalid, Stop, Task, World
 from . import attendance, directions, geography, production
 from .decisions import Ask
+from .passage import PACK
 
 ISSUE = "collect supplies"
 RETURN = "deliver load"
@@ -32,7 +33,6 @@ def volume(w: World, b: Batch) -> int:
 
 
 def cart(w: World, b: Batch) -> str:
-    from .clock import PACK
 
     size = volume(w, b)
     if size <= PACK:
@@ -106,7 +106,6 @@ def validate(w: World, t: Task, *, starting: bool = False) -> int:
 
 
 def deliver(w: World, t: Task) -> None:
-    from .clock import PACK
 
     e = w.economy
     n = t.actor
@@ -321,43 +320,51 @@ def route(w: World, b: Batch, *, routine: bool, decision: int = 0) -> list[Stop]
     return steps
 
 
+def work_stops(w: World, t: Task) -> list[Stop]:
+    """Expand a single work proposal into the steps it requires here."""
+    from .livelihoods import quote_shift
+
+    n = t.actor
+    job = t.model_copy(update={"travel_for_work": False, "due": 0, "cause": 0})
+    b = quote_shift(w, job, planning=True)
+    if not b:
+        raise Invalid("The shift is unavailable.")
+    if geography.at_workplace(w, b):
+        return [Stop(destination="site:" + w.people[n].site, task=job, seconds=b.hours * H)]
+    return route(w, b, routine=t.routine, decision=t.decision)
+
+
 def start(w: World, t: Task, ask: Ask) -> None:
-    """Plan travel explicitly. A command absent from the board must first visit it."""
-    from . import journeys, livelihoods
+    """An advertised shift requires observing terms at the market before accepting."""
+    from . import journeys
     from .clock import begin
     from .economy import work_account
 
     n = t.actor
-    p = w.people[n]
-    if t.units != 1 or n != w.player:
+    if t.units != 1:
         raise Invalid("Choose one journey for your own work.")
-    t.item = t.item or production.intention(p)
+    t.item = t.item or production.intention(w.people[n])
     if not t.work_for:
         t.work_for = "private" if work_account(w, n, t.item) == n else "paid"
     if t.work_for != "private" and not at_service(w, n, "market"):
-        next_step = t.model_copy(update={"due": 0, "cause": 0})
-        journeys.embark(
-            w,
-            n,
-            "seek the shift at the market",
-            [Stop(destination="market", task=next_step)],
-            decision=t.cause,
-            directed=True,
-            ask=ask,
-        )
-        return
-    b = livelihoods.quote_shift(
-        w, Task(actor=n, verb="work", item=t.item, work_for=t.work_for, target=t.target), planning=True
+        proposal = t.model_copy(update={"due": 0, "cause": 0})
+        steps = [Stop(destination="market", task=proposal)]
+    else:
+        steps = work_stops(w, t)
+        if len(steps) == 1 and steps[0].destination == "site:" + w.people[n].site:
+            t.travel_for_work = False
+            begin(w, t, ask=ask)
+            return
+    trip = journeys.embark(
+        w,
+        n,
+        f"work on {t.item}",
+        steps,
+        decision=t.decision or t.cause,
+        directed=n == w.player,
+        ask=ask,
     )
-    if not b:
-        raise Invalid("The shift is unavailable.")
-    if geography.at_workplace(w, b):
-        job = t.model_copy(update={"travel_for_work": False, "due": 0})
-        begin(w, job, ask=ask)
-        t.due = job.due
-        return
-    steps = route(w, b, routine=False)
-    journeys.embark(w, n, f"work on {t.item}", steps, decision=t.cause, directed=True, ask=ask)
+    t.cause = trip.source
 
 
 def return_load(w: World, n: str) -> None:
@@ -383,7 +390,6 @@ def return_load(w: World, n: str) -> None:
 
 
 def recover(w: World, n: str, source: int, storage: str, goods: dict[str, int]) -> None:
-    from .clock import PACK
 
     town = w.people[n].town
     load = Load(

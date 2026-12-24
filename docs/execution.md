@@ -389,3 +389,22 @@ Availability is checked at binding and resumption, then after removing
 the activity from the schedule at the instant of delivery. Material,
 civic, social and request handlers have disjoint responsibilities. A
 handler cannot fall through to a different settlement operation.
+
+## Required stops
+
+The direction of travel and the purpose of travel can differ. One
+journey may reach the stall, collect supplies, carry out a method and
+deliver it. The first visit can reveal that the work is unavailable.
+The journal preserves each activity's own receipt and records a result
+for the required stops. Time from intention to disposition includes
+pauses. The optional walk home cannot undo completed work. A new
+decision at the destination, such as whether to accept an offer, starts
+from what is actually there.
+
+The [pass rule](../src/living_world/simulation/passage.py) checks a meal,
+load, personal availability, open road and actual entrance. An approach
+does not consume the meal. A direct command or a standing instruction can
+walk to the crossing, then attempt departure. A party must clear those
+checks for every member before anyone leaves. A successful pass crossing
+brings a person to the receiving settlement's road entrance. A family
+still needs physical access to the promised bed and the host's consent.

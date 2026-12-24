@@ -1154,7 +1154,7 @@ def _party(w: World, n: str, h: Lodging, companion: str = "") -> tuple[list[str]
     remote = origin != h.town
     if not _adult(w, leader) or not h.consent or h.declined or h.due or h.expires <= w.day:
         raise Invalid("First obtain a current invitation.")
-    from .clock import packed
+    from .passage import packed
 
     if remote and w.blocked.get("road", 0) > w.day:
         raise Invalid("The road is closed.")
@@ -1197,6 +1197,11 @@ def _depart(w: World, n: str, h: Lodging, companion: str = "") -> None:
     from .clock import travel
 
     party, guests, remote = _party(w, n, h, companion)
+    if remote:
+        from .passage import check
+
+        for traveler in party:
+            check(w, traveler, h.town)
     leader = h.guardian or n
     for k in party:
         guest = w.people[k]
@@ -1414,7 +1419,7 @@ def move(w: World, n: str, verb: str, item: str, days: int) -> None:
             or any(q.alive and q.guardian == n for q in w.people.values())
         ):
             raise Invalid("Arrange care and an open route before departure")
-        from .clock import packed
+        from .passage import packed
         from .water import depart
 
         if not packed(w, n):
@@ -1520,7 +1525,7 @@ def _migrate(w: World, n: str) -> None:
     curious = p.age < 29 and p.traits.get("curiosity", 50) + p.traits.get("ambition", 50) > 125
     if not (pressured or curious and draw(w, "relocation", 12) == 1):
         return
-    from .clock import packed
+    from .passage import packed
 
     if len(w.towns) > 1:
         _seek(w, n)

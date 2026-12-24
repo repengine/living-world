@@ -460,15 +460,22 @@ def check_journeys(w: World) -> None:
             n not in w.people
             or j.town != w.people[n].town
             or not j.stops
+            or not 0 <= j.started <= w.at
+            or j.result is not None
+            and (j.result.journey != j.source or any(not step.optional for step in j.stops))
             or not 0 < j.source <= w.serial
             or any(
                 a.task and (a.task.actor != n or a.task.journey or a.task.started or a.task.roles)
                 for a in j.stops
             )
-            or sum(n in tasks and tasks[n].journey == j.source for tasks in (w.tasks, w.suspended)) != 1
+            or sum(
+                n in tasks and tasks[n].journey == j.source
+                for tasks in (w.tasks, w.suspended, w.travel)
+            )
+            != 1
         ):
             raise Invalid("The journey has lost its traveler or purpose.")
-    for tasks in (w.tasks, w.suspended):
+    for tasks in (w.tasks, w.suspended, w.travel):
         if any(
             t.journey and (n not in w.journeys or w.journeys[n].source != t.journey)
             for n, t in tasks.items()

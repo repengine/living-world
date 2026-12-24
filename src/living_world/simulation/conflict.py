@@ -6,6 +6,7 @@ from ..domain.accounts import transfer
 from ..domain.presence import present, together
 from ..domain.state import Expedition, H, Invalid, Task, World, draw
 from ..mechanics import attempt
+from . import passage
 from .staffing import member
 
 
@@ -200,13 +201,15 @@ def _exchange(w: World, a: Expedition) -> None:
         return
     if raid and a.phase == "muster":
         for k in list(a.party):
-            if not clock.packed(w, k):
+            try:
+                passage.check(w, k, a.opponent)
+            except Invalid as exc:
                 a.withdrawn.append(k)
                 a.party.remove(k)
                 w.emit(
                     k,
                     "desertion",
-                    f"{k} could not take provisions.",
+                    f"{k} could not leave. {exc}",
                     audience=a.party + [k],
                     causes=[a.cause],
                 )

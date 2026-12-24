@@ -21,6 +21,7 @@ from . import (
     livelihoods,
     making,
     meals,
+    passage,
     plans,
     politics,
     procurement,
@@ -35,17 +36,6 @@ from . import (
 )
 from .decisions import Ask, disabled
 
-PACK = 12
-
-
-def packed(w: World, n: str) -> bool:
-    """A single pack and a meal are required to cross the pass or leave the region."""
-    items = w.people[n].inventory
-    load = sum(items.values()) + sum(
-        x.holder == n and not x.installed for x in w.workshop.pieces.values()
-    )
-    return bool(n not in w.economy.loads and items.get("food") and load <= PACK)
-
 
 def travel(
     w: World,
@@ -53,23 +43,13 @@ def travel(
     town: str,
     *,
     company: int = 0,
+    journey: int = 0,
     cause: int = 0,
     decision: int = 0,
 ) -> Task:
+    passage.check(w, n, town)
     p = w.people[n]
-    if (
-        n in w.travel
-        or n in w.tasks
-        or town not in w.towns
-        or town == p.town
-        or w.blocked.get("road", 0) > w.day
-    ):
-        raise Invalid("Choose a reachable destination across the pass.")
-    if not p.alive or p.away or n in w.civic.imprisoned:
-        raise Invalid("You cannot travel now.")
-    if not packed(w, n):
-        raise Invalid("Pack a meal and no more than twelve units before leaving.")
-    hours = 6 + int(w.weather[p.town] in {"rain", "storm", "frost"}) * 2
+    hours = passage.duration(w, n) // H
     t = Task(
         actor=n,
         verb="travel",
@@ -79,6 +59,7 @@ def travel(
         started=w.at,
         due=w.at + hours * H,
         agreement=company,
+        journey=journey,
         decision=decision,
     )
     t.cause = w.emit(
@@ -86,7 +67,7 @@ def travel(
         "journey",
         f"{n} leaves for {town}. The road will take {hours} hours.",
         until=t.due,
-        causes=[company, cause, decision],
+        causes=[company, cause, decision, journey],
     )
     provision.depart(w, n)
     w.travel[n] = t
@@ -286,6 +267,8 @@ def _arrival(w: World, n: str, *, loss: int = 0) -> None:
         w.emit(n, "arrived", f"{n} reaches {dest}.", public=True, causes=[t.cause])
     interrupted = bool(loss or t.interrupted)
     activities.receipt(w, t, first, not interrupted, interrupted=interrupted)
+    if t.journey:
+        journeys.advance(w, t, not interrupted, w.serial, disabled, interrupted=interrupted)
     if not loss:
         kin.arrive(w, n)
 
@@ -300,7 +283,21 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     if t.verb == "travel":
         if t.units != 1:
             raise Invalid("Choose one crossing at a time.")
-        trip = travel(w, n, t.item, cause=t.cause, decision=t.decision)
+        if not at_service(w, n, "crossing") and not t.journey:
+            passage.check(w, n, t.item, departure=False)
+            proposal = t.model_copy(update={"cause": 0, "due": 0})
+            j = journeys.embark(
+                w,
+                n,
+                f"cross to {t.item}",
+                [Stop(destination="crossing", task=proposal, seconds=passage.duration(w, n))],
+                decision=t.decision or t.cause,
+                directed=n == w.player,
+                ask=ask,
+            )
+            t.cause = j.source
+            return
+        trip = travel(w, n, t.item, cause=t.cause, decision=t.decision, journey=t.journey)
         t.cause, t.due = trip.cause, trip.due
         return
     if t.verb == "work" and t.travel_for_work:
@@ -309,7 +306,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
     if t.verb == "move" and not t.journey:
         route = w.ways[w.people[n].town].get(t.item)
         if route and route.origins and w.people[n].site not in route.origins:
-            journeys.embark(
+            trip_plan = journeys.embark(
                 w,
                 n,
                 f"reach {t.item}",
@@ -318,6 +315,7 @@ def begin(w: World, t: Task, *, ask: Ask = disabled) -> None:
                 directed=n == w.player,
                 ask=ask,
             )
+            t.cause = trip_plan.source
             return
     try:
         seconds = activities.bind(w, t)

@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, livelihoods, play, production
+from living_world.simulation import activities, clock, kin, livelihoods, passage, play, production
 from living_world.simulation.decisions import disabled
 
 
@@ -51,7 +51,7 @@ def test_worker_lives_through_each_leg_and_is_paid_only_after_delivery(tmp_path:
     during = at(391)
     load = during.economy.loads[n]
     assert load.order and not load.manifest and not load.performance
-    assert load.capacity >= load.order.outputs["fish"] > clock.PACK
+    assert load.capacity >= load.order.outputs["fish"] > passage.PACK
     assert during.people[n].site == "Harbor" and during.tasks[n].verb == "work"
     assert during.economy.land[w.towns[0]].resources["fish"].drawn == 0
     assert during.economy.loads["Bess"].manifest == {"wood": 2}
@@ -62,7 +62,7 @@ def test_worker_lives_through_each_leg_and_is_paid_only_after_delivery(tmp_path:
     assert catch.manifest == {"fish": 15} and catch.performance
     assert start.economy.loads["Bess"].manifest == {"boards": 3}
     assert not accounts.available(start, n, "fish") and not accounts.available(start, market, "fish")
-    assert not start.economy.wages.get(n) and not clock.packed(start, n)
+    assert not start.economy.wages.get(n) and not passage.packed(start, n)
     at_counter = at(646)
     assert not accounts.available(at_counter, market, "fish")
     assert at_counter.tasks[n].holds == {catch.account: catch.manifest}
@@ -135,7 +135,7 @@ def test_cancel_and_death_preserve_separate_titles_and_earned_pay() -> None:
     activities.stop(w, "Bess")
     held = w.economy.loads["Bess"]
     assert accounts.available(w, held.account, "wood") == 2
-    assert "Bess" not in w.journeys and not clock.packed(w, "Bess")
+    assert "Bess" not in w.journeys and not passage.packed(w, "Bess")
     clock.advance(w, 631 * 60)
     kin.death(w, "Ewan", "accident")
     town = w.towns[0]

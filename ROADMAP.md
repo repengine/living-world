@@ -84,6 +84,8 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Follow a personal map through more than one walk, changed directions, failure, refusal, a detour, interruption and return with a delivery. Test the same crossing through direct and standing commands.
 - [x] Separate seeking work or food from observing offers and accepting terms. Reconsider a missed collection after competing work and combat resolve at the same instant. Test hidden stock, withdrawal and intake.
 - [x] Let workers seek real orders, collect supplies, carry out a chosen method away from the stalls and deliver the result. Preserve separate titles, transport limits and evidence of depletion for the next decision.
+- [x] Bind pass departure to the actual road entrance, approach it from a second site and distinguish reversal, loss and arrival.
+- [ ] Connect a shared approach and onward walk for groups. Recheck each traveler and the invitation, then separate admission from arrival.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
@@ -93,7 +95,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Bind recipient time once on the activity. Apply the same quoted handoff interval to cargo, water, gifts and supplies. Replay partial attendance across a pause.
 - [x] Move immediate gifts, aid, shifts and trade onto scheduled execution. Trace the water appeal through delivery. Keep balance calculations and legitimate instantaneous effects at their owners. Use one handoff interval for quotes, attendance and validation.
 - [x] Share the action start decision across ordinary play, orders, policy and disposable research controls. Separate permission, refusal, pending work and performance. Verify pass travel, real holds, interruption, replay and the in-transit population measure before reusing study evidence.
-- [ ] Carry the purpose of a multi-stop attempt through the approach, work and delivery. Measure terminal outcomes separately from intermediate walks.
+- [x] Carry the purpose of a multi-stop attempt through the approach, work and delivery. Measure terminal outcomes separately from intermediate walks.
 - [x] Separate the question and response protocol from the local process. Bind private replies to the actor and role, and keep fixed sampler receipts distinct.
 - [x] Consolidate frame decoding with explicit verification levels and reuse the intake requirement in shortage attribution. Preserve independent measurements and the archived worker.
 - [x] Separate access evidence from inventory. Test unseen, empty and stocked stalls and prior consumption.

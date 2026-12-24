@@ -141,8 +141,10 @@ Only the clock can invoke an exchange against its due activity. A refusal
 before work begins records the requester separately from the respondent.
 Pass travel enters through the same start check for play, orders and research.
 [Comparisons](../tests/test_convergence.py) exercise reversals, death in
-transit and counting residents. A completed leg does not establish the
-outcome of a larger journey. Review compound study attribution separately.
+transit and counting residents. An activity receipt records its journey. The separate journey result
+closes its required stops. A blocked delivery after production retains
+the actual work. After a successful trip to inspect offers, taking one
+is a new decision.
 
 Use one authoritative operation for equivalent attempts. A proposal can come
 from a person, a policy, a model or a valid standing instruction. Preserve
