@@ -48,11 +48,11 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Use one application and journal for campaigns, research and historical entry. Protect pending work, immutable branches, retry, death and offline replay.
 - [x] Enter one history twice through the browser, interrupt and restore both branches independently.
 
-## Phase 3 — Physical action [Active]
+## Phase 3 — Physical action [Complete]
 
-Close this phase after a separate review of the shared physical rules,
-including a complete autonomous trip across redistributed sites and the
-case where access changes. Continue to Phase 4 when those checks hold.
+The [separate review](docs/acceptance/consolidation.md) at `c74a341`
+closed physical action after checking participation, complete autonomous
+journeys across redistributed sites and revised choices after loss of access.
 Further geography belongs with the need it serves. Compare searches for
 provisions and hosts in Phase 4, knowledge of distant sites in Phase 5,
 reasons to travel or stay in Phase 6, production and trade in Phases 10–11
@@ -107,8 +107,8 @@ and generation of new regions in Phase 18.
 - [x] Preserve the identity of a response across scheduling, travel, suspension and completion. Prevent an earlier order from accepting a different proposal, debt, application or measure.
 - [x] Compare participant time, authority and attribution on published receipts. Exercise interruption and redistribution through ordinary play.
 - [x] Bind the counterparty’s own evidence and both tenders in a barter. Compare fixed and carried equipment, inheritance and later collection. Keep recorded work distinct from the subsequent transfer and use of its product.
-- [ ] Check the decision to continue after a lesson separately from completing the hour. Check portable equipment against the load allowed on departure.
-- [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
+- [x] Check the decision to continue after a lesson separately from completing the hour. Check portable equipment against the load allowed on departure.
+- [x] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
 - [x] Enforce [ownership and reference boundaries](docs/ownership.md) in CI. Pin the observed violations and reproduce route disagreements with nearby controls. Track remaining work with `make compliance`.
 - [x] Remove the mixed state and provider dependencies. Isolate the earlier records and resolution adapter, extract the shared failure contract and inject inference at the application boundary. Preserve one seeded resolution path and independent reference checks.
@@ -124,9 +124,9 @@ and generation of new regions in Phase 18.
 - [x] Give policy functions an explicit submission interface supplied by the clock. Reject replacement handlers and unauthorized references to the start operation. Separate source accounting from the people deciding to draw.
 - [x] Submit group crossings through the same start operation. Separate occupation, release, termination and receipt recording from starting work. Guard each writer and caller.
 - [x] Separate the remaining cyclic simulation dependencies. Let policies propose work without deciding the result or reaching into a peer's records.
-- [ ] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
+- [x] Remove resolved exceptions and expected failures in the same changes as their fixes. Require `make compliance` and `make ci` to pass before Phase 3 acceptance. Retire earlier executables only after their scenarios and regressions transfer.
 
-## Phase 4 — Survival and access [Provisional]
+## Phase 4 — Survival and access [Active]
 
 **Objective.** A household can recognize a shortage, act on what it knows and live with the material and social cost of the response.
 

@@ -1839,3 +1839,68 @@ On 0b7ef20, `make ci` passed 1,017 Python checks (95.39% overall,
 revision showed a dated price at a distance but lost the directions for
 checking it. The existing price guidance assertion correctly failed.
 Keep the phase open.
+
+### Practice, departure and prices · world 55
+
+At 1a1100a the full development tree passed 1,027 Python tests
+(95.42% overall, 94.87% consolidated). The visitor still lacked directions
+to verify a remembered price. At c74a341 the dated quotation includes the
+way to the stalls. [The browser](../../web/communities.mjs) checks both
+the directions and the difference between dated and current information.
+
+Before f975e05, withdrawal at 3,599 seconds could leave a counted
+apprenticeship with no completed instruction. [The replay](../../tests/test_attribution.py)
+now requires the full hour for both participants. At completion Kit and
+Iona can each reconsider. The [other pair](../../tests/test_instruction.py)
+can practise fishing and leave it there if either needs the remaining time.
+The first check mistook spent experience points for a lack of learning.
+It now requires the skill change and its practice evidence. Report mutual
+interest separately from historical counts of apprenticeships. At 131734c
+the [load comparison](../../tests/test_equipment.py) counts carried tools
+on departure and leaves fixed ones behind, including at a one-unit deficit.
+
+### Acceptance 3 — c74a341
+
+Separate review of world 55, offline policy, fresh histories and ordinary
+commands. Followed player attempts, orders, autonomous work, household
+routines, employment, proposals, teaching and official responses through
+submission, physical start, occupation, revalidation, release and receipts.
+Review and authoring a proposal need no shift. Inspection, actual exchange,
+carriage, participation and instruction consume their own intervals. Prior
+authority can permit a transaction without occupying an absent principal.
+An agreement never supplies the other person's labor on its own.
+
+- [Two layouts](../../tests/test_execution.py), seed 42, unentered through
+  day 11. Compared resident branches, a one-minute delayed order and taking
+  over with one second left. Inspecting took 900 seconds, repaying 15 took
+  60 seconds and teaching repair occupied and charged both people for an
+  hour. Compared published changes and participants, pending holds and replay.
+- [Redistributed services](../../tests/test_districts.py), seed 42. Bess,
+  Luz and Hal each found a market, reviewed work there, carried inputs to
+  the yard, mill or forge, performed different shifts and returned goods by
+  11:12. Moving a workplace changed the route. Closing an approach prevented
+  the first shift. Later review led to work at the new site. No player or
+  prescribed decision was needed. A [group journey](../../tests/test_parties.py)
+  and [missed supplies](../../tests/test_preparations.py) test other purposes.
+- Compared a [gift, aid and support](../../tests/test_participation.py)
+  through the recipient's actual time, private [provision and intake](../../tests/test_errands.py),
+  [interrupted joint work](../../tests/test_undertakings.py), [barter](../../tests/test_trading.py)
+  and [deferred pay](../../tests/test_payroll.py). Checked blocked work and
+  partial progress against [the decision audit](../../tests/test_performance.py).
+  [Physical controls](../../tests/test_physical.py) cover reversal, custody,
+  initiative, uncertainty and limits on damage. Resuming cannot silently
+  replace a missing participant, authority, site or held input.
+- `make compliance` passed 38 checks with zero known ownership exceptions.
+  `make focus` passed 168. In the working tree with the concurrent governance
+  changes, `make ci` passed 1,041 Python tests, 95.45% overall and 94.92%
+  consolidated coverage, web checks, two restored branches and the visitor
+  and resident runs of 112 turns each. Each paused and resumed a two-hour
+  activity with two units of food credited once. The committed implementation
+  also passed its separate browser run.
+
+Accept the physical rules and the tested routes. Automated play and offline
+decisions cannot establish human experience, model judgment, a reciprocal
+apprenticeship contract or enduring initiative. Continue the geography
+comparisons under the need being tested, starting with provision and
+admission in Phase 4. Knowledge, motivation, agreements, production, trade
+and new regions remain with their respective phases. E4 remains open.

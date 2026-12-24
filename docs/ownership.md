@@ -78,3 +78,9 @@ The checker also constrains payment, commission, occupancy, hiring,
 office transfer and handoff calls. These checks cannot prove a record
 means what its author intended. Recheck terms, participation and time
 through actual attempts.
+
+Practice credit belongs to the lesson. Only [instruction](../src/living_world/simulation/instruction.py)
+considers a new mentoring preference after the clock records attendance.
+The [attribution checks](../tests/test_attribution.py) challenge premature
+credit and double counting. The ownership scan has zero known exceptions at
+`c74a341`. A clean import graph cannot establish willingness or performance.

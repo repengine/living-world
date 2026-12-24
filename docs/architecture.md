@@ -246,3 +246,13 @@ and permission are separate. Patching another person's carried implement
 requires their presence at handover. [Succession](../src/living_world/simulation/custody.py)
 changes title while the property stays where it was. Collection uses the same
 limited load as other property in the deposit.
+
+### Practice and subsequent interest
+
+[Instruction](../src/living_world/simulation/instruction.py) checks consent,
+time and proficiency at the lesson. The clock records both shares of the
+completed hour before either person considers continuing. Their mutual
+preference can inform a later search. It grants no position or claim on
+future labor. The [crossing](../src/living_world/simulation/passage.py)
+checks portable equipment against the same pack as provisions. A fixed
+implement stays at its site.
