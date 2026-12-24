@@ -172,7 +172,7 @@ def possibilities(w: World, n: str, *, explore: bool = False) -> dict[str, Oppor
             reason += " I want to " + aim.wish + "."
         if leads:
             reason += " " + max(leads, key=lambda lead: lead.offer.reward).offer.terms
-        option = Alternative(reason=reason, basis=sorted(grounds - {0}))
+        option = Alternative(reason=reason, contact=k, basis=sorted(grounds - {0}))
         label = f"ask {k} to teach me {skill}"
         key = repr((option.basis, level, p.learned_from.get(skill, 0)))
         offers[label] = Opportunity(Task(actor=n, verb="study", target=k, item=skill), option, key)

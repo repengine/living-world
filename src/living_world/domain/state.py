@@ -189,6 +189,25 @@ class Pursuit(Record):
     attempts: int = 0
     status: str = "open"
     chosen: str = ""
+    awaiting: dict[str, str] = {}
+
+    def check(self, w: World, n: str) -> None:
+        for label, other in self.awaiting.items():
+            event = w.current_event(self.source)
+            if (
+                n == other
+                or other not in w.people
+                or not 0 < self.source <= w.serial
+                or event
+                and (
+                    event.actor != n
+                    or not event.comparison
+                    or not (option := event.comparison.options.get(label))
+                    or option.contact != other
+                    or not (option.excluded == "unavailable" or event.choice == label and self.obstacle)
+                )
+            ):
+                raise Invalid("Waiting for someone requires an earlier personal obstacle.")
 
 
 class Routine(Record):
@@ -843,7 +862,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 155
+    version: int = 156
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

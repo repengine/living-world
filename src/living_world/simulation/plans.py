@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain.deliberation import Alternative, Comparison
 from ..domain.knowledge import recall
-from ..domain.presence import at_service, can_address, capable_adult, together
+from ..domain.presence import at_service, can_address, capable_adult, free_listener, together
 from ..domain.recollection import situation
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import (
@@ -206,6 +206,11 @@ def strongest(w: World, n: str) -> str:
     )
 
 
+def creditor(p: Person) -> str:
+    debt = p.development.active("solvency")
+    return debt.subject if debt and debt.subject in p.debts else max(p.debts, key=p.debts.__getitem__)
+
+
 def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
 
     p = w.people[n]
@@ -272,8 +277,7 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         key = choice.removeprefix("invite a successor for ").removeprefix("seek command under ")
         schedule("nominate", key, target=n if choice.startswith("seek") else "")
     elif choice == "repay a creditor":
-        debt = p.development.active("solvency")
-        k = debt.subject if debt and debt.subject in p.debts else max(p.debts, key=p.debts.__getitem__)
+        k = creditor(p)
         amount = min(p.debts[k], p.coins - 5)
         if not w.people[k].alive or not together(w, n, k) or amount < 1:
             return "The creditor is out of reach."
@@ -354,8 +358,17 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> N
     d = p.development
     if (a := d.active("mastery")) and (trial := "try improving " + a.subject) in options:
         options[trial] += 12 + d.inclination("skill in " + a.subject, w.day)
-    if "repay a creditor" in options and d.active("solvency"):
-        options["repay a creditor"] += 14
+    if "repay a creditor" in options:
+        k = creditor(p)
+        if d.active("solvency"):
+            options["repay a creditor"] += 14
+        loan = w.economy.loan_source.get(n, {}).get(k)
+        observed["repay a creditor"] = Alternative(
+            reason=f"I owe {k} {p.debts[k]} coins.",
+            contact=k,
+            basis=[loan] if loan else [],
+            score=options["repay a creditor"],
+        )
     ranked = sorted(options, key=options.__getitem__, reverse=True)
     f.next_review = w.day + (2 if p.thirst or p.hunger else 7 if f.obstacle else 60)
     signature = str(
@@ -530,6 +543,15 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit, because: int = 0) -> N
         f.obstacle = str(exc)
     finally:
         w.cause = saved
+    # Retain the reason to look again. A refusal or a chosen alternative must stand.
+    f.awaiting = {
+        label: a.contact
+        for label, a in observed.items()
+        if a.contact
+        and (a.excluded == "unavailable" or choice == label and f.obstacle)
+        and a.contact not in p.losses
+        and not free_listener(w, n, a.contact)
+    }
     if f.obstacle:
         f.status = "dormant" if f.attempts >= 3 else "blocked"
         f.next_review = w.day + 7

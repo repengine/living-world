@@ -1,5 +1,6 @@
 """Revisit options made relevant by personal evidence after simultaneous work settles."""
 
+from ..domain.presence import free_listener
 from ..domain.state import Event, World
 from . import plans
 from .decisions import Ask
@@ -64,7 +65,28 @@ def after(w: World, first: int, ask: Ask, *, submit: Submit) -> None:
     """A busy person keeps the reason. Review once free, never by polling future opportunities."""
     for e in w.events[first:]:
         _changed(w, e)
+    _contacts(w)
     ready(w, ask, submit=submit)
+
+
+def _contacts(w: World) -> None:
+    """Only what is visible now. The other person's schedule and reasons stay private."""
+    for n, p in w.people.items():
+        focus = p.focus
+        if not focus or not focus.awaiting or n == w.player or n in w.tasks:
+            continue
+        for label, k in list(focus.awaiting.items()):
+            if k in p.losses:
+                del focus.awaiting[label]
+            elif free_listener(w, n, k):
+                del focus.awaiting[label]
+                w.reconsider[n] = w.emit(
+                    n,
+                    "opportunity",
+                    f"I have a chance to speak to {k} here.",
+                    causes=[focus.source],
+                    audience=[n],
+                )
 
 
 def ready(w: World, ask: Ask, *, submit: Submit) -> None:

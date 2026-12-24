@@ -101,9 +101,11 @@ def test_the_resident_discovers_a_teacher_learns_and_reassesses_a_post(
 
 def test_notice_during_occupied_time_waits_for_the_actual_break_and_survives_restore() -> None:
     w = opening_for("till", "Jon")
-    # An earlier applicant can take the vacancy before this observation.
+    # Tarn can fill the first vacancy. Luz can then learn from Tarn and take another.
     filled = w.model_copy(deep=True)
-    w.civic.posts[-1].capacity += 1
+    limited = w.model_copy(deep=True)
+    limited.civic.posts[-1].capacity += 1
+    w.civic.posts[-1].capacity += 2
     clock.advance(filled, DAY + 10 * H)
     assert "Tarn" in filled.civic.posts[-1].members
     missed = next(
@@ -111,8 +113,14 @@ def test_notice_during_occupied_time_waits_for_the_actual_break_and_survives_res
     )
     assert missed.interested and missed.withdrawn and "Sela" not in filled.reconsider
     assert not any(e.actor == "Sela" and e.choice == "ask Jon to teach me till" for e in filled.events)
+    clock.advance(limited, DAY + 10 * H)
+    assert set(limited.civic.posts[-1].members) == {"Jon", "Tarn", "Luz"}
+    assert "Sela" not in limited.reconsider
+    assert not any(e.actor == "Sela" and e.kind == "instruction request" for e in limited.events)
     clock.advance(w, DAY + 9 * H)
-    assert "Tarn" in w.civic.posts[-1].members
+    assert w.civic.posts[-1].members.keys() == limited.civic.posts[-1].members.keys()
+    luz = next(e for e in w.events if e.actor == "Luz" and e.choice == "ask Tarn to teach me till")
+    assert luz.number < w.people["Luz"].learned_from["till"] < w.civic.posts[-1].members["Luz"]
     n = "Sela"
     seen = w.reconsider[n]
     work = w.tasks[n]
@@ -131,6 +139,14 @@ def test_notice_during_occupied_time_waits_for_the_actual_break_and_survives_res
     assert (
         len(choices) == 1
         and choices[0].at == work.due
-        and choices[0].choice == "ask Jon to teach me till"
+        and choices[0].choice == "ask Luz to teach me till"
     )
+    decision = choices[0]
+    assert decision.comparison
+    for worker in ("Jon", "Luz", "Tarn"):
+        option = f"ask {worker} to teach me till"
+        rating = decision.comparison.options[option]
+        assert not rating.excluded and option in decision.changes
+        sight = w.people[n].examples[worker]["till"]
+        assert sight.event in rating.basis and work.started < sight.at < decision.at
     z.check()

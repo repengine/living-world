@@ -14,6 +14,7 @@ class Alternative(Record):
     """Absence from the ballot must have a reason. An unseen option cannot enter the record."""
 
     reason: str
+    contact: str = ""
     basis: list[int] = []
     excluded: str = ""
     score: int | None = None
