@@ -8,7 +8,17 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import bargains, clock, freight, play, replies, shipping, tenders
+from living_world.simulation import (
+    arrivals,
+    bargains,
+    clock,
+    freight,
+    livelihoods,
+    play,
+    replies,
+    shipping,
+    tenders,
+)
 
 T, OTHER = "Greyhaven", "Alderwick"
 S, B = T + " market", OTHER + " market"
@@ -73,7 +83,12 @@ def test_a_transfer_needs_the_specific_terms_that_each_side_signed(change: str) 
         assert {q.offer, q.acceptance, report.receipt} <= set(event.causes)
         assert cargo.units == 11 and cargo.paid == q.price and e.cash[B] == 1850 - q.price
         current = tenders.current(w, OTHER)
-        assert current and current.demand["parts"] == 0
+        assert current and current.remaining("parts") == 0
+        assert current.demand["parts"] == 11 and "11 parts" in tenders.describe(current)
+        assert freight.expected(w, OTHER, "parts") == 11
+        assert not freight.market_supply(w, OTHER, "parts")
+        assert livelihoods.regular(w, OTHER, "forge", livelihoods.forecast(w, OTHER))
+        assert freight.routine_import(w, OTHER, "parts") == 11
     else:
         assert not e.freight and e.cash[B] == e.cash[S] == 1850
         assert accounts.available(w, S, "parts") == 48
@@ -298,4 +313,38 @@ def test_the_buyer_learns_nothing_about_a_sellers_private_interruption_from_the_
     assert "0 of 5 parts" in account and "0 coins" in account and "5 unfilled" in account
     assert "changed" not in account and "Mira" not in account
     assert not any("Closing statement" in s for s in play._market(w, "Harri"))
+    w.check()
+
+
+@pytest.mark.parametrize("held", [True, False])
+def test_a_closing_statement_can_report_a_dispatch_but_never_a_second_delivery(held: bool) -> None:
+    w = late_acknowledgment()
+    clock.advance(w, 3 * DAY + 5 * H)
+    [lot] = w.economy.freight
+    assert lot.units == 5 and lot.item == "parts" and lot.buyer == B
+    if held:
+        w.blocked["parts"] = 7
+    assert not freight.market_supply(w, OTHER, "parts")
+    w.at = 4 * DAY + 3 * H
+    tenders.receive(w)
+    w.at = lot.due
+    arrivals.receive(w)
+    assert not freight.market_supply(w, OTHER, "parts")
+    w.at = 5 * DAY + 3 * H
+    tenders.receive(w)
+    book = w.economy.markets[OTHER]
+    statement = next(m for m in book.correspondence if m.revision and m.revision.reply == "statement")
+    known = freight.assess(w, B, "parts", observer="Odo")
+    assert known.pending == (5 if held else 0)
+    if held:
+        assert known.evidence == (statement.receipt,)
+        assert "No arrival date reported." in known.describe(w.at, "parts")
+        assert freight.routine_import(w, OTHER, "parts") == 6
+        w.at = 10 * DAY
+        tenders.receive(w)
+        assert not book.correspondence and freight.market_supply(w, OTHER, "parts") == 5
+        arrivals.receive(w)
+    assert not freight.market_supply(w, OTHER, "parts")
+    assert book.inbound[lot.source].status == "received"
+    assert accounts.available(w, B, "parts") == 8
     w.check()

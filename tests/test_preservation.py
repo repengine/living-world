@@ -10,7 +10,16 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World, timestamp
 from living_world.settings.coast import opening
-from living_world.simulation import activities, arrivals, clock, custody, play, preservation, tenders
+from living_world.simulation import (
+    activities,
+    arrivals,
+    clock,
+    correspondence,
+    custody,
+    play,
+    preservation,
+    tenders,
+)
 
 N = "Bess"
 
@@ -112,6 +121,13 @@ def test_cargo_is_not_redated_on_departure_delay_or_delivery(held: bool) -> None
         w.at = 9 * DAY
         arrivals.receive(w)
         assert not e.deliveries.get("fish") and e.spoiled["fish"] == 3
+        assert lot.source in w.people[N].expecting and lot.source not in e.markets[other].inbound
+        w.at += DAY
+        correspondence.deliver(w)
+        reported = e.markets[other].inbound[lot.source]
+        assert reported.status == "lost" and reported.observed == w.at
+        assert w.events[reported.evidence - 1].kind == "freight notice"
+        assert lot.source not in w.people[N].expecting
     else:
         delivery = next(x for x in w.events if x.kind == "delivery" and lot.source in x.causes)
         assert e.deliveries["fish"] == 2 and e.dates[shop]["fish"][9] == {delivery.number: 2}

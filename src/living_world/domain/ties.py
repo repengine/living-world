@@ -14,6 +14,7 @@ from .experience import Letter
 from .knowledge import Memory
 from .knowledge import remember as remember
 from .resources import RoomOffer
+from .shipments import FreightReport
 
 
 class Clothing(Record):
@@ -275,6 +276,7 @@ class Notice(Record):
     account: Dispatch | None = None
     statement: Advice | None = None
     shipment: int = 0
+    loss: FreightReport | None = None
     pickup: Pickup | None = None
     attempted: list[str] = []
     collection: str = ""

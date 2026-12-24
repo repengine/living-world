@@ -6,6 +6,7 @@ from ..domain import lots
 from ..domain.accounts import cash, increase, inventory, transfer
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import PACK, Cargo, Consignment, Posting
+from ..domain.shipments import FreightReport
 from ..domain.state import DAY, H, Invalid, Movement, Task, World
 from . import bargains, tenders, transport
 from .freight import (
@@ -14,6 +15,7 @@ from .freight import (
     ROAD_CAPACITY,
     STAPLES,
     active,
+    assess,
     closed,
     customary,
     expected,
@@ -205,8 +207,11 @@ def grain_request(w: World, t: Task, *, loading: bool) -> Consignment:
     authority(w, t)
     payer = town if t.verb == "purchase" else shop
     toll = 0 if payer == town else w.civic.toll.get(town, 0)
+    pending = (
+        expected(w, town, "grain") if loading else assess(w, shop, "grain", observer=t.actor).pending
+    )
     amount = min(
-        grain_target(w, town) - w.economy.stock[shop]["grain"] - expected(w, town, "grain"),
+        grain_target(w, town) - w.economy.stock[shop]["grain"] - pending,
         3 * (cash(w, payer) - toll),
         w.economy.land[town].capacity,
         w.people[t.actor].labor * ROAD_CAPACITY,
@@ -274,7 +279,7 @@ def finish(w: World, t: Task) -> None:
             request = tenders.current(w, q.buyer.removesuffix(" market"))
             assert issuer and request
             issuer.surplus[q.item] -= q.units
-            request.demand[q.item] -= q.units
+            increase(request.committed, q.item, q.units)
         dispatched = _depart(w, t, q)
         if q.amendment:
             market = w.economy.markets[t.town]
@@ -336,7 +341,17 @@ def _depart(w: World, t: Task, q: Consignment) -> int:
         public=bool(order) or payer == town,
         town=town,
     )
-    from ..domain.state import timestamp
+    report = FreightReport(
+        buyer=buyer,
+        item=item,
+        units=units,
+        route=route,
+        observed=w.at,
+        evidence=source,
+        due=w.at + duration * DAY,
+    )
+    if buyer == town + " market" and at_service(w, agent, "market"):
+        e.markets[town].inbound[source] = report
 
     for viewer in w.events[-1].audience:
         if (
@@ -344,9 +359,7 @@ def _depart(w: World, t: Task, q: Consignment) -> int:
             or viewer == e.markets[town].delegate
             and buyer == town + " market"
         ):
-            w.people[viewer].expecting[source] = (
-                f"{units} {item} expected {timestamp(w.at + duration * DAY)} via {route}."
-            )
+            w.people[viewer].freight_reports[source] = report.model_copy()
     e.freight.append(
         Cargo(
             dates=dates,
@@ -400,8 +413,7 @@ def propose(w: World, t: Task) -> None:
     town, n = t.town, t.actor
     if not at_service(w, n, "market"):
         raise Invalid("Consult the market books before arranging a shipment.")
-    e = w.economy
-    seller = e.markets[town]
+    seller = w.economy.markets[town]
     t.proof = str(seller.mandate_source)
     authority(w, t)
     shop = town + " market"
@@ -490,8 +502,9 @@ def propose(w: World, t: Task) -> None:
     for item in STAPLES:
         if item not in replaced:
             propose_lot("outside", shop, item, routine_import(w, town, item))
+    # A standing bid quotes a price. Only the carrier can check the remaining demand.
     for item in BIDS:
-        propose_lot(shop, "outside", item, e.demand.get(item, 0) - promised(w, "outside", item))
+        propose_lot(shop, "outside", item, carrying)
     t.tenders = chosen
 
 

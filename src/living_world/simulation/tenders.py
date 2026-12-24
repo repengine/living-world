@@ -2,6 +2,7 @@
 
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import Circular, Market, Posting, Revision
+from ..domain.shipments import FreightReport
 from ..domain.state import DAY, Invalid, World
 from . import freight
 
@@ -31,14 +32,20 @@ def publish(w: World, town: str, *, founding: bool = False) -> None:
     m = w.economy.markets[town]
     if not freight.active(w, town) or not freight.authorized(w, town):
         return
+    # The merchant can now file loss notices received away from the counter.
+    reports = w.people[m.delegate].freight_reports
+    for key, report in list(reports.items()):
+        if report.buyer == town + " market" and report.status == "lost":
+            freight.report_loss(w, m.delegate, key, reports.pop(key))
     if not m.mandate_author:
         m.mandate_author = m.delegate
     stock = w.economy.stock[town + " market"]
+    evidence: set[int] = set()
     demand: dict[str, int] = {}
     surplus: dict[str, int] = {}
     for item, floor in freight.STAPLES.items():
         target = freight.grain_target(w, town) if item == "grain" else floor
-        need = max(0, target - stock[item] - freight.expected(w, town, item))
+        need = max(0, target - stock[item] - freight.market_supply(w, town, item, evidence))
         demand[item] = min(freight.ROAD_CAPACITY, need)
         surplus[item] = min(freight.ROAD_CAPACITY, freight.surplus(w, town, item))
     expires = w.at + freight.TRADE_PERIOD * DAY
@@ -51,7 +58,7 @@ def publish(w: World, town: str, *, founding: bool = False) -> None:
             f"{m.delegate} posted the market's terms in {town}.",
             audience=[m.delegate],
             until=expires,
-            causes=[m.mandate_source],
+            causes=[m.mandate_source, *sorted(evidence)],
             changes={
                 **{"demand " + k: v for k, v in demand.items()},
                 **{"supply " + k: v for k, v in surplus.items()},
@@ -78,7 +85,10 @@ def publish(w: World, town: str, *, founding: bool = False) -> None:
 
 def send(w: World, author: Posting, recipient: str, revision: Revision) -> None:
     packet = Circular(
-        terms=author.model_copy(deep=True), destination=recipient, revision=revision, due=w.at + DAY
+        terms=author.model_copy(deep=True, update={"committed": {}}),
+        destination=recipient,
+        revision=revision,
+        due=w.at + DAY,
     )
     w.economy.markets[author.town].correspondence.append(packet)
     w.economy.circulars.append(packet.model_copy(deep=True))
@@ -197,7 +207,21 @@ def receive(w: World) -> list[str]:
                 until=packet.expires,
             )
             if packet.revision:
-                e.markets[packet.destination].correspondence.append(packet)
+                market = e.markets[packet.destination]
+                market.correspondence.append(packet)
+                if packet.revision.reply == "statement":
+                    for source, units in packet.revision.releases.items():
+                        market.inbound.setdefault(
+                            source,
+                            FreightReport(
+                                item=packet.revision.item,
+                                buyer=packet.destination + " market",
+                                units=units,
+                                route="road",
+                                observed=w.at,
+                                evidence=packet.receipt,
+                            ),
+                        )
                 wake.add(packet.destination)
             else:
                 desk[note.town] = packet

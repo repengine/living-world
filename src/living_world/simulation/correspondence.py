@@ -13,7 +13,7 @@ from ..domain.presence import asleep, walking
 from ..domain.state import DAY, H, Task, World, timestamp
 from ..domain.ties import Notice
 from ..mechanics import attempt
-from . import biography, concealment, loans, postage, testimony
+from . import biography, concealment, freight, loans, postage, testimony
 
 
 def parse_letter(w: World, text: str, listener: str) -> Task | None:
@@ -335,7 +335,10 @@ def deliver(w: World) -> None:
             event = w.emit(
                 k, "freight notice", m.text, channel="letter", causes=m.evidence(), urgent=True
             )
-            p.expecting.pop(m.shipment, None)
+            p.freight_reports.pop(m.shipment, None)
+            if m.loss:
+                learned = m.loss.model_copy(update={"observed": w.at, "evidence": event})
+                freight.report_loss(w, k, m.shipment, learned)
             if m.pickup:
                 p.pickups[m.shipment] = m.pickup.model_copy(update={"evidence": event})
         else:

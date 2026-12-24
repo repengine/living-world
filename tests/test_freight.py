@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, freight, tenders
+from living_world.simulation import activities, clock, freight, shipping, tenders
 from living_world.simulation.decisions import disabled
 
 T = "Greyhaven"
@@ -240,5 +240,24 @@ def test_road_and_outside_sales_share_one_local_reserve_until_departure(item: st
     else:
         assert {lot.buyer: lot.units for lot in sent} == {destination: 1, "outside": before - floor - 1}
         assert e.cash[S] > cash and accounts.possessed(w, S)[item] == floor
-        assert not posting.demand[item]
+        assert posting.demand[item] == 1 and not posting.remaining(item)
+    w.check()
+
+
+def test_an_unseen_export_can_block_a_sale_only_when_the_carrier_checks_the_bid() -> None:
+    w = opening()
+    w.economy.demand["wool"] = 4
+    accounts.endow(w, "Harri", 0, {"wool": 4})
+    accounts.transfer(w, "outside", S, "flour", 90)
+    offer = Task(actor="Mira", town=T, verb="dispatch")
+    shipping.propose(w, offer)
+    assert any(q.item == "wool" and q.units == 4 for q in shipping.offers(w, offer))
+    clock.begin(w, Task(actor="Harri", verb="ship", target="outside", item="wool", units=4))
+    assert w.events[-1].audience == ["Harri"]
+    now = Task(actor="Mira", town=T, verb="dispatch")
+    shipping.propose(w, now)
+    assert now.tenders == offer.tenders
+    assert all(q.item != "wool" for q in shipping.offers(w, now))
+    activities.stop(w, "Harri")
+    assert any(q.item == "wool" and q.units == 4 for q in shipping.offers(w, now))
     w.check()

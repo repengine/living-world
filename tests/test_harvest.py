@@ -104,18 +104,29 @@ def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another
     assert sum(-e.changes["flour"] for e in shifts) == received.changes["flour"] == 36
     assert sum(e.changes["food"] for e in shifts) == 108
     batches = {e.number for e in shifts}
-    assert examine(w) == (1, 3) and examine(delegated) == (0, 3)
+    assert examine(w) == (4, 2) and examine(delegated) == (3, 3)
     for end, portions in ((w, 2), (delegated, 3)):
-        purchased = end.economy.exposures["Ruan"]
+        purchased = end.economy.exposures["Alys"]
         assert purchased.access and purchased.access.purchased == 3
         assert purchased.hunger > 0 and purchased.health < 100
-        serving(end, "Ruan", 3, batches)
+        serving(end, "Alys", 3, batches)
+        # Ruan spent the remaining work hours before the stall visit.
+        # Paying for one of Pip's portions frees one more donation for Ruan.
+        ruan = end.economy.exposures["Ruan"]
+        assert ruan.access and ruan.access.funds >= 6 and not ruan.access.able
+        assert not ruan.access.purchased and not ruan.access.public
+        assert ruan.access.donated == ruan.eaten == portions and ruan.missed == 3 - portions
+        assert ruan.food_injury == (2 if end is w else 0)
+        assert ruan.hunger > 0 and ruan.health < 100
+        serving(end, "Ruan", portions, batches)
+        pip = end.economy.exposures["Pip"]
+        assert pip.access and pip.eaten == 3 and pip.access.purchased == 1
+        assert pip.access.donated == 4 - portions and pip.access.public == int(end is delegated)
         una = end.economy.exposures["Una"]
-        assert una.access and una.access.donated == una.eaten == portions
-        assert una.access.public == 0 and una.missed == 3 - portions
-        assert ("relief unavailable" in una.limits) == (end is w)
-        assert una.food_injury == (2 if end is w else 0)
-        serving(end, "Una", portions, batches)
+        assert una.access and una.access.donated == una.eaten == 2
+        assert una.access.public == 0 and una.missed == 1 and una.food_injury == 2
+        assert ("relief unavailable" if end is w else "public funds exhausted") in una.limits
+        serving(end, "Una", 2, batches)
         end.check()
     assert not any(e.kind == "public meals" and e.town == T and e.at > received.at for e in w.events)
     terms = find(delegated, "relief terms")
@@ -159,7 +170,12 @@ def test_a_working_harvest_or_an_unusable_kitchen_changes_the_buyers_answer(
         competitor(tmp_path, w, space=True)
     clock.advance(w, 281 * DAY)
     assert not any(e.kind == "delivery" and "flour" in e.text for e in w.events)
-    assert examine(w) == ((82, 0) if interrupted else (0, 3))
+    if interrupted:
+        fed = {n: x.eaten for n, x in w.economy.exposures.items() if x.town == T and x.eaten}
+        assert fed == {"Bran": 3, "Sela": 3, "Kit": 3}
+        assert examine(w) == (81, 0)
+    else:
+        assert examine(w) == (0, 3)
     w.check()
 
 
@@ -185,7 +201,7 @@ def foundry(*, ore: bool = True, meals: int = 0) -> World:
 
 def test_fuel_opens_an_unrelated_trade_only_if_there_is_something_to_smelt() -> None:
     w = foundry(meals=500)
-    offer = find(w, "counteroffer", "fuel")
+    offer, later = [e for e in w.events if e.kind == "counteroffer" and "fuel" in e.text]
     approved = find(w, "trade acceptance", "fuel")
     arrived = find(w, "delivery", "fuel")
     assert (offer.actor, approved.actor) == ("Mira", "Odo")
@@ -201,6 +217,26 @@ def test_fuel_opens_an_unrelated_trade_only_if_there_is_something_to_smelt() -> 
         "ore": -2,
         "parts": 6,
     }
+
+    # The buyer posted again one hour before the shipment arrived.
+    # The seller can act on that dated request even after the buyer has the fuel.
+    sent = find(w, "dispatch", "fuel")
+    renewed = next(
+        e for e in w.events if e.kind == "trade posting" and e.actor == "Odo" and e.at > sent.at
+    )
+    assert renewed.at + H == arrived.at and renewed.changes["demand fuel"] == 36
+    assert sent.number not in renewed.causes and arrived.causes == [sent.number]
+    assert later.at == renewed.at + DAY and later.changes == {"price": 1, "units": 21}
+    assert any(
+        e.number in later.causes and renewed.number in e.causes
+        for e in w.events
+        if e.kind == "trade circular"
+    )
+    clock.advance(w, later.at + DAY)
+    refusal = find(w, "trade refusal", "fuel")
+    assert refusal.actor == "Odo" and renewed.number in refusal.causes
+    assert find(w, "dispatch", "fuel") == sent
+    w.check()
 
     absent = foundry(ore=False, meals=500)
     assert find(absent, "counteroffer", "fuel").changes == offer.changes

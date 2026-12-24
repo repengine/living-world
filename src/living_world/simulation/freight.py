@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from ..domain.accounts import cash
 from ..domain.presence import at_service, capable_adult
 from ..domain.resources import TradeReview
-from ..domain.state import DAY, H, Invalid, Task, World
+from ..domain.shipments import FreightReport
+from ..domain.state import DAY, H, Invalid, Task, World, timestamp
 from . import custody
 from .proposals import Submit
 
@@ -42,6 +45,12 @@ def replacement_days(w: World, town: str) -> int:
 def post(w: World, town: str, population: int) -> None:
     e = w.economy
     m = e.markets[town]
+    # No closing statement can still arrive after the posting and the reply both expire.
+    m.inbound = {
+        source: entry
+        for source, entry in m.inbound.items()
+        if entry.status == "sent" or w.at - entry.observed <= 2 * TRADE_PERIOD * DAY
+    }
     m.production = [x for x in m.production if x.at // DAY >= w.day - TRADE_PERIOD]
     oldest = w.day - replacement_days(w, town)
     m.issues = {day: goods for day, goods in m.issues.items() if day >= oldest}
@@ -227,7 +236,7 @@ def draw_grain(w: World, town: str, *, submit: Submit) -> None:
     buyer = town + " market"
     if e.markets[town].last_loading == w.day or grain_target(w, town) <= e.stock[buyer][
         "grain"
-    ] + expected(w, town, "grain"):
+    ] + market_supply(w, town, "grain"):
         return
 
     try:
@@ -256,7 +265,7 @@ def routine_import(w: World, town: str, item: str) -> int:
     shop = town + " market"
     reserve = STAPLES.get(item, 0)
     held = w.economy.stock[shop].get(item, 0)
-    supply = held + expected(w, town, item)
+    supply = held + market_supply(w, town, item)
     if supply < reserve * 2 // 3 and (cash(w, shop) > 180 or not held):
         return reserve - supply
     return 0
@@ -346,6 +355,97 @@ def expected(w: World, town: str, item: str) -> int:
     )
 
 
+@dataclass(frozen=True)
+class Assessment:
+    """Quantities the observer has grounds to expect. None of them are stock."""
+
+    loading: int
+    awaiting: int
+    dispatched: tuple[FreightReport, ...]
+    evidence: tuple[int, ...]
+
+    @property
+    def pending(self) -> int:
+        return self.loading + self.awaiting + sum(x.units for x in self.dispatched)
+
+    def due_by(self, at: int, until: int) -> int:
+        return sum(x.units for x in self.dispatched if x.due is not None and at <= x.due <= until)
+
+    def describe(self, at: int, item: str) -> str:
+        facts = []
+        if self.loading:
+            facts.append(f"{self.loading} {item} being loaded.")
+        if self.awaiting:
+            facts.append(f"{self.awaiting} {item} awaiting collection or return to the counter.")
+        for entry in self.dispatched:
+            when = (
+                "No arrival date reported."
+                if entry.due is None
+                else "Overdue."
+                if entry.due < at
+                else f"Expected {timestamp(entry.due)}."
+            )
+            facts.append(f"{entry.units} {item} dispatched. {when}")
+        return " ".join(facts) or f"No confirmed {item} shipment."
+
+
+def report_loss(w: World, viewer: str, source: int, loss: FreightReport) -> None:
+    """Only a witness or the addressee can bring a loss to the books."""
+    town = loss.buyer.removesuffix(" market")
+    if authorized(w, town) == viewer:
+        w.economy.markets[town].inbound[source] = loss
+    else:
+        w.people[viewer].freight_reports[source] = loss
+
+
+def assess(w: World, buyer: str, item: str, *, observer: str = "") -> Assessment:
+    """Read the desk alone, or supplement a person's own evidence with authorized books."""
+    town = buyer.removesuffix(" market")
+    desk = w.economy.markets.get(town) if buyer.endswith(" market") else None
+    reports: dict[int, FreightReport] = {}
+    sources: set[int] = set()
+    loading = awaiting = 0
+    if desk and (not observer or authorized(w, town) == observer):
+        reports.update(desk.inbound)
+    if observer:
+        p = w.people[observer]
+        for key, report in p.freight_reports.items():
+            # A delayed statement has no ETA and cannot undo a receipt.
+            if key not in reports or reports[key].status == "sent":
+                reports[key] = report
+        if task := w.tasks.get(observer):
+            loading = sum(q.units for q in task.loads if q.buyer == buyer and q.item == item)
+            if loading:
+                sources.add(task.cause)
+        for key, pickup in p.pickups.items():
+            d = pickup.deposit
+            if pickup.item == item and d.owner == town and (not desk or d.town == town):
+                reports.pop(key, None)
+                awaiting += pickup.amount
+                sources.add(pickup.evidence)
+        load = w.economy.loads.get(observer)
+        if desk and load and load.town == town and not load.order and not load.outbound:
+            if carried := load.manifest.get(item, 0):
+                reports.pop(load.authority, None)
+                awaiting += carried
+                sources.add(load.source)
+    sent = []
+    for entry in reports.values():
+        if entry.buyer != buyer or entry.item != item or entry.status == "received":
+            continue
+        sources.add(entry.evidence)
+        if entry.status == "sent":
+            sent.append(entry)
+    return Assessment(loading, awaiting, tuple(sent), tuple(sorted(sources)))
+
+
+def market_supply(w: World, town: str, item: str, evidence: set[int] | None = None) -> int:
+    supply = assess(w, town + " market", item, observer=w.economy.markets[town].delegate)
+    if evidence is not None:
+        evidence.update(supply.evidence)
+    return supply.pending
+
+
 def reserve_floor(w: World, town: str) -> int:
     """Use the expected harvest and a conservative one grain per resident-day."""
     m = w.economy.markets[town]
@@ -393,7 +493,7 @@ def willing(w: World, town: str) -> bool:
         and capable_adult(w, town, n)
         and not closed(w, "outside", "grain")
         and e.cash[shop] > w.civic.toll.get(town, 0)
-        and e.stock[shop]["grain"] + expected(w, town, "grain") < grain_target(w, town)
+        and e.stock[shop]["grain"] + market_supply(w, town, "grain") < grain_target(w, town)
     )
 
 

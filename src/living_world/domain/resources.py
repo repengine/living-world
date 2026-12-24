@@ -7,7 +7,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveInt
 from ..domain import Record
 from .expectations import Expectation
 from .recovery import Recovery
-from .shipments import Shipments
+from .shipments import FreightReport, Shipments
 
 PACK = 12
 JAR = 3
@@ -239,8 +239,13 @@ class Posting(Record):
     sent: NonNegativeInt
     expires: PositiveInt
     demand: dict[str, NonNegativeInt]
+    committed: dict[str, PositiveInt] = {}
     surplus: dict[str, NonNegativeInt]
     bids: dict[str, PositiveInt]
+
+    def remaining(self, item: str) -> int:
+        """The live ceiling can fall before the buyer hears about a departure."""
+        return self.demand.get(item, 0) - self.committed.get(item, 0)
 
 
 type Quotation = Literal["counter", "accept", "decline", "withdraw"]
@@ -289,6 +294,7 @@ class Circular(Record):
 
 
 class Market(Record):
+    inbound: dict[int, FreightReport] = {}
     posting: Posting | None = None
     news: dict[str, Circular] = {}
     correspondence: list[Circular] = []
@@ -349,7 +355,7 @@ class Consignment(Record):
     offer: int = -1
 
     @property
-    def route(self) -> str:
+    def route(self) -> Literal["road", "outside"]:
         return "outside" if "outside" in {self.seller, self.buyer} else "road"
 
 
@@ -375,7 +381,7 @@ class Cargo(Record):
     site: str
     sender: str
     buyer: str
-    route: str
+    route: Literal["road", "outside"]
     agent: str
     item: str
     units: int

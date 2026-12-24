@@ -61,6 +61,11 @@ def test_a_dated_report_can_prompt_a_real_collection_before_the_goods_become_ava
         and accounts.available(arrival, key, "grain") == 30
     )
     assert lot.source not in arrival.people[MERCHANT].pickups
+    sent = freight.assess(before, STORE, "grain", observer=MERCHANT)
+    assert sent.pending == 30 and sent.evidence == (lot.source,)
+    assert freight.assess(arrival, STORE, "grain", observer=MERCHANT) == sent
+    db.fork("port", "unread")
+    assert freight.assess(Ledger(tmp_path).load("unread")[1], STORE, "grain", observer=MERCHANT) == sent
     notice = next(m for m in arrival.society.notices if m.shipment == lot.source)
     assert notice.due >= lot.due + DAY and notice.recipient == MERCHANT
     assert lot.source not in at(notice.due - 1).people[MERCHANT].pickups
@@ -69,6 +74,11 @@ def test_a_dated_report_can_prompt_a_real_collection_before_the_goods_become_ava
     awake = at(resting.tasks[MERCHANT].due)
     report = awake.people[MERCHANT].pickups[lot.source]
     assert report.amount == 30 and report.evidence > notice.source
+    learned = freight.assess(awake, STORE, "grain", observer=MERCHANT)
+    assert learned.awaiting == learned.pending == 30 and learned.evidence == (report.evidence,)
+    assert not learned.dispatched and "Overdue" not in learned.describe(awake.at, "grain")
+    assert freight.assess(db.load("unread")[1], STORE, "grain", observer=MERCHANT) == sent
+    assert lot.source not in db.load("unread")[1].people[MERCHANT].pickups
     planned = at(3 * DAY)
     task = planned.tasks[MERCHANT]
     assert task.verb == "take cart" and task.cart and task.agreement == lot.source
@@ -92,12 +102,14 @@ def test_a_dated_report_can_prompt_a_real_collection_before_the_goods_become_ava
     assert back.economy.loads[MERCHANT].manifest == {"grain": 30} and key not in back.society.deposits
     assert not back.people[MERCHANT].inventory.get("grain") and back.tasks[MERCHANT].item == "Square"
     assert freight.expected(back, TOWN, "grain") == 30 and not back.people[MERCHANT].pickups
+    assert freight.market_supply(back, TOWN, "grain") == 30
     pending = at(3 * DAY + 33 * 60 - 1)
     assert accounts.available(pending, STORE, "grain") == shop
     rev, done = db.run("port", Command(kind="advance", until=3 * DAY + 33 * 60))
     assert accounts.available(done, STORE, "grain") == shop + 30 and not freight.expected(
         done, TOWN, "grain"
     )
+    assert not freight.market_supply(done, TOWN, "grain")
     assert MERCHANT not in done.economy.loads and transport.cart(done, TOWN, 30) == task.cart
     assert Ledger(tmp_path).replay("port") == rev
     done.check()
@@ -135,6 +147,7 @@ def test_collection_uses_the_address_the_right_and_the_transport_actually_availa
             accounts.available(w, key, "grain") == 30 - taken == w.people[n].pickups[lot.source].amount
         )
         assert freight.expected(w, TOWN, "grain") == 30 - taken
+        assert freight.market_supply(w, TOWN, "grain") == 30 - taken
     else:
         clock.advance(w, 3 * DAY + 17 * 60 - 1)
         assert w.tasks[n].verb == "collect"

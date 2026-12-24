@@ -303,6 +303,9 @@ def _market(w: World, n: str) -> list[str]:
         notes.append(f"A separate grain order runs through day {until} since founding.")
     if n == delegate and freight.authorized(w, town) == n:
         notes.extend(bargains.register(w, town))
+        grain = freight.assess(w, town + " market", "grain", observer=n)
+        if grain.pending:
+            notes.append(grain.describe(w.at, "grain"))
         trade = (
             "‘reserve suspend’ pauses new trade."
             if state == "active"
@@ -355,7 +358,12 @@ def _deliveries(w: World, n: str) -> list[str]:
         for q in p.pickups.values()
         if custody.claimant(w, q.deposit) == n
     ]
-    return [*p.expecting.values(), *reports, *attendance.announced(w, n)]
+    expected = [
+        f"{lot.units} {lot.item} expected {timestamp(lot.due)} via {lot.route}."
+        for lot in p.expecting.values()
+        if lot.due is not None
+    ]
+    return [*expected, *reports, *attendance.announced(w, n)]
 
 
 def instruction(t: Task) -> str:

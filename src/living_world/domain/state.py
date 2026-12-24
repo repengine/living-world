@@ -46,6 +46,7 @@ from .resources import (
     TradeReview,
     WaterClaim,
 )
+from .shipments import FreightReport
 from .ties import Identity, Pickup, Society
 from .ways import Directions, Move, Party, Permission, RepairNeed, RoomReport, Way
 
@@ -278,7 +279,7 @@ class Person(Identity):
     known_docs: list[str] = []
     readings: dict[str, str] = {}
     deliveries: dict[str, ExpectedDelivery] = {}
-    expecting: dict[int, str] = {}
+    freight_reports: dict[int, FreightReport] = {}
     pickups: dict[int, Pickup] = {}
     last_book: dict[str, int] = {}
     voice: str = ""
@@ -291,6 +292,10 @@ class Person(Identity):
     record: dict[int, Note] = {}
     protected: list[str] = []
     contacts: dict[str, int] = {}
+
+    @property
+    def expecting(self) -> dict[int, FreightReport]:
+        return {key: report for key, report in self.freight_reports.items() if report.status == "sent"}
 
     @property
     def known_debts(self) -> dict[str, int]:
@@ -886,7 +891,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 188
+    version: int = 189
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

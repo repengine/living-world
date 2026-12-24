@@ -4,10 +4,11 @@ from ..domain import lots
 from ..domain.accounts import increase
 from ..domain.presence import witness
 from ..domain.resources import Cargo
+from ..domain.shipments import FreightReport
 from ..domain.state import DAY, World
 from ..domain.ties import Notice, Pickup
 from . import custody
-from .freight import closed
+from .freight import closed, report_loss
 
 
 def _witness(w: World, lot: Cargo, n: str) -> bool:
@@ -57,15 +58,33 @@ def _notify(w: World, lot: Cargo, owner: str = "") -> None:
         if d
         else None
     )
+    town = lot.destination
+    market = w.economy.markets[town]
     claimant = custody.claimant(w, d) if d else ""
+    loss = None
+    if lot.buyer == town + " market" and not d:
+        result = FreightReport(
+            buyer=lot.buyer,
+            item=lot.item,
+            units=lot.units or -event.changes[lot.item],
+            route=lot.route,
+            observed=w.at,
+            evidence=event.number,
+            status="received" if owner else "lost",
+        )
+        if owner:
+            market.inbound[lot.source] = result
+        else:
+            loss = result
+            claimant = market.delegate
     for viewer in event.audience:
-        w.people[viewer].expecting.pop(lot.source, None)
+        w.people[viewer].freight_reports.pop(lot.source, None)
+        if viewer == claimant and loss:
+            report_loss(w, viewer, lot.source, loss)
         if viewer == claimant and report:
             w.people[viewer].pickups[lot.source] = report
-    for viewer in dict.fromkeys((lot.agent, lot.buyer, lot.sender, claimant)):
-        if viewer not in w.people or viewer in event.audience:
-            continue
-        if viewer != claimant and lot.source not in w.people[viewer].expecting:
+    for viewer, person in w.people.items():
+        if viewer in event.audience or viewer != claimant and lot.source not in person.freight_reports:
             continue
         w.society.notices.append(
             Notice(
@@ -79,6 +98,7 @@ def _notify(w: World, lot: Cargo, owner: str = "") -> None:
                 text=event.text,
                 due=w.at + DAY,
                 pickup=report if viewer == claimant else None,
+                loss=loss if viewer == claimant else None,
             )
         )
 

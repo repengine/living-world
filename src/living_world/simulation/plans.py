@@ -618,7 +618,7 @@ def relief_options(w: World, n: str) -> dict[str, int]:
             if (
                 p.labor
                 and p.coins >= freight.import_price("grain", 6) + c.toll.get(t, 0)
-                and not any(x.buyer == n for x in e.freight)
+                and not freight.assess(w, n, "grain", observer=n).pending
             ):
                 options["order six grain"] = 74 + p.traits.get("independence", 50) // 4
             if not c.service.get("grain " + t):
@@ -778,13 +778,13 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     stock = e.stock[shop]
     grain = stock["grain"]
     target = freight.grain_target(w, town)
-    pending = freight.expected(w, town, "grain")
     if grain >= target or w.civic.service.get("grain " + town):
         w.signatures.pop("supply assessment " + town, None)
         return
     purse = e.cash[shop]
     lane = e.land[town]
-    gap = max(0, target - grain - pending)
+    supply = freight.assess(w, shop, "grain", observer=n)
+    gap = max(0, target - grain - supply.pending)
     toll = w.civic.toll.get(town, 0)
     cost = freight.import_price("grain", min(gap, lane.capacity)) + toll if gap else 0
     pop = max(1, market.needs["food"] // 4)
@@ -794,10 +794,6 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     prior = [x for x in market.production if x.at // DAY == w.day - 1 and "food" in x.received]
     supplied = sum(x.received["food"] for x in prior)
     unmet = market.unmet.get("food", 0)
-    eta = min(
-        ((x.due - w.at + DAY - 1) // DAY for x in e.freight if x.buyer == shop and x.item == "grain"),
-        default=-1,
-    )
     urgent = days <= lane.travel_days + 4  # Next dispatch, storm delay and one processing day.
     closed = freight.closed(w, "outside", "grain")
     payroll = sum(e.arrears.get(shop, {}).values())
@@ -814,7 +810,10 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
             urgent,
             days <= lane.travel_days,
             not gap,
-            eta >= 0 and eta <= days,
+            supply.evidence,
+            supply.awaiting,
+            supply.due_by(w.at, w.at + days * DAY),
+            any(x.due is not None and x.due < w.at for x in supply.dispatched),
             ready == 0 and days == 0,
             unmet > 0,
             ready + supplied < 3 * pop,
@@ -837,14 +836,7 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
             else "There is no entry for food produced yesterday."
         )
         + " Today's output is uncertain.",
-        f"{pending} grain already ordered or awaiting collection. "
-        + (
-            f"Expected in {eta} days."
-            if eta >= 0
-            else "A lot is overdue."
-            if pending
-            else "No confirmed arrival."
-        ),
+        supply.describe(w.at, "grain"),
         f"The market has {purse} coins and owes {payroll} in wages. Six measures or the remaining deficit cost {small}. The next full lot costs {cost}, leaving {purse - cost}.",
         f"A standing order fills only the deficit for 30 days, at most {lane.capacity} daily, taking {lane.travel_days} to {lane.travel_days + 2} days in transit. Outside stock is uncertain. "
         + ("The route is currently blocked." if closed else "The route is open."),
@@ -860,7 +852,7 @@ def supply_review(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
         facts,
         0 if buy else 1,
         sig,
-        evidence=tuple(x.event for x in prior),
+        evidence=(*(x.event for x in prior), *supply.evidence),
     )
     if source > 0:
         submit(w, Task(actor=n, verb="reserve", item="grain", decision=source))

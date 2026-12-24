@@ -136,6 +136,7 @@ def observe(w: World, key: str) -> None:
         causes=[d.source],
     )
     agreements.update(w, d.source, seen)
+    p.freight_reports.pop(d.source, None)
     p.pickups[d.source] = Pickup(deposit=d.model_copy(), item=item, amount=size, evidence=seen)
 
 
@@ -222,6 +223,7 @@ def deliver(w: World, t: Task) -> None:
         causes=[d.source],
     )
     agreements.update(w, d.source, receipt)
+    w.people[t.actor].freight_reports.pop(d.source, None)
     if report := w.people[t.actor].pickups.get(d.source):
         if outstanding := w.economy.stock.get(key, {}).get(report.item, 0):
             report.amount, report.evidence = outstanding, receipt

@@ -376,6 +376,8 @@ def check_kin(w: World) -> None:
         ):
             raise Invalid("Unaccounted property")
     for p in w.people.values():
+        for source, learned in p.freight_reports.items():
+            learned.check(source, w.at, w.serial)
         for source, pickup in p.pickups.items():
             if (
                 source != pickup.deposit.source
@@ -394,6 +396,16 @@ def check_kin(w: World) -> None:
             raise Invalid("Invalid forwarding registration.")
     credit.reconcile(w)
     for notice in w.society.notices:
+        if notice.loss:
+            notice.loss.check(notice.shipment, w.at, w.serial)
+            if (
+                notice.loss.status != "lost"
+                or notice.loss.evidence != notice.source
+                or notice.kind != "consignment"
+                or notice.pickup
+                or notice.loss.buyer != notice.town + " market"
+            ):
+                raise Invalid("Invalid consignment loss notice.")
         if (
             notice.pickup
             and (
@@ -571,6 +583,7 @@ def check_markets(w: World) -> None:
             or note.sent > w.at
             or not 0 <= note.mandate <= note.source <= w.serial
             or any(qty < 0 for qty in (*note.demand.values(), *note.surplus.values()))
+            or any(v <= 0 or note.remaining(k) < 0 for k, v in note.committed.items())
             or not note.bids.keys() >= note.demand.keys() | note.surplus.keys()
             or any(value <= 0 for value in note.bids.values())
         ):
@@ -607,6 +620,10 @@ def check_markets(w: World) -> None:
             raise Invalid("Invalid reply to market posting.")
 
     for town, market in w.economy.markets.items():
+        for source, entry in market.inbound.items():
+            entry.check(source, w.at, w.serial)
+            if entry.buyer != town + " market":
+                raise Invalid("Wrong buyer in the freight register.")
         if note := market.posting:
             check(note)
             if note.town != town:

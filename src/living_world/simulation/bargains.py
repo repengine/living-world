@@ -44,7 +44,7 @@ def limit(w: World, sale: Posting, request: Posting, item: str) -> Limit | None:
         or notice.expires <= w.at
     ):
         return None
-    units = min(sale.surplus.get(item, 0), request.demand.get(item, 0))
+    units = min(sale.surplus.get(item, 0), request.remaining(item))
     if not units:
         return None
     letters = exchange(w, sale, request, item)

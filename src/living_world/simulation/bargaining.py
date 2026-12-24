@@ -48,7 +48,7 @@ def substitute(w: World, n: str, item: str, units: int, evidence: set[int]) -> U
         if (
             product not in before
             and item in use.inputs
-            and stock.get(product, 0) + freight.expected(w, town, product)
+            and stock.get(product, 0) + freight.market_supply(w, town, product, evidence)
             < market.needs.get(product, 0)
         ):
             return use
@@ -88,14 +88,14 @@ def _answer(w: World, own: Posting, message: Circular, *, submit: Submit) -> int
     market = e.markets[town]
     stock = inventory(w, shop)
     target = freight.grain_target(w, town) if item == "grain" else market.needs[item]
-    wanted = max(0, target - stock.get(item, 0) - freight.expected(w, town, item))
+    evidence = {message.receipt, own.source}
+    wanted = max(0, target - stock.get(item, 0) - freight.market_supply(w, town, item, evidence))
     wages = sum(e.arrears.get(shop, {}).values())
     funds = cash(w, shop) - wages
     # The distant seller is responsible for the loading decision. Leave room
     # for the tariff named in the counteroffer.
     affordable = max(0, (funds - terms.tariff) // terms.price)
     units = min(terms.units, own.demand.get(item, 0), wanted, affordable)
-    evidence = {message.receipt, own.source}
     use = substitute(w, n, item, units, evidence) if units else None
     shortage = market.unmet.get(item, 0) > 0 or bool(use)
     ceiling = market.bids.get(item, 0) if shortage else freight.BASE[item] // 2
@@ -139,7 +139,8 @@ def _statement(w: World, n: str, message: Circular, trade: TradeReview) -> int:
     shop = town + " market"
     market = w.economy.markets[town]
     stock = inventory(w, shop).get(item, 0)
-    wanted = market.needs.get(item, 0) - stock - freight.expected(w, town, item)
+    evidence = {message.receipt}
+    wanted = market.needs.get(item, 0) - stock - freight.market_supply(w, town, item, evidence)
     short = max(0, min(terms.units - sum(terms.releases.values()), wanted))
     coins = cash(w, shop) - sum(w.economy.arrears.get(shop, {}).values()) - w.civic.toll.get(town, 0)
     regular = freight.routine_import(w, town, item) if trade.regular else 0
@@ -167,7 +168,7 @@ def _statement(w: World, n: str, message: Circular, trade: TradeReview) -> int:
         n,
         action,
         terms.account() + f" We have {stock} here. Our regular request is for {regular}. {reason}",
-        [message.receipt],
+        sorted(evidence),
         other=message.terms.author,
     )
 

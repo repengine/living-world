@@ -19,6 +19,7 @@ from ..domain.accounts import (
 )
 from ..domain.presence import at_service
 from ..domain.resources import Batch
+from ..domain.shipments import FreightReport
 from ..domain.state import Invalid, Stop, Task, World
 from ..domain.ways import Directions
 from . import (
@@ -201,13 +202,24 @@ def deliver(w: World, t: Task) -> None:
     if b is None:
         for item, qty in contents.items():
             transfer(w, key, t.town + " market", item, qty)
-        w.emit(
+        receipt = w.emit(
             n,
             "load delivered",
             f"{n} returned property to the market.",
             changes=contents,
             causes=[load.source],
         )
+        if not load.outbound and len(contents) == 1:
+            # A closing statement can arrive after the first trip back from the port.
+            [(item, qty)] = contents.items()
+            e.markets[t.town].inbound[load.authority] = FreightReport(
+                buyer=t.town + " market",
+                item=item,
+                units=qty,
+                observed=w.at,
+                evidence=receipt,
+                status="received",
+            )
         close_store(w, key)
         del e.loads[n]
         return

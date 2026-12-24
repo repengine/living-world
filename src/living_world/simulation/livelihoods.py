@@ -16,6 +16,7 @@ from . import (
     ambitions,
     cargo,
     drinking,
+    freight,
     mandates,
     methods,
     production,
@@ -164,12 +165,7 @@ def regular(w: World, town: str, role: str, view: Outlook) -> bool:
         or role == "graze"
         and stock["food"] > 2 * e.markets[town].needs["food"]
         or role in {"forge", "repair"}
-        and stock["parts"]
-        + sum(
-            lot.units
-            for lot in e.freight
-            if lot.item == "parts" and lot.buyer == town + " market" and lot.due <= w.at + 3 * DAY
-        )
+        and stock["parts"] + freight.assess(w, town + " market", "parts").due_by(w.at, w.at + 3 * DAY)
         >= e.markets[town].needs["parts"]
         or role == "chop"
         and stock["wood"] > 80

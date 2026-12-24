@@ -6,7 +6,7 @@ import pytest
 from operations import complete_activity
 
 from living_world.application.journal import Ledger
-from living_world.domain import Invalid
+from living_world.domain import Invalid, accounts
 from living_world.domain.claims import Evidence, learn
 from living_world.domain.knowledge import recall, remember
 from living_world.domain.state import DAY, Command, H, Task, World
@@ -91,6 +91,13 @@ def test_freight_owner_learns_of_delivery_only_when_word_returns() -> None:
     w.at = lot.due
     arrivals.receive(w)
     assert n not in w.events[-1].audience and lot.source in p.expecting
+    p.hunger = 4
+    shop = p.town + " market"
+    accounts.consume(w, shop, "food", accounts.available(w, shop, "food"))
+    assert "order six grain" not in plans.relief_options(w, n)
+    uninformed = w.model_copy(deep=True)
+    del uninformed.people[n].freight_reports[lot.source]
+    assert "order six grain" in plans.relief_options(uninformed, n)
     assert w.society.notices[-1].source == w.events[-1].number
     w.at += DAY
     w.blocked["road"] = w.day + 1
@@ -99,6 +106,7 @@ def test_freight_owner_learns_of_delivery_only_when_word_returns() -> None:
     w.at += DAY
     correspondence.deliver(w)
     assert not p.expecting and w.events[-1].kind == "freight notice"
+    assert lot.source in p.pickups and "order six grain" not in plans.relief_options(w, n)
     w.check()
 
 
