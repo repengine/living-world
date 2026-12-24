@@ -11,13 +11,28 @@ def visible(w: World, n: str) -> PriceList | None:
     p = w.people[n]
     m = w.economy.markets[p.town]
     stock = w.economy.stock[p.town + " market"]
-    return PriceList(
+    seen = PriceList(
         site=p.site,
         at=w.at,
         prices=m.prices,
         bids=m.bids,
         empty=sorted(item for item in m.prices if not stock.get(item)),
     )
+
+    chart = p.directions.get(p.town)
+    if (
+        chart
+        and (last := chart.board)
+        and (
+            last.site == seen.site
+            and last.at // DAY == w.day
+            and last.empty == seen.empty
+            and seen.prices == last.prices
+            and seen.bids == last.bids
+        )
+    ):
+        seen.source = last.source
+    return seen
 
 
 def known(w: World, n: str) -> PriceList | None:

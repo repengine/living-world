@@ -18,6 +18,7 @@ from . import (
     politics,
     prices,
     production,
+    surveys,
 )
 from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
@@ -576,11 +577,10 @@ def relief_options(w: World, n: str) -> dict[str, int]:
     if not capable_adult(w, t, n):
         return {}
     pressure = p.hunger >= 3
-    dry = e.land[t].resources["water"].stock < e.markets[t].needs["food"] // 2
+    dry = surveys.expected(w, n, "water") < e.markets[t].needs["food"] // 2
     options: dict[str, int] = {}
-    unfinished = any(
-        job.town == t and job.remaining and n in job.maintainers for job in e.projects.values()
-    )
+    upkeep = surveys.maintenance(w, n)
+    unfinished = any(job.method == "build" and job.contributed for job in upkeep.values())
     if p.thirst or dry or unfinished:
         if dry and not water.priority(w, t) and n != c.leaders[t]:
             options["petition for water"] = 63 + min(20, 5 * p.thirst)
@@ -592,9 +592,8 @@ def relief_options(w: World, n: str) -> dict[str, int]:
             and e.stock[t + " market"].get("parts")
             and p.coins >= e.markets[t].prices["parts"] + 5
         ):
-            for kind in ("well", "cistern"):
-                works = e.projects.get(t + " " + kind)
-                if works and not works.remaining and works.condition <= 5:
+            for kind, job in upkeep.items():
+                if job.method == "repair":
                     options["buy parts and repair " + kind] = 55 + p.traits.get("diligence", 50) // 4
         for option in moves:
             if option in {"carry water", "drink"} and (p.thirst or dry):
@@ -607,10 +606,10 @@ def relief_options(w: World, n: str) -> dict[str, int]:
             and at_service(w, n, "market")
             and p.coins > e.markets[t].prices["boards"] + 4
         ):
-            if any(e.projects[k].remaining for k in (t + " well", t + " cistern") if k in e.projects):
+            if any(job.method == "build" for job in upkeep.values()):
                 options["buy a board for the waterworks"] = 58
     if pressure:
-        empty = not e.stock[t + " market"]["food"]
+        empty = prices.sold_out(w, n, "food")
         if not empty and c.leaders[t] and not politics.unfunded_relief(w, n):
             if not any(o.person == n and o.subject == "relief" for o in c.hearings):
                 options["petition for relief"] = 40 + p.hunger * 5
@@ -628,7 +627,11 @@ def relief_options(w: World, n: str) -> dict[str, int]:
             merchant = e.markets[t].delegate
             if not freight.active(w, t) or (p.hunger >= 8 and not c.service.get("grain " + t)):
                 options["petition for accounts"] = 58
-                willing = [k for k in p.contacts if k != merchant and capable_adult(w, t, k)]
+                willing = [
+                    k
+                    for k in p.contacts
+                    if k != merchant and can_address(w, n, k) and capable_adult(w, t, k)
+                ]
                 if willing:
                     who = max(willing, key=lambda k: p.reputation.get(k, 0))
                     options["propose delegate " + who] = 62 + p.hunger + p.reputation.get(who, 0) // 4

@@ -45,7 +45,7 @@ def upkeep(w: World, town: str, ask: Ask, *, submit: Submit) -> None:
     needs: list[tuple[str, str, int, int]] = []
     for item in ("well", "cistern"):
         works = w.economy.projects.get(town + " " + item)
-        if works and not works.remaining and works.condition <= 5 and at_service(w, issuer, "water"):
+        if works and works.needs_repair() and at_service(w, issuer, "water"):
             needs.append(("repair", item, 5 - works.condition, works.source))
     if (days := w.blocked.get("road", 0) - w.day) > 0 and at_service(w, issuer, "crossing"):
         needs.append(("repair road", "", min(days, 5), 0))

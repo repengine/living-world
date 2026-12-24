@@ -925,6 +925,15 @@ def check_journeys(w: World) -> None:
             and (
                 d.board.site not in w.ways[town]
                 or d.board.at > w.at
+                or not 0 < d.board.source <= w.serial
+                or (board_source := w.current_event(d.board.source)) is not None
+                and (
+                    board_source.kind != "directions"
+                    or board_source.actor != p.name
+                    or board_source.site != d.board.site
+                    or board_source.town != town
+                    or board_source.at > d.board.at
+                )
                 or d.board.bids.keys() != d.board.prices.keys()
                 or any(price <= 0 for price in (*d.board.prices.values(), *d.board.bids.values()))
             )
@@ -932,6 +941,17 @@ def check_journeys(w: World) -> None:
                 key not in w.economy.land[town].resources
                 or report.source > w.serial
                 or report.day > w.day
+                or key != "water"
+                and bool(report.work)
+                or (observed := w.current_event(report.source)) is not None
+                and (
+                    observed.actor != p.name
+                    or observed.kind != "source observed"
+                    or p.name not in observed.audience
+                    or observed.site != report.site
+                    or observed.town != town
+                    or observed.changes.get(key) != report.available
+                )
                 for key, report in d.surveyed.items()
             )
             for town, d in p.directions.items()

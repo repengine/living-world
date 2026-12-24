@@ -150,7 +150,8 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
             continue
         paths[dest] = way.model_copy(deep=True, update={"closed_until": closed})
     rooms = _rooms(w, n, chart, posted)
-    if not changed and not paths and not missing and not rooms and chart.seen:
+    fresh = board is not None and not board.source
+    if not (fresh or changed or paths or missing or rooms) and chart.seen:
         return chart
     observed = [
         roof.source
@@ -162,6 +163,10 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     ]
     gained = len(changed) + len(paths) + len(rooms)
     text = f"{n} checked directions at {site}."
+    if board and fresh:
+        text = f"{n} checked directions, prices and the stalls at {site}."
+        if board.empty:
+            text += " Sold out of " + ", ".join(board.empty) + "."
     if missing:
         text += " A destination is no longer here."
     src = 0
@@ -174,6 +179,8 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
             audience=[n],
             causes=observed,
         )
+        if board and fresh:
+            board.source = src
         p.directions[town] = chart
     for label, room in rooms.items():
         if room:

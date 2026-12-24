@@ -78,6 +78,13 @@ class Way(Record):
     description: str = ""
 
 
+class Upkeep(Record):
+    """Work visible at a visited service, and whether I have already contributed."""
+
+    method: Literal["build", "repair"]
+    contributed: bool
+
+
 class SupplyReport(Record):
     """A personal, dated estimate of the harvest still available at a source."""
 
@@ -88,6 +95,7 @@ class SupplyReport(Record):
     # Supply at a service can include more than the raw source.
     service: int | None = Field(default=None, ge=0)
     rationed: bool = False
+    work: dict[str, Upkeep] = {}
 
 
 class PriceList(Record):
@@ -98,6 +106,7 @@ class PriceList(Record):
     prices: dict[str, int]
     bids: dict[str, int]
     empty: list[str] = []
+    source: int = Field(default=0, ge=0)
 
 
 class RepairNeed(Record):

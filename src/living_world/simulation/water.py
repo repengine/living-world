@@ -113,7 +113,7 @@ def water_options(w: World, n: str, charged: int = 0, *, supplier: str = "") -> 
             if kind in busy:
                 continue
             works = e.projects.get(p.town + " " + kind)
-            if works and not works.remaining and works.condition <= 5 and stock.get("parts", 0):
+            if works and works.needs_repair() and stock.get("parts", 0):
                 options.append("repair " + kind)
             if stock.get("boards", 0) and (
                 (not works and kind == "cistern" and inside(w, n))

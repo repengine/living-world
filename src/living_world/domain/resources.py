@@ -620,6 +620,9 @@ class Waterworks(Record):
     last_work: int = -1
     maintainers: list[str] = []
 
+    def needs_repair(self) -> bool:
+        return not self.remaining and self.condition <= 5
+
 
 class Load(Record):
     """Supplies under another party's title. An interrupted trip still has a carrier."""
