@@ -11,7 +11,18 @@ from dataclasses import replace
 from ..domain.presence import present, witness
 from ..domain.state import Invalid, World
 from ..domain.ways import Directions, RoomReport, SupplyReport, Way
-from . import accommodation, custody, geography, loans, notices, prices, projects, surveys, ways
+from . import (
+    accommodation,
+    custody,
+    freight,
+    geography,
+    loans,
+    notices,
+    prices,
+    projects,
+    surveys,
+    ways,
+)
 from .routes import Route, adjacent, search
 
 
@@ -187,6 +198,7 @@ def observe(w: World, n: str, source: int) -> int:
     learn(w, n)
     notices.visit(w, n, source)
     custody.look(w, n)
+    freight.inspect(w, n, source)
     loans.inspect(w, n, source)
     if w.people[n].obligations:
         projects.inspect(w, n, source)

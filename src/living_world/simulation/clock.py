@@ -311,6 +311,7 @@ def _arrival(w: World, n: str) -> None:
     ]
     finished = [passage.close(w, k) for k in members]
     for leg in finished:
+        freight.inspect(w, leg.actor, leg.cause)
         if leg.journey and not leg.interrupted:
             journeys.advance(w, leg, True, w.serial, disabled, submit=begin)
 
@@ -543,10 +544,12 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
         for attendee in attendees:
             occupation.account_time(w, attendee, final=True)
         w.cause = prior
-    if completed and t.verb == "rest" and w.society.deposits:
-        from .custody import look
+    if completed and t.verb == "rest":
+        freight.inspect(w, t.actor, w.serial)
+        if w.society.deposits:
+            from .custody import look
 
-        look(w, t.actor)
+            look(w, t.actor)
     if completed and t.verb in {"answer", "carry"}:
         drinking.received(w, t, submit=begin)
     if completed and t.verb == "consult":

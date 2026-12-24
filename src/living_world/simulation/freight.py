@@ -340,6 +340,8 @@ def handover(w: World, town: str, delegate: str, source: int) -> None:
     m.mandate_source = source
     m.suspended = not delegate
     m.posting = None
+    if delegate:
+        inspect(w, delegate, source)
 
 
 def incoming(w: World, town: str, item: str) -> int:
@@ -398,21 +400,62 @@ def report_loss(w: World, viewer: str, source: int, loss: FreightReport) -> None
         w.people[viewer].freight_reports[source] = loss
 
 
+def inspect(w: World, n: str, source: int) -> None:
+    """Compare outstanding shipments with the local register while entitled to read it."""
+    p = w.people[n]
+    if not p.freight_reports or authorized(w, p.town) != n:
+        return
+    desk = w.economy.markets[p.town]
+    for key, report in list(p.freight_reports.items()):
+        if report.buyer != p.town + " market":
+            continue
+        entry = desk.inbound.get(key)
+        if entry and entry.status != "sent":
+            w.emit(
+                n,
+                "freight receipt",
+                f"The register shows {entry.units} {entry.item} {entry.status} for {entry.buyer}.",
+                channel="account",
+                audience=[n],
+                causes=[report.evidence, entry.evidence, source],
+            )
+            del p.freight_reports[key]
+        elif report.status == "lost":
+            report_loss(w, n, key, p.freight_reports.pop(key))
+
+
+def _reports(w: World, town: str, observer: str) -> dict[int, FreightReport]:
+    reports: dict[int, FreightReport] = {}
+    if town and (not observer or authorized(w, town) == observer):
+        reports.update(w.economy.markets[town].inbound)
+    if observer:
+        for key, report in w.people[observer].freight_reports.items():
+            # A dated personal report can add an ETA, but cannot undo a receipt.
+            if key not in reports or reports[key].status == "sent":
+                reports[key] = report
+    return reports
+
+
+def outstanding(w: World, n: str) -> list[FreightReport]:
+    """The notebook uses the same visible records as procurement, without changing them."""
+    p = w.people[n]
+    load = w.economy.loads.get(n)
+    return [
+        report
+        for key, report in _reports(w, p.town, n).items()
+        if report.status == "sent" and key not in p.pickups and not (load and load.authority == key)
+    ]
+
+
 def assess(w: World, buyer: str, item: str, *, observer: str = "") -> Assessment:
     """Read the desk alone, or supplement a person's own evidence with authorized books."""
     town = buyer.removesuffix(" market")
     desk = w.economy.markets.get(town) if buyer.endswith(" market") else None
-    reports: dict[int, FreightReport] = {}
+    reports = _reports(w, town if desk else "", observer)
     sources: set[int] = set()
     loading = awaiting = 0
-    if desk and (not observer or authorized(w, town) == observer):
-        reports.update(desk.inbound)
     if observer:
         p = w.people[observer]
-        for key, report in p.freight_reports.items():
-            # A delayed statement has no ETA and cannot undo a receipt.
-            if key not in reports or reports[key].status == "sent":
-                reports[key] = report
         if task := w.tasks.get(observer):
             loading = sum(q.units for q in task.loads if q.buyer == buyer and q.item == item)
             if loading:

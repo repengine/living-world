@@ -32,11 +32,7 @@ def publish(w: World, town: str, *, founding: bool = False) -> None:
     m = w.economy.markets[town]
     if not freight.active(w, town) or not freight.authorized(w, town):
         return
-    # The merchant can now file loss notices received away from the counter.
-    reports = w.people[m.delegate].freight_reports
-    for key, report in list(reports.items()):
-        if report.buyer == town + " market" and report.status == "lost":
-            freight.report_loss(w, m.delegate, key, reports.pop(key))
+    freight.inspect(w, m.delegate, m.mandate_source)
     if not m.mandate_author:
         m.mandate_author = m.delegate
     stock = w.economy.stock[town + " market"]

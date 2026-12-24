@@ -360,8 +360,9 @@ def _deliveries(w: World, n: str) -> list[str]:
     ]
     expected = [
         f"{lot.units} {lot.item} expected {timestamp(lot.due)} via {lot.route}."
-        for lot in p.expecting.values()
         if lot.due is not None
+        else f"{lot.units} {lot.item} dispatched. No arrival date reported."
+        for lot in freight.outstanding(w, n)
     ]
     return [*expected, *reports, *attendance.announced(w, n)]
 
