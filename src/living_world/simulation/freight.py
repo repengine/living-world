@@ -34,11 +34,17 @@ def customary(w: World) -> dict[str, int]:
     return BASE | {item: spec.price for item, spec in w.economy.implements.items()}
 
 
+def replacement_days(w: World, town: str) -> int:
+    """The next regular order still needs a crossing after the books reopen."""
+    return TRADE_PERIOD + w.economy.land[town].travel_days
+
+
 def post(w: World, town: str, population: int) -> None:
     e = w.economy
     m = e.markets[town]
     m.production = [x for x in m.production if x.at // DAY >= w.day - TRADE_PERIOD]
-    m.issues = {day: goods for day, goods in m.issues.items() if day >= w.day - TRADE_PERIOD}
+    oldest = w.day - replacement_days(w, town)
+    m.issues = {day: goods for day, goods in m.issues.items() if day >= oldest}
     stock = e.stock[town + " market"]
     m.needs = {
         "food": max(6, population * 4),
@@ -338,18 +344,24 @@ def reserve_floor(w: World, town: str) -> int:
 
 
 def forecast_use(w: World, town: str, item: str) -> int:
-    """Allow for local use at the last trading period's rate until a replacement could arrive.
+    """Reserve against both current demand and intermittent withdrawals.
 
-    Quotes precede loading by a day. A decision at the landing has to last until
-    the following round plus transit. No unreceived cargo is counted as stock.
+    A quiet trading period can be shorter than the wait for a replacement.
+    Keep at least one comparable interval of observed withdrawals. A recent
+    surge can raise that estimate, without counting either issue twice.
     """
     elapsed = min(TRADE_PERIOD, w.day)
     if not elapsed:
         return 0
     issues = w.economy.markets[town].issues
-    spent = sum(issues.get(day, {}).get(item, 0) for day in range(w.day - elapsed, w.day))
-    horizon = TRADE_PERIOD + w.economy.land[town].travel_days
-    return (spent * horizon + elapsed - 1) // elapsed
+    horizon = replacement_days(w, town)
+    recent = observed = 0
+    for day, goods in issues.items():
+        if w.day - horizon <= day < w.day:
+            observed += goods.get(item, 0)
+            if day >= w.day - elapsed:
+                recent += goods.get(item, 0)
+    return max(observed, (recent * horizon + elapsed - 1) // elapsed)
 
 
 def surplus(w: World, town: str, item: str, *, carried: int = 0) -> int:

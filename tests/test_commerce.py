@@ -322,3 +322,30 @@ def test_a_merchant_checks_the_books_if_there_is_still_someone_to_trade_with(
     assert not any(x.route == "outside" for x in w.economy.freight)
     assert freight.active(w, TOWN)
     w.check()
+
+
+@pytest.mark.parametrize("item", ["parts", "wool"])
+@pytest.mark.parametrize(("transit", "expected"), [(3, 1), (1, 4)])
+def test_a_quiet_trade_period_does_not_erase_demand_during_a_longer_replacement_cycle(
+    item: str, transit: int, expected: int
+) -> None:
+    w = opening()
+    m = w.economy.markets[TOWN]
+    w.economy.land[TOWN].travel_days = transit
+    for supply, limit in freight.STAPLES.items():
+        if supply != item:
+            accounts.endow(w, SHOP, 0, {supply: max(0, limit - accounts.available(w, SHOP, supply))})
+    accounts.endow(w, SHOP, 0, {item: m.needs[item] + 7 - accounts.available(w, SHOP, item)})
+    accounts.transfer(w, SHOP, "Jon", item, 3)
+    assert m.issues[0][item] == 3 and accounts.available(w, SHOP, item) == m.needs[item] + 4
+    # Hold all other demand constant while the last issue ages out of the trading period.
+    w.at = 6 * DAY
+    freight.post(w, TOWN, w.population()[TOWN])
+    t = Task(actor=N, town=TOWN, verb="dispatch")
+    shipping.propose(w, t)
+    assert sum(q.units for q in t.tenders if q.item == item and q.buyer == "outside") == expected
+    assert freight.forecast_use(w, TOWN, item) == 4 - expected
+    w.at = 8 * DAY
+    freight.post(w, TOWN, w.population()[TOWN])
+    assert not m.issues and freight.surplus(w, TOWN, item) == 4
+    w.check()
