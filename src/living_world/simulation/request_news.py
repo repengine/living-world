@@ -3,7 +3,7 @@
 from ..domain import Invalid
 from ..domain.knowledge import remember
 from ..domain.presence import can_address, free_listener, present, witness
-from ..domain.requests import RequestMemory
+from ..domain.requests import RequestMemory, Terms
 from ..domain.state import Appeal, Task, World, timestamp
 from .access import responsible
 
@@ -101,31 +101,65 @@ def can_extend(w: World, a: Appeal, helper: str) -> bool:
     )
 
 
-def check_in(w: World, t: Task, source: int) -> int:
-    """An absent or occupied recipient cannot explain what happened while away."""
-    if not free_listener(w, t.actor, t.target):
-        raise Invalid("The recipient is unavailable here.")
-    view = w.people[t.actor].requests.get(t.target)
-    if (a := w.appeals.get(t.target)) and a.source == t.agreement:
-        if view and view.source == a.source and a.amount != view.amount:
-            event = w.emit(
-                t.actor,
-                "request balance",
-                f"{t.actor} checked the balance for {t.target}. {a.description()} remains.",
-                audience=[t.actor],
-                causes=[t.agreement, source],
-                changes={a.item: a.amount},
-            )
-            a.causes.append(event)
-            receive(w, a, event)
-        return 0
-    event = w.emit(
-        t.actor,
-        "request closed",
-        f"{t.actor} found that {t.target}'s earlier request for {t.item} was no longer open.",
-        audience=[t.actor],
-        causes=[t.agreement, source],
+def can_offer(w: World, n: str, terms: Terms) -> bool:
+    """An earlier listener can approach a person without knowing what happened since."""
+    view = w.people[n].requests.get(terms.person)
+    return bool(
+        view
+        and view.source == terms.source
+        and view.may_answer(w.at)
+        and n not in w.civic.imprisoned
+        and w.people[n].town == view.town
+        and can_address(w, n, terms.person)
     )
-    if view and view.source == t.agreement:
-        view.update(w.events[-1], t.actor)
+
+
+def check_in(w: World, t: Task, source: int) -> int:
+    """Confirm an existing request in person, before collection or a proposed handoff."""
+    n = t.actor
+    k = t.delivery.recipient if t.delivery else t.target
+    if (
+        not can_address(w, n, k)
+        or n in w.civic.imprisoned
+        or t.collected
+        and not free_listener(w, n, k)
+    ):
+        raise Invalid("The recipient is unavailable here.")
+    view = w.people[n].requests.get(k)
+    if not view or not view.may_answer(w.at):
+        raise Invalid("There is no outstanding request.")
+    agreement = t.delivery.agreement if t.delivery else t.agreement
+    if agreement and agreement != view.source:
+        raise Invalid("The original request changed. Give a new instruction.")
+    if (a := w.appeals.get(k)) and a.source == view.source:
+        if a.amount == view.amount and a.due == view.due:
+            return 0
+        if not free_listener(w, n, k):
+            raise Invalid("The recipient is unavailable here.")
+        event = w.emit(
+            n,
+            "request balance",
+            f"{n} checked with {k}. The request is now for {a.description()} by {timestamp(a.due)}.",
+            audience=[n],
+            causes=[view.source, source],
+            changes={a.item: a.amount},
+            until=a.due,
+        )
+        a.causes.append(event)
+        receive(w, a, event)
+        if t.delivery and t.units > a.amount:
+            if not t.delivery.partial:
+                return event
+            t.units = a.amount
+        return 0
+    if not free_listener(w, n, k):
+        raise Invalid("The recipient is unavailable here.")
+    event = w.emit(
+        n,
+        "request closed",
+        f"{n} found that {k}'s earlier request for {view.item} was no longer open.",
+        audience=[n],
+        causes=[view.source, source],
+    )
+    view.update(w.events[-1], n)
     return event

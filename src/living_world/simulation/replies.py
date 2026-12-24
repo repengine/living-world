@@ -5,6 +5,7 @@ accept an offer, withdraw a filing or pay a debt concerns one earlier
 event. Remembering it grants neither access nor an advance reservation.
 """
 
+from ..domain.presence import can_address
 from ..domain.state import Invalid, Task, World
 from . import bargains, households, notices, relationships, request_news, staffing, testimony
 
@@ -51,8 +52,13 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
                 source = offer.event
             elif verb in {"contribute", "fulfill"} and offer.accepted:
                 source = offer.accepted
+    elif verb in {"answer", "refuse", "volunteer", "explain"} and delayed:
+        known = p.requests.get(k)
+        source = known.source if known and known.may_answer(w.at) else None
     elif verb in {"answer", "refuse", "volunteer", "delay", "explain"}:
         appeal = request_news.extension(w, t) if verb == "delay" else w.appeals.get(k)
+        if verb != "delay" and not can_address(w, n, k):
+            raise Invalid("The requested meeting is unavailable.")
         source = appeal.source if appeal and n in appeal.witnesses else None
     elif verb in {"appoint", "reject", "withdrawal"}:
         filing = w.civic.applications.get(n if verb == "withdrawal" else k)

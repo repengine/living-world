@@ -119,6 +119,18 @@ def stops(w: World, t: Task) -> list[Stop]:
     ]
 
 
+def confirmed(w: World, t: Task) -> bool:
+    """A proposal can become obsolete before it starts, including under a standing order."""
+    if t.journey or t.travel_to:
+        return True
+    if t.verb != "answer" and not (t.delivery and t.delivery.method == "answer"):
+        return True
+    if changed := request_news.check_in(w, t, t.cause):
+        t.cause = changed
+        return False
+    return True
+
+
 def validate(w: World, t: Task) -> None:
     """The buyer obtains their own goods on agreed terms. No remote check of the recipient."""
     delivery = t.delivery

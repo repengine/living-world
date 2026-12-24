@@ -8,7 +8,7 @@ from test_volunteers import visit
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
-from living_world.domain.state import DAY, H, Task, World
+from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import appeals, attendance, clock, decisions, play
 
@@ -118,3 +118,59 @@ def test_remembering_a_request_requires_the_original_personal_receipt(corruption
         heard.promised = heard.source
     with pytest.raises(Invalid, match="request|reply"):
         w.check()
+
+
+@pytest.mark.parametrize("delivered", [0, 1, 3])
+@pytest.mark.parametrize("returning", [False, True])
+def test_the_same_standing_instruction_can_meet_three_different_balances(
+    tmp_path: Path, delivered: int, returning: bool
+) -> None:
+    w = separated(delivered)
+    k, n = "Jon", "Alys"
+    initial = w.people[k].inventory["food"]
+    source = w.people[k].requests[n].source
+    db = Ledger(tmp_path)
+    db.start("order", w)
+    _, scheduled = db.run("order", Command(kind="order", text="in 30 minutes, answer 3 food Alys"))
+    [order] = scheduled.orders
+    assert order.agreement == source and order.units == 3
+    if returning:
+        _, close = db.run("order", Command(kind="action", text="move Fields"))
+        before = close.model_dump_json()
+        assert "answer 3 food Alys" in play.suggestions(close)
+        assert close.model_dump_json() == before
+    rev, due = db.run("order", Command(kind="wait", until=order.due))
+    assert due.at == order.due and not due.orders
+    view = due.people[k].requests[n]
+    if returning:
+        assert view.amount == 3 - delivered
+        if delivered:
+            notice = next(e for e in due.events if e.number == view.latest)
+            assert source in notice.causes and notice.at == order.due and notice.site == "Fields"
+            assert notice.kind == ("request closed" if delivered == 3 else "request balance")
+        if delivered < 3:
+            assert due.tasks[k].holds == {k: {"food": 3 - delivered}}
+            assert due.tasks[n].attending == "answer"
+            rev, due = db.run("order", Command(kind="wait", until=order.due + 60))
+        assert n not in due.appeals and not due.people[k].requests[n].amount
+        assert due.people[k].inventory["food"] == initial - (3 - delivered)
+        assert due.people[n].inventory["food"] == w.people[n].inventory["food"] + (3 - delivered)
+    else:
+        assert k not in due.tasks and due.people[k].inventory["food"] == initial and view.amount == 3
+        assert due.events[-1].kind == "missed order" and "unavailable" in due.events[-1].text
+        assert not any(e.kind in {"request closed", "request balance"} for e in due.events)
+    assert Ledger(tmp_path).replay("order") == rev
+
+
+def test_an_exact_shopping_instruction_cannot_spend_after_the_need_shrinks() -> None:
+    w = separated(1)
+    k, n = "Jon", "Alys"
+    complete_activity(w, k, "move", "Fields")
+    quotes = play.parse(w, "answer by buying 3 food for Alys up to 3 coins", "", decisions.disabled)
+    assert quotes.delivery and not quotes.delivery.partial
+    before = w.people[k].coins
+    clock.begin(w, quotes)
+    assert w.people[k].coins == before and k not in w.tasks and k not in w.journeys
+    assert w.people[k].requests[n].amount == 2 and w.events[-1].kind == "request balance"
+    assert "answer 2 food Alys" in play.suggestions(w)
+    w.check()

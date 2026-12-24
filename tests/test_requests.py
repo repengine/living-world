@@ -94,3 +94,23 @@ def test_a_drink_after_a_shortage_preserves_a_later_opportunity_to_help(tmp_path
     assert later.economy.exposures[n].eaten == 3
     assert Ledger(tmp_path).replay("dry") == rev
     later.check()
+
+
+@pytest.mark.parametrize(("supply", "verb"), [("water", "carry"), ("food", "give"), ("food", "aid")])
+def test_only_an_explicit_answer_may_rely_on_the_recipients_request(supply: str, verb: str) -> None:
+    n, k = "Ewan", "Mira"
+    w = opening()
+    play.enter(w, n, "")
+    w.people[n].reputation[k] = -50
+    appeals.open_request(w, n, supply, 1, addressed=True, submit=clock.begin)
+    a = w.appeals[n]
+    before = accounts.totals(w)
+    with pytest.raises(Invalid, match="agree first"):
+        clock.begin(w, Task(actor=k, verb=verb, target=n, item=supply))
+    assert w.appeals[n].amount == 1 and not w.tasks and accounts.totals(w) == before
+    complete_activity(w, k, "answer", supply, n)
+    assert n not in w.appeals and a.attempts[k] and not w.people[k].requests[n].amount
+    assert w.at == (H if supply == "water" else 60)
+    [exchange] = [e.resolution for e in w.events if e.resolution and e.resolution.operation == "answer"]
+    assert exchange.attended == {n: 60} and exchange.completed
+    w.check()

@@ -607,7 +607,7 @@ def suggestions(w: World) -> list[str]:
             out.append(f"redeem {short} food")
         if meals.offer(w, n, n, short):
             out.append(f"pack {short} food")
-    for request in w.appeals.values():
+    for request in p.requests.values():
         out.extend(delivery_orders.suggestions(w, n, request))
     for a in w.society.offers:
         if n == a.target and not a.accepted and together(w, n, a.actor):

@@ -3,6 +3,7 @@
 from ..domain.accounts import available, free_jar, room
 from ..domain.participation import Delivery
 from ..domain.presence import at_service, can_address, can_answer
+from ..domain.requests import Terms
 from ..domain.resources import JAR
 from ..domain.state import Appeal, H, Invalid, Task, World
 from . import attendance, directions, errands, journeys, needs, outreach, request_news, water
@@ -23,9 +24,9 @@ def reserve(w: World, n: str, item: str) -> int:
     return {"food": needs.remaining(w, n), "coins": 8}.get(item, 0)
 
 
-def direct_supply(w: World, a: Appeal, n: str, *, keep: int = 0) -> tuple[int, int]:
+def direct_supply(w: World, a: Terms, n: str, *, keep: int = 0) -> tuple[int, int]:
     """How much can change hands here and by when? Consent is still checked at handoff."""
-    if n in w.tasks or not can_answer(w, a, n) or n in a.informed or n in a.refused:
+    if n in w.tasks or not request_news.can_offer(w, n, a):
         return 0, 0
     if a.item != "water":
         if w.at + attendance.HANDOFF > a.due:
@@ -42,7 +43,7 @@ def direct_supply(w: World, a: Appeal, n: str, *, keep: int = 0) -> tuple[int, i
     return 0, 0
 
 
-def order(a: Appeal, *, deadline: int, budget: int = 0, partial: bool = False) -> Delivery:
+def order(a: Terms, *, deadline: int, budget: int = 0, partial: bool = False) -> Delivery:
     return Delivery(
         recipient=a.person,
         method="answer",

@@ -114,6 +114,9 @@ class RequestMemory(Terms):
     def pending(self, now: int) -> bool:
         return self.amount > 0 and now < self.due
 
+    def may_answer(self, now: int) -> bool:
+        return self.pending(now) and not self.declined
+
     def appointment(self, now: int) -> int:
         review = self.due - self.lead
         if (
@@ -153,6 +156,7 @@ class RequestMemory(Terms):
             amount -= event.changes[self.item]
         elif event.kind == "request balance":
             amount = event.changes[self.item]
+            self.due = event.until
         elif event.kind in {"resolved", "unmet", "request lapsed", "request closed"}:
             amount = 0
         elif event.kind == "extension":
@@ -185,7 +189,7 @@ class RequestMemory(Terms):
             and (
                 n not in last.audience
                 or last.at != self.learned_at
-                or last.kind in {"appeal", "further request", "extension"}
+                or last.kind in {"appeal", "further request", "extension", "request balance"}
                 and last.until != self.due
                 or last.kind == "request balance"
                 and last.changes.get(self.item) != self.amount

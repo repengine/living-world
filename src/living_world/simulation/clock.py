@@ -341,6 +341,8 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task,
     ):
         commerce.arrange(w, t, ask, submit=begin)
         return
+    if not errands.confirmed(w, t):
+        return
     if t.delivery and not t.journey:
         steps = errands.stops(w, t)
         j = journeys.embark(

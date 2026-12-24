@@ -412,7 +412,7 @@ def trip(w: World, t: Task, *, starting: bool = False) -> int:
         elif not claim.household:
             t.receive(
                 claim.recipient,
-                "request" if authorized_delivery(w, t.actor, claim.recipient, t.units) else "offer",
+                "request" if t.verb == "answer" else "offer",
             )
         t.water = claim
         t.effort = int(bool(claim.draw))
@@ -510,14 +510,3 @@ def settle_queue(w: World, trips: list[Task], delivered: dict[str, list[str]]) -
                 causes=[policy],
                 changes={"set aside": len(line), "hours": -sum(t.town == town for t in trips)},
             )
-
-
-def authorized_delivery(w: World, n: str, name: str, units: int) -> bool:
-    request = w.appeals.get(name)
-    return bool(
-        request
-        and request.item == "water"
-        and request.amount >= units
-        and n in request.witnesses
-        and request.due >= w.at
-    )

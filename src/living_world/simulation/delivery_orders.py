@@ -4,14 +4,15 @@ import re
 
 from ..domain.accounts import room
 from ..domain.participation import Delivery
-from ..domain.presence import can_answer, can_work, together
+from ..domain.presence import can_work, together
+from ..domain.requests import RequestMemory
 from ..domain.resources import PACK
-from ..domain.state import Appeal, H, Invalid, Task, World
-from . import assistance, attendance, prices
+from ..domain.state import H, Invalid, Task, World
+from . import assistance, attendance, prices, request_news
 
 
-def suggestions(w: World, n: str, request: Appeal) -> list[str]:
-    if not can_answer(w, request, n) or n in request.refused or n in request.informed:
+def suggestions(w: World, n: str, request: RequestMemory) -> list[str]:
+    if not request_news.can_offer(w, n, request):
         return []
     out = []
     k = request.person
@@ -56,10 +57,10 @@ def parse(w: World, n: str, text: str) -> Task | None:
         raise Invalid("Choose a recipient here and an amount to bring.")
     if answer:
         if (
-            not (a := w.appeals.get(k))
+            not (a := w.people[n].requests.get(k))
             or a.item != item
             or int(units) > a.amount
-            or not can_answer(w, a, n)
+            or not request_news.can_offer(w, n, a)
         ):
             raise Invalid("Choose the supplies and amount still requested.")
         request = assistance.order(a, deadline=a.due, budget=limit)
