@@ -157,7 +157,7 @@ and generation of new regions in Phase 18.
 - [ ] `4B.3` Recheck the available share after a household move, interruption or competing withdrawal. Reconcile actual intake with the daily settlement.
 - [ ] `4E.3` Carry a leaking inn through lost beds, guests seeking alternatives, material repairs and the effect on income.
 - [ ] `4B.4` Trace public relief when the official is unavailable. Compare valid prior delegation with a need that remains unmet. Revisit general delegation in Phase 13.
-- [ ] `4A.3` Give the player a warning while an attainable remedy remains, then show what was consumed and what harm persists.
+- [x] `4A.3` Give the player a warning while an attainable remedy remains, then show what was consumed and what harm persists.
 
 ### Behavioral acceptance
 

@@ -1984,3 +1984,41 @@ describes that unentered worker's particular week. The focused run had
 314 passes and five failures from assuming automatic drinking. The eight
 rechecks follow interrupted care, actual intake, frost and rotation.
 The six new agenda comparisons passed. No paid, human or E4 evidence.
+
+
+### Actionable warnings and revisiting a concern · worlds 60–61
+
+At 39c4467 the [intake controls](../../tests/test_intake.py) follow Jon at
+the source and Kit in the districts, both offline on seed 42. Ordinary
+waits stop at 19:00. To collect and drink took 61 and 87 minutes. With
+86 minutes left the second option was no longer suggested. A dry spring
+was invisible until arrival. Earlier injury outlasted a partial purchase.
+A scheduled meal or a choice to keep food for another person still needs
+a separate receipt. A freight test at a9f8bd9 now checks the goods in
+transit across both warnings.
+
+Full CI at 97c0318 reached 1,057 passes, seven failures and 95.46% overall
+coverage. Five failures arose from proposing a conversation with a sleeper.
+One town first stopped on day 53. At c187cb8 the [listener checks](../../tests/test_knowledge.py)
+distinguish two private reviews from one heard question and a failure to
+hear it. The same access rule applies to a will. At 053d275 the
+[14-day comparison](../../tests/test_development.py) shows Sol finishing
+both personal shifts and Ruan only one, each also working for the market.
+Ewan repaid Mira. All 136 focused checks passed. Full histories and browser
+checks remain due.
+
+The seventh failure was a real tie. Under the flour blockade, the markets
+held 24 parts in both worlds after 33 days. With and without access to
+external parts, respectively, consumption was 42 and 35. The restricted
+markets held less on 19 days. The sum of their daily stocks was lower by
+58. Without a flour blockade it was lower by 90. At 80ab3ed the
+[comparison](../../tests/test_communities_economy.py) adds interval and
+consumption checks. The endpoint assertion remains open. Do not infer
+effects on welfare from balances alone.
+
+Initial household review, offline seed 42. Two short residents at South
+farm could each count the same two remaining portions. The separate
+household at Salt steps could still use a common cistern. A weekly review
+could replace Jon with Vera when neither was at home. Physical capacity
+to work moved to presence at b19effc to keep access independent of
+production. No inference or confirmation seeds were used.

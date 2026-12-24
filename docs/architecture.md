@@ -292,3 +292,13 @@ instruction and a direct command. [Water](../src/living_world/simulation/water.p
 can reopen a missed appointment after care ends, even with an empty spring.
 Only actual intake counts. Meal settlement still needs the corresponding
 access and participation review.
+
+
+[Personal intake](../src/living_world/simulation/intake.py) reports recorded
+consumption, yesterday's result and outstanding impairment. The clock
+can stop a long wait privately before the final meal or water opportunity.
+An estimate includes using the supplies after collecting them. An actor
+only sees local availability and known routes. A suggestion cannot authorize
+an order. The [presence rules](../src/living_world/domain/presence.py)
+also own physical capacity to start work and distinguish an audible
+approach from having time to engage.
