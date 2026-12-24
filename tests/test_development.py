@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from operations import complete_activity
+from operations import complete_activity, inn_layout
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts, development
@@ -52,10 +52,13 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
         w.check()
 
 
-def test_failed_method_can_still_teach_when_it_actually_improves_the_skill() -> None:
-    w = opening()
-    clock.advance(w, 7 * DAY)
-    p = w.people["Alys"]
+@pytest.mark.parametrize(("central", "learner", "days"), [(True, "Alys", 7), (False, "Tove", 9)])
+def test_failed_method_can_still_teach_when_it_actually_improves_the_skill(
+    central: bool, learner: str, days: int
+) -> None:
+    w = inn_layout(central)
+    clock.advance(w, days * DAY)
+    p = w.people[learner]
     aim = next(a for a in p.development.former if a.interest == "mastery")
     bought = next(
         e

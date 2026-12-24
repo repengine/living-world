@@ -1,6 +1,7 @@
 """Run a scripted request through the real scheduler and require its own receipt."""
 
 from living_world.domain.state import Invalid, Task, World
+from living_world.settings.coast import opening
 from living_world.simulation import clock
 
 
@@ -24,3 +25,13 @@ def complete_activity(
     if any(e.kind == "declined" for e in w.events[start:]):
         raise Invalid("Recipient declined.")
     raise AssertionError(f"{verb} by {n} has no execution receipt at {w.at}.")
+
+
+def inn_layout(central: bool) -> World:
+    """Keep the original gathering point as a physical control alongside the separate inn."""
+    w = opening(42)
+    if central:
+        for town, keeper in w.society.inn_register.items():
+            w.economy.homes[w.people[keeper].home].site = w.services[town]["market"]
+    w.check()
+    return w

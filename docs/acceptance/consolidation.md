@@ -1514,3 +1514,25 @@ spring alone, a resident died of hunger in a blockade comparison, a
 standing order interrupted the approach to a road and a seven-day
 experiment did not occur after moving the inn. No subsequent browser
 or coverage gate was inferred. Diagnose those histories separately.
+
+### Supply and approach corrections on ee5f8ad and this change · rules 40
+
+The drought comparison had exposed a net balance of minus six before
+accounting for reserve stores. A kitchen can draw from those stores.
+The unclaimed amount at the spring now respects both constraints.
+Reproduced with a two-unit field claim and one drink in a cistern. A
+second case checks the observed quantity before and after release.
+
+Seed 42 offline. A missed order stopped the player after ten minutes of
+a fifteen-minute walk. Verify that state, then the road and reversal.
+Keep the original seven-day Alys control with the centralized houses.
+In the separate-inn history Tove also purchased flour, failed the trial
+at a cost and learned from it within nine days. The same proof applies
+to both. All 22 selected checks passed.
+
+With the invalid supply report fixed the 25-day drought check found
+deprivation deaths at the inn. An unblocked comparison stopped at the
+first hunger death on day 19. A dependent was at the inn, the caregiver
+had money and a stocked market was a walk away. Requests did not bring
+food. A separate failure involved repeated trips arriving after the
+spring was exhausted. Keep both controls and investigate access.

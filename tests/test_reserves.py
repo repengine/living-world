@@ -9,7 +9,7 @@ from living_world.domain import Invalid, accounts
 from living_world.domain.resources import Waterworks
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, livelihoods, production, water
+from living_world.simulation import activities, clock, directions, livelihoods, production, water
 
 T = "Greyhaven"
 
@@ -84,6 +84,14 @@ def test_a_kitchen_and_a_field_compete_for_water_but_only_one_can_use_the_cister
     accounts.endow(w, "Ruan", 0, {"grain": 1, "fuel": 1})
     clock.begin(w, Task(actor="Ruan", verb="work", item="hearth"))
     assert not water.available(w, T)
+    # The household can draw from storage. The two spring measures are
+    # promised to the field, without a fictitious negative spring balance.
+    assert accounts.unclaimed(w, T, "water") == 0
+    directions.learn(w, "Dain")
+    directions.inspect(w, "Dain", 0)
+    assert w.people["Dain"].directions[T].surveyed["water"].available == 0
+    assert directions.expected(w, "Dain", "water") == 0
+    w.check()
     clock.advance(w, 2 * H)
     assert works.drawn == 1 and not works.stored and w.economy.land[T].resources["water"].stock == 2
     assert w.economy.water_used[T + " hearth"] == 1
@@ -196,4 +204,27 @@ def test_deliberate_meal_holds_exact_food_until_eaten() -> None:
     activities.resume(w, n)
     clock.advance(w, 900)
     assert w.economy.eaten[n] == 2 and not accounts.available(w, n, "food")
+    w.check()
+
+
+def test_observed_spring_capacity_uses_only_the_uncovered_part_of_flexible_claims() -> None:
+    w = opening()
+    leave(w, "water", 3)
+    w.economy.projects[T + " cistern"] = Waterworks(
+        site="Square",
+        town=T,
+        owner="Jon",
+        flow=1,
+        remaining=0,
+        condition=2,
+        source=0,
+        stored=1,
+        captured=1,
+    )
+    clock.begin(w, Task(actor="Jon", verb="carry", item="water", units=2))
+    assert accounts.free_water(w, T) == 2
+    assert accounts.unclaimed(w, T, "water") == 2
+    activities.stop(w, "Jon")
+    assert accounts.free_water(w, T) == 4
+    assert accounts.unclaimed(w, T, "water") == 3
     w.check()

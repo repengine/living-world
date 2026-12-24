@@ -87,6 +87,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Bind pass departure to the actual road entrance, approach it from a second site and distinguish reversal, loss and arrival.
 - [x] Load service points, roads, homes, resources and fixed tools from setting data. Exercise directory discovery, changing costs, work, delivery and replay across two different districts.
 - [ ] Connect a shared approach and onward walk for groups. Recheck each traveler and the invitation, then separate admission from arrival.
+- [x] Distinguish source-specific availability from pooled cooking and drinking claims. Recheck visible availability across storage and released reservations.
 - [ ] Ground services, land, equipment, stores and people in a common geography. Connect discovery, travel choice, routes, access changes, execution and reconsideration. Test redistributed settlements with sufficient, unwilling and blocked histories.
 - [x] Classify participant roles by physical exchange and consent. Compare gifts, help, provision, promises, payments and appeals. Check refusals after harm and the loss of an optional participant.
 - [ ] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.

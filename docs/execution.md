@@ -433,3 +433,8 @@ Opening a claim and ending it have different dependencies. The end of a
 task needs its accepted terms, elapsed time, disposition and the resources
 and people to release. No further deliberation is necessary to cancel.
 Only an arrival due now or an actual death can retire the passage record.
+
+If a field holds the last two units of spring water and a kitchen claims a
+unit from the whole system with one available in storage, there are zero
+free spring measures. Releasing the kitchen claim frees a pooled measure
+and leaves the field's two units reserved.

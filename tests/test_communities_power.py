@@ -1,5 +1,5 @@
 import pytest
-from operations import complete_activity
+from operations import complete_activity, inn_layout
 
 from living_world.domain import accounts
 from living_world.domain.state import DAY, Command, H, Invalid, Task, World
@@ -319,11 +319,7 @@ def test_water_reserve_cost_and_consent() -> None:
 @pytest.mark.parametrize("choice", ["raid", "withdraw", "parley", "cut", "refuse"])
 @pytest.mark.parametrize("central", [True, False])
 def test_armed_column_alternatives_in_player_time(choice: str, central: bool) -> None:
-    w = opening()
-    if central:
-        # Preserve the original control alongside the separate inn.
-        for home in w.economy.homes.values():
-            home.site = "Square"
+    w = inn_layout(central)
     play.enter(w, "Hugh", "")
     if choice == "refuse":
         w.civic.mandate["Alderwick"] = 0

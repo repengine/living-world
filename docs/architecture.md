@@ -183,3 +183,8 @@ attach the receipt, record cancellation and close the wider purpose.
 A pass crossing starts through the clock, including for a party. The
 passage owner closes a crossing only when due or after death. These
 parts no longer participate in the peer rule cycle.
+
+A source report uses the same [unclaimed quantity](../src/living_world/domain/accounts.py)
+as production. At a spring this is limited both by claims restricted to the
+spring and by claims on the total supply. The intermediate balance before
+adding reserve stores is private to that calculation.

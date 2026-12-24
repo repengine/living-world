@@ -232,7 +232,13 @@ def test_actions_observation_and_reversible_interrupts() -> None:
     assert w.player not in w.tasks and w.player not in w.suspended
     turn(w, "clear", "watch")
     turn(w, "in 10 minutes, buy 1 food", "order")
+    approach = w.at
     turn(w, "go to Alderwick")
+    assert w.at == approach + 10 * 60 and "Mill to Square" in play.scene(w)
+    assert any(e.kind == "missed order" and e.actor == "Jon" for e in w.events)
+    assert w.tasks["Jon"].verb == "move" and "Jon" not in w.travel
+    turn(w, "until free", "wait")
+    assert w.at == approach + 15 * 60 and w.travel["Jon"].origin == "Square"
     assert "road" in play.scene(w) and "turn back" in play.suggestions(w)
     turn(w, "turn back")
     turn(w, "travel Alderwick")

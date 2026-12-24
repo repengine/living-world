@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from community_audit import panel
 from community_branches import execution
-from operations import complete_activity
+from operations import complete_activity, inn_layout
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
@@ -19,11 +19,7 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(
     tmp_path: Path, inn: str, experimenter: str
 ) -> None:
     db = Ledger(tmp_path)
-    # Reproduce the original centralized geography as well as the new separation.
-    initial = opening(42)
-    for label in initial.society.inn_register.values():
-        initial.economy.homes[initial.people[label].home].site = inn
-    db.start("base", initial)
+    db.start("base", inn_layout(inn == "Square"))
     for day in (2, 11):
         _, end = db.run("base", Command(kind="advance", until=day * DAY))
     events = db.history("base", limit=end.serial)

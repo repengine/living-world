@@ -14,7 +14,16 @@ if TYPE_CHECKING:
 
 
 def unclaimed(w: World, town: str, resource: str) -> int:
-    """Material left at its source. A reservation is a claim, never early extraction."""
+    """Additional units a visitor can actually take at a particular source."""
+    if resource == "water":
+        # Drink and cooking claims can use the cistern or well. They only
+        # restrict access to the spring once that alternative runs out.
+        return min(spring_water(w, town), free_water(w, town))
+    return _after_work(w, town, resource)
+
+
+def _after_work(w: World, town: str, resource: str) -> int:
+    """Net of work orders only. A pooled balance still requires its stores."""
     resource_pool = w.economy.land[town].resources[resource]
     return resource_pool.stock - sum(
         t.batch.raw.get(resource, 0) - (t.batch.carried_water if resource == "water" else 0)
@@ -35,7 +44,7 @@ def spring_water(w: World, town: str) -> int:
 
 def free_water(w: World, town: str) -> int:
     e = w.economy
-    total = unclaimed(w, town, "water")
+    total = _after_work(w, town, "water")
     if e.projects:
         for kind in ("well", "cistern"):
             works = e.projects.get(town + " " + kind)
