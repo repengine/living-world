@@ -13,7 +13,7 @@ from community_trials import control, metrics
 
 from living_world.application.journal import LOCAL_LIMIT, Ledger
 from living_world.domain import accounts
-from living_world.domain.state import DAY, Command, Event, H, Invalid, World
+from living_world.domain.state import DAY, Command, Event, H, Invalid, Task, World
 from living_world.infrastructure.inference import STANDARD, InferenceRecord
 from living_world.providers import Unavailable
 from living_world.settings.coast import opening
@@ -166,6 +166,11 @@ def test_mandates_and_delivery() -> None:
             assert freight_counts["sent"] == freight_counts["received"] != 0
 
 
+def ids(value: object) -> list[int]:
+    assert isinstance(value, list) and all(isinstance(n, int) for n in value)
+    return value
+
+
 def test_effects_classified(tmp_path: Path) -> None:
     w = opening()
     f = w.economy.stock["Greyhaven market"]
@@ -175,7 +180,18 @@ def test_effects_classified(tmp_path: Path) -> None:
     a.run("base", Command(kind="advance", until=5 * DAY))
     sample = panel(a, "base", 200)
     assert sample and all(r["choice"] and r["performance"] for r in sample)
-    assert any(r["deliveries"] and r["performance"] == "completed" for r in sample)
+    supply = next(r for r in sample if r["deliveries"] and r["performance"] == "completed")
+    activity = supply["activities"]
+    assert (
+        isinstance(activity, list)
+        and activity[0]["operation"] == "reserve"
+        and activity[0]["elapsed"] == 0
+    )
+    dispatches = supply["other_activities"]
+    assert isinstance(dispatches, list) and any(
+        r["operation"] == "dispatch" and r["elapsed"] >= H for r in dispatches
+    )
+    assert not set(ids(supply["results"])) & set(ids(supply["deliveries"]))
     choice = Event(
         number=1,
         at=0,
@@ -512,3 +528,68 @@ def test_intake_study_sees_every_diner_even_when_no_portions_are_missed(tmp_path
     assert result["missed"] == reference["missed"]
     for history in result["founders"].values():
         assert all(v // 4 in {2, 3} for v in bytes.fromhex(history)[1:])
+
+
+@pytest.mark.parametrize("stock", [0, 3])
+def test_a_completed_transfer_can_leave_intake_unchanged(tmp_path: Path, stock: int) -> None:
+    from community_branches import contrasts
+
+    w = opening()
+    w.at = 23 * H + H // 2
+    w.people["Ruan"].site = w.people["Alys"].site = "Yard"
+    accounts.consume(w, "Alys", "food", w.people["Alys"].inventory["food"] - stock)
+    a = history(tmp_path, w)
+    occasion = Opportunity(
+        0,
+        w.at,
+        "Greyhaven",
+        "resident",
+        "transfer",
+        "access",
+        0,
+        "Ruan",
+        "Alys",
+        "give 1 food Alys",
+        "give 1 coins Alys",
+    )
+    rows = [branch(a, "base", arm, occasion, arm, 1, False) for arm in ARMS]
+    compared = contrasts(rows)
+    intake = {}
+    for r in rows:
+        now = dictionary(dictionary(r["observations"])["immediate"])
+        intake[r["arm"]] = dictionary(dictionary(now["intake"])["Alys"])["eaten"]
+    assert intake["routine"] == intake["unentered"] == intake["delayed"] == intake["different"] == stock
+    assert intake["timely"] == min(3, stock + 1)
+    result = dictionary(compared["timely"])
+    assert result["outcome"] == "executed"
+    changed = dictionary(dictionary(result["differences"])["immediate"])
+    assert ("intake" in changed) == (stock == 0)
+    with pytest.raises(Invalid, match="single occasion"):
+        contrasts([rows[1], rows[2] | {"origin": "unrelated"}])
+
+
+def test_a_causal_neighbor_is_not_a_receipt() -> None:
+    from community_branches import execution
+
+    from living_world.research.evidence import Trace, facts
+
+    w = opening()
+    decision = w.emit(
+        "Alys", "decision", "Choice.", audience=[], choice="buy", changes={"buy": 5, "wait": 3}
+    )
+    clock.begin(w, Task(actor="Alys", verb="buy", item="food", decision=decision))
+    task = w.tasks["Alys"]
+    clock.advance(w, task.due)
+    w.emit("Alys", "blocked", "The next visit failed.", causes=[task.cause])
+    w.emit("Jon", "purchase", "A different transfer.", causes=[task.cause], changes={"food": 500})
+    trace = Trace()
+    for row in w.events:
+        trace.record(row)
+    evidence = facts(trace.choices[decision], trace.effects[decision])
+    assert evidence["performance"] == "completed" and execution(w.events, task.cause) == "executed"
+    assert w.serial not in ids(evidence["results"])
+    assert evidence["benefit"] is None
+    assert (
+        performance(trace.choices[decision], [w.events[-1].model_copy(update={"actor": "Alys"})])
+        == "unverified"
+    )

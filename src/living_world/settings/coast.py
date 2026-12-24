@@ -82,11 +82,23 @@ def founding(seed: int = 42, both: bool = True) -> World:
                     record=[f"My recollection · {background}"],
                 )
             )
-    for town,capacity in zip(towns,(1,8),strict=False):
-        w.civic.posts.append(Post(
-            town=town,name="watch",skill="guard",public=True,wage=4,capacity=capacity,
-            members={n:0 for n,p in w.people.items() if p.town==town and n in {"Maud","Piers","Levin","Wren","Gret","Nico","Jori"}}
-        ))
+    for town, capacity in zip(towns, (1, 8), strict=False):
+        w.civic.posts.append(
+            Post(
+                town=town,
+                name="watch",
+                skill="guard",
+                public=True,
+                wage=4,
+                capacity=capacity,
+                members={
+                    n: 0
+                    for n, p in w.people.items()
+                    if p.town == town
+                    and n in {"Maud", "Piers", "Levin", "Wren", "Gret", "Nico", "Jori"}
+                },
+            )
+        )
     return w
 
 
@@ -112,10 +124,10 @@ def authorities(w: World) -> None:
                 "The survey took two strips of Giles's tenancy into the reeve's holding."
             )
             c.custody["pasture"] = "Hugh"
-            c.surveys["pasture"]=Survey(parcel="old pasture",prior="Giles",recorded="Hugh")
+            c.surveys["pasture"] = Survey(parcel="old pasture", prior="Giles", recorded="Hugh")
     c.records["lease"] = "The Sea Lark is under Ewan's command. Its crew may nominate a successor."
     c.custody["lease"] = "Ewan"
-    c.concessions["lease"]=Concession(town=w.towns[0],name="Sea Lark",skill="fish",share=2)
+    c.concessions["lease"] = Concession(town=w.towns[0], name="Sea Lark", skill="fish", share=2)
     for debtor, lender in [("Ewan", "Mira"), ("Harri", "Odo")]:
         if debtor in w.people:
             w.people[debtor].debts[lender] = 15

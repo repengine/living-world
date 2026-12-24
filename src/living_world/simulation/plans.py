@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..domain.knowledge import recall
-from ..domain.presence import together
+from ..domain.presence import at_service, together
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import ambitions, freight, politics, production, staffing
 from .decisions import Ask, Question, comparison, decide
@@ -604,7 +604,7 @@ def official_choice(
         choice=options[policy],
     )
     if topic == "supply":
-        source = w.emit(
+        w.emit(
             n,
             "supply decision",
             f"{n} chose to {options[policy]}.",
@@ -624,7 +624,12 @@ def water_review(w: World, town: str, ask: Ask) -> None:
     if priority(w, town) or spring.stock > 2 * people:
         w.signatures.pop("water assessment " + town, None)
         return
-    if n == w.player or not freight.present(w, town, n):
+    if (
+        n == w.player
+        or n in w.tasks
+        or not freight.present(w, town, n)
+        or not at_service(w, n, "council")
+    ):
         return
     p = w.people[n]
     critical = spring.stock < people
@@ -642,7 +647,9 @@ def water_review(w: World, town: str, ask: Ask) -> None:
         str((n, critical, spring.stock == 0)),
     )
     if source > 0:
-        politics.reserve(w, n, True, source)
+        from .clock import begin
+
+        begin(w, Task(actor=n, verb="reserve", item="water", decision=source))
 
 
 def market_review(w: World, ask: Ask) -> None:
@@ -652,7 +659,7 @@ def market_review(w: World, ask: Ask) -> None:
         water_review(w, town, ask)
         market = e.markets[town]
         n = market.delegate
-        if n == w.player or not freight.present(w, town, n):
+        if n == w.player or n in w.tasks or not freight.authorized(w, town):
             continue
         shop = town + " market"
         stock = e.stock[shop]
@@ -740,4 +747,6 @@ def market_review(w: World, ask: Ask) -> None:
             sig,
         )
         if source > 0:
-            freight.commission(w, n, True, source)
+            from .clock import begin
+
+            begin(w, Task(actor=n, verb="reserve", item="grain", decision=source))

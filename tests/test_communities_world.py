@@ -412,7 +412,14 @@ def test_merchant_can_wait_reconsider_and_order_without_player(tmp_path: Path) -
     plans.market_review(w, choose)
     assert len(calls) == 2 and w.events[-1].kind == "grain order"
     assert w.events[-1].causes == [w.events[-2].number]
-    assert w.events[-2].changes["stock"] == 0
+    assert w.events[-2].kind == "attempt" and w.events[-3].changes["stock"] == 0
+    receipt = w.events[-1].resolution
+    assert (
+        receipt
+        and receipt.operation == "reserve"
+        and receipt.elapsed == 0
+        and receipt.decision == w.events[-4].number
+    )
     plans.market_review(w, disabled)
     w.check()
     a = Ledger(tmp_path, response)

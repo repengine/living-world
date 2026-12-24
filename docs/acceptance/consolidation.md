@@ -959,3 +959,26 @@ an unrelated claimant, a new owner and a stale reading. The alternate
 survey starts at a chosen filing. It tests the evidentiary rule, not
 the emergence of a new land dispute. Recheck the effects of official
 declarations and align measurement with the work actually performed.
+
+### Phase 3 — Reading a completed history
+
+From `2711288`, rules 21, offline seed 42. 82 measurement, execution,
+authority and freight controls passed initially. Additional focused
+tests distinguish an incoming linked failure from the receipt, the
+teacher from the attending learner, and the order from the later loads.
+In the 11-day journal Kit and Iona share one hour. Only Kit records the
+new repair learning. Harri's initial decision links directly to a block
+but has no completed result. The supply control follows a zero-time
+mandate through an hour or more of loading and a delivery on another
+date. Strict mypy and Ruff passed.
+
+For the intake comparison, start both residents in the Yard at 23:30,
+before the next settlement of meals. Compare no entry, entry with
+routines, one portion, a coin instead, and food one day later. All
+five replayed per starting state. With no private food, only the timely
+portion raises Alys's intake at the two-hour observation from zero to
+one. With three portions already on hand all five record three eaten.
+This establishes that a specific completed action can change a measured
+consequence or have no effect on it. It measures neither independent
+generosity nor long-term benefit. The full audit still needs a separate
+post-implementation review.

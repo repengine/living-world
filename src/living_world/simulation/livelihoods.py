@@ -468,11 +468,12 @@ def choose(w: World, n: str, board: list[Opening], ask: Ask, view: Outlook) -> N
     r.blocked = ""
     if shift:
         begin(
-            w, Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, cause=r.source)
+            w,
+            Task(actor=n, verb="work", item=shift.skill, batch=shift, routine=True, decision=r.source),
         )
         view.accept(shift)
     elif choice == "lease":
-        begin(w, Task(actor=n, verb="lease", routine=True, cause=r.source))
+        begin(w, Task(actor=n, verb="lease", routine=True, decision=r.source))
 
 
 def workday(w: World, town: str, residents: list[str], ask: Ask = disabled) -> None:

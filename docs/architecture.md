@@ -54,7 +54,7 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
 The [route inventory](execution.md) specifies the initial review and physical
 requirements. [Presence](../src/living_world/domain/presence.py) distinguishes
 site contact from town residence. Tasks can reserve multiple participants,
-materials, coins, tools and records. The scheduler records duration and event
+materials, coins, tools and records. The [research evidence reader](../src/living_world/research/evidence.py) separates an actor’s own work, attendance at another’s activity and other links. The scheduler records duration and event
 references on the first result in each completed or failed task. These receipts
 are for replay and measurement. Do not expose their internal identities in
 play. [Water](../src/living_world/simulation/water.py) ranks claimants and

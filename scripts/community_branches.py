@@ -17,6 +17,7 @@ from living_world.domain import DAY, accounts, digest
 from living_world.domain.invariants import FAMILY
 from living_world.domain.presence import together
 from living_world.domain.state import YEAR, Command, Event, H, Invalid, World
+from living_world.research.evidence import execution as execution
 from living_world.simulation import appeals, decisions, freight, kin, play, politics, water
 
 FAMILIES = ("shortage", "access", "project", "authority", "household", "migration")
@@ -286,6 +287,17 @@ def observation(w: World, c: Opportunity) -> dict[str, object]:
         places=[(x.town, x.site, x.away, x.name in w.travel) for x in (p, q)],
         hunger=(p.hunger, q.hunger),
         thirst=(p.thirst, q.thirst),
+        intake={
+            x.name: {
+                "day": meal.day,
+                "eaten": meal.eaten,
+                "missed": meal.missed,
+                "drank": meal.drank,
+                "required": meal.required,
+            }
+            for x in (p, q)
+            if (meal := w.economy.exposures.get(x.name)) and meal.day == w.day
+        },
         grain=w.economy.stock[c.town + " market"]["grain"],
         prices=w.economy.markets[c.town].prices,
         delegate=w.economy.markets[c.town].delegate,
@@ -371,27 +383,11 @@ def horizons(at: int, days: int) -> dict[str, int]:
 
 
 def intervention(events: list[Event], resident: str, at: int) -> tuple[int, str]:
-    attempts = [e for e in events if e.kind == "attempt" and e.actor == resident]
+    attempts = [e for e in events if e.kind == "attempt" and e.actor == resident and e.at == at]
     if len(attempts) != 1 or attempts[0].at != at:
         raise Invalid("Expected exactly one intervention attempt at the registered time.")
     number = attempts[0].number
     return number, execution(events, number)
-
-
-def execution(events: list[Event], number: int) -> str:
-    effects = [
-        e for e in events if number in e.causes or (e.resolution and e.resolution.attempt == number)
-    ]
-    if any(e.kind in {"blocked", "obstacle", "missed order"} for e in effects):
-        return "blocked"
-    if any(e.changes.get("unfilled") for e in effects):
-        return "partial"
-    # Execution is local to this command. It says nothing about later benefit.
-    if any(e.resolution and e.resolution.attempt == number and e.resolution.completed for e in effects):
-        return "executed"
-    if any(e.kind == "interruption" for e in effects):
-        return "interrupted"
-    return "pending"
 
 
 def branch(
@@ -503,6 +499,8 @@ def branch(
     observations: dict[str, object] = {}
     row: dict[str, object] = {
         "arm": arm,
+        "origin": digest(preview.state),
+        "occasion": asdict(c),
         "line": line,
         "action": action if attempted else "",
         "observations": observations,
@@ -516,7 +514,7 @@ def branch(
         if current.at != end:
             raise Invalid("Unmatched observation time.")
         if label == "immediate":
-            row["effects"] = [
+            row["visible_events"] = [
                 (e.at, e.actor, e.kind, e.changes)
                 for e in a.history(
                     line,
@@ -534,6 +532,53 @@ def branch(
     row["verified"] = a.replay(line)
     row["cost"] = a.usage(line)
     return row
+
+
+def contrasts(rows: list[dict[str, object]]) -> dict[str, object]:
+    """A matched difference, never a claim that every recorded result was beneficial."""
+    arms = {str(r["arm"]): r for r in rows}
+    if len(arms) != len(rows) or "routine" not in arms:
+        raise Invalid("Use distinct arms with a routine control.")
+    control = arms["routine"]
+    if not control.get("origin") or any(
+        r.get("origin") != control["origin"]
+        or r.get("occasion") != control["occasion"]
+        or r.get("verified") is None
+        for r in rows
+    ):
+        raise Invalid("Compare verified arms of a single occasion and origin only.")
+    baseline = control["observations"]
+    if not isinstance(baseline, dict):
+        raise Invalid("No control observations.")
+    comparison: dict[str, object] = {}
+    for arm, row in arms.items():
+        if arm == "routine":
+            continue
+        observed = row["observations"]
+        if not isinstance(observed, dict):
+            raise Invalid("No observations.")
+        changes: dict[str, object] = {}
+        for label, prior in baseline.items():
+            if label not in observed:
+                continue
+            current = observed[label]
+            if (
+                not isinstance(prior, dict)
+                or not isinstance(current, dict)
+                or current.get("at") != prior.get("at")
+            ):
+                raise Invalid("Mismatched observation times.")
+            changes[label] = {
+                k: {"routine": v, "observed": current[k]}
+                for k, v in prior.items()
+                if k in current and current[k] != v
+            }
+        comparison[arm] = {
+            "outcome": row["outcome"],
+            "compared_with": "routine",
+            "differences": changes,
+        }
+    return comparison
 
 
 def publish(path: Path, contents: str) -> None:
@@ -609,17 +654,28 @@ def main() -> None:
         match = Matched(a, args.line, c, args.days)
         siblings = Ledger(args.home, match.ask, cached=match.lookup)
         common = list(horizons(c.at, args.days))
+        results: list[dict[str, object]] = []
         for arm in arms:
             line = f"{args.prefix}-{i}-{arm}"
             if args.resume:
                 match.collect(a, line)
             row = branch(siblings, args.line, line, c, arm, args.days, args.resume)
+            results.append(row)
             row["index"] = i
             observations = row["observations"]
             assert isinstance(observations, dict)
             common = [k for k in common if k in observations]
             print(json.dumps(row), flush=True)
-        print(json.dumps({"index": i, "last_common": common[-1] if common else "entry"}), flush=True)
+        print(
+            json.dumps(
+                {
+                    "index": i,
+                    "last_common": common[-1] if common else "entry",
+                    "comparisons": contrasts(results),
+                }
+            ),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

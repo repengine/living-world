@@ -130,7 +130,12 @@ def receipt(w: World, t: Task, first: int, completed: bool, *, interrupted: bool
         elapsed=t.elapsed + w.at - t.started,
         completed=completed,
         interrupted=interrupted,
-        results=[row.number for row in history],
+        results=[
+            row.number
+            for row in history
+            if (t.cause in row.causes or row.number == history[0].number)
+            and row.kind not in {"attempt", "resumed"}
+        ],
     )
     history[0].resolution = receipt
 

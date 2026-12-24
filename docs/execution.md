@@ -174,3 +174,20 @@ period and honors the accepted terms. Payment or arrears requires a real
 work receipt. A title changes neither a person's occupation nor their
 level of experience. A survey ruling needs the current record, the
 original parties or their successors and a still-disputed parcel.
+
+## Reading the receipt
+
+The [reader](../src/living_world/research/evidence.py) checks the actual
+attempt number, the deciding actor, the participants and the precise
+results from execution. The ordinary audit samples contested personal
+and official reviews. Use `--mode all-choices` to include other recorded
+decisions such as work and instruction. An individual may participate
+in an activity led by someone else. A linked event in a later operation
+is reported separately. A direct link, including to an obstacle or a
+stale proposal, proves no benefit.
+
+The [branch comparison](../scripts/community_branches.py) checks the
+same initial state and registered occasion. It compares observations at
+equal world times against routine care. It reports visible events
+separately from differences. When observed, actual intake is dated
+per person. Missing observations do not count as zero or survival.

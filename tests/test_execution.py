@@ -76,6 +76,12 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_p
     assert {e.actor for e in decisions} >= {"Kit", "Iona"}
     assert len(next(e for e in decisions if e.actor == "Kit").changes) > 2
     assert any(e.kind == "learned" and e.actor == "Kit" and e.skill == "repair" for e in events)
+    teaching = panel(db, "base", 1000, "study decision")
+    learner = next(r for r in teaching if r["actor"] == "Kit" and r["participated"])
+    instructor = next(r for r in teaching if r["actor"] == "Iona" and r["activities"])
+    assert learner["participated"] == instructor["activities"] and learner["learned"]
+    assert learner["performance"] == "participated" and instructor["performance"] == "completed"
+    assert not learner["activities"] and not instructor["learned"]
     sample = panel(db, "base", 200)
     for actor, case in [
         ("Giles", "inspect the survey of pasture"),
@@ -92,6 +98,8 @@ def test_an_unentered_history_and_resident_commands_use_the_same_execution(tmp_p
     assert (
         other[-1]["performance"] == "completed" and isinstance(outcome, list) and "repayment" in outcome
     )
+    assert not other[0]["results"] and not other[0]["changes"] and other[0]["direct_link"]
+    assert all(r["benefit"] is None for r in sample)
     early = next(x for x in events if x.number == other[0]["id"])
     assert any(x.actor == "Odo" and x.kind == "attempt" and x.at <= early.at < x.until for x in events)
 

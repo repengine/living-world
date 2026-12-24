@@ -4,7 +4,7 @@ In the coast setting a relationship belongs to a particular person. Ruan can fee
 
 ## Try it in play
 
-Use a branch with a resident or a new arrival. Player and autonomous choices can differ in physical reach and timing. See the [execution review](acceptance/consolidation-review.md). A visit requires someone in the same settlement, available and off the road. A proposal leaves a pending invitation. It expires after four days. Acceptance of a promise or joint project gives people three more days to deliver. Travel, illness, lack of supplies and a change of heart can intervene.
+Use a branch with a resident or a new arrival. The [execution rules](execution.md) use a shared local site and distinguish proposing a visit from spending time together. Both people have to be available for the visit itself. A proposal leaves a pending invitation. It expires after four days. Acceptance of a promise or joint project gives people three more days to deliver. Travel, illness, lack of supplies and a change of heart can intervene.
 
 | Example action | What happens |
 | --- | --- |
