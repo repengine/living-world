@@ -1,7 +1,7 @@
 """Elapsed time for simple operations and the instantaneous decisions."""
 
 from ..domain.participation import MEAL_MINUTES
-from ..domain.state import DAY, H, Invalid, Stop, Task
+from ..domain.state import DAY, H, Invalid, Stop, Task, World
 
 # Recurring opportunities to join a queue. The clock and anyone making
 # plans for the day use the same timetable. Neither grants advance claims.
@@ -112,6 +112,11 @@ DECLARATIONS = POSTURES | {
     "list rooms",
     "check out",
 }
+
+
+def remaining(w: World, t: Task, *, starting: bool) -> int:
+    """Time to completion when checking the deadline of a fixed-duration action."""
+    return MINUTES[t.verb] * 60 if starting else t.remaining(w)
 
 
 def labor(destination: str, hours: int, task: Task | None = None) -> Stop:

@@ -45,7 +45,7 @@ def stocktake(w: World, town: str, names: list[str], *, until: int | None = None
     for task in w.tasks.values():
         if task.town != town:
             continue
-        promised += max(0, task.due - w.at + H - 1) // H
+        promised += (task.remaining(w) + H - 1) // H
         if task.batch:
             for goods in task.batch.supplies().values():
                 for item, qty in goods.items():

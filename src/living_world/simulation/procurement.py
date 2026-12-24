@@ -37,7 +37,7 @@ def _authority(w: World, t: Task, who: str, *, starting: bool = False) -> None:
         raise Invalid("That care arrangement has ended.")
     if (
         t.routine
-        and (starting or w.suspended.get(n) is t)
+        and (starting or t.paused(w))
         and (not w.manages_needs(n) or n == w.player and (who != n or t.proof or t.verb != "provision"))
     ):
         raise Invalid("The standing instruction has ended.")

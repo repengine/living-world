@@ -75,7 +75,7 @@ def _available(w: World, t: Task, *, inviting: bool = False) -> None:
         raise Invalid("Return to the place where work began.")
     if t.effort and (p.health <= 15 or p.labor < t.effort - t.charged):
         raise Invalid("Not enough strength or available working time.")
-    attendance.available(w, t, inviting=inviting or w.suspended.get(t.actor) is t)
+    attendance.available(w, t, inviting=inviting or t.paused(w))
 
 
 def resume(w: World, n: str) -> Task:
@@ -442,7 +442,7 @@ def validate(w: World, t: Task) -> None:
 
         patient(w, t)
     if t.verb in geography.CONSIGNMENTS:
-        shipping.validate(w, t, remaining=t.due if w.suspended.get(t.actor) is t else 0)
+        shipping.validate(w, t, remaining=t.remaining(w))
     if t.verb == "employment":
         exchange.appointment(w, t)
     from . import procurement

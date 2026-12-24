@@ -6,7 +6,7 @@ from ..domain.accounts import available, transfer
 from ..domain.presence import at_service, can_address, can_answer, tool_here
 from ..domain.state import DAY, Appeal, H, Invalid, Task, World, timestamp
 from ..domain.ties import remember
-from . import assistance, attendance, needs, outreach, politics, relationships, water
+from . import assistance, attendance, needs, outreach, politics, relationships, timing, water
 from .access import responsible
 from .handoffs import acknowledge
 from .outreach import preferred as preferred
@@ -205,17 +205,15 @@ def delivery(w: World, t: Task, *, starting: bool = False) -> int:
         if starting:
             t.holds = {t.actor: {t.item: t.units}}
             t.receive(t.target, "request")
-    remaining = duration if starting else t.due if w.suspended.get(t.actor) is t else 0
+    remaining = duration if starting else t.remaining(w)
     if w.at + remaining > a.due:
         raise Invalid("There is no time to reach the recipient before this request closes.")
     return duration
 
 
 def explanation(w: World, t: Task, *, starting: bool = False) -> None:
-    from .timing import MINUTES
-
     a = w.appeals.get(t.target)
-    remaining = MINUTES[t.verb] * 60 if starting else t.due if w.suspended.get(t.actor) is t else 0
+    remaining = timing.remaining(w, t, starting=starting)
     if (
         not a
         or not can_answer(w, a, t.actor)

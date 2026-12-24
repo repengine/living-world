@@ -225,7 +225,7 @@ def validate(w: World, t: Task) -> None:
         or w.signatures.get("meal offer " + town) == "-" + r.donor
     ):
         raise Invalid("The offer of surplus meals has changed.")
-    if w.suspended.get(n) is t:
+    if t.paused(w):
         desk = _desk(w, town)
         if (
             r.public

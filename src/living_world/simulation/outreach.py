@@ -56,9 +56,7 @@ def check(w: World, t: Task, *, starting: bool = False) -> Appeal | None:
         if a:
             raise Invalid("One local request at a time.")
         return None
-    remaining = (
-        timing.MINUTES[t.verb] * 60 if starting else t.due if w.suspended.get(t.actor) is t else 0
-    )
+    remaining = timing.remaining(w, t, starting=starting)
     if (
         not a
         or not _available(w, a)

@@ -123,9 +123,7 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("Go to the council's place of business.")
     if verb in {"support", "oppose"}:
         case = next((o for o in w.civic.hearings if o.person == k and entitled(w, o, n)), None)
-        from .timing import MINUTES
-
-        remaining = MINUTES[verb] * 60 if starting else t.due if w.suspended.get(n) is t else 0
+        remaining = timing.remaining(w, t, starting=starting)
         if not case or t.agreement and case.source != t.agreement or w.at + remaining > case.due:
             raise Invalid("There is no time to file a new vote here for that claim.")
         t.agreement = case.source
@@ -145,9 +143,7 @@ def procedure(w: World, t: Task, *, starting: bool = False) -> None:
 
 
 def closing(o: Hearing) -> int:
-    from .timing import MINUTES
-
-    return o.due - 60 * max(MINUTES["support"], MINUTES["oppose"])
+    return o.due - 60 * max(timing.MINUTES["support"], timing.MINUTES["oppose"])
 
 
 def statements(w: World, o: Hearing, ask: Ask, *, submit: Submit) -> None:

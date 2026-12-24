@@ -690,7 +690,7 @@ def patient(w: World, t: Task, *, starting: bool = False) -> None:
         raise Invalid("The patient must be here.")
     if k in w.tasks:
         raise Invalid("The patient is occupied.")
-    if k == w.player and not w.routines and (starting or w.suspended.get(n) is t):
+    if k == w.player and not w.routines and (starting or t.paused(w)):
         raise Invalid("The patient must agree to care first.")
     p, q = w.people[n], w.people[k]
     if not can_work(w, n) or p.labor < t.units - t.charged:

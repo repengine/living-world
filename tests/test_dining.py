@@ -145,3 +145,55 @@ def test_a_resident_can_eat_from_the_table_on_a_standing_or_direct_request(
     assert after.economy.access[n].pantry == 2
     assert Ledger(tmp_path).replay("life") == rev
     after.check()
+
+
+@pytest.mark.parametrize("helped", [False, True])
+@pytest.mark.parametrize("hours", [1, 2])
+def test_resuming_a_meal_competes_with_a_new_diner_even_with_a_carer(
+    tmp_path: Path, helped: bool, hours: int
+) -> None:
+    w = opening()
+    diner, carer, other = "Jon", "Vera", "Pip"
+    pool = households.account(w, diner)
+    for n in (diner, other):
+        leave(w, n, 0)
+    leave(w, pool, 2)
+    if helped:
+        w.people[diner].health = 13
+    actor = carer if helped else diner
+    clock.begin(w, Task(actor=other, verb="rest", units=hours))
+    clock.begin(
+        w,
+        Task(
+            actor=actor,
+            verb="feed" if helped else "eat",
+            target=diner if helped else "",
+            item="food",
+            units=2,
+        ),
+    )
+    clock.advance(w, 300)
+    paused = activities.stop(w, actor, suspend=True)
+    assert paused.holds == {pool: {"food": 2}}
+    assert accounts.available(w, pool, "food") == 2
+    db = Ledger(tmp_path)
+    db.start("table", w)
+    rev, after = db.run("table", Command(kind="advance", until=H))
+    assert db.replay("table") == rev
+    if hours == 1:
+        assert dining.entitlement(after, diner) == 1
+        with pytest.raises(Invalid, match="share"):
+            activities.resume(after, actor)
+        assert actor in after.suspended and not (set(after.tasks) & {diner, carer})
+        assert not after.economy.eaten.get(diner)
+        clock.begin(after, Task(actor=other, verb="eat", units=1))
+        clock.advance(after, H + 900)
+        assert after.economy.eaten[other] == 1
+        assert accounts.available(after, pool, "food") == 1
+    else:
+        assert dining.entitlement(after, diner) == 2
+        assert activities.resume(after, actor).due == H + 600
+        clock.advance(after, H + 600)
+        assert after.economy.eaten[diner] == 2
+        assert not accounts.available(after, pool, "food")
+    after.check()

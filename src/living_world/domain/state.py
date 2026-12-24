@@ -399,6 +399,14 @@ class Task(Record):
     roles: dict[str, Attendance] = {}
     handoff: int = Field(default=0, ge=0)
 
+    def paused(self, w: World) -> bool:
+        """The initiator owns the interruption even when someone else receives the work."""
+        return w.suspended.get(self.actor) is self
+
+    def remaining(self, w: World) -> int:
+        """An interrupted clock holds a duration. A running one holds an absolute time."""
+        return self.due if self.paused(w) else max(0, self.due - w.at)
+
     def require_completion(self, w: World) -> None:
         """Material effects belong to the clock's active, due attempt."""
         if (
@@ -798,7 +806,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 103
+    version: int = 104
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

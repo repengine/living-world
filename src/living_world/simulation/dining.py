@@ -104,7 +104,7 @@ def validate(w: World, t: Task) -> None:
         raise Invalid("That serving does not match the requested meal.")
     if t.proof and (
         t.proof != households.account(w, n)
-        or (w.suspended.get(n) is t and t.holds[t.proof]["food"] > entitlement(w, n))
+        or (t.paused(w) and t.holds[t.proof]["food"] > entitlement(w, n))
     ):
         raise Invalid("The same share is no longer available at this table.")
     if any(available(w, k, "food") < goods["food"] for k, goods in t.holds.items()):
