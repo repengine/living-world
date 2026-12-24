@@ -10,7 +10,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts
 from living_world.domain.state import DAY, Command, H, Task, World
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, kin, payroll
+from living_world.simulation import activities, clock, kin, livelihoods, mandates, payroll
 
 
 def defund(w: World) -> str:
@@ -19,7 +19,7 @@ def defund(w: World) -> str:
     return market
 
 
-def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_private_work(
+def test_distinct_work_review_follows_market_delivery_separately_from_town_pay(
     tmp_path: Path,
 ) -> None:
     w = district()
@@ -46,14 +46,22 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_priv
     ]
     [source] = delivery.economy.payables[shop][n].keys()
     assert {s["performance"] for s in before} == {source}
-    # A worker can go back to fishing for their own account before an employer
-    # has the means to pay for earlier deliveries. Neither pays nor replaces them.
+    # A different employer can pay for a new performance while these three
+    # bills are still outstanding. No payment from them goes to the first job.
     _, prior = db.run("credit", Command(kind="advance", until=6 * DAY))
-    assert prior.economy.owed(shop, n) == 6 + 4 + 4 and not prior.economy.wages.get(n)
-    assert any(e.actor == n and e.choice == "own fish" for e in prior.events)
+    assert prior.economy.owed(shop, n) == 6 + 4 + 4 and prior.economy.wages[n] == 3
+    assert any(e.actor == n and e.choice == "service" for e in prior.events)
+    paid = [
+        s for e in prior.events if e.actor == n and e.kind == "wage" for s in e.settlements if s.coins
+    ]
+    pension = [s for e in prior.events if e.actor == n and e.kind == "allowance" for s in e.settlements]
+    assert [s.coins for s in pension] == [2] * 6
+    assert not ({s.performance for s in pension} & set(prior.economy.payables[shop][n]))
+    assert [(s.payer, s.coins, s.balance) for s in paid] == [(w.towns[0], 3, 0)]
+    assert paid[0].performance not in prior.economy.payables[shop][n]
     assert list(prior.economy.payables[shop][n])[0] == source
     _, after = db.run("credit", Command(kind="advance", until=7 * DAY))
-    assert not after.economy.owed(shop, n) and after.economy.wages[n] == 6 + 4 + 4 + 4
+    assert not after.economy.owed(shop, n) and after.economy.wages[n] == 3 + 6 + 4 + 4 + 4
     reports = shifts()
     assert reports[0]["id"] == order["id"] and reports[0]["activities"] == order["activities"]
     assert reports[0]["results"] == order["results"]
@@ -72,10 +80,11 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_priv
             rows[1]["coins"]
         ]
         records.append(rows)
-    assert [r[-1]["coins"] for r in records] == [6, 4, 4, 4]
+    assert [sum(s["coins"] for s in r) for r in records] == [6, 4, 4, 4]
     assert len({r[-1]["event"] for r in records[:3]}) == 1
-    assert records[-1][1]["coins"] == 4 and records[-1][1]["balance"] == 0
-    assert records[-1][-1]["event"] > records[0][-1]["event"]
+    assert [(s["coins"], s["balance"]) for s in records[-1]] == [(0, 4), (1, 3), (3, 0)]
+    assert records[-1][-1]["event"] > records[-1][1]["event"] > records[0][-1]["event"]
+    assert all(s["payer"] == shop for rows in records for s in rows)
     assert len({r[-1]["performance"] for r in records}) == 4
     after.check()
 
@@ -172,3 +181,69 @@ def test_single_cash_receipt_can_span_four_claims_and_only_the_residue_reaches_w
     assert not w.economy.owed(shop, n) and not payroll.collect(w, shop, n)
     assert not w.economy.wages.get(n)  # These were allowances, never shifts.
     w.check()
+
+
+def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_private_work(
+    tmp_path: Path,
+) -> None:
+    w = district()
+    shop = defund(w)
+    town = w.towns[0]
+    w.economy.hiring[town].revoked = True
+    db = Ledger(tmp_path)
+    db.start("private", w)
+    n = "Ewan"
+    _, prior = db.run("private", Command(kind="advance", until=6 * DAY))
+    assert prior.economy.owed(shop, n) == 6 + 4 + 4 and not prior.economy.wages.get(n)
+    claims = prior.economy.payables[shop][n]
+    assert [d.amount for d in claims.values()] == [6, 4, 4]
+    private = next(e for e in prior.events if e.actor == n and e.choice == "own fish")
+    work = next(
+        e for e in prior.events if e.actor == n and e.kind == "work" and e.number > private.number
+    )
+    assert work.skill == "fish" and work.beneficiary == n and work.changes["fish"] > 0
+    assert work.number not in claims and private.number > max(claims)
+    choices = [
+        r
+        for r in panel(Ledger(tmp_path), "private", 1000, "all-choices")
+        if r["actor"] == n and r["mode"] == "work decision"
+    ]
+    [own] = [r for r in choices if r["choice"] == "own fish"]
+    assert own["performance"] == "completed" and not own["settlements"]
+    # The first six days are autonomous. Now enter as the worker and test
+    # the exact fully paid delivery independently of the choice of shift.
+    db.enter("private", "delivery", n)
+    revision, after = db.run("delivery", Command(kind="action", text="travel for work paid fish"))
+    assert not after.economy.owed(shop, n) and after.economy.wages[n] == 6 + 4 + 4 + 4
+    events = [e for e in after.events if e.actor == n]
+    [arrears] = [e for e in events if e.kind == "paid arrears"]
+    [payment] = [e for e in events if e.kind == "wage"]
+    assert [(s.performance, s.coins, s.balance) for s in arrears.settlements] == [
+        (k, b.amount, 0) for k, b in claims.items()
+    ]
+    [bill] = payment.settlements
+    assert bill.coins == 4 and not bill.balance and bill.payer == shop
+    assert bill.performance > work.number and payment.number > arrears.number
+    assert len({*claims, bill.performance}) == 4 and payment.changes["coins"] == 4
+    assert db.load("private")[1].economy.owed(shop, n) == 14
+    assert Ledger(tmp_path).replay("delivery") == revision
+    after.check()
+
+
+def test_a_past_shortfall_changes_only_the_offers_from_the_same_employer() -> None:
+    w = opening(42, False)
+    n = "Ewan"
+    p = w.people[n]
+    town = p.town
+    shop = defund(w)
+    clock.begin(w, Task(actor=n, verb="work", work_for="paid", item="fish"))
+    clock.advance(w, w.tasks[n].due)
+    assert p.arrears and p.development.inclination("pay from " + shop, w.day) < 0
+    private = w.model_copy(deep=True)
+    accounts.transfer(private, town, "outside", "coins", private.treasury[town])
+    for z, employer in ((w, town), (private, shop)):
+        assert mandates.wage(z, n, "service")[0] == employer
+        options = livelihoods.alternatives(z, n, [], livelihoods.forecast(z, town))
+        assert ("trouble getting paid" in options["service"][1]) == (employer == shop)
+        assert "trouble getting paid" in options["fish"][1]
+        z.check()

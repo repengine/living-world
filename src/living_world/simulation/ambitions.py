@@ -6,7 +6,7 @@ from ..domain import DAY, Invalid
 from ..domain.development import Ambition, end
 from ..domain.presence import can_work, free_listener, together
 from ..domain.state import Person, Task, World
-from . import production
+from . import mandates, production
 from .decisions import Ask, Question, decide, reasons
 from .proposals import Submit
 
@@ -381,29 +381,31 @@ def contact(w: World, n: str, *, submit: Submit) -> None:
     a.obstacle = ""
 
 
-def preferences(
-    p: Person, day: int, options: dict[str, tuple[int, str]], role: str, payer: str
-) -> None:
+def preferences(w: World, p: Person, options: dict[str, tuple[int, str]], role: str) -> None:
     """Leave all ordinary fallback options. Personal aims change how they are valued."""
     d = p.development
+    day = w.day
     if a := d.active("independence"):
         options["own " + a.subject] = (
             37 + p.traits.get("independence", 50) // 4 + min(20, p.arrears),
             a.wish,
         )
     for job, (value, reason) in list(options.items()):
-        if job in {"rest", "lease"} or job.startswith("own "):
+        if job in {"rest", "lease"}:
             continue
-        conditions = d.inclination("pay from " + (p.town if job == "guard" else payer), day)
-        value += conditions * 2
-        if conditions < 0:
-            reason += ", though I have had trouble getting paid"
-        if (a := d.active("mastery")) and job == a.subject:
+        skill = job.removeprefix("own ")
+        if skill == job:
+            payer, _ = mandates.wage(w, p.name, skill)
+            conditions = d.inclination("pay from " + payer, day)
+            value += conditions * 2
+            if conditions < 0:
+                reason += ", though I have had trouble getting paid"
+            if d.active("savings") or d.active("solvency"):
+                value += 6
+        if (a := d.active("mastery")) and skill == a.subject:
             value += 10 if d.priority == "mastery" and not a.obstacle else 5
             reason += ", a chance to " + a.wish
-        if d.active("savings") or d.active("solvency"):
-            value += 6
-        if job == role:
+        if skill == role:
             value += d.inclination("skill in " + role, day)
         options[job] = (value, reason)
     if "rest" in options and (p.grief or d.settled_since >= 0 and p.coins >= 24):

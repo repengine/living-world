@@ -295,9 +295,6 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
         results[role] = (23 + duty + skill * 4 + income, "my usual work")
     if n == w.player:
         return results
-    if not authority(w, p.town):
-        ambitions.preferences(p, w.day, results, role, p.town + " market")
-        return results
     if at_service(w, n, "market") and lease_room(w, n):
         results["lease"] = (
             22 + t.get("independence", 50) // 3 + p.skills.get("till", 0) * 4,
@@ -312,7 +309,7 @@ def alternatives(w: World, n: str, board: list[Opening], view: Outlook) -> dict[
         results[k] = (job.urgency + ability + affinity + income, job.reason)
     if p.age >= 18 and role not in {"guard", "home"}:
         results.setdefault("service", (13 + duty + income, "earn a wage for local service"))
-    ambitions.preferences(p, w.day, results, role, p.town + " market")
+    ambitions.preferences(w, p, results, role)
     return results
 
 

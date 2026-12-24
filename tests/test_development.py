@@ -24,8 +24,33 @@ from living_world.simulation.decisions import MODEL, Question, Reply, disabled, 
 
 def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Path) -> None:
     db = Ledger(tmp_path)
-    db.start("first", opening())
+    db.start("control", opening())
+    _, shared = db.run("control", Command(kind="advance", until=5 * DAY))
+    n = "Ruan"
+    worker = shared.people[n]
+    first = worker.development.aims["independence"]
+    assert first.stage == "active" and len(first.receipts) == 1 and first.subject == "fish"
+    # The next paid shift and a second day on one's own account offer
+    # the same practice. Vary only the money available for living costs.
+    accounts.transfer(shared, n, "outside", "coins", worker.coins)
+    db.start("first", shared)
+    _, control = db.run("control", Command(kind="advance", until=8 * DAY))
+    finished = next(a for a in control.people[n].development.former if a.interest == "independence")
+    assert finished.stage == "fulfilled" and finished.receipts[:1] == first.receipts
+    assert len(finished.receipts) == 2 and finished.proof == finished.receipts[-1]
+    assert any(
+        e.actor == n and e.kind == "work" and e.number == finished.proof and e.beneficiary == n
+        for e in control.events
+    )
+    assert Ledger(tmp_path).replay("control") == 2
     _, midway = db.run("first", Command(kind="advance", until=8 * DAY))
+    for history, choice in ((control, "own fish"), (midway, "fish")):
+        review = next(
+            e for e in history.events if e.actor == n and e.kind == "work decision" and e.at >= 5 * DAY
+        )
+        assert {"fish", "own fish"} <= review.changes.keys()
+        assert review.choice == choice
+    assert midway.people[n].development.aims["independence"].receipts == first.receipts
     _, w = db.run("first", Command(kind="advance", until=14 * DAY))
 
     def get(n: str, interest: str) -> development.Ambition:
