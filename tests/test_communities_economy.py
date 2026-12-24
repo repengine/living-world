@@ -65,11 +65,15 @@ def test_controls_use_the_same_calendar_and_do_not_duplicate_day() -> None:
 
 def test_four_matched_33_day_blockades_shift_real_labor() -> None:
     worlds = {}
+    stocks: dict[tuple[bool, bool], list[int]] = {}
     for parts in (False, True):
         for flour in (False, True):
             w = opening()
             w.blocked = {k: 34 for k, cut in (("parts", parts), ("flour", flour)) if cut}
-            clock.advance(w, 33 * DAY)
+            series = stocks[parts, flour] = []
+            for day in range(1, 34):
+                clock.advance(w, day * DAY)
+                series.append(sum(w.economy.stock[t + " market"]["parts"] for t in w.towns))
             w.check()
             e = w.economy
             worlds[parts, flour] = e
@@ -94,6 +98,13 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
         assert (isolated.work["repair"], isolated.work["forge"]) != (
             open_market.work["repair"],
             open_market.work["forge"],
+        )
+        # Count the inventory available across the whole interval. A final
+        # balance by itself cannot show how much stock was used in the meantime.
+        restricted, open_days = stocks[True, blocked], stocks[False, blocked]
+        assert sum(restricted) < sum(open_days)
+        assert (
+            restricted[-1] + isolated.consumed["parts"] < open_days[-1] + open_market.consumed["parts"]
         )
         assert sum(isolated.stock[t + " market"]["parts"] for t in (COAST, TOWN)) < sum(
             open_market.stock[t + " market"]["parts"] for t in (COAST, TOWN)
