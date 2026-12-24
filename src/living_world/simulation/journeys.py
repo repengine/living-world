@@ -170,7 +170,7 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                 task.decision = task.decision or j.decision
             submit(w, task, ask=ask)
             if j is w.journeys.get(n) and n not in w.tasks and n not in w.travel:
-                declined = bool(w.events and w.events[-1].kind == "declined")
+                declined = bool(w.events and w.events[-1].kind in {"declined", "unneeded delivery"})
                 conclude(
                     w, n, "The next step did not secure participation.", w.serial, declined=declined
                 )

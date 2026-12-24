@@ -59,3 +59,26 @@ def home_value(w: World, n: str) -> int:
         + int(w.weather[p.town] in {"rain", "frost", "storm"}) * 15
         + int(p.age < 18 or bool(p.known_children)) * 10
     )
+
+
+def satisfied(w: World, n: str, item: str) -> bool:
+    if item == "water":
+        return bool(w.economy.drink_credit.get(n))
+    return item == "food" and w.economy.eaten.get(n, 0) >= requirement(w, n)
+
+
+def intake(w: World, n: str, item: str, provider: str, event: int) -> None:
+    """Only the diner and someone who served them can attest to this intake.
+
+    Do not retract the request at a distance. A traveler can still arrive
+    with the promised goods and learn the news at the meeting.
+    """
+    a = w.appeals.get(n)
+    if not a or not a.contingent or a.item != item or a.intake:
+        return
+    if not satisfied(w, n, item):
+        return
+    a.intake = event
+    a.informed = [n]
+    if provider != n and provider in a.witnesses:
+        a.informed.append(provider)

@@ -359,14 +359,7 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled) -> None:
     try:
         seconds = activities.bind(w, t)
     except attendance.Declined as exc:
-        t.cause = w.emit(
-            exc.person,
-            "declined",
-            str(exc),
-            counterparty=n,
-            audience=[n, exc.person],
-            causes=[t.cause, t.decision],
-        )
+        t.cause = exc.record(w, t)
         return
     if t.verb == "move":
         directions.learn(w, n)

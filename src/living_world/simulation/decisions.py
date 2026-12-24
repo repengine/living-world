@@ -204,6 +204,8 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
             and appeal.due > w.at
             and {n, speaker}.issubset(appeal.witnesses)
         ):
+            if n in appeal.informed:
+                return f"The request for {appeal.item} is no longer needed."
             if n in appeal.refused:
                 return "I declined your request for " + appeal.item + "."
             if n in appeal.pledged:
@@ -288,8 +290,8 @@ def conversation(w: World, n: str, speaker: str, words: str) -> list[str]:
             state = "accepted" if offer.accepted else "still waiting for an answer"
             notes.append(f"{offer.actor}'s {offer.kind} proposal to {offer.target} is {state}.")
     for a in w.appeals.values():
-        if speaker in a.witnesses and n in a.witnesses and a.town == p.town:
-            notes.append(f"{a.person} has asked for {a.amount} {a.item}.")
+        if speaker in a.witnesses and n in a.witnesses and n not in a.informed and a.town == p.town:
+            notes.append(f"{a.person} has asked for {a.description()}.")
     if topic.intersection({"remember", "heard", "lately", "happened", "news", "before", "history"}):
         for memory in reversed(p.milestones):
             if memory.kind in SHAREABLE_MEMORIES:
@@ -326,9 +328,14 @@ def recollections(w: World, n: str, speaker: str, words: str) -> list[str]:
         lines.append(record)
     elif topic.intersection({"asked", "request", "requested", "asking", "ask", "bring", "material"}):
         for a in w.appeals.values():
-            if a.town == p.town and {n, speaker}.issubset(a.witnesses) and a.due > w.at:
+            if (
+                a.town == p.town
+                and {n, speaker}.issubset(a.witnesses)
+                and n not in a.informed
+                and a.due > w.at
+            ):
                 who = "You" if a.person == speaker else "I" if a.person == n else a.person
-                lines.append(f"{who} asked for {a.item}. We still need {a.amount} {a.item}.")
+                lines.append(f"{who} asked for {a.description()}.")
     elif topic.intersection({"news", "heard", "history", "remember", "happened"}):
         for m in reversed(p.milestones):
             if m.kind in SHAREABLE_MEMORIES:

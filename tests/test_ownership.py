@@ -354,6 +354,7 @@ def read(flag):
         ("social", "perform"),
         ("water", "fetch"),
         ("sources", "drink"),
+        ("needs", "intake"),
         ("water", "perform"),
         ("water", "handover"),
         ("shifts", "accept"),

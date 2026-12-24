@@ -70,6 +70,7 @@ def open_request(
     representative: str = "",
     source: int = 0,
     addressed: bool = False,
+    contingent: bool = False,
     submit: Submit,
 ) -> None:
     if representative:
@@ -115,11 +116,15 @@ def open_request(
             causes.append(p.bonds[peer].last)
         causes.extend(r.corrected or r.heard for r in p.gossip if r.subject == peer)
     author = representative or n
-    beneficiary = f" for {n}" if representative else ""
+    beneficiary = f" on behalf of {n}" if representative else ""
+    contingent = contingent and item in {"food", "water"}
+    if contingent and needs.satisfied(w, n, item):
+        raise Invalid("The need has already been met.")
+    terms = Appeal.terms(amount, item, contingent)
     src = w.emit(
         author,
         "appeal",
-        f"{author} asks {peer or 'the market'} for {amount} {item}{beneficiary} by {timestamp(deadline)}.",
+        f"{author} asks {peer or 'the market'} for {terms}{beneficiary} by {timestamp(deadline)}.",
         audience=[author, n, peer]
         if peer
         else [author, *(k for k in w.living() if together(w, author, k))],
@@ -138,6 +143,7 @@ def open_request(
         due=deadline,
         witnesses=w.events[-1].audience,
         peer=peer,
+        contingent=contingent,
     )
     w.next_appeal[n] = w.day + 7
     p.last_appeal = src
@@ -273,7 +279,7 @@ def act(w: World, task: Task, *, submit: Submit) -> None:
     if verb not in VERBS:
         raise Invalid("Unknown request activity.")
     if verb == "request":
-        open_request(w, n, item, units, target, addressed=True, submit=submit)
+        open_request(w, n, item, units, target, addressed=True, contingent=task.routine, submit=submit)
         return
     if verb == "delay" and n in w.appeals:
         _delay(w, w.appeals[n], target)
@@ -363,9 +369,9 @@ def request_help(w: World, *, submit: Submit) -> None:
         ):
             continue
         item = ""
-        if p.thirst and not w.economy.jar.get(n) and not w.economy.drink_credit.get(n):
+        if p.thirst and not w.economy.jar.get(n) and not needs.satisfied(w, n, "water"):
             item = "water"
-        elif p.hunger >= 2 and p.inventory.get("food", 0) < 2:
+        elif p.hunger >= 2 and p.inventory.get("food", 0) < 2 and not needs.satisfied(w, n, "food"):
             item = "food"
         elif w.economy.tools.get(n):
             gear = w.economy.assets[w.economy.tools[n]]
@@ -410,6 +416,7 @@ def request_help(w: World, *, submit: Submit) -> None:
             Task(
                 actor=n,
                 verb="request",
+                routine=True,
                 item=item,
                 target=peer,
                 units=2 if item == "food" else 1,
@@ -463,6 +470,7 @@ def dispatch(w: World, a: Appeal, *, submit: Submit) -> None:
     for k in a.witnesses:
         if (
             k in {a.representative, w.player}
+            or k in a.informed
             or not present(w, a, k)
             or k in a.refused
             or w.people[k].age < 14
@@ -501,6 +509,17 @@ def settle(w: World, a: Appeal, *, submit: Submit) -> None:
     if w.at != a.due or w.appeals.get(a.person) is not a:
         raise Invalid("Only the outstanding request can expire at its deadline.")
     requester = w.people[a.person]
+    if a.intake:
+        del w.appeals[a.person]
+        event = w.emit(
+            a.person,
+            "request lapsed",
+            f"{a.person} no longer needed the requested {a.item}.",
+            audience=a.informed,
+            causes=[a.source, *a.causes, a.intake],
+        )
+        _response(w, a, event, "request lapsed")
+        return
     if (
         not a.revised
         and a.person != w.player

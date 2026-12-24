@@ -10,9 +10,24 @@ HANDOFF = 60
 
 
 class Declined(Invalid):
-    def __init__(self, person: str) -> None:
+    def __init__(self, person: str, *, intake: int = 0) -> None:
         self.person = person
-        super().__init__(f"{person} declined the offer.")
+        self.intake = intake
+        super().__init__(
+            f"{person} no longer needs the delivery." if intake else f"{person} declined the offer."
+        )
+
+    def record(self, w: World, t: Task) -> int:
+        if self.intake and (a := w.appeals.get(self.person)) and t.actor not in a.informed:
+            a.informed.append(t.actor)
+        return w.emit(
+            self.person,
+            "unneeded delivery" if self.intake else "declined",
+            str(self),
+            counterparty=t.actor,
+            audience=[t.actor, self.person],
+            causes=[t.cause, t.decision, self.intake],
+        )
 
 
 def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -> None:
@@ -25,6 +40,9 @@ def check(w: World, t: Task, k: str, r: Attendance, *, inviting: bool = False) -
         return
     # A debt, an accepted undertaking or a person's own request already
     # identifies the recipient's right. No such authority comes from a donor.
+    if r.basis == "request" and t.verb == "answer":
+        if (a := w.appeals.get(k)) and a.intake and a.source == t.agreement:
+            raise Declined(k, intake=a.intake)
     if r.basis in {"request", "obligation"}:
         return
     if k == w.player:
@@ -147,7 +165,7 @@ def free_until(w: World, n: str, before: int) -> int:
     for due in expected(w, n).values():
         before = min(before, due.at)
     for request in w.appeals.values():
-        if n not in request.witnesses or n in request.refused:
+        if n not in request.witnesses or n in request.refused or n in request.informed:
             continue
         if n in request.pledged or n in {request.person, request.peer, request.representative}:
             if not request.dispatched:
@@ -219,6 +237,8 @@ def convene(w: World, t: Task) -> None:
             if accept(w, t, k, r, inviting=True):
                 accepted.append(r)
         except Invalid as exc:
+            if isinstance(exc, Declined):
+                exc.record(w, t)
             stop(w, t.actor, reason=f"{t.verb} interrupted. {exc}")
             return
     for k in t.participants:

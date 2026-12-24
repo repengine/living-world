@@ -121,6 +121,22 @@ def check_kin(w: World) -> None:
             for key, c in p.concerns.items()
         ):
             raise Invalid("Missing experience behind a concern")
+    for requester, a in w.appeals.items():
+        if (
+            requester != a.person
+            or requester not in w.people
+            or (a.representative or requester) not in a.witnesses
+            or not set(a.witnesses) <= w.people.keys()
+            or not 0 < a.source <= w.serial
+            or a.amount < 1
+            or a.contingent
+            and a.item not in {"water", "food"}
+            or a.intake
+            and (not a.contingent or not a.source < a.intake <= w.serial or requester not in a.informed)
+            or a.informed
+            and (not a.intake or not set(a.informed) <= set(a.witnesses) | {a.person})
+        ):
+            raise Invalid("Invalid request or evidence of intake")
     for ward, c in w.care_plans.items():
         if (
             c.ward != ward

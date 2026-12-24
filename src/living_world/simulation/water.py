@@ -9,7 +9,7 @@ from ..domain.resources import PANTRY as PANTRY
 from ..domain.resources import Batch, WaterClaim, Waterworks
 from ..domain.state import DAY, H, Invalid, Task, World
 from ..mechanics import attempt
-from . import attendance, households, sources
+from . import attendance, households, needs, sources
 from .production import learn
 from .sources import collect as collect
 from .sources import permitted, withdraw
@@ -258,7 +258,8 @@ def perform(w: World, t: Task) -> None:
         raise Invalid("Complete one operation at a time")
     if verb == "drink":
         sources.drink(w, t, [n])
-        w.emit(n, "drink", f"{n} drank stored water.", changes={"drink": 1})
+        event = w.emit(n, "drink", f"{n} drank stored water.", changes={"drink": 1})
+        needs.intake(w, n, "water", n, event)
     elif verb == "conserve":
         if item not in ("", "water"):
             raise Invalid("Only discretionary watering can be changed")
@@ -481,6 +482,7 @@ def fetch(w: World, t: Task) -> None:
                 causes=[source],
                 changes={"drink": 1},
             )
+        needs.intake(w, n, "water", k, source if n == k else e.aid_source[n])
 
 
 def settle_queue(w: World, trips: list[Task], delivered: dict[str, list[str]]) -> None:

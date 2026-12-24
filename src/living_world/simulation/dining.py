@@ -147,6 +147,7 @@ def eat(w: World, t: Task) -> None:
     if helped and (c := access.active(w, n)) and c.carer == t.actor:
         access.report(w, c, event)
     b.requests.append(event)
+    needs.intake(w, n, "food", t.actor, event)
 
 
 def assist(w: World, n: str, meal: int, *, submit: Submit) -> None:

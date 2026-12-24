@@ -407,9 +407,9 @@ def notebook(w: World) -> dict[str, list[str]]:
             if c.carer == n and (report := c.report)
         ],
         "Open requests": [
-            f"{a.person} needs {a.amount} {a.item} by {timestamp(a.due)}."
+            f"{a.person} needs {a.description()} by {timestamp(a.due)}."
             for a in w.appeals.values()
-            if n in a.witnesses and (n == a.person or appeals.present(w, a, n))
+            if n in a.witnesses and n not in a.informed and (n == a.person or appeals.present(w, a, n))
         ],
         "Local hearings": [
             f"{o.person} seeks a hearing about {o.subject} at {timestamp(o.due)}."
@@ -543,7 +543,7 @@ def suggestions(w: World) -> list[str]:
         if meals.offer(w, n, n, short):
             out.append(f"pack {short} food")
     for request in w.appeals.values():
-        if appeals.present(w, request, n) and n not in request.refused:
+        if appeals.present(w, request, n) and n not in request.refused and n not in request.informed:
             out.extend(
                 [f"answer {request.amount} {request.item} {request.person}", "refuse " + request.person]
             )

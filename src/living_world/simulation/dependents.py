@@ -260,7 +260,14 @@ def check_request(w: World, t: Task) -> CarePlan:
 def request(w: World, t: Task, *, submit: Submit) -> None:
     c = check_request(w, t)
     appeals.open_request(
-        w, t.target, "food", t.units, representative=t.actor, source=c.decision, submit=submit
+        w,
+        t.target,
+        "food",
+        t.units,
+        representative=t.actor,
+        source=c.decision,
+        contingent=True,
+        submit=submit,
     )
 
 

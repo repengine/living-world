@@ -206,6 +206,12 @@ OWNERS = (
     Owner(
         "drinking", "4C", "simulation.sources.drink", "simulation.water.fetch simulation.water.perform"
     ),
+    Owner(
+        "need satisfied",
+        "4D",
+        "simulation.needs.intake",
+        "simulation.water.fetch simulation.water.perform simulation.dining.eat",
+    ),
     Owner("meal", "4B", "simulation.dining.eat", "simulation.economy.perform"),
     Owner("meal pickup", "4B", "simulation.relief.pickup", DELIVERY),
     Owner("provisions", "4C", "simulation.procurement.supply", DELIVERY),

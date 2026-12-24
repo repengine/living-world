@@ -731,15 +731,30 @@ class Appeal(Record):
     peer: str = ""
     refused: list[str] = []
     pledged: list[str] = []
+    # A request for immediate relief lapses if the person has already eaten
+    # or drunk. An ordinary request for supplies has no such condition.
+    contingent: bool = False
+    intake: int = 0
+    informed: list[str] = []
     causes: list[int] = []
     attempts: dict[str, int] = {}
     blocked: dict[str, int] = {}
     revised: bool = False
     dispatched: bool = False
 
+    @staticmethod
+    def terms(amount: int, item: str, contingent: bool) -> str:
+        condition = ""
+        if contingent:
+            condition = " if still needed for " + ("a drink" if item == "water" else "a meal")
+        return f"{amount} {item}{condition}"
+
+    def description(self) -> str:
+        return self.terms(self.amount, self.item, self.contingent)
+
 
 class World(Record):
-    version: int = 72
+    version: int = 73
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
