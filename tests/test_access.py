@@ -12,6 +12,7 @@ from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
     clock,
+    drinking,
     households,
     livelihoods,
     meals,
@@ -179,7 +180,7 @@ def test_drawing_a_drink_needs_a_carrier_at_arrival(tmp_path: Path) -> None:
     w.people["Jon"].labor = 0
     w.people["Jon"].health = 12
     w.economy.donate[n] = True
-    water.distribute(w, T, ["Jon"], {"South farm": ["Jon", n]}, submit=clock.begin)
+    drinking.distribute(w, T, ["Jon"], {"South farm": ["Jon", n]}, submit=clock.begin)
     assert w.tasks[n].due == H and not w.economy.drink_credit
     clock.advance(w, H // 2)
     blocked = w.model_copy(deep=True)

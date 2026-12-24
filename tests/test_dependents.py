@@ -13,11 +13,11 @@ from living_world.settings.coast import opening
 from living_world.simulation import (
     activities,
     clock,
+    drinking,
     households,
     migration,
     play,
     politics,
-    water,
 )
 from living_world.simulation.decisions import MODEL, Question, Reply, disabled
 
@@ -384,7 +384,7 @@ def test_an_exhausted_guardian_was_unavailable_and_cannot_be_counted_as_refusing
     p.bonds = {G: p.bonds[G]}
     w.people["Ewan"].away = True
     w.people["Kit"].away = True
-    water.distribute(w, p.town, [CHILD], {p.home: [CHILD, G]}, submit=clock.begin)
+    drinking.distribute(w, p.town, [CHILD], {p.home: [CHILD, G]}, submit=clock.begin)
     assert w.economy.water_limits[CHILD] == "no able carrier"
     assert w.economy.water_obstacles[CHILD] == ["guardian exhausted"]
     assert not w.tasks

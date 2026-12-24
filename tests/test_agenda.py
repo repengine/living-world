@@ -8,11 +8,11 @@ from living_world.simulation import (
     activities,
     agenda,
     clock,
+    drinking,
     itineraries,
     production,
     sources,
     timing,
-    water,
 )
 
 
@@ -101,7 +101,7 @@ def test_cancelled_drink_does_not_count_at_midnight_and_the_measure_remains_avai
     n = "Jon"
     stored(w, n)
     w.at = DAY - 120
-    water.distribute(w, w.people[n].town, [n], {}, submit=clock.begin)
+    drinking.distribute(w, w.people[n].town, [n], {}, submit=clock.begin)
     clock.advance(w, w.at + 59)
     assert w.tasks[n].verb == "drink" and not sources.stored(w, n)
     activities.stop(w, n)

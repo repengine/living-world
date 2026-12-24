@@ -631,6 +631,7 @@ ReviewTopic = Need | Literal["household", "care"]
 
 class Revisit(Record):
     topic: ReviewTopic
+    waiting_for: str = ""
     appointment: Appointment | None = None
     person: str
     actor: str
@@ -738,7 +739,7 @@ class Appeal(Record):
 
 
 class World(Record):
-    version: int = 69
+    version: int = 70
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

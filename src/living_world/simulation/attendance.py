@@ -2,7 +2,7 @@
 
 from ..domain.participation import Attendance, ExpectedDelivery
 from ..domain.presence import asleep, together
-from ..domain.state import H, Invalid, Stop, Task, World, timestamp
+from ..domain.state import DAY, H, Invalid, Revisit, Stop, Task, World, timestamp
 
 # A hand-to-hand exchange takes this interval, including when it is the
 # final part of a longer collection. The recipient does no production.
@@ -99,7 +99,7 @@ def handoff(site: str, offer: Task, *recipients: str) -> Stop:
     )
 
 
-def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int) -> None:
+def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int, *, verb: str) -> None:
     """Only an intended recipient present for the arrangements can plan around them."""
     if at <= w.at or not together(w, n, k) or w.people[k].site != site:
         return
@@ -116,6 +116,15 @@ def expect(w: World, n: str, k: str, item: str, site: str, at: int, source: int)
         causes=[source],
     )
     p.deliveries[n] = ExpectedDelivery(town=p.town, site=site, item=item, at=at, source=heard)
+    if (
+        verb == "fetch"
+        and w.manages_needs(k)
+        and at + HANDOFF < (w.day + 1) * DAY
+        and not any(q.person == k and q.topic == "drink" for q in w.revisit)
+    ):
+        w.revisit.append(
+            Revisit(actor=k, person=k, topic="drink", waiting_for=n, due=at + HANDOFF, source=heard)
+        )
 
 
 def expected(w: World, n: str) -> dict[str, ExpectedDelivery]:
@@ -157,7 +166,16 @@ def join(w: World, t: Task) -> None:
     """A participant's own elapsed time starts at their actual engagement."""
     for k, role in t.roles.items():
         if role.state == "expected":
-            expect(w, t.actor, k, t.item, t.origin, t.started + role.after - t.elapsed, t.cause)
+            expect(
+                w,
+                t.actor,
+                k,
+                t.item,
+                t.origin,
+                t.started + role.after - t.elapsed,
+                t.cause,
+                verb=t.verb,
+            )
         elif role.role == "recipient" and role.state == "present":
             notice = w.people[k].deliveries.get(t.actor)
             if notice and notice.item == t.item:

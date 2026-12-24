@@ -12,6 +12,7 @@ from living_world.simulation import (
     appeals,
     clock,
     custody,
+    drinking,
     economy,
     livelihoods,
     politics,
@@ -49,7 +50,7 @@ def next_day(w: World) -> None:
     for p in w.people.values():
         if p.alive:
             p.labor = 8
-    water.rounds(w, True, submit=clock.begin)
+    drinking.rounds(w, True, submit=clock.begin)
     if w.tasks:
         clock.advance(w, max(t.due for t in w.tasks.values()))
     serve(w, w.living())
@@ -128,7 +129,7 @@ def test_fed_dry_then_hungry_no_dry_cross_recovery() -> None:
     for day in (5, 6, 7):
         w.at = day * DAY + 8 * H
         p.labor = 8
-        water.distribute(w, T, [n], {}, submit=clock.begin)
+        drinking.distribute(w, T, [n], {}, submit=clock.begin)
         w.stopping = 0
         clock.advance(w, w.at + H)
         serve(w, [n])
@@ -205,7 +206,7 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
     refused.people["Vera"].bonds.clear()
     supported.economy.donate["Vera"] = True
     for branch, household in [(unsupported, [n]), (refused, [n, "Vera"]), (supported, [n, "Vera"])]:
-        water.distribute(branch, T, [n], {p.home: household}, submit=clock.begin)
+        drinking.distribute(branch, T, [n], {p.home: household}, submit=clock.begin)
         assert not branch.economy.drink_credit
         clock.advance(branch, H)
         if branch is supported:
@@ -227,7 +228,7 @@ def test_sick_person_needs_a_real_carrier_or_a_full_jar() -> None:
     assert supported.economy.land[T].resources["water"].stock == 0
     act(w, "Vera", "carry", "water", n)
     assert not water.available(w, T) and w.economy.jar[n] == 1
-    water.distribute(w, T, [n], {}, submit=clock.begin)
+    drinking.distribute(w, T, [n], {}, submit=clock.begin)
     assert w.tasks[n].verb == "attend" and any(q.person == n for q in w.revisit)
     clock.advance(w, w.tasks[n].due)
     assert w.tasks[n].verb == "drink" and not w.economy.drink_credit.get(n)
@@ -592,7 +593,7 @@ def test_names_and_lookup_order_do_not_break_ties_for_each_drink() -> None:
             branch.economy.drink_credit.clear()
             spring(branch, 13)
             order = names if branch is w else list(reversed(names))
-            water.distribute(branch, T, order, {}, submit=clock.begin)
+            drinking.distribute(branch, T, order, {}, submit=clock.begin)
             clock.advance(branch, branch.at + H)
             results.append([branch.people[k].claim_order for k in branch.economy.drink_credit])
         assert len(results[0]) == 13 and results[0] == results[1]
@@ -633,7 +634,7 @@ def test_one_free_hour_fills_one_jar_for_a_carer_and_two_dependents() -> None:
         p = w.people[k]
         p.guardian, p.home, p.labor, p.bonds = n, home, 0, {}
     spring(w, 4)
-    water.distribute(w, T, names, {home: names}, submit=clock.begin)
+    drinking.distribute(w, T, names, {home: names}, submit=clock.begin)
     assert not w.economy.drink_credit and w.tasks[n].due == H
     clock.advance(w, H)
     assert len(w.economy.drink_credit) == 3
@@ -647,7 +648,7 @@ def test_a_claim_in_the_queue_excludes_competing_draw_until_interruption() -> No
     spring(w, 1)
     source = w.economy.land[T].resources["water"]
     initial = source.drawn
-    water.distribute(w, T, ["Mira"], {}, submit=clock.begin)
+    drinking.distribute(w, T, ["Mira"], {}, submit=clock.begin)
     assert w.tasks["Mira"].water and w.tasks["Mira"].water.draw == 1
     assert not water.available(w, T) and source.stock == 1
     assert not production.process_water(w, T, "hearth", 1)
@@ -707,7 +708,7 @@ def test_a_shared_round_keeps_other_deliveries_when_one_recipient_leaves() -> No
     ward = w.people[k]
     assert ward.guardian == n
     ward.labor = 0
-    water.distribute(w, T, [n, k], {}, submit=clock.begin)
+    drinking.distribute(w, T, [n, k], {}, submit=clock.begin)
     task = w.tasks[n]
     assert task.verb == "fetch" and set(task.clients) == {n, k}
     clock.advance(w, H // 2)

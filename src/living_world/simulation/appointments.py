@@ -6,13 +6,13 @@ from . import (
     contributions,
     dependents,
     directions,
+    drinking,
     journeys,
     livelihoods,
     needs,
     procurement,
     timing,
     visits,
-    water,
 )
 from .decisions import Ask
 from .proposals import Arrival, Submit
@@ -156,6 +156,7 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
     """The prior deferral authorizes no new purchase, collection or participation."""
 
     queues: dict[str, dict[str, int]] = {}
+    missed: dict[str, str] = {}
     for q in sorted(w.revisit, key=lambda q: q.topic):
         if q.due > w.at:
             continue
@@ -179,6 +180,8 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             continue
         if q.topic == "drink" and w.economy.drink_credit.get(n):
             continue
+        if q.waiting_for:
+            missed[n] = q.waiting_for
         short = needs.need(w, n)
         if q.topic == "food" and not short:
             continue
@@ -186,7 +189,9 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
         w.cause = w.emit(
             k,
             "reconsidered",
-            f"{k} now has time to reconsider {q.topic} for {n}.",
+            f"{n} went without the expected drink from {q.waiting_for}."
+            if q.waiting_for
+            else f"{k} now has time to reconsider {q.topic} for {n}.",
             causes=[q.source],
             audience=[k],
         )
@@ -219,6 +224,6 @@ def reconsider(w: World, ask: Ask, *, submit: Submit) -> None:
             audience=[],
         )
         try:
-            water.retry(w, town, residents, list(claims), submit=submit)
+            drinking.retry(w, town, residents, list(claims), missed=missed, submit=submit)
         finally:
             w.cause = prior

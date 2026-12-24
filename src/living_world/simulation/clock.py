@@ -18,6 +18,7 @@ from . import (
     dependents,
     dining,
     directions,
+    drinking,
     economy,
     errands,
     exchange,
@@ -796,7 +797,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
                     relief.rounds(w, w.living(), submit=begin)
                 dining.seat(w, w.living(), submit=begin)
             elif at % DAY // H in timing.DRINKS:
-                water.rounds(w, at % DAY == timing.DRINKS[0] * H, submit=begin)
+                drinking.rounds(w, at % DAY == timing.DRINKS[0] * H, submit=begin)
         elif at == shift:
             if at % DAY == 6 * H:
                 exchange.contracts(w, submit=begin)

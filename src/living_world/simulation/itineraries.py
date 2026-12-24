@@ -19,7 +19,7 @@ class Estimate:
     cost: int
     effort: int
     sources: tuple[int, ...]
-    meetings: tuple[tuple[str, str, str, int], ...] = ()
+    meetings: tuple[tuple[str, str, str, int, str], ...] = ()
 
 
 def home(w: World, n: str) -> Stop:
@@ -77,7 +77,7 @@ def estimate(
         duration += way.seconds
         if stop.task:
             for k in stop.recipients:
-                meetings.append((k, stop.task.item, current, w.at + duration))
+                meetings.append((k, stop.task.item, current, w.at + duration, stop.task.verb))
         duration += stop.seconds
         hazards += way.hazards
         path.extend(way.legs)

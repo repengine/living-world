@@ -494,6 +494,13 @@ def check_journeys(w: World) -> None:
         q.person not in w.people
         or q.actor not in w.people
         or q.due <= w.at
+        or q.waiting_for
+        and (
+            q.waiting_for not in w.people
+            or q.topic != "drink"
+            or q.waiting_for == q.person
+            or q.appointment
+        )
         or q.appointment is not None
         and (
             q.topic not in {"food", "drink"}

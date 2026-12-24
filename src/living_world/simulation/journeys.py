@@ -320,8 +320,8 @@ def embark(
         directed=directed,
         household=household,
     )
-    for k, item, site, at in quote.meetings:
-        attendance.expect(w, n, k, item, site, at, source)
+    for k, item, site, at, verb in quote.meetings:
+        attendance.expect(w, n, k, item, site, at, source, verb=verb)
     _select(w, n, source, ask, submit=submit)
     return j
 

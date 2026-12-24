@@ -14,6 +14,7 @@ from . import (
     ambitions,
     cargo,
     carriage,
+    drinking,
     geography,
     itineraries,
     mandates,
@@ -536,5 +537,5 @@ def day(w: World, ask: Ask, *, submit: Submit) -> None:
         if names:
             names.sort(key=lambda n: w.people[n].claim_order)
             start = w.day % len(names)
-            water.before_work(w, town, names, submit=submit)
+            drinking.before_work(w, town, names, submit=submit)
             workday(w, town, names[start:] + names[:start], ask, submit=submit)
