@@ -58,6 +58,7 @@ from . import (
     tenders,
     water,
     ways,
+    workshop,
 )
 from .decisions import Ask, Question, decide
 
@@ -637,7 +638,7 @@ def suggestions(w: World) -> list[str]:
         out.append("eat" if p.inventory.get("food", 0) else "buy 1 food")
     for skill in p.skills:
         try:
-            material = production.sample(w, n, skill)
+            material = workshop.sample(w, n, skill)
         except Invalid:
             continue
         if p.inventory.get(material, 0) and can_work(w, n):
@@ -953,7 +954,7 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
         return proposed_task
     if low.startswith("repair ") and low.endswith(" with market supplies"):
         job = parse(w, low.removesuffix(" with market supplies"), listener, ask, interpret=False)
-        if not production.workshop(job) or job.verb != "repair":
+        if not workshop.handles(job) or job.verb != "repair":
             raise Invalid("Identify the equipment to repair.")
         job.materials = "market"
         return job

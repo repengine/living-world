@@ -24,6 +24,7 @@ from . import (
     shipping,
     social,
     stays,
+    workshop,
 )
 from .occupation import stop as stop
 from .timing import DECLARATIONS, MINUTES, POSTURES, TRADE_HOURS
@@ -100,7 +101,7 @@ def resume(w: World, n: str) -> Task:
 
 
 def bind(w: World, t: Task) -> int:
-    if t.materials == "market" and (t.verb != "repair" or not production.workshop(t)):
+    if t.materials == "market" and (t.verb != "repair" or not workshop.handles(t)):
         raise Invalid("Choose supplies for a particular equipment repair.")
     if t.room and t.verb != "lodge":
         raise Invalid("Only an overnight stay can use a room offer.")
@@ -318,8 +319,8 @@ def _terms(w: World, t: Task) -> int:
 
         t.batch = repair_plan(w, t)
         return t.batch.hours * H
-    if production.workshop(t):
-        t.batch = production.workshop_plan(w, t, starting=True)
+    if workshop.handles(t):
+        t.batch = workshop.plan(w, t, starting=True)
         return t.batch.hours * H
     if t.verb in {"prospect", "build", "repair"}:
         from .water import project_plan
@@ -486,8 +487,8 @@ def validate(w: World, t: Task) -> None:
         from .ways import route
 
         route(w, t)
-    if t.batch and production.workshop(t) and t.batch != production.workshop_plan(w, t):
-        raise Invalid("The agreed tool, sample or repair conditions changed.")
+    if workshop.handles(t):
+        workshop.check(w, t)
     if t.batch and t.batch.skill == "waterworks":
         from .water import project_plan
 

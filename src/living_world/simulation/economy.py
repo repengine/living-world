@@ -27,6 +27,7 @@ from . import (
     survival,
     tenders,
     water,
+    workshop,
 )
 from .production import chart
 from .production import trade as trade
@@ -267,19 +268,15 @@ def perform(w: World, t: Task) -> None:
             raise Invalid("Daily ration must be one to four meals")
         e.rations[n] = units
         w.emit(n, "rations", f"{n} set aside {units} meals a day.", changes={"portions": units})
+    elif workshop.handles(t):
+        workshop.complete(w, t)
     elif verb == "repair":
         if w.edition == "E2" and (item == "roof" or item.endswith(" roof")):
             shelter.mend(w, n, batch=t.batch, charged=t.charged)
         elif item == "clothes":
             shelter.clothe(w, n, t.target or n, t.batch, t.charged)
         else:
-            from . import toolcare
-
-            toolcare.complete(w, t)
-    elif verb == "salvage":
-        production.salvage(w, n, item, t.target, charged=t.charged)
-    elif verb == "experiment":
-        production.experiment(w, n, item, charged=t.charged)
+            raise Invalid("No such repair is available.")
 
 
 def market(w: World, town: str) -> dict[str, object]:

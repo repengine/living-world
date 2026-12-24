@@ -8,8 +8,9 @@ from ..domain.recollection import situation
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import directions, freight, journeys, mandates, offices, politics, prices, production, staffing
 from .decisions import Ask, Question, comparison, decide, reasons
-from .production import TRIALS, trade
+from .production import trade
 from .proposals import Submit
+from .workshop import TRIALS
 
 
 def motives(w: World, p: Person) -> dict[str, int]:

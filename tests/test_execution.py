@@ -276,7 +276,7 @@ def test_paused_voluntary_work_pays_only_elapsed_labor_and_improves_the_road_onc
 def test_a_quoted_repair_holds_specific_supplies_and_cannot_be_dismantled(
     stock: str, units: int, hours: int
 ) -> None:
-    from living_world.simulation import production
+    from living_world.simulation import workshop
 
     w = opening()
     n = "Jon"
@@ -291,7 +291,10 @@ def test_a_quoted_repair_holds_specific_supplies_and_cannot_be_dismantled(
     assert t.due == hours * H and p.inventory[stock] == 0
     assert w.economy.occupied[tool] == n
     with pytest.raises(Invalid):
-        production.salvage(w, n, tool, "")
+        workshop.plan(w, Task(actor=n, verb="salvage", item=tool))
+    with pytest.raises(Invalid, match="Only the clock"):
+        workshop.complete(w, Task(actor=n, verb="salvage", item=tool))
+    assert asset.original and w.economy.occupied[tool] == n
     clock.advance(w, H)
     activities.stop(w, n, suspend=True)
     assert p.labor == before - 1 and p.inventory[stock] == units
