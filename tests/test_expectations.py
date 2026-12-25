@@ -11,11 +11,15 @@ from living_world.domain.state import Command
 from living_world.simulation import clock
 
 
-@pytest.mark.parametrize("till,received", [(0, 0), (41, 2), (43, 4)])
+@pytest.mark.parametrize(
+    "till,received,curiosity",
+    [(0, 0, 88), (35, 2, 88), (37, 4, 88), (41, 4, 88), (41, 2, 35), (43, 4, 35)],
+)
 def test_a_private_forecast_survives_production_and_meets_only_its_own_wage(
-    tmp_path: Path, till: int, received: int
+    tmp_path: Path, till: int, received: int, curiosity: int
 ) -> None:
     w = district()
+    w.people["Sela"].traits.update(independence=35, curiosity=curiosity)
     n = "Ewan"
     shop = w.towns[0] + " market"
     accounts.transfer(w, shop, w.towns[0], "coins", accounts.cash(w, shop))
@@ -38,9 +42,14 @@ def test_a_private_forecast_survives_production_and_meets_only_its_own_wage(
         hope.model_copy(update={"confidence": 6}).verify(w, n)
     with pytest.raises(Invalid, match="expected terms"):
         job.model_copy(update={"decision": first.anticipated.decision}).check_expectation(w)
-    # Change the till while the worker is still at the harbor. Iona and
-    # Luz receive 16 coins at 10:15. Earlier deliveries in the 10:47 queue
-    # claim another 17 before the shop can settle the six owed to Ewan.
+    # A sample and experiment can use time that would have gone to
+    # delivering another order ahead of Ewan in the same queue.
+    trial = [e for e in w.events if e.actor == "Sela" and e.kind == "trial"]
+    assert len(trial) == int(curiosity == 88)
+    if trial:
+        assert trial[0].changes == {"hours": -3, "wood": -1}
+        assert trial[0].resolution and trial[0].resolution.completed
+    # Only now introduce the cash. Iona and Luz collect 16 at 10:15.
     if till:
         accounts.transfer(w, w.towns[0], shop, "coins", till)
     db = Ledger(tmp_path)
@@ -49,6 +58,19 @@ def test_a_private_forecast_survives_production_and_meets_only_its_own_wage(
     load = arrived.economy.loads[n]
     assert load.performance > hope.decision and load.expectation == hope
     assert accounts.cash(arrived, shop) == max(0, till - 16)
+    assert ("Sela" in arrived.economy.loads) == (not trial)
+    if till:
+        early = [
+            e
+            for e in arrived.events
+            if e.kind in {"wage", "paid arrears"} and e.settlements[0].payer == shop
+        ]
+        assert [(e.actor, e.changes["coins"]) for e in early] == [
+            ("Iona", 4),
+            ("Iona", 4),
+            ("Luz", 4),
+            ("Luz", 4),
+        ]
     assert arrived.people[n].development.outlook[hope.concern] == earlier
     assert not arrived.economy.wages.get(n) and arrived.economy.owed(shop, n) == 6
     rev, delivered = Ledger(tmp_path).run("delivery", Command(kind="advance", until=DAY + 647 * 60))
@@ -61,6 +83,16 @@ def test_a_private_forecast_survives_production_and_meets_only_its_own_wage(
     assert actual.feeling == ("relieved" if received == 4 else "uneasy")
     assert delivered.economy.owed(shop, n) == (4 - received if till else 10)
     if till:
+        queue = [
+            (e.actor, e.changes["coins"])
+            for e in delivered.events
+            if e.kind in {"paid arrears", "wage"} and e.settlements[0].payer == shop
+        ]
+        ahead = [("Kit", 1), ("Kit", 2), ("Corin", 4), ("Corin", 4)]
+        if not trial:
+            ahead.extend([("Sela", 3), ("Sela", 3)])
+        assert queue == [*ahead, (n, 6), (n, received)]
+        assert accounts.cash(delivered, shop) == till - 16 - sum(q for _, q in queue)
         old = after["settlement by " + shop].evidence[-1]
         assert old.experience.event < actual.experience.event and not old.result
         assert delivered.economy.wages[n] == 6 + received
