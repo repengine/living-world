@@ -479,13 +479,21 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
     clock.advance(w, 33 * DAY)
     assert cistern.stored > 0 and well.stored > 0
     spent = well.drawn + cistern.drawn
+    meals = e.missed_meals
+    initial_fish = accounts.totals(w)["fish"]
     lost = World.model_validate_json(w.model_dump_json())
     for works in lost.economy.projects.values():
         works.condition = 0
         works.lost += works.stored
         works.stored = 0
+    depleted = []
     for branch in w, lost:
         spring(branch, 0)
+        coast = World.model_validate_json(branch.model_dump_json())
+        fish = coast.economy.land[T].resources["fish"]
+        production.withdraw(fish, fish.stock)
+        fish.growth = 0
+        depleted.append(coast)
         clock.advance(branch, 36 * DAY)
         branch.check()
     assert well.drawn + cistern.drawn > spent
@@ -496,7 +504,34 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
     for branch in w, lost:
         clock.advance(branch, 37 * DAY)
         branch.check()
-    assert lost.economy.missed_meals > e.missed_meals
+    # The loss no longer costs meals while fresh catches can replace most of
+    # the prepared reserve. Require actual inputs, output and intake.
+    assert lost.economy.missed_meals == e.missed_meals == meals
+    assert 0 < accounts.totals(lost)["food"] < accounts.totals(w)["food"]
+    roasting = [ev for ev in lost.events if ev.kind == "work" and ev.skill == "roast"]
+    fish_used = -sum(ev.changes["fish"] for ev in roasting)
+    assert fish_used > initial_fish
+    assert sum(ev.changes["food"] for ev in roasting) == 2 * fish_used
+    assert all(ev.changes["fuel"] < 0 for ev in roasting)
+    assert not accounts.totals(lost).get("fish")
+    for branch in (w, lost):
+        served = [ev for ev in branch.events if ev.at > 36 * DAY and ev.kind == "meal"]
+        assert {ev.actor for ev in served} == set(branch.living())
+        assert -sum(ev.changes["food"] for ev in served) == 90
+
+    # Same day and starting stores. Leave the fish on hand alone and prevent a
+    # new catch. Can water-dependent cooking still protect the next four days?
+    intact, damaged = depleted
+    for branch in depleted:
+        clock.advance(branch, 37 * DAY)
+        branch.check()
+        assert not any(ev.kind == "work" and ev.skill == "fish" for ev in branch.events)
+    assert intact.economy.missed_meals == meals
+    assert damaged.economy.missed_meals > intact.economy.missed_meals
+    assert damaged.economy.missed_drinks > intact.economy.missed_drinks
+    assert damaged.economy.work["bake"] < intact.economy.work["bake"]
+    assert damaged.economy.work["roast"] < lost.economy.work["roast"]
+    assert not accounts.totals(damaged).get("food")
 
 
 def test_claim_sources_reconcile_mixed_day_and_changing_capacity() -> None:
