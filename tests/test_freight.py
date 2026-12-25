@@ -6,7 +6,7 @@ import pytest
 
 from living_world.application.journal import Ledger
 from living_world.domain import accounts
-from living_world.domain.state import DAY, Command, H, Invalid, Task
+from living_world.domain.state import DAY, Command, H, Invalid, Task, World
 from living_world.settings.coast import opening
 from living_world.simulation import activities, clock, freight, shipping, tenders
 from living_world.simulation.decisions import disabled
@@ -284,11 +284,16 @@ def test_only_completed_exports_enter_the_external_buyers_stock(item: str) -> No
     assert exports.sent[item] > exports.received[item] > 0
     assert exports.received[item] == 2 and accounts.possessed(w, "outside")[item] == original + 2
     e.shipments.check(e.freight, e.outside_routes)
+    history = list(w.events)
+    w = World.model_validate_json(w.model_dump_json())
+    e = w.economy
+    exports = e.shipments.exports
+    assert last in e.freight and exports.sent[item] - exports.received[item] == last.units
     clock.advance(w, last.due)
     assert exports.received[item] == exports.sent[item] == 5
     assert last not in e.freight and accounts.possessed(w, "outside")[item] == original + 5
     assert not e.shipments.imports.received.get(item)
     for lot in (first, last):
-        [receipt] = [e for e in w.events if e.kind == "delivery" and lot.source in e.causes]
+        [receipt] = [e for e in history + w.events if e.kind == "delivery" and lot.source in e.causes]
         assert receipt.at == lot.due and receipt.changes == {item: lot.units}
     w.check()

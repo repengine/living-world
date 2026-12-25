@@ -217,3 +217,73 @@ def test_competing_worker_fills_demand_before_a_second_worker_can_start() -> Non
     assert w.events[-1].kind == "blocked" and "propose paid" in w.events[-1].text
     assert "Kit" not in w.tasks and w.economy.hiring[SHOP].committed == charged == 5
     w.check()
+
+
+@pytest.mark.parametrize("release", [False, True])
+def test_a_previous_promise_can_cover_the_forecast_before_any_catch(release: bool) -> None:
+    w = stocked(8)
+    play.enter(w, "Ruan", "")
+    complete_activity(w, "Ruan", "propose paid", "fish")
+    clock.advance(w, w.tasks["Mira"].due)
+    first = w.civic.shifts["Ruan"]
+    assert first.approved and w.economy.hiring[SHOP].committed == 5
+    w.stopping = 0
+    if release:
+        complete_activity(w, "Ruan", "withdraw shift")
+    else:
+        clock.advance(w, w.at + 120)
+    complete_activity(w, "Kit", "propose paid", "fish")
+    choice = w.tasks["Mira"]
+    assert choice.verb == ("approve shift" if release else "decline shift")
+    clock.advance(w, choice.due)
+    assert w.economy.stock[SHOP]["fish"] == 70 and not w.economy.wages
+    assert bool("Kit" in w.tasks) == release
+    w.check()
+
+
+def test_an_unused_approval_releases_only_its_own_allowance_at_expiry() -> None:
+    w = stocked(10)
+    play.enter(w, "Ruan", "")
+    complete_activity(w, "Ruan", "propose paid", "fish")
+    clock.advance(w, w.tasks["Mira"].due)
+    a = w.civic.shifts["Ruan"]
+    assert a.approved
+    budget = w.economy.hiring[SHOP]
+    while w.at < a.expiry - 1:
+        w.stopping = 0
+        clock.advance(w, a.expiry - 1)
+    before = budget.committed
+    w.stopping = 0
+    clock.advance(w, a.expiry)
+    assert budget.committed == before - a.pay and not w.civic.shifts.get("Ruan")
+    assert not w.economy.wages.get("Ruan") and any(
+        e.kind == "shift lapsed" and a.approved in e.causes for e in w.events
+    )
+    w.check()
+
+
+def test_approval_follows_the_worker_and_the_return_delivery(tmp_path: Path) -> None:
+    w = opening(42, False, layout="districts")
+    for n in ["Mira", "Ruan"]:
+        w.people[n].site = "Market"
+    accounts.endow(w, SHOP, 0, {"fish": 80})
+    accounts.transfer(w, SHOP, "Jon", "fish", 10)
+    w.at = DAY
+    db = Ledger(tmp_path)
+    db.start("base", w)
+    db.enter("base", "worker", actor="Ruan")
+    _, filed = db.run("worker", Command(kind="action", text="propose paid fish"))
+    _, agreed = db.run("worker", Command(kind="wait", until=filed.at + 120))
+    a = agreed.civic.shifts["Ruan"]
+    assert a.approved and a.workplace == "Harbor"
+    rev, end = db.run("worker", Command(kind="action", text="travel for work paid fish"))
+    [delivery] = [e for e in end.events if e.kind == "load delivered" and e.actor == "Ruan"]
+    [wage] = [e for e in end.events if e.kind == "wage" and e.actor == "Ruan"]
+    assert a.approved in wage.causes and wage.settlements[0].performance in delivery.causes
+    assert delivery.at == wage.at and delivery.number < wage.number
+    assert end.people["Ruan"].site == delivery.site == "Market"
+    assert end.at > agreed.at + a.hours * H and not end.civic.shifts
+    assert end.economy.stock[SHOP]["fish"] == 70 + a.outputs["fish"]
+    assert end.economy.wages["Ruan"] == end.economy.hiring[SHOP].committed == a.pay
+    assert db.replay("worker") == rev
+    end.check()
