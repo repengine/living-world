@@ -1,6 +1,7 @@
 # The Living World
 
-A single-player simulation where you can meet the same people from different
+The Living World is a simulation engine for text-based adventure games.
+In this single-player game, you can meet the same people at different
 points in their lives. Sixty residents share the port of Greyhaven and the
 nearby settlement of Alderwick. While you let time pass, they go to work,
 look for food, take care of relatives and make agreements with each other.
