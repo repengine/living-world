@@ -71,7 +71,7 @@ def test_hidden_order_and_petition(kind: str, officer: str) -> None:
     assert results[0][:2] == results[1][:2], results
     assert comparisons[0] == comparisons[1] and comparisons[0]
     assert results[1][2] == []
-    assert second.people[n].orders[kind + " " + second.people[n].town].active
+    assert second.people[n].order_reports[kind + " " + second.people[n].town].active
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_order_survives_missed_change_but_a_local_check_corrects_it(
     w.people[officer].site = p.site = desk
     complete_activity(w, officer, "reserve", kind)
     key = kind + " " + p.town
-    seen = p.orders[key]
+    seen = p.order_reports[key]
     assert (
         seen.active
         and seen.until
@@ -98,20 +98,20 @@ def test_order_survives_missed_change_but_a_local_check_corrects_it(
     )
     p.site = "Inn"
     complete_activity(w, officer, "reserve", cancel)
-    assert p.orders[key] == seen and notices.known_order(w, n, kind)
+    assert p.order_reports[key] == seen and notices.known_order(w, n, kind)
     assert not notices.known_order(w, officer, kind)
     w = World.model_validate_json(w.model_dump_json())
     later = w.model_copy(deep=True)
     later.at = seen.until
     assert not notices.known_order(later, n, kind)
-    assert later.people[n].orders[key] == seen
+    assert later.people[n].order_reports[key] == seen
     w.people[n].site = board
     assert not notices.known_order(w, n, kind)
-    assert w.people[n].orders[key] == seen
+    assert w.people[n].order_reports[key] == seen
     directions.observe(w, n, 0)
     w.people[n].site = "Inn"
     assert not notices.known_order(w, n, kind)
-    corrected = w.people[n].orders[key]
+    corrected = w.people[n].order_reports[key]
     assert corrected.source > seen.source and not corrected.active
     w.check()
 
@@ -129,6 +129,6 @@ def test_an_actual_reply_passes_only_the_witnessed_order(tmp_path: Path) -> None
     _, start = db.enter("base", "listener", actor="Alys")
     assert not notices.known_order(start, "Alys", "grain")
     rev, after = db.run("listener", Command(kind="say", text="Is there a grain order?", target="Jon"))
-    report = after.people["Alys"].orders["grain " + p.town]
+    report = after.people["Alys"].order_reports["grain " + p.town]
     assert report.reporter == "Jon" and report.active
     assert db.replay("listener") == rev

@@ -34,7 +34,7 @@ def known_order(w: World, n: str, kind: str) -> bool:
     p = w.people[n]
     if readable(w, n, kind):
         return bool(board_order(w, p.town, kind)[0])
-    report = p.orders.get(kind + " " + p.town)
+    report = p.order_reports.get(kind + " " + p.town)
     return bool(report and report.current(w.at))
 
 
@@ -44,7 +44,7 @@ def inspect_orders(w: World, n: str) -> None:
         if not readable(w, n, kind):
             continue
         order, end = board_order(w, p.town, kind)
-        previous = p.orders.get(kind + " " + p.town)
+        previous = p.order_reports.get(kind + " " + p.town)
         if (
             previous
             and not previous.reporter
@@ -71,7 +71,7 @@ def record(w: World, n: str, kind: str, order: int, end: int) -> None:
 
 def recollection(w: World, n: str, kind: str) -> str:
     p = w.people[n]
-    report = p.orders.get(kind + " " + p.town)
+    report = p.order_reports.get(kind + " " + p.town)
     if not report or report.reporter or report.active and not report.current(w.at):
         return ""
     status = "in force" if report.active else "absent"
@@ -89,8 +89,8 @@ def heard(w: World, n: str, speaker: str, answer: str) -> None:
         if not words or not answer.endswith(words):
             continue
         key = kind + " " + teller.town
-        report = teller.orders[key]
-        old = listener.orders.get(key)
+        report = teller.order_reports[key]
+        old = listener.order_reports.get(key)
         if not old or old.at < report.at:
             knowledge.record_order(w, n, kind, reply, report.active, report.until, speaker)
 

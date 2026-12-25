@@ -28,7 +28,7 @@ def _water(w: World, n: str) -> dict[str, Opportunity]:
     basis = [report.source] if report else []
     reason = "I expect little water at the source." if dry else "I need to secure water."
     options = {}
-    if seen := p.orders.get("water " + town):
+    if seen := p.order_reports.get("water " + town):
         basis.append(seen.source)
     if dry and not notices.known_order(w, n, "water") and n != w.civic.leaders[town]:
         claim = Task(actor=n, verb="petition", item="water", target=w.civic.leaders[town])
@@ -104,7 +104,7 @@ def offers(w: World, n: str) -> dict[str, Opportunity]:
             w, [order], 74 + p.traits.get("independence", 50) // 4, reason, basis
         )
     standing = notices.known_order(w, n, "grain")
-    if seen := p.orders.get("grain " + town):
+    if seen := p.order_reports.get("grain " + town):
         basis.append(seen.source)
     if not standing:
         petition("grain", 73 + p.hunger)

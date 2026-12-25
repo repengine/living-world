@@ -61,8 +61,8 @@ def record_order(
 ) -> None:
     p = w.people[n]
     key = kind + " " + event.town
-    old = p.orders.get(key)
-    p.orders[key] = OrderReport(
+    old = p.order_reports.get(key)
+    p.order_reports[key] = OrderReport(
         town=event.town,
         kind=kind,
         source=event.number,
@@ -76,7 +76,7 @@ def record_order(
 
 
 class Memory(Understanding):
-    orders: dict[str, OrderReport] = {}
+    order_reports: dict[str, OrderReport] = {}
     requests: dict[str, RequestMemory] = {}
     obligations: dict[int, agreements.Obligation] = {}
     memories: list[History] = []
@@ -103,7 +103,7 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
-        for order_key, report in self.orders.items():
+        for order_key, report in self.order_reports.items():
             event = w.current_event(report.source)
             if (
                 report.kind not in {"water", "grain"}
