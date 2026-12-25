@@ -7,7 +7,8 @@ from operations import complete_activity, resident_baker
 
 from living_world.application.journal import Ledger
 from living_world.domain import Invalid, accounts, development
-from living_world.domain.state import DAY, Command, H, Task, World
+from living_world.domain.intentions import Ambition
+from living_world.domain.state import DAY, Command, Event, H, Task, World
 from living_world.domain.ties import bond
 from living_world.settings.coast import opening
 from living_world.simulation import (
@@ -367,9 +368,15 @@ def test_reply_or_actual_visit_needed_for_social_aim() -> None:
 def test_personal_history_tracks_learning_and_continuation_over_seasons() -> None:
     w = opening()
     clock.advance(w, 28 * DAY)
-    quiet = w.people["Giles"].development
-    assert quiet.settled_since in range(8)
-    quiet_since = quiet.settled_since
+    # The earlier first-week control took up an idea before day eight.
+    # Account for teaching in the opening as well as later in the year.
+    early = w.people["Giles"].development
+    early_change = next(a for a in early.former if a.interest == "mastery" and a.proof)
+    assert early_change.started < 8 and early_change.end_day < 28
+    assert any(
+        e.kind == "lesson" and e.counterparty == "Giles" and e.skill == early_change.subject
+        for e in w.events
+    )
     settled = {
         n: p.development.settled_since
         for n, p in w.people.items()
@@ -389,6 +396,40 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
         clock.advance(w, day * DAY)
         history.update({e.number: e for e in w.events})
         w.check()
+    classify_learning(w, cohort, history)
+    trace_continuity(w, settled, history)
+    assert not any(e.audience for e in history.values() if e.kind == "personal review")
+
+
+def persevered(n: str, aim: Ambition, history: dict[int, Event]) -> bool:
+    """An intention that remains open could have been forgotten. Require new work."""
+    setback: Event | None = None
+    for source in aim.attempt_sources:
+        trial = history[source]
+        assert trial.actor == n and trial.kind == "trial" and trial.skill == aim.subject and trial.check
+        if setback and trial.at - setback.at >= 91 * DAY:
+            receipt = trial.resolution
+            assert receipt and receipt.completed and receipt.elapsed == 3 * H
+            later = history[receipt.decision]
+            assert (
+                later.actor == n and later.comparison and setback.number < later.number < trial.number
+            )
+            step = later.comparison.options[later.choice]
+            assert step.method == aim.subject and step.action == "experiment"
+            assert step.stake and all(
+                trial.changes[item] == -qty for item, qty in step.stake.materials.items()
+            )
+            return True
+        if trial.check.result == "setback" and not setback:
+            setback = trial
+    return False
+
+
+def classify_learning(
+    w: World, cohort: dict[str, tuple[int, str, int]], history: dict[int, Event]
+) -> None:
+    abandoned = set()
+    persistent = set()
     gains: set[str] = set()
     ongoing: set[str] = set()
     for n, (origin, subject, target) in cohort.items():
@@ -396,11 +437,19 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
         assert history[origin].kind == "personal review" and history[origin].actor == n
         if (active := d.aims.get("mastery")) and active.origin == origin:
             assert (active.subject, active.target) == (subject, target) and not active.proof
+            if persevered(n, active, history):
+                persistent.add(n)
             ongoing.add(n)
             continue
         retired = next(a for a in d.former if a.interest == "mastery" and a.origin == origin)
         assert origin in history[retired.end].causes and retired.end_day >= 28
+        if persevered(n, retired, history):
+            persistent.add(n)
         if retired.stage == "abandoned":
+            assert retired.transitions[-1].reason in history[retired.end].text
+            assert retired.review_event in history[retired.end].causes
+            assert retired.end_day - retired.started >= 91
+            abandoned.add(n)
             assert not retired.proof and retired.progress < target
             continue
         assert retired.stage == "fulfilled" and retired.proof and retired.end_day > retired.started
@@ -410,11 +459,14 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
         assert proof.number in history[retired.end].causes
         assert any(history[k].skill == subject and n in history[k].audience for k in proof.causes)
         gains.add(subject)
-    assert len(gains) >= 2 and ongoing
+    assert len(gains) >= 2 and ongoing and abandoned and len(persistent) >= 2
     # Instruction in another skill did not replace the occupation.
     lessons = [e for e in history.values() if e.kind == "lesson" and e.counterparty == "Kit"]
     assert lessons and any(e.skill != "fish" for e in lessons)
     assert w.people["Kit"].work == "deckhand"
+
+
+def trace_continuity(w: World, settled: dict[str, int], history: dict[int, Event]) -> None:
     # Test sustained continuity across the whole initial cohort, and independently
     # reconstruct every break from the choices rather than trusting a cached count.
     uninterrupted = set()
@@ -434,18 +486,37 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
             uninterrupted.add(n)
     assert len(uninterrupted) >= 2
     assert any(w.people[n].development.choice == ambitions.QUIET for n in uninterrupted)
-    # Giles later chose to learn again. Verify both the opportunity and the result.
-    giles = w.people["Giles"]
-    assert giles.practice and giles.development.settled_since > quiet_since
-    learned = [
-        a for a in giles.development.former if a.interest == "mastery" and a.started > 28 and a.proof
-    ]
-    assert learned
-    for pursuit in learned:
-        decision = history[pursuit.origin]
-        assert decision.comparison and decision.comparison.outcome == "chose an alternative"
-        proof = history[pursuit.proof]
-        assert proof.actor == giles.name and proof.skill == pursuit.subject and proof.kind == "learned"
-        assert proof.number in history[pursuit.end].causes
-        assert giles.development.settled_since > pursuit.end_day
-    assert not any(e.audience for e in w.events if e.kind == "personal review")
+    # Compare everyone in the opening group, including those who chose
+    # something else and later settled with a skill they actively sought.
+    resettled = set()
+    for n, since in settled.items():
+        p = w.people[n]
+        d = p.development
+        if d.settled_since <= since or not p.practice:
+            continue
+        for a in d.former:
+            if (
+                a.interest != "mastery"
+                or a.started <= 28
+                or not a.proof
+                or a.end_day >= d.settled_since
+            ):
+                continue
+            decision = history[a.origin]
+            review = decision.comparison
+            if not review or review.choice != a.wish:
+                continue
+            assert review.outcome == "chose an alternative" and review.routine in review.scores
+            proof = history[a.proof]
+            assert proof.actor == n and proof.skill == a.subject and proof.kind == "learned"
+            assert proof.number in history[a.end].causes and a.origin < a.proof < a.end
+            assert any(
+                e.actor == n
+                and e.kind == "personal review"
+                and e.at // DAY == d.settled_since
+                and e.comparison
+                and e.choice == e.comparison.routine
+                for e in history.values()
+            )
+            resettled.add(n)
+    assert len(resettled) >= 2 and resettled.isdisjoint(uninterrupted)
