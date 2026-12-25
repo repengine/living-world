@@ -84,35 +84,52 @@ def test_carrier_fills_spare_room_on_a_real_round_but_cannot_jump_a_scarce_queue
     pool = scarce.economy.land[town].resources["water"]
     production.withdraw(pool, pool.stock - 1)
     unseen = scarce.model_copy(deep=True)
-    # Give the earlier visitor a reason to wait. The unobserved variant
-    # has exactly the same hidden shortage but no report of it.
+    changed = w.model_copy(deep=True)
+    # The same length walk home starts from either the spring or an adjoining
+    # site. Everyone who left the spring could see its supply at that time.
     home = scarce.people[carrier].site
     observed = 0
-    for instance in (w, scarce, unseen):
+    for instance in (w, scarce, unseen, changed):
         p = instance.people[carrier]
-        p.site = instance.services[town]["water"]
+        p.site = "Ford" if instance is unseen else instance.services[town]["water"]
         directions.learn(instance, carrier)
-        if instance is not unseen:
-            source = surveys.inspect(instance, carrier, 0)
-            if instance is scarce:
-                observed = source
         complete_activity(instance, carrier, "move", home)
         assert p.site == home
+        last = surveys.report(instance, carrier, "water")
+        if instance is unseen:
+            assert not last
+        else:
+            assert last and last.rationed == (instance is scarce)
+            sight = instance.current_event(last.source)
+            assert sight and sight.site == instance.services[town]["water"] and sight.actor == carrier
+            if instance is scarce:
+                observed = last.source
+        if instance is changed:
+            later = instance.economy.land[town].resources["water"]
+            production.withdraw(later, later.stock - 1)
+            assert last and last.service and last.service > 1
         clock.advance(instance, 5 * H)
     assert observed
-    assert scarce.people[carrier].on_foot == unseen.people[carrier].on_foot
+    assert (
+        scarce.people[carrier].on_foot
+        == unseen.people[carrier].on_foot
+        == changed.people[carrier].on_foot
+    )
     assert any(
         e.kind == "queue deferred" and observed in e.causes and e.actor == carrier
         for e in scarce.events
     )
-    assert carrier in unseen.journeys and unseen.tasks[carrier].verb == "move"
     assert not surveys.report(unseen, carrier, "water")
-    clock.advance(unseen, 6 * H)
-    report = surveys.report(unseen, carrier, "water")
-    assert report and report.rationed and report.service == 1
-    assert not unseen.economy.drink_credit and sources.available(unseen, town) == 1
-    assert not unseen.economy.trips.get(carrier) and unseen.people[carrier].site != home
-    unseen.check()
+    for unaware in (unseen, changed):
+        assert carrier in unaware.journeys and unaware.tasks[carrier].verb == "move"
+        last = surveys.report(unaware, carrier, "water")
+        clock.advance(unaware, 6 * H)
+        report = surveys.report(unaware, carrier, "water")
+        assert report and report.rationed and report.service == 1
+        assert not last or last.source < report.source
+        assert not unaware.economy.drink_credit and sources.available(unaware, town) == 1
+        assert not unaware.economy.trips.get(carrier) and unaware.people[carrier].site != home
+        unaware.check()
     assert not scarce.economy.drink_credit and carrier not in scarce.journeys
     assert sources.available(scarce, town) == 1
     draw, offer, _ = w.journeys[carrier].stops
