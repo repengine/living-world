@@ -819,6 +819,17 @@ def check_journeys(w: World) -> None:
         for stop in j.intended():
             if stop.task:
                 stop.task.check_expectation(w)
+        if (
+            (attendee := w.tasks.get(n))
+            and attendee.verb == "attend"
+            and (
+                not j.stops
+                or not (request := j.stops[0].task)
+                or not attendee.answers(request)
+                or attendee.decision != j.decision
+            )
+        ):
+            raise Invalid("The traveler is attending a different appointment.")
         if j.party:
             members = j.party.members
             active = w.tasks.get(n) or w.suspended.get(n) or w.travel.get(n)

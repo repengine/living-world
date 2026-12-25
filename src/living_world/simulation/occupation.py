@@ -18,10 +18,14 @@ def release(w: World, t: Task) -> None:
         del w.economy.occupied[key]
 
 
-def separate(w: World, t: Task, *, final: bool = True) -> None:
+def separate(w: World, t: Task, *, final: bool = True) -> list[str]:
+    travelers = []
     for k in t.participants:
         partner = w.tasks.pop(k)
         account_time(w, partner, final=final)
+        if partner.journey:
+            travelers.append(k)
+    return travelers
 
 
 def account_time(w: World, task: Task, *, final: bool = False) -> None:
@@ -43,6 +47,7 @@ def account_time(w: World, task: Task, *, final: bool = False) -> None:
 def stop(
     w: World, n: str, *, suspend: bool = False, paused: bool = False, reason: str = "", source: int = 0
 ) -> Task:
+    travelers: list[str] = []
     if suspend and n in w.suspended:
         raise Invalid("Finish your earlier interrupted task or cancel this one.")
     if not paused and (leg := w.travel.get(n)) and leg.stopover:
@@ -85,7 +90,7 @@ def stop(
                 return attendee
             n = lead.actor
         task = w.tasks.pop(n)
-        separate(w, task, final=not suspend)
+        travelers = separate(w, task, final=not suspend)
         release(w, task)
         account_time(w, task, final=not suspend)
         task.due -= w.at
@@ -101,6 +106,8 @@ def stop(
         urgent=bool(reason),
     )
     receipt(w, task, first, False, interrupted=True)
+    for person in travelers:
+        conclude(w, person, description, task.interrupted, cancelled=True)
     if suspend:
         w.suspended[n] = task
     else:

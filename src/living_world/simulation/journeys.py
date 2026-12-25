@@ -50,7 +50,7 @@ def destination(w: World, t: Task) -> Stop:
     seconds = timing.MINUTES.get(t.verb, 0) * 60
     if t.verb == "travel":
         seconds = passage.duration(w, t.actor)
-    elif t.verb in {
+    elif t.requested_work or t.verb in {
         "leave",
         "migrate",
         "shelter",
@@ -478,6 +478,17 @@ def advance(
     n = t.actor
     j = w.journeys.get(n)
     if not j or not t.journey or j.source != t.journey:
+        return
+    # A declaration can initiate work led by the other participant.
+    # Continue from the traveler's attendance receipt, not the request.
+    if completed and t.requested_work:
+        if (attending := w.tasks.get(n)) and attending.answers(t):
+            attending.journey = j.source
+            attending.decision = j.decision
+        else:
+            last = w.current_event(source)
+            declined = last is not None and last.kind == "declined"
+            conclude(w, n, "The request did not lead to shared work.", source, declined=declined)
         return
     review = False
     if t.verb == "move":

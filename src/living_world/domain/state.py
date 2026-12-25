@@ -680,6 +680,21 @@ class Task(Record):
         return self.item
 
     @property
+    def requested_work(self) -> str:
+        """The other party leads this work only if they accept the request."""
+        return "teach" if self.verb == "study" else ""
+
+    def answers(self, request: Task) -> bool:
+        return bool(
+            request.requested_work
+            and self.verb == "attend"
+            and self.actor == request.actor
+            and self.target == request.target
+            and self.item == request.item
+            and self.attending == request.requested_work
+        )
+
+    @property
     def walking(self) -> bool:
         return self.verb == "move" or self.verb == "attend" and self.attending == "move"
 
@@ -895,7 +910,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 204
+    version: int = 205
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

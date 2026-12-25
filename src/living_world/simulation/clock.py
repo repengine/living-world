@@ -572,6 +572,9 @@ def _execute(w: World, t: Task, ask: Ask = disabled) -> None:
             result = directions.observe(w, t.actor, result)
         else:
             directions.learn(w, t.actor)
+    for participant in attendees:
+        if participant.journey:
+            journeys.advance(w, participant, completed, w.events[first].number, ask, submit=begin)
     if t.journey:
         prior_trip = w.journeys.get(t.actor)
         journeys.advance(w, t, completed, result, ask, submit=begin)
