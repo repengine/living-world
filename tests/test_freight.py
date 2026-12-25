@@ -261,3 +261,34 @@ def test_an_unseen_export_can_block_a_sale_only_when_the_carrier_checks_the_bid(
     activities.stop(w, "Harri")
     assert any(q.item == "wool" and q.units == 4 for q in shipping.offers(w, now))
     w.check()
+
+
+@pytest.mark.parametrize("item", ["parts", "boards"])
+def test_only_completed_exports_enter_the_external_buyers_stock(item: str) -> None:
+    w = opening()
+    w.at = 8 * H
+    e = w.economy
+    e.demand[item] = 5
+    original = accounts.possessed(w, "outside").get(item, 0)
+    exports = e.shipments.exports
+    for n, amount in [("Bess", 2), ("Ruan", 3)]:
+        accounts.endow(w, n, 0, {item: amount})
+        clock.begin(w, Task(actor=n, verb="ship", target="outside", item=item, units=amount))
+        clock.advance(w, w.tasks[n].due)
+    first, last = e.freight
+    assert first.due + H == last.due and exports.sent[item] == 5
+    clock.advance(w, first.due - 1)
+    assert not exports.received.get(item) and accounts.possessed(w, "outside").get(item, 0) == original
+    clock.advance(w, first.due)
+    assert first not in e.freight and last in e.freight
+    assert exports.sent[item] > exports.received[item] > 0
+    assert exports.received[item] == 2 and accounts.possessed(w, "outside")[item] == original + 2
+    e.shipments.check(e.freight, e.outside_routes)
+    clock.advance(w, last.due)
+    assert exports.received[item] == exports.sent[item] == 5
+    assert last not in e.freight and accounts.possessed(w, "outside")[item] == original + 5
+    assert not e.shipments.imports.received.get(item)
+    for lot in (first, last):
+        [receipt] = [e for e in w.events if e.kind == "delivery" and lot.source in e.causes]
+        assert receipt.at == lot.due and receipt.changes == {item: lot.units}
+    w.check()

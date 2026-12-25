@@ -172,21 +172,26 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
         assert sum(restricted) < sum(open_days)
         imported = open_market.shipments.imports.received["parts"]
         assert not isolated.shipments.exports.sent.get("parts")
+        # In both comparisons, extra work falls short of replacing imports.
+        # Explain the size of that deficit through goods actually kept here,
+        # including every dispatch that is still aboard at the cutoff.
+        assert isolated.produced["parts"] < open_market.produced["parts"] + imported
+        assert (
+            restricted[-1] + isolated.consumed["parts"] < open_days[-1] + open_market.consumed["parts"]
+        )
+        missing = available[False, blocked][-1] - available[True, blocked][-1]
+        gap = retained[False, blocked][-1] - retained[True, blocked][-1]
+        exports = open_market.shipments.exports
+        sold = exports.sent.get("parts", 0)
+        assert missing == open_market.produced["parts"] + imported - isolated.produced["parts"]
+        assert gap == missing - sold > 0
         if blocked:
-            # With flour also cut, extra work catches up by the last day.
-            # Completed exports and units still in transit explain
-            # the reversal in total retained parts, despite a lower stock.
-            exports = open_market.shipments.exports
-            assert isolated.produced["parts"] == open_market.produced["parts"] + imported
-            assert exports.sent["parts"] > exports.received["parts"] > 0
+            pending = [
+                lot for lot in open_market.freight if lot.buyer == "outside" and lot.item == "parts"
+            ]
+            assert pending and all(lot.due > 33 * DAY for lot in pending)
+            assert sold == exports.received.get("parts", 0) + sum(x.units for x in pending)
             assert isolated.consumed["parts"] > open_market.consumed["parts"]
-            assert retained[True, blocked][-1] - retained[False, blocked][-1] == exports.sent["parts"]
-        else:
-            assert isolated.produced["parts"] < open_market.produced["parts"] + imported
-            assert (
-                restricted[-1] + isolated.consumed["parts"]
-                < open_days[-1] + open_market.consumed["parts"]
-            )
         assert sum(isolated.stock[t + " market"]["parts"] for t in (COAST, TOWN)) < sum(
             open_market.stock[t + " market"]["parts"] for t in (COAST, TOWN)
         )
