@@ -125,7 +125,7 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
     network = w.ways[town]
     posted = network[site].directory
     locations = visible(w, n)
-    if encounter and present(w, encounter, town, site):
+    if encounter and encounter != n and present(w, encounter, town, site):
         locations["person:" + encounter] = site
     changed = {key: s for key, s in locations.items() if chart.destinations.get(key) != s}
     missing = [
@@ -176,6 +176,7 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
             "directions",
             text,
             changes={"learned": gained, "missing": len(missing)},
+            counterparty=encounter if "person:" + encounter in changed else "",
             audience=[n],
             causes=observed,
         )

@@ -67,6 +67,12 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
+        for town, chart in person.directions.items():
+            for place, site in chart.destinations.items():
+                if place.startswith("person:"):
+                    _check_location(
+                        w, n, place.removeprefix("person:"), town, site, chart.sources.get(place, 0)
+                    )
         for key, obligation in self.obligations.items():
             obligation.check(w, n, key)
         for beneficiary, request in self.requests.items():
@@ -287,6 +293,37 @@ def _unidentified(p: Memory, n: str, view: Event) -> None:
     )
 
 
+def _check_location(w: World, n: str, k: str, town: str, site: str, source: int) -> None:
+    if k == n or k not in w.people or not 0 < source <= w.serial:
+        raise Invalid("Missing sighting of this person.")
+    if not (event := w.current_event(source)):
+        return
+    seen = event.for_viewer(n)
+    if (
+        not seen
+        or seen.town != town
+        or seen.site != site
+        or not (
+            seen.kind == "directions"
+            and seen.actor == n
+            and seen.counterparty == k
+            or seen.kind == "sighting"
+            and seen.actor == k
+            or n in seen.met
+            and k in seen.met
+        )
+    ):
+        raise Invalid("A remembered location needs a sighting or encounter.")
+
+
+def _locate(p: Person, other: str, e: Event) -> None:
+    """Recognizing someone in sight or meeting in person supplies a dated lead."""
+    chart = p.directions.setdefault(e.town, Directions())
+    place = "person:" + other
+    chart.destinations[place] = e.site
+    chart.sources[place] = chart.seen = e.number
+
+
 def observe(w: World, e: Event, practice: str = "") -> None:
     if w.current_event(e.number) is not e or w.at != e.at:
         raise Invalid("Observe only a current occurrence.")
@@ -320,8 +357,10 @@ def observe(w: World, e: Event, practice: str = "") -> None:
                     )
                 p.last_observed = e.number
                 note = _retain(p, seen, seen.kind, seen.text, seen.actor)
-                if seen.actor and seen.skill and seen.kind == "sighting":
-                    p.example(seen.actor, note)
+                if seen.actor and seen.kind == "sighting":
+                    _locate(p, seen.actor, seen)
+                    if seen.skill:
+                        p.example(seen.actor, note)
     if practice:
         worker = w.people[e.actor]
         if practice != e.skill or e.actor not in e.audience or e.changes.get("hours", 0) >= 0:
@@ -350,10 +389,7 @@ def observe(w: World, e: Event, practice: str = "") -> None:
             continue
         for other in company:
             p.addresses[other] = e.town
-            chart = p.directions.setdefault(e.town, Directions())
-            place = "person:" + other
-            chart.destinations[place] = e.site
-            chart.sources[place] = chart.seen = e.number
+            _locate(p, other, e)
         speaker = e.actor if n != e.actor and e.actor in w.people else ""
         for other in company or [speaker]:
             experience = _retain(

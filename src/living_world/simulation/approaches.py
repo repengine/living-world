@@ -51,7 +51,14 @@ def action(
 
 
 def encounter(
-    w: World, task: Task, option: Alternative, stop: Stop, *, by: int = 0, grounds: str = ""
+    w: World,
+    task: Task,
+    option: Alternative,
+    stop: Stop,
+    *,
+    by: int = 0,
+    grounds: str = "",
+    local_attempt: bool = True,
 ) -> Opportunity:
     """Seek a person at the last encounter. Seeing them here overrides an old lead."""
     n = task.actor
@@ -59,7 +66,12 @@ def encounter(
     k = option.contact = stop.destination.removeprefix("person:")
     chart = p.directions.get(p.town)
     site = chart.destinations.get(stop.destination) if chart else ""
-    if together(w, n, k) or not site or site == p.site:
+    here = together(w, n, k)
+    if not here and not local_attempt and (not site or site == p.site):
+        option.excluded = "unavailable"
+        option.score = None
+        return Opportunity(task, option, grounds, by=by)
+    if here or not site or site == p.site:
         # A local attempt can fail immediately. It still needs time if it succeeds.
         stop = stop.model_copy(update={"destination": "site:" + p.site})
         return assess(w, task, option, [stop], by=by, grounds=grounds)
