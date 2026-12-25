@@ -4005,3 +4005,23 @@ seed-42 run created a world, advanced one day, restarted the server and
 verified revision one with `make replay`. A file at the old location
 remained untouched. The earlier society CLI used the separate lab directory.
 No personal histories, live inference or human play were involved.
+
+### Standalone verification — 3be136e
+
+Local `make ci` passed on the imported runtime with Python 3.12.3 and
+Node 22.16.0. The Python suite used 14 temporary pytest-xdist workers
+and the sys.monitoring coverage core. All 1,936 tests passed, with
+95.87% coverage overall and 95.71% for the consolidated runtime.
+The final hook regression additionally verified that missing tools
+block a clean staged file. All 57 governance and duplication cases
+passed again after that change. A fresh clone installed from the lockfiles,
+installed its own hook and passed the 33 commit checks.
+
+Both this runtime and the original V4 checkpoint passed the automated
+Chromium restart and coast journeys. Each used a fresh seed-42 history
+after one day, offline policies and zero model calls. The visitor replayed
+through revision 161 and the resident through revision 151. Each branch’s
+opening and final state digests, actions, witnessed events, work receipts
+and replay results matched across repositories. The comparison excluded
+machine timing. This checks continuity for those two histories. It leaves
+the open design and human play questions unchanged.
