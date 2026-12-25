@@ -270,6 +270,13 @@ def petition(w: World, n: str, subject: str, target: str) -> None:
         raise Invalid(
             "Name a claim about accounts, a delegate, purchase, pasture, relief, water, grain, a road, an election, a levy or a complaint."
         )
+    if subject in {"grain", "water"} and at_service(w, n, "council"):
+        order, end = notices.board_order(w, town, subject)
+        if order:
+            # A stale errand still costs the journey and filing time. A purchase or
+            # a request for relief remains separate business.
+            notices.record(w, n, subject, order, end)
+            return
     chair = c.leaders[town]
     if subject == "delegate" and (target == merchant or target not in eligible(w, town)):
         raise Invalid("Propose a different eligible adult as market delegate.")

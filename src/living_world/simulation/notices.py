@@ -1,5 +1,6 @@
 """Access to public postings and the papers kept at an office."""
 
+from ..domain import DAY, knowledge
 from ..domain.presence import at_service, witness
 from ..domain.state import Hearing, World
 
@@ -7,6 +8,91 @@ from ..domain.state import Hearing, World
 def market_board(w: World, n: str) -> bool:
     """Routine trade terms are posted at both ends of the local delivery route."""
     return at_service(w, n, "market") or at_service(w, n, "landing")
+
+
+def board_order(w: World, town: str, kind: str) -> tuple[int, int]:
+    """Authoritative record for someone at the posting or processing a filing."""
+    if kind == "water":
+        from .sources import priority
+
+        return priority(w, town), w.economy.water_until.get(town, 0) * DAY
+    key = "grain " + town
+    end = (w.civic.service.get("expiry " + key, -1) + 1) * DAY
+    return w.civic.service.get(key, 0) if not end or w.at < end else 0, end
+
+
+def readable(w: World, n: str, kind: str) -> bool:
+    if kind == "grain":
+        return market_board(w, n)
+    return at_service(w, n, "water") or (
+        w.civic.leaders.get(w.people[n].town) == n and at_service(w, n, "council")
+    )
+
+
+def known_order(w: World, n: str, kind: str) -> bool:
+    """A preview may consult the posting here, but cannot create a memory."""
+    p = w.people[n]
+    if readable(w, n, kind):
+        return bool(board_order(w, p.town, kind)[0])
+    report = p.orders.get(kind + " " + p.town)
+    return bool(report and report.current(w.at))
+
+
+def inspect_orders(w: World, n: str) -> None:
+    p = w.people[n]
+    for kind in ("water", "grain"):
+        if not readable(w, n, kind):
+            continue
+        order, end = board_order(w, p.town, kind)
+        previous = p.orders.get(kind + " " + p.town)
+        if (
+            previous
+            and not previous.reporter
+            and previous.active == bool(order)
+            and (not order or previous.source >= order and previous.until == end)
+        ):
+            continue
+        record(w, n, kind, order, end)
+
+
+def record(w: World, n: str, kind: str, order: int, end: int) -> None:
+    status = "in effect" if order else "absent"
+    w.emit(
+        n,
+        "order inspection",
+        f"{n} checked the {kind} order. It was {status}.",
+        audience=[n],
+        channel="notice",
+        causes=[order],
+        until=end if order else 0,
+    )
+    knowledge.record_order(w, n, kind, w.events[-1], bool(order), end if order else 0)
+
+
+def recollection(w: World, n: str, kind: str) -> str:
+    p = w.people[n]
+    report = p.orders.get(kind + " " + p.town)
+    if not report or report.reporter or report.active and not report.current(w.at):
+        return ""
+    status = "in force" if report.active else "absent"
+    return f" On day {report.at // DAY} I saw the {kind} order was {status}."
+
+
+def heard(w: World, n: str, speaker: str, answer: str) -> None:
+    """Transfer only the dated account actually given, never the current remote status."""
+    listener, teller = w.people[n], w.people[speaker]
+    reply = w.events[-1]
+    if reply.kind != "reply" or n not in reply.audience or reply.actor != speaker:
+        return
+    for kind in ("grain", "water"):
+        words = recollection(w, speaker, kind)
+        if not words or not answer.endswith(words):
+            continue
+        key = kind + " " + teller.town
+        report = teller.orders[key]
+        old = listener.orders.get(key)
+        if not old or old.at < report.at:
+            knowledge.record_order(w, n, kind, reply, report.active, report.until, speaker)
 
 
 def at_office(w: World, n: str, town: str) -> bool:
@@ -20,6 +106,7 @@ def hearing_known(w: World, n: str, case: Hearing) -> bool:
 
 def visit(w: World, n: str, source: int) -> None:
     """Read active public postings at arrival. Private books still require inspection."""
+    inspect_orders(w, n)
     if not at_service(w, n, "council"):
         return
     for case in w.civic.hearings:

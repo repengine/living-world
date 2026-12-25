@@ -910,7 +910,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 209
+    version: int = 210
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1154,7 +1154,7 @@ class World(Record):
         if signal or movement:
             event.observations = perception.observe(self, event, signal)
         self.events.append(event)
-        knowledge.observe(self, event, practice)
+        knowledge.observe(self, event, practice, public=public)
         self.counters[kind] = self.counters.get(kind, 0) + 1
         view = event.for_viewer(self.player) if self.player else None
         if view and view.kind not in {

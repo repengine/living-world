@@ -204,6 +204,7 @@ def _read(w: World, n: str, *, encounter: str, remember: bool) -> Directions:
 def depart(w: World, n: str) -> None:
     """Take the latest visible terms along, including work already completed here."""
     chart = learn(w, n)
+    notices.inspect_orders(w, n)
     surveys.inspect(w, n, chart.seen)
 
 

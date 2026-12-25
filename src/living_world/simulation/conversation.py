@@ -7,7 +7,7 @@ from ..domain.perception import Signal
 from ..domain.presence import can_address, check_pair
 from ..domain.recollection import Recollection, record_account
 from ..domain.state import Task, World
-from . import attendance, self_report
+from . import attendance, notices, self_report
 from .decisions import Ask, reminisce, speech, weigh
 from .proposals import Submit
 from .relationships import react
@@ -103,6 +103,7 @@ def speak(w: World, t: Task, ask: Ask) -> None:
         counterparty=n,
         skill=account.claim(answer),
     )
+    notices.heard(w, n, k, answer)
     if memory and answer == memory.account():
         record_account(w.people[k], n, memory, reply)
     react(w, k, n, "conversation", event)

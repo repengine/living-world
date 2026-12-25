@@ -227,7 +227,9 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
         return "I cannot confirm that from an open request."
     asks_order = "grain" in topic and topic & {"order", "cargo", "arrived", "delivered", "shipment"}
     if (asks_order or topic & {"delegate", "mandate"}) and not notices.market_board(w, n):
-        return "I cannot check the market posting here."
+        return "I cannot check the market posting here." + (
+            notices.recollection(w, n, "grain") if asks_order else ""
+        )
     if topic & {"delegate", "mandate"}:
         serving = w.economy.markets[town].delegate
         return (
@@ -238,17 +240,17 @@ def shared_record(w: World, n: str, speaker: str, topic: set[str]) -> str:
             return "I cannot confirm a delivery from a purchase order."
         return (
             "Our market has a standing grain order."
-            if w.civic.service.get("grain " + town)
+            if notices.known_order(w, n, "grain")
             else "There is no standing market order for grain here."
         )
     if "water" in topic and topic & {"order", "priority", "drinking"}:
         if not at_service(w, n, "water"):
-            return "I cannot check the current rule at the source from here."
-        from .sources import priority
-
+            return "I cannot check the current rule at the source from here." + notices.recollection(
+                w, n, "water"
+            )
         return (
             "Drinking water comes first today."
-            if priority(w, town)
+            if notices.known_order(w, n, "water")
             else "The spring is open for general use."
         )
     return ""

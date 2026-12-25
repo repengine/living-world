@@ -625,7 +625,7 @@ def suggestions(w: World) -> list[str]:
     merchant = freight.authorized(w, town) == n
     can_ask = n in offices.eligible(w, town) and not any(o.person == n for o in w.civic.hearings)
     if "grain" in clock.outlook(w):
-        if not w.civic.service.get("grain " + town):
+        if not notices.known_order(w, n, "grain"):
             if merchant:
                 out.insert(0, "reserve grain")
             elif can_ask:
@@ -644,7 +644,7 @@ def suggestions(w: World) -> list[str]:
         out.append("reserve trade")
     spring = w.economy.land[town].resources["water"]
     low_water = at_service(w, n, "water") and spring.stock < spring.limit // 4
-    if low_water and not water.priority(w, town):
+    if low_water and not notices.known_order(w, n, "water"):
         if w.civic.leaders[town] == n and n in offices.eligible(w, town):
             out.append("reserve water")
         elif can_ask:

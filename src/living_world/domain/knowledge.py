@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from . import Invalid, Record, agreements
+from . import DAY, Invalid, Record, agreements
 from .claims import Evidence, Lead, Understanding, Unknown, learn
+from .deliberation import remind
 from .experience import Experience, History, current
 from .recollection import Recollection, compact
 from .recollection import recall as recall
@@ -40,7 +41,42 @@ class Concern(Record):
         return self.kind in ACCUSATIONS
 
 
+class OrderReport(Record):
+    """One person's most recent evidence. Expiry cannot establish non-renewal."""
+
+    town: str
+    kind: str
+    source: int
+    at: int
+    active: bool
+    until: int = 0
+    reporter: str = ""
+
+    def current(self, at: int) -> bool:
+        return self.active and (not self.until or at < self.until)
+
+
+def record_order(
+    w: World, n: str, kind: str, event: Event, active: bool, until: int = 0, reporter: str = ""
+) -> None:
+    p = w.people[n]
+    key = kind + " " + event.town
+    old = p.orders.get(key)
+    p.orders[key] = OrderReport(
+        town=event.town,
+        kind=kind,
+        source=event.number,
+        at=event.at,
+        active=active,
+        until=until,
+        reporter=reporter,
+    )
+    if (p.hunger if kind == "grain" else p.thirst) and (active or old and old.active):
+        remind(w, n, event.number)
+
+
 class Memory(Understanding):
+    orders: dict[str, OrderReport] = {}
     requests: dict[str, RequestMemory] = {}
     obligations: dict[int, agreements.Obligation] = {}
     memories: list[History] = []
@@ -67,6 +103,31 @@ class Memory(Understanding):
 
     def check_history(self, w: World, n: str) -> None:
         person = w.people[n]
+        for order_key, report in self.orders.items():
+            event = w.current_event(report.source)
+            if (
+                report.kind not in {"water", "grain"}
+                or report.town not in w.towns
+                or order_key != report.kind + " " + report.town
+                or not 0 < report.source <= w.serial
+                or not 0 <= report.at <= w.at
+                or report.until
+                and (not report.active or report.until <= report.at)
+                or report.reporter
+                and report.reporter not in w.people
+                or event
+                and (
+                    n not in event.audience
+                    or event.at != report.at
+                    or event.town != report.town
+                    or event.kind
+                    not in {report.kind + " order", "water rights", "order inspection", "reply"}
+                    or bool(report.reporter) != (event.kind == "reply")
+                    or report.reporter
+                    and event.actor != report.reporter
+                )
+            ):
+                raise Invalid("An order report needs a dated observation or an attributed reply.")
         for town, chart in person.directions.items():
             for place, site in chart.destinations.items():
                 if place.startswith("person:"):
@@ -324,9 +385,15 @@ def _locate(p: Person, other: str, e: Event) -> None:
     chart.sources[place] = chart.seen = e.number
 
 
-def observe(w: World, e: Event, practice: str = "") -> None:
+def observe(w: World, e: Event, practice: str = "", *, public: bool = False) -> None:
     if w.current_event(e.number) is not e or w.at != e.at:
         raise Invalid("Observe only a current occurrence.")
+    if e.kind in {"grain order", "water order", "water rights"} and public:
+        kind = e.kind.split()[0]
+        # Grain runs through its last day. Water expires at the start of its last day.
+        until = e.until + DAY if kind == "grain" and e.until else e.until
+        for viewer in e.audience:
+            record_order(w, viewer, kind, e, bool(until), until)
     if e.terms:
         agreements.heard(w, e, e.terms)
     for part in e.observations:

@@ -2,7 +2,7 @@
 
 from ..domain.presence import can_address, capable_adult
 from ..domain.state import Invalid, Task, World
-from . import approaches, freight, politics, prices, surveys, water
+from . import approaches, freight, notices, politics, prices, surveys, water
 from .proposals import Opportunity
 
 
@@ -28,7 +28,9 @@ def _water(w: World, n: str) -> dict[str, Opportunity]:
     basis = [report.source] if report else []
     reason = "I expect little water at the source." if dry else "I need to secure water."
     options = {}
-    if dry and not water.priority(w, town) and n != w.civic.leaders[town]:
+    if seen := p.orders.get("water " + town):
+        basis.append(seen.source)
+    if dry and not notices.known_order(w, n, "water") and n != w.civic.leaders[town]:
         claim = Task(actor=n, verb="petition", item="water", target=w.civic.leaders[town])
         options["petition for water"] = approaches.action(
             w, [claim], 63 + min(20, 5 * p.thirst), reason, basis
@@ -101,7 +103,9 @@ def offers(w: World, n: str) -> dict[str, Opportunity]:
         options["order six grain"] = approaches.action(
             w, [order], 74 + p.traits.get("independence", 50) // 4, reason, basis
         )
-    standing = c.service.get("grain " + town)
+    standing = notices.known_order(w, n, "grain")
+    if seen := p.orders.get("grain " + town):
+        basis.append(seen.source)
     if not standing:
         petition("grain", 73 + p.hunger)
         if chair:
