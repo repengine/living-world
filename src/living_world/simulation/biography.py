@@ -1,6 +1,7 @@
 """Record shared life events for the people who experienced them."""
 
 from ..domain import DAY, Invalid, development
+from ..domain.deliberation import remind
 from ..domain.state import Person, World
 from ..domain.ties import Notice, bond, remember
 from . import postage
@@ -64,12 +65,11 @@ def learn_news(w: World, recipient: str, subject: str, kind: str, text: str, sou
         p.inheritances[subject] = source
         if w.society.estates.get(subject) == recipient:
             p.formation = p.estate_source = source
-    elif kind == "death":
-        if recipient != w.player:
-            development.interpret(
-                w, recipient, source, "bereavement", -1, "bereaved", text, lasting=True
-            )
+    elif kind == "death" and recipient != w.player:
+        development.interpret(w, recipient, source, "bereavement", -1, "bereaved", text, lasting=True)
         p.grief = max(60, p.grief)
+        remind(w, recipient, source, aims=True)
+        remind(w, recipient, source)
 
 
 def announce(w: World, subject: str, recipients: list[str], source: int, text: str) -> None:

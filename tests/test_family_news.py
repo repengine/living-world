@@ -107,3 +107,34 @@ def test_a_glimpse_cannot_become_firsthand_evidence_when_the_journal_turns_over(
     _, w = db.load("room")
     assert not w.current_event(speech.number)
     assert not observed(w, n, speech.number) and observed(w, "Ewan", speech.number)
+
+
+@pytest.mark.parametrize("player", [True, False])
+@pytest.mark.parametrize("present", [True, False])
+def test_receiving_family_news_preserves_control_of_the_response(player: bool, present: bool) -> None:
+    w = opening(layout="districts")
+    p = w.people["Ewan"]
+    p.site = w.people["Iona"].site if present else "Square"
+    if player:
+        play.enter(w, p.name, "")
+    kin.death(w, "Iona", "illness")
+    if not present:
+        assert "Iona" not in p.losses and not p.grief and p.known_partner == "Iona"
+        assert p.name not in w.reconsider
+        w.at = DAY
+        correspondence.deliver(w)
+    source = p.losses["Iona"]
+    news = w.current_event(source)
+    assert news and news.kind == ("death" if present else "family notice")
+    assert not p.known_partner and p.inheritances["Iona"] > source
+    clock.advance(w, w.at + 60)
+    reactions = [
+        e for e in w.events if e.actor == p.name and source in e.causes and e.channel == "inference"
+    ]
+    if player:
+        assert not p.grief and not p.development.outlook and not reactions
+    else:
+        assert p.grief and p.development.outlook["bereavement"].event == source
+        assert {e.kind for e in reactions} >= {"personal review", "decision"}
+        assert all(e.at == news.at and not e.for_viewer("Kit") for e in reactions)
+    w.check()

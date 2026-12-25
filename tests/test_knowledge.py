@@ -314,7 +314,11 @@ def test_absent_parent_learns_about_birth_and_bereavement_when_news_arrives() ->
     assert not kin.eligible(w, "Ruan", "Luz", "partner")
     w.at = 290 * DAY
     correspondence.deliver(w)
-    assert r.grief and not r.known_partner and r.losses["Alys"]
+    assert not r.known_partner and r.losses["Alys"]
+    notice = w.current_event(r.losses["Alys"])
+    assert notice and notice.kind == "family notice" and notice.at == w.at and notice.actor == r.name
+    assert not r.grief and "bereavement" not in r.development.outlook
+    assert "Partner · Alys" not in play.notebook(w)["My household"]
     assert child in r.bonds and f"Child · {child}" in play.notebook(w)["My household"]
     w.check()
 
