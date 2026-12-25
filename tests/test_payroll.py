@@ -268,10 +268,14 @@ def test_single_cash_receipt_can_span_four_claims_and_only_the_residue_reaches_w
     w.check()
 
 
+@pytest.mark.parametrize("extra", [0, 1])
 def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_private_work(
     tmp_path: Path,
+    extra: int,
 ) -> None:
     w = district()
+    if extra:
+        accounts.endow(w, "Ewan", 0, {"food": extra})
     shop = defund(w)
     # Keep the missing export income explicit, even though the landing is now reachable.
     clock.block(w, "outside", 8)
@@ -281,9 +285,16 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_priv
     db.start("private", w)
     n = "Ewan"
     _, prior = db.run("private", Command(kind="advance", until=6 * DAY))
-    assert prior.economy.owed(shop, n) == 6 + 4 + 4 and not prior.economy.wages.get(n)
+    amount = 14 if extra else 12
+    assert prior.economy.owed(shop, n) == amount and not prior.economy.wages.get(n)
     claims = prior.economy.payables[shop][n]
-    assert [d.amount for d in claims.values()] == [6, 4, 4]
+    assert [d.amount for d in claims.values()] == [amount - 8, 4, 4]
+    earlier = [e for e in prior.events if e.actor == n and e.kind == "payment in kind"]
+    assert len(earlier) == int(not extra)
+    if earlier:
+        [part] = earlier[0].settlements
+        assert (part.performance, part.redeemed, part.balance) == (min(claims), 2, 4)
+        assert earlier[0].changes["food"] == 1
     private = next(e for e in prior.events if e.actor == n and e.choice == "own fish")
     work = next(
         e for e in prior.events if e.actor == n and e.kind == "work" and e.number > private.number
@@ -301,7 +312,9 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_priv
     # the exact fully paid delivery independently of the choice of shift.
     db.enter("private", "delivery", n)
     revision, after = db.run("delivery", Command(kind="action", text="travel for work paid fish"))
-    assert not after.economy.owed(shop, n) and after.economy.wages[n] == 6 + 4 + 4 + 4
+    assert accounts.cash(prior, shop) == (61 if extra else 122)
+    wage = 4 if extra else 5
+    assert not after.economy.owed(shop, n) and after.economy.wages[n] == amount + wage
     events = [e for e in after.events if e.actor == n]
     [arrears] = [e for e in events if e.kind == "paid arrears"]
     [payment] = [e for e in events if e.kind == "wage"]
@@ -309,12 +322,54 @@ def test_distinct_work_review_follows_delivery_then_its_own_cash_even_after_priv
         (k, b.amount, 0) for k, b in claims.items()
     ]
     [bill] = payment.settlements
-    assert bill.coins == 4 and not bill.balance and bill.payer == shop
+    assert bill.coins == wage and not bill.balance and bill.payer == shop
     assert bill.performance > work.number and payment.number > arrears.number
-    assert len({*claims, bill.performance}) == 4 and payment.changes["coins"] == 4
-    assert db.load("private")[1].economy.owed(shop, n) == 14
+    assert len({*claims, bill.performance}) == 4 and payment.changes["coins"] == wage
+    assert db.load("private")[1].economy.owed(shop, n) == amount
+    if not extra:
+        rev, autonomous = db.run("private", Command(kind="advance", until=7 * DAY))
+        check_redemptions(autonomous, shop, n, list(claims))
+        assert db.replay("private") == rev
     assert Ledger(tmp_path).replay("delivery") == revision
     after.check()
+
+
+def mixed_meal(meal: Event, bought: Event, redeemed: Event) -> None:
+    assert {redeemed.number, bought.number} <= set(meal.causes)
+    assert all(not line.store and line.item == "food" for line in meal.stock)
+    assert sum(line.units for line in meal.stock if line.source == bought.number) == 1
+    assert sum(line.units for line in meal.stock if line.source == redeemed.number) == 2
+    assert sum(line.units for line in meal.stock) == 3
+
+
+def check_redemptions(w: World, shop: str, n: str, claims: list[int]) -> None:
+    # The same amounts cannot be credited to a diner, another person and cash.
+    events = [e for e in w.events if e.actor == n]
+    first_food, later_food = [e for e in events if e.kind == "payment in kind"]
+    [helped] = [e for e in events if e.kind == "assistance"]
+    assert helped.counterparty == "Iona" and helped.changes == {"food": 2}
+    assert first_food.number < helped.number < later_food.number
+    assert any(
+        e.kind == "attempt" and first_food.number in e.causes and e.number in helped.causes
+        for e in events
+    )
+    assert sum(line.units for line in helped.stock if line.source == first_food.number) == 2
+    assert all(line.store == "Iona" for line in helped.stock)
+    for food, key in zip((first_food, later_food), claims[:2], strict=True):
+        [part] = food.settlements
+        assert food.changes["food"] == 2 and part.stage == "redemption" and not part.coins
+        assert (part.payer, part.performance, part.redeemed, part.balance) == (shop, key, 4, 0)
+    [meal] = [e for e in events if e.kind == "meal"]
+    [bought] = [e for e in events if e.kind == "food collection"]
+    assert first_food.number not in meal.causes
+    mixed_meal(meal, bought, later_food)
+    assert w.economy.exposures[n].eaten == 3
+    [paid] = [e for e in events if e.kind == "paid arrears"]
+    assert [(s.payer, s.performance, s.coins, s.balance) for s in paid.settlements] == [
+        (shop, claims[2], 4, 0)
+    ]
+    assert w.economy.wages[n] == 4 and not w.economy.owed(shop, n)
+    w.check()
 
 
 def test_a_past_shortfall_changes_only_the_offers_from_the_same_employer() -> None:
@@ -433,47 +488,28 @@ def test_a_defunded_shop_with_live_trade_and_real_private_alternatives(town_hiri
     if town_hiring:
         latest = check_new_wage(w, n, shop, bills, 5 if opening_cash >= 100 else 4)
     else:
-        assert not w.economy.wages.get(n) and w.economy.owed(shop, n) == 8
-        first_food, later_food = [e for e in w.events if e.actor == n and e.kind == "payment in kind"]
-        [helped] = [e for e in w.events if e.actor == n and e.kind == "assistance" and e.at >= 6 * DAY]
-        assert helped.counterparty == "Iona" and helped.changes == {"food": 2}
-        assert first_food.number < helped.number < later_food.number
-        assert any(
-            e.kind == "attempt" and first_food.number in e.causes and e.number in helped.causes
-            for e in w.events
-        )
-        assert [first_food.changes["food"], later_food.changes["food"]] == [2, 1]
-        for food, value, left in ((first_food, 4, 2), (later_food, 2, 0)):
-            [part] = food.settlements
-            assert (part.payer, part.performance, part.redeemed, part.balance) == (
-                shop,
-                first,
-                value,
-                left,
-            )
-            assert part.stage == "redemption" and not part.coins
+        assert not w.economy.wages.get(n) and w.economy.owed(shop, n) == 10
+        [food] = [e for e in w.events if e.actor == n and e.kind == "payment in kind"]
+        [part] = food.settlements
+        assert part.stage == "redemption" and not part.coins and food.changes["food"] == 2
+        assert (part.payer, part.performance, part.redeemed, part.balance) == (shop, first, 4, 2)
+        [meal] = [e for e in w.events if e.actor == n and e.kind == "meal" and e.at > food.at]
+        [bought] = [
+            e for e in w.events if e.actor == n and e.kind == "food collection" and e.at > 6 * DAY
+        ]
+        mixed_meal(meal, bought, food)
+        assert w.economy.exposures[n].eaten == 2  # The previous completed day.
     clock.advance(w, 7 * DAY)
+    if not town_hiring:
+        assert w.economy.exposures[n].eaten == 3
     [paid] = [x for x in w.events if x.actor == n and x.kind == "paid arrears"]
     assert [(s.payer, s.performance, s.coins, s.balance) for s in paid.settlements] == [
-        (shop, k, b.amount, 0) for k, b in bills.items() if town_hiring or k != first
+        (shop, k, b.amount if town_hiring or k != first else 2, 0) for k, b in bills.items()
     ]
     if town_hiring:
         assert paid.number < latest.number
     else:
-        assert paid.at == 7 * DAY and w.economy.wages[n] == 8
-        [meal] = [e for e in w.events if e.actor == n and e.kind == "meal" and e.at > later_food.at]
-        [bought] = [
-            e for e in w.events if e.actor == n and e.kind == "food collection" and e.at > first_food.at
-        ]
-        assert sum(line.units for line in helped.stock if line.source == first_food.number) == 2
-        assert all(line.store == "Iona" for line in helped.stock)
-        assert first_food.number not in meal.causes and {later_food.number, bought.number} <= set(
-            meal.causes
-        )
-        assert all(not line.store and line.item == "food" for line in meal.stock)
-        assert sum(line.units for line in meal.stock if line.source == bought.number) == 2
-        assert sum(line.units for line in meal.stock if line.source == later_food.number) == 1
-        assert sum(line.units for line in meal.stock) == w.economy.exposures[n].eaten == 3
+        assert paid.at == 7 * DAY and w.economy.wages[n] == 10
     assert not w.economy.owed(shop, n)
     w.check()
 
