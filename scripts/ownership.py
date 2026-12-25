@@ -46,7 +46,7 @@ HISTORICAL = set(
 life_models_setup life_review life_single_role life_soak live_campaigns living_review living_soak
 region_soak soak""".split()
 )
-TOOLS = {"check", "ownership", "review"}
+TOOLS = {"check", "ownership", "review", "duplication"}
 DIRECTORIES = {".", "societies", "societies/region", "societies/living", "societies/life"}
 
 
@@ -316,7 +316,17 @@ CALLERS = {owner.symbol: owner.callers for owner in OWNERS} | {
     "simulation.water.perform": "simulation.economy.perform",
     "simulation.water.handover": "simulation.water.perform simulation.appeals.act",
     "domain.accounts._change": "domain.accounts",
-    "domain.accounts.increase": RULES,
+    "domain.accounts._spend": "domain.accounts.transfer domain.accounts.consume",
+    # A shipment leaves and arrives separately. Disposal never credits a recipient.
+    "domain.lots.take": (
+        "domain.accounts.transfer domain.accounts.consume domain.accounts.set_aside "
+        "simulation.shipping._depart simulation.preservation.waste"
+    ),
+    "domain.lots.put": (
+        "domain.accounts.transfer domain.accounts.make domain.accounts.endow "
+        "domain.accounts.set_aside simulation.arrivals._receipt"
+    ),
+    "domain.counts.increase": RULES + " domain.lots domain.making domain.resources domain.state",
     "domain.accounts.endow": RULES,
     "domain.accounts.make": RULES,
 }
@@ -342,7 +352,11 @@ WRITERS = {
     "arrears": "simulation.payroll",
     "coins": FOUNDING,
     "treasury": "domain.accounts",
-    "inventory": FOUNDING,
+    "inventory": FOUNDING + " domain.lots.take domain.lots.put",
+    "flows": "domain.accounts.transfer simulation.making._share",
+    "endowed": "domain.accounts.endow",
+    "produced": "domain.accounts.make simulation.making._make",
+    "consumed": "domain.accounts.consume",
     "cash": STORES,
     # Stock also names the natural resource pool and a projected supply.
     "stock": (
@@ -411,12 +425,6 @@ def permitted(caller: str, allowed: str) -> bool:
     return any(caller == p or caller.startswith(p + ".") for p in allowed.split())
 
 
-def field(target: ast.expr) -> str:
-    while isinstance(target, ast.Subscript):
-        target = target.value
-    return target.attr if isinstance(target, ast.Attribute) else ""
-
-
 def bindings(nodes: list[ast.stmt], source: Source) -> dict[str, str]:
     return {
         alias: name
@@ -435,6 +443,7 @@ class Audit(ast.NodeVisitor):
         self.graph: dict[str, set[str]] = {name: set() for name in index}
         for self.name, self.source in index.items():
             self.scope = self.name
+            self.aliases: dict[str, str] = {}
             self.names = self.exports[self.name].copy()
             self.runtime = True
             if self.source.layer == "reference":
@@ -485,7 +494,8 @@ class Audit(ast.NodeVisitor):
             self.report(node, f"duplicate state {node.name}")
         prior = self.submitting
         self.submitting = False
-        scope, names = self.scope, self.names
+        scope, names, aliases = self.scope, self.names, self.aliases
+        self.aliases = aliases.copy()
         self.scope = f"{scope}.{node.name}"
         self.names = names | bindings(node.body, self.source)
         if not isinstance(node, ast.ClassDef):
@@ -503,27 +513,29 @@ class Audit(ast.NodeVisitor):
                             self.report(node, "untyped or optional submit")
             for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
                 self.names.pop(arg.arg, None)
+                self.aliases.pop(arg.arg, None)
         self.generic_visit(node)
-        self.scope, self.names = scope, names
+        self.scope, self.names, self.aliases = scope, names, aliases
         self.submitting = prior
 
     visit_AsyncFunctionDef = visit_FunctionDef
     visit_ClassDef = visit_FunctionDef
 
-    def target(self, node: ast.expr) -> str:
+    def target(self, node: ast.expr, *, inspect: bool = True) -> str:
         parts: list[str] = []
         while isinstance(node, ast.Attribute):
             parts.insert(0, node.attr)
             node = node.value
         if not isinstance(node, ast.Name):
-            self.visit(node)
+            if inspect:
+                self.visit(node)
             return ""
         if node.id not in self.names:
             return ".".join([self.name, node.id, *parts])
         raw = self.names[node.id]
         if parts:
             dotted = ".".join([raw, *parts])
-            if not boundary(self.source.layer, raw, self.index):
+            if inspect and not boundary(self.source.layer, raw, self.index):
                 issue = boundary(self.source.layer, dotted, self.index)
                 if issue:
                     self.report(node, f"{issue} {dotted}")
@@ -539,10 +551,33 @@ class Audit(ast.NodeVisitor):
                 return target
             raw = exported + ("." + rest if rest else "")
             issue = boundary(self.source.layer, raw, self.index)
-            if issue:
+            if inspect and issue:
                 self.report(node, f"re-export of {raw} through {target}")
             target = internal(raw, self.index)
         return ""
+
+    def field(self, target: ast.expr) -> str:
+        while isinstance(target, ast.Subscript):
+            target = target.value
+        if isinstance(target, ast.Name):
+            return self.aliases.get(target.id, "")
+        if (
+            isinstance(target, ast.Call)
+            and self.target(target.func, inspect=False) == "domain.lots.inventory"
+        ):
+            return "inventory"
+        return target.attr if isinstance(target, ast.Attribute) else ""
+
+    def visit_Assign(self, node: ast.Assign | ast.AnnAssign | ast.NamedExpr) -> None:
+        # A normal read is legal. Follow the table if a local later writes through it.
+        key = self.field(node.value) if node.value else ""
+        self.generic_visit(node)
+        for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+            if isinstance(target, ast.Name) and key in WRITERS:
+                self.aliases[target.id] = key
+
+    visit_AnnAssign = visit_Assign
+    visit_NamedExpr = visit_Assign
 
     def write(self, node: ast.expr, target: ast.expr) -> None:
         if (
@@ -550,11 +585,17 @@ class Audit(ast.NodeVisitor):
             and ast.unparse(target) == "self.at"
         ):
             return  # Last observed timestamp in a read-only event index.
-        key = field(target)
+        key = self.field(target)
         if key in WRITERS and not permitted(self.scope, WRITERS[key]):
             self.report(node, f"write .{key}")
 
     def visit_Call(self, node: ast.Call) -> None:
+        if self.target(node.func, inspect=False) == "domain.counts.increase":
+            if node.args:
+                self.write(node, node.args[0])
+            for arg in node.keywords:
+                if arg.arg == "table":
+                    self.write(node, arg.value)
         for keyword in node.keywords:
             if keyword.arg != "submit":
                 continue
@@ -600,7 +641,10 @@ class Audit(ast.NodeVisitor):
         if isinstance(node.ctx, (ast.Store, ast.Del)):
             if self.submitting and isinstance(node, ast.Name) and node.id == "submit":
                 self.report(node, "replaced submit")
-            self.write(node, node)
+            if isinstance(node, ast.Name):
+                self.aliases.pop(node.id, None)
+            else:
+                self.write(node, node)
             self.generic_visit(node)
         else:
             target = self.target(node)

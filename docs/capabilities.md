@@ -36,6 +36,11 @@ Collect evidence across all its roadmap items. Record a narrower demonstration
 with its limits, keeping the row open for the remaining work. One history can
 support several rows if it actually demonstrates each claim.
 
+The [duplication controls](../tests/test_duplication.py) check copies,
+competing access to protected effects and the evidence attached to distinct
+responsibilities. They complement [route comparisons](../tests/test_convergence.py).
+Neither a match nor a clean scan establishes agreement between routes.
+
 ## Current claims
 
 | Phase | Capability and owner | Required | Shown | Evidence and limits | Open work |

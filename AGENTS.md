@@ -105,6 +105,13 @@ of the older engines, their saves and personal development tools.
 - One owner per capability. Depend inward from transport to application and
   domain. Keep shared records in `src/living_world/domain/`, rules in
   `simulation/`, history in `application/`, and experiments out of those layers.
+- Before adding a rule, locate the existing owner and trace every proposed
+  route to its effects. Compare independently written implementations even
+  when the scanner is silent. Run `make duplication` during development and
+  `make verify-commit` before committing. Resolve copies at the shared owner.
+  Only record genuinely distinct responsibilities with a specific regression
+  test under the [review procedure](docs/development.md). Never suppress a
+  finding or refresh a fingerprint just to pass.
 - Use typed Python 3.12+, strict mypy, Ruff, strict TypeScript and accessible
   controls. Run `make ci` here for implementation changes. Keep checks offline
   with at least 90% coverage overall and in the consolidated runtime. Verify

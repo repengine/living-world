@@ -20,6 +20,7 @@ from .calendar import YEAR as YEAR
 from .calendar import H as H
 from .calendar import timestamp as timestamp
 from .claims import Assertion, Channel, Occasion
+from .counts import increase
 from .credit import Balance
 from .deliberation import Comparison, PendingReview
 from .development import Development
@@ -1155,7 +1156,7 @@ class World(Record):
             event.observations = perception.observe(self, event, signal)
         self.events.append(event)
         knowledge.observe(self, event, practice)
-        self.counters[kind] = self.counters.get(kind, 0) + 1
+        increase(self.counters, kind, 1)
         view = event.for_viewer(self.player) if self.player else None
         if view and view.kind not in {
             "instruction",

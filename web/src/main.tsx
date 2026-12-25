@@ -53,6 +53,14 @@ const prompts = [
   "Opening circumstances",
   "Tone and boundaries",
 ];
+function Entries({ values }: { values: Models }) {
+  return Object.entries(values).map(([name, value]) => (
+    <p key={name}>
+      {name} · {value}
+    </p>
+  ));
+}
+
 function App() {
   const [library, setLibrary] = useState<Library>({
     games: [],
@@ -546,11 +554,7 @@ function App() {
           <>
             <h2>{w.when}</h2>
             <p>{w.season}</p>
-            {Object.entries(w.calendar).map(([n, v]) => (
-              <p key={n}>
-                {n} · {v}
-              </p>
-            ))}
+            <Entries values={w.calendar} />
             <button
               onClick={() => {
                 setText("arrange 1 day for ");
@@ -629,11 +633,7 @@ function App() {
               </button>
             )}
             {w.partner && <p>Partner · {w.partner}</p>}
-            {Object.entries(w.kin).map(([n, v]) => (
-              <p key={n}>
-                {n} · {v}
-              </p>
-            ))}
+            <Entries values={w.kin} />
             <button onClick={() => act("rent", "Action")}>
               Rent here · {w.prices.rent} {w.currency}
             </button>

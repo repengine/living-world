@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..domain import DAY, Invalid, rations
-from ..domain.accounts import consume, spring_water
+from ..domain.accounts import consume, increase, spring_water
 from ..domain.deliberation import Alternative, Comparison
 from ..domain.impressions import Influence
 from ..domain.presence import at_service, can_work, tool_here
@@ -81,7 +81,7 @@ class Outlook:
     def accept(self, b: Batch) -> None:
         if b.account == b.town + " market":
             for item, qty in b.outputs.items():
-                self.stock[item] = self.stock.get(item, 0) + qty
+                increase(self.stock, item, qty)
             for item, qty in b.supplies().get(b.account, {}).items():
                 self.stock[item] = self.stock.get(item, 0) - qty
         self.water -= b.raw.get("water", 0)
@@ -106,7 +106,7 @@ def forecast(w: World, town: str) -> Outlook:
         if t.town == town and t.batch and not t.batch.container and t.batch.account == town + " market":
             # Reserved inputs have already left the trading floor.
             for k, v in t.batch.outputs.items():
-                view.stock[k] = view.stock.get(k, 0) + v
+                increase(view.stock, k, v)
     return view
 
 

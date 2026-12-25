@@ -115,6 +115,16 @@ inventory. Distinguish elapsed time from labor, and a person's activity from
 a passive change such as weather or an already authorized accounting entry.
 Explain why any instantaneous operation needs no further participant effort.
 
+## Shared operations across entry points
+
+The [quantity update](../src/living_world/domain/counts.py) is shared by
+receipt numbers, item balances and event counters. It grants no authority
+to transfer or create goods. [Account rules](../src/living_world/domain/accounts.py)
+own ordinary transfers and holds. See [ownership](ownership.md) for storage
+operations that can occur separately. The [browser](../web/src/main.tsx)
+uses one list renderer for calendar and household entries. Each tab still
+supplies its own view.
+
 ## Ownership during consolidation
 
 Keep transports and research outside the rules. The application coordinates

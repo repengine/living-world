@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ownership import DEBT, Audit, check_entries, check_owners, enforce, sources
-from review import review
+from review import active_graph, cycles, enforce_reviews, python_matches
 
 HISTORICAL = {
     "FIRST_PLAYABLE.md": 21,
@@ -216,9 +216,10 @@ def check_imports(*, strict: bool = False) -> None:
     claims = check_scope(Path("DESIGN.md").read_text(), Path("ROADMAP.md").read_text())
     check_owners(index, set(claims))
     audit = Audit(index)
-    for warning in review(index, audit.graph):
-        print(f"Review {warning}")
     enforce(audit.findings, DEBT, strict)
+    loops = cycles(active_graph(index, audit.graph))
+    require(not loops, "\n".join(loops))
+    enforce_reviews("python", python_matches(index))
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import ConfigDict, NonNegativeInt, PositiveInt
 
 from ..domain import Record
+from .counts import increase
 from .expectations import Expectation
 from .recovery import Recovery
 from .shipments import FreightReport, Shipments
@@ -70,7 +71,7 @@ class Batch(Record):
             owner = self.providers.get(item, self.account)
             result.setdefault(owner, {})[item] = qty
         for item, qty in self.price.items():
-            result[self.account][item] = result[self.account].get(item, 0) + qty
+            increase(result[self.account], item, qty)
         if self.seed:
             result[self.town + " seed"] = {"grain": self.seed}
         if self.grain:
@@ -78,12 +79,12 @@ class Batch(Record):
         if not consumed_only:
             for item, qty in self.implements.items():
                 held = result.setdefault(self.lender, {})
-                held[item] = held.get(item, 0) + qty
+                increase(held, item, qty)
         if self.container:
             contents: dict[str, int] = {}
             for row in result.values():
                 for k, qty in row.items():
-                    contents[k] = contents.get(k, 0) + qty
+                    increase(contents, k, qty)
             return {self.container: contents}
         return result
 

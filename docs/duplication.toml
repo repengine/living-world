@@ -1,0 +1,42 @@
+# Only distinct responsibilities belong here. See docs/development.md.
+# Each key binds both paths and the matched source, independent of line numbers.
+
+[python.records-aeb91b744e1cf697b81b]
+reason = "Use traces a receipt through a change of stock. Revision records a merchant's reply and can expire without a dispatch."
+test = "tests/test_tenders.py::test_a_closing_statement_can_report_a_dispatch_but_never_a_second_delivery"
+
+[python.records-7d5f6539d1e74ec27ed1]
+reason = "Use accounts for specific goods already moved or consumed. Offer records proposed terms before either party commits."
+test = "tests/test_convergence.py::test_pending_offer_has_real_work_and_a_hold"
+
+[python.records-cfd8f042a1879e9890fd]
+reason = "Asset preserves a tool's condition and maker. Deposit identifies temporary custody and can close while the tool survives."
+test = "tests/test_equipment.py::test_inheriting_a_second_tool_does_not_bypass_custody_or_replace_the_first"
+
+[python.records-7a7497560d7a7c0d2249]
+reason = "Exposure describes one resident's day. Totals sums many days by group without carrying individual medical history."
+test = "tests/test_communities_survival.py::test_claim_sources_reconcile_mixed_day_and_changing_capacity"
+
+[python.records-483ebdbd36521ec77945]
+reason = "Waterworks tracks flow, storage and repairs at a fixed site. Deposit records custody of property held for collection."
+test = "tests/test_communities_survival.py::test_cistern_harvests_only_rain_and_eventually_needs_repair"
+
+[jscpd.exact-93eae2d0f36618221bd8]
+reason = "Production plan passes the same parameters to quote and translates Unavailable into None. Only quote decides feasibility."
+test = "tests/test_work_options.py::test_missing_material_and_missing_appointment_are_different_reasons"
+
+[jscpd.renamed-bd19f1b3530ec4a98dff]
+reason = "Lot merging creates missing rows and credits quantities. Retirement checks existing receipts, rejects overdrafts and removes empty rows."
+test = "tests/test_portions.py::test_a_single_receipt_cannot_back_two_claims_even_when_the_total_is_right"
+
+[jscpd.renamed-e1a2ae4342ead8376dd8]
+reason = "Recollection compares the dated facts of a remembered episode. Journey permits a smaller handoff under an existing collection agreement."
+test = "tests/test_reminiscence.py::test_retelling_cannot_rewrite_what_someone_saw_or_borrow_a_different_encounter"
+
+[jscpd.renamed-84f0fd7dd6f0697011ca]
+reason = "A second comparison window checks the encounter's participants and skill. Errand validation binds a task to its actor and signed terms."
+test = "tests/test_errands.py::test_the_collection_must_still_match_the_plan_at_completion"
+
+[jscpd.renamed-6dca2f46df9d36b2cc5b]
+reason = "Request memory retains attributed statements. The read-only research inspector renders current private attributes for a selected resident."
+test = "tests/test_communities_browser.py::test_research_is_read_only_and_can_follow_causes"

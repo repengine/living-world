@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from ..domain import Invalid
 from . import lots
 from .calendar import H
+from .counts import increase as increase
 from .lots import inventory as inventory
 from .resources import JAR, PACK, PANTRY, ProductionEntry
 
@@ -145,10 +146,6 @@ def _spend(w: World, owner: str, amount: int) -> None:
 
 def available(w: World, owner: str, item: str) -> int:
     return cash(w, owner) if item == "coins" else inventory(w, owner).get(item, 0)
-
-
-def increase(table: dict[str, int], item: str, delta: int) -> None:
-    table[item] = table.get(item, 0) + delta
 
 
 def selected(task: Task, owner: str, item: str) -> int:

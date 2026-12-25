@@ -12,6 +12,7 @@ Use Python 3.12, uv, Node 22 and npm. Install the dependencies and Chromium.
 
 ```sh
 make setup
+make install-hooks
 (cd web && npx playwright install --only-shell chromium)
 ```
 
@@ -33,6 +34,8 @@ copy of its data. Never point another build at a personal campaign.
 
 | When | Run from v4 | What this verifies |
 | --- | --- | --- |
+| Adding or changing an implementation | `make duplication` | Check ownership, repeated logic, overlapping records and copied code against the whole active source. |
+| Before committing | `make verify-commit` | Add route comparisons and the regression tests named in the review file. The local hook uses staged files. |
 | Editing a rule | `make focus TESTS='tests/test_physical.py tests/test_ways.py'` | Select the affected tests or individual pytest cases. Add a failing example, a neighboring case and a transfer case for the rule under review. |
 | Editing instructions or evidence | `make check-agents` and `make focus` | Validate documents and imports, then exercise the governance checks including rejection cases. |
 | Resolving consolidation gaps | `make compliance` | List every outstanding ownership violation and run the route comparisons with expected failures disabled. Both parts run even when the first fails. |
@@ -68,13 +71,49 @@ both commands green before accepting this part of Phase 3.
 
 The scanner checks static imports at each dependency edge, including local
 imports. It follows imported aliases and re-exports for protected operations.
-Selected field changes, dictionary mutations and literal frame writes are
-checked by syntax. Dynamic dispatch, arbitrary object aliases and constructed
-SQL still need review. [Review messages](../scripts/review.py) flag similar
-code, overlapping record fields and mutually reachable imports for inspection.
-Similarity is advisory. The [ownership tests](../tests/test_ownership.py)
-also require the active import graph to stay acyclic. They cover local
-imports, list mutations and the writers of orders and hearings.
+Selected field changes, mutations and literal frame writes are checked by
+syntax. Dynamic dispatch, indirect aliases, generated SQL and differently
+written rules can escape static analysis. The active import graph must stay
+acyclic. Compare caller permissions and behavior even when the scan passes.
+
+## Resolve duplication before commit
+
+1. Search for the operation, the state it reads or changes and the people
+   allowed to perform it. Trace player, policy and study routes. Look for
+   the same decision made elsewhere with different wording or control flow.
+2. Run `make duplication`. Inspect both locations of each finding. Share
+   equivalent behavior at its lowest permitted owner and remove the competing
+   implementation. Compare the routes for success, refusal, time, costs and
+   replay. Protect a newly identified bypass with a caller or writer check.
+3. When responsibilities really differ, explain the distinction and cite a
+   regression test in [duplication.toml](duplication.toml). Use the exact
+   section and key printed by the check. Give `reason` in at least eight
+   words naming both responsibilities and explaining why they differ.
+   Set `test` to a specific `tests/test_module.py::test_name` with a meaningful
+   assertion. Inspect the assertion and add a distinguishing case if needed.
+   The checker verifies the reference and source fingerprint. Reviewers
+   still judge the explanation and whether the test proves it.
+4. Run `make verify-commit` and `make ci`. The hook installed with
+   `make install-hooks` checks the Git index in a temporary directory using
+   this checkout's installed tools. It preserves other hooks. If a hook
+   manager is in use, chain [pre-commit](../scripts/pre-commit) from it.
+   CI independently checks the committed tree on pushes and pull requests.
+
+The [Python check](../scripts/review.py) compares normalized code including
+short rules and nested blocks, plus overlapping record fields.
+[The pinned jscpd scanner](../scripts/duplication.py) compares active Python,
+study scripts and web code at five lines and 50 tokens, including unchanged
+files and copies in one file. A separate pass compares renamed identifiers.
+Structural comparison uses 0.85 similarity. Renamed matches confined to
+declarations and overlapping windows of the same text are excluded. Tests,
+historical modules, governance tools and generated bundles stay outside the
+clone scan. No model, network, base branch or Git history is required.
+
+Exact copies of at least ten lines and 100 tokens, unauthorized effects and
+cycles must be removed. Other findings block until resolved or specifically
+distinguished. A review binds both source fragments and paths. Line shifts
+are harmless. Changed fragments, another occurrence or an obsolete review
+require attention. There is no blanket baseline or percentage allowance.
 
 ## Follow a requirement through review
 

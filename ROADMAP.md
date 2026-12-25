@@ -24,6 +24,11 @@ and [Python findings](docs/acceptance/v4-python-audit.md).
 test local reasoning in 16, actual participation in 17 and setting independence
 in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 
+**Across phases.** Separate development sessions can recreate a rule under
+new names. Check every change against the full active source, trace effects
+to the [owner](docs/ownership.md) and resolve [duplication findings](docs/development.md)
+before commit. A clean scan supplies structural evidence only.
+
 **Reading Phases 4–19.** Start with the objective and the limits on evidence.
 Each numbered item belongs to a design capability. For example, `4D.2` is
 part of `4D` in the register. Keep IDs with their requirements when editing.
