@@ -1,14 +1,42 @@
 # Consolidation engineering record
 
+## How to read this record
+
+[The register](../capabilities.md) gives the current scope of each claim.
+The cross-system review reopened Phase 3. Its later acceptance at
+`c74a341` stands. Phase 4 is active again after the provisioning review.
+Use the [roadmap](../../ROADMAP.md) for current status. Results belong to
+the revisions and conditions in each entry. Later corrections can
+supersede earlier observations.
+
+### Archive index
+
+The archive paths below were verified at `d5549f3`. In a checkout
+with that history, read the original file with Git, for example
+`git show d5549f3:v4/docs/acceptance/adaptation.md`. Use the revision **inside**
+each report to reproduce a result. The snapshot identifies the documents.
+
+| Original question | Path under `v4/docs/` at `d5549f3` |
+| --- | --- |
+| What was inventoried at `a95cab7` and where did the findings go? | `acceptance/consolidation-baseline.csv`, `consolidation.md` |
+| Which Python failures were reported and reproduced? | `acceptance/v4-python-audit.md`, `acceptance/v4-python-probes.md` |
+| What reopened Phase 3 and which callers needed review? | `acceptance/consolidation-review.md`, `execution.md` |
+| Which long histories and confirmation seeds were already used? | `acceptance/communities.md`, `acceptance/adaptation.md` |
+
+The seven earlier roadmaps in `plans/` preserve their original text.
+Read their relative links from the original `v4/` directory at `d5549f3`.
+Check later records for additional seed use before reserving a holdout.
+No historical report authorizes a new trial.
+
 ## 0 — Source baseline
 
 Branch v4/consolidation from a95cab7, 23 December 2026. Python 3.12,
-E2 format 6 and campaign rules v3. The [inventory](consolidation-baseline.csv)
+E2 format 6 and campaign rules v3. The archived inventory
 maps all 148 tracked Python modules, including scripts and tests, to
-[capability owners](../consolidation.md). Resolve prior observations with
+capability owners. Resolve prior observations with
 their original revision. Do not run new rules on an earlier save.
 
-Ran the [December probes](v4-python-probes.md) before changing code on
+Ran the December probes before changing code on
 disposable worlds with seed 42, local rules and the specified stubs. The
 split two-day observation yielded 162 adult-days versus 108. The resumed
 arm reported a purchase although only an instruction was present. Simulated
@@ -513,7 +541,7 @@ authorize or interrupt this work.
 
 ## Consolidation acceptance review
 
-This index records the scope retained after the [cross-system review](consolidation-review.md)
+This index records the scope retained after the cross-system review
 on `debccfc`. Earlier entries remain observations of their respective builds.
 See the [current register](../capabilities.md) for the limits of each claim.
 
@@ -560,7 +588,7 @@ not establish independent agreement, valid reach or common execution.
 
 Fresh offline seed 42, both settlements, E2 format 13, disposable Ledger.
 All 36 social, physical and undertaking checks passed. Repeated the
-[review](consolidation-review.md) comparison through day 11 with resident
+cross-system comparison through day 11 with resident
 entry a second before the relevant midnight. Giles read at decision 207
 with no elapsed time versus 900 seconds in play. Ewan paid at decision
 401 with no labor versus 60 seconds and an hour of labor. Iona taught
@@ -571,7 +599,7 @@ attempted. These are counterexamples. No acceptance change or longer run.
 
 ### Phase 3 reopened — proposals, occupation and receipts after 314dc74
 
-[Caller inventory](../execution.md) covers personal choices, household and
+The original caller inventory covers personal choices, household and
 civic paths, employment, orders, local proposals and study attribution.
 Additional bypasses included grain orders, theft, denunciation, petitions,
 donations, naming a successor and writing a will. They now submit activities.
@@ -3952,3 +3980,24 @@ branches survived a server restart. The visitor and resident histories
 replayed through revisions 161 and 151 with zero model calls. Each
 final state matched the independent browser run on the same runtime.
 The documentation update retains the original report at 0aa490b.
+
+### Repository split and active evidence checks
+
+The V4 tree staged on `6b43af2` uses the simulation from `a32b151`.
+All 77 retired documents and data files matched the blobs at `d5549f3`.
+The seven earlier roadmaps moved unchanged to `plans/`. The eight supplied
+plan files and `ARCHITECTUREv4.md` remain here as historical inputs.
+The current evidence checks require the live guides and reject archived
+plans as evidence. The historical D27 command stays closed even without
+its old roadmap.
+
+On Python 3.12, the 33 commit checks and 1,935 offline Python tests passed
+with 14 temporary pytest-xdist workers and the sys.monitoring coverage core.
+Coverage was 95.88% overall and 95.70% for the consolidated runtime. Ruff,
+strict mypy, TypeScript and the production build passed. These checks
+preserve the current phase and do not authorize any model trial.
+
+The standalone `living-world` repository starts from this checkpoint.
+Earlier commits, reports and original planning inputs remain in this
+repository. The standalone checks use the repository root and a different
+default library. No existing worlds were migrated.

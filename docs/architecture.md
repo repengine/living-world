@@ -1,8 +1,11 @@
 # One world, from decision to consequence
 
 [Design](../DESIGN.md) defines the target. This map describes the consolidation
-runtime and known gaps at the [execution review](acceptance/consolidation-review.md).
-Keep it current as ownership changes. Paths below are under `src/living_world/`.
+runtime. The [engineering record](acceptance/consolidation.md) preserves the
+earlier execution review and the evidence behind later changes.
+The [ownership table](ownership.md) lists the earlier runtimes. The paths
+below refer to `src/living_world/`. Start with a command or personal choice,
+then check what the actor attempted, what happened and who could know.
 
 ## Entry and history
 
@@ -40,14 +43,14 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
 | Entry | Current path | Question for review |
 | --- | --- | --- |
 | Player and interpreted attempts | Ledger.run → [play](../src/living_world/simulation/play.py) prepare and step → command, parse and start | Which actions use a task, which resolve immediately, and who validated the participants and location? |
-| Timed work and standing orders | [clock](../src/living_world/simulation/clock.py) begin or _start_order → [activities](../src/living_world/simulation/activities.py) bind and join → advance and _execute → validation and delivery | Compare occupied time, effort, displaced work, reservations, interruption, resumption, release and failed execution for everyone affected. |
+| Timed work and standing orders | [clock](../src/living_world/simulation/clock.py) begin or _start_order → [activities.bind](../src/living_world/simulation/activities.py) and [attendance.join](../src/living_world/simulation/attendance.py) → clock.advance and _execute → validation and delivery | Compare occupied time, effort, displaced work, reservations, interruption, resumption, release and failed execution for everyone affected. |
 | Autonomous choices | clock._day → [ambitions](../src/living_world/simulation/ambitions.py) assess and [plans](../src/living_world/simulation/plans.py) review and implement | What can the actor actually discover, choose and schedule? Inspection, repayment, orders, theft, nominations, reports and filings now schedule tasks. A [staffing](../src/living_world/simulation/staffing.py) application needs an independent response. Membership, preference and performed skill are separate. |
 | Household and institutional routines | clock._day → economy, [kin](../src/living_world/simulation/kin.py), social, appeals and politics | Trace delegated decisions, defaults, duties and work. [Instruction](../src/living_world/simulation/instruction.py) separates the learner’s request, mentor consent and joint practice. A direct or standing request binds the pupil to that specific offer. Entering during joint practice preserves the pupil’s choice to continue or withdraw. [Exchange](../src/living_world/simulation/exchange.py) schedules repayment before maturity. |
-| Observation and interaction | play.nearby, kin.near, [ways](../src/living_world/simulation/ways.py), correspondence, [knowledge](../src/living_world/domain/knowledge.py) and reflection | The browser distinguishes a visible neighbor from an available listener. Speech reserves both speakers, records words at completion and distinguishes familiarity from earned trust. Posting binds a known address and reserves postage. Searching for a letter occupies the sorting desk. Verify later delivery and reconsideration separately. |
+| Observation and interaction | play.nearby, [presence.together](../src/living_world/domain/presence.py), [ways](../src/living_world/simulation/ways.py), correspondence, [knowledge](../src/living_world/domain/knowledge.py) and reflection | The browser distinguishes a visible neighbor from an available listener. Speech reserves both speakers, records words at completion and distinguishes familiarity from earned trust. Posting binds a known address and reserves postage. Searching for a letter occupies the sorting desk. Verify later delivery and reconsideration separately. |
 | Meals and deliveries | [Procurement](../src/living_world/simulation/procurement.py) quotes what can be held, bought, exchanged or collected in lieu of wages. [Households](../src/living_world/simulation/households.py) owns space and shares. [Dining](../src/living_world/simulation/dining.py) reserves and consumes servings. [Relief](../src/living_world/simulation/relief.py) checks a signed release at pickup. [Provision](../src/living_world/simulation/provision.py) closes the day from recorded intake. Individual purchases compete with other uses of time. [Meals](../src/living_world/simulation/meals.py) rechecks an offer of food for work. | What is actually at hand? Did someone collect it? What if payroll or guardianship changed? |
-| Care and moving home | [Kin](../src/living_world/simulation/kin.py) binds invitations, room, travel party, supplies and responsibility. [The clock](../src/living_world/simulation/clock.py) preserves a shared passage through reversal. Passive attendees lose time but contribute no labor. | Who can act while a request travels? Can every member reach the destination? What changes before departure or arrival? |
-| Confrontations | [Conflict](../src/living_world/simulation/conflict.py) occupies each side between exchanges. A levy uses the same road and group reversal as household journeys. The clock processes arrivals before the alarm. | Can either party also work, negotiate across the pass or attack a departed opponent? Can a survivor actually return? |
-| Trade and paid shifts | [Exchange](../src/living_world/simulation/exchange.py) quotes affordable amounts and verifies both sides of a barter. Signing or renewing payroll requires attendance at the appropriate desk. Contracts bind time, site and beneficiary. [Livelihoods](../src/living_world/simulation/livelihoods.py) rebuilds a proposed shift, records an explicit contribution or authorizes a wage. Hired work and food preparation also rederive the batch. The scheduler binds payroll only after reservation. | Separate secured funds, credit with an arrears risk, bulk transport and ordinary household collection. |
+| Care and moving home | [Kin](../src/living_world/simulation/kin.py) handles invitations and changes of residence. [Housing](../src/living_world/simulation/housing.py) checks space and consent. [Parties](../src/living_world/simulation/parties.py) checks the travelers, authority and invitation again at admission. | Can everyone reach the door? Is the room still available? Can the host receive a dependent in person? |
+| Confrontations | [Conflict](../src/living_world/simulation/conflict.py) occupies each side between exchanges. A levy shares the approach and crossing rules with a household. Its membership and authority come from the current muster. The clock processes arrivals before the alarm. | Can either party also work, negotiate across the pass or attack a departed opponent? Can a survivor actually return? |
+| Trade and paid shifts | [Exchange](../src/living_world/simulation/exchange.py) quotes affordable amounts and verifies both sides of a barter. Signing or renewing payroll requires attendance at the appropriate desk. Contracts bind time, site and beneficiary. [Livelihoods](../src/living_world/simulation/livelihoods.py) rebuilds a proposed shift, records an explicit contribution or authorizes a wage. Hired work and food preparation also rederive the batch. The scheduler binds payroll only after reservation. [Payroll](../src/living_world/simulation/payroll.py) keeps each wage tied to the work that earned it through installments, redemption and inheritance. | Separate secured funds, credit with an arrears risk, bulk transport and ordinary household collection. |
 | Recorded rights | [Coast](../src/living_world/settings/coast.py) supplies founding survey and concession terms. [Politics](../src/living_world/simulation/politics.py) checks readings and ownership at judgment. [Livelihoods](../src/living_world/simulation/livelihoods.py) prices eligible work. [Provision](../src/living_world/simulation/provision.py) records the earned share on performance. | Is the record current, does it concern these parties and did this worker actually earn the supplement? |
 | Transport | [Freight](../src/living_world/simulation/freight.py) quotes accepted consignments against the route, buyer and dispatch day. The clock occupies the buyer or seller at the landing, then the carrier takes over until arrival or loss. | Are cargo and knowledge both delivered to the right place, even if the shop or recipient moves? |
 | Equipment and construction | [Production](../src/living_world/simulation/production.py) quotes tool work and experiments, [water](../src/living_world/simulation/water.py) quotes waterworks and [livelihoods](../src/living_world/simulation/livelihoods.py) quotes paid repairs and new tenancy. | Can an ingredient, owner, plot or grant change while work is paused? |
@@ -57,35 +60,42 @@ Keep it current as ownership changes. Paths below are under `src/living_world/`.
 | Joint production | [Projects](../src/living_world/simulation/projects.py) quotes a named parcel or allocates output via a shared store. [Social](../src/living_world/simulation/social.py) links deposits and lapse to the offer. Contributions bind the agreed site. Batch inputs can belong to distinct accounts. [Account claims](../src/living_world/domain/accounts.py) are shared by reservation, release, verification of holdings and the balance sheet. Absent partners have title to goods left there. Meetings occupy each willing attendee after acceptance. | Who can reach that store and when? Did each contribution require the other's simultaneous presence? |
 | Production and methods | [Production](../src/living_world/simulation/production.py) verifies the learner, skill and source once per distinct experience. [Making](../src/living_world/simulation/making.py) and [method records](../src/living_world/domain/making.py) | Can an unfamiliar undertaking use the same access, resources, skills, risks and ownership as existing work? What changes for other people after delivery? |
 
+## From an accepted proposal to delivery
+
 Only the clock dispatches the due task to material, social, civic and
 appeal handlers. The latter delivers requested water against the water
 claim already held. A recipient's refusal can end a proposal before an
 attempt. [The caller checks](../tests/test_ownership.py) restrict those
 completion operations even when a caller aliases the import.
 
-The [route inventory](execution.md) specifies the initial review and physical
-requirements. [Presence](../src/living_world/domain/presence.py) distinguishes
+[Presence](../src/living_world/domain/presence.py) distinguishes
 site contact from town residence. A person on foot is inaccessible at
 both ends of a walk. An actor's site scopes witnesses, even when the
 observer was named. [Geography](../src/living_world/simulation/geography.py)
 resolves sites from the service, field, source, owner or equipment specified
-by the method. Initial access, resumption and delivery use that boundary. Tasks reserve participants, materials, coins, tools and records.
+by the method. Initial access, resumption and delivery use that boundary.
+Tasks reserve participants, materials, coins, tools and records.
 [Attendance](../src/living_world/simulation/attendance.py) implements
 [roles](../src/living_world/domain/participation.py) with different entry
 times on the same clock. A task stores its quoted handoff interval. Validation
 checks the whole recipient window against that quote. [Handoffs](../src/living_world/simulation/handoffs.py)
 apply the consequences of actual receipt to the people, daily access record
-and care plan. The [control adapter](../src/living_world/research/interventions.py) submits imposed choices to ordinary scheduling and checks branch entry on disposable copies. The [research evidence reader](../src/living_world/research/evidence.py) separates an actor’s own work, attendance at another’s activity and other links. The scheduler records duration and event
-references on the first result in each completed or failed task. These receipts
-are for replay and measurement. Do not expose their internal identities in
-play. [Water](../src/living_world/simulation/water.py) ranks claimants and
-quotes each load. Production reserves raw stock in place. Field stages and water uses are explicit. A timed trip reserves source water and receiving space via
+and care plan.
+
+[Water](../src/living_world/simulation/water.py) ranks claimants and
+quotes each load. Production reserves raw stock in place.
+Field stages and water uses are explicit. A timed trip reserves source water
+and receiving space via
 [accounts](../src/living_world/domain/accounts.py). The clock resolves it
 with ordinary validation, interruption, effort and receipts, then rotates
-the communal queue by the last claimant actually served. Homes and services
-have sites in the fresh coast setting. [Shelter](../src/living_world/simulation/shelter.py)
+the communal queue by the last claimant actually served.
+
+Homes and services have sites in the fresh coast setting. [Shelter](../src/living_world/simulation/shelter.py)
 checks actual presence for overnight protection, repair and witnesses even
 when a building changes condition out of sight.
+
+## Finding a service and reaching it
+
 [Layouts](../src/living_world/settings/layout.py) read [settlement data](../settings/greyhaven/locations.json) at founding. Services, fixed assets, land and residences
 can occupy different sites in each town. The browser and research CLI use
 the same constructor. No later rule selects on a layout label.
@@ -98,22 +108,28 @@ then consider the original purpose with the information learned there.
 Estimates include labor and the carried fraction of an hour on foot. The clock
 occupies a person for one leg or activity at a time. The water rounds
 exercise travel to a remote source and delivery back to the household.
-[Visits](../src/living_world/simulation/visits.py) calls a new local
-review at the end of the trip to work or shop. A recorded deferral can
-trigger another review after competing work and combat resolve. Any new deadline must be in the future. [Carriage](../src/living_world/simulation/carriage.py) builds stops from
-the method, implements collection and return, and keeps the principal’s
-goods in a load of finite capacity under the worker’s custody. Accounting
-owns creation and retirement of empty temporary stores. A worker can use
-a dated sighting of a resource in a later quote. Access to further services
-and the coverage of these routes across occupations still need review. The recipient's role governs consent
-even when player control changes during the handoff. The loss of an
-optional participant leaves the rest of a round intact.
 
-This is a starting map for phase 3. Include direct mutations, early exits,
-failures, cancellations and autonomous work outside the command path in the
-inventory. Distinguish elapsed time from labor, and a person's activity from
-a passive change such as weather or an already authorized accounting entry.
-Explain why any instantaneous operation needs no further participant effort.
+- **Seeking food or water.** After a shortage, [visits](../src/living_world/simulation/visits.py)
+  can use a known route to plan a departure for a later collection. Reaching
+  the queue creates no claim. At departure the actor can have different needs,
+  availability or control. A deferred review can also resume after other work.
+- **Collecting for someone else.** [Errands](../src/living_world/simulation/errands.py)
+  separates the purchase or draw from the handover. Check the supplier,
+  quantity, price or jar capacity at collection. The recipient may have left
+  or refuse the offer by the time the carrier returns. A completed purchase
+  alone establishes neither delivery nor intake.
+- **Moving together.** [Parties](../src/living_world/simulation/parties.py)
+  checks each traveler on a shared route. The [passage](../src/living_world/simulation/passage.py)
+  may finish before the walk to the house. A change of host or invitation
+  can prevent admission even after everyone crosses.
+- **Working away from home.** [Carriage](../src/living_world/simulation/carriage.py)
+  derives the stops from the method. The worker carries the principal’s
+  goods in a load of finite capacity. Accounting creates temporary stores
+  and retires them when empty. A worker can use a dated resource sighting
+  when considering a later job.
+
+Review early exits, cancellation and receipts across occupations.
+Distinguish elapsed time from labor and from passive changes such as weather.
 
 ## Shared operations across entry points
 
@@ -155,22 +171,27 @@ without constructing that transport. Isolated comparisons share a separate
 
 Personal reviews, work choices, care, reflection and other callers currently
 decide separately when to request a reply. The application selects one pinned
-model for all four question roles. See the [comparison protocol](local-intelligence.md)
+model for judgment, speech, interpretation and recall. At `b78fbd8` that
+model is Qwen3-4B-Instruct-2507 Q4_K_M with a 192-token output limit. See the [comparison protocol](local-intelligence.md)
 for the proposed separation of attention, model selection and scheduling.
 Model demand and capacity on consolidation remain unmeasured at this review.
 The [game comparisons](decision-examples.md) identify situations to test.
 
-Only the clock can invoke an exchange against its due activity. A refusal
-before work begins records the requester separately from the respondent.
-Pass travel enters through the same start check for play, orders and research.
-[Comparisons](../tests/test_convergence.py) exercise reversals, death in
-transit and counting residents. An activity receipt records its journey. The separate journey result
-closes its required stops. A blocked delivery after production retains
-the actual work. After a successful trip to inspect offers, taking one
-is a new decision. At 3dc5c57 the research reader for a single attempt
-can read the journey result, while the work-decision report can still count
-a blocked trip as completed on the strength of collecting the order.
-Check both readers before studying effects.
+## What a decision achieved
+
+The [control adapter](../src/living_world/research/interventions.py) submits
+imposed choices to ordinary scheduling and checks branch entry on disposable
+copies. The [evidence reader](../src/living_world/research/evidence.py)
+distinguishes the actor’s work, attendance at someone else’s activity and
+other links. Keep private receipt identifiers out of play.
+
+At `b78fbd8`, `Progress` follows linked journeys through their required stops.
+A successful inquiry can leave the decision pending. A blocked delivery
+preserves the work already done. A later wage or an optional walk home
+cannot turn that blocked delivery into a success. [Performance tests](../tests/test_performance.py)
+cover work and dependent care. Compare the [original misclassification](acceptance/consolidation.md)
+with those controls before using other choices in a study. A completed
+activity alone cannot establish benefit or good judgment.
 
 Use one authoritative operation for equivalent attempts. A proposal can come
 from a person, a policy, a model or a valid standing instruction. Preserve

@@ -30,8 +30,9 @@ to withdraw, a recipient to be absent, or a new fact to change someone's mind.
 ## One engine
 
 Consolidation starts at `a95cab7`, which records the Python audit of `6b96fe9`.
-The [source inventory and both reviews](docs/consolidation.md) preserve the
-requirements of five design inputs, their experiments and the findings to retest.
+The [engineering record](docs/acceptance/consolidation.md) identifies the original
+source inventory and reviews. This design carries forward the requirements
+of five design inputs, their experiments and the findings to retest.
 Use fresh worlds. Old histories belong to their own revisions. There is no
 permanent bridge between independently authoritative games.
 
@@ -587,8 +588,9 @@ privacy or replay could invalidate it.
   on an unsafe forecast, integrity failure or twelve-hour limit. Verify offline
   replay. Never switch a failed local arm to policy.
 - **Confirmation.** Freeze builds, protocols, measures, thresholds and twenty
-  genuinely unused 50-year seeds. Check the [experiment register](docs/acceptance/adaptation.md)
-  before reserving the proposed 81301–81320. Earlier 81101–81120 and 81201–81220
+  genuinely unused 50-year seeds. Check the archived experiment register
+  (`docs/acceptance/adaptation.md` in the [archive index](docs/acceptance/consolidation.md))
+  and subsequent use before reserving the proposed 81301–81320. Earlier 81101–81120 and 81201–81220
   have been used. Publish every row, failures and missing evidence. New tuning
   after confirmation requires a fresh holdout.
 - **Loss review.** Investigate every settlement extinction even after resettlement,

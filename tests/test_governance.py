@@ -1,7 +1,9 @@
 """Exercise the real documents and the ways an unsupported claim could be accepted."""
 
+from pathlib import Path
+
 import pytest
-from check import check_documents, check_evidence, check_imports, check_phases, check_scope
+from check import check_documents, check_evidence, check_imports, check_links, check_phases, check_scope
 
 ROADMAP = """## Phase 0 — Inventory [Complete]
 - [x] Map ownership.
@@ -49,11 +51,41 @@ def test_archived_phases_cannot_direct_current_work() -> None:
     old = ROADMAP.replace("[Active]", "[Active at archive]").replace(
         "[Provisional]", "[In progress at archive]"
     )
-    assert check_phases(old, 3, historical=True) == {0}
     with pytest.raises(ValueError):
         check_phases(old, 3)
-    with pytest.raises(ValueError):
-        check_phases(ROADMAP, 3, historical=True)
+
+
+def test_missing_documents_are_reported_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="Missing current documents") as error:
+        check_documents()
+    for name in (
+        "capabilities",
+        "architecture",
+        "ownership",
+        "development",
+        "acceptance/consolidation",
+    ):
+        assert f"docs/{name}.md" in str(error.value)
+
+
+def test_live_links_still_require_files_after_archival(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("plans").mkdir()
+    Path("plans/old.md").write_text("[Archived](old-report.md)")
+    Path("docs/acceptance").mkdir(parents=True)
+    Path("README.md").write_text("[History](plans/old.md)")
+    check_links()
+    Path("README.md").write_text("[History](old.md)")
+    Path("docs/acceptance/record.md").write_text("Evidence\n[Case](absent.csv)")
+    with pytest.raises(ValueError) as error:
+        check_links()
+    assert "README.md:1: missing old.md" in str(error.value)
+    assert "docs/acceptance/record.md:2: missing absent.csv" in str(error.value)
 
 
 def test_acceptance_requires_every_capability_and_record() -> None:
@@ -75,6 +107,8 @@ def test_acceptance_requires_every_capability_and_record() -> None:
         ("| S | S |", "| S S | S |"),
         ("| Privacy |", "| Access |"),
         ("[Map](acceptance/map.md)", "looks good"),
+        ("acceptance/map.md", "../plans/archive.md"),
+        ("../tests/test_access.py", "acceptance/../../plans/archive.md"),
         ("../tests/test_access.py", "../src/access.py"),
         ("| Later |", "| |"),
     ],

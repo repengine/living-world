@@ -14,15 +14,11 @@ of the older engines, their saves and personal development tools.
   IDs and minimum evidence. Add new findings without deleting original scope.
   One correction or history can cover several requirements. Trace each claimed
   effect and leave unverified work open.
-- Read [architecture](docs/architecture.md) for current ownership and known
-  bypasses, [capabilities](docs/capabilities.md) for required and demonstrated
-  behavior, and [development](docs/development.md) for checks. Verify against
-  current code. Correct drift at the source.
-- First Playable, A–E, Adaptation, prior system notes and trial reports are
-  historical references. Their phase numbers, checklists, branches, budgets,
-  commands and audit sequences do not direct consolidation. The preliminary
-  audit is done. Outstanding E4 obligations live in the design and register.
-  Keep expansion and costly confirmation on hold until their prerequisites hold.
+- Use the [capability register](docs/capabilities.md) to check evidence,
+  the [architecture map](docs/architecture.md) and [ownership inventory](docs/ownership.md)
+  to find callers, and the [development guide](docs/development.md) to choose checks.
+  Earlier plans and reports describe their own builds. Their commands, budgets
+  and phase numbers have no authority over consolidation.
 
 ## Build the capability
 

@@ -8,14 +8,17 @@ from pathlib import Path
 from ownership import DEBT, Audit, check_entries, check_owners, enforce, sources
 from review import active_graph, cycles, enforce_reviews, python_matches
 
-HISTORICAL = {
-    "FIRST_PLAYABLE.md": 21,
-    "SOCIETIES.md": 17,
-    "REALITY.md": 17,
-    "LIVING_SOCIETY.md": 22,
-    "AUTONOMOUS_LIFE.md": 29,
-    "COMMUNITIES.md": 11,
-}
+# The release and research archives are snapshots of earlier builds.
+REQUIRED_DOCUMENTS = (
+    "AGENTS.md",
+    "DESIGN.md",
+    "ROADMAP.md",
+    "docs/capabilities.md",
+    "docs/architecture.md",
+    "docs/ownership.md",
+    "docs/development.md",
+    "docs/acceptance/consolidation.md",
+)
 LEVELS = frozenset("SMIBLP")
 LINK = re.compile(r"\]\(([^)]+)\)")
 
@@ -25,11 +28,11 @@ def require(ok: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def check_phases(roadmap: str, phases: int, *, historical: bool = False) -> set[int]:
+def check_phases(roadmap: str, phases: int) -> set[int]:
     sections = re.split(r"^## Phase ", roadmap, flags=re.M)[1:]
     require(len(sections) == phases, f"Expected {phases} phases")
     complete: set[int] = set()
-    active = "[Active at archive]" if historical else "[Active]"
+    active = "[Active]"
     pending = False
     for n, section in enumerate(sections):
         title, body = section.split("\n", 1)
@@ -40,12 +43,12 @@ def check_phases(roadmap: str, phases: int, *, historical: bool = False) -> set[
             require(not pending and " " not in tasks, f"Premature completion: {title}")
             complete.add(n)
         elif pending:
-            allowed = ("[In progress at archive]",) if historical else ("[Provisional]", "[Planned]")
+            allowed = ("[Provisional]", "[Planned]")
             require(title.endswith(allowed), f"Unexpected later phase status: {title}")
         else:
             require(title.endswith(active), f"First unfinished phase must be active: {title}")
             pending = True
-        if not historical and n not in complete:
+        if n not in complete:
             require(" " in tasks, f"Record what remains open: {title}")
     require(roadmap.count(active) == int(pending), "Only one phase can be active")
     return complete
@@ -150,9 +153,13 @@ def check_evidence(
             if gap == "—":
                 require(not claim.pending, f"Unchecked obligations for {key}: {sorted(claim.pending)}")
         have = set() if shown == "—" else levels(shown, name)
-        links = LINK.findall(evidence)
+        links = [
+            path
+            for path in LINK.findall(evidence)
+            if not (Path("docs") / path).resolve().is_relative_to(Path("plans").resolve())
+        ]
         if have:
-            require(bool(links), f"Missing evidence link: {name}")
+            require(bool(links), f"Missing current evidence link: {name}")
         if have - {"S"}:
             require(
                 any(path.startswith(("acceptance/", "../tests/", "../web/")) for path in links),
@@ -170,6 +177,8 @@ def check_evidence(
 
 
 def check_documents() -> None:
+    missing = [name for name in REQUIRED_DOCUMENTS if not Path(name).is_file()]
+    require(not missing, f"Missing current documents: {', '.join(missing)}")
     phases = 20
     design = Path("DESIGN.md").read_text()
     require(
@@ -185,10 +194,6 @@ def check_documents() -> None:
         complete,
         check_scope(design, roadmap),
     )
-    for name, count in HISTORICAL.items():
-        check_phases(Path(name).read_text(), count, historical=True)
-    for name in [*HISTORICAL, "ADAPTATION.md"]:
-        require("**Historical reference" in Path(name).read_text()[:400], f"Unmarked old plan: {name}")
     instructions = Path("AGENTS.md").read_text()
     for term in (
         "90%",
@@ -204,10 +209,18 @@ def check_documents() -> None:
         "(docs/architecture.md)",
     ):
         require(term.lower() in instructions.lower(), f"Missing from AGENTS.md: {term}")
-    for path in [*Path("docs").rglob("*.md"), *Path(".").glob("*.md")]:
-        for link in LINK.findall(path.read_text()):
-            if not link.startswith("https://"):
-                require((path.parent / link).is_file(), f"{path}: missing {link}")
+    check_links()
+
+
+def check_links() -> None:
+    """Check all live references together. Old plans have their own historical context."""
+    errors: list[str] = []
+    for path in sorted([*Path("docs").rglob("*.md"), *Path(".").glob("*.md")]):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            for link in LINK.findall(line):
+                if not link.startswith("https://") and not (path.parent / link).is_file():
+                    errors.append(f"{path}:{number}: missing {link}")
+    require(not errors, "\n".join(errors))
 
 
 def check_imports(*, strict: bool = False) -> None:

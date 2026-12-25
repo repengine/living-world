@@ -25,9 +25,10 @@ make play
 ```
 
 Choose **Offline policies**. Stop the server and run `make replay` in the
-same shell to reconstruct library stories. See [play and research](communities-play.md)
-for selecting a private history. Keep databases, private prompts and credentials
-out of Git. Reproduce older evidence with a matching checkout and a separate
+same shell to reconstruct library stories. To check one line, use
+`make replay ARGS="--branch LINE"` with its actual branch identifier.
+See [private research](../README.md) for a separate research history.
+Keep databases, private prompts and credentials out of Git. Reproduce older evidence with a matching checkout and a separate
 copy of its data. Never point another build at a personal campaign.
 
 ## Match the check to the decision
@@ -38,13 +39,20 @@ copy of its data. Never point another build at a personal campaign.
 | Before committing | `make verify-commit` | Add route comparisons and the regression tests named in the review file. The local hook uses staged files. |
 | Editing a rule | `make focus TESTS='tests/test_physical.py tests/test_ways.py'` | Select the affected tests or individual pytest cases. Add a failing example, a neighboring case and a transfer case for the rule under review. |
 | Editing instructions or evidence | `make check-agents` and `make focus` | Validate documents and imports, then exercise the governance checks including rejection cases. |
-| Resolving consolidation gaps | `make compliance` | List every outstanding ownership violation and run the route comparisons with expected failures disabled. Both parts run even when the first fails. |
+| Resolving consolidation gaps | `make compliance` | Fail on any detected ownership violation and run the route comparisons with expected failures disabled. Both parts run even when the first fails. |
 | Iterating on play | `node web/communities.mjs --quick` | Short offline browser journeys. Also examine what a player can actually understand and do. |
-| Delivering an implementation change | `make ci` | Governance, Ruff, strict mypy and TypeScript, full offline Python suite with at least 90% aggregate coverage including the checkers and selected research scripts and a separate 90% floor for all active runtime files including mixed modules, web build, library restart and two 100-turn coast browser controls with replay. |
+| Delivering an implementation change | `make ci` | Governance, Ruff, strict mypy and TypeScript, the full offline Python suite, both coverage gates, web build, library restart and two automated coast journeys with replay. |
 | Changing a retained earlier path or comparing its replacement | `make reference` | First Playable and A–D browser checks plus the older Store soak. These exercise the reference runtimes. |
 | Checking both suites together | `make checkpoint` | Runs CI and reference checks. Use for a clean installation or transfer review that needs both. |
 
-The V4 workflow runs CI on relevant pushes, pull requests and manual dispatch.
+Coverage has two independent 90% floors. The first combines the runtime,
+governance scripts and selected research scripts in [the Makefile](../Makefile).
+The second covers the active runtime, including mixed modules in full. See
+[ownership](ownership.md) for how the file list is built.
+
+The V4 workflow runs `make check-agents P=python` before installing project
+dependencies. Its full `make ci` runs on relevant pushes, pull requests and
+manual dispatch. The repository root runs the older engines’ checks separately.
 Pull requests and manual dispatch also run the reference checks. The full Python
 suite still covers retained modules. Retire their checks with their implementations
 once the shared runtime covers the valuable behavior and regressions.
@@ -54,7 +62,9 @@ shortest useful horizon, what would distinguish the explanations and when to
 stop. Reuse evidence while its assumptions still hold. Reduce a surprising
 result to a small counterexample before running a bigger panel. Follow the
 design's study gates, privacy rules and cost limits. CI uses no live inference.
-The E4 confirmation seeds remain reserved pending register verification.
+The proposed E4 confirmation seeds 81301–81320 still need a check against the
+[archived experiment register](acceptance/consolidation.md) and subsequent use.
+They have not been reserved.
 
 ## Resolve a consolidation failure
 
@@ -138,7 +148,8 @@ Resolve unnumbered findings before phase acceptance too.
    blocked attempt. Test an unrelated situation that the same rule should handle.
    Check recovery, player visibility and what could motivate a later action.
 2. Update the [register](capabilities.md). Keep its six-column table last.
-   Split claims if their evidence differs. Keep required levels tied to the
+   In Phases 0–3 split claims if their evidence differs. In Phases 4–19 keep
+   one row per design ID and describe partial results within it. Keep required levels tied to the
    design. List only demonstrated levels under Shown, with links to the exact
    scope. Use `—` for no evidence. Leave a concrete gap under Open work until
    the whole claim holds. Update affected architecture and system notes.
@@ -154,8 +165,13 @@ Resolve unnumbered findings before phase acceptance too.
    If evidence fails, keep or reopen the earliest affected phase and record
    what still holds in later phases.
 
-The checker validates ordering, declared evidence, file links and a revision
-reference. In Phases 4–19 it also reconciles design IDs with tasks and claims,
+`make check-agents` checks the required guides, phase order, declared evidence,
+acceptance revision format and ownership boundaries. It checks local file links
+in top-level Markdown and throughout `docs/`, including evidence links. Follow
+the [archive index](acceptance/consolidation.md) for retired reports. Files in
+`plans/` are historical inputs and never supply current acceptance evidence.
+
+In Phases 4–19 the checker also reconciles design IDs with tasks and claims,
 rejects reduced evidence requirements and blocks closing a row with unchecked
 obligations. Reviewers must verify the tested revision, the substance of the
 evidence and whether the work still meets the original requirement.

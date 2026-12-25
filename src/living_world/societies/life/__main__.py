@@ -1,4 +1,4 @@
-"""Offline by default. Only the guarded trial command can reach a subscription."""
+"""Offline by default. The historical D27 subscription trial is closed."""
 
 import argparse
 import json

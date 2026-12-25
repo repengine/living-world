@@ -4,6 +4,14 @@ The production player enters through `browser.server`. Community studies enter
 through `research.__main__`. The same classification drives the import check
 and the 90% consolidated coverage calculation. Mixed files count in full.
 
+[The checker](../scripts/ownership.py) reads the table below as data.
+`make check-agents` checks the listed modules, destination files and regression
+paths, then inspects imports and protected operations. `make test` uses
+`.venv/bin/python scripts/ownership.py --files` for the separate runtime floor.
+That list excludes historical modules and scripts. Historical modules still
+contribute to overall coverage. A passing check establishes neither scenario
+transfer nor readiness to remove an earlier runtime.
+
 ## Earlier executable code
 
 Each row names **direct** modules in one directory under `src/living_world`.
@@ -30,6 +38,10 @@ and research store are all active. Tests assert this classification and
 that no migration exceptions remain. A new root-level dependency must
 pass the inventory check.
 
+The earlier D27 trial command always reports that its subscription window
+is closed. Moving a historical plan cannot grant permission. The offline
+[trial controls](../tests/test_life_trial.py) still test accounting and recovery.
+
 ## Review competing implementations
 
 The [duplication check](../scripts/duplication.py) uses the same source
@@ -54,6 +66,12 @@ remains forbidden to prevent a new caller from reinstating that bypass.
 These structural checks complement the [route tests](../tests/test_convergence.py)
 for authenticated, elapsed action and the consequences of refusal.
 
+For `11D`, [payroll](../src/living_world/simulation/payroll.py) owns wages and
+settlement. Carriage, exchange and provision can record earned wages.
+Only payroll collection and procurement can settle specific claims.
+[Payroll tests](../tests/test_payroll.py) check installments, held shares
+and inheritance against the original performance.
+
 ## Reading history
 
 Only the journal publication method calls the frame encoder. History,
@@ -75,11 +93,20 @@ The scan checks syntax and known aliases. Review indirect references,
 constructed arguments and effects separately. The withdrawal writer moved
 with its definition to `simulation.sources.withdraw`.
 
-A group also submits travel through the ordinary start. Only that entry
-can issue the crossing. The passage owner closes the crossing on a
-call from the clock or the death rule. Workspace release, reserve
-changes and outcome publication each have explicit callers. The tests
-include a simulated family rule attempting to exercise those powers.
+## Group movement and outcomes
+
+`simulation.clock.begin` is the only permitted caller of `clock.travel`.
+[Parties](../src/living_world/simulation/parties.py) verifies membership
+and authority for a household or muster. [Housing](../src/living_world/simulation/housing.py)
+checks space and the host’s terms. Only `clock._arrival` and `kin.death` can
+call `passage.close`. A crossing and admission are separate outcomes.
+[Group tests](../tests/test_parties.py) exercise a detour, an interrupted
+approach and changed authority.
+
+The scheduler writes the activity receipts and the simulation records
+journey outcomes. [Research](../src/living_world/research/evidence.py)
+reads those records. It cannot settle an activity. [Performance tests](../tests/test_performance.py)
+check which decision owns each stage and whether a required delivery occurred.
 
 ## Dependency and instruction checks
 

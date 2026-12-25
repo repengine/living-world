@@ -4,13 +4,13 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from ...domain import DAY, ROOT, Invalid
+from ...domain import DAY, Invalid
 from ...domain.inference import Unavailable
 from ...infrastructure.inference import Local
 from .. import meter
 from ..minds import Task
 from ..model import Command, Proposal, Ruling
-from ..region.trial import HOME, Repeat
+from ..region.trial import Repeat
 from .journal import Ledger
 from .routing import REMOTE, provider
 from .world import opening
@@ -118,13 +118,5 @@ def day(a: Ledger, window: Window, local: Local) -> None:
 
 
 def trial() -> None:
-    roadmap = (ROOT / "AUTONOMOUS_LIFE.md").read_text()
-    if roadmap.count("[Complete]") != 27 or not any(
-        s.startswith("## Phase 27 — ") and s.endswith("[Active]") for s in roadmap.splitlines()
-    ):
-        raise Unavailable("D0–D26 require acceptance evidence before any subscription work")
-    window = Window(HOME)
-    try:
-        day(Ledger(HOME), window, Local(adaptive=True))
-    finally:
-        print(json.dumps(window.usage(), indent=2))
+    """Archived plans cannot authorize a new subscription window."""
+    raise Unavailable("The D27 subscription trial is closed. Its records are historical.")

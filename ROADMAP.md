@@ -6,9 +6,10 @@ the [development checks](docs/development.md). Use the [architecture map](docs/a
 and [live capability register](docs/capabilities.md) to find the rule, required
 evidence and remaining gaps. Record results in the [engineering record](docs/acceptance/consolidation.md).
 
-**Current corrective review.** The [cross-system review](docs/acceptance/consolidation-review.md)
-reopens execution, physical reach, independent choice and transfer beyond
-named cases. Start at the first active phase. Keep subsequent useful work,
+**Current corrective review.** The [engineering record](docs/acceptance/consolidation.md)
+explains why the review at `debccfc` reopened execution, physical reach,
+independent choice and transfer beyond named cases. Start at the first active
+phase. Keep subsequent useful work,
 including the preserved provisional agreement changes, separate from acceptance. Address
 the shared limitation before extending its callers. Recheck affected measurements
 as behavior changes. Do not restart historical audits or endurance studies.
@@ -16,9 +17,8 @@ as behavior changes. Do not restart historical audits or endurance studies.
 **Status.** Complete means the tasks and required evidence are satisfied.
 Active is the earliest open phase. Provisional retains useful work pending
 review and prerequisites. Planned phases can have inherited code. Only an
-explicit acceptance review can close a phase. The [baseline and audit map](docs/consolidation.md)
-preserves prior checklists, the [module inventory](docs/acceptance/consolidation-baseline.csv)
-and [Python findings](docs/acceptance/v4-python-audit.md).
+explicit acceptance review can close a phase. The [engineering record](docs/acceptance/consolidation.md)
+lists the Git revision and paths for the original inventory, audit and studies.
 
 **E4 remains open.** Correct material access and agency in phases 3–15,
 test local reasoning in 16, actual participation in 17 and setting independence
@@ -40,7 +40,7 @@ provisional evidence under the shared rules before accepting a phase.
 ## Phase 0 — Consolidation baseline [Complete]
 
 - [x] Preserve prior requirements and observations at a95cab7 and reproduce the offline audit.
-- [x] Map sources, callers, tests, ownership, known gaps and acceptance obligations. Validate the new roadmap alongside historical ones.
+- [x] Map sources, callers, tests, ownership, known gaps and acceptance obligations. Validate the consolidation roadmap and preserve earlier plans as historical records.
 
 ## Phase 1 — Trustworthy comparisons [Complete]
 
@@ -115,6 +115,7 @@ and generation of new regions in Phase 18.
 - [x] Check the decision to continue after a lesson separately from completing the hour. Check portable equipment against the load allowed on departure.
 - [x] Replace direct execution shortcuts at their shared owner. Bind every participant, physical access, time, effort, scarce capacity, revalidation, cancellation and consequences consistently across routes.
 - [x] Compare survey inspection, repayment and instruction across routes, then transfer to unrelated operations. Check displaced work, outcomes, observations, interruption and replay. Reconcile actual performance with the study tools before attributing effects.
+- [x] Check the live roadmap, register, acceptance record and source inventory without requiring retired plans or reports in the working tree. Keep broken links in current documents visible. Keep the D27 subscription trial closed in code so an archived checklist cannot authorize spending.
 - [x] Enforce [ownership and reference boundaries](docs/ownership.md) in CI. Pin the observed violations and reproduce route disagreements with nearby controls. Track remaining work with `make compliance`.
 - [x] Remove the mixed state and provider dependencies. Isolate the earlier records and resolution adapter, extract the shared failure contract and inject inference at the application boundary. Preserve one seeded resolution path and independent reference checks.
 - [x] Bind recipient time once on the activity. Apply the same quoted handoff interval to cargo, water, gifts and supplies. Replay partial attendance across a pause.

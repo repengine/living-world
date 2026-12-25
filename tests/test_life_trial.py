@@ -90,8 +90,6 @@ def test_shared_cutoff(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_unknown_attempt_seals_pending_history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from living_world.societies.life import trial
-
     stub(monkeypatch)
     a = Ledger(tmp_path)
     window = Window(tmp_path)
@@ -101,9 +99,12 @@ def test_unknown_attempt_seals_pending_history(tmp_path: Path, monkeypatch: pyte
         day(a, window, FakeModel())
     with pytest.raises(Unavailable, match="closed"):
         Window(tmp_path).remaining()
-    monkeypatch.setattr(trial, "ROOT", tmp_path)
-    (tmp_path / "AUTONOMOUS_LIFE.md").write_text("No gates")
-    with pytest.raises(Unavailable, match="acceptance"):
+
+
+def test_archived_trial_stays_closed_without_a_roadmap() -> None:
+    from living_world.societies.life import trial
+
+    with pytest.raises(Unavailable, match="D27 subscription trial is closed"):
         trial.trial()
 
 
