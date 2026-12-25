@@ -47,6 +47,7 @@ from . import (
     outcomes,
     parties,
     passage,
+    payments,
     plans,
     politics,
     preservation,
@@ -754,7 +755,7 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             midnight,
         )
         c = w.civic
-        debt_times = exchange.due_events(w)
+        debt_times = payments.boundaries(w)
         exchange_at = tenders.boundary(w)
         at = min(
             [
@@ -822,8 +823,8 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
             staffing.reviews(w, ask, submit=begin)
         if at != midnight:
             residence.returns(w)
-        if w.economy.loan_due and at in debt_times:
-            exchange.defaults(w, submit=begin)
+        if at in debt_times:
+            payments.review(w)
         if w.society.notices and at != midnight:
             correspondence.deliver(w)
         for o in list(w.orders):

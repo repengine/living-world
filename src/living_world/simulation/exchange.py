@@ -7,7 +7,7 @@ from ..domain.accounts import available, cash, increase, transfer
 from ..domain.perception import handoff
 from ..domain.presence import at_service, can_work, together
 from ..domain.resources import AccountLine, Batch, Lease, Quote
-from ..domain.state import DAY, H, Invalid, Task, World, timestamp
+from ..domain.state import DAY, Invalid, Task, World, timestamp
 from . import freight, loans, payroll, prices, production, timing
 from .handoffs import give
 from .outcomes import lapse
@@ -195,90 +195,6 @@ def repayment(w: World, n: str, target: str, units: int) -> None:
     loans.post(w, n, target, -units, event)
     react(w, target, n, "repayment", event)
     development.progress(w, n, "solvency", target, event, units, "I paid all I knew I owed.")
-
-
-def due_events(w: World) -> list[int]:
-    return [
-        at
-        for debts in w.economy.loan_due.values()
-        for due in debts.values()
-        for at in (due - H, due)
-        if at > w.at
-    ]
-
-
-def defaults(w: World, *, submit: Submit) -> None:
-    """One last opportunity before maturity. The deadline stands even during absence."""
-
-    e = w.economy
-    for n, debts in e.loan_due.items():
-        p = w.people[n]
-        for other, due in sorted(debts.items()):
-            owed = p.debts.get(other, 0)
-            if not owed or not p.alive or not w.people[other].alive or due > w.at + H:
-                continue
-            evidence = e.loan_source.get(n, {}).get(other, 0)
-            if due > w.at:
-                if due != w.at + H or n == w.player:
-                    continue
-                reserve = 4 + min(6, p.hunger)
-                known = p.balances.get(other)
-                if known and (known.due != due or not known.amount):
-                    continue
-                amount = min(p.coins - reserve, p.known_debts[other])
-                b = p.bonds.get(other)
-                willing = p.traits.get("honesty", 50) + (b.trust - b.resentment if b else 0) >= 40
-                if n in w.tasks or not together(w, n, other) or p.away:
-                    continue
-                pay = willing and amount > 0
-                options = {"keep a reserve": int(not pay)}
-                if amount > 0:
-                    options["repay a creditor"] = int(pay)
-                source = w.emit(
-                    n,
-                    "decision",
-                    f"{n} considered a payment before the loan fell due.",
-                    changes=options,
-                    choice="repay a creditor" if pay else "keep a reserve",
-                    causes=[p.debt_receipt(other)],
-                    audience=[],
-                    channel="inference",
-                )
-                if pay:
-                    try:
-                        submit(
-                            w,
-                            Task(
-                                actor=n,
-                                verb="repay",
-                                target=other,
-                                units=amount,
-                                decision=source,
-                                cause=source,
-                            ),
-                        )
-                    except Invalid as exc:
-                        w.emit(n, "obstacle", str(exc), causes=[source])
-                continue
-            if other in e.defaulted.get(n, {}):
-                continue
-            aware = other in p.known_debts
-            here = aware and together(w, n, other)
-            event = w.emit(
-                "",
-                "default",
-                f"{n} missed the due date on {other}'s loan.",
-                town=p.town,
-                site=p.site,
-                audience=[n, other] if here else [n] if aware else [],
-                changes={"unpaid": owed} if aware and p.known_debts[other] == owed else {},
-                causes=[evidence],
-            )
-            e.defaulted.setdefault(n, {})[other] = event
-            if here and other in w.events[-1].audience:
-                react(w, other, n, "betrayal", event)
-            if p.focus and n in w.events[-1].audience:
-                p.focus.next_review = w.day
 
 
 def barter(w: World, t: Task) -> dict[str, dict[str, int]]:

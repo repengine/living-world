@@ -16,6 +16,7 @@ from . import (
     journeys,
     mandates,
     offices,
+    payments,
     politics,
     prices,
     production,
@@ -134,8 +135,7 @@ def alternatives(
                 Task(actor=n, verb="nominate", item=key, target=n),
                 f"I have experience in {grant.skill}. I could seek responsibility for the {grant.name}.",
             )
-    if needs["security"] and p.known_debts and p.coins > 5:
-        visits["repay a creditor"] = _payment(w, n)
+    visits.update(payments.options(w, n))
     if p.arrears >= 15 and mandates.member(w, n, "guard"):
         res["seek civilian work"] = (
             p.arrears + p.traits.get("independence", 50) - p.traits.get("loyalty", 50) // 2
@@ -251,28 +251,6 @@ def strongest(w: World, n: str) -> str:
     )
 
 
-def creditor(p: Person) -> str:
-    debt = p.development.active("solvency")
-    known = p.known_debts
-    return debt.subject if debt and debt.subject in known else max(known, key=known.__getitem__)
-
-
-def _payment(w: World, n: str) -> Opportunity:
-    p = w.people[n]
-    k = creditor(p)
-    value = (
-        p.traits.get("honesty", 50) + p.coins // 3 + 14 * int(bool(p.development.active("solvency")))
-    )
-    amount = min(p.known_debts[k], p.coins - 5)
-    return approaches.action(
-        w,
-        [Task(actor=n, verb="repay", target=k, units=amount)],
-        value,
-        f"I owe {k} {p.known_debts[k]} coins.",
-        [p.debt_receipt(k)],
-    )
-
-
 def _donation(n: str) -> Task:
     return Task(actor=n, verb="donate", units=3)
 
@@ -307,9 +285,11 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
     elif choice.startswith("try improving "):
         skill = choice.split()[-1]
         submit(w, Task(actor=n, verb="experiment", item=skill, decision=source))
-    elif choice == "repay a creditor":
+    elif choice.startswith("repay "):
+        if not (option := payments.options(w, n).get(choice)):
+            return "There is no known payment on those terms."
         try:
-            approaches.pursue(w, choice, _payment(w, n), source, submit=submit)
+            approaches.pursue(w, choice, option, source, submit=submit)
         except Invalid as exc:
             return str(exc)
     elif choice == "arrange an inheritance":
@@ -407,6 +387,11 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             else (),
             tuple(evidence(w, n, k) for k in ranked),
             tuple((label, a.basis, a.excluded, a.score) for label, a in observed.items()),
+            tuple(
+                (label, offer.action.units, offer.by)
+                for label, offer in opportunities.items()
+                if offer.by or offer.action.units != 1
+            ),
             tuple((a.interest, a.stage, min(3, a.attempts), bool(a.obstacle)) for a in d.aims.values()),
         )
     )
@@ -564,10 +549,10 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             if choice == "keep my present routine"
             else ("scheduled" if n in w.tasks else "acted")
         )
-        if choice.startswith("inspect the survey of ") or choice in {
-            "repay a creditor",
-            "buy a board for the waterworks",
-        }:
+        if (
+            choice.startswith(("inspect the survey of ", "repay "))
+            or choice == "buy a board for the waterworks"
+        ):
             f.next_review = w.day + 1
 
 

@@ -7,10 +7,12 @@ from living_world.settings.coast import opening
 from living_world.simulation import clock, decisions, plans, play
 
 
-def meeting(n: str, k: str, *, moved: bool) -> tuple[World, int]:
+def meeting(n: str, k: str, *, moved: bool, debt: int = 0) -> tuple[World, int]:
     w = opening(layout="districts")
     w.at = 4 * H
     p = w.people[n]
+    if debt:
+        p.debts[k] = debt
     p.site = w.people[k].site = "Inn"
     clock.begin(w, Task(actor=n, verb="give", item="coins", units=1, target=k))
     clock.advance(w, w.tasks[n].due)
@@ -146,4 +148,80 @@ def test_a_player_can_follow_the_same_old_lead_without_learning_of_a_transfer(
         assert task.verb == "inspect" and task.due - w.at == 900
         clock.advance(w, task.due)
         assert w.people[n].readings["pasture"] == w.civic.records["pasture"]
+    w.check()
+
+
+@pytest.mark.parametrize("remaining", [780, 779])
+def test_a_deadline_can_arrive_during_rest_and_still_leave_time_to_act(remaining: int) -> None:
+    n, k = "Harri", "Odo"
+    w, gift = meeting(n, k, moved=False, debt=7)
+    clock.begin(w, Task(actor=n, verb="rest"))
+    awake = w.tasks[n].due
+    due = awake + remaining
+    w.economy.loan_due[n] = {k: due}
+    clock.advance(w, due - H)
+    [alarm] = [e for e in w.events if e.actor == n and e.kind == "payment due"]
+    assert alarm.at == due - H and not alarm.for_viewer(k)
+    assert w.reconsider[n].activities == [alarm.number] and n not in w.journeys
+    w = World.model_validate_json(w.model_dump_json())
+    p = w.people[n]
+    before = p.coins
+    clock.advance(w, awake)
+    assert n not in w.reconsider and p.focus
+    thought = w.current_event(p.focus.source)
+    assert thought and thought.comparison and alarm.number in thought.causes and gift in thought.causes
+    assert thought.at == awake and p.coins == before
+    option = thought.comparison.options["repay a creditor"]
+    if remaining == 780:
+        assert thought.choice == "repay a creditor" and w.tasks[n].item == "Inn"
+        assert w.journeys[n].due == due and k not in w.tasks
+        clock.advance(w, due - 1)
+        assert p.debts[k] == 7 and w.tasks[n].verb == "repay" and w.tasks[k].target == n
+        clock.advance(w, due)
+        assert not p.debts and not w.economy.defaulted.get(n)
+        assert p.coins == before - 7
+    else:
+        assert option.excluded == "unreachable" and "too little time" in option.reason
+        assert n not in w.tasks and thought.comparison.outcome == "no alternative"
+        clock.advance(w, due)
+        missed = w.current_event(w.economy.defaulted[n][k])
+        assert missed and missed.at == due and not missed.for_viewer(k)
+        assert p.debts[k] == 7 and p.coins == before
+        late = w.current_event(p.focus.source)
+        assert (
+            late
+            and late.at == due
+            and missed.number in late.causes
+            and late.choice == "repay a creditor"
+        )
+        clock.advance(w, due + 780)
+        assert not p.debts and p.coins == before - 7
+    [result] = [e for e in w.events if e.kind == "repayment"]
+    assert result.resolution and result.resolution.elapsed == 60
+    assert result.resolution.participants == [n, k] and result.resolution.decision == p.focus.source
+    assert result.at == (due if remaining == 780 else due + 780)
+    w.check()
+
+
+def test_a_distant_bill_and_one_here_compete_for_the_same_purse() -> None:
+    n, k = "Harri", "Odo"
+    w, receipt = meeting(n, k, moved=False, debt=7)
+    p = w.people[n]
+    p.debts["Hugh"] = 4
+    w.people["Hugh"].site = p.site
+    before = p.coins
+    deadline = w.at + H + 60
+    w.economy.loan_due[n] = {k: deadline}
+    w.ways[p.town]["Inn"].minutes = 61
+    clock.advance(w, deadline - H)
+    assert p.focus
+    comparison = w.current_event(p.focus.source)
+    assert comparison and comparison.comparison and comparison.choice == "repay Hugh"
+    options = comparison.comparison.options
+    assert options["repay Odo"].excluded == "unreachable" and receipt in options["repay Odo"].basis
+    assert options["repay Hugh"].score and options["repay Hugh"].contact == "Hugh"
+    assert w.tasks[n].target == "Hugh" and w.tasks[n].holds == {n: {"coins": 4}}
+    clock.advance(w, w.tasks[n].due)
+    assert p.coins == before - 4 and p.debts == {k: 7}
+    assert not w.economy.defaulted.get(n)
     w.check()

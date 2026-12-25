@@ -14,9 +14,9 @@ from living_world.simulation import (
     clock,
     correspondence,
     decisions,
-    exchange,
     households,
     kin,
+    payments,
     plans,
     play,
 )
@@ -132,11 +132,11 @@ def test_an_unreachable_debtor_neither_acts_nor_learns_about_a_missed_deadline()
     w.at = w.economy.loan_due[n][k] - H
     prior = w.serial
     correspondence.deliver(w)
-    exchange.defaults(w, submit=clock.begin)
+    payments.review(w)
     assert not p.known_debts and n not in w.tasks
     assert not any(e.number > prior and (e.actor == n or n in e.audience) for e in w.events)
     w.at += H
-    exchange.defaults(w, submit=clock.begin)
+    payments.review(w)
     missed = w.current_event(w.economy.defaulted[n][k])
     assert missed and not missed.for_viewer(n) and not p.known_debts
     assert not p.bonds.get(k) and p.debts == {k: 4}

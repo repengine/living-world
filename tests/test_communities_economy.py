@@ -19,6 +19,7 @@ from living_world.simulation import (
     kin,
     livelihoods,
     maintenance,
+    payments,
     payroll,
     play,
     production,
@@ -357,10 +358,10 @@ def test_bilateral_terms_defaults_gifts_and_repayment() -> None:
     due = w.economy.loan_due[b][a]
     assert due == w.at + 7 * DAY
     w.at = due - 1
-    exchange.defaults(w, submit=clock.begin)
+    payments.review(w)
     assert not w.economy.defaulted.get(b, {}).get(a)
     w.at = due
-    exchange.defaults(w, submit=clock.begin)
+    payments.review(w)
     assert w.economy.defaulted[b][a]
     w.player = b
     with pytest.raises(Invalid):
