@@ -3796,3 +3796,159 @@ through reload and replay until she was free. The focused case and
 65 related checks passed. This tests a scheduled opportunity. Other
 changes can still escape timely notice. Check the seasonal result
 again on the amended rules before accepting it.
+
+### Checking duplicated rules before commit · a6b325a
+
+On V4 consolidation, world 209, the [scanner tests](../../tests/test_duplication.py)
+exercise copies across files, consistent renames, compact Python rules and
+independent ways to debit stock or alter balances. A disposable Git repository
+rejected a staged copy of the browser code even after an unstaged correction.
+Reversing the staging order let the corrected snapshot pass. The local hook
+also passed 33 route and review cases on the implementation commit.
+
+The [review file](../duplication.toml) distinguishes five overlapping record
+pairs and five exact or renamed fragments. The shared quantity update and
+calendar and household list rendering were consolidated. Static similarity
+cannot determine whether two independently written rules mean the same
+thing. Inspect callers, permissions, timing and actual effects.
+
+The clean tree passed 158 governance, ownership and duplication cases.
+The consolidation checkout including separate pending changes passed 162
+and strict compliance passed 38. Ruff, mypy and TypeScript passed. The
+desktop and mobile calendar checks passed. The first library attempt
+timed out advancing history. An unchanged retry of the browser suite
+restored both branches after restart and replayed the visitor and resident
+through revisions 161 and 151 with no model calls.
+
+The offline consolidation worktree run of `make ci` used 14 temporary
+pytest-xdist workers. It began before the final hook tests and guide edits.
+1,901 tests passed and five failed. Overall coverage was 95.81%. The separate
+runtime report on that run measured 95.68%. The full suite remains red.
+
+Reran the five failing cases on an isolated archive of parent 40d55b5.
+All five failed at the same assertions with seed 42. The two
+[lesson cases](../../tests/test_attribution.py) found no teaching task for
+Iona. The [second drought](../../tests/test_communities_survival.py) left
+ten fish. The [blockade comparison](../../tests/test_communities_economy.py)
+found no parts shipment in transit at the cutoff. The [seasonal cohort](../../tests/test_development.py)
+had no abandoned mastery aim. These results predate this change. Keep
+the assertions and the outstanding investigations open.
+
+### Unseen orders, paid work and the changed histories · worlds 210–212
+
+**What failed at 40d55b5.** In the districts layout Alys saw the same
+shortage, moved to the inn and had the same personal record in each
+branch. Signing a grain or water order elsewhere made her give up the
+trip to petition. At the market with 70 fish, the board reported no
+regular call, yet Ruan could earn five coins and add 13 fish in four
+hours without a new agreement. Separately, three checks failed in the
+45-case comparison of provisioning and development. The evidence below
+uses fresh worlds, offline decisions and seed 42 for the matched histories.
+
+**Orders and access (4C, 5A).** ce868f5 and 870bdee. The choice, its
+grounds and the journey now agree until Alys can learn of the order.
+An existing order costs her a trip and filing time but avoids another
+hearing. A missed cancellation can leave someone mistaken until the next
+inspection. Missing a renewal leaves the old deadline unchanged. A
+listener can hear Jon's outdated account with the original date and
+deadline. Only the receipt of his reply supplies that evidence. The
+record keeps testimony separate from the listener's own observation.
+
+**Whose shift (6C, 11B).** 4fae95f and 2c76d7d. A current call or a
+specific approval and a valid budget support an agreement. Filing takes
+five minutes. The signer can read a filing later and needs the worker
+present for the two-minute answer. A pending proposal and a subsequent
+approval each last up to a day. A player may leave either unanswered
+or unused. With 70 fish, changing recorded withdrawals changes Mira's
+estimate of useful output. A prior commitment can make a second offer
+unattractive before anyone has caught fish. Withdrawal can change the
+answer again. Test coverage includes both player roles, autonomous
+choice, expiry, late reading, a competing worker, a changed signer,
+interrupted milling, delivery from the harbor and offline replay.
+The terms are fixed for one batch. Longer employment and bargaining
+over terms remain open.
+
+**Why the comparisons changed (4C, 6C).** 4247a13. At f82b7f0 and
+40d55b5, the first different choices in the flour blockade included
+Luz revisiting milling on day nine. The change in scheduled reviews
+also let Bran and Sela return to previous attempts in the drought.
+These are early differences between histories. They cannot identify
+the contribution of each choice to the final stock.
+
+* At day 33 with flour blocked and parts accessible, production, imports
+  received, exports sent and use were 40, 7, 1 and 33 at f82b7f0. They
+  were 40, 7, 0 and 34 at 40d55b5. In world 211 they were 38, 14, 2
+  and 36. The four branches still have to explain the difference in
+  holdings through actual receipts, use and dispatch. A separate pair
+  of shipments straddles a reload with two units received and three
+  still afloat. Both parts and boards must arrive exactly once.
+* With the works damaged on day 33, 21 fish plus 126 caught, less
+  23 spoiled and 114 cooked, left ten at 40d55b5. In world 211 the
+  corresponding figures were 27, 78, 17 and 88, leaving none.
+  Check the balance, fuel, meals and drink shortfall against the intact
+  works and compare both with the branches unable to catch more.
+* Nell took up grazing on day ten. The same interest ended in abandonment
+  on day 122 at f82b7f0 and in success after instruction from Sol on day
+  96 at 40d55b5. In world 211 she learned by day 45. Lowering other
+  residents' regard for her at day 28 left the same aim in place but
+  led to refused instruction and eventual abandonment on day 122.
+  This changes several relationships together. It cannot isolate one
+  teacher's effect. Retain the whole unmodified cohort through days
+  91, 182 and 273 with reloads. An open aim alone gives no evidence
+  of persistence.
+* In a separate replay, paid catches continued without advancing Ruan's
+  personal production. A later catch for himself supplied the second
+  receipt on day nine. Compare having a paid option and choosing private
+  work with surplus supplies that leave only a proposal for paid work.
+
+**Subsequent checks.** The first full run on the logic at 4247a13
+found three more scheduling failures. I stopped that run with two
+cases outstanding. The combined snapshot with a6b325a also exposed
+the same three failures. The two Kit cases reproduced at 40d55b5.
+Iona finished providing food at 05:01 but had only 58 uninterrupted
+minutes before another appointment. That approach was unavailable.
+After both worked, each chose instruction again. A completed hour and
+an interruption one second before the end belong to separate runs.
+Neither supplies a second gain from the original lesson.
+
+Luz was free at midnight on day nine at 40d55b5. In the changed history
+she spoke with someone for five minutes before reconsidering. Both
+pending reasons survived to the end of the conversation. With seven
+coins she kept her routine. With more, she bought grain and used it.
+A longer rest still delays review through save and replay. Bran was
+free at midnight on day ten and chose to buy wood. f538aea checks
+the occupied and free cases separately.
+
+**Integration.** f0d3181 incorporates the duplication and ownership
+checks from a6b325a. Applications and offers now share the hiring
+desk's receipt and review schedule. An absent signer does not see a
+withdrawal. An attributed order retains the observation date independently
+of its later delivery. Travel for work reports the same absence of
+demand as a direct attempt.
+
+At f538aea, 33 commit checks and 38 compliance checks passed. Additional
+automated Chromium checks with disposable histories covered the worker
+and the signer in the compact settlement and a worker traveling between
+the market and harbor in the districts layout. In each worker branch
+filing, waiting for the answer and completing the approved shift
+replayed through revision four. The player signer's late reading and
+approval replayed through revision three. The notebook was checked at
+390 and 1280 pixels. These were offline policy runs without model calls
+or human play.
+
+At the same revision the full Python suite passed all 1,930 tests
+with 14 temporary pytest-xdist workers using the sys.monitoring
+coverage core. Coverage was 95.86% overall and 95.70% for the
+consolidated runtime. Both duplication checks, Ruff, strict mypy,
+TypeScript and the production web build passed. The five failed
+checks recorded at 0aa490b now cover the original phenomena through
+the comparisons above. The additional Luz check preserves the reason
+and actual timing of reconsideration. Phase 4 remains active pending
+a separate acceptance review. Phases 5 and 6 remain provisional.
+This does not establish the full scope of 6C.5 or 11B.4.
+
+The browser suite completed `make ci` at f538aea. Both campaign
+branches survived a server restart. The visitor and resident histories
+replayed through revisions 161 and 151 with zero model calls. Each
+final state matched the independent browser run on the same runtime.
+The documentation update retains the original report at 0aa490b.
