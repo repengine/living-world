@@ -1,11 +1,12 @@
 """Take in currently public offers without looking through other people's eyes."""
 
-from ..domain.deliberation import Alternative, Discovery, Prospect, remind
+from ..domain.deliberation import Alternative, Discovery, Prospect, Stake, remind
 from ..domain.presence import at_service, witness
 from ..domain.state import DAY, Event, Person, Stop, Task, World
 from . import approaches, staffing, timing
 from .attendance import free_until
 from .proposals import Opportunity
+from .valuation import caution
 
 ATTENTION = 200
 
@@ -115,7 +116,12 @@ def assess(w: World, n: str, offer: Prospect) -> Alternative:
         - 5 * max(0, best - level)
     )
     reason = f"{offer.terms} My experience in {offer.skill} is at level {level}."
-    return Alternative(reason=reason, basis=sorted(set(basis)), score=score)
+    return Alternative(
+        reason=reason,
+        basis=sorted(set(basis)),
+        score=score,
+        stake=Stake(minutes=timing.MINUTES[offer.method]),
+    )
 
 
 def basis(w: World, n: str, subject: str) -> str:
@@ -124,7 +130,9 @@ def basis(w: World, n: str, subject: str) -> str:
     for lead in p.development.discoveries.values():
         offer = lead.offer
         if offer.town == p.town and offer.subject == subject and lead.current(w.at):
-            return repr((lead.source, p.arrears // 5, p.skills.get(offer.skill), p.coins < 8))
+            return repr(
+                (lead.source, p.arrears // 5, p.skills.get(offer.skill), p.coins < 8, caution(p, w.day))
+            )
     return ""
 
 

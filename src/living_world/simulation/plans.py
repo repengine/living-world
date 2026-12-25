@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..domain.deliberation import Alternative, Comparison, reasons_for_review
+from ..domain.deliberation import Alternative, Comparison, Stake, reasons_for_review
 from ..domain.knowledge import recall
 from ..domain.presence import at_service, can_address, capable_adult, free_listener
 from ..domain.recollection import situation
@@ -25,6 +25,7 @@ from . import (
 from .decisions import Ask, Question, comparison, decide, reasons, shortlist
 from .production import trade
 from .proposals import Opportunity, Submit
+from .valuation import Valuation
 from .workshop import trial_batch, trial_material
 
 
@@ -83,15 +84,31 @@ def alternatives(
         if proposal.assessment.score is not None:
             res[label] = proposal.assessment.score
 
+    trials: dict[str, Alternative] = {}
+
+    def experiment(skill: str, score: int, *, reserve: int = 0) -> bool:
+        batch = trial_batch(w, n, skill, reserve=reserve)
+        if not batch:
+            return False
+        label = "try improving " + skill
+        material = next(iter(batch.inputs))
+        trials[label] = Alternative(
+            reason=f"I can use {material} and {batch.hours} hours to test a new {skill} method.",
+            method=skill,
+            action="experiment",
+            stake=Stake(minutes=batch.hours * 60, materials=batch.inputs.copy()),
+            score=score,
+        )
+        return True
+
     craft = trade(p.work)
     goal = p.development.active("mastery")
     if (
-        trial_batch(w, n, craft, reserve=1)
-        and (not goal or goal.subject != craft or goal.next_step <= w.day)
+        (not goal or goal.subject != craft or goal.next_step <= w.day)
         and p.traits.get("curiosity", 0) > 60
         and p.hunger == 0
     ):
-        res["try improving " + craft] = needs["curiosity"] + p.aptitude.get(craft, 0) // 5
+        experiment(craft, needs["curiosity"] + p.aptitude.get(craft, 0) // 5, reserve=1)
     if (
         goal
         and goal.next_step <= w.day
@@ -99,10 +116,9 @@ def alternatives(
         and (material := trial_material(w, n, goal.subject))
     ):
         price = prices.estimate(w, n, material)
-        if trial_batch(w, n, goal.subject):
-            res["try improving " + goal.subject] = goal.priority
-        elif (
-            not p.inventory.get(material, 0)
+        if (
+            not experiment(goal.subject, goal.priority)
+            and not p.inventory.get(material, 0)
             and p.labor >= 1
             and price
             and p.coins >= price + max(9, sum(p.known_debts.values()))
@@ -212,7 +228,7 @@ def alternatives(
             _donation(n),
             "I can spare a few coins for a common table.",
         )
-    seen = discovery.applications(w, n)
+    seen = trials | discovery.applications(w, n)
     offers = visits | remedies_seen | instruction.possibilities(w, n) | discovery.visits(w, n)
     if opportunities is not None:
         opportunities.update(offers)
@@ -361,10 +377,18 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     opportunities: dict[str, Opportunity] = {}
     options = alternatives(w, n, observed=observed, opportunities=opportunities)
     d = p.development
-    if (a := d.active("mastery")) and (trial := "try improving " + a.subject) in options:
-        options[trial] += 12 + d.inclination("skill in " + a.subject, w.day)
+    valuation = Valuation(p, w.day)
+    mastery = d.active("mastery")
+    for label, rating in observed.items():
+        if label not in options:
+            continue
+        if mastery and rating.action == "experiment" and mastery.subject == rating.method:
+            options[label] += 12 + valuation.weigh(label, "skill in " + rating.method)
+        options[label] += valuation.exposure(label, rating)
+        rating.score = options[label]
     ranked = sorted(options, key=options.__getitem__, reverse=True)
     f.next_review = w.day + (2 if p.thirst or p.hunger else 7 if f.obstacle else 60)
+    f.next_review = valuation.next_change(f.next_review)
     signature = str(
         (
             ranked,
@@ -508,6 +532,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
             politics.unfunded_relief(w, n) if p.hunger else 0,
         ],
         changes=options,
+        influences=valuation.effects,
         choice=choice,
         audience=[],
         channel="inference",

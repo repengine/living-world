@@ -16,6 +16,7 @@ from . import letterwriting, mandates, methods, priorities, production
 from .decisions import Ask, Question, decide, disabled, reasons
 from .proposals import Submit
 from .reflection import avoiding
+from .valuation import Valuation
 
 QUIET = "keep the life I have"
 URGENT = "attend to immediate needs"
@@ -120,7 +121,7 @@ def opportunities(w: World, p: Person, considered: dict[str, Alternative]) -> li
             or p.refusal_until.get(k, 0) > w.day
         ):
             continue
-        attachment = b.affection + b.trust // 3 + b.gratitude // 4
+        attachment = b.attachment
         if attachment < 20 and k not in p.known_children and k != p.known_partner:
             continue
         ties[k] = (
@@ -543,20 +544,7 @@ def preferences(
 ) -> None:
     """Leave all ordinary fallback options. Personal aims change how they are valued."""
     d = p.development
-    day = w.day
-
-    def weigh(job: str, issue: str, factor: int = 1, *, downside: bool = False) -> int:
-        prior = d.outlook.get(issue)
-        if not prior:
-            return 0
-        effect = prior.influence(issue, day, factor)
-        # The regular wage already assumes payment in full.
-        if downside and effect.points > 0:
-            return 0
-        if influences is not None and effect.points:
-            influences.setdefault(job, []).append(effect)
-        return effect.points
-
+    valuation = Valuation(p, w.day, influences if influences is not None else {})
     if a := d.active("independence"):
         options["own " + a.subject] = (
             37 + p.traits.get("independence", 50) // 4 + min(20, p.arrears),
@@ -568,7 +556,8 @@ def preferences(
         skill = job.removeprefix("own ")
         if skill == job:
             payer, _ = mandates.wage(w, p.name, skill)
-            conditions = weigh(job, "pay from " + payer, 2, downside=True)
+            # A regular wage already assumes payment in full.
+            conditions = valuation.weigh(job, "pay from " + payer, 2, downside=True)
             value += conditions
             if conditions < 0:
                 reason += ", though I have had trouble getting paid"
@@ -578,7 +567,7 @@ def preferences(
             value += 10 if d.priority == "mastery" and not a.obstacle else 5
             reason += ", a chance to " + a.wish
         if skill == role:
-            value += weigh(job, "skill in " + role)
+            value += valuation.weigh(job, "skill in " + role)
         options[job] = (value, reason)
     if "rest" in options and (
         p.grief

@@ -46,6 +46,10 @@ class Bond(Record):
     hostility_since: int = -1
     remembered_harm: int = 0
 
+    @property
+    def attachment(self) -> int:
+        return self.affection + self.trust // 3 + self.gratitude // 4
+
 
 class Pregnancy(Record):
     due: int

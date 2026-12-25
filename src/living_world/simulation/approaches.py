@@ -22,6 +22,8 @@ def assess(
                 option.score = None
             else:
                 if quote.walking:
+                    if option.stake:
+                        option.stake.minutes += quote.walking // 60
                     option.reason += f" The walk would take {quote.walking // 60} minutes."
                 elif len(stops) == 1 and not stops[0].review:
                     stops = []

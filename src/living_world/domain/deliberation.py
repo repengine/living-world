@@ -14,6 +14,16 @@ from . import Invalid, Record
 from .experience import perception
 
 
+class Stake(Record):
+    """What I would spend on an attempt with no assurance of a return."""
+
+    minutes: int
+    materials: dict[str, int] = {}
+
+    def valid(self) -> bool:
+        return self.minutes > 0 and all(k and qty > 0 for k, qty in self.materials.items())
+
+
 class Alternative(Record):
     """Absence from the ballot must have a reason. An unseen option cannot enter the record."""
 
@@ -25,6 +35,7 @@ class Alternative(Record):
     action: str = ""
     # The minimum stock I lacked for a possible start, not a standing order.
     requires: dict[str, int] = {}
+    stake: Stake | None = None
     basis: list[int] = []
     excluded: str = ""
     score: int | None = None
@@ -140,6 +151,8 @@ class Comparison(Record):
             or any(
                 not label
                 or not a.reason
+                or a.stake
+                and not a.stake.valid()
                 or a.requires
                 and (a.action or min(a.requires.values()) < 1 or "" in a.requires)
                 or bool(a.excluded) == (a.score is not None)
