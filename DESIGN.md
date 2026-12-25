@@ -1,6 +1,6 @@
 # One Living World
 
-This is the approved scope of V4 consolidation. The [roadmap](ROADMAP.md) sequences
+This is the approved scope of The Living World. The [roadmap](ROADMAP.md) sequences
 the work. The [capability register](docs/capabilities.md) records how much the
 current build can demonstrate. A development checkpoint leaves the full scope intact.
 

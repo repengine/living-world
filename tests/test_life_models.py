@@ -200,6 +200,10 @@ def test_checksum_before_serve_or_any_download(tmp_path: Path, monkeypatch: pyte
     setup = runpy.run_path("scripts/life_models_setup.py")
     contact = Mock()
     monkeypatch.setattr(subprocess, "run", contact)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with pytest.raises(FileNotFoundError):
+        setup["main"](["verify"])
+    assert (tmp_path / ".cache/living-world").is_dir()
     argv = ["serve", "--cache", str(tmp_path)]
     with pytest.raises(FileNotFoundError):
         setup["main"](argv)

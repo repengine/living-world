@@ -52,6 +52,7 @@ provisional evidence under the shared rules before accepting a phase.
 - [x] Extract the population, accounts, shared traits and infrastructure. Give consequential entities stable identities.
 - [x] Use one application and journal for campaigns, research and historical entry. Protect pending work, immutable branches, retry, death and offline replay.
 - [x] Enter one history twice through the browser, interrupt and restore both branches independently.
+- [x] Give the standalone game a separate default library so a fresh checkout cannot open an older engine’s saves by accident. Keep an explicit data directory available for isolated play and replay.
 
 ## Phase 3 — Physical action [Complete]
 

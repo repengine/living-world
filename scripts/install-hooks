@@ -4,12 +4,12 @@ set -eu
 hook=$(git rev-parse --path-format=absolute --git-path hooks/pre-commit)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 if test "$hook" != "$common/hooks/pre-commit"; then
-    echo "Custom hooks directory. Chain v4/scripts/pre-commit from $hook." >&2
+    echo "Custom hooks directory. Chain scripts/pre-commit from $hook." >&2
     exit 1
 fi
 if test -e "$hook" || test -L "$hook"; then
     if cmp -s scripts/pre-commit "$hook" && test -x "$hook"; then exit 0; fi
-    echo "Preserved $hook. Chain v4/scripts/pre-commit from it." >&2
+    echo "Preserved $hook. Chain scripts/pre-commit from it." >&2
     exit 1
 fi
 mkdir -p "$common/hooks"

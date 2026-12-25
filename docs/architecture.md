@@ -16,6 +16,11 @@ then check what the actor attempted, what happened and who could know.
   stories published with a [library](../src/living_world/application/library.py)
   entry in the same transaction. A research session selects one line and its
   new children. Its private inspector runs separately.
+- The [library](../src/living_world/application/library.py) selects the shared
+  data directory for play, research and replay. An unset or empty
+  `LIVING_WORLD_HOME` uses [the standalone default](../src/living_world/infrastructure/paths.py)
+  under `~/.living-world`. Earlier society experiments default to its separate
+  `lab/` directory. Nothing searches for or migrates previous D&D libraries.
 - Each branch has a local revision sequence and an immutable parent revision.
   For a date inside a frame, reconstruct a verified prefix using just the
   recorded replies required. Publish entry and prefix atomically. Check the

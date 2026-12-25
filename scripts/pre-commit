@@ -1,25 +1,18 @@
 #!/bin/sh
-# Shared by linked worktrees. Older branches and changes outside V4 are unaffected.
+# Test the staged tree with the dependencies installed in this checkout.
 set -eu
-if git diff --cached --quiet -- v4/; then
-    exit 0
+if ! git cat-file -e :scripts/pre-commit 2>/dev/null; then
+    echo 'The staged commit removes its verification hook.' >&2
+    exit 1
 fi
-if ! git cat-file -e :v4/scripts/pre-commit 2>/dev/null; then
-    if git cat-file -e HEAD:v4/scripts/pre-commit 2>/dev/null; then
-        echo 'The staged V4 commit removes its verification hook.' >&2
-        exit 1
-    fi
-    exit 0
+if ! test -x .venv/bin/python || ! test -x web/node_modules/.bin/jscpd; then
+    echo 'Run make setup at the repository root before committing.' >&2
+    exit 1
 fi
 
 snapshot=$(mktemp -d)
 trap 'rm -rf -- "$snapshot"' EXIT
-git ls-files --cached -z -- v4/ > "$snapshot/files"
-git checkout-index --prefix="$snapshot/" --stdin -z < "$snapshot/files"
-if ! test -x v4/.venv/bin/python || ! test -x v4/web/node_modules/.bin/jscpd; then
-    echo 'Run make setup in v4 before committing.' >&2
-    exit 1
-fi
-ln -s "$PWD/v4/.venv" "$snapshot/v4/.venv"
-ln -s "$PWD/v4/web/node_modules" "$snapshot/v4/web/node_modules"
-make --no-print-directory -C "$snapshot/v4" verify-commit
+git checkout-index --all --prefix="$snapshot/"
+ln -s "$PWD/.venv" "$snapshot/.venv"
+ln -s "$PWD/web/node_modules" "$snapshot/web/node_modules"
+make --no-print-directory -C "$snapshot" verify-commit

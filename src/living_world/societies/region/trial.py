@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ...domain import Invalid, digest
 from ...domain.inference import Unavailable
+from ...infrastructure.paths import default_home
 from .. import meter
 from ..archive import Journal
 from ..minds import Task
@@ -20,7 +21,7 @@ LIMIT = meter.Allocation(
     weekly_points=2,
     routes={"Character": "gpt-6-luna", "Adjudicator": "gpt-6-luna"},
 )
-HOME = Path.home() / ".dnd-engine" / "v4-lab"
+HOME = default_home() / "lab"
 HOURS = (4, 8, 12, 18, 24)
 
 

@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from living_world.infrastructure.inference import LARGE, SMALL, STANDARD, WEIGHTS
+from living_world.infrastructure.paths import model_cache
 
 CANDIDATES = {
     "1.5": (
@@ -79,7 +80,7 @@ def prepare(path: Path, url: str, expected: str, install: bool) -> None:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["install", "verify", "serve"])
-    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/dnd-life")
+    parser.add_argument("--cache", type=Path, default=model_cache())
     parser.add_argument("--size", choices=list(CANDIDATES), default="4")
     parser.add_argument("--cpu", action="store_true")
     parser.add_argument("--training", action="store_true", help="also fetch or verify the BF16 base")

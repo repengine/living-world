@@ -131,7 +131,9 @@ verification before serving. No live performance or fit follows from these sizes
 | Cached Qwen2.5 1.5B, [Phi-4-mini](https://huggingface.co/microsoft/Phi-4-mini-instruct) or [Llama 3.2 3B](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct) | Is there an unresolved latency problem or persistent family of errors? | Test only candidates addressing the observed problem. Every role needs its own qualification. |
 | Larger [mixture of experts example](https://huggingface.co/Qwen/Qwen3-30B-A3B) | Is there still a high-value reasoning deficit? | Measure weight residency, memory bandwidth, sustained load and tail latency before assuming an advantage. |
 
-Start with the existing [launcher](../scripts/life_models_setup.py). It sets
+The [launcher](../scripts/life_models_setup.py) and optional training script
+use `~/.cache/living-world` unless given `--cache`. Run them with
+`PYTHONPATH=src` from the repository root. The launcher sets
 four slots, 16,384 total context, 12 threads and reasoning off. Check the
 actual template and per-slot limits. The [llama.cpp server reference](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
 documents slots and memory controls. Verify options against each pinned build.

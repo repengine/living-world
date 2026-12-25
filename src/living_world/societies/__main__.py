@@ -11,6 +11,7 @@ from .archive import Archive
 from .inspector import inspector
 from .meter import Allocation, Meter, Trial
 from .model import Command, create
+from .region.trial import HOME
 from .reports import markdown, play_view, report
 
 
@@ -40,7 +41,7 @@ def main(args: list[str] | None = None) -> None:
         ),
     )
     p.add_argument("line", nargs="?", default="greyhaven")
-    p.add_argument("--home", type=Path, default=Path.home() / ".dnd-engine/v4-lab")
+    p.add_argument("--home", type=Path, default=HOME)
     p.add_argument("--setting", choices=("village", "town", "station"), default="village")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--until", type=int, help="Absolute elapsed days")

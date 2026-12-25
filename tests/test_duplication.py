@@ -201,39 +201,44 @@ def test_command_never_silently_skips_scanning(
 
 def test_hook_checks_the_index_and_preserves_existing_hooks(tmp_path: Path) -> None:
     root = tmp_path / "temporary repository"
-    v4 = root / "v4"
-    scripts = v4 / "scripts"
+    scripts = root / "scripts"
     scripts.mkdir(parents=True)
     for name in ("pre-commit", "install-hooks"):
         (scripts / name).write_bytes((Path("scripts") / name).read_bytes())
     # Isolate Git even when this test is itself invoked by a hook or a linked worktree.
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1"}
 
-    def run(*args: str, at: Path = root) -> int:
-        return subprocess.run(args, cwd=at, env=env, check=False).returncode
+    def run(*args: str) -> int:
+        return subprocess.run(args, cwd=root, env=env, check=False).returncode
 
     assert run("git", "init", "-q") == 0
     hook = root / ".git/hooks/pre-commit"
     hook.parent.mkdir(exist_ok=True)
     hook.write_text("existing hook")
-    assert run("sh", "scripts/install-hooks", at=v4) != 0
+    assert run("sh", "scripts/install-hooks") != 0
     assert hook.read_text() == "existing hook"
     hook.unlink()
-    assert run("sh", "scripts/install-hooks", at=v4) == 0
-    assert run("sh", "scripts/install-hooks", at=v4) == 0
-    (v4 / "Makefile").write_text("verify-commit:\n\tgrep -Fx clean sample\n")
-    (v4 / "web").mkdir()
-    (v4 / "web/package.json").write_text("{}")
-    sample = v4 / "sample"
-    sample.write_text("duplicate")
-    assert run("git", "add", "v4") == 0
+    assert run("sh", "scripts/install-hooks") == 0
+    assert run("sh", "scripts/install-hooks") == 0
+    (root / "Makefile").write_text("verify-commit:\n\tgrep -Fx clean sample\n")
+    (root / "web").mkdir()
+    (root / "web/package.json").write_text("{}")
+    sample = root / "sample"
+    sample.write_text("clean")
+    assert run("git", "add", ".") == 0
+    assert run(str(hook)) != 0  # Missing local tools must block even the initial commit.
     for name in (".venv/bin/python", "web/node_modules/.bin/jscpd"):
-        tool = v4 / name
+        tool = root / name
         tool.parent.mkdir(parents=True)
         tool.touch(mode=0o755)
+    assert run(str(hook)) == 0
+    sample.write_text("duplicate")
+    assert run("git", "add", "sample") == 0
     sample.write_text("clean")
     assert run(str(hook)) != 0
-    assert run("git", "add", "v4/sample") == 0
+    assert run("git", "add", "sample") == 0
     sample.write_text("duplicate")
     assert run(str(hook)) == 0
     assert sample.read_text() == "duplicate"
+    assert run("git", "rm", "--cached", "scripts/pre-commit") == 0
+    assert run(str(hook)) != 0

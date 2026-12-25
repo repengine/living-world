@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..domain import Conflict, Invalid
 from ..infrastructure.database import Database
+from ..infrastructure.paths import default_home
 
 CATALOG = """
 CREATE TABLE IF NOT EXISTS books(
@@ -28,7 +29,8 @@ JOURNAL = Path("campaigns") / "worlds.sqlite3"
 
 
 def home() -> Path:
-    return Path(os.environ.get("LIVING_WORLD_HOME", Path.home() / ".dnd-engine/v4"))
+    root = os.environ.get("LIVING_WORLD_HOME")
+    return Path(root) if root else default_home()
 
 
 @dataclass(frozen=True)

@@ -11,8 +11,10 @@ supersede earlier observations.
 
 ### Archive index
 
-The archive paths below were verified at `d5549f3`. In a checkout
-with that history, read the original file with Git, for example
+Revisions cited before the standalone import refer to the original D&D
+repository on `v4/consolidation`. Its commit history and old reports are
+separate from this checkout. The archive paths below were verified at
+`d5549f3`. In that repository, read the original file with Git using
 `git show d5549f3:v4/docs/acceptance/adaptation.md`. Use the revision **inside**
 each report to reproduce a result. The snapshot identifies the documents.
 
@@ -23,7 +25,7 @@ each report to reproduce a result. The snapshot identifies the documents.
 | What reopened Phase 3 and which callers needed review? | `acceptance/consolidation-review.md`, `execution.md` |
 | Which long histories and confirmation seeds were already used? | `acceptance/communities.md`, `acceptance/adaptation.md` |
 
-The seven earlier roadmaps in `plans/` preserve their original text.
+The original repository keeps the seven earlier roadmaps in `v4/plans/`.
 Read their relative links from the original `v4/` directory at `d5549f3`.
 Check later records for additional seed use before reserving a holdout.
 No historical report authorizes a new trial.
@@ -3981,23 +3983,25 @@ replayed through revisions 161 and 151 with zero model calls. Each
 final state matched the independent browser run on the same runtime.
 The documentation update retains the original report at 0aa490b.
 
-### Repository split and active evidence checks
+## Standalone repository
 
-The V4 tree staged on `6b43af2` uses the simulation from `a32b151`.
-All 77 retired documents and data files matched the blobs at `d5549f3`.
-The seven earlier roadmaps moved unchanged to `plans/`. The eight supplied
-plan files and `ARCHITECTUREv4.md` remain here as historical inputs.
-The current evidence checks require the live guides and reject archived
-plans as evidence. The historical D27 command stays closed even without
-its old roadmap.
+The source checkpoint is `8eab3f0` on the original D&D project's
+`v4/consolidation` branch. Its history, planning files and prior reports
+remain there. The game, settings, rules, browser, offline tests and active
+documentation start a separate history here. The archive index above
+refers to the original repository. Phase 4 remains active.
 
-On Python 3.12, the 33 commit checks and 1,935 offline Python tests passed
-with 14 temporary pytest-xdist workers and the sys.monitoring coverage core.
-Coverage was 95.88% overall and 95.70% for the consolidated runtime. Ruff,
-strict mypy, TypeScript and the production build passed. These checks
-preserve the current phase and do not authorize any model trial.
+The workflow and staged commit hook now run from the repository root.
+A clean export installed from both lockfiles with Python 3.12 and Node 22.
+The 38 compliance checks and the reference suite passed, including five
+disposable campaign replays, the ten-year clock check and earlier browser
+journeys. The hook tests cover the initial commit, missing tools, removal
+of the hook, existing custom hooks and unstaged changes.
 
-The standalone `living-world` repository starts from this checkpoint.
-Earlier commits, reports and original planning inputs remain in this
-repository. The standalone checks use the repository root and a different
-default library. No existing worlds were migrated.
+The default library test initially opened the old path in a temporary home.
+With the [new defaults](../../src/living_world/infrastructure/paths.py),
+an unset or empty override selects `~/.living-world`. A separate offline
+seed-42 run created a world, advanced one day, restarted the server and
+verified revision one with `make replay`. A file at the old location
+remained untouched. The earlier society CLI used the separate lab directory.
+No personal histories, live inference or human play were involved.

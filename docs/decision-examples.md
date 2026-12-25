@@ -3,7 +3,7 @@
 These references suggest ways to test the [roadmap](../ROADMAP.md).
 Each comparison changes a circumstance or channel that a person can experience.
 Record what they learned before judging their choice. The historical examples
-provide no evidence that V4 meets a requirement.
+provide no evidence that The Living World meets a requirement.
 
 ## Sources and their limits
 
@@ -11,7 +11,7 @@ provide no evidence that V4 meets a requirement.
 build 27448281. Paths below start at `RimWorld/Data/Core/Defs/`.
 These are data declarations. Timing and outcomes in live play require a separate
 observation. Ludeon's [description of the storyteller](https://rimworldgame.com/index.php?lang=en)
-explains its role in choosing incidents. In V4, a dramatic result earns no
+explains its role in choosing incidents. In The Living World, a dramatic result earns no
 extra weight in the decision about who gets to think.
 
 | Source | What the file distinguishes |

@@ -1,7 +1,7 @@
-# Working on V4
+# Working on The Living World
 
-Work from `v4/` on the V4 consolidation line. V4 installs and runs independently
-of the older engines, their saves and personal development tools.
+Run checks from the repository root. Keep the game independent of the
+older engines, their saves and personal development tools.
 
 ## One plan
 
@@ -114,5 +114,5 @@ of the older engines, their saves and personal development tools.
   browser behavior and deterministic replay.
 - Update the roadmap, capability register, architecture and affected system notes
   with behavior changes. Check the required evidence before accepting a phase.
-  Commit coherent changes on V4 branches. Tag only with passing evidence for the
+  Commit coherent changes on project branches. Tag only with passing evidence for the
   claims made. Keep credentials, private records and personal histories out of Git.

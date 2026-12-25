@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from living_world.application.answers import Receipt
 from living_world.application.journal import Ledger
+from living_world.application.library import JOURNAL, home
 from living_world.browser import player
 from living_world.browser.server import create
 from living_world.domain import DAY, Conflict, Invalid, digest
@@ -17,6 +18,28 @@ from living_world.settings.coast import opening
 from living_world.simulation.decisions import MODEL, Question
 
 ORIGIN = {"origin": "http://testserver"}
+
+
+def test_standalone_library_keeps_previous_histories_separate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("LIVING_WORLD_HOME", raising=False)
+    previous = tmp_path / ".dnd-engine" / "v4"
+    Ledger(previous).start("original", opening())
+    before = (previous / JOURNAL).read_bytes()
+
+    assert home() == tmp_path / ".living-world"
+    monkeypatch.setenv("LIVING_WORLD_HOME", "")
+    assert home() == tmp_path / ".living-world"
+    default = Ledger(home())
+    assert default.lines() == []
+    default.start("standalone", opening())
+    monkeypatch.setenv("LIVING_WORLD_HOME", str(tmp_path / "custom"))
+    assert home() == tmp_path / "custom"
+    assert Ledger(home()).lines() == []
+    assert default.lines() == ["standalone"]
+    assert (previous / JOURNAL).read_bytes() == before
 
 
 def test_distinct_accounts_and_stable_lives(tmp_path: Path) -> None:

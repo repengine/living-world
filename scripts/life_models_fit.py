@@ -10,6 +10,8 @@ import time
 from importlib import import_module
 from pathlib import Path
 
+from living_world.infrastructure.paths import model_cache
+
 TRAIN = "b5002537789d6b53fba98a159934a121da0d6307ee3c60e3e4da8fbf497d4732"
 HELD = "0f7198bb72c82bd478f19617855b1bacdf7e2835a1c311d37fd68b8e95ca9421"
 Row = tuple[str, int]
@@ -25,7 +27,7 @@ def samples(path: Path, training: bool) -> list[Row]:
 
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/dnd-life")
+    parser.add_argument("--cache", type=Path, default=model_cache())
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)

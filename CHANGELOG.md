@@ -2,6 +2,9 @@
 
 ## Unreleased — One Living World
 
+- Moved the game, checks and browser tools into a standalone repository.
+  New histories default to `~/.living-world`. Existing saves stay in place.
+
 - Established the [consolidation design](DESIGN.md), [roadmap](ROADMAP.md)
   and [capability register](docs/capabilities.md) as the current scope,
   work sequence and evidence record. Earlier releases describe their own builds.

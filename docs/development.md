@@ -1,6 +1,6 @@
 # Development and acceptance
 
-Work on `v4/consolidation` from `v4/`. Start with [AGENTS.md](../AGENTS.md),
+Run commands from the repository root. Start with [AGENTS.md](../AGENTS.md),
 [the design](../DESIGN.md) and [the active phase](../ROADMAP.md). Use the
 [architecture map](architecture.md) and [capability register](capabilities.md)
 to trace the behavior in the current source. The original audit and earlier
@@ -33,7 +33,7 @@ copy of its data. Never point another build at a personal campaign.
 
 ## Match the check to the decision
 
-| When | Run from v4 | What this verifies |
+| When | Command | What this verifies |
 | --- | --- | --- |
 | Adding or changing an implementation | `make duplication` | Check ownership, repeated logic, overlapping records and copied code against the whole active source. |
 | Before committing | `make verify-commit` | Add route comparisons and the regression tests named in the review file. The local hook uses staged files. |
@@ -50,9 +50,9 @@ governance scripts and selected research scripts in [the Makefile](../Makefile).
 The second covers the active runtime, including mixed modules in full. See
 [ownership](ownership.md) for how the file list is built.
 
-The V4 workflow runs `make check-agents P=python` before installing project
-dependencies. Its full `make ci` runs on relevant pushes, pull requests and
-manual dispatch. The repository root runs the older engines’ checks separately.
+The [GitHub workflow](../.github/workflows/ci.yml) runs
+`make check-agents P=python` before installing project dependencies.
+It runs `make ci` on pushes, pull requests and manual dispatch.
 Pull requests and manual dispatch also run the reference checks. The full Python
 suite still covers retained modules. Retire their checks with their implementations
 once the shared runtime covers the valuable behavior and regressions.
@@ -77,7 +77,7 @@ unconditional. The compliance run also ignores expected failure markers.
 
 Resolve a dependency at its owner. Recheck siblings, legitimate refusals, elapsed time,
 balances and replay. Keep the [inventory](ownership.md) current. Finish with
-both commands green before accepting this part of Phase 3.
+both commands green to preserve Phase 3’s guarantees.
 
 The scanner checks static imports at each dependency edge, including local
 imports. It follows imported aliases and re-exports for protected operations.
@@ -168,8 +168,8 @@ Resolve unnumbered findings before phase acceptance too.
 `make check-agents` checks the required guides, phase order, declared evidence,
 acceptance revision format and ownership boundaries. It checks local file links
 in top-level Markdown and throughout `docs/`, including evidence links. Follow
-the [archive index](acceptance/consolidation.md) for retired reports. Files in
-`plans/` are historical inputs and never supply current acceptance evidence.
+the [archive index](acceptance/consolidation.md) for retired reports. The original
+plans stay in the predecessor repository and cannot supply current evidence.
 
 In Phases 4–19 the checker also reconciles design IDs with tasks and claims,
 rejects reduced evidence requirements and blocks closing a row with unchecked

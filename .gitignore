@@ -9,3 +9,25 @@ web/node_modules/
 web/dist/
 *.sqlite*
 .env*
+
+# Local histories, model files, credentials and development workspaces
+/.living-world/
+/campaigns/
+/lab/
+/artifacts/
+/tmp/
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+*.log
+*.gguf
+*.safetensors
+*.pem
+*.key
+*.env
+.codex/
+.claude/
+.DS_Store
+web/playwright-report/
+web/test-results/
