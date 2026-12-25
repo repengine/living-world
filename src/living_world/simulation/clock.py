@@ -680,6 +680,7 @@ def _day(w: World, ask: Ask) -> None:
     politics.daily(w, ask, submit=begin)
     for n in w.living():
         p = w.people[n]
+        reconsideration.due(w, n)
         ambitions.assess(w, n, ask)
         if (
             n != w.player

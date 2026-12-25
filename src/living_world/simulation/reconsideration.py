@@ -109,6 +109,16 @@ def _contacts(w: World, ask: Ask, *, submit: Submit) -> None:
                 remind(w, n, source)
 
 
+def due(w: World, n: str) -> None:
+    """Reopen a delayed step once. Occupation delays the review, not its evidence."""
+    if n == w.player:
+        return
+    causes = [source for a in w.people[n].development.aims.values() if (source := a.due(w.day))]
+    if causes:
+        remind(w, n, *causes, aims=True)
+        remind(w, n, *causes)
+
+
 def ready(w: World, ask: Ask, *, submit: Submit) -> None:
     """Include observations made between clock advances, such as a newly posted opening."""
     for n in sorted(w.reconsider, key=lambda k: w.people[k].claim_order):

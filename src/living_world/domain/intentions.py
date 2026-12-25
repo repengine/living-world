@@ -65,6 +65,18 @@ class Ambition(Record):
         return self.performance[-1].event if self.performance else 0
 
     @property
+    def last_attempt(self) -> int:
+        return self.attempt_sources[-1] if self.attempt_sources else 0
+
+    def due(self, day: int) -> int:
+        """An earlier attempt or interruption gives the reason to take another look."""
+        if self.next_step != day or self.end:
+            return 0
+        if self.stage == "suspended":
+            return self.review_event
+        return self.last_attempt
+
+    @property
     def attempts(self) -> int:
         return len(self.attempt_sources)
 

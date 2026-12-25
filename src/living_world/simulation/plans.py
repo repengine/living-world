@@ -416,7 +416,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
                 for label, offer in opportunities.items()
                 if offer.by or offer.action.units != 1
             ),
-            tuple((a.interest, a.stage, min(3, a.attempts), bool(a.obstacle)) for a in d.aims.values()),
+            tuple((a.interest, a.stage, a.last_attempt, bool(a.obstacle)) for a in d.aims.values()),
         )
     )
     if (
