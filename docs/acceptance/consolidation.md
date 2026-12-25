@@ -3796,3 +3796,40 @@ through reload and replay until she was free. The focused case and
 65 related checks passed. This tests a scheduled opportunity. Other
 changes can still escape timely notice. Check the seasonal result
 again on the amended rules before accepting it.
+
+### Checking duplicated rules before commit · a6b325a
+
+On V4 consolidation, world 209, the [scanner tests](../../tests/test_duplication.py)
+exercise copies across files, consistent renames, compact Python rules and
+independent ways to debit stock or alter balances. A disposable Git repository
+rejected a staged copy of the browser code even after an unstaged correction.
+Reversing the staging order let the corrected snapshot pass. The local hook
+also passed 33 route and review cases on the implementation commit.
+
+The [review file](../duplication.toml) distinguishes five overlapping record
+pairs and five exact or renamed fragments. The shared quantity update and
+calendar and household list rendering were consolidated. Static similarity
+cannot determine whether two independently written rules mean the same
+thing. Inspect callers, permissions, timing and actual effects.
+
+The clean tree passed 158 governance, ownership and duplication cases.
+The consolidation checkout including separate pending changes passed 162
+and strict compliance passed 38. Ruff, mypy and TypeScript passed. The
+desktop and mobile calendar checks passed. The first library attempt
+timed out advancing history. An unchanged retry of the browser suite
+restored both branches after restart and replayed the visitor and resident
+through revisions 161 and 151 with no model calls.
+
+The offline consolidation worktree run of `make ci` used 14 temporary
+pytest-xdist workers. It began before the final hook tests and guide edits.
+1,901 tests passed and five failed. Overall coverage was 95.81%. The separate
+runtime report on that run measured 95.68%. The full suite remains red.
+
+Reran the five failing cases on an isolated archive of parent 40d55b5.
+All five failed at the same assertions with seed 42. The two
+[lesson cases](../../tests/test_attribution.py) found no teaching task for
+Iona. The [second drought](../../tests/test_communities_survival.py) left
+ten fish. The [blockade comparison](../../tests/test_communities_economy.py)
+found no parts shipment in transit at the cutoff. The [seasonal cohort](../../tests/test_development.py)
+had no abandoned mastery aim. These results predate this change. Keep
+the assertions and the outstanding investigations open.
