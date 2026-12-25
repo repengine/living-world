@@ -54,11 +54,23 @@ def test_a_setback_reaches_a_new_choice_when_due_or_on_becoming_free(tmp_path: P
     # A control with the same lived attempt and motivation, but little spare cash.
     low = World.model_validate_json(start)
     accounts.transfer(low, "Luz", "outside", "coins", low.people["Luz"].coins - 7)
+    ready = World.model_validate_json(start)
+    # A five-minute conversation starts when Luz wakes. Her own review
+    # is due at midnight and must remain pending until the exchange ends.
+    for branch in (ready, low):
+        clock.advance(branch, at)
+        talk = branch.tasks["Luz"]
+        assert talk.verb == "gossip" and talk.started == at and talk.due == at + 300
+        clock.advance(branch, talk.due - 1)
+        waiting = branch.reconsider["Luz"]
+        assert waiting.aims == waiting.activities == [failed["Luz"]]
+        assert not any(e.actor == "Luz" and e.kind == "decision" for e in branch.events)
+    available = ready.tasks["Luz"].due
     clock.advance(low, at + 6 * H)
     [decision] = [
         e for e in low.events if e.actor == "Luz" and e.kind == "decision" and failed["Luz"] in e.causes
     ]
-    assert decision.at == at and decision.choice == "keep my present routine"
+    assert decision.at == available and decision.choice == "keep my present routine"
     assert not any(e.actor == "Luz" and e.kind in {"purchase", "trial"} for e in low.events)
     low.check()
 
@@ -78,8 +90,7 @@ def test_a_setback_reaches_a_new_choice_when_due_or_on_becoming_free(tmp_path: P
     check_follow_up(after, "Luz", failed["Luz"], free, "grain")
     assert db.replay("rest") == rev
 
-    ready = World.model_validate_json(start)
     clock.advance(ready, 10 * DAY + 6 * H)
-    check_follow_up(ready, "Luz", failed["Luz"], at, "grain")
+    check_follow_up(ready, "Luz", failed["Luz"], available, "grain")
     check_follow_up(ready, "Bran", failed["Bran"], 10 * DAY, "wood")
     ready.check()

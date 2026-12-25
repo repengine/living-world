@@ -9,7 +9,7 @@ from living_world.application.journal import Ledger
 from living_world.domain.state import DAY, Command, H, World
 from living_world.research.evidence import Trace, facts
 from living_world.settings.coast import opening
-from living_world.simulation import activities, clock, instruction
+from living_world.simulation import activities, attendance, clock, instruction
 
 
 def openings() -> World:
@@ -134,7 +134,16 @@ def test_a_later_lesson_is_not_another_hour_for_the_same_request(interrupt: bool
         due = max(w.tasks[k].due for k in busy)
         assert w.at < due < DAY + 6 * H
         clock.advance(w, due)
-    # This supplies a second opportunity. Both people choose again.
+    # The next appointment still leaves too little time for an hour.
+    available = attendance.free_until(w, "Iona", w.at + H)
+    assert w.at < available < w.at + H
+    instruction.consider(w, "Kit", submit=clock.begin)
+    assert w.events[-1].kind == "instruction unavailable" and not pair.intersection(w.tasks)
+    # Neither the request nor the first lesson reserved the morning.
+    clock.advance(w, DAY + 6 * H)
+    assert all(w.tasks[n].verb == "work" for n in pair)
+    clock.advance(w, max(w.tasks[n].due for n in pair))
+    assert attendance.free_until(w, "Iona", w.at + H) == w.at + H
     instruction.consider(w, "Kit", submit=clock.begin)
     assert w.tasks["Iona"].verb == "teach"
     end = w.tasks["Iona"].due
@@ -146,9 +155,11 @@ def test_a_later_lesson_is_not_another_hour_for_the_same_request(interrupt: bool
     trace = Trace()
     for e in w.events:
         trace.record(e, "study decision")
-    first, second = [
+    first, unavailable, second = [
         facts(c, trace.effects[c.number]) for c in trace.choices.values() if c.actor == "Kit"
     ]
+    assert unavailable["performance"] == "unavailable"
+    assert not unavailable["participated"] and not unavailable["learned"]
     [earlier] = receipts(first, "participated")
     [later] = receipts(second, "participated")
     assert earlier["trigger"] != later["trigger"]
