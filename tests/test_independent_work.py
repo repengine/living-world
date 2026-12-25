@@ -8,7 +8,7 @@ from living_world.application.journal import Ledger
 from living_world.domain import DAY
 from living_world.domain.state import Command, H, World
 from living_world.settings.coast import opening
-from living_world.simulation import ambitions, directions, production, surveys
+from living_world.simulation import ambitions, clock, directions, production, surveys
 from living_world.simulation.decisions import disabled
 
 
@@ -59,7 +59,22 @@ def test_an_unseen_shortage_cannot_decide_the_workers_aim(
         outcome = next_day.current_event(next_day.people[n].routine.source)
         assert outcome and outcome.comparison and outcome.at >= start.at + DAY
         rated = outcome.comparison.options[option]
-        assert report.source in rated.basis and report.source in outcome.causes
+        # A worker still at the source can inspect again on departure.
+        # The next arrival may already have superseded that report by the cutoff.
+        reports = [
+            e
+            for e in next_day.events
+            if e.actor == n and e.kind == "source observed" and raw in e.changes
+        ]
+        source = report.source
+        for sight in reports:
+            if sight.number < outcome.number:
+                assert sight.site == site and sight.number > source
+                assert source not in rated.basis
+                source = sight.number
+            else:
+                assert sight.number not in rated.basis and sight.number not in outcome.causes
+        assert source in rated.basis and source in outcome.causes
         if line == "available":
             assert report.available and not rated.excluded and outcome.choice == option
             [source] = proof
@@ -81,3 +96,36 @@ def test_an_unseen_shortage_cannot_decide_the_workers_aim(
         assert report.source in proposal.basis
         assert bool(proposal.excluded) == depleted
         assert bool(d.active("independence")) != depleted
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_a_replenished_source_only_informs_the_next_choice_if_seen_before_leaving(before: bool) -> None:
+    n = "Sol"
+    w = at_inn(n, "herd", empty=True)
+    morning = w.at + DAY
+    departure = morning + H
+    clock.advance(w, departure + (-60 if before else 60))
+    p = w.people[n]
+    herd = w.economy.land[p.town].resources["herd"]
+    assert p.site == herd.location and not herd.stock
+    assert (n in w.tasks) == (not before)
+    herd.recovered += herd.limit
+    herd.stock = herd.limit
+    clock.advance(w, morning + 7 * H)
+    report = surveys.report(w, n, "herd")
+    assert report and report.available == (herd.limit if before else 0)
+    observation = w.current_event(report.source)
+    assert observation and observation.at == departure
+    choice = w.current_event(p.routine.source)
+    assert choice and choice.comparison
+    option = choice.comparison.options["own graze"]
+    assert report.source in option.basis and report.source in choice.causes
+    assert (choice.choice == "own graze") == before and bool(option.excluded) != before
+    clock.advance(w, morning + 14 * H)
+    [work] = [e for e in w.events if e.actor == n and e.kind == "work" and e.at > morning]
+    proof = p.development.aims["independence"].receipts
+    if before:
+        assert work.beneficiary == n and proof == [work.number] and work.changes["food"] > 0
+    else:
+        assert work.skill != "graze" and not proof
+    w.check()
