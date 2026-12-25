@@ -1,6 +1,7 @@
 """Consequences and receipts for an accepted attempt and for its wider purpose."""
 
 from ..domain import agreements
+from ..domain.presence import free_listener
 from ..domain.state import Journey, JourneyEnd, JourneyResult, Resolution, Task, World
 from . import access, housing
 from .timing import DECLARATIONS
@@ -61,6 +62,10 @@ def finish_journey(
         focus.status = "acted" if status == "completed" else "blocked"
         focus.obstacle = reason
         focus.next_review = w.day + 1
+        if status == "blocked" and j.stops and j.stops[0].destination.startswith("person:"):
+            contact = j.stops[0].destination.removeprefix("person:")
+            if contact not in w.people[n].losses and not free_listener(w, n, contact):
+                focus.awaiting[focus.chosen] = contact
     j.result = JourneyResult(
         journey=j.source, decision=j.decision, elapsed=w.at - j.started, status=status, last=last
     )

@@ -12,6 +12,7 @@ from . import (
     errands,
     geography,
     housing,
+    notices,
     parties,
     passage,
     surveys,
@@ -24,6 +25,15 @@ from .outcomes import conclude, finish_journey
 from .proposals import Arrival, Submit
 
 
+def destination_key(w: World, t: Task) -> str:
+    """A search can begin on a personal lead without predicting access on arrival."""
+    if key := geography.venue(w, t):
+        return key
+    if t.verb == "inspect":
+        return notices.lead(w, t.actor, t.item)
+    return ""
+
+
 def destination(w: World, t: Task) -> Stop:
     """Estimate the visit before seeing local terms. No distant reservations."""
     if t.verb in {"shelter", "relocate", "send", "return"}:
@@ -33,7 +43,7 @@ def destination(w: World, t: Task) -> Stop:
         if move.kind != "request":
             raise Invalid("Complete preparations with the traveling party before setting out.")
         t = t.model_copy(update={"move": move})
-    key = geography.venue(w, t)
+    key = destination_key(w, t)
     if not key:
         raise Invalid("There is no known destination for that activity.")
     intent = t.model_copy(deep=True, update={"travel_to": False, "due": 0, "cause": 0})
@@ -98,7 +108,7 @@ def approach(w: World, t: Task, ask: Ask, *, submit: Submit) -> bool:
     n = t.actor
     step = destination(w, t)
     if step.destination.startswith("person:"):
-        directions.learn(w, n, encounter=t.target)
+        directions.learn(w, n, encounter=step.destination.removeprefix("person:"))
         # Public directories cannot locate a particular person.
         directions.known(w, n, step.destination)
     if geography.address(w, w.people[n].town, step.destination) == w.people[n].site:
@@ -137,7 +147,10 @@ def _select(w: World, n: str, source: int, ask: Ask, *, review: bool = False, su
                 route = directions.route(
                     w, n, stop.destination, avoid=tuple(j.unwilling), companions=companions
                 )
-            except directions.Unknown:
+            except directions.Unknown as exc:
+                if stop.destination.startswith("person:"):
+                    person = stop.destination.removeprefix("person:")
+                    raise Invalid(f"I cannot find {person} here.") from exc
                 if (
                     not j.onward
                     and j.party

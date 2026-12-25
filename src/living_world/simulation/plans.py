@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..domain.deliberation import Alternative, Comparison, reasons_for_review
 from ..domain.knowledge import recall
-from ..domain.presence import at_service, can_address, capable_adult, free_listener, together
+from ..domain.presence import at_service, can_address, capable_adult, free_listener
 from ..domain.recollection import situation
 from ..domain.state import DAY, Invalid, Person, Pursuit, Task, World
 from . import (
@@ -135,7 +135,7 @@ def alternatives(
                 f"I have experience in {grant.skill}. I could seek responsibility for the {grant.name}.",
             )
     if needs["security"] and p.known_debts and p.coins > 5:
-        res["repay a creditor"] = p.traits.get("honesty", 50) + p.coins // 3
+        visits["repay a creditor"] = _payment(w, n)
     if p.arrears >= 15 and mandates.member(w, n, "guard"):
         res["seek civilian work"] = (
             p.arrears + p.traits.get("independence", 50) - p.traits.get("loyalty", 50) // 2
@@ -257,6 +257,22 @@ def creditor(p: Person) -> str:
     return debt.subject if debt and debt.subject in known else max(known, key=known.__getitem__)
 
 
+def _payment(w: World, n: str) -> Opportunity:
+    p = w.people[n]
+    k = creditor(p)
+    value = (
+        p.traits.get("honesty", 50) + p.coins // 3 + 14 * int(bool(p.development.active("solvency")))
+    )
+    amount = min(p.known_debts[k], p.coins - 5)
+    return approaches.action(
+        w,
+        [Task(actor=n, verb="repay", target=k, units=amount)],
+        value,
+        f"I owe {k} {p.known_debts[k]} coins.",
+        [p.debt_receipt(k)],
+    )
+
+
 def _donation(n: str) -> Task:
     return Task(actor=n, verb="donate", units=3)
 
@@ -292,11 +308,10 @@ def implement(w: World, n: str, choice: str, *, submit: Submit) -> str:
         skill = choice.split()[-1]
         submit(w, Task(actor=n, verb="experiment", item=skill, decision=source))
     elif choice == "repay a creditor":
-        k = creditor(p)
-        amount = min(p.known_debts[k], p.coins - 5)
-        if not w.people[k].alive or not together(w, n, k) or amount < 1:
-            return "The creditor is out of reach."
-        schedule("repay", target=k, units=amount)
+        try:
+            approaches.pursue(w, choice, _payment(w, n), source, submit=submit)
+        except Invalid as exc:
+            return str(exc)
     elif choice == "arrange an inheritance":
         heirs = [k for k in p.known_children if k not in p.losses and can_address(w, n, k)]
         if not heirs:
@@ -368,17 +383,6 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     d = p.development
     if (a := d.active("mastery")) and (trial := "try improving " + a.subject) in options:
         options[trial] += 12 + d.inclination("skill in " + a.subject, w.day)
-    if "repay a creditor" in options:
-        k = creditor(p)
-        if d.active("solvency"):
-            options["repay a creditor"] += 14
-        loan = p.debt_receipt(k)
-        observed["repay a creditor"] = Alternative(
-            reason=f"I owe {k} {p.known_debts[k]} coins.",
-            contact=k,
-            basis=[loan] if loan else [],
-            score=options["repay a creditor"],
-        )
     ranked = sorted(options, key=options.__getitem__, reverse=True)
     f.next_review = w.day + (2 if p.thirst or p.hunger else 7 if f.obstacle else 60)
     signature = str(
@@ -529,20 +533,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
     w.cause = src
     try:
         if selected := opportunities.get(choice):
-            if selected.stops:
-                journeys.embark(
-                    w,
-                    n,
-                    choice,
-                    list(selected.stops),
-                    decision=src,
-                    due=selected.by,
-                    ask=ask,
-                    submit=submit,
-                )
-            else:
-                selected.action.decision = src
-                submit(w, selected.action, ask=ask)
+            approaches.pursue(w, choice, selected, src, submit=submit, ask=ask)
             if selected.grounds:
                 p.considered[choice] = selected.grounds
             f.obstacle = ""
@@ -559,7 +550,7 @@ def review(w: World, n: str, ask: Ask, *, submit: Submit) -> None:
         label: a.contact
         for label, a in observed.items()
         if a.contact
-        and (a.excluded == "unavailable" or choice == label and f.obstacle)
+        and (a.excluded in {"unavailable", "unreachable"} or choice == label and f.obstacle)
         and a.contact not in p.losses
         and not free_listener(w, n, a.contact)
     }

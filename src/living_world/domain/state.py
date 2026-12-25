@@ -216,7 +216,11 @@ class Pursuit(Record):
                     or not event.comparison
                     or not (option := event.comparison.options.get(label))
                     or option.contact != other
-                    or not (option.excluded == "unavailable" or event.choice == label and self.obstacle)
+                    or not (
+                        option.excluded in {"unavailable", "unreachable"}
+                        or event.choice == label
+                        and self.obstacle
+                    )
                 )
             ):
                 raise Invalid("Waiting for someone requires an earlier personal obstacle.")
@@ -891,7 +895,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 202
+    version: int = 203
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}

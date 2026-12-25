@@ -48,3 +48,16 @@ def accessible(w: World, n: str, key: str) -> bool:
 def archives(w: World, n: str) -> list[str]:
     """The office index is visible where the papers can actually be consulted."""
     return [key for key in w.civic.archives if key in w.civic.records and accessible(w, n, key)]
+
+
+def lead(w: World, n: str, key: str) -> str:
+    """Where to ask about a portable paper. Custody itself may have changed."""
+    if key not in w.civic.records:
+        return ""
+    p = w.people[n]
+    if accessible(w, n, key):
+        return "site:" + p.site
+    survey = w.civic.surveys.get(key)
+    if survey and (n == survey.prior or key in p.readings):
+        return "person:" + survey.recorded
+    return ""
