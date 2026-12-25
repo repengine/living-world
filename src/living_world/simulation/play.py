@@ -54,6 +54,7 @@ from . import (
     recovery,
     relationships,
     residence,
+    shift_requests,
     social,
     staffing,
     statements,
@@ -502,7 +503,8 @@ def notebook(w: World) -> dict[str, list[str]]:
         ],
         "Records": list(p.readings.values()),
         "Personal aims": [p.goal],
-        "Staffing": [post.terms for post in staffing.notices(w, n)]
+        "Staffing": shift_requests.entries(w, n)
+        + [post.terms for post in staffing.notices(w, n)]
         + [
             dated(p, w.at, m) + " · " + m.text
             for m in p.memories
@@ -559,6 +561,7 @@ def suggestions(w: World) -> list[str]:
     out = lodging.options(w, n)
     if n in w.suspended:
         out.extend(["resume", "cancel"])
+    out.extend(shift_requests.actions(w, n))
     if (filed := w.civic.applications.get(n)) and hiring_desk.here(w, n, filed):
         out.append("withdrawal")
     for form in w.civic.applications.values():
@@ -905,6 +908,8 @@ def parse(w: World, text: str, listener: str, ask: Ask, *, interpret: bool = Tru
     text = text.strip().strip(".")
     low = re.sub(r"^i (?:try to |want to )?", "", text.casefold())
     low = low.replace("’s ", " ").replace("'s ", " ")
+    if proposal := shift_requests.parse(w, n, low):
+        return proposal
     if statement := statements.parse(w, low, listener):
         return statement
     if stay := stays.parse(w, n, low):

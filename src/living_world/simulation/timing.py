@@ -16,6 +16,10 @@ HOURS = {1, 3, 4, 14, 16, 18, *DRINKS, *MEALS}
 # Time for the operation, independent of the caller. Batches, routes and
 # projects quote their own durations below. Unrecognized operations fail closed.
 MINUTES = {
+    "propose paid": 5,
+    "approve shift": 2,
+    "decline shift": 2,
+    "withdraw shift": 2,
     "apply": 5,
     "appoint": 2,
     "reject": 2,

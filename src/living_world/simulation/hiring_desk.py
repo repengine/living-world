@@ -1,10 +1,12 @@
 """Where business with an employer can be conducted, and who has seen the paper."""
 
+from ..domain.employment import ShiftProposal
 from ..domain.presence import at_service, can_address
 from ..domain.state import Application, Invalid, Post, Task, World
 from .mandates import signer
 
-PAPERS = {"apply", "appoint", "reject"}
+SHIFTS = {"propose paid", "approve shift", "decline shift", "withdraw shift"}
+PAPERS = {"apply", "appoint", "reject"} | SHIFTS
 DECLARATIONS = {"withdrawal", "quit"}
 BUSINESS = PAPERS | DECLARATIONS
 
@@ -19,6 +21,8 @@ def name(w: World, town: str, label: str) -> Post:
 def venue(w: World, t: Task) -> str:
     n = t.actor
     town = w.people[n].town
+    if t.verb in SHIFTS:
+        return "market"
     if t.verb in {"withdrawal", "appoint", "reject"}:
         form = w.civic.applications.get(n if t.verb == "withdrawal" else t.target)
         if not form or not form.known(n) or form.town != town:
@@ -35,9 +39,25 @@ def here(w: World, n: str, paper: Application) -> bool:
 def authorized(w: World, a: Application) -> bool:
     n = a.recipient
     return (
-        here(w, n, a) and n not in w.civic.imprisoned and signer(w, a.town, a.office == "council") == n
+        here(w, n, a)
+        and n not in w.civic.imprisoned
+        and signer(
+            w, a.town, a.payer == a.town if isinstance(a, ShiftProposal) else a.office == "council"
+        )
+        == n
     )
 
 
 def answerable(w: World, n: str, a: Application) -> bool:
     return n == a.recipient and bool(a.received) and authorized(w, a) and can_address(w, n, a.applicant)
+
+
+def update(w: World, n: str, source: int, why: str) -> None:
+    p = w.people[n]
+    if p.focus:
+        p.focus.next_review = w.day + 1
+        p.focus.obstacle = why
+    if why:
+        from ..domain.ties import remember
+
+        remember(w, n, source, "employment response", why)

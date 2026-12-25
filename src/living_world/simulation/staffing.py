@@ -9,7 +9,7 @@ from ..domain.accounts import cash
 from ..domain.deliberation import Prospect
 from ..domain.presence import at_service, can_address, capable_adult
 from ..domain.state import DAY, Application, H, Post, Task, World
-from . import hiring_desk
+from . import hiring_desk, shift_requests
 from .decisions import Ask, weigh
 from .hiring_desk import PAPERS as PAPERS
 from .hiring_desk import name as name
@@ -116,6 +116,9 @@ def application(w: World, t: Task) -> Application:
 
 def check(w: World, t: Task, *, starting: bool = False) -> None:
     """A stale signature, changed terms or changed office requires a fresh application."""
+    if t.verb in hiring_desk.SHIFTS:
+        shift_requests.check(w, t, starting=starting)
+        return
     n = t.actor
     town = w.people[n].town
     if t.verb == "apply":
@@ -177,18 +180,10 @@ def consider(w: World, a: Application, ask: Ask, *, submit: Submit) -> None:
     submit(w, Task(actor=n, verb=decision, target=k, decision=src, agreement=a.event))
 
 
-def update(w: World, n: str, source: int, why: str) -> None:
-    p = w.people[n]
-    if p.focus:
-        p.focus.next_review = w.day + 1
-        p.focus.obstacle = why
-    if why:
-        from ..domain.ties import remember
-
-        remember(w, n, source, "employment response", why)
-
-
 def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
+    if t.verb in hiring_desk.SHIFTS:
+        shift_requests.deliver(w, t)
+        return
     n = t.actor
     p = w.people[n]
     if t.verb == "withdrawal":
@@ -266,7 +261,7 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
         r.members[k] = result
         w.people[k].preferred_trade = r.skill
         w.people[k].preference_source = result
-        update(w, k, result, "")
+        hiring_desk.update(w, k, result, "")
     else:
         reason = f"{n} declined {k}'s application for {r.name}."
         result = w.emit(
@@ -277,17 +272,18 @@ def deliver(w: World, t: Task, ask: Ask, *, submit: Submit) -> None:
             causes=[a.event, a.received, t.decision],
             urgent=k == w.player,
         )
-        update(w, k, result, reason)
+        hiring_desk.update(w, k, result, reason)
     del w.civic.applications[k]
 
 
 def reviews(w: World, ask: Ask, *, submit: Submit) -> None:
+    shift_requests.reviews(w, ask, submit=submit)
     for n, a in list(w.civic.applications.items()):
         if a.expiry <= w.at:
             del w.civic.applications[n]
             reason = f"{n}'s application for {a.role} lapsed without an appointment."
             src = w.emit(n, "application lapsed", reason, causes=[a.event])
-            update(w, n, src, reason)
+            hiring_desk.update(w, n, src, reason)
             continue
         new = not a.received and hiring_desk.authorized(w, a)
         if new:
@@ -309,6 +305,7 @@ def release(w: World, n: str) -> None:
     for r in w.civic.posts:
         r.members.pop(n, None)
     w.civic.applications.pop(n, None)
+    shift_requests.release(w, n)
 
 
 def establish(w: World, n: str, skill: str, source: int) -> None:

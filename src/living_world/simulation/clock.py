@@ -442,7 +442,14 @@ def begin(w: World, t: Task | Arrival, *, ask: Ask = disabled, then: tuple[Task,
             "  ", " "
         ).replace(" .", "."),
         until=t.due,
-        causes=[t.cause, t.decision, t.agreement, t.citation, t.collected],
+        causes=[
+            t.cause,
+            t.decision,
+            t.agreement,
+            t.citation,
+            t.collected,
+            t.batch.approval if t.batch else 0,
+        ],
         engagement=t.engagement(),
         audience=[n, *t.participants],
     )
@@ -730,6 +737,7 @@ def deadlines(w: World) -> list[int]:
         *(lot.due for lot in w.economy.freight if lot.due > w.at),
         *(s.until for s in w.society.stays.values()),
         *(min(a.expiry, a.reconsider) for a in c.applications.values()),
+        *(a.expiry if a.approved else min(a.expiry, a.reconsider) for a in c.shifts.values()),
         *(o.due for o in c.hearings),
         *(politics.closing(o) for o in c.hearings if w.at < politics.closing(o)),
         *(a.due for a in w.appeals.values()),
@@ -823,8 +831,9 @@ def advance(w: World, until: int, ask: Ask = disabled) -> None:
         for task in sorted(w.tasks.values(), key=lambda a: a.cause):
             if task.roles and task.next_attendance() == at and w.tasks.get(task.actor) is task:
                 attendance.convene(w, task)
-        if c.applications:
+        if c.applications or c.shifts:
             staffing.reviews(w, ask, submit=begin)
+            livelihoods.reconsider(w, ask, submit=begin)
         if at != midnight:
             residence.returns(w)
         if at in debt_times:

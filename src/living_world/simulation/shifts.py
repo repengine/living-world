@@ -5,11 +5,31 @@ from ..domain.accounts import increase
 from ..domain.presence import at_service
 from ..domain.resources import Batch
 from ..domain.state import Task, World
-from . import cargo, mandates, production
+from . import cargo, demand, geography, mandates, production
 from .mandates import authority, holds
 
 
+def workplace(w: World, b: Batch) -> str:
+    return (
+        ", ".join(sorted({geography.address(w, b.town, k) for k in geography.facilities(w, b)}))
+        or w.services[b.town]["market"]
+    )
+
+
+def vacancy(w: World, b: Batch) -> str:
+    if not demand.agreed(w, b.worker, b.skill) and not demand.requested(w, b.town, b.skill):
+        return f"No shift in {b.skill} is requested. Try ‘propose paid {b.skill}’ at the hiring desk."
+    if not terms(w, b):
+        return "No authorized paid shift is available."
+    return ""
+
+
 def offer(w: World, b: Batch) -> bool:
+    """The worker can claim only a current posting or a personal agreement."""
+    return not vacancy(w, b)
+
+
+def terms(w: World, b: Batch) -> bool:
     """A quote carries the actual payer and signer until this shift ends."""
     paused = w.suspended.get(b.worker)
     if (
@@ -20,6 +40,19 @@ def offer(w: World, b: Batch) -> bool:
         or b.account != b.town + " market"
     ):
         return False
+    if a := demand.agreed(w, b.worker, b.skill):
+        if not a.matches(w, b) or workplace(w, b) != a.workplace:
+            return False
+        b.approval = a.approved
+        b.payer, b.wage, b.employer, b.authority = a.payer, a.pay, a.recipient, a.authority
+        b.privilege, b.premium, b.period, b.entitlement = (
+            a.privilege,
+            a.premium,
+            a.period,
+            a.entitlement,
+        )
+        return True
+    b.approval = 0
     payer, wage = mandates.wage(w, b.worker, b.skill)
     b.privilege, b.premium, b.period, b.entitlement = "", 0, -1, 0
     for key, grant in w.civic.concessions.items():
@@ -44,8 +77,13 @@ def accept(w: World, b: Batch) -> None:
     # Requote before accepting a caller's proposed terms. A prepared batch
     # cannot increase the wage, invent an employer or borrow another title.
     quoted = b.model_copy()
-    if not offer(w, quoted) or quoted != b:
+    # Demand was checked by quote_shift immediately before this task's own
+    # reservation. Repricing here must not subtract its inputs a second time.
+    if not terms(w, quoted) or quoted != b:
         raise Invalid("The offered shift or compensation changed.")
+    if b.approval:
+        del w.civic.shifts[b.worker]
+        return
     h = w.economy.hiring.get(b.payer)
     if (
         not h
@@ -92,6 +130,8 @@ def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
         raise Invalid("This work needs an agreement with the beneficiary.")
     if n in w.economy.loads and account == shop:
         carried = cargo.unpack(w, t)
+        if carried.payer and not offer(w, carried.model_copy()):
+            raise Invalid("The work order has changed.")
         if not carried.payer:
             recheck(w, t.model_copy(update={"batch": carried}))
         return carried
@@ -111,8 +151,8 @@ def quote_shift(w: World, t: Task, *, planning: bool = False) -> Batch | None:
             t.agreement = grant.signed
         else:
             bare = b.model_copy()
-            if not offer(w, b):
-                t.obstacle = "No authorized paid shift is available."
+            if obstacle := vacancy(w, b):
+                t.obstacle = obstacle
                 return None
             if proposed and not proposed.payer and proposed == bare:
                 proposed = None

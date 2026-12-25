@@ -55,6 +55,9 @@ def identify(w: World, t: Task, *, delayed: bool = False) -> None:
         if verb != "delay" and not can_address(w, n, k):
             raise Invalid("The requested meeting is unavailable.")
         source = appeal.source if appeal and n in appeal.witnesses else None
+    elif verb in {"approve shift", "decline shift", "withdraw shift"}:
+        paper = w.civic.shifts.get(n if verb == "withdraw shift" else k)
+        source = paper.event if paper and paper.known(n) else None
     elif verb in {"appoint", "reject", "withdrawal"}:
         filing = w.civic.applications.get(n if verb == "withdrawal" else k)
         source = filing.event if filing and filing.known(n) else None

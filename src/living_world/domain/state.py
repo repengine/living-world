@@ -25,6 +25,7 @@ from .deliberation import Comparison, PendingReview
 from .development import Development
 from .employment import Application as Application
 from .employment import Post as Post
+from .employment import ShiftProposal
 from .expectations import Expectation
 from .experience import Note
 from .impressions import Influence
@@ -381,6 +382,7 @@ class Civic(Record):
     concessions: dict[str, Concession] = {}
     posts: list[Post] = []
     applications: dict[str, Application] = {}
+    shifts: dict[str, ShiftProposal] = {}
     leaders: dict[str, str] = {}
     mandate: dict[str, int] = {}
     rate: dict[str, int] = {}
@@ -910,7 +912,7 @@ class CarePlan(Record):
 
 
 class World(Record):
-    version: int = 210
+    version: int = 211
     workshop: Workshop = Workshop()
     suggestion: str = ""
     services: dict[str, dict[str, str]] = {}
@@ -1174,6 +1176,8 @@ class World(Record):
         return self.serial
 
     def check(self) -> None:
+        for worker, proposal in self.civic.shifts.items():
+            proposal.check(self, worker)
         for applicant, paper in self.civic.applications.items():
             paper.check(self, applicant)
         for person, pending in self.reconsider.items():

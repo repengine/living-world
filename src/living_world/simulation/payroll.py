@@ -247,7 +247,7 @@ def wage(
         if service
         else f"{payer} paid {n} {paid} of {b.wage} for {b.skill}.",
         changes={"earned": b.wage, "coins": paid, **({"hours": -hours} if service else {})},
-        causes=[b.authority, performance, entitlement],
+        causes=[b.authority, b.approval, performance, entitlement],
         settlements=[bill],
         audience=_parties(w, n, b.employer) if service else [n],
         counterparty=b.employer if service else "",

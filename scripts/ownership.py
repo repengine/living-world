@@ -348,7 +348,7 @@ WRITERS = {
     "stock": (
         STORES + " simulation.projects.settle simulation.social._response"
         " simulation.production.renew simulation.sources.withdraw"
-        " simulation.livelihoods.Outlook.accept simulation.livelihoods.forecast"
+        " simulation.demand.Outlook.accept simulation.demand.forecast"
     ),
 }
 MUTATORS = {

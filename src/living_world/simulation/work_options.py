@@ -68,7 +68,16 @@ class Proposals:
         if option == "rest":
             return
         try:
-            if option == "lease":
+            if option.startswith("propose paid "):
+                possible.action = "propose paid"
+                possible.method = option.removeprefix("propose paid ")
+                trip = itineraries.estimate(
+                    w,
+                    n,
+                    [Stop(destination="market", seconds=timing.MINUTES["propose paid"] * 60)],
+                    due=calendar.due,
+                )
+            elif option == "lease":
                 trip = itineraries.estimate(
                     w, n, [timing.labor("market", timing.LEASE_HOURS)], due=calendar.due
                 )
