@@ -18,7 +18,7 @@ OTHER = "Alderwick market"
 
 
 def autumn(
-    *, interrupted: bool = True, cookware: bool = True, flour: int = 612, closure: int = 12
+    *, interrupted: bool = True, cookware: bool = True, flour: int = 492, closure: int = 12
 ) -> World:
     w = opening(day=272)
     e = w.economy
@@ -133,29 +133,37 @@ def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another
     assert sum(-e.changes["flour"] for e in shifts) == received.changes["flour"] == 36
     assert sum(e.changes["food"] for e in shifts) == 108
     batches = {e.number for e in shifts}
-    assert examine(w) == (4, 2) and examine(delegated) == (3, 3)
-    for end, portions in ((w, 2), (delegated, 3)):
-        purchased = end.economy.exposures["Alys"]
+    assert examine(w) == (7, 2) and examine(delegated) == (6, 2)
+    for end, portions in ((w, 1), (delegated, 2)):
+        purchased = end.economy.exposures["Sela"]
         assert purchased.access and purchased.access.purchased == 3
         assert purchased.hunger > 0 and purchased.health < 100
-        serving(end, "Alys", 3, batches)
-        # Ruan spent the remaining work hours before the stall visit.
-        # Paying for one of Pip's portions frees one more donation for Ruan.
-        ruan = end.economy.exposures["Ruan"]
-        assert ruan.access and ruan.access.funds >= 6 and not ruan.access.able
-        assert not ruan.access.purchased and not ruan.access.public
-        assert ruan.access.donated == ruan.eaten == portions and ruan.missed == 3 - portions
-        assert ruan.food_injury == (2 if end is w else 0)
-        assert ruan.hunger > 0 and ruan.health < 100
-        serving(end, "Ruan", portions, batches)
+        serving(end, "Sela", 3, batches)
+        # Money without the time to shop is not purchasing power.
+        for name in ("Alys", "Ruan"):
+            resident = end.economy.exposures[name]
+            assert resident.access and resident.access.funds >= 6 and not resident.access.able
+            assert not resident.access.purchased and not resident.access.public
+            assert resident.access.donated == resident.eaten == 2 and resident.missed == 1
+            assert resident.food_injury == 2 and resident.hunger > 0 and resident.health < 100
+            serving(end, name, 2, batches)
         pip = end.economy.exposures["Pip"]
         assert pip.access and pip.eaten == 3 and pip.access.purchased == 1
-        assert pip.access.donated == 4 - portions and pip.access.public == int(end is delegated)
+        assert pip.access.donated == 2 and not pip.access.public
+        serving(end, "Pip", 3, batches)
+        # Nell's authorization pays for one of Ewan's portions. It frees
+        # another donation for Una, who could not afford a meal herself.
+        ewan = end.economy.exposures["Ewan"]
+        assert ewan.access and ewan.eaten == 2 and ewan.access.public == int(end is delegated)
+        assert ewan.access.donated == 3 - portions and not ewan.access.purchased
+        serving(end, "Ewan", 2, batches)
         una = end.economy.exposures["Una"]
-        assert una.access and una.access.donated == una.eaten == 2
-        assert una.access.public == 0 and una.missed == 1 and una.food_injury == 2
+        assert una.access and una.access.donated == una.eaten == portions
+        assert (
+            una.access.public == 0 and una.missed == 3 - portions and una.food_injury == 2 * una.missed
+        )
         assert ("relief unavailable" if end is w else "public funds exhausted") in una.limits
-        serving(end, "Una", 2, batches)
+        serving(end, "Una", portions, batches)
         end.check()
     assert not any(e.kind == "public meals" and e.town == T and e.at > received.at for e in w.events)
     terms = find(delegated, "relief terms")
@@ -164,9 +172,9 @@ def test_food_can_be_eaten_after_a_negotiated_delivery_at_the_expense_of_another
     ]
     assert decision.actor == "Nell" and decision.choice == "release meals"
     [issued] = [e for e in delegated.events if e.kind == "public meals" and terms.number in e.causes]
-    assert issued.actor == "Pip" and issued.changes == {"food": 1, "coins": -2}
+    assert issued.actor == "Ewan" and issued.changes == {"food": 1, "coins": -2}
     assert any(decision.number in e.causes and e.number in issued.causes for e in delegated.events)
-    assert issued.number in serving(delegated, "Pip", 3, batches)
+    assert issued.number in serving(delegated, "Ewan", 2, batches)
 
 
 def serving(w: World, n: str, portions: int, batches: set[int]) -> set[int]:
@@ -203,8 +211,16 @@ def test_a_working_harvest_or_an_unusable_kitchen_changes_the_buyers_answer(
     assert not any(e.kind == "delivery" and "flour" in e.text for e in w.events)
     if interrupted:
         fed = {n: x.eaten for n, x in w.economy.exposures.items() if x.town == T and x.eaten}
-        assert fed == {"Bran": 3, "Sela": 3, "Kit": 3}
-        assert examine(w) == (81, 0)
+        assert fed == {"Sol": 3, "Mira": 3, "Cato": 2}
+        assert examine(w) == (82, 0)
+        [grazing] = [
+            e
+            for e in w.events
+            if e.at > 280 * DAY and e.town == T and e.kind == "work" and e.changes.get("food", 0) > 0
+        ]
+        assert grazing.skill == "graze" and grazing.changes["food"] == sum(fed.values())
+        for n, portions in fed.items():
+            serving(w, n, portions, {grazing.number})
     else:
         assert examine(w) == (0, 3)
     w.check()
@@ -285,30 +301,67 @@ def test_purchase_does_not_compel_a_smith_to_ignore_the_food_shortage() -> None:
     assert not any(e.kind == "work" and e.changes.get("parts") for e in choices)
 
 
-@pytest.mark.parametrize("initial, released", [(492, 0), (537, 34), (540, 36), (600, 36), (612, 36)])
+@pytest.mark.parametrize(
+    "initial,supplied,loaded,released",
+    [
+        (441, False, 0, 0),
+        (475, False, 34, 0),
+        (475, True, 34, 34),
+        (477, False, 36, 0),
+        (477, True, 36, 36),
+        (492, False, 36, 36),
+        (499, False, 36, 36),
+    ],
+)
 def test_a_late_statement_can_prompt_a_separate_order_only_for_the_missing_amount(
-    initial: int, released: int
+    initial: int, supplied: bool, loaded: int, released: int
 ) -> None:
     w = autumn(flour=initial, closure=10)
+    if supplied:
+        accounts.endow(w, "Ari", 0, {"flour": 1})
     clock.block(w, "grain", 12)
     clock.advance(w, 279 * DAY)
-    # On day 274 the two bakers have already used some of the opening stock.
-    # Those withdrawals stay in the nine-day books, outside the four-day surge.
-    used = [
-        (e.at // DAY, -e.changes["flour"])
-        for e in w.events
-        if e.town == "Alderwick" and e.kind == "work" and e.changes.get("flour", 0) < 0
+    # A sale to a resident and ingredients used at work both appear in
+    # the shop's books. Do not charge the trial that used the sample again.
+    uses = [
+        (event.at // DAY, -event.changes["flour"])
+        for event in w.events
+        if event.town == "Alderwick" and event.kind == "work" and event.changes.get("flour", 0) < 0
     ]
-    total = sum(qty for _, qty in used)
-    recent = sum(qty for day, qty in used if day >= 275)
-    assert (total, recent) == (132, 98)
+    [sample] = [
+        e for e in w.events if e.kind == "purchase" and e.town == "Alderwick" and e.changes.get("flour")
+    ]
+    assert sample.at // DAY == 273 and sample.changes["flour"] == 1
+    assert any(
+        e.actor == sample.actor
+        and e.kind == "trial"
+        and e.changes.get("flour") == -1
+        and e.number > sample.number
+        for e in w.events
+    )
+    total = sum(qty for _, qty in uses) + sample.changes["flour"]
+    recent = sum(qty for day, qty in uses if day >= 275)
+    assert (total, recent) == (115, 78)
     forecast = (9 * recent + 3) // 4
     assert freight.forecast_use(w, "Alderwick", "flour") == forecast
-    assert released == min(36, max(0, initial - total - 150 - forecast))
-    assert accounts.available(w, OTHER, "flour") == initial - total - released
-    if released:
-        assert w.tasks["Odo"].holds[OTHER] == {"flour": released}
+    assert loaded == min(36, max(0, initial - total - 150 - forecast))
+    # A later purchase can draw the market below its protected reserve
+    # even though the goods for this shipment were already set aside.
+    late = w.tasks["Ari"]
+    if supplied:
+        assert late.verb == "experiment" and accounts.claims(late)["Ari"] == {"flour": 1}
+    else:
+        assert late.verb == "buy" and late.holds[OTHER]["flour"] == 1
+    assert accounts.available(w, OTHER, "flour") == initial - total - loaded - int(not supplied)
+    if loaded:
+        assert w.tasks["Odo"].holds[OTHER] == {"flour": loaded}
+        assert w.tasks["Odo"].decision < late.decision
     clock.advance(w, 280 * DAY + 3 * H)
+    if loaded and not released:
+        assert any(
+            e.actor == "Odo" and e.kind == "blocked" and "local reserve" in e.text for e in w.events
+        )
+        assert not any(e.kind == "dispatch" and "flour" in e.text for e in w.events)
     accepted = find(w, "trade acceptance", "flour")
     statement = find(w, "trade statement", "flour")
     assert accepted.changes["units"] == 36
@@ -355,7 +408,8 @@ def test_a_late_statement_can_prompt_a_separate_order_only_for_the_missing_amoun
 
 
 def test_a_smaller_replacement_does_not_suppress_an_ordinary_restocking_request() -> None:
-    w = autumn(flour=537, closure=9)
+    w = autumn(flour=475, closure=9)
+    accounts.endow(w, "Ari", 0, {"flour": 1})
     clock.block(w, "grain", 12)
     clock.advance(w, 281 * DAY + 6 * H)
     assert find(w, "trade statement", "flour").changes["dispatched"] == 34
@@ -363,4 +417,23 @@ def test_a_smaller_replacement_does_not_suppress_an_ordinary_restocking_request(
         x for x in w.economy.freight if x.sender == "outside" and x.buyer == SHOP and x.item == "flour"
     ]
     assert lot.units == w.economy.land[T].capacity == 72
+    w.check()
+
+
+@pytest.mark.parametrize("initial", [500, 537, 540, 600, 612])
+def test_a_larger_supply_allows_an_earlier_regular_shipment(initial: int) -> None:
+    w = autumn(flour=initial)
+    clock.advance(w, 278 * DAY + H)
+    [order] = [e for e in local_decisions(w) if "regular price" in e.text and "flour" in e.text]
+    sent = find(w, "dispatch", "flour")
+    delivery = find(w, "delivery", "flour")
+    assert order.actor == "Odo" and order.counterparty == "Mira"
+    assert order.at == 277 * DAY and sent.at == order.at + H and sent.changes["price"] == 36
+    assert any(
+        (e := w.current_event(key)) and e.kind == "attempt" and order.number in e.causes
+        for key in sent.causes
+    )
+    assert sent.changes["units"] == 36 and delivery.changes["flour"] == 36
+    assert delivery.at == sent.at + DAY and delivery.causes == [sent.number]
+    assert not any(e.kind == "counteroffer" and "flour" in e.text for e in w.events)
     w.check()
