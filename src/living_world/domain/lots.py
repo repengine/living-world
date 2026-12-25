@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from . import DAY, Invalid, Record
+from .counts import increase
 from .resources import Dates, StockDates
 
 if TYPE_CHECKING:
@@ -42,10 +43,6 @@ def _valid(w: World, dates: Dates, units: int) -> bool:
     )
 
 
-def _add(day: dict[int, int], source: int, units: int) -> None:
-    day[source] = day.get(source, 0) + units
-
-
 def _remove(day: dict[int, int], source: int, units: int) -> None:
     if day.get(source, 0) < units:
         raise Invalid("Missing the specified batch.")
@@ -59,7 +56,7 @@ def _merge(register: dict[str, Dates], item: str, dates: Dates) -> None:
     for due, batch in dates.items():
         day = row.setdefault(due, {})
         for source, quantity in batch.items():
-            _add(day, source, quantity)
+            increase(day, source, quantity)
 
 
 def retire(w: World, item: str, dates: Dates) -> None:
@@ -138,7 +135,7 @@ def record(w: World, flows: Iterable[Flow | None], receipt: int) -> list[Use]:
                 if flow.store:
                     day = w.economy.dates[flow.store][flow.item][due]
                     _remove(day, source, amount)
-                    _add(day, receipt, amount)
+                    increase(day, receipt, amount)
                 result.append(
                     Use(store=flow.store, item=flow.item, expires=due, source=source, units=amount)
                 )
@@ -148,7 +145,7 @@ def record(w: World, flows: Iterable[Flow | None], receipt: int) -> list[Use]:
 def put(w: World, owner: str, item: str, units: int, dates: Dates | None = None) -> Flow | None:
     store = inventory(w, owner)
     received = date(w, owner, item, units, dates)
-    store[item] = store.get(item, 0) + units
+    increase(store, item, units)
     return Flow(owner, item, received) if received else None
 
 
@@ -185,7 +182,7 @@ def take(w: World, owner: str, item: str, units: int, *, receipt: int = 0) -> Da
         for due in sorted(group):
             for source in sorted(group[due]):
                 qty = min(left, group[due][source])
-                _add(moved.setdefault(due, {}), source, qty)
+                increase(moved.setdefault(due, {}), source, qty)
                 _remove(row[due], source, qty)
                 if group is priority:
                     _remove(priority[due], source, qty)

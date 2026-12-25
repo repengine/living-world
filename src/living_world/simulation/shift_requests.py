@@ -131,7 +131,9 @@ def deliver(w: World, t: Task) -> None:
             t.actor,
             "shift withdrawn",
             f"{t.actor} withdrew the offer to work on {a.role}.",
-            audience=[t.actor, a.recipient] if a.received else [t.actor],
+            audience=[t.actor, a.recipient]
+            if a.received and hiring_desk.authorized(w, a)
+            else [t.actor],
             causes=[a.event, a.approved],
         )
         release(w, t.actor)
@@ -245,18 +247,7 @@ def reviews(w: World, ask: Ask, *, submit: Submit) -> None:
             continue
         if a.approved:
             continue
-        new = not a.received and hiring_desk.authorized(w, a)
-        if new:
-            a.received = w.emit(
-                a.recipient,
-                "shift proposal read",
-                f"{a.recipient} read {worker}’s proposal for {a.role} at {a.pay} coins.",
-                audience=[a.recipient],
-                causes=[a.event],
-                urgent=a.recipient == w.player,
-            )
-        if new or a.reconsider <= w.at:
-            a.reconsider = w.at + H
+        if hiring_desk.review_due(w, a):
             consider(w, a, ask, submit=submit)
 
 

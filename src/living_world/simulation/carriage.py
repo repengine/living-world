@@ -58,7 +58,7 @@ def issue(w: World, t: Task, *, starting: bool) -> None:
     )
     b = shifts.quote_shift(w, proposed, planning=True)
     if not b or b.container or b.account != t.town + " market" or b.providers:
-        raise Invalid("The requested work has no open order.")
+        raise Invalid(proposed.obstacle or "The requested work has no open order.")
     holds = {owner: items for owner, items in b.supplies().items() if items}
     if starting:
         t.cart = cart(w, b)
@@ -337,7 +337,7 @@ def work_stops(w: World, t: Task) -> list[Stop]:
     job = t.model_copy(update={"travel_to": False, "due": 0, "cause": 0})
     b = quote_shift(w, job, planning=True)
     if not b:
-        raise Invalid("The shift is unavailable.")
+        raise Invalid(job.obstacle or "The shift is unavailable.")
     if geography.at_workplace(w, b):
         return [timing.labor("site:" + w.people[n].site, b.hours, job)]
     return route(w, b, routine=t.routine, decision=t.decision)

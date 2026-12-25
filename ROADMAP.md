@@ -24,6 +24,11 @@ and [Python findings](docs/acceptance/v4-python-audit.md).
 test local reasoning in 16, actual participation in 17 and setting independence
 in 18. Apply the design's confirmation and loss criteria in 19 before expansion.
 
+**Across phases.** Separate development sessions can recreate a rule under
+new names. Check every change against the full active source, trace effects
+to the [owner](docs/ownership.md) and resolve [duplication findings](docs/development.md)
+before commit. A clean scan supplies structural evidence only.
+
 **Reading Phases 4–19.** Start with the objective and the limits on evidence.
 Each numbered item belongs to a design capability. For example, `4D.2` is
 part of `4D` in the register. Keep IDs with their requirements when editing.
@@ -196,6 +201,7 @@ and generation of new regions in Phase 18.
 - [x] Deliver dated market circulars. Separate what a merchant has heard from authority to release goods and charge the buyer at departure.
 - [x] Trace why prospective partners request, accept or refuse particular terms. Follow a change of circumstances back to the requester.
 - [x] `4C.4` Follow a failed harvest through independently discovered substitutes, negotiation, transport and use. Check who else loses access.
+- [x] Reconcile parts on both sides of the blockade, separate receipts from cargo afloat and account for the fresh catch, cooking and losses during the second drought.
 - [x] `4E.4` Transfer the response to a different dependency or temporary lodging need. Compare timely help with a late arrival.
 - [x] Keep private freight reservations out of another merchant's judgment. Recheck the actual shortfall, bid and capacity when loading.
 - [x] Carry observed receipts away from the counter. Check an unseen booking, a successor without the report and a council order before and after the walk to the landing.
@@ -249,6 +255,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 ### Integration
 
 - [x] `5A.4` Apply the same reach rules to dialogue, gifts, witnesses, journal entries, model context and the player's options. Compare separation, reunion and remote contact.
+- [x] Compare a distant petition with an informed choice after signing, cancellation or lapse. Check the cost of learning at the office and a witness's outdated account.
 - [x] Compare alternative helpers at the later review. Check that a delivered part can change what the recipient actually uses, how long the repair takes and what it costs.
 - [x] Compare a witnessed shipment, a delayed closing statement, a missed arrival date and a collection notice. Count the same dispatch once across reports and reloads.
 - [x] `5B.3` Let belief influence willingness to act while the engine still validates the facts at execution.
@@ -321,6 +328,7 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 - [x] Reopen a delayed step on its own date. Check attendance, affordability and an interruption at that date.
 - [x] Compare competing bills, a missed due date and personal contact. Keep a learner occupied until the teacher’s work ends.
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
+- [x] Compare the same early interest with and without willing teachers. Keep the original cohort through day 273, including intentions that remain open.
 - [x] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
 - [x] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.
 - [x] `6B.6` Compare a full set of current intentions with a free slot. Give the person evidence of a new opportunity in each and trace the choice to investigate, displace, defer or decline. Repeat with no credible lead.
@@ -519,6 +527,7 @@ Joint attendance, an output count or a skill increment alone cannot establish wh
 - [ ] `11B.2` Support independent production, household responsibilities, wage work, piece rates, commissions, temporary labor and seasonal hiring.
 - [ ] `11B.3` Negotiate apprenticeship and skilled subcontracting with actual instruction or delivery, duties and reciprocal terms.
 - [ ] `11B.4` Have employers weigh expected returns, costs, working conditions and alternatives. Require a willing employer to bear hiring costs.
+- [x] Let workers propose one unposted shift. Require a separate employer response, preserve the worker's decision and trace the budget through performance or release.
 - [ ] `11B.5` Let workers weigh treatment, pay, risk, satisfaction, relationships, personal ambitions and alternatives when staying, renegotiating or resigning.
 - [ ] `11C.2` Recheck valid spending authority, order expiry, usable equipment, reachable inputs, dispatch and actual receipt. Distinguish procurement from delivery.
 - [ ] `11C.3` Let observed demand, scarcity, purchasing power, contracts, supplier reputation and competition change prices and production choices.

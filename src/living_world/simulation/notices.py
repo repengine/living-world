@@ -2,7 +2,7 @@
 
 from ..domain import DAY, knowledge
 from ..domain.presence import at_service, witness
-from ..domain.state import Hearing, World
+from ..domain.state import Hearing, World, timestamp
 
 
 def market_board(w: World, n: str) -> bool:
@@ -75,7 +75,8 @@ def recollection(w: World, n: str, kind: str) -> str:
     if not report or report.reporter or report.active and not report.current(w.at):
         return ""
     status = "in force" if report.active else "absent"
-    return f" On day {report.at // DAY} I saw the {kind} order was {status}."
+    deadline = f" It was due to end at {timestamp(report.until)}." if report.until else ""
+    return f" I saw the {kind} order was {status} at {timestamp(report.at)}.{deadline}"
 
 
 def heard(w: World, n: str, speaker: str, answer: str) -> None:
@@ -92,7 +93,9 @@ def heard(w: World, n: str, speaker: str, answer: str) -> None:
         report = teller.order_reports[key]
         old = listener.order_reports.get(key)
         if not old or old.at < report.at:
-            knowledge.record_order(w, n, kind, reply, report.active, report.until, speaker)
+            knowledge.record_order(
+                w, n, kind, reply, report.active, report.until, witness=report, reporter=speaker
+            )
 
 
 def at_office(w: World, n: str, town: str) -> bool:

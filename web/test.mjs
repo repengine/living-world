@@ -208,6 +208,16 @@ try {
     assert.equal(await page.locator(".panel details").count(), 47);
     assert.ok(Math.abs(prior - (await offset())) < 3);
     assert.equal(await page.getByText("Read earlier turns").count(), 0);
+    await notebook.selectOption("Calendar");
+    await button("Set aside time").click();
+    await input.fill("arrange 1 day for market visit");
+    await input.press("Enter");
+    const appointment = page.locator(".atlas").getByText(/^market visit · Day /);
+    await appointment.waitFor();
+    await notebook.selectOption("Household");
+    assert.equal(await appointment.count(), 0);
+    await notebook.selectOption("Calendar");
+    await appointment.waitFor();
     assert.deepEqual(serverErrors, []);
     assert.deepEqual(errors, []);
     await page.close();

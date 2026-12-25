@@ -57,7 +57,15 @@ class OrderReport(Record):
 
 
 def record_order(
-    w: World, n: str, kind: str, event: Event, active: bool, until: int = 0, reporter: str = ""
+    w: World,
+    n: str,
+    kind: str,
+    event: Event,
+    active: bool,
+    until: int = 0,
+    *,
+    witness: OrderReport | None = None,
+    reporter: str = "",
 ) -> None:
     p = w.people[n]
     key = kind + " " + event.town
@@ -66,7 +74,7 @@ def record_order(
         town=event.town,
         kind=kind,
         source=event.number,
-        at=event.at,
+        at=witness.at if witness else event.at,
         active=active,
         until=until,
         reporter=reporter,
@@ -118,7 +126,9 @@ class Memory(Understanding):
                 or event
                 and (
                     n not in event.audience
-                    or event.at != report.at
+                    or event.at < report.at
+                    or not report.reporter
+                    and event.at != report.at
                     or event.town != report.town
                     or event.kind
                     not in {report.kind + " order", "water rights", "order inspection", "reply"}

@@ -285,19 +285,7 @@ def reviews(w: World, ask: Ask, *, submit: Submit) -> None:
             src = w.emit(n, "application lapsed", reason, causes=[a.event])
             hiring_desk.update(w, n, src, reason)
             continue
-        new = not a.received and hiring_desk.authorized(w, a)
-        if new:
-            a.received = w.emit(
-                a.recipient,
-                "application read",
-                f"{a.recipient} read {n}’s application for {a.role}.",
-                audience=[a.recipient],
-                causes=[a.event],
-                until=a.expiry,
-                urgent=a.recipient == w.player,
-            )
-        if new or a.reconsider <= w.at:
-            a.reconsider = w.at + H
+        if hiring_desk.review_due(w, a):
             consider(w, a, ask, submit=submit)
 
 

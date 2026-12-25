@@ -30,6 +30,21 @@ and research store are all active. Tests assert this classification and
 that no migration exceptions remain. A new root-level dependency must
 pass the inventory check.
 
+## Review competing implementations
+
+The [duplication check](../scripts/duplication.py) uses the same source
+classification and includes active study scripts and browser source. Check
+[reviewed distinctions](duplication.toml) against their callers and tests
+before changing either side. See [development](development.md) for the gates.
+
+Follow the effect even when the name changes. Ordinary goods pass through
+accounts. Only dispatch and spoilage can also take stock directly, and
+only arrival can also credit a lot. The [checker](../scripts/ownership.py)
+restricts those operations, spending, changes to account totals and writes
+through simple local aliases, including an inventory lookup passed to
+`increase`. A copied dictionary used for a forecast is separate. A live
+dictionary obtained from the same owner is still protected.
+
 ## Consequential work
 
 The [caller tests](../tests/test_ownership.py) protect the authorized
@@ -397,3 +412,21 @@ and personally known repayment options. `simulation.valuation` records
 the contribution of an expectation to the comparison.
 `simulation.reconsideration` raises a pending review for a step that
 has become due. `domain.deliberation` retains the reasons until use.
+
+### Order evidence and single-shift offers
+
+[Knowledge](../src/living_world/domain/knowledge.py) retains the observer's
+dated order evidence. [Notices](../src/living_world/simulation/notices.py)
+owns local access and the status someone can use elsewhere.
+[Remedies](../src/living_world/simulation/remedies.py) uses that person's
+evidence. The council checks actual orders when processing a petition.
+
+[Demand](../src/living_world/simulation/demand.py) owns the forecast and
+calls for work. [Shift requests](../src/living_world/simulation/shift_requests.py)
+handles the private filing, employer's comparison, answer and lapse.
+[Employment](../src/living_world/domain/employment.py) preserves the
+proposed terms and the two parties' receipts. [Livelihoods](../src/living_world/simulation/livelihoods.py)
+compares the worker's alternatives again after approval.
+[Shifts](../src/living_world/simulation/shifts.py) binds the actual work
+and consumes a matching approval once. [Payroll](../src/living_world/simulation/payroll.py)
+accounts for the earned wage and outstanding balance.

@@ -115,6 +115,16 @@ inventory. Distinguish elapsed time from labor, and a person's activity from
 a passive change such as weather or an already authorized accounting entry.
 Explain why any instantaneous operation needs no further participant effort.
 
+## Shared operations across entry points
+
+The [quantity update](../src/living_world/domain/counts.py) is shared by
+receipt numbers, item balances and event counters. It grants no authority
+to transfer or create goods. [Account rules](../src/living_world/domain/accounts.py)
+own ordinary transfers and holds. See [ownership](ownership.md) for storage
+operations that can occur separately. The [browser](../web/src/main.tsx)
+uses one list renderer for calendar and household entries. Each tab still
+supplies its own view.
+
 ## Ownership during consolidation
 
 Keep transports and research outside the rules. The application coordinates
@@ -1028,3 +1038,41 @@ work, expectations of pay and reactions to a family loss enter through
 the person's own dated assessments. The exposure changes the value of
 an attempt, leaving the physical check, duration and possible loss of a
 sample to execution. A private judgment never binds a player.
+
+### What a resident knows about orders
+
+An order can change water allocation or authorize a purchase before
+someone across town learns about it. Witnesses retain the event and its
+stated duration. A visit or departure lets a resident check the market,
+landing or source. Away from the posting, a resident can report a dated
+observation. The listener retains the reply as testimony. Reading a preview
+cannot add a witness. Missing a cancellation can discourage a petition.
+Missing a new order can cost a trip and a filing before the clerk confirms
+that the order already exists. A separate purchase or relief request
+remains possible.
+
+### Proposing one paid shift
+
+A market forecast includes work in progress. A public call for labor or
+a personal approval can support a paid shift. A spending limit by itself
+cannot. At the market a worker can file an offer for an unposted job.
+The signer can read it later and answer when both are present. The
+proposal expires after one day. Only the identified employer can accept
+the stated terms and only the worker can start work.
+
+Approval holds the agreed amount against the signed limit for one day.
+The worker can still choose other work, withdraw or let the approval
+lapse. The production path reserves materials on starting the job.
+A later change in stock leaves a valid agreement intact. The shift carries
+the approval into its attempt and wage history. An unpaid balance follows
+the ordinary claims process. The employer's estimate of useful output
+uses expected supplies, other promises, losses and observed withdrawals.
+An estimate cannot create goods or an earned wage.
+
+At the market, use `propose paid fish` for a five-minute filing.
+Check **Notebook → Staffing** for the employer, hours, pay and deadline.
+Use `withdraw shift` at the desk to withdraw. A signer can use
+`approve shift Ruan` or `decline shift Ruan` with the worker present.
+Allow two minutes for the answer. To take an approved shift, use
+`work paid fish` where the job and desk share a site, or
+`travel for work paid fish` to collect supplies and travel.

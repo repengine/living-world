@@ -2,7 +2,7 @@
 
 from ..domain.employment import ShiftProposal
 from ..domain.presence import at_service, can_address
-from ..domain.state import Application, Invalid, Post, Task, World
+from ..domain.state import Application, H, Invalid, Post, Task, World
 from .mandates import signer
 
 SHIFTS = {"propose paid", "approve shift", "decline shift", "withdraw shift"}
@@ -50,6 +50,27 @@ def authorized(w: World, a: Application) -> bool:
 
 def answerable(w: World, n: str, a: Application) -> bool:
     return n == a.recipient and bool(a.received) and authorized(w, a) and can_address(w, n, a.applicant)
+
+
+def review_due(w: World, a: Application) -> bool:
+    """Filing at an empty desk requires a later reading by the signer."""
+    first_read = not a.received and authorized(w, a)
+    if first_read:
+        kind = "shift proposal" if isinstance(a, ShiftProposal) else "application"
+        pay = f" at {a.pay} coins" if isinstance(a, ShiftProposal) else ""
+        a.received = w.emit(
+            a.recipient,
+            kind + " read",
+            f"{a.recipient} read {a.applicant}’s {kind} for {a.role}{pay}.",
+            audience=[a.recipient],
+            causes=[a.event],
+            until=a.expiry,
+            urgent=a.recipient == w.player,
+        )
+    if first_read or a.reconsider <= w.at:
+        a.reconsider = w.at + H
+        return True
+    return False
 
 
 def update(w: World, n: str, source: int, why: str) -> None:

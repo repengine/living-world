@@ -287,3 +287,25 @@ def test_approval_follows_the_worker_and_the_return_delivery(tmp_path: Path) -> 
     assert end.economy.wages["Ruan"] == end.economy.hiring[SHOP].committed == a.pay
     assert db.replay("worker") == rev
     end.check()
+
+
+def test_closed_demand_before_travel_explains_how_to_propose() -> None:
+    w = stocked()
+    play.enter(w, "Ruan", "")
+    start = w.at
+    with pytest.raises(Invalid, match="propose paid fish"):
+        play.step(w, Command(kind="action", text="travel for work paid fish"), disabled)
+    assert w.at == start and not w.economy.hiring[SHOP].committed and not w.journeys
+
+
+def test_an_absent_signer_does_not_see_a_private_withdrawal() -> None:
+    w = stocked(10)
+    play.enter(w, "Mira", "")
+    complete_activity(w, "Ruan", "propose paid", "fish")
+    assert w.civic.shifts["Ruan"].received
+    w.people["Mira"].site = "Yard"
+    complete_activity(w, "Ruan", "withdraw shift")
+    [withdrawal] = [e for e in w.events if e.kind == "shift withdrawn"]
+    assert not withdrawal.for_viewer("Mira")
+    assert not w.civic.shifts and not w.economy.hiring[SHOP].committed
+    w.check()

@@ -7,7 +7,7 @@ from operations import complete_activity
 
 from living_world.application.journal import Ledger
 from living_world.domain import accounts
-from living_world.domain.state import DAY, Command, H, World
+from living_world.domain.state import DAY, Command, H, World, timestamp
 from living_world.settings.coast import opening
 from living_world.simulation import clock, decisions, directions, notices, plans, production
 
@@ -102,7 +102,12 @@ def test_order_survives_missed_change_but_a_local_check_corrects_it(
     assert not notices.known_order(w, officer, kind)
     w = World.model_validate_json(w.model_dump_json())
     later = w.model_copy(deep=True)
+    # A renewal the next day is also invisible at the inn. The old
+    # deadline only ends the authority the witness actually saw.
+    later.at += DAY
+    complete_activity(later, officer, "reserve", kind)
     later.at = seen.until
+    assert notices.known_order(later, officer, kind)
     assert not notices.known_order(later, n, kind)
     assert later.people[n].order_reports[key] == seen
     w.people[n].site = board
@@ -131,4 +136,7 @@ def test_an_actual_reply_passes_only_the_witnessed_order(tmp_path: Path) -> None
     rev, after = db.run("listener", Command(kind="say", text="Is there a grain order?", target="Jon"))
     report = after.people["Alys"].order_reports["grain " + p.town]
     assert report.reporter == "Jon" and report.active
+    assert report.at == p.order_reports["grain " + p.town].at < after.at
+    reply = after.current_event(report.source)
+    assert reply and timestamp(report.at) in reply.text and timestamp(report.until) in reply.text
     assert db.replay("listener") == rev

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from pydantic import Field
 
 from . import Invalid, Record
+from .counts import increase
 
 if TYPE_CHECKING:
     from .state import World
@@ -72,7 +73,7 @@ class Design(Record):
         parts = {self.material: 1}
         if self.finish:
             extra = FINISHES[self.finish][0]
-            parts[extra] = parts.get(extra, 0) + 1
+            increase(parts, extra, 1)
         return parts
 
     @property

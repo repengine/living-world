@@ -17,7 +17,7 @@ from ownership import (
     references,
     sources,
 )
-from review import active_graph, cycles, review
+from review import active_graph, cycles, python_matches
 
 
 def tree(**files: str) -> dict[str, Source]:
@@ -248,7 +248,7 @@ def test_unclassified_files_fail_closed(tmp_path: Path, monkeypatch: pytest.Monk
         sources()
 
 
-def test_advice_finds_renamed_blocks_fields_and_cycles_without_banning_them() -> None:
+def test_review_finds_renamed_blocks_fields_and_cycles() -> None:
     code = """
 class Group(Record):
     a: int
@@ -276,13 +276,10 @@ def create(amount):
     audit = Audit(index)
     assert not audit.findings and not audit.graph["simulation.c"]
     assert cycles(active_graph(index, audit.graph))
-    notes = review(index, audit.graph)
-    assert [note.split(":")[0] for note in notes] == [
-        "import cycle (2)",
-        "similar code",
-        "similar records",
-    ]
-    assert all("game" not in note for note in notes)
+    assert cycles(active_graph(index, audit.graph)) == ["import cycle (2): simulation.a, simulation.b"]
+    notes = list(python_matches(index))
+    assert [note.kind for note in notes] == ["logic", "records"]
+    assert all("game" not in str(note) for note in notes)
 
 
 def test_provider_transport_cannot_be_laundered_through_a_shared_module() -> None:
@@ -339,8 +336,9 @@ def read(flag):
 """
         }
     )
-    warnings = review(index, Audit(index).graph)
-    assert warnings == ["similar code: scripts.study:9, scripts.study:14"]
+    assert [str(note) for note in python_matches(index)] == [
+        "logic: scripts/study.py:9-12, scripts/study.py:14-17"
+    ]
 
 
 @pytest.mark.parametrize(
