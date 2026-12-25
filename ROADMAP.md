@@ -200,6 +200,9 @@ and generation of new regions in Phase 18.
 - [x] Keep private freight reservations out of another merchant's judgment. Recheck the actual shortfall, bid and capacity when loading.
 - [x] Carry observed receipts away from the counter. Check an unseen booking, a successor without the report and a council order before and after the walk to the landing.
 - [x] Compare the cost of fetching a remedy with seeking relief. Let a visit reveal a change since the last observation and keep the real cost of the failed attempt.
+- [x] Compare an unobserved shortage with a new reading on departure. Check what happens when supply changes before and after that reading.
+- [x] Follow upstream withdrawals and a competing reservation through quotes, the protection of local supplies, a delayed statement and actual meals.
+- [x] Compare loss of water storage with and without access to new catches. Account for meal preparation, intake and remaining reserves.
 - [ ] Review provisioning acceptance again after the freight correction. Trace the earlier harvest and blockade comparisons against what each merchant could know.
 
 [Acceptance 4 at 8b29361](docs/acceptance/consolidation.md) records the
@@ -270,6 +273,7 @@ A stocked market, a purchase, an assigned guardian or a relief event alone canno
 - [x] At the next independent review, distinguish help received from help given or reported. Follow the response through contact and cost.
 - [x] Reconcile charges made in a debtor’s absence with personal notice, payment and a change of creditor. Check an early return and a blocked route.
 - [x] Trace material evidence by direction. Check that an export or a transfer within the region cannot supply evidence of an import.
+- [x] Keep first-hand sightings, a remembered meeting place, knowledge of a skill and actual custody separate when seeking another person.
 - [ ] Review the separate choices to remember, verify and disclose against a bystander's view and an interrupted return.
 
 ### Insufficient evidence
@@ -314,6 +318,8 @@ A compact summary that cannot recover sources or retract a claim fails the memor
 - [x] `6D.3` Compare no opportunity, an unseen one, an overlooked option, inability to act and an informed refusal. Hold the offered terms fixed where possible.
 - [x] Compare what a visitor learns about unwanted work, an untried idea and a genuine setback. Preserve the other person's right to decline.
 - [x] Keep the history of a setback, later help, separation and a refusal distinct. Compare the effects on a pursuit and on renewed contact.
+- [x] Reopen a delayed step on its own date. Check attendance, affordability and an interruption at that date.
+- [x] Compare competing bills, a missed due date and personal contact. Keep a learner occupied until the teacher’s work ends.
 - [ ] `6C.5` Follow several individuals over seasons through persistence after setbacks, abandonment and a freely chosen change.
 - [x] `6D.4` Demonstrate someone choosing continuity when a feasible alternative is understood. Trace satisfaction and subsequent use of time.
 - [x] `6B.5` Transfer the same discovery rules to a different household or trade without assigning an interest, partner or decision in the test.

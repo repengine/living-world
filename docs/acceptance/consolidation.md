@@ -3670,3 +3670,129 @@ residents against their actual choices, including continued practice
 and a later change supported by learning. The original mastery
 cohort is still checked. The shorter selection passed 54 checks.
 A quiet period alone does not establish contentment.
+
+### Changed opportunities, provisioning and further attempts · worlds 203–209
+
+Offline, seed 42 on the coast unless indicated. The checkout at bf19691 failed CI with
+1,821 passing and 17 failures in 2,867.96 seconds. Overall coverage was
+95.82%. The web and replay stages were not reached. No
+confirmation history or inference. The checks below were run on
+the individual changes before acceptance. In particular, the seasonal
+observation describes world 208. Its follow-up dates changed in 209.
+
+**Who is there.** dfe8c51, 32bf4f5, 6bb64fd and 31938bd. A conversation can leave
+directions to a person. Giles and Harri could use an earlier encounter
+to walk twelve minutes to seek a document or pay a creditor. Alter a
+route, a custodian or the time of a reunion. A payment could fit into
+the 780 seconds left on waking. With one second less, Harri reconsidered
+after default. An accessible smaller debt could take precedence.
+An inspection still occupies the reader for fifteen minutes.
+
+A trip for a lesson used to end as soon as someone asked the teacher.
+For repair, building and tilling the learner now spends 4,320 seconds
+on the walk and successful lesson. Check refusal, cancellation, pause
+one second early and resumption. Player and standing instructions were
+replayed. These test execution. Separately, Sol and Sela saw work with
+a recognition distance of thirty metres. A missed approach led to a
+second decision, a lesson and an application. At thirty-one metres
+neither learnt that skill from that sighting. Knowing Iona's location
+from a different encounter did not demonstrate her repair ability.
+The combined selection passed 118 checks. The separate deadline and
+trip comparisons also passed.
+
+**Where the old tests failed.** 82b6d5f and 3c16ab4. A carrier at the mill
+can see the stock when leaving. Test a genuinely unseen change and a
+stale report as well as the observed shortage. A second observation
+of empty pens had superseded Sol's first report. On the same morning,
+replenishing a minute before departure led to a new reading, grazing
+and eight food. A minute afterwards Sol chose forge work instead.
+Ruan's later arrival at the harbor could not explain his earlier choice.
+The independent-work checks passed four cases.
+
+b23d6f9. In the 33-day blockade with flour available, forty parts made
+locally and thirteen arrivals compare with 47 made without imports.
+Use was 38 each. Without flour, 44 and fourteen arrivals compare with
+47 and none. Two of the unobstructed parts were outbound at cutoff.
+The earlier equality from 2b2233d had ceased to hold. The original
+strict supply shortfall holds again in both comparisons, including
+after exports. An eight-day trace found different choices before the
+two histories diverged in forge work. The comparison does not isolate
+one cause for the totals. The blockade passed. A separate two-load
+test distinguished goods en route from receipt of both parts and
+boards outside the region.
+
+6de4c62. The second drought still cost drinks, but no longer cost meals
+by day 37. Damage left eight prepared portions against 94. Roasting
+used 117 fish and made 234 portions. In a diagnostic to day 40 both
+still fed everyone during the second drought. With new catches cut
+off from day 33 and the same food already in stores, the four-day
+comparison showed 83 additional missed meals after damage. The
+regression retains both comparisons. No production parameters changed.
+
+8ac38f8 and 1e55721. Sela's sample and three-hour trial displaced a delivery.
+With 41 in the till Ewan received all four coins for his latest shift.
+With less curiosity, keeping independence fixed, Sela worked again
+and Ewan received two. The checks retain zero, partial and full
+payment and verify who was paid first. In separate six-day histories
+with outside trade blocked, one extra starting portion left all
+fourteen coins owed. Without it a first food redemption left twelve.
+The player's next delivery earned four or five at different till
+balances. In the autonomous continuation, two further redemptions
+went to Iona and to Ewan's own meal. Only four coins remained for
+weekly settlement. With trade open and town hiring closed, the
+remaining ten were paid at the week boundary. Check each bill,
+the meal before midnight and the nutritional record after it.
+
+f82b7f0. A one-unit purchase by Nara, her experiment and a different
+pattern of baking changed the offer. The books record 115 flour
+issued by day 279, 78 recently. A purchase and the subsequent use
+of the same sample count once. The earlier test had assumed 132
+and 98 from kitchen work. The adjacent 499 and 500 opening balances
+gave a counteroffer and an earlier regular sale respectively. Keep
+the old high balances as regular-sale comparisons. With 475 the
+loading order was for 34. Ari's competing reservation of one unit
+put the local reserve at risk, so none left. With a sample already
+in hand Ari attempted an experiment and the 34 left. A blocked road
+delayed the statement. The buyer replaced only the missing amount.
+
+In the lost-harvest comparison with 492 available initially, nine
+kitchen shifts made 108 portions from the 36 delivered. Delegation
+let Nell pay for one of Ewan's portions. Una received another donated
+portion. Seven missed meals became six. The earlier named recipients
+had changed. With no usable kitchen the surviving eight portions
+came from grazing. Eighteen checks passed, including sale, refusal,
+dispatch, delivery, food provenance, scarce freight space, partial
+replacement and replay. Historical numbers at earlier revisions
+are retained.
+
+**Individual reactions.** 4f9f9ab and d957746. Family news used to assign
+grief even to the player. Direct knowledge and a delayed letter now
+allow the same control over a response. Corin and Dain considered
+a vacancy or different experiments. Starting ties, tolerance of risk
+and the passage of twelve or fifteen days changed the choice. The
+three-hour attempts and applications were distinct from expected
+benefit. The exposure rule considers the latest appraised loss.
+It does not model each interleaved bereavement independently.
+Six risk cases passed with 104 in an overlapping selection.
+
+**Beyond the first month.** e2fef05. Giles had already chosen to study
+on day six and learned from Willa on day seven. A test assuming an
+unbroken first week therefore stopped before testing any season.
+One diagnostic followed all 19 day-28 mastery intentions through
+days 91, 182 and 273 with reloads. Eight fulfilled, one abandoned
+and ten remained open. The strengthened checks ran against those
+saved events. They require separate attempts after an actual setback,
+a recorded abandonment, sustained practice and subsequent changes
+among the initially settled residents. They do not count an open
+intention as evidence of persistence.
+
+a515a86. The diagnostic also found Bran ready for a new look on day
+ten but due for routine review on day 63. Luz had the same discrepancy
+on days nine and 62. A prior attempt or interruption can now reopen
+both comparisons when a step comes due. With cash, each chose to
+obtain a new sample and used it. With seven coins Luz let the
+opportunity go. A rest spanning midnight preserved both reasons
+through reload and replay until she was free. The focused case and
+65 related checks passed. This tests a scheduled opportunity. Other
+changes can still escape timely notice. Check the seasonal result
+again on the amended rules before accepting it.

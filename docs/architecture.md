@@ -1006,3 +1006,25 @@ Reflection cannot restore permission to approach. A person describing
 work to a visitor can draw on their own review and results. Preserve
 the distinction between what the speaker remembers, what they share
 and what the listener can do.
+
+### Seeking another participant and revisiting a choice
+
+A sighting can identify where someone was without demonstrating what
+they know. A report about a document can suggest where to ask without
+granting inspection or revealing a private transfer. A personal approach
+is an estimate. Arrival can disprove it. A subsequent encounter can
+reopen the question. The person who takes a journey can become an
+attendee while a different person leads the work. The request alone
+does not finish the journey.
+
+Loan dates prompt a private comparison of known obligations and the
+trip and handover each would require. The legal deadline is independent
+of the reminder. An outstanding intention can also supply its own date
+and grounds for reconsideration. These reasons wait for the person to
+become available. None of them selects the next action.
+
+A private comparison can retain the time and materials at risk. Prior
+work, expectations of pay and reactions to a family loss enter through
+the person's own dated assessments. The exposure changes the value of
+an attempt, leaving the physical check, duration and possible loss of a
+sample to execution. A private judgment never binds a player.

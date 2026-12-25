@@ -388,3 +388,12 @@ person's possession. `domain.development` keeps assessments and
 completed pursuits. `simulation.reflection` handles reconsideration
 of an interpersonal concern. `simulation.self_report` supplies
 permitted accounts of work to `simulation.conversation`.
+
+`domain.knowledge` retains a sighting. `simulation.approaches` compares
+the routes to someone or something with the time the person expects
+to have. `simulation.journeys` tracks the whole trip, including work
+led by the other participant. `simulation.payments` supplies reminders
+and personally known repayment options. `simulation.valuation` records
+the contribution of an expectation to the comparison.
+`simulation.reconsideration` raises a pending review for a step that
+has become due. `domain.deliberation` retains the reasons until use.
