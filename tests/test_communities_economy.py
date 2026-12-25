@@ -185,13 +185,13 @@ def test_four_matched_33_day_blockades_shift_real_labor() -> None:
         sold = exports.sent.get("parts", 0)
         assert missing == open_market.produced["parts"] + imported - isolated.produced["parts"]
         assert gap == missing - sold > 0
-        if blocked:
-            pending = [
-                lot for lot in open_market.freight if lot.buyer == "outside" and lot.item == "parts"
-            ]
-            assert pending and all(lot.due > 33 * DAY for lot in pending)
-            assert sold == exports.received.get("parts", 0) + sum(x.units for x in pending)
-            assert isolated.consumed["parts"] > open_market.consumed["parts"]
+        pending = [lot for lot in open_market.freight if lot.buyer == "outside" and lot.item == "parts"]
+        assert all(lot.due > 33 * DAY for lot in pending)
+        assert sold == exports.received.get("parts", 0) + sum(x.units for x in pending)
+        # Either market may use more parts. Every unit in the retention gap
+        # must be accounted for by actual use or by stock still held locally.
+        used = open_market.consumed["parts"] - isolated.consumed["parts"]
+        assert gap - used == open_days[-1] - restricted[-1] > 0
         assert sum(isolated.stock[t + " market"]["parts"] for t in (COAST, TOWN)) < sum(
             open_market.stock[t + " market"]["parts"] for t in (COAST, TOWN)
         )

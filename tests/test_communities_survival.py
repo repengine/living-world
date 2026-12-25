@@ -481,6 +481,9 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
     spent = well.drawn + cistern.drawn
     meals = e.missed_meals
     initial_fish = accounts.totals(w)["fish"]
+    already_caught = e.produced["fish"]
+    already_spoiled = e.spoiled.get("fish", 0)
+    already_used = e.consumed["fish"]
     lost = World.model_validate_json(w.model_dump_json())
     for works in lost.economy.projects.values():
         works.condition = 0
@@ -513,7 +516,11 @@ def test_policy_builds_and_retains_supplies_for_second_drought() -> None:
     assert fish_used > initial_fish
     assert sum(ev.changes["food"] for ev in roasting) == 2 * fish_used
     assert all(ev.changes["fuel"] < 0 for ev in roasting)
-    assert not accounts.totals(lost).get("fish")
+    catches = sum(ev.changes["fish"] for ev in lost.events if ev.kind == "work" and ev.skill == "fish")
+    assert catches == lost.economy.produced["fish"] - already_caught > 0
+    spoiled = lost.economy.spoiled.get("fish", 0) - already_spoiled
+    assert lost.economy.consumed["fish"] - already_used == fish_used
+    assert initial_fish + catches == fish_used + spoiled + accounts.totals(lost).get("fish", 0)
     for branch in (w, lost):
         served = [ev for ev in branch.events if ev.at > 36 * DAY and ev.kind == "meal"]
         assert {ev.actor for ev in served} == set(branch.living())

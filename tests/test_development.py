@@ -31,14 +31,23 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     worker = shared.people[n]
     first = worker.development.aims["independence"]
     assert first.stage == "active" and len(first.receipts) == 1 and first.subject == "fish"
-    # Without fresh demand, the morning forecast already covers fish.
+    # Compare the natural history with an otherwise identical opening stock
+    # that covers demand, even after earlier workers take ingredients.
+    reserve = shared.model_copy(deep=True)
+    accounts.endow(reserve, worker.town + " market", 0, {"fish": 70})
+    db.start("reserve", reserve)
+    _, stocked = db.run("reserve", Command(kind="advance", until=6 * DAY))
+    covered = next(e for e in stocked.events if e.actor == n and e.kind == "work decision")
+    assert covered.choice == "own fish" and "fish" not in covered.changes
+    assert (
+        covered.comparison
+        and covered.comparison.options["fish"].excluded == "No regular shift in fish is requested now."
+    )
+    assert "propose paid fish" in covered.changes and db.replay("reserve") == 1
     _, supplied = db.run("supplied", Command(kind="advance", until=6 * DAY))
     ordinary = next(e for e in supplied.events if e.actor == n and e.kind == "work decision")
-    assert ordinary.choice == "own fish" and "fish" not in ordinary.changes
-    assert (
-        ordinary.comparison
-        and ordinary.comparison.options["fish"].excluded == "No regular shift in fish is requested now."
-    )
+    assert ordinary.choice == "own fish" and "fish" in ordinary.changes
+    assert ordinary.comparison and ordinary.comparison.options["fish"].score is not None
     assert db.replay("supplied") == 2
     # Make the same two shifts available in both branches. Only living
     # money differs between the two choices under this demand.
@@ -76,7 +85,16 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
         for e in midway.events
     )
     assert midway.people[n].coins > shared.people[n].coins
-    _, recovered = db.run("first", Command(kind="advance", until=8 * DAY))
+    _, employed = db.run("first", Command(kind="advance", until=8 * DAY))
+    assert employed.people[n].development.aims["independence"].receipts == first.receipts
+    assert (
+        sum(
+            e.actor == n and e.kind == "work" and e.beneficiary == shop and e.skill == "fish"
+            for e in employed.events
+        )
+        == 2
+    )
+    _, recovered = db.run("first", Command(kind="advance", until=10 * DAY))
     done = next(a for a in recovered.people[n].development.former if a.interest == "independence")
     assert done.stage == "fulfilled" and done.receipts[:1] == first.receipts
     assert any(
@@ -144,7 +162,7 @@ def test_concurrent_intentions_require_the_right_outcomes_on_replay(tmp_path: Pa
     assert not any(
         events[a.end].audience or events[a.origin].audience for a in (payment, personal_work)
     )
-    assert Ledger(tmp_path).replay("first") == 3
+    assert Ledger(tmp_path).replay("first") == 4
     personal_work.proof = personal_work.origin
     with pytest.raises(Invalid, match="material result"):
         w.check()
@@ -390,12 +408,53 @@ def test_personal_history_tracks_learning_and_continuation_over_seasons() -> Non
         if (a := p.development.aims.get("mastery"))
     }
     assert len({goal[1] for goal in cohort.values()}) >= 2
+    adverse = World.model_validate_json(w.model_dump_json())
+    # Vary the other residents' regard, leaving her goals and ability alone.
+    learner = "Nell"
+    for name, teacher in adverse.people.items():
+        if name != learner and teacher.town == adverse.people[learner].town:
+            teacher.reputation[learner] = -90
+    clock.advance(adverse, 123 * DAY)
+    adverse.check()
+    origin, subject, target = cohort[learner]
+    abandoned = next(
+        a
+        for a in adverse.people[learner].development.former
+        if a.origin == origin and a.interest == "mastery"
+    )
+    assert abandoned.stage == "abandoned" and not abandoned.proof and abandoned.progress < target
+    assert abandoned.end_day - abandoned.started >= 91
+    closed = adverse.current_event(abandoned.end)
+    assert closed and origin in closed.causes and abandoned.review_event in closed.causes
+    assert abandoned.transitions[-1].reason in closed.text
+    requests = {
+        e.number
+        for e in adverse.events
+        if e.actor == learner
+        and e.kind == "instruction request"
+        and e.skill == subject
+        and e.at > 28 * DAY
+    }
+    assert any(
+        e.kind == "declined" and e.counterparty == learner and requests.intersection(e.causes)
+        for e in adverse.events
+    )
     history = {e.number: e for e in w.events}
     for day in [91, 182, 273]:
         w = World.model_validate_json(w.model_dump_json())
         clock.advance(w, day * DAY)
         history.update({e.number: e for e in w.events})
         w.check()
+    learned = next(
+        a
+        for a in w.people[learner].development.former
+        if a.origin == origin and a.interest == "mastery"
+    )
+    assert learned.stage == "fulfilled" and learned.proof
+    assert any(
+        history[c].kind == "lesson" and history[c].counterparty == learner
+        for c in history[learned.proof].causes
+    )
     classify_learning(w, cohort, history)
     trace_continuity(w, settled, history)
     assert not any(e.audience for e in history.values() if e.kind == "personal review")
@@ -459,7 +518,8 @@ def classify_learning(
         assert proof.number in history[retired.end].causes
         assert any(history[k].skill == subject and n in history[k].audience for k in proof.causes)
         gains.add(subject)
-    assert len(gains) >= 2 and ongoing and abandoned and len(persistent) >= 2
+    assert len(gains) >= 2 and ongoing and len(persistent) >= 2
+    assert not abandoned.intersection(ongoing)
     # Instruction in another skill did not replace the occupation.
     lessons = [e for e in history.values() if e.kind == "lesson" and e.counterparty == "Kit"]
     assert lessons and any(e.skill != "fish" for e in lessons)
